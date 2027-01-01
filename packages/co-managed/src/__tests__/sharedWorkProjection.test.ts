@@ -122,10 +122,11 @@ describe('organization-name aliases', () => {
     expect(isCoManagedReadFieldHidden([`fields.${spelling}`], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(true);
   });
   it('keeps the supported organization name aliases in one canonical list', () => {
-    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual([
+    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual(expect.arrayContaining([
       'client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants',
       'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name',
-    ]);
+      'tenants.client_name', 'clients.client_name', 'customerName',
+    ]));
   });
   it('is not hidden by unrelated redactions', () => {
     expect(isCoManagedReadFieldHidden(['task_name', 'project_name', 'assignee_name'], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(false);

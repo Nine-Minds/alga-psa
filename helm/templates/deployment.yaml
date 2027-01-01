@@ -367,6 +367,10 @@ spec:
           - name: EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST
             value: {{ . | quote }}
           {{- end }}
+          {{- with .Values.oidc.privateTargetAllowlist }}
+          - name: OIDC_PRIVATE_TARGET_ALLOWLIST
+            value: {{ . | quote }}
+          {{- end }}
 
           # ----------- REDIS ----------------
           {{- if .Values.redis.enabled }}
@@ -908,6 +912,11 @@ spec:
               secretKeyRef:
                 name: "{{include "sebastian.fullname" .}}-secrets"
                 key: stripe_webhook_secret
+          {{- end }}
+
+          {{- if and .Values.stripe .Values.stripe.platformAccountId }}
+          - name: STRIPE_PLATFORM_ACCOUNT_ID
+            value: {{ .Values.stripe.platformAccountId | quote }}
           {{- end }}
 
           # ----------- APPLE IAP INTEGRATION ----------------

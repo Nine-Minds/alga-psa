@@ -198,3 +198,79 @@ describe("contract simulator scenario refresh", () => {
     expect(screen.getByText("Update simulation")).toBeInTheDocument();
   });
 });
+
+it("saves and reloads shape in the tab, including an explicit zero", async () => {
+  window.sessionStorage.clear();
+  const initial = scenarioWith([]);
+  initial.assumptions = {
+    "line:shaped": { flat: 2, entries_per_period: 3, after_hours_percent: 0 },
+    "line:legacy": { flat: 4 },
+  };
+  const first = render(<ContractSimulatorWorkspace initialScenario={initial} />);
+  fireEvent.click(screen.getByRole("button", { name: "Save scenario" }));
+  first.unmount();
+  render(<ContractSimulatorWorkspace initialScenario={{ ...initial, assumptions: {} }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Load saved scenario" }));
+  await simulate();
+  expect(simulation.scenarios.at(-1)?.assumptions).toEqual(initial.assumptions);
+  window.sessionStorage.clear();
+});
+
+describe("saved scenarios in the new-contract wizard", () => {
+  const draftScenario = (startDate: string, includedMinutes: number): ContractScenario => ({
+    ...scenarioWith([]),
+    name: "Draft",
+    contract_start_date: startDate,
+    horizon: { start_date: startDate, period_count: 6 },
+    lines: [{ key: "draft-hourly", pools: [{ total_minutes: includedMinutes }] }],
+    assumptions: { "draft-hourly:svc": { flat: 0 } },
+  }) as unknown as ContractScenario;
+  const saved = { flat: 14, entries_per_period: 4, after_hours_percent: 50 };
+  const JANUARY = "2027-01-01T00:00:00Z";
+  const MARCH = "2027-03-01T00:00:00Z";
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    simulation.scenarios.length = 0;
+  });
+
+  const saveThenLoadInto = async (toSave: ContractScenario, current: ContractScenario) => {
+    const first = render(<ContractSimulatorWorkspace initialScenario={toSave} readOnlyScenario />);
+    fireEvent.click(screen.getByRole("button", { name: "Save scenario" }));
+    first.unmount();
+    render(<ContractSimulatorWorkspace initialScenario={current} readOnlyScenario />);
+    fireEvent.click(screen.getByRole("button", { name: "Load saved scenario" }));
+    expect(screen.getByText("Saved scenario loaded.")).toBeInTheDocument();
+    await simulate();
+    return simulation.scenarios.at(-1)!;
+  };
+
+  it("restores the activity and keeps the wizard's current pool and start date", async () => {
+    const current = draftScenario(MARCH, 1200);
+    const run = await saveThenLoadInto(
+      { ...draftScenario(JANUARY, 600), assumptions: { "draft-hourly:svc": saved } },
+      current,
+    );
+    expect(run.assumptions).toEqual({ "draft-hourly:svc": saved });
+    expect(run.lines).toEqual(current.lines);
+    expect(run.contract_start_date).toBe(MARCH);
+    expect(run.horizon).toEqual({ start_date: MARCH, period_count: 6 });
+  });
+
+  it("keeps the past period a saved replay was loaded for", async () => {
+    const replayHorizon = { start_date: "2026-09-01T00:00:00Z", period_count: 3 };
+    const run = await saveThenLoadInto(
+      { ...draftScenario(JANUARY, 600), horizon: replayHorizon, assumptions: { "draft-hourly:svc": saved } },
+      draftScenario(JANUARY, 600),
+    );
+    expect(run.horizon.start_date).toBe(replayHorizon.start_date);
+  });
+
+  it("says so when nothing is saved", () => {
+    render(<ContractSimulatorWorkspace initialScenario={draftScenario(JANUARY, 600)} readOnlyScenario />);
+    fireEvent.click(screen.getByRole("button", { name: "Load saved scenario" }));
+    expect(
+      screen.getByText("There’s no saved scenario for this contract in this tab."),
+    ).toBeInTheDocument();
+  });
+});

@@ -81,7 +81,12 @@ vi.mock('@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService', () =>
   }); })
 }));
 
-import { formatMicrosoftOAuthFailureForMailboxFlow } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
+import {
+  formatMicrosoftOAuthFailureForMailboxFlow,
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+  MicrosoftCalendarRefreshError,
+  normalizeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { syncCalendarProviderImpl } from '@alga-psa/ee-calendar/lib/actions/integrations/calendarActions';
 
 const authUser = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' } as any;
@@ -341,6 +346,42 @@ describe('syncCalendarProvider manual flows', () => {
     await syncCalendarProviderImpl(authUser, { tenant: 'tenant-1' }, 'provider-1');
     await vi.waitFor(() => expect(mockUpdateProviderStatus).toHaveBeenCalledWith(
       'provider-1', { status: 'error', errorMessage: mapped }
+    ));
+  });
+
+  it('keeps retry guidance and references when a pull returns a normalized refresh error', async () => {
+    setupKnex([{ schedule_entry_id: 'entry-1', external_event_id: 'ext-1' }]);
+    mockGetProvider.mockResolvedValue({
+      id: 'provider-1', tenant: 'tenant-1', user_id: 'user-1', provider_type: 'microsoft',
+      sync_direction: 'bidirectional',
+      provider_config: { accessToken: 'access-token', refreshToken: 'refresh-token' },
+    });
+    const failure = new MicrosoftCalendarRefreshError(normalizeMicrosoftOAuthFailure('refresh', {
+      trace_id: 'a26b337d-3d2c-4e83-b169-676a8d087663',
+    }, { status: 503 }), true);
+    mockSyncExternalEventToSchedule.mockResolvedValue({ success: false, error: failure.message });
+
+    await syncCalendarProviderImpl(authUser, { tenant: 'tenant-1' }, 'provider-1');
+    await vi.waitFor(() => expect(mockUpdateProviderStatus).toHaveBeenCalledWith(
+      'provider-1', { status: 'error', errorMessage: failure.message }
+    ));
+  });
+
+  it('clears the refresh failure after sync while retaining the independent category warning', async () => {
+    setupKnex([]);
+    const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+    mockGetProvider.mockResolvedValue({
+      id: 'provider-1', tenant: 'tenant-1', user_id: 'user-1', provider_type: 'microsoft',
+      sync_direction: 'from_external',
+      provider_config: { accessToken: 'access-token', refreshToken: 'refresh-token' },
+      error_message: new MicrosoftCalendarRefreshError(normalizeMicrosoftOAuthFailure('refresh', null, {
+        status: 503,
+      }), true).message,
+    });
+
+    await syncCalendarProviderImpl(authUser, { tenant: 'tenant-1' }, 'provider-1');
+    await vi.waitFor(() => expect(mockUpdateProviderStatus).toHaveBeenCalledWith(
+      'provider-1', { status: 'connected', lastSyncAt: expect.any(String), errorMessage: warning }
     ));
   });
 

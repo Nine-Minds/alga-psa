@@ -152,7 +152,7 @@ export async function GET(
       const denial = await coManagedWorkspaceDenial(tenant);
       if (denial) return denial;
       const authorizedDocument = await withTransaction(knex, async (trx) =>
-        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id)
+        getAuthorizedDocumentByFileId(trx, tenant, user, fileRecord.file_id, { allowServiceRequestCommentAttachments: true })
       );
       if (!authorizedDocument) {
         return new NextResponse('Forbidden', { status: 403 });

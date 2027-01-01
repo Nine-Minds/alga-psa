@@ -68,6 +68,11 @@ describe('currency minor-unit formatters', () => {
     expect(displayCurrencySymbol('not-a-code', 'en')).toBe('not-a-code');
   });
 
+  it('displayCurrencySymbol shows one sign for "no currency" in every locale', () => {
+    expect(displayCurrencySymbol('XXX', 'en')).toBe('¤');
+    expect(displayCurrencySymbol('XXX', 'de')).toBe('¤');
+  });
+
   it('fromMinorUnits uses the currency exponent and inverts toMinorUnits', () => {
     expect(fromMinorUnits(1050, 'en-US', 'USD')).toBe(10.5);
     expect(fromMinorUnits(10000, 'en-US', 'JPY')).toBe(10000);

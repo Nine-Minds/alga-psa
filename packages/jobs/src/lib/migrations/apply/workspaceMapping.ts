@@ -1514,6 +1514,12 @@ export const WORKSPACE_MAPPING = {
     ip_address: 'ip',
     user_agent: 'user_agent',
     decided_at: 'decided_at',
+    // Written together, after every record the content names: `quoteSnapshot.ts`.
+    snapshot_id: 'snapshot_id',
+    snapshot_version: 'snapshot_version',
+    snapshot_content: 'snapshot_content',
+    snapshot_hash: 'snapshot_hash',
+    // `snapshot_standard_layout_code` is no column; it names a built-in layout inside the content.
   } },
   hour_blocks: { table: 'hour_blocks', key: 'block_id', columns: {
     organization_package_record_id: 'client_id',

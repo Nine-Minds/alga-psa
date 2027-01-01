@@ -407,7 +407,7 @@
       "resendCount_other": "renvoyée {{count}} fois",
       "unusable": {
         "contactInactive": "Ce contact est inactif, le lien ne peut donc pas être utilisé. Réactivez le contact, puis envoyez une nouvelle invitation.",
-        "emailChanged": "Cette invitation a été envoyée à une adresse que le contact n'a plus, le lien ne fonctionne donc plus. Renvoyez-la pour qu'un nouveau lien parte vers l'adresse actuelle du contact."
+        "emailChanged": "Ce lien a expiré, car il a été envoyé à une ancienne adresse e-mail principale. Renvoyez l’invitation pour envoyer un nouveau lien à l’adresse e-mail principale actuelle."
       }
     },
     "actions": {
@@ -550,6 +550,7 @@
       "invalidEmail": "Veuillez saisir une adresse e-mail valide"
     },
     "errors": {
+      "emailExistsPrefix": "L’e-mail existe déjà :",
       "validationPrefix": "Veuillez corriger ce qui suit :",
       "emailExists": "L’e-mail existe déjà : un contact avec cette adresse e-mail existe déjà dans le système",
       "invalidReferencePrefix": "Référence invalide :",
@@ -924,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}.",
+        "additionalAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}.",
+        "additionalInactive": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "additionalInactiveAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactive": "Cette adresse e-mail appartient déjà à {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactiveAtClient": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "named": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}.",
+        "namedNoClient": "Cette adresse e-mail appartient déjà à {{name}}, un contact sans client."
+      },
       "notFound": "Contact introuvable",
       "otherClient": "Autorisation refusée : impossible de gérer les contacts d’un autre client",
       "notAssociatedWithClient": "Le contact n’est associé à aucun client",

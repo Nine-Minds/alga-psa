@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** No double collection: a non-direct owner never gets a direct auto-pay scheduler (F010/F012). */
@@ -21,10 +22,12 @@ const mocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
   getSecretProviderInstance: vi.fn(),
   createPaymentIntent: vi.fn(),
+  retrieveAttemptPaymentIntent: vi.fn(async (): Promise<Record<string, unknown> | null> => null),
 }));
 
 vi.mock('stripe', () => ({
   default: class {
+    accounts = { retrieve: async () => ({ id: 'acct_tenant' }) };
     paymentIntents = { create: mocks.createPaymentIntent };
   },
 }));
@@ -47,7 +50,7 @@ vi.mock('../../../lib/payments/StripePaymentProvider', async (importOriginal) =>
       const amount = await verifyAmount();
       return amount === null ? null : mocks.chargeSavedPaymentMethod({ ...request, amount });
     },
-    retrieveAttemptPaymentIntent: vi.fn(async () => null),
+    retrieveAttemptPaymentIntent: mocks.retrieveAttemptPaymentIntent,
   })),
 }));
 vi.mock('../../../lib/temporal/invoiceAutopay', () => ({
@@ -76,7 +79,8 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
       verifiedBalanceDue: directAutopay ? mocks.verifiedBalanceDue : undefined,
     };
   }),
-  ownerPermitsDirectAutopay: (o: string) => o === 'direct' || o === 'none',
+  ownerPermitsDirectAutopay: ({ owner, reason }: { owner: string; reason?: string }) =>
+    owner === 'direct' || (owner === 'none' && reason === 'direct-assumed'),
 }));
 
 vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', () => ({
@@ -102,6 +106,8 @@ function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ t
       whereNotNull() { return builder; },
       whereNotExists() { return builder; },
       whereExists() { return builder; },
+      join() { return builder; },
+      whereRaw() { return builder; },
       sum() { return builder; },
       select: async () => rowsByTable[tableName] ?? [],
       first: async () => {
@@ -141,6 +147,7 @@ describe('AutopayService collection-owner guard', () => {
     mocks.createPaymentIntent.mockReset();
     mocks.getConnection.mockReset();
     mocks.tenantDb.mockReset();
+    mocks.retrieveAttemptPaymentIntent.mockReset().mockResolvedValue(null);
   });
 
   it('direct owner: kickoff and charge-now start/signal the Temporal workflow as before', async () => {
@@ -248,6 +255,26 @@ describe('AutopayService collection-owner guard', () => {
     expect(updates.some((u) => u.table === 'invoice_autopay_attempts' && u.patch.status === 'cancelled')).toBe(true);
   });
 
+  it('records a successful charge on a restarted attempt whose owner is no longer direct', async () => {
+    const updates: Array<{ table: string; patch: any }> = [];
+    const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
+    mocks.getConnection.mockResolvedValue(knex);
+    mocks.tenantDb.mockImplementation(() => ({
+      table: createChainBuilder({ invoice_autopay_attempts: { attempt_id: 'att-1', invoice_id: 'inv-algapay', status: 'processing',
+        currency: 'USD', updated_at: new Date().toISOString() } }, updates, []),
+    }));
+    mocks.ownerByInvoice['inv-algapay'] = 'algapay';
+    mocks.retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi_1', status: 'succeeded', amount_received: 10_000 });
+
+    const service = await AutopayService.create('t1');
+    await expect(service.executeAttempt('att-1')).resolves.toEqual({ status: 'succeeded' });
+    expect(mocks.recordAutoPaySuccess).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 10_000, paymentIntentId: 'pi_1' }));
+    expect(updates.map(({ patch }) => patch.status)).toEqual(['succeeded']);
+    expect(mocks.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+    const { getSystemEmailService } = await import('@alga-psa/email');
+    expect(getSystemEmailService).not.toHaveBeenCalled();
+  });
+
   it.each(['flag-off', 'nondelegated', 'aligned', 'reserved-before-execute', 'reserved-during-execute', 'lookup-failed',
     'lookup-lost-after-claim-flag-off', 'lookup-lost-on-recovery-flag-off',
     'checkout-awaiting-settlement', 'checkout-hold-flag-off', 'checkout-recovered',
@@ -286,7 +313,11 @@ describe('AutopayService collection-owner guard', () => {
             };
           },
           invoices: { invoice_id: 'inv-direct', status: 'sent', finalized_at: new Date(), client_id: 'c-1', invoice_number: 'INV-1', total_amount: 12500, credit_applied: 0, currency_code: 'USD' },
-          payment_provider_configs: { settings: { autopayEnabled: true } },
+          // The real provider in the stripe-* scenarios reads the tenant's own bound connection.
+          payment_provider_configs: { settings: { autopayEnabled: true }, config_id: 'cfg-1', is_enabled: true,
+            credentials_vault_path: 'tenant/t1/stripe_payment_secret_key',
+            configuration: { publishable_key: 'pk_test', stripe_account_id: 'acct_tenant',
+              stripe_credential_fingerprint: createHash('sha256').update('sk_test_tenant').digest('hex') } },
           billing_profile_autopay: { billing_profile_id: 'bp-1', is_enabled: true, payment_method_id: 'pm-1' },
           payment_methods: { payment_method_id: 'pm-1', external_payment_method_id: 'pm_ext_1', external_customer_id: 'cus_ext_1' },
           invoice_payments: { total: 0 },
@@ -302,11 +333,13 @@ describe('AutopayService collection-owner guard', () => {
     if (scenario.startsWith('stripe-')) {
       vi.mocked(createStripePaymentProvider)
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
-      mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
+      vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+      const tenantSecrets = { getTenantSecret: async () => 'sk_test_tenant' };
+      mocks.getSecretProviderInstance.mockResolvedValue(tenantSecrets);
       if (scenario === 'stripe-conflict-during-initialization') {
         mocks.getSecretProviderInstance.mockImplementationOnce(async () => {
           mocks.collectionConflict = true;
-          return { getAppSecret: async () => 'synthetic-test-value' };
+          return tenantSecrets;
         });
         mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_unexpected', status: 'succeeded' });
         await expect(service.executeAttempt('att-direct')).resolves.toEqual({
@@ -417,6 +450,7 @@ describe('AutopayService collection-owner guard', () => {
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
     mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     mocks.tenantDb.mockImplementation(() => ({
+      tenantJoin: (builder: unknown) => builder,
       table: createChainBuilder(
         {
           invoice_autopay_attempts: [{ invoice_id: 'inv-direct-open' }],

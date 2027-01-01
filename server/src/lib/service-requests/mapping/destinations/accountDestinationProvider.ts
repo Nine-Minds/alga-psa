@@ -1,6 +1,7 @@
 import { assertPaymentTermAssignment } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import { ClientModel } from '@alga-psa/shared/models/clientModel';
 import type {
   ApplyFieldResult,
@@ -109,22 +110,27 @@ function enumField(
   };
 }
 
+/** A client billing setting needs `billing:update` as well as `client:update`. */
+function billing(field: MappingTargetField): MappingTargetField {
+  return { ...field, additionalPermission: CLIENT_BILLING_WRITE_PERMISSION };
+}
+
 const ACCOUNT_TARGET_FIELDS: MappingTargetField[] = [
   stringField('client_name', 'Account name'),
   stringField('url', 'Website URL'),
   enumField('client_type', 'Account type', ['company', 'individual']),
   stringField('notes', 'Notes'),
   stringField('tax_id_number', 'Tax ID number'),
-  stringField('payment_terms', 'Payment terms'),
-  enumField('billing_cycle', 'Billing cycle', BILLING_CYCLE_VALUES),
-  integerField('credit_limit', 'Credit limit'),
-  stringField('preferred_payment_method', 'Preferred payment method'),
-  booleanField('auto_invoice', 'Auto-invoice'),
-  enumField('invoice_delivery_method', 'Invoice delivery method', INVOICE_DELIVERY_VALUES),
+  billing(stringField('payment_terms', 'Payment terms')),
+  billing(enumField('billing_cycle', 'Billing cycle', BILLING_CYCLE_VALUES)),
+  billing(integerField('credit_limit', 'Credit limit')),
+  billing(stringField('preferred_payment_method', 'Preferred payment method')),
+  billing(booleanField('auto_invoice', 'Auto-invoice')),
+  billing(enumField('invoice_delivery_method', 'Invoice delivery method', INVOICE_DELIVERY_VALUES)),
   booleanField('is_tax_exempt', 'Tax exempt'),
   stringField('tax_exemption_certificate', 'Tax exemption certificate'),
   stringField('timezone', 'Timezone'),
-  stringField('billing_email', 'Billing email'),
+  billing(stringField('billing_email', 'Billing email')),
   booleanField('is_inactive', 'Inactive'),
   stringField('properties.industry', 'Industry'),
   stringField('properties.company_size', 'Company size'),
