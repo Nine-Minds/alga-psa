@@ -44,9 +44,30 @@ import { admitTicketConversationInbound } from '@alga-psa/shared/services/email/
 
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
-  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>() };
+  return {
+    admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>(),
+    publishTransition: vi.fn(), acknowledge: vi.fn(), reopenAttempts: new Map<string, number>(),
+  };
 });
-vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishStoredWorkflowEvent: harness.publishWorkflow, publishWorkflowEvent: harness.publishTransition,
+}));
+// The reopen rate limiter fails closed, so without a counter every reopen would be denied.
+vi.mock('@alga-psa/shared/services/email/unifiedInboundEmailQueue', async (load) => ({
+  ...await load() as typeof import('@alga-psa/shared/services/email/unifiedInboundEmailQueue'),
+  getInboundEmailRedisClient: async () => ({
+    incr: async (key: string) => {
+      const next = (harness.reopenAttempts.get(key) ?? 0) + 1;
+      harness.reopenAttempts.set(key, next);
+      return next;
+    },
+    expire: async () => 1,
+    ttl: async () => 3600,
+  }),
+}));
+vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', () => ({
+  resolveInboundReplyAcknowledgementDecider: async () => ({ decide: harness.acknowledge }),
+}));
 vi.mock('@temporalio/activity', () => ({
   Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
 }));
@@ -112,6 +133,9 @@ beforeEach(() => {
   harness.sources.clear();
   smtp.messages.length = 0;
   harness.publishWorkflow.mockClear();
+  harness.publishTransition.mockClear();
+  harness.reopenAttempts.clear();
+  harness.acknowledge.mockReset().mockResolvedValue({ decision: 'NOT_ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
 });
 afterEach(() => {
   removeMatcher?.();
@@ -1899,7 +1923,7 @@ describe('S25 inbound email conversations', () => {
   type Receiver = Pick<Awaited<ReturnType<typeof fixture>>, 'tenant' | 'sender'> & { address: string };
   type Draft = {
     id?: string; text?: string; html?: string; token?: string; references?: string[]; inReplyTo?: string;
-    from?: string; authenticated?: boolean; provider?: 'imap' | 'google';
+    from?: string; authenticated?: boolean; provider?: 'imap' | 'google'; headers?: string[];
   };
 
   const htmlReply = (token: string) => [
@@ -1936,6 +1960,7 @@ describe('S25 inbound email conversations', () => {
       `From: <${from}>`,
       `To: <${f.address}>`,
       'Subject: Re: [Ticket #1234]',
+      ...(draft.headers ?? []),
       `Message-ID: <${id}>`,
       ...(draft.authenticated === false ? [] : [
         `Authentication-Results: ${authserv}; dkim=pass header.d=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
@@ -2309,5 +2334,214 @@ describe('S25 inbound email conversations', () => {
       await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
     }));
     expect(await f.table(receipts)).toHaveLength(0);
+  });
+
+  describe('S31 closed-ticket policy for conversation replies', () => {
+    const boardSwitch = 'inbound_reply_reopen_email_conversations_enabled';
+    const hour = 3_600_000;
+
+    async function closedWorld(board: Record<string, unknown> = {}) {
+      const f = await world();
+      const boardId = randomUUID();
+      const openStatusId = randomUUID();
+      const closedStatusId = randomUUID();
+      await f.table('boards').insert({
+        tenant: f.tenant, board_id: boardId, board_name: 'S31', inbound_reply_reopen_enabled: true,
+        inbound_reply_reopen_cutoff_hours: 24, [boardSwitch]: true, ...board,
+      });
+      const status = { tenant: f.tenant, board_id: boardId, status_type: 'ticket', created_by: f.actor.userId };
+      await f.table('statuses').insert([
+        { ...status, status_id: openStatusId, name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+        { ...status, status_id: closedStatusId, name: 'Closed', is_closed: true, is_default: false, order_number: 20 },
+      ]);
+      const close = (closedAt = new Date(Date.now() - hour)) => f.table('tickets').where({ ticket_id: f.ticketId })
+        .update({ board_id: boardId, status_id: closedStatusId, is_closed: true, closed_at: closedAt });
+      await close();
+      const ticket = () => f.table('tickets').where({ ticket_id: f.ticketId })
+        .first('status_id', 'is_closed', 'closed_at', 'updated_by');
+      const reopenings = () => f.table('ticket_audit_logs').where({ ticket_id: f.ticketId, event_type: 'TICKET_REOPENED' });
+      const attempts = () => harness.reopenAttempts.get(`alga:inbound-reopen-rl:${f.tenant}:${f.ticketId}`) ?? 0;
+      const assertClosed = async () => {
+        expect(await ticket()).toMatchObject({ status_id: closedStatusId, is_closed: true, closed_at: expect.any(Date) });
+        expect(await reopenings()).toHaveLength(0);
+      };
+      const assertReopened = async (updatedBy: string | null = null) => {
+        expect(await ticket()).toEqual({ status_id: openStatusId, is_closed: false, closed_at: null, updated_by: updatedBy });
+        expect(await reopenings()).toHaveLength(1);
+      };
+      const assertLanded = async (messageId: string, conversationId = f.a.conversationId) => {
+        const receipt = await f.table(receipts).where({ message_id: messageId }).first();
+        expect(receipt).toMatchObject({ conversation_id: conversationId, publication_id: expect.any(String) });
+        const publication = await f.table('conversation_message_publications')
+          .where({ operation_id: receipt.publication_id }).first();
+        expect(await f.table('comments').where({ comment_id: publication.comment_id }).first('ticket_id'))
+          .toEqual({ ticket_id: f.ticketId });
+      };
+      return { ...f, boardId, openStatusId, close, ticket, reopenings, attempts, assertClosed, assertReopened, assertLanded };
+    }
+    type Closed = Awaited<ReturnType<typeof closedWorld>>;
+
+    const deliver = async (f: Closed, path: 'legacy' | 'durable', msg: Awaited<ReturnType<typeof message>>) => {
+      if (path === 'legacy') {
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+        return undefined;
+      }
+      const row = await stage(f, msg);
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+      return row;
+    };
+
+    it.each(['legacy', 'durable'] as const)('reopens inside the cutoff with both options on, once, on the %s path', async (path) => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      const msg = await message(f, { token: f.a.token, text: 'PRIVATE-VENDOR-TEXT the part failed again.' });
+      const row = await deliver(f, path, msg);
+      await f.assertLanded(msg.id);
+      await f.assertReopened();
+      expect(f.attempts()).toBe(1);
+      expect(harness.acknowledge).toHaveBeenCalledOnce();
+      expect(harness.acknowledge.mock.calls[0][0]).toMatchObject({
+        boardId: f.boardId, ticketId: f.ticketId, subject: 'Re: [Ticket #1234]',
+      });
+      expect(harness.acknowledge.mock.calls[0][0].text).not.toContain('tc1:');
+
+      const outbox = await f.table('inbound_email_outbox');
+      const trace = JSON.stringify([await f.reopenings(), outbox, harness.publishTransition.mock.calls]);
+      for (const secret of ['PRIVATE-VENDOR-TEXT', 'colleague@vendor.example.test', f.a.conversationId, 'Second vendor']) {
+        expect(trace).not.toContain(secret);
+      }
+      if (row) {
+        // The durable path records the status event in the inbox transaction.
+        expect(JSON.stringify(outbox)).toContain(f.openStatusId);
+        expect(harness.publishTransition).not.toHaveBeenCalled();
+      } else {
+        expect(harness.publishTransition.mock.calls.map(([event]) => event.eventType))
+          .toEqual(expect.arrayContaining(['TICKET_STATUS_CHANGED', 'TICKET_REOPENED']));
+      }
+
+      // Redelivery after the ticket is closed again, on either path, changes nothing.
+      await f.close();
+      if (row) expect(await dispatch(f, row.inbox_id)).toMatchObject(enabled);
+      expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+      expect(await f.ticket()).toMatchObject({ is_closed: true });
+      expect(await f.reopenings()).toHaveLength(1);
+      expect(f.attempts()).toBe(1);
+      expect(await f.table('comments')).toHaveLength(1);
+    });
+
+    it.each<[string, Record<string, unknown>, Partial<Draft>]>([
+      ['the board reopen option is off', { inbound_reply_reopen_enabled: false }, {}],
+      ['the conversation option is off', { [boardSwitch]: false }, {}],
+      ['the message is automated', {}, { headers: ['Auto-Submitted: auto-replied'] }],
+      ['the sender is the receiving mailbox', {}, { from: 'support@example.test' }],
+    ])('keeps the reply and leaves the ticket closed when %s', async (_label, board, draft) => {
+      const f = await closedWorld({ ...board, inbound_reply_ai_ack_suppression_enabled: true });
+      for (const [path, conversation] of [['legacy', f.a], ['durable', f.b]] as const) {
+        const msg = await message(f, { ...draft, token: conversation.token });
+        await deliver(f, path, msg);
+        await f.assertLanded(msg.id, conversation.conversationId);
+      }
+      await f.assertClosed();
+      expect(f.attempts()).toBe(0);
+      expect(harness.acknowledge).not.toHaveBeenCalled();
+    });
+
+    it('keeps the reply and leaves the ticket closed past the cutoff, without a new ticket', async () => {
+      const f = await closedWorld();
+      await f.close(new Date(Date.now() - 48 * hour));
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+      expect(await f.table('tickets')).toHaveLength(1);
+      expect(f.attempts()).toBe(0);
+    });
+
+    it('keeps an acknowledgment closed, and reopens for a reply that is not one', async () => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      harness.acknowledge.mockResolvedValueOnce({ decision: 'ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
+      const thanks = await message(f, { token: f.a.token, text: 'Thanks, got it.' });
+      await deliver(f, 'legacy', thanks);
+      await f.assertLanded(thanks.id);
+      await f.assertClosed();
+      expect(f.attempts()).toBe(0);
+
+      const more = await message(f, { token: f.a.token, text: 'It stopped working again.' });
+      await deliver(f, 'durable', more);
+      await f.assertLanded(more.id);
+      await f.assertReopened();
+    });
+
+    it('leaves a rate-limited ticket closed', async () => {
+      const f = await closedWorld();
+      harness.reopenAttempts.set(`alga:inbound-reopen-rl:${f.tenant}:${f.ticketId}`, 3);
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+    });
+
+    it('reopens for an internal sender without an acknowledgment check, recorded as the updating user', async () => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      const msg = await message(f, { token: f.a.token, from: `${f.actor.userId}@example.test`, text: 'Thanks.' });
+      await deliver(f, 'durable', msg);
+      await f.assertLanded(msg.id);
+      await f.assertReopened(f.actor.userId);
+      expect(harness.acknowledge).not.toHaveBeenCalled();
+    });
+
+    it.each(['no statuses flagged open', 'no default open status'])('keeps the reply when the board has %s', async (shape) => {
+      const f = await closedWorld();
+      const open = f.table('statuses').where({ status_id: f.openStatusId });
+      // Native falls back to the first ticket status, which here would be a closed one.
+      if (shape === 'no statuses flagged open') await open.update({ is_closed: true, is_default: false });
+      else await open.update({ is_default: false, order_number: 30 });
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+    });
+
+    it('reopens once for concurrent replies, within one conversation and across two', async () => {
+      const f = await closedWorld();
+      for (const second of [f.a, f.b]) {
+        await f.close();
+        const before = f.attempts();
+        const replies = [await message(f, { token: f.a.token }), await message(f, { token: second.token })];
+        expect(await Promise.all(replies.map((reply) => processInboundEmailInApp(reply.input)))).toEqual([enabled, enabled]);
+        await f.assertLanded(replies[0].id);
+        await f.assertLanded(replies[1].id, second.conversationId);
+        expect(await f.ticket()).toMatchObject({ is_closed: false });
+        expect(f.attempts()).toBe(before + 1);
+      }
+      expect(await f.reopenings()).toHaveLength(2);
+    });
+
+    it.each(['legacy', 'durable'] as const)('commits neither the message nor the reopen when the transition fails on the %s path', async (path) => {
+      const f = await closedWorld();
+      const msg = await message(f, { token: f.a.token });
+      const row = path === 'durable' ? await stage(f, msg) : undefined;
+      // The activity row is written after the ticket update, so both writes precede the failure.
+      await db.raw(`ALTER TABLE ticket_audit_logs ADD CONSTRAINT s31_test_fail
+        CHECK (tenant <> '${f.tenant}' OR event_type <> 'TICKET_REOPENED') NOT VALID`);
+      try {
+        if (row) expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'retry' });
+        else await expect(processInboundEmailInApp(msg.input)).rejects.toThrow();
+        await f.assertClosed();
+        expect(await f.table(receipts)).toHaveLength(0);
+        expect(await f.table('comments')).toHaveLength(0);
+        expect(await f.table('inbound_email_outbox')).toHaveLength(0);
+        expect(harness.publishTransition).not.toHaveBeenCalled();
+      } finally {
+        await db.raw('ALTER TABLE ticket_audit_logs DROP CONSTRAINT s31_test_fail');
+      }
+      if (row) {
+        await f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id }).update({ next_attempt_at: new Date(0) });
+        expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+      } else {
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+      }
+      await f.assertLanded(msg.id);
+      await f.assertReopened();
+    });
   });
 });
