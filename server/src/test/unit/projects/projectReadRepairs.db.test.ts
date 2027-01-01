@@ -93,6 +93,7 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: state.logos }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@shared/services/productAccessGuard', () => ({ assertPsaOnlyTenantAccess: async () => undefined, ProductAccessError: class extends Error {} }));
 vi.mock('@alga-psa/tenancy/server', () => ({ resolveTenantAppBase: async () => ({ source: 'default' }) }));
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({ resolveEmailLocale: async () => 'en' }));
 vi.mock('@alga-psa/email', () => ({
@@ -117,6 +118,7 @@ import { getProjectStatusMappings, getStatusMappingTaskCount } from '../../../..
 import { loadAuthorizedProjectTaskActivities } from '../../../../../packages/projects/src/lib/projectTaskActivityRead';
 import ProjectModel from '../../../../../packages/projects/src/models/project';
 import { calculateProjectCompletion } from '../../../../../packages/projects/src/lib/projectUtils';
+import { exportProjectTasksToCSV } from '../../../../../packages/projects/src/actions/projectTaskExportActions';
 import { getProjectStatusUpdateRecipient } from '../../../../../packages/projects/src/actions/projectStatusUpdateActions';
 import { fetchUserActivitiesForApi } from '../../../../../packages/user-activities/src/actions/activityAggregationActions';
 
@@ -193,6 +195,9 @@ async function setupTables() {
       created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
     CREATE TEMP TABLE project_ticket_links (tenant uuid, task_id uuid, project_id uuid, phase_id uuid, ticket_id uuid);
     CREATE TEMP TABLE tickets (tenant uuid, ticket_id uuid, ticket_number text, title text, status_id uuid);
+    CREATE TEMP TABLE standard_task_types (type_key text, type_name text, is_active boolean);
+    CREATE TEMP TABLE custom_task_types (tenant uuid, type_key text, type_name text, is_active boolean);
+    CREATE TEMP TABLE teams (tenant uuid, team_id uuid, team_name text);
     CREATE TEMP TABLE time_entries (tenant uuid, entry_id uuid DEFAULT gen_random_uuid(), work_item_id uuid, work_item_type text, billable_duration integer);
     CREATE TEMP TABLE client_locations (tenant uuid, client_id uuid, is_default boolean, is_active boolean, email text);
   `);
@@ -1370,5 +1375,92 @@ describe('project read repair on PostgreSQL', () => {
     } finally {
       trx().off('query-response', record);
     }
+  });
+
+  it('withholds the checklist ratio from the CSV export, and never reads the checklist, when the checklist is hidden', async () => {
+    await trx()('task_checklist_items').insert([
+      { tenant: state.tenant, task_id: task, item_name: 'Private step one', completed: true, order_number: 1 },
+      { tenant: state.tenant, task_id: task, item_name: 'Private step two', completed: false, order_number: 2 },
+    ]);
+    const statements: string[] = [];
+    const record = (_response: unknown, query: { sql: string }) => { statements.push(query.sql); };
+    const column = (csv: string, header: string, name: string) => {
+      const [head, ...lines] = csv.split('\n').map((line) => line.split(','));
+      const rowFor = lines.find((cells) => cells[0] === name);
+      return rowFor?.[head.indexOf(header)];
+    };
+    const open = await exportProjectTasksToCSV(project, [phase], ['task_name', 'checklist_progress']);
+    if ('actionError' in open || 'permissionError' in open) throw new Error('Expected an export');
+    expect(column(open.csv, 'Checklist Progress', 'Taskxenolith')).toBe('1/2');
+
+    trx().on('query-response', record);
+    try {
+      for (const field of ['task_checklist_items', 'project_tasks.checklist_items', 'tasks.*.checklist_items', 'task.checklist_items', 'task_checklist_items.completed']) {
+        mask(field);
+        statements.length = 0;
+        const hidden = await exportProjectTasksToCSV(project, [phase], ['task_name', 'checklist_progress']);
+        if ('actionError' in hidden || 'permissionError' in hidden) throw new Error('Expected an export');
+        expect(column(hidden.csv, 'Checklist Progress', 'Taskxenolith'), field).toBe('');
+        expect(hidden.csv, field).not.toContain('1/2');
+        expect(statements.some((sql) => sql.includes('"task_checklist_items"')), field).toBe(false);
+      }
+    } finally {
+      trx().off('query-response', record);
+    }
+  });
+
+  it('caps the export at 10,000 rows in SQL before any task is loaded', async () => {
+    await trx().raw(`
+      INSERT INTO project_tasks (tenant, task_id, phase_id, task_name, project_status_mapping_id, order_key)
+      SELECT ?::uuid, gen_random_uuid(), ?::uuid, 'Bulk task ' || n, ?::uuid, 'b' || lpad(n::text, 6, '0')
+      FROM generate_series(1, 10005) AS n`, [state.tenant, phase, mapping]);
+    const taskStatements: Array<{ sql: string; bindings: unknown[] }> = [];
+    const record = (_response: unknown, query: { sql: string; bindings: unknown[] }) => {
+      if (/from "project_tasks" inner join "project_phases"/.test(query.sql)) taskStatements.push(query);
+    };
+    trx().on('query-response', record);
+    try {
+      const result = await exportProjectTasksToCSV(project, [phase], ['task_name']);
+      if ('actionError' in result || 'permissionError' in result) throw new Error('Expected an export');
+      expect(result.count).toBe(10000);
+    } finally {
+      trx().off('query-response', record);
+    }
+    const [tasksQuery] = taskStatements;
+    expect(taskStatements).toHaveLength(1);
+    expect(tasksQuery.sql).toMatch(/"project_tasks"\."phase_id" in \(/);
+    expect(tasksQuery.sql).toMatch(/limit \$\d+/);
+    expect(tasksQuery.bindings).toContain(10000);
+    expect(tasksQuery.bindings).toContain(phase);
+  });
+
+  it('applies the reader restrictions to dependency notes, lead/lag and dates', async () => {
+    const edge = async () => {
+      const result = await getTaskDependencies(task);
+      if ('actionError' in result || 'permissionError' in result) throw new Error('Expected dependencies');
+      return result.successors.find((dependency) => dependency.dependency_id === internalEdge)!;
+    };
+    expect(await edge()).toMatchObject({ notes: 'Private edge notes', lead_lag_days: 3 });
+    expect(await edge()).toHaveProperty('created_at');
+
+    for (const field of ['project_task_dependencies.notes', 'dependencies.notes', 'tasks.*.dependencies.notes', 'task_dependencies.notes', 'values.notes']) {
+      mask(field);
+      const hidden = await edge();
+      expect(hidden, field).not.toHaveProperty('notes');
+      expect(hidden, field).toMatchObject({ lead_lag_days: 3 });
+      expect(JSON.stringify(hidden), field).not.toContain('Private edge notes');
+    }
+    for (const field of ['project_task_dependencies.lead_lag_days', 'dependencies.lead_lag_days', 'tasks.*.dependencies.lead_lag_days', 'task.dependencies.lead_lag_days']) {
+      mask(field);
+      const hidden = await edge();
+      expect(hidden, field).not.toHaveProperty('lead_lag_days');
+      expect(hidden, field).toMatchObject({ notes: 'Private edge notes' });
+    }
+    for (const field of ['dependencies.created_at', 'dependencies.updated_at']) {
+      mask(field);
+      expect(await edge(), field).not.toHaveProperty(field.split('.')[1]);
+    }
+    mask();
+    expect(await edge()).toMatchObject({ notes: 'Private edge notes', lead_lag_days: 3 });
   });
 });

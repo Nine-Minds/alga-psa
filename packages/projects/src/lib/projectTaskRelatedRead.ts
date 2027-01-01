@@ -3,7 +3,7 @@ import {
   coManagedProjectFamilyMask,
   CO_MANAGED_TASK_COLUMNS,
 } from '@alga-psa/co-managed/projectFieldMask';
-import { isProjectFamilyFieldHidden, projectFamilyCollectionNames, projectTaskTagsHidden } from '@alga-psa/types';
+import { isProjectFamilyCollectionHidden, isProjectFamilyFieldHidden, projectFamilyCollectionNames, projectFamilyFieldNames, projectTaskTagsHidden } from '@alga-psa/types';
 import { coManagedHiddenTaskFields } from '@alga-psa/co-managed/projectScreenRead';
 import { CO_MANAGED_ASSIGNEE_NAME_ALIASES } from '@alga-psa/co-managed/sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
@@ -72,7 +72,8 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
     ticketLinksHidden: taskDataHidden || hiddenTaskFields.has('ticket_links')
       || relatedCollectionHidden(redactedFields, 'project_ticket_links', TICKET_LINK_COLUMNS),
     tagsHidden: taskMask.dropRow || hiddenTaskFields.has('tags') || projectTaskTagsHidden(redactedFields),
-    dependenciesHidden: isCoManagedReadFieldHidden(redactedFields, projectFamilyCollectionNames('project_task_dependencies'))
-      || isProjectFamilyFieldHidden(redactedFields, 'project_tasks', 'dependencies'),
+    dependenciesHidden: isProjectFamilyCollectionHidden(
+      redactedFields, 'project_task_dependencies', projectFamilyFieldNames('project_tasks', 'dependencies'),
+    ),
   };
 }

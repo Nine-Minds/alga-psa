@@ -32,6 +32,7 @@ import type {
   ProjectServiceSource,
   ProjectStatus,
 } from '@alga-psa/types';
+import { isProjectFamilyFieldHidden, projectFamilyFieldNames } from '@alga-psa/types';
 import { resolveEffectiveServiceSource } from '@alga-psa/core';
 import { revalidatePath } from 'next/cache';
 import {
@@ -686,8 +687,10 @@ async function projectAuthorizedTaskDependencies(
     const identities = await query.whereIn('pt.task_id', endpointIds)
         .select<Array<{ task_id: string; project_id: string | null }>>('pt.task_id', 'pp.project_id');
     const taskIdsByProject = new Map<string, string[]>();
+    const projectByTask = new Map<string, string>();
     for (const { task_id, project_id } of identities) {
         if (!project_id) continue;
+        projectByTask.set(task_id, project_id);
         const taskIds = taskIdsByProject.get(project_id) ?? [];
         taskIds.push(task_id);
         taskIdsByProject.set(project_id, taskIds);
@@ -718,9 +721,14 @@ async function projectAuthorizedTaskDependencies(
         const successor = taskProjectionById.get(dependency.successor_task_id);
         // A hidden task row must not remain observable through a dependency edge.
         if (!predecessor || !successor) return [];
+        // An edge joins two tasks, so a restriction on either endpoint's project withholds the field.
+        const hidden = hiddenDependencyFields([
+            redactionsByProject.get(projectByTask.get(dependency.predecessor_task_id) ?? '') ?? [],
+            redactionsByProject.get(projectByTask.get(dependency.successor_task_id) ?? '') ?? [],
+        ]);
         // Do not spread the dependency query row: board/list readers may have joined raw
         // endpoint aliases onto it, bypassing the masked task projections below.
-        return [{
+        const edge: IProjectTaskDependency = {
             tenant: dependency.tenant,
             dependency_id: dependency.dependency_id,
             predecessor_task_id: dependency.predecessor_task_id,
@@ -750,8 +758,24 @@ async function projectAuthorizedTaskDependencies(
                 wbs_code: successor.wbs_code,
                 task_type_key: successor.task_type_key,
             },
-        }];
+        } as IProjectTaskDependency;
+        // A withheld field is omitted, never nulled: a null lead/lag or note would read as "set to nothing".
+        for (const field of hidden) delete (edge as unknown as Record<string, unknown>)[field];
+        return [edge];
     });
+}
+
+/** The dependency columns (notes, lead/lag, type and its dates) the readers' restrictions withhold. */
+const DEPENDENCY_FIELDS = ['dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] as const;
+function hiddenDependencyFields(redactions: readonly (readonly string[])[]): Set<string> {
+    const hidden = new Set<string>();
+    for (const redactedFields of redactions) {
+        for (const field of DEPENDENCY_FIELDS) {
+            if (isProjectFamilyFieldHidden(redactedFields, 'project_task_dependencies', field,
+                projectFamilyFieldNames('project_tasks', `dependencies.${field}`))) hidden.add(field);
+        }
+    }
+    return hidden;
 }
 
 async function projectAuthorizedTaskDependencyMap(

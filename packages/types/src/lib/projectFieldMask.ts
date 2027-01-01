@@ -33,13 +33,17 @@ function withoutFieldPrefixes(field: string): string {
 }
 
 /** Shared field-path matching for project redaction consumers. */
-export function isProjectReadFieldHidden(redactions: readonly string[], names: readonly string[]): boolean {
+export function isProjectReadFieldHidden(
+  redactions: readonly string[],
+  names: readonly string[],
+  { includeAncestors = true }: { includeAncestors?: boolean } = {},
+): boolean {
   return redactions.some((field) => {
     if (typeof field !== 'string') throw new TypeError('Project redactions must be strings.');
     if (field === '*' || field === 'fields') return true;
     const path = withoutFieldPrefixes(field);
     if (path === '*' || path === 'fields') return true;
-    return names.some((name) => projectFieldPathsOverlap(path, name));
+    return names.some((name) => projectFieldPathsOverlap(path, name, { includeAncestors }));
   });
 }
 
@@ -80,6 +84,18 @@ export function isProjectFamilyFieldHidden(
   extraNames: readonly string[] = [],
 ): boolean {
   return isProjectReadFieldHidden(redactions, [...projectFamilyFieldNames(resource, field), ...extraNames]);
+}
+
+/**
+ * True when the redactions hide a whole project-family collection (its table, singular or response spelling).
+ * A redaction of one column inside the collection (`dependencies.notes`) withholds that column, not the collection.
+ */
+export function isProjectFamilyCollectionHidden(
+  redactions: readonly string[],
+  resource: string,
+  extraNames: readonly string[] = [],
+): boolean {
+  return isProjectReadFieldHidden(redactions, [...projectFamilyCollectionNames(resource), ...extraNames], { includeAncestors: false });
 }
 
 /** Project tags are omitted when their collection or any displayed mapping field is hidden. */
