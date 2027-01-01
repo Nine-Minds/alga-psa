@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 507,
+    "statements": 502,
     "locks": 22
   },
   "denylist": [
