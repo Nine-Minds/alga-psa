@@ -65,7 +65,7 @@
   },
   {
     "id": "F005",
-    "description": "Project material picker (searchServiceCatalogForPicker in the projects package) requires an MSP principal plus service:read and inventory:read and returns only authorized fields (internal cost, cost currency, reorder point and stock totals never reach a caller without the matching permissions)",
+    "description": "Project material picker (searchServiceCatalogForPicker in the projects package) requires an MSP principal plus service:read; stock totals and reorder point are returned only with inventory:read, and cost and cost currency only with service:update",
     "implemented": true,
     "prdRefs": [
       "Per-area fix approach > Catalog cost projection",
@@ -76,7 +76,7 @@
     "category": "secrets",
     "severity": "high",
     "location": "packages/projects/src/actions/materialCatalogActions.ts:123-143 (searchServiceCatalogForPicker, ignores _user); packages/inventory/src/lib/materials.ts:590-669 (queryCatalogPickerItems); packages/auth/src/lib/withAuth.ts:151-177",
-    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query. Material pickers must require an MSP principal plus service:read and inventory:read, matching the fixed ticket action. Generic service selectors must require service:read and use an explicit non-cost projection; expose cost or inventory fields only through a stronger permission-checked projection. (Original finding: withAuth supplies only authentication and tenant; the project material picker ignores the user and returns internal cost, cost currency, reorder point and stock totals to any authenticated tenant user, including a client principal.) The tickets-package picker is the reference implementation (MSP principal, service:read, inventory:read).",
+    "suggestedFix": "Replace the duplicate catalog readers with one shared authorized catalog query. Material pickers must require an MSP principal plus service:read and inventory:read, matching the fixed ticket action. Generic service selectors must require service:read and use an explicit non-cost projection; expose cost or inventory fields only through a stronger permission-checked projection. (Original finding: withAuth supplies only authentication and tenant; the project material picker ignores the user and returns internal cost, cost currency, reorder point and stock totals to any authenticated tenant user, including a client principal.) The tickets-package picker is the reference implementation (MSP principal, service:read, inventory:read). (Decision, 2027-01: the project picker gate is service:read so that a default Project Manager can pick products. The ticket picker keeps service:read plus inventory:read.)",
     "verifyFirst": false
   },
   {
@@ -270,7 +270,7 @@
   },
   {
     "id": "F018",
-    "description": "Project material helpers listAvailableStockUnitsForMaterial and getServicePrices (projects and tickets packages) require an MSP principal plus service:read/inventory:read and return empty results otherwise",
+    "description": "Catalog price lookups and stock-unit choices require an MSP principal: project getServicePrices needs service:read; ticket getServicePrices and both listAvailableStockUnitsForMaterial need service:read plus inventory:read; other callers get empty results",
     "implemented": true,
     "prdRefs": [
       "Per-area fix approach > Catalog cost projection"
@@ -325,6 +325,20 @@
     "severity": "high",
     "location": "packages/billing/src/actions/qboItemImportActions.ts; packages/billing/src/services/accountingSync/qboItemImportService.ts",
     "suggestedFix": "Check service:update before invoking the mixed write path and exclude cost from read-only preview selection and serialization.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "getProjectBillingOverview checks the project record read (billing:read remains the permission) and refuses a hidden project exactly like a missing one",
+    "implemented": true,
+    "prdRefs": [
+      "Project billing overview"
+    ],
+    "fingerprint": "packages/billing/src/actions/projectBillingConfigActions.ts#getProjectBillingOverview",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/actions/projectBillingConfigActions.ts",
+    "suggestedFix": "Run the project record check before loading anything and map its refusal to 'Project not found'.",
     "verifyFirst": false
   }
 ]

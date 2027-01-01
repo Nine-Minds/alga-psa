@@ -68,8 +68,10 @@ Project authorization needs a façade equivalent to the ticket one. Today `packa
 One catalog query used by all pickers/selectors, parameterized by projection:
 
 - operational choice: service id, name, kind, billing method, unit; requires the minimum permission decided for the surface (`service:read`, or the narrow rule recorded in `SCRATCHPAD.md` for technician task/time-entry pickers).
-- picker: adds SKU, category, description, default rate/currency rate, tax rate; stock fields only with `inventory:read`; MSP principal required for material pickers (`service:read` + `inventory:read`, as the tickets picker already does).
-- cost-bearing: adds cost and cost currency; requires `service:update` (matching `getServiceCatalogCostInfo`).
+- picker: adds SKU, category, description, default rate/currency rate, tax rate; stock fields only with `inventory:read`; MSP principal required for material pickers. The ticket picker needs `service:read` + `inventory:read`. The project picker and its price lookup need `service:read`; `inventory:read` adds stock quantities, reorder point and serialized-unit choices.
+- cost-bearing: adds cost and cost currency; requires `service:update` (matching `getServiceCatalogCostInfo`). The rule "MSP principal with `service:update`" is defined once, in `@alga-psa/authorization/catalogCostAccess`.
+
+Quote responses omit the cost keys under the same rule, and quote saves and create-from-template treat a cost hidden by it as hidden: stored costs are kept. It is applied at the response boundary, not added to the decision's redacted fields, so conversion and stored PDFs are unaffected.
 
 Columns not allowed are omitted from the SELECT, so they are not in the response at all. Quote cost snapshots are resolved by the quote model from the catalog by service id, not taken from the browser.
 
@@ -102,6 +104,10 @@ The billing import can create catalog entries and update mapped entries in the s
 4. Hiding cost for callers without `service:update` removes the catalog-cost line in the project material edit drawer and the quote markup indicator for those callers; both must render cleanly when the field is absent.
 5. Errors for hidden records should not reveal existence (same shape for missing and denied where the surrounding module already conceals).
 
+## Project billing overview
+
+`getProjectBillingOverview` keeps `billing:read` as its permission and also checks that the caller can read the project record. A hidden project is refused exactly like a missing one.
+
 ## Data / API / Integrations
 
 No schema change required. REST: `ApiTicketController.addMaterial` already checks ticket access and `TicketService.addTicketMaterial` omits `client_id`; confirm it stays that way. Types: remove `client_id` from material action inputs; `IService` projections used by pickers get explicit narrower types.
@@ -116,7 +122,7 @@ Out of scope (see Non-goals).
 
 ## Rollout / Migration
 
-Code-only. No data migration. Behavioral change visible to users: pickers for callers lacking `service:update` no longer show cost; callers without `service:read`/`inventory:read` get empty pickers.
+Code-only. No data migration. Behavioral change visible to users: pickers for callers lacking `service:update` no longer show cost; callers without `service:read` get empty pickers; the ticket material picker is also empty without `inventory:read`. A Project Manager with default grants can pick and add untracked and non-serialized products; serialized products need `inventory:read`.
 
 ## Open Questions
 

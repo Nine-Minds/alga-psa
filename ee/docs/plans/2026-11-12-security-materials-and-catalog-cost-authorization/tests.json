@@ -69,7 +69,7 @@
   },
   {
     "id": "T009",
-    "description": "Action test: projects searchServiceCatalogForPicker returns no items and no cost/stock fields for a client principal, for an MSP user without service:read or inventory:read, and returns cost/stock fields for an MSP user with both; getServicePrices and listAvailableStockUnitsForMaterial likewise",
+    "description": "Action/DB test: project searchServiceCatalogForPicker and getServicePrices return nothing for a client principal or without service:read; stock keys appear only with inventory:read and cost keys only with service:update; ticket picker, ticket prices and both stock-unit lists still need service:read plus inventory:read",
     "implemented": true,
     "featureIds": [
       "F005",
@@ -147,6 +147,31 @@
     "implemented": true,
     "featureIds": [
       "F021"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "DB test with the default Project Manager grants: lists an untracked product without cost or stock keys and adds it to a project; a serialized product is refused with an inventory-read message and nothing is written",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F018"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "DB test: a billing:read user gets the same refusal from getProjectBillingOverview for a hidden project as for a missing one, and the overview for a visible project",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "DB and action tests: without service:update, saveQuoteWithItems keeps stored costs and returns no cost keys; create from template keeps template costs; conversion, getQuotePdfFileId and regenerateQuotePdf still work",
+    "implemented": true,
+    "featureIds": [
+      "F019"
     ]
   }
 ]
