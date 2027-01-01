@@ -354,6 +354,29 @@ Match the payment reference in the adjustment dialog to the same reference in th
 
 When an authorized receipt confirms completion, the dialog keeps it in view and retires its submission key. The next adjustment uses a fresh key. While `alga-pay` is enabled, authorized saved receipts remain available after closing the dialog or starting another adjustment, even if discovery fails or admission closes. When a submission has an unknown outcome, review the original payment, mode and amounts before retrying. The retry checks for a receipt first and keeps the original submission key for that mode. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
 
+**Repayment refunds on a partly paid invoice.** When the AlgaPay request is still open, Alga closes it before sending the refund. It takes the repayment hold (no payment links, reminders, renewals, amendments or automatic debits), withdraws the request, confirms that it is closed, and then sends the refund once. A payment already in progress is never cancelled: Alga waits, then reads the request again. A new repayment is refused unless the connection has `payment_requests:read` and `payment_requests:write`.
+
+While the refund has not been sent, the staff invoice view and the adjustment receipt show the amount, the reason and whether staff must act. The client portal does not show it.
+
+| Reason shown | Meaning | Staff must act |
+|---|---|---|
+| Queued | Accepted and not yet attempted | No |
+| Closing the old request | Close requested, not yet confirmed | No |
+| Payment in progress | Alga waits for that payment to finish | No |
+| Request does not match | The AlgaPay request does not match the invoice; nothing is withdrawn or sent | Yes |
+| Close not permitted | The connection lacks permission, or AlgaPay refused | Yes |
+| Connection unavailable | AlgaPay cannot be reached or the connection is unusable | Only if the connection must be fixed |
+| Refund failed | AlgaPay confirmed the failure; the invoice stays held | Yes: retry, or release collection |
+| Needs review | The command stopped, or an earlier release is unresolved | Yes |
+
+After a confirmed refund failure, staff can retry the refund or release collection of the unchanged balance. An unknown or parked refund result does not allow release.
+
+Conditions for switching on partly paid repayment refunds (the flag opens all adjustment modes together):
+
+- The automatic close is merged and deployed.
+- Live AlgaPay is confirmed to withdraw a partly paid request, and to refund a payment whose request is withdrawn. Only the emulator has shown this.
+- Staff have a screen for releasing collection (S27/S28). The server action exists; no screen calls it yet.
+
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
 has the same name. It replaces the 2.0 release flag `release-v2-0-feature`, which nothing reads any

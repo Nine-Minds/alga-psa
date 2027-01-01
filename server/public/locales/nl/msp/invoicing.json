@@ -1101,6 +1101,20 @@
         "return": "Kosten voor terugstorting",
         "dispute": "Geschilkosten",
         "payout": "Uitbetalingskosten"
+      },
+      "repaymentWait": {
+        "queued": "Een terugbetaling van {{amount}} wacht. Alga heeft deze in de wachtrij gezet en verstuurt hem binnenkort.",
+        "closing_request": "Een terugbetaling van {{amount}} wacht. Alga sluit het oude betaalverzoek en verstuurt de terugbetaling zodra AlgaPay bevestigt dat het gesloten is.",
+        "active_payment": "Een terugbetaling van {{amount}} wacht. Er loopt nog een betaling op het oude verzoek. Alga sluit het verzoek en verstuurt de terugbetaling zodra die betaling klaar is.",
+        "request_mismatch": "Een terugbetaling van {{amount}} wacht. Het betaalverzoek in AlgaPay komt niet overeen met deze factuur, dus de terugbetaling is niet verstuurd. Controleer het verzoek in AlgaPay.",
+        "close_not_permitted": "Een terugbetaling van {{amount}} wacht. Alga mag het oude betaalverzoek niet sluiten. Autoriseer de AlgaPay-verbinding opnieuw met rechten voor betaalverzoeken.",
+        "connection_unavailable": "Een terugbetaling van {{amount}} wacht. AlgaPay is via deze verbinding niet bereikbaar. Controleer de AlgaPay-verbinding als dit aanhoudt.",
+        "refund_failed": "Een terugbetaling van {{amount}} is mislukt. Probeer de terugbetaling opnieuw of geef de inning van het ongewijzigde saldo vrij.",
+        "needs_review": "Een terugbetaling van {{amount}} is aangehouden en gaat niet vanzelf verder. Controleer de betaling voordat u verdere actie onderneemt.",
+        "actionRequired": "Actie van een medewerker is vereist.",
+        "noAction": "Er is geen actie nodig.",
+        "since": "Wacht sinds {{date}}.",
+        "nextCheck": "Volgende controle {{date}}."
       }
     },
     "acceptTaxDialog": {

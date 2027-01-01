@@ -29,12 +29,16 @@ import {
   parseMinorAmount,
 } from './delegationMutationGuard';
 import { deferWhileExternalRefundHeld } from './externalRefundDeferral';
+import { hasLiveRepaymentClose } from './repaymentRefundState';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+
+const REPAYMENT_HOLD_REASON = 'repayment_collection_hold';
+const REPAYMENT_REFUND_OWNS_CLOSE = 'repayment_refund_owns_close';
 
 /**
  * Outbox command handlers for Slice S9 delegation consistency
@@ -572,6 +576,30 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         };
       }
 
+      // A queued repayment refund closes the request itself and tolerates the
+      // payer finishing first; this command would park and flag that outcome.
+      if (payload.reason === REPAYMENT_HOLD_REASON) {
+        if (await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+            ? hasLiveRepaymentClose(tx.knexTx, ctx.tenant, ctx.connectionId, delegation.delegation_id)
+            : false)) {
+          return { outcome: 'defer', errorCode: REPAYMENT_REFUND_OWNS_CLOSE, delayMs: DEFER_DELAY_MS };
+        }
+        // The refund may have finished the job while this command waited. Local
+        // state follows the invoice balance after posting, so ask AlgaPay.
+        if (ctx.command.last_error_code === REPAYMENT_REFUND_OWNS_CLOSE) {
+          const remote = await ctx.client.getPaymentRequest(delegation.remote_request_id);
+          if (remote.request_id === delegation.remote_request_id &&
+              (remote.state === 'paid' || remote.state === 'withdrawn')) {
+            return {
+              outcome: 'succeeded',
+              delegationPatch: buildDelegationPatchFromRemoteRequest(delegation, remote, ctx.clock().toISOString(), {
+                writerGeneration: ctx.route.writerGeneration,
+              }),
+            };
+          }
+        }
+      }
+
       const body: WithdrawPaymentRequestRequest = WithdrawPaymentRequestRequestSchema.parse({
         reason: payload.reason,
         ...(payload.initiator_reference
@@ -974,8 +1002,11 @@ export function createAlgaPayPaymentRequestReadStatusHandler(): AlgaPayCommandHa
         // Revoke the old request (including a partly paid one). The existing
         // withdrawal handler preserves active-attempt conflicts for reconciliation.
         const localVersion = latestDelegation.coordination_state.pending_local_change_version ?? 1;
-        await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, tx =>
-          tx.insertCommand(ctx.tenant, {
+        await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
+          // While a repayment refund is queued, it owns closing this request.
+          if (tx.knexTx && await hasLiveRepaymentClose(
+              tx.knexTx, ctx.tenant, ctx.connectionId, latestDelegation.delegation_id)) return;
+          await tx.insertCommand(ctx.tenant, {
             connectionId: ctx.connectionId,
             delegationId: latestDelegation.delegation_id,
             operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
@@ -985,11 +1016,11 @@ export function createAlgaPayPaymentRequestReadStatusHandler(): AlgaPayCommandHa
               invoice_id: latestDelegation.invoice_id,
               if_match_revision: remote.revision,
               requires_zero_balance: false,
-              reason: 'repayment_collection_hold',
+              reason: REPAYMENT_HOLD_REASON,
             },
             nextAttemptAt: ctx.clock(),
-          }),
-        );
+          });
+        });
       }
 
       return {

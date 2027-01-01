@@ -14,7 +14,7 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { deriveAlgaPayCustomerRef, deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
+import { closeRepaymentRequest } from './repaymentRequestClosure';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -221,26 +221,10 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
             : undefined)
           : undefined;
         if (adjustment?.mode === 'repayment') {
-          // Guest checkout uses provider authority. A queued withdrawal or a
-          // local hold cannot protect links already issued to the payer.
-          const protectionRequired = {
-            outcome: 'defer', errorCode: 'repayment_provider_withdrawal_required', delayMs: 60_000,
-          } as const;
-          const delegation = ctx.route.delegation;
-          const config = ctx.referenceConfig;
-          const requestId = delegation?.remote_request_id;
-          if (!requestId || !config || delegation.invoice_id !== adjustment.source_invoice_id ||
-              payload.invoice_id !== adjustment.source_invoice_id) return protectionRequired;
-          const remote = await ctx.client.getPaymentRequest(requestId);
-          if (remote.request_id !== requestId || remote.revision < delegation.revision ||
-              remote.currency !== adjustment.currency_code ||
-              remote.external_reference !== deriveAlgaPayInvoiceExternalRef(config, ctx.tenant, adjustment.source_invoice_id) ||
-              remote.customer_reference !== deriveAlgaPayCustomerRef(config, ctx.tenant, {
-                billingProfileId: adjustment.billing_profile_id, clientId: adjustment.client_id,
-              }) ||
-              !['paid', 'withdrawn'].includes(remote.state) || remote.amount_remaining !== 0 || remote.active_attempt_id) {
-            return protectionRequired;
-          }
+          // Guest checkout uses provider authority, so a local hold alone
+          // cannot protect links already issued to the payer.
+          const waiting = await closeRepaymentRequest(ctx, adjustment, payload.invoice_id);
+          if (waiting) return waiting;
         }
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,

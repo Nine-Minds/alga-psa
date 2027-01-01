@@ -1131,6 +1131,20 @@
         "return": "Opłata za zwrot",
         "dispute": "Opłata za spór",
         "payout": "Opłata za wypłatę"
+      },
+      "repaymentWait": {
+        "queued": "Zwrot {{amount}} oczekuje. Alga dodała go do kolejki i wkrótce go wyśle.",
+        "closing_request": "Zwrot {{amount}} oczekuje. Alga zamyka stare żądanie płatności i wyśle zwrot, gdy AlgaPay potwierdzi jego zamknięcie.",
+        "active_payment": "Zwrot {{amount}} oczekuje. Płatność na stare żądanie nadal trwa. Alga zamknie żądanie i wyśle zwrot po zakończeniu tej płatności.",
+        "request_mismatch": "Zwrot {{amount}} oczekuje. Żądanie płatności w AlgaPay nie pasuje do tej faktury, dlatego zwrot nie został wysłany. Sprawdź żądanie w AlgaPay.",
+        "close_not_permitted": "Zwrot {{amount}} oczekuje. Alga nie ma uprawnień do zamknięcia starego żądania płatności. Autoryzuj ponownie połączenie AlgaPay z uprawnieniami do żądań płatności.",
+        "connection_unavailable": "Zwrot {{amount}} oczekuje. AlgaPay jest niedostępne przez to połączenie. Jeśli problem się utrzymuje, sprawdź połączenie AlgaPay.",
+        "refund_failed": "Zwrot {{amount}} nie powiódł się. Ponów zwrot lub odblokuj pobieranie niezmienionego salda.",
+        "needs_review": "Zwrot {{amount}} jest wstrzymany i nie zostanie wznowiony samoczynnie. Sprawdź płatność przed podjęciem dalszych działań.",
+        "actionRequired": "Wymagane jest działanie pracownika.",
+        "noAction": "Nie trzeba nic robić.",
+        "since": "Oczekuje od {{date}}.",
+        "nextCheck": "Następne sprawdzenie: {{date}}."
       }
     },
     "acceptTaxDialog": {

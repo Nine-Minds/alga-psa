@@ -1101,6 +1101,20 @@
         "return": "Return fee",
         "dispute": "Dispute fee",
         "payout": "Payout fee"
+      },
+      "repaymentWait": {
+        "queued": "A {{amount}} refund is waiting. Alga has queued it and will send it shortly.",
+        "closing_request": "A {{amount}} refund is waiting. Alga is closing the old payment request and will send the refund once AlgaPay confirms it is closed.",
+        "active_payment": "A {{amount}} refund is waiting. A payment on the old request is still in progress. Alga will close the request and send the refund when that payment finishes.",
+        "request_mismatch": "A {{amount}} refund is waiting. The payment request in AlgaPay does not match this invoice, so the refund has not been sent. Check the request in AlgaPay.",
+        "close_not_permitted": "A {{amount}} refund is waiting. Alga is not permitted to close the old payment request. Reauthorize the AlgaPay connection with payment request permissions.",
+        "connection_unavailable": "A {{amount}} refund is waiting. AlgaPay cannot be reached through this connection. Check the AlgaPay connection if this continues.",
+        "refund_failed": "A {{amount}} refund failed. Retry the refund, or release collection of the unchanged balance.",
+        "needs_review": "A {{amount}} refund is on hold and will not continue by itself. Review the payment before taking further action.",
+        "actionRequired": "Staff action is required.",
+        "noAction": "No action is needed.",
+        "since": "Waiting since {{date}}.",
+        "nextCheck": "Next check {{date}}."
       }
     },
     "acceptTaxDialog": {

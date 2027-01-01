@@ -386,7 +386,7 @@ export async function resolveInvoiceCollectionOwner(
 
     if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
 
-    return probeDirectProvider(deps, tenantId, 'direct-provider');
+    return await probeDirectProvider(deps, tenantId, 'direct-provider');
   } catch (error) {
     logger.error('[billing/invoiceCollectionOwner] unexpected failure; resolving none', { tenantId, invoiceId, error });
     return { owner: 'none', reason: 'provider-error', providerError: error };
