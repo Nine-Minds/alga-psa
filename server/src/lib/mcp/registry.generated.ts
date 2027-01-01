@@ -41956,8 +41956,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string",
               "enum": [
                 "pending",
+                "awaiting_payment",
                 "succeeded",
                 "failed",
+                "unpaid",
                 "cancelled"
               ]
             },

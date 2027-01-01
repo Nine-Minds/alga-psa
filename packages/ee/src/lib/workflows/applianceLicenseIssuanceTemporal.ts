@@ -28,3 +28,13 @@ export async function startApplianceLicenseIssuance(
     'Appliance license issuance is only available in the Enterprise Edition.'
   );
 }
+
+export type ApplianceLicenseIssuanceState = 'not_found' | 'running' | 'completed' | 'failed';
+
+export async function getApplianceLicenseIssuanceState(
+  _paymentIntentId: string
+): Promise<ApplianceLicenseIssuanceState> {
+  throw new Error(
+    'Appliance license issuance is only available in the Enterprise Edition.'
+  );
+}

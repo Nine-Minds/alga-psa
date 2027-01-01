@@ -30,7 +30,8 @@ const TAKES_OPERATION = new Set([
   'packages/db/src/lib/accountingAudit.ts', 'packages/db/src/lib/auditLog.ts', 'packages/db/src/lib/invoiceAudit.ts',
   'packages/integrations/src/actions/externalMappingActions.ts', 'packages/integrations/src/lib/providerDisconnect/audit.ts',
   'server/src/lib/api/services/documents/fetchHostSettings.ts', 'server/src/lib/mobileAuth/mobileAuthService.ts',
-  'server/src/lib/service-requests/submissionAudit.ts', 'shared/workflow/runtime/actions/businessOperations/shared.ts',
+  'shared/lib/serviceRequests/submissionAudit.ts', 'shared/lib/serviceRequests/transitionSubmission.ts',
+  'shared/workflow/runtime/actions/businessOperations/shared.ts',
 ]);
 
 interface Write { at: string; table?: string; operation?: string; action?: string }

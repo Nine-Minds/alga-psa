@@ -1,3 +1,4 @@
+import { SERVICE_REQUEST_EXECUTION_STATUSES } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import type { ZodTypeAny } from 'zod';
 import {
   serviceRequestCatalogQuerySchema,
@@ -40,7 +41,7 @@ export function registerServiceRequestsV1Routes(
         // 'cancelled' reaches this endpoint through an idempotent replay: the MSP can
         // retire a stored submission, and a repeated clientSubmissionKey returns it as it
         // now stands.
-        executionStatus: zOpenApi.enum(['pending', 'succeeded', 'failed', 'cancelled']),
+        executionStatus: zOpenApi.enum(SERVICE_REQUEST_EXECUTION_STATUSES),
         ticketId: zOpenApi.string().uuid().nullable(),
       }),
     }),
