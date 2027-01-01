@@ -2,7 +2,7 @@
 import React from 'react';
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ClientTagsProvider } from '@alga-psa/ui/context/ClientTagsContext';
 import type { ClientPickerSearchFn } from '@alga-psa/ui/components/AsyncClientPicker';
 import type { IProject } from '@alga-psa/types';
@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   contacts: vi.fn(async () => []),
   search: vi.fn(async () => []),
   searchClients: vi.fn<ClientPickerSearchFn>(),
+  tableMount: vi.fn(),
   tableClients: vi.fn(async (_ids: string[]) => []),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: h.t, i18n: { language: 'en' } }) }));
@@ -43,6 +44,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, currentPage, pageSize, onVisibleRowsChange }: {
     data: IProject[]; currentPage: number; pageSize: number; onVisibleRowsChange?: (rows: IProject[]) => void;
   }) => {
+    React.useEffect(() => { h.tableMount(); }, []);
     React.useEffect(() => { onVisibleRowsChange?.(data.slice(0, pageSize)); }, [data, pageSize, onVisibleRowsChange]);
     return <div data-testid="project-rows" data-page={currentPage}>
       {data.map(project => <div key={project.project_id}>{project.project_name}</div>)}
@@ -97,6 +99,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView ??= () => {};
   window.history.replaceState(null, '', '/msp/projects');
+  h.tableMount.mockClear();
   h.tableClients.mockClear();
   h.listViews.mockReset().mockResolvedValue({ views: [], defaultViewId: null, canShare: false });
   h.getView.mockReset();
@@ -217,6 +220,7 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
     { label: 'confirmed deleted client', obsolete: true, clientId: 'deleted', rows: ['Late client', 'Other client'] },
     { label: 'client beyond page one', obsolete: false, clientId: 'directory-204', rows: ['Late client'] },
     { label: 'failed lookup', obsolete: undefined, clientId: 'directory-204', rows: ['Late client'] },
+    { label: 'returned lookup error', obsolete: { error: 'Lookup unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
     { label: 'returned authorization refusal', obsolete: { actionError: 'Access unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
   ])('applies the correct filters and rows for $label', async ({ obsolete, clientId, rows }) => {
     const view = {
@@ -227,18 +231,28 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
       window.history.replaceState(null, '', '/msp/projects?view=saved-view');
     }
     const collection = { views: [view], defaultViewId: entry === 'personal default' ? view.view_id : null, canShare: false };
-    if (obsolete === undefined) h.isObsolete.mockRejectedValue(new Error('Lookup failed'));
-    else h.isObsolete.mockResolvedValue(obsolete);
+    let completeLookup!: () => void;
+    h.isObsolete.mockReturnValue(new Promise((resolve, reject) => {
+      completeLookup = () => {
+        if (obsolete === undefined) reject(new Error('Lookup failed'));
+        else resolve(obsolete);
+      };
+    }));
     const initialProjects = [
       { project_id: 'p1', project_name: 'Late client', client_id: 'directory-204', is_inactive: true },
       { project_id: 'p2', project_name: 'Other client', client_id: 'c2', is_inactive: true },
       { project_id: 'p3', project_name: 'Active project', client_id: 'directory-204', is_inactive: false },
     ] as IProject[];
 
-    render(<Projects initialListViews={{ collection, view, invalidView: false } as never} initialProjects={initialProjects} canCreateProjects={false} />);
+    render(<Projects initialListViews={{ collection, view: entry === 'direct link' ? view : null, invalidView: false } as never} initialProjects={initialProjects} canCreateProjects={false} />);
+
+    await waitFor(() => expect(h.isObsolete).toHaveBeenCalledExactlyOnceWith(clientId));
+    expect(h.tableMount).toHaveBeenCalledTimes(1);
+    await act(async () => completeLookup());
 
     await waitFor(() => {
       const params = new URLSearchParams(window.location.search);
+      expect(h.tableMount).toHaveBeenCalledTimes(2);
       expect(params.get('view') ?? collection.defaultViewId).toBe(view.view_id);
       expect(params.get('status')).toBeNull();
       expect(params.get('clientId')).toBeNull();

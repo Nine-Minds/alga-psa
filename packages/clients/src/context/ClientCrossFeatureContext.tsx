@@ -1,6 +1,8 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import type { ClientQuickViewContactOption, ClientLocationContact, ClientLocationMutation, IClient, IClientLocation, ClientLocationView, IClientWithLocation, ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -221,6 +223,9 @@ export interface ClientCrossFeatureCallbacks {
   mutateClientQuickViewLocation?: (
     clientId: string, mutation: ClientLocationMutation, sourceProjectId?: string,
   ) => Promise<void | ActionMessageError | ActionPermissionError>;
+  previewClientCadenceChange?: (
+    input: PreviewClientCadenceChangeInput
+  ) => Promise<ClientCadenceChangePreview | ActionMessageError | ActionPermissionError>;
   renderQuickAddTicket: (props: QuickAddTicketRenderProps) => ReactNode;
   getTicketFormOptions: () => Promise<TicketFormOptions>;
   renderSurveySummaryCard: (props: SurveySummaryRenderProps) => ReactNode;

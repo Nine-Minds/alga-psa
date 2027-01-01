@@ -389,7 +389,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
       placeholder={placeholder}
       selectedLabel={(() => {
         const label = isMulti ? multiLabel : selected?.client_name;
-        return label && formatSelectedLabel ? formatSelectedLabel(label) : label;
+        return label ? (formatSelectedLabel?.(label) ?? label) : placeholder;
       })()}
       selectedTrailing={isMulti ? undefined : <EntityTagBadges tags={selected?.displayTags} maxBadges={2} />}
       selectedIcon={

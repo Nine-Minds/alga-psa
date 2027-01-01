@@ -161,7 +161,7 @@ describe('ticket client lookup authorization integration', () => {
     expect(JSON.stringify(options)).not.toContain('Hidden street canary');
   });
 
-  it('filters record-denied clients and masks record-redacted picker identity', async () => {
+  it('excludes denied clients and clients whose picker identity is redacted', async () => {
     state.permittedClientIds = new Set(['client-1', 'client-denied', 'client-redacted']);
     state.clientRows = [
       { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, lifecycle_status: 'active', default_currency_code: 'CAD', notes: 'private' },
@@ -172,9 +172,9 @@ describe('ticket client lookup authorization integration', () => {
     const result = await searchClientsForPicker();
     expect(result.clients).toEqual([
       { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [], lifecycle_status: 'active', default_currency_code: 'CAD' },
-      { client_id: 'client-redacted', client_name: null, client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [], lifecycle_status: null, default_currency_code: null },
     ]);
-    expect(result.total).toBe(2);
+    expect(result.total).toBe(1);
+    await expect(searchClientsForPicker({ ids: ['client-redacted'] })).resolves.toEqual({ clients: [], total: 0 });
     expect(state.lastClientNarrowing).toBe(true);
   });
   it.each(['no coarse permission', 'out of scope', 'hidden field', 'authorized'])(

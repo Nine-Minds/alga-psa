@@ -882,7 +882,7 @@ describe('project action authorization boundaries', () => {
     const result = await updateProjectClientQuickView('c1', { client_name: 'Changed name' });
 
     expect(state.updateQuickViewClient).toHaveBeenCalledWith(
-      'c1', { client_name: 'Changed name' }, { preserveOmittedBilling: true },
+      'c1', { client_name: 'Changed name' },
     );
     expect(result).toMatchObject({ client_id: 'c1', client_name: 'Changed name', tax_id_number: null, billing_email: null });
     expect(JSON.stringify(result)).not.toContain('SECRET');
@@ -909,7 +909,7 @@ describe('project action authorization boundaries', () => {
 
     expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
       properties: { industry: 'Updated industry' },
-    }), { preserveOmittedBilling: true });
+    }));
     expect(state.updateQuickViewClient.mock.calls[0][1]).not.toHaveProperty('client_name');
     expect(state.clientRows[0].client_name).toBe('Stored client name');
     expect(state.clientRows[0].properties).toEqual({ industry: 'Updated industry' });
@@ -949,7 +949,7 @@ describe('project action authorization boundaries', () => {
 
     expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
       properties: { industry: 'Updated industry' },
-    }), { preserveOmittedBilling: true });
+    }));
     expect(state.clientRows[0].properties).toEqual({ website: 'https://stored.example', industry: 'Updated industry', notes: 'keep me' });
     expect(saved?.properties).toEqual({ website: null, industry: 'Updated industry', notes: 'keep me' });
     expect(JSON.stringify(saved)).not.toContain('https://stored.example');

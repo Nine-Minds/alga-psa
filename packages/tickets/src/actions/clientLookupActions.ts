@@ -440,6 +440,7 @@ export const searchClientsForPicker = withAuth(async (
   const { clients, total } = await searchClientsForPickerModel(knex, tenant, user, params, {
     narrowQuery: (query) => { narrowing.apply(query); },
     includeLogos: !needsMatchProjection,
+    requireClientName: true,
     includeNameMatches: needsMatchProjection,
     filterClientIds: needsMatchProjection ? async (ids, trx, nameMatches) => {
       const decide = hasRecordPolicies ? await createClientAccessDecider(trx, tenant, user) : null;
@@ -449,11 +450,11 @@ export const searchClientsForPicker = withAuth(async (
         await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
           const decision = decide ? await decide({ client_id }) : { allowed: true, redactedFields: [] };
           const hidden = (field: string) => isClientQuickViewFieldHidden(decision.redactedFields, field);
-          if (!decision.allowed || hidden('client_id')) return;
+          if (!decision.allowed || hidden('client_id') || hidden('client_name')) return;
           // The full search index includes billing and location data. A restricted match
           // must be independently supported by the visible picker label.
           if (nameMatches && (!billingVisible || decision.redactedFields.length > 0)
-            && (!nameMatches.has(client_id) || hidden('client_name'))) return;
+            && !nameMatches.has(client_id)) return;
           if (!isLookup && (
             (params.status !== 'all' && hidden('is_inactive'))
             || (params.clientType && params.clientType !== 'all' && hidden('client_type'))
@@ -471,7 +472,7 @@ export const searchClientsForPicker = withAuth(async (
     return redactedFields ? [{ client, redactedFields }] : [];
   });
   const tagEligible = allowedClients.filter(({ redactedFields }) =>
-    !['client_name', 'tags', 'displayTags'].some(field => isClientQuickViewFieldHidden(redactedFields, field)));
+    !['tags', 'displayTags'].some(field => isClientQuickViewFieldHidden(redactedFields, field)));
   const tagged = await attachDisplayTags(knex, tenant, user, 'client', tagEligible.map(({ client }) => client), (c) => c.client_id);
   const tagsByClientId = new Map(tagged.map((client) => [client.client_id, client.displayTags ?? []]));
   const projectedClients = allowedClients.flatMap(({ client, redactedFields }) => {
@@ -491,7 +492,7 @@ export const searchClientsForPicker = withAuth(async (
   });
 
   return {
-    clients: projectedClients as TaggedSearchClientsForPickerResult['clients'],
+    clients: projectedClients,
     total,
   };
 });

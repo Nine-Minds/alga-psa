@@ -3718,6 +3718,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
+      "filesMissing": "Inte sparad: {{names}}. Be avsändaren att skicka igen.",
       "reply": "Svara",
       "replyingTo": "Svar till {{name}}",
       "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",

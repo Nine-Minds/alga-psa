@@ -375,7 +375,7 @@ function ProjectsList({ initialProjects, initialListViews, initialProjectTags, i
         const checks = await Promise.allSettled(unchecked.map((id) => isSavedProjectViewClientObsolete(id)));
         const existing = unchecked.filter((_, index) => {
           const check = checks[index];
-          return check.status === 'rejected' || !check.value;
+          return check.status === 'rejected' || check.value !== true;
         });
         if (cancelled) return;
         unchecked.forEach((id) => checkedViewClientIdsRef.current.add(id));

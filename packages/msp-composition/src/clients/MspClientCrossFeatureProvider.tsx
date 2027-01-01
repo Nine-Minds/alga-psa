@@ -26,6 +26,7 @@ import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketA
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
 import { loadClientSlaPolicies } from './loadClientSlaPolicies';
+import { previewClientCadenceChange } from '@alga-psa/billing/actions/billingScheduleActions';
 import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
 import { getTeamsMeetingCapability } from '@alga-psa/scheduling/actions/appointmentRequestManagementActions';
 import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/scheduling/actions/onlineMeetingSchedulingActions';
@@ -277,6 +278,7 @@ export function MspClientCrossFeatureProvider({
       renderHourBlocksSection,
       renderClientOpportunities,
       renderClientBillingProfileSpend,
+      previewClientCadenceChange,
       renderClientUnresolvedChargeReview,
       renderClientTickets,
       renderClientRecurringTickets,

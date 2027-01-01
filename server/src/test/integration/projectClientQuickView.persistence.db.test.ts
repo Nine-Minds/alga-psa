@@ -11,7 +11,7 @@ import {
   createInventoryTestTenant,
   getInventoryTestDatabaseConnection,
 } from '../../../../packages/inventory/src/test-utils/inventoryTestDatabase';
-import { getProject, getProjects, getProjectDetails, getProjectMetadata, loadProjectListItemsByIds, getProjectClientLocationEquipment, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientQuickViewTags, updateProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
+import { getProjectContactOptions, getProject, getProjects, getProjectDetails, getProjectMetadata, loadProjectListItemsByIds, getProjectClientLocationEquipment, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientQuickViewTags, updateProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
 
 const state = vi.hoisted(() => ({
   tenant: '',
@@ -127,7 +127,7 @@ beforeAll(async () => {
   await actionDb.transaction(async (trx) => {
     await trx('roles').insert({ tenant, role_id: roleId, role_name: 'Tag reader', msp: true, client: false });
     await trx('user_roles').insert({ tenant, user_id: state.user.user_id, role_id: roleId });
-    for (const [resource, action] of [['client', 'read'], ['client', 'update'], ['tag', 'read'], ['tag', 'create']]) {
+    for (const [resource, action] of [['client', 'read'], ['client', 'update'], ['billing', 'update'], ['tag', 'read'], ['tag', 'create']]) {
       const permissionId = randomUUID();
       await trx('permissions').insert({
         tenant, permission_id: permissionId, resource, action, msp: true, client: false,
@@ -316,6 +316,8 @@ it.each(['no permission', 'hidden name', 'unrestricted'] as const)(
   'projects the assigned contact on every project response for %s', async (access) => {
     await otherDb('projects').where({ tenant: state.tenant, project_id: projectId })
       .update({ contact_name_id: newContact });
+    await otherDb('contacts').where({ tenant: state.tenant, contact_name_id: newContact })
+      .update({ is_inactive: true });
     state.contactRead = access !== 'no permission';
     state.hiddenContactFields = access === 'hidden name' ? ['contacts.full_name'] : [];
 
@@ -338,7 +340,11 @@ it.each(['no permission', 'hidden name', 'unrestricted'] as const)(
         expect.soft(row).not.toHaveProperty('contact_name');
       }
     }
-    if (access !== 'unrestricted') {
+    if (access === 'unrestricted') {
+      expect(await getProjectContactOptions(clientId)).toEqual([
+        { contact_name_id: previousContact, full_name: 'Billing contact 0' },
+      ]);
+    } else {
       for (const response of [metadata, detail]) {
         expect.soft(JSON.stringify(response)).not.toContain(newContact);
         expect.soft(JSON.stringify(response)).not.toContain('Billing contact 1');

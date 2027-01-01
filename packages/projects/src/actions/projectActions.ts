@@ -886,7 +886,7 @@ async function projectAssignedContacts(
     const ids = [...new Set(projects.flatMap(project =>
         project.client_id && project.contact_name_id && project.contact_name ? [project.contact_name_id] : [],
     ))];
-    const options = ids.length ? await loadReadableContactOptions(trx, tenant, user, { assignedContactIds: ids }) : [];
+    const options = ids.length ? await loadReadableContactOptions(trx, tenant, user, { assignedContactIds: ids, includeInactive: true }) : [];
     const readable = new Map(options.map(contact => [contact.contact_name_id, contact]));
     for (const project of projects) {
         const contact = project.contact_name_id && readable.get(project.contact_name_id);
@@ -1294,7 +1294,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
   const { safePatch } = authorized;
   for (const field of CLIENT_QUICK_VIEW_READ_ONLY_FIELDS) delete safePatch[field];
   const updateResult = await updateClient(
-    clientId, safePatch as Partial<Omit<IClient, 'account_manager_full_name'>>, { preserveOmittedBilling: true },
+    clientId, safePatch as Partial<Omit<IClient, 'account_manager_full_name'>>,
   );
   if (!updateResult || typeof updateResult !== 'object' || !('client_id' in updateResult)) {
     return updateResult as ActionMessageError | ActionPermissionError | null;

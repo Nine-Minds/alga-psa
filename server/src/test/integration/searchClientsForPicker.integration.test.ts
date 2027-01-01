@@ -11,6 +11,7 @@ const context = vi.hoisted(() => ({
   allowed: true,
   userType: 'internal',
   logoCalls: [] as string[][],
+  hiddenClientNames: new Set<string>(),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
@@ -34,6 +35,24 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
     return new Map(ids.map((id) => [id, `/logo/${id}`]));
   }),
 }));
+
+vi.mock('@alga-psa/authorization/clientReadAuthorization', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/clientReadAuthorization')>()),
+  createClientAccessDecider: async () => async ({ client_id }: { client_id: string }) => ({
+    allowed: true,
+    redactedFields: context.hiddenClientNames.has(client_id) ? ['clients.client_name'] : [],
+  }),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/clientScopeAuthorization')>();
+  return {
+    ...actual,
+    createClientScopeContext: async (...args: Parameters<typeof actual.createClientScopeContext>) => {
+      const scope = await actual.createClientScopeContext(...args);
+      return context.hiddenClientNames.size ? { ...scope, hasRecordPolicies: true } : scope;
+    },
+  };
+});
 
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { searchClientsForPicker as searchClientsForPickerFromTickets } from '@alga-psa/tickets/actions/clientLookupActions';
@@ -206,5 +225,26 @@ it('tickets-local action rejects non-internal users and users without client:rea
   } finally {
     context.userType = 'internal';
     context.allowed = true;
+  }
+});
+
+it('fills ticket picker pages using only clients with readable names', async () => {
+  context.hiddenClientNames = new Set([ids.bulk0, ids.bulk2, ids.bulk3]);
+  try {
+    const first = await searchClientsForPickerFromTickets({ search: 'Bulk 0', pageSize: 3 });
+    const next = await searchClientsForPickerFromTickets({ search: 'Bulk 0', pageSize: 3, page: 1 });
+    const last = await searchClientsForPickerFromTickets({ search: 'Bulk 0', pageSize: 3, page: 2 });
+    expect([first.total, next.total, last.total]).toEqual([7, 7, 7]);
+    expect([names(first), names(next), names(last)]).toEqual([
+      ['Bulk 01', 'Bulk 04', 'Bulk 05'], ['Bulk 06', 'Bulk 07', 'Bulk 08'], ['Bulk 09'],
+    ]);
+    await expect(searchClientsForPickerFromTickets({ search: 'Bulk 00' })).resolves.toEqual({ clients: [], total: 0 });
+    await expect(searchClientsForPickerFromTickets({ ids: [ids.bulk2] })).resolves.toEqual({ clients: [], total: 0 });
+    // Browsing without a search term still applies the name decision before paging.
+    const browse = await searchClientsForPickerFromTickets({ pageSize: 4 });
+    expect(names(browse)).toEqual(['Acme Widgets', 'Bravo Logistics', 'Bulk 01', 'Bulk 04']);
+    expect(browse.total).toBe(60);
+  } finally {
+    context.hiddenClientNames.clear();
   }
 });

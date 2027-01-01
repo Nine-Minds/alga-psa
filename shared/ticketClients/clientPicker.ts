@@ -83,6 +83,7 @@ export async function searchClientsForPicker(
     /** Provide independently matched labels so authorization can discard matches on other fields. */
     includeNameMatches?: boolean;
     includeLogos?: boolean;
+    requireClientName?: boolean;
     /** Restrict search to the picker label when other indexed fields may be redacted. */
     searchNameOnly?: boolean;
   } = {}
@@ -110,6 +111,7 @@ export async function searchClientsForPicker(
     const scopedDb = tenantDb(trx, tenant);
     let query = scopedDb.table('clients as c');
     options.narrowQuery?.(query);
+    if (options.requireClientName) query.whereRaw("c.client_name ~ '[^[:space:]]'");
 
     if (isLookup) {
       query = query.whereIn('c.client_id', ids.slice(0, CLIENT_PICKER_MAX_LOOKUP_IDS));

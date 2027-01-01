@@ -37,9 +37,8 @@ describe('ticket client picker projection', () => {
     expect(projectTicketClientOption({ ...candidate, redactedFields: ['client_id'] })).toBeNull();
   });
 
-  it('masks identity-derived presentation when the name is redacted', () => {
-    expect(projectTicketClientOption({ ...candidate, redactedFields: ['clients.client_name'] })).toMatchObject({
-      client_id: 'client-1', client_name: null, logoUrl: null, displayTags: [],
-    });
+  it('drops a client whose name is redacted or blank', () => {
+    expect(projectTicketClientOption({ ...candidate, redactedFields: ['clients.client_name'] })).toBeNull();
+    expect(projectTicketClientOption({ ...candidate, client_name: '  ' })).toBeNull();
   });
 });

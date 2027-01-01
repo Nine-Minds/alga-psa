@@ -1554,6 +1554,15 @@ export function registerClientActions(): void {
           if (key !== 'updated_at') changedFields.push(key);
         }
 
+        // The billing columns this action can write. Asked only when one of them would actually change,
+        // so automations that leave billing alone do not need billing:update.
+        const changesBilling = (['billing_email', 'payment_terms'] as const).some(
+          (column) => column in clientPatch && (clientPatch[column] || null) !== (before[column] || null)
+        );
+        if (changesBilling) {
+          await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
+        }
+
         if (Object.keys(clientPatch).length > 0) {
           // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
           await assertPaymentTermAssignment(tx.trx, tx.tenantId, clientPatch.payment_terms, before.payment_terms);
