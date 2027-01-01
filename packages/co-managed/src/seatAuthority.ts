@@ -105,7 +105,9 @@ export const SEAT_AUTHORITY_POLICY: Readonly<Record<string, CoManagedSeatResourc
   asset: { granted: { read: ['own_client'] } },
   tag: { granted: { read: ['own_client'] } },
   client: { granted: { read: ['own_client'] } },
-  contact: { granted: { read: ['own_client'] } },
+  // A technician creates contacts only for their arrangement's client, through the one contact create command.
+  // Update and delete stay closed by the baseline.
+  contact: { granted: { read: ['own_client'], create: ['own_client'] } },
   billing: { denied: 'Commercial data is never available to a seat technician.' },
   interaction: { denied: 'Interactions are the MSP\'s own record of a client and are outside the operational surface.' },
   service_request_submission: { denied: 'Service-request submissions are client intake records outside the co-managed seat surface.' },
