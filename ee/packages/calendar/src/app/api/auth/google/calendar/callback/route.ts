@@ -8,9 +8,9 @@ import { decodeCalendarState } from '../../../../../../lib/utils/calendar/oauthH
 import { TIER_FEATURES, FEATURE_MINIMUM_TIER, TIER_LABELS, resolveTier, tierHasFeature, type CalendarProviderConfig } from '@alga-psa/types';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import axios from 'axios';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
-import { evaluateCalendarCallbackBinding } from '../../../../../../lib/utils/calendar/callbackBinding';
+import { renderOpenerCallbackPage } from '@alga-psa/shared/lib/oauth/openerMessaging';
+import { assertCalendarProviderStillBound, authorizeCalendarCallback } from '../../../../../../lib/utils/calendar/callbackBinding';
+import { CalendarCallbackError, redactSecrets, toSafeCalendarCallbackFailure } from '../../../../../../lib/utils/calendar/callbackErrors';
 import { resolveCalendarRedirectUri } from '../../../../../../lib/utils/calendar/redirectUri';
 
 export const dynamic = 'force-dynamic';
@@ -27,24 +27,26 @@ export async function GET(request: NextRequest) {
     const error = searchParams.get('error');
     const errorDescription = searchParams.get('error_description');
 
-    // Status-only payload, posted to the exact application origin (never "*").
-    // OAuth tokens are persisted server-side and never reach the opener.
-    const respondWithPostMessage = (payload: Record<string, any>) =>
+    // Status-only page: OAuth tokens stay server-side and never reach the opener.
+    const respondWithPostMessage = (payload: any) =>
       new NextResponse(
-        renderOpenerCallbackPage({ title: 'Google Calendar OAuth Callback', message: payload as OAuthOpenerStatusInput }),
+        renderOpenerCallbackPage({ title: 'Google Calendar OAuth Callback', message: payload }),
         { status: 200, headers: { 'Content-Type': 'text/html' } }
       );
 
     // Handle OAuth errors
     if (error) {
-      console.error('Google Calendar OAuth error:', error, errorDescription);
+      // The provider's redirect is free text: keep this request's code and state out of it.
+      const safeError = redactSecrets(error, [code, state]);
+      const safeDescription = redactSecrets(errorDescription ?? '', [code, state]);
+      console.error('Google Calendar OAuth error:', safeError, safeDescription);
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
         resource: 'calendar',
         success: false,
-        error,
-        errorDescription: errorDescription || ''
+        error: safeError,
+        errorDescription: safeDescription
       });
     }
 
@@ -127,18 +129,8 @@ export async function GET(request: NextRequest) {
 
     const stateData = storedState;
 
-    // The callback must be completed by the authenticated user that initiated the
-    // flow, and the provider must still be owned by that user. Checked before any
-    // token exchange so nothing is written for a mismatched or transferred flow.
-    const sessionUser = await getCurrentUser();
-    const boundProvider = stateData.calendarProviderId
-      ? await new CalendarProviderService().getProvider(stateData.calendarProviderId, stateData.tenant)
-      : null;
-    const binding = evaluateCalendarCallbackBinding({
-      storedState: stateData,
-      sessionUser,
-      provider: boundProvider,
-    });
+    // Before any token exchange: same signed-in user, still the provider's owner.
+    const binding = await authorizeCalendarCallback(stateData);
     if (binding.ok === false) {
       return respondWithPostMessage({
         type: 'oauth-callback',
@@ -230,84 +222,81 @@ export async function GET(request: NextRequest) {
 
       // Save provider configuration and tokens
       if (stateData.tenant && stateData.calendarProviderId) {
-        try {
-          await runWithTenant(stateData.tenant, async () => {
-            const { knex } = await createTenantKnex();
-            const providerService = new CalendarProviderService();
+        await runWithTenant(stateData.tenant, async () => {
+          const { knex } = await createTenantKnex();
+          const providerService = new CalendarProviderService();
 
-            // Fetch existing provider to get user_id
-            const existingProvider = await providerService.getProvider(stateData.calendarProviderId!, stateData.tenant);
-            if (!existingProvider) {
-              throw new Error('Calendar provider not found');
+          // Fetch existing provider to get user_id
+          const existingProvider = await providerService.getProvider(stateData.calendarProviderId!, stateData.tenant);
+          if (!existingProvider) {
+            throw new CalendarCallbackError('invalid_state', 'Calendar provider not found');
+          }
+
+          // Get user's calendars
+          const tempConfig: CalendarProviderConfig = {
+            id: stateData.calendarProviderId!,
+            tenant: stateData.tenant!,
+            user_id: existingProvider.user_id,
+            name: 'Temp',
+            provider_type: 'google' as const,
+            calendar_id: 'primary',
+            active: true,
+            sync_direction: 'bidirectional' as const,
+            connection_status: 'configuring' as const,
+            provider_config: {
+              clientId,
+              clientSecret,
+              projectId: projectId || '',
+              redirectUri,
+              accessToken: access_token,
+              refreshToken: refresh_token,
+              tokenExpiresAt: expiresAt.toISOString()
+            },
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+
+          const adapter = new GoogleCalendarAdapter(tempConfig);
+          await adapter.connect();
+          const calendars = await adapter.listCalendars();
+          const primaryCalendar = calendars.find(c => c.primary) || calendars[0];
+
+          if (!primaryCalendar) {
+            throw new CalendarCallbackError('token_exchange_failed', 'No calendars found for user');
+          }
+
+          await assertCalendarProviderStillBound(stateData);
+
+          // Update provider with tokens and calendar ID
+          await providerService.updateProvider(stateData.calendarProviderId!, stateData.tenant, {
+            calendarId: primaryCalendar.id,
+            vendorConfig: {
+              client_id: clientId,
+              client_secret: clientSecret,
+              project_id: projectId || null,
+              redirect_uri: redirectUri,
+              access_token: access_token,
+              refresh_token: refresh_token || null,
+              token_expires_at: expiresAt.toISOString(),
+              calendar_id: primaryCalendar.id
             }
-
-            // Get user's calendars
-            const tempConfig: CalendarProviderConfig = {
-              id: stateData.calendarProviderId!,
-              tenant: stateData.tenant!,
-              user_id: existingProvider.user_id,
-              name: 'Temp',
-              provider_type: 'google' as const,
-              calendar_id: 'primary',
-              active: true,
-              sync_direction: 'bidirectional' as const,
-              connection_status: 'configuring' as const,
-              provider_config: {
-                clientId,
-                clientSecret,
-                projectId: projectId || '',
-                redirectUri,
-                accessToken: access_token,
-                refreshToken: refresh_token,
-                tokenExpiresAt: expiresAt.toISOString()
-              },
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            };
-
-            const adapter = new GoogleCalendarAdapter(tempConfig);
-            await adapter.connect();
-            const calendars = await adapter.listCalendars();
-            const primaryCalendar = calendars.find(c => c.primary) || calendars[0];
-
-            if (!primaryCalendar) {
-              throw new Error('No calendars found for user');
-            }
-
-            // Update provider with tokens and calendar ID
-            await providerService.updateProvider(stateData.calendarProviderId!, stateData.tenant, {
-              calendarId: primaryCalendar.id,
-              vendorConfig: {
-                client_id: clientId,
-                client_secret: clientSecret,
-                project_id: projectId || null,
-                redirect_uri: redirectUri,
-                access_token: access_token,
-                refresh_token: refresh_token || null,
-                token_expires_at: expiresAt.toISOString(),
-                calendar_id: primaryCalendar.id
-              }
-            });
-
-            // Update provider status
-            await providerService.updateProviderStatus(stateData.calendarProviderId!, {
-              status: 'connected',
-              errorMessage: null
-            });
-
-            // Register webhook subscription for calendar change callbacks (best-effort)
-            try {
-              await adapter.registerWebhookSubscription();
-            } catch (webhookError: any) {
-              console.warn('⚠️ Failed to register Google Calendar webhook subscription:', webhookError.message);
-            }
-
-            console.log(`✅ Google Calendar provider configured successfully: ${stateData.calendarProviderId}`);
           });
-        } catch (dbError: any) {
-          console.error(`❌ Failed to save calendar provider configuration: ${dbError.message}`, dbError);
-          throw dbError;
-        }
+
+          // Update provider status
+          await providerService.updateProviderStatus(stateData.calendarProviderId!, {
+            status: 'connected',
+            errorMessage: null
+          });
+
+          // Register webhook subscription for calendar change callbacks (best-effort)
+          try {
+            await adapter.registerWebhookSubscription();
+          } catch (webhookError: any) {
+            console.warn('⚠️ Failed to register Google Calendar webhook subscription:', webhookError.message);
+          }
+
+          console.log(`✅ Google Calendar provider configured successfully: ${stateData.calendarProviderId}`);
+        });
       }
 
       // Return success
@@ -319,18 +308,23 @@ export async function GET(request: NextRequest) {
         providerId: stateData.calendarProviderId
       });
     } catch (error: any) {
-      console.error('Google Calendar OAuth token exchange error:', error);
+      const failure = toSafeCalendarCallbackFailure(error);
+      const providerDescription = redactSecrets(error?.response?.data?.error_description, [clientSecret, code]);
+      console.error('Google Calendar OAuth token exchange error:', failure);
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
         resource: 'calendar',
         success: false,
-        error: 'token_exchange_failed',
-        errorDescription: error.response?.data?.error_description || error.message || 'Failed to exchange authorization code'
+        error: error instanceof CalendarCallbackError ? error.code : 'token_exchange_failed',
+        errorDescription:
+          error instanceof CalendarCallbackError
+            ? error.message
+            : providerDescription || 'Failed to complete calendar authorization'
       });
     }
   } catch (error: any) {
-    console.error('Google Calendar OAuth callback error:', error);
+    console.error('Google Calendar OAuth callback error:', toSafeCalendarCallbackFailure(error));
     return new NextResponse(
       JSON.stringify({
         type: 'oauth-callback',
@@ -338,7 +332,7 @@ export async function GET(request: NextRequest) {
         resource: 'calendar',
         success: false,
         error: 'internal_error',
-        errorDescription: error.message || 'Internal server error'
+        errorDescription: 'Internal server error'
       }),
       {
         status: 500,

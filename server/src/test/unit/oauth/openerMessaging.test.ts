@@ -39,6 +39,36 @@ describe('opener messaging (mechanism B, T019)', () => {
     expect(embeddedPayload(html)).toEqual({ type: 'oauth-callback', provider: 'microsoft', success: true, providerId: 'p1' });
   });
 
+  const failurePage = (errorDescription?: string) =>
+    renderOpenerCallbackPage({ title: 'Test', message: { provider: 'google', success: false, errorDescription } });
+  // The visible part of the page; the script only carries the base64 payload.
+  const visible = (html: string) => html.split('<script>')[0];
+
+  it('shows the failure reason on the page', () => {
+    const page = visible(failurePage('Your session has expired. Please sign in and retry.'));
+    expect(page).toContain('Authorization failed.');
+    expect(page).toContain('Your session has expired. Please sign in and retry.');
+  });
+
+  it('escapes markup in the failure reason', () => {
+    const page = visible(failurePage(`<img src=x onerror="a('b')">&`));
+    expect(page).not.toContain('<img');
+    expect(page).toContain('&#60;img src=x onerror=&#34;a(&#39;b&#39;)&#34;&#62;&#38;');
+  });
+
+  it('keeps the plain failure text when there is no reason, and adds none on success', () => {
+    for (const description of [undefined, '']) {
+      const page = visible(failurePage(description));
+      expect(page).toContain('Authorization failed.');
+      expect(page.match(/<p /g)).toHaveLength(1);
+    }
+    const success = visible(
+      renderOpenerCallbackPage({ title: 'Test', message: { provider: 'google', success: true, errorDescription: 'unused' } })
+    );
+    expect(success).toContain('Authorized successfully.');
+    expect(success).not.toContain('unused');
+  });
+
   it('receiver requires exact origin AND the opened popup as source', () => {
     const popup = {};
     const data = { type: 'oauth-callback', provider: 'google', success: true };

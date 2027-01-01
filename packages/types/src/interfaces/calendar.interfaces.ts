@@ -246,7 +246,7 @@ export interface CalendarOAuthState {
   timestamp: number;
   hosted?: boolean;
   isPopup?: boolean;
-  /** Authenticated user that initiated the flow; the callback must match it. */
+  /** Signed-in user who started the flow; the callback must match it. */
   userId?: string;
 }
 

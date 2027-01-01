@@ -5,8 +5,8 @@
 
 'use client';
 
-import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import React, { useState, useEffect, useRef } from 'react';
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
