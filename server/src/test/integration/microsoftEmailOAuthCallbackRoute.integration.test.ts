@@ -68,6 +68,7 @@ let failSetupWebhookKind: string | null = null;
 // When set, the mocked adapter classifies this Graph-shaped error via the real
 // classifySubscriptionError() and throws a real MicrosoftSubscriptionError.
 let failSetupWebhookGraphError: any = null;
+let tokenExchangeError: Error | null = null;
 
 function tenantTable<Row = Record<string, unknown>>(table: string) {
   return tenantDb(testDb, testTenant).table<Row>(table);
@@ -117,13 +118,16 @@ vi.mock('@alga-psa/core/secrets', () => ({
 
 vi.mock('axios', () => ({
   default: {
-    post: async () => ({
-      data: {
-        access_token: 'new-access-token',
-        refresh_token: 'new-refresh-token',
-        expires_in: 3600,
-      },
-    }),
+    post: async () => {
+      if (tokenExchangeError) throw tokenExchangeError;
+      return {
+        data: {
+          access_token: 'new-access-token',
+          refresh_token: 'new-refresh-token',
+          expires_in: 3600,
+        },
+      };
+    },
   },
 }));
 
@@ -407,6 +411,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     failSetupWebhookMessage = 'graph subscription persistence failed';
     failSetupWebhookKind = null;
     failSetupWebhookGraphError = null;
+    tokenExchangeError = null;
     vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://psa.example.com');
   });
 
@@ -517,6 +522,55 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
   });
 
   describe('blocker 1: Microsoft-error callbacks are fully guarded', () => {
+    it('logs fixed diagnostics for an invalid state with an arbitrary OAuth error parameter', async () => {
+      const sensitive = 'synthetic-sensitive-error-param';
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const { payload } = await invokeCallback({ error: sensitive, state: 'unsigned-state' });
+        expect(payload.error).toBe(MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE);
+        expect(errors.mock.calls).toContainEqual([
+          '[MS OAuth] OAuth error callback rejected: unsigned or tampered state',
+          { hasProviderError: true, hasState: true },
+        ]);
+        expect(JSON.stringify(errors.mock.calls).includes(sensitive)).toBe(false);
+      } finally {
+        errors.mockRestore();
+      }
+    });
+
+    it('classifies token exchange failure without logging the request or provider text', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      const secret = 'synthetic-sensitive-client-secret';
+      const code = 'synthetic-sensitive-authorization-code';
+      const authorization = 'synthetic-sensitive-authorization-header';
+      const responseDetail = 'synthetic-private-provider-detail';
+      const correlationId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+      tokenExchangeError = Object.assign(new Error(secret), {
+        config: { data: `client_secret=${secret}&code=${code}`, headers: { Authorization: authorization } },
+        response: {
+          status: 401,
+          data: { error: secret, error_codes: [7000215], error_description: responseDetail, correlation_id: correlationId },
+        },
+      });
+
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const { payload } = await invokeCallback({ code, state });
+        expect(payload).toMatchObject({ success: false, error: 'aadsts_7000215_invalid_secret' });
+        expect(errors.mock.calls).toContainEqual([
+          '[MS OAuth] Failed to exchange authorization code:',
+          { status: 401, aadstsKind: 'invalid_client_secret', traceId: undefined, correlationId, hasCode: true, hasState: true },
+        ]);
+        const logged = JSON.stringify(errors.mock.calls);
+        for (const sensitive of [secret, code, authorization, responseDetail, state]) {
+          expect(logged.includes(sensitive)).toBe(false);
+        }
+      } finally {
+        errors.mockRestore();
+      }
+    });
+
     it('does not log authorization code, signed state or provider error description on denial', async () => {
       const providerId = await seedProvider({});
       const state = await signAndStoreState({ purpose: 'reconnect', providerId });

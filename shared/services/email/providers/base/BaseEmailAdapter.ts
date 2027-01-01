@@ -116,14 +116,13 @@ export abstract class BaseEmailAdapter implements EmailProviderAdapter {
     if (res) {
       const err = res.data?.error || res.data;
       const code = err?.code || res.status;
-      const message = err?.message || res.statusText;
       const inner = err?.innerError || err?.innererror;
       const reqId = res.headers?.['request-id'] || res.headers?.['client-request-id'];
       details = ` (code: ${code}${reqId ? `, request-id: ${reqId}` : ''}${inner?.dateTime ? `, time: ${inner.dateTime}` : ''})`;
     }
 
     const errorMessage = `Error in ${context}: ${error.message || error}${details}`;
-    this.log('error', errorMessage, describeErrorForLog(error));
+    this.logHandledError(error, context, errorMessage);
     const wrapped = new Error(errorMessage);
     // Propagate metadata for outer catch blocks. Already-sanitized errors
     // (thrown by token refresh paths) carry status/code/responseBody at the
@@ -137,6 +136,10 @@ export abstract class BaseEmailAdapter implements EmailProviderAdapter {
       (wrapped as any).responseBody = res?.data ?? error?.responseBody;
     } catch { /* no-op */ }
     return wrapped;
+  }
+
+  protected logHandledError(error: unknown, _context: string, errorMessage: string): void {
+    this.log('error', errorMessage, describeErrorForLog(error));
   }
 
   // Abstract methods that must be implemented by each provider

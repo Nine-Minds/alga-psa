@@ -22,9 +22,15 @@ import {
   type MicrosoftGraphSendMailPayload,
 } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { extractGraphBodyCorrelationIds } from '@alga-psa/shared/services/email/microsoftGraphDiagnostics';
+import {
+  describeMicrosoftGraphFailureForLog,
+  microsoftCorrelationIdForLog,
+} from '@alga-psa/shared/services/email/emailLogRedaction';
 import type { EmailProviderConfig as InboundEmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 
 const SIMPLE_ATTACHMENT_LIMIT = 3 * 1024 * 1024;
+
+class MicrosoftProviderValidationError extends Error {}
 
 interface MicrosoftGraphConfig {
   inboundProvider: InboundEmailProviderConfig;
@@ -72,16 +78,17 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       await this.adapter.connect();
       this.initialized = true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`, {
-        error: message,
-      });
+      const diagnostics = describeMicrosoftGraphFailureForLog(error);
+      logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Initialization failed`, diagnostics);
       throw new EmailProviderError(
-        `Microsoft Graph initialization failed: ${message}`,
+        error instanceof MicrosoftProviderValidationError
+          ? `Microsoft Graph initialization failed: ${error.message}`
+          : 'Microsoft Graph initialization failed. Test the mailbox connection and try again.',
         this.providerId,
         this.providerType,
         false,
-        'INIT_FAILED'
+        'INIT_FAILED',
+        { graphDiagnostics: diagnostics }
       );
     }
   }
@@ -96,8 +103,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       const metadata = await this.adapter!.sendMail(payload, ...(message.singleAttempt ? [{ singleAttempt: true }] : []));
       if (!message.singleAttempt) logger.info(`[MicrosoftGraphEmailProvider:${this.providerId}] Email accepted by Microsoft Graph`, {
         tenantId,
-        mailbox: this.mailbox,
-        requestId: metadata.requestId,
+        requestId: microsoftCorrelationIdForLog(metadata.requestId),
       });
 
       return {
@@ -140,18 +146,18 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
   validateConfiguration(config: Record<string, any>): MicrosoftGraphConfig {
     const inboundProvider = config?.inboundProvider as InboundEmailProviderConfig | undefined;
     if (!inboundProvider?.id || inboundProvider.provider_type !== 'microsoft') {
-      throw new Error('A Microsoft inbound email provider is required');
+      throw new MicrosoftProviderValidationError('A Microsoft inbound email provider is required');
     }
     if (!inboundProvider.tenant) {
-      throw new Error('Microsoft provider tenant is required');
+      throw new MicrosoftProviderValidationError('Microsoft provider tenant is required');
     }
     if (!inboundProvider.mailbox?.trim()) {
-      throw new Error('Microsoft sending mailbox is required');
+      throw new MicrosoftProviderValidationError('Microsoft sending mailbox is required');
     }
 
     const vendorConfig = inboundProvider.provider_config || {};
     if (!vendorConfig.access_token && !vendorConfig.refresh_token) {
-      throw new Error('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
+      throw new MicrosoftProviderValidationError('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
     }
 
     this.assertMailSendConsent(vendorConfig.access_token);
@@ -165,7 +171,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
 
     const scopes = new Set(payload.scp.split(/\s+/).filter(Boolean));
     if (!scopes.has('Mail.Send')) {
-      throw new Error('Microsoft Mail.Send consent is missing. Reconnect the mailbox and grant outbound mail permission.');
+      throw new MicrosoftProviderValidationError('Microsoft Mail.Send consent is missing. Reconnect the mailbox and grant outbound mail permission.');
     }
   }
 
@@ -395,9 +401,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
     }
 
     if (!singleAttempt) logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Send failed`, {
-      status,
-      code,
-      requestId,
+      ...describeMicrosoftGraphFailureForLog({ status, code, requestId }),
       retryable,
     });
 

@@ -241,12 +241,12 @@ export async function persistMicrosoftEmailOAuthResult(
         deletedSubscriptionIds: [...ledger.deletedSubscriptionIds],
         createdSubscriptionIds: [...ledger.createdSubscriptionIds],
       });
-    } catch (compensationError) {
+    } catch {
       console.error('[MicrosoftEmailOAuthResultPersistence] Failed to compensate Graph subscriptions after OAuth failure', {
         tenant,
         providerId,
-        ledger,
-        compensationError: compensationError instanceof Error ? compensationError.message : String(compensationError),
+        createdSubscriptionCount: ledger.createdSubscriptionIds.length,
+        deletedSubscriptionCount: ledger.deletedSubscriptionIds.length,
       });
     }
 
@@ -267,11 +267,10 @@ export async function persistMicrosoftEmailOAuthResult(
               .update(pickRestorePayload(priorProvider, PROVIDER_RESTORE_COLUMNS));
           }
         });
-      } catch (restoreError) {
+      } catch {
         console.error('[MicrosoftEmailOAuthResultPersistence] Failed to restore prior connection after OAuth failure', {
           tenant,
           providerId,
-          restoreError: restoreError instanceof Error ? restoreError.message : String(restoreError),
         });
       }
     }

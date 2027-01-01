@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
 import { createResendRetrieve } from './resendRetrieve';
 import { EmailProviderManager } from './providers/EmailProviderManager';
+import { describeMicrosoftProviderFailureForLog } from './providers/microsoftProviderFailureLog';
 import { 
   TenantEmailSettings, 
   EmailAddress,
@@ -196,6 +197,10 @@ export class TenantEmailService extends BaseEmailService {
 
   protected getServiceName(): string {
     return `TenantEmailService[${this.tenantId}]`;
+  }
+
+  protected isMicrosoftProviderConfigured(): boolean {
+    return this.tenantSettings?.providerConfigs.find(config => config.isEnabled)?.providerType === 'microsoft';
   }
 
   /**
@@ -489,10 +494,14 @@ export class TenantEmailService extends BaseEmailService {
           this.tenantSettings = null;
         }
       } catch (error) {
-        logger.error(`[${this.getServiceName()}] Failed to initialize tenant provider:`, error);
         if (settings) {
           this.tenantSettings = settings;
         }
+        const isMicrosoft = error instanceof EmailProviderError
+          ? error.providerType === 'microsoft'
+          : this.isMicrosoftProviderConfigured();
+        logger.error(`[${this.getServiceName()}] Failed to initialize tenant provider:`,
+          isMicrosoft ? describeMicrosoftProviderFailureForLog(error) : error);
 
         // A changed credential scope is a security rejection, not an
         // initialization outage. Never route it through the Enterprise

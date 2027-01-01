@@ -1,3 +1,4 @@
+import { describeMicrosoftGraphFailureForLog } from '../emailLogRedaction';
 import { resolveMicrosoftOAuthAuthority } from '../microsoftAuthority';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { randomBytes, randomUUID } from 'crypto';
@@ -236,6 +237,13 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
     });
   }
 
+  protected override logHandledError(error: unknown, context: string): void {
+    this.log('error', 'Microsoft Graph operation failed', {
+      operation: context,
+      ...describeMicrosoftGraphFailureForLog(error),
+    });
+  }
+
   private tokenRefresh: Promise<void> | null = null;
 
   /**
@@ -296,18 +304,12 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
 
       // If they match, this is the authenticated user's personal mailbox → use /me
       if (normalizedConfigured === normalizedAuthenticated) {
-        this.log('info', 'Using /me path for personal mailbox', {
-          authenticatedUser: normalizedAuthenticated,
-          configuredMailbox: normalizedConfigured
-        });
+        this.log('info', 'Using /me path for personal mailbox');
         return '/me';
       }
 
       // Otherwise, it's a shared or delegated mailbox → use /users/{mailbox}
-      this.log('info', 'Using /users/{mailbox} path for shared/delegated mailbox', {
-        authenticatedUser: normalizedAuthenticated,
-        configuredMailbox: normalizedConfigured
-      });
+      this.log('info', 'Using /users/{mailbox} path for shared/delegated mailbox');
       return `/users/${encodeURIComponent(configuredMailbox)}`;
     }
 
@@ -350,10 +352,10 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           resolvedFolder: resolved.resolvedFolder,
         };
       }
-      this.log('warn', `Folder '${requested}' not found; defaulting subscription to Inbox`);
+      this.log('warn', 'Configured folder not found; defaulting subscription to Inbox');
     } catch (error: any) {
       if (error instanceof MicrosoftFolderRootAccessError) throw error;
-      this.log('warn', `Failed to resolve folder '${requested}'; defaulting to Inbox`, error?.message || error);
+      this.log('warn', 'Failed to resolve configured folder; defaulting to Inbox', describeMicrosoftGraphFailureForLog(error));
     }
 
     return fallbackResult;
@@ -388,7 +390,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
     } else {
       const root = await this.resolveTopLevelFolder(mailboxBase, first);
       if (!root) {
-        this.log('warn', `Folder '${first}' not found in the mailbox root while resolving '${folder}'`);
+        this.log('warn', 'Configured folder not found in the mailbox root');
         return null;
       }
       parentId = root.id;
@@ -398,7 +400,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
     for (const segment of children) {
       const child = await this.findChildFolder(mailboxBase, parentId, segment);
       if (!child) {
-        this.log('warn', `Nested folder '${segment}' not found under '${resolvedNames.join('/')}' while resolving '${folder}'`);
+        this.log('warn', 'Configured nested folder not found', { resolvedDepth: resolvedNames.length });
         return null;
       }
       parentId = child.id;
@@ -552,21 +554,14 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
       this.authenticatedUserEmail = response.data.userPrincipalName || response.data.mail;
 
       if (this.authenticatedUserEmail) {
-        this.log('info', 'Loaded authenticated user email for mailbox detection', {
-          email: this.authenticatedUserEmail
-        });
+        this.log('info', 'Loaded authenticated user email for mailbox detection');
       } else {
         this.log('warn', 'Could not determine authenticated user email from /me endpoint');
       }
     } catch (error: any) {
       // Non-fatal error: log but don't throw
       // The adapter will still work, it will just default to /users/{mailbox} path
-      const failure = this.classifyGraphFailure(error);
-      this.log('warn', 'Failed to load authenticated user email', {
-        status: failure.status,
-        code: failure.code,
-        requestId: failure.requestId,
-      });
+      this.log('warn', 'Failed to load authenticated user email', describeMicrosoftGraphFailureForLog(error));
     }
   }
 
@@ -696,11 +691,11 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
             updated_at: new Date().toISOString(),
           });
         this.log('info', 'Persisted refreshed Microsoft OAuth tokens to database');
-      } catch (dbErr: any) {
-        this.log('error', `Failed to persist Microsoft credentials to DB: ${dbErr?.message}`);
+      } catch {
+        this.log('error', 'Failed to persist Microsoft credentials to DB');
       }
     } catch (error) {
-      this.log('warn', 'Failed to update stored credentials', error);
+      this.log('warn', 'Failed to update stored credentials');
       throw error;
     }
   }
@@ -832,9 +827,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
       const expiresAt =
         typeof subscription.expirationDateTime === 'string' ? Date.parse(subscription.expirationDateTime) : NaN;
       if (Number.isFinite(expiresAt) && expiresAt < staleBefore) return true;
-      this.log('info', 'Keeping Microsoft subscription because staleness is unproven', {
-        subscriptionId: subscription.id,
-      });
+      this.log('info', 'Keeping Microsoft subscription because staleness is unproven');
       return false;
     });
     if (staleCandidates.length === 0) return 0;
@@ -853,10 +846,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
         await this.httpClient.delete(`/subscriptions/${encodeURIComponent(String(orphan.id))}`);
         deleted += 1;
       } catch (error) {
-        this.log('warn', 'Failed to delete orphaned Microsoft subscription', {
-          subscriptionId: orphan.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        this.log('warn', 'Failed to delete orphaned Microsoft subscription', describeMicrosoftGraphFailureForLog(error));
       }
     }
     return deleted;
@@ -875,10 +865,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
         this.webhookLifecycle?.onSubscriptionDeleted(oldSubscriptionId);
         return;
       }
-      this.log('warn', 'Failed to delete previous Microsoft subscription before replacement', {
-        subscriptionId: oldSubscriptionId,
-        error: error?.message || String(error),
-      });
+      this.log('warn', 'Failed to delete previous Microsoft subscription before replacement', describeMicrosoftGraphFailureForLog(error));
     }
   }
 
@@ -914,17 +901,9 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
         clientState: verificationToken,
       };
 
-      // Log payload with masked clientState for diagnostics
-      const maskedState = subscription.clientState
-        ? `${String(subscription.clientState).slice(0, 4)}...(${String(subscription.clientState).length})`
-        : 'none';
       this.log('info', 'Creating Microsoft subscription', {
-        notificationUrl: subscription.notificationUrl,
-        resource: subscription.resource,
         expirationDateTime: subscription.expirationDateTime,
-        clientState: maskedState,
-        mailboxBase,
-        folder: resolvedFolder,
+        hasVerificationToken: Boolean(verificationToken),
       });
 
       await this.deletePreviousSubscription();
@@ -956,25 +935,13 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           });
       } catch (dbErr: any) {
         isLocalPersistenceFailure = true;
-        this.log('error', 'Failed to persist Microsoft webhook subscription state; propagating so compensation can delete the orphaned Graph subscription', {
-          subscriptionId: response.data.id,
-          error: dbErr?.message || String(dbErr),
-        });
+        this.log('error', 'Failed to persist Microsoft webhook subscription state; compensating for the orphaned Graph subscription');
         throw dbErr;
       }
 
-      this.log('info', `Webhook subscription created: ${response.data.id}`);
+      this.log('info', 'Webhook subscription created');
     } catch (error) {
-      // Enrich/log details (status, request-id, body) before throwing
       const enriched = this.handleError(error, 'registerWebhookSubscription');
-      this.log('error', 'Subscription creation failed', {
-        message: enriched.message,
-        context: 'registerWebhookSubscription',
-        status: (enriched as any).status,
-        code: (enriched as any).code,
-        requestId: (enriched as any).requestId,
-        responseBody: (enriched as any).responseBody,
-      });
       throw new MicrosoftSubscriptionError(
         enriched.message,
         isLocalPersistenceFailure ? 'other' : classifySubscriptionError(error),
@@ -1046,23 +1013,13 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
             last_subscription_renewal: this.config.last_subscription_renewal,
             updated_at: new Date().toISOString()
           });
-      } catch (dbErr: any) {
-        this.log('warn', `Failed to persist webhook renewal: ${dbErr?.message}`);
+      } catch {
+        this.log('warn', 'Failed to persist webhook renewal');
       }
 
       this.log('info', `Webhook subscription renewed until ${newExpiry}`);
     } catch (error) {
-      const enriched = this.handleError(error, 'renewWebhookSubscription');
-      this.log('error', 'Subscription renewal failed', {
-        message: enriched.message,
-        context: 'renewWebhookSubscription',
-        subscriptionId: this.config.webhook_subscription_id,
-        status: (enriched as any).status,
-        code: (enriched as any).code,
-        requestId: (enriched as any).requestId,
-        responseBody: (enriched as any).responseBody,
-      });
-      throw enriched;
+      throw this.handleError(error, 'renewWebhookSubscription');
     }
   }
 
@@ -1072,7 +1029,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
    * Email processing status is tracked in the database instead.
    */
   async markMessageProcessed(messageId: string): Promise<void> {
-    this.log('info', `Email ${messageId} processed (read-only mode - not marking as read in mailbox)`);
+    this.log('info', 'Email processed (read-only mode - not marking as read in mailbox)');
     // No API call made - operating in read-only mode
   }
 
@@ -2111,7 +2068,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           await this.httpClient.delete(`/subscriptions/${this.config.webhook_subscription_id}`);
           this.log('info', 'Webhook subscription deleted');
         } catch (error) {
-          this.log('warn', 'Failed to delete webhook subscription', error);
+          this.log('warn', 'Failed to delete webhook subscription', describeMicrosoftGraphFailureForLog(error));
         }
       }
 
@@ -2153,23 +2110,14 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
    */
   async initializeWebhook(webhookUrl: string): Promise<MicrosoftWebhookInitializationResult> {
     try {
-      this.log('info', `Initializing webhook subscription to ${webhookUrl}`);
+      this.log('info', 'Initializing webhook subscription');
       this.config.webhook_notification_url = webhookUrl;
       await this.registerWebhookSubscription();
       return { success: true, subscriptionId: this.config.webhook_subscription_id };
     } catch (error) {
-      // Enrich/log details (status, request-id, body) before throwing
       const enriched = error instanceof MicrosoftSubscriptionError
         ? error
         : this.handleError(error, 'initializeWebhook');
-      this.log('error', 'Subscription creation failed (initializeWebhook)', {
-        message: enriched.message,
-        context: 'initializeWebhook',
-        status: (enriched as any).status,
-        code: (enriched as any).code,
-        requestId: (enriched as any).requestId,
-        responseBody: (enriched as any).responseBody,
-      });
       // Return error info instead of throwing to satisfy return type
       return {
         success: false,

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EmailMessage, TenantEmailSettings } from '@alga-psa/types';
+import { inspect } from 'node:util';
+import logger from '@alga-psa/core/logger';
+import { EmailProviderError, type EmailMessage, type TenantEmailSettings } from '@alga-psa/types';
 
 const {
   buildConfigMock,
@@ -39,6 +41,10 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/shared/services/email/microsoftEmailProviderConfig', () => ({
   buildMicrosoftEmailProviderConfig: buildConfigMock,
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', () => ({
@@ -94,6 +100,16 @@ function message(subject: string): EmailMessage {
     subject,
     html: `<p>${subject}</p>`,
   };
+}
+
+const sensitive = 'synthetic-sensitive-manager-data';
+const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+
+function expectNoSensitiveLogs(...values: string[]) {
+  const calls = [logger.debug, logger.info, logger.warn, logger.error]
+    .flatMap(method => vi.mocked(method).mock.calls);
+  const logs = inspect(calls, { depth: null, showHidden: true });
+  for (const value of values) expect(logs).not.toContain(value);
 }
 
 describe('EmailProviderManager Microsoft Graph support', () => {
@@ -158,6 +174,91 @@ describe('EmailProviderManager Microsoft Graph support', () => {
     expect(results.every(result => result.success)).toBe(true);
   });
 
+  it.each([false, true])('projects a wrapped Microsoft send failure and respects singleAttempt=%s', async (singleAttempt) => {
+    const manager = new EmailProviderManager();
+    await manager.initialize(settings());
+    sendMailMock.mockRejectedValueOnce(Object.assign(new Error(sensitive), {
+      status: 429,
+      code: 'TooManyRequests',
+      requestId,
+      retryAfter: '7',
+      config: { headers: { Authorization: sensitive } },
+    }));
+
+    await expect(manager.sendEmail({ ...message('Send'), singleAttempt }, 'tenant-1')).rejects.toMatchObject({
+      isRetryable: true,
+      errorCode: 'TooManyRequests',
+      metadata: { retryAfterMs: 7000, definitelyNotSent: true },
+    });
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    const managerErrors = vi.mocked(logger.error).mock.calls.filter(([entry]) =>
+      entry === '[EmailProviderManager] Provider microsoft-outbound-placeholder threw exception:');
+    expect(managerErrors).toEqual(singleAttempt ? [] : [[
+      '[EmailProviderManager] Provider microsoft-outbound-placeholder threw exception:',
+      { status: 429, code: 'TooManyRequests', requestId },
+    ]]);
+    expectNoSensitiveLogs(sensitive);
+  });
+
+  it('projects failed Microsoft results without replacing the returned result', async () => {
+    const manager = new EmailProviderManager();
+    await manager.initialize(settings());
+    const [provider] = await manager.getAvailableProviders('tenant-1');
+    const failure = {
+      success: false,
+      providerId: provider.providerId,
+      providerType: provider.providerType,
+      sentAt: new Date(),
+      error: sensitive,
+      metadata: { status: 503, errorCode: 'ServiceUnavailable', requestId, responseBody: sensitive },
+    };
+    vi.spyOn(provider, 'sendEmail').mockResolvedValueOnce(failure);
+
+    await expect(manager.sendEmail(message('Send'), 'tenant-1')).resolves.toBe(failure);
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([[
+      '[EmailProviderManager] Email send failed via microsoft-outbound-placeholder:',
+      { status: 503, code: 'ServiceUnavailable', requestId },
+    ]]);
+    expectNoSensitiveLogs(sensitive);
+  });
+
+  it('projects a Microsoft bulk exception and rethrows it unchanged', async () => {
+    const manager = new EmailProviderManager();
+    await manager.initialize(settings());
+    const [provider] = await manager.getAvailableProviders('tenant-1');
+    const failure = Object.assign(new Error(sensitive), {
+      response: {
+        status: 403,
+        headers: { 'request-id': requestId, Authorization: sensitive },
+        data: { error: { code: 'ErrorAccessDenied', message: sensitive } },
+      },
+    });
+    // Graph normally uses the per-message path. Exercise the outer manager catch
+    // with a provider-level bulk failure.
+    provider.capabilities.supportsBulkSending = true;
+    provider.sendBulkEmails = vi.fn().mockRejectedValueOnce(failure);
+
+    await expect(manager.sendBulkEmails([message('Bulk')], 'tenant-1')).rejects.toBe(failure);
+    expect(vi.mocked(logger.error).mock.calls).toEqual([[
+      '[EmailProviderManager] Bulk send failed via microsoft-outbound-placeholder:',
+      { status: 403, code: 'ErrorAccessDenied', requestId },
+    ]]);
+    expectNoSensitiveLogs(sensitive);
+  });
+
+  it('keeps sending remaining messages when the Microsoft bulk fallback rejects one send', async () => {
+    const manager = new EmailProviderManager();
+    await manager.initialize(settings());
+    sendMailMock.mockRejectedValueOnce(new EmailProviderError(
+      sensitive, 'microsoft-outbound-placeholder', 'microsoft', false, 'ErrorAccessDenied',
+    ));
+
+    await expect(manager.sendBulkEmails([message('First'), message('Second')], 'tenant-1'))
+      .resolves.toMatchObject([{ success: false, error: sensitive }, { success: true }]);
+    expect(sendMailMock).toHaveBeenCalledTimes(2);
+    expectNoSensitiveLogs(sensitive);
+  });
+
   it('initializes and caches the routed connected mailbox on demand', async () => {
     const manager = new EmailProviderManager();
     await manager.initialize(settings());
@@ -178,6 +279,31 @@ describe('EmailProviderManager Microsoft Graph support', () => {
       errorCode: 'MICROSOFT_PROVIDER_NOT_CONNECTED',
     });
     expect(connectMock).not.toHaveBeenCalled();
+  });
+
+  it('logs only safe Graph fields when initialization wraps a connection failure', async () => {
+    const detail = 'synthetic-sensitive-connect-message';
+    const secret = 'synthetic-sensitive-connect-secret';
+    const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+    connectMock.mockRejectedValueOnce(Object.assign(new Error(detail), {
+      config: { data: { client_secret: secret } },
+      response: {
+        status: 403,
+        headers: { 'request-id': requestId },
+        data: { error: { code: 'ErrorAccessDenied', message: secret } },
+      },
+    }));
+
+    await expect(new EmailProviderManager().initialize(settings())).rejects.toMatchObject({
+      errorCode: 'INIT_FAILED',
+      isRetryable: false,
+      message: 'Microsoft Graph initialization failed. Test the mailbox connection and try again.',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[EmailProviderManager] Failed to initialize provider microsoft-outbound-placeholder:',
+      { status: 403, code: 'ErrorAccessDenied', requestId },
+    );
+    expectNoSensitiveLogs(detail, secret);
   });
 
   it('ignores a stale Microsoft sender link when SMTP is the active transport', async () => {

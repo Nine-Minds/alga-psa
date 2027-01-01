@@ -150,9 +150,10 @@ describe('MicrosoftGraphAdapter folder path resolution', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await expect((instance as any).resolveFolderPath('Inbox/Missing')).resolves.toBeNull();
-    expect(warn.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
-      "Nested folder 'Missing' not found under 'Inbox'",
-    );
+    expect(warn.mock.calls).toContainEqual([
+      '[MICROSOFT] Configured nested folder not found',
+      { resolvedDepth: 1 },
+    ]);
     warn.mockRestore();
   });
 

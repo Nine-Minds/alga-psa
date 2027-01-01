@@ -1,5 +1,6 @@
 import { createClient, RedisClientType } from 'redis';
 import { EmailQueueJob } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { getSecret } from 'server/src/lib/utils/getSecret';
 
 /**
@@ -145,7 +146,8 @@ export class EmailQueueService {
       
       console.log(`✅ Successfully processed email job: ${job.id}`);
     } catch (error: any) {
-      console.error(`❌ Failed to process email job ${job.id}:`, error.message);
+      console.error(`❌ Failed to process email job ${job.id}:`,
+        job.provider === 'microsoft' ? describeMicrosoftGraphFailureForLog(error) : error.message);
       await this.handleFailedJob(job, error);
     }
   }
@@ -167,7 +169,8 @@ export class EmailQueueService {
           const client = await this.getClient();
           await client.lPush(EmailQueueService.QUEUE_NAME, JSON.stringify(job));
         } catch (retryError) {
-          console.error(`❌ Failed to requeue job ${job.id}:`, retryError);
+          console.error(`❌ Failed to requeue job ${job.id}:`,
+            job.provider === 'microsoft' ? describeMicrosoftGraphFailureForLog(retryError) : retryError);
         }
       }, delay);
     } else {
@@ -184,7 +187,8 @@ export class EmailQueueService {
         await client.lPush(EmailQueueService.FAILED_QUEUE_NAME, JSON.stringify(failedJob));
         console.log(`💀 Moved email job ${job.id} to dead letter queue after ${job.attempt} attempts`);
       } catch (dlqError) {
-        console.error(`❌ Failed to move job ${job.id} to dead letter queue:`, dlqError);
+        console.error(`❌ Failed to move job ${job.id} to dead letter queue:`,
+          job.provider === 'microsoft' ? describeMicrosoftGraphFailureForLog(dlqError) : dlqError);
       }
     }
   }

@@ -38,6 +38,7 @@ import {
   buildMicrosoftEmailSetupRedirectUri,
 } from '@alga-psa/shared/services/email/microsoftRedirectUris';
 import { MICROSOFT_CALENDAR_OAUTH_SCOPES } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
+import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { reconcileMicrosoftPlatformAppProfile } from '../../lib/microsoftPlatformApp';
 import { resolveMicrosoftBindingCandidateProfile } from '../../lib/microsoftConsumerProfileResolution';
 import {
@@ -1869,7 +1870,7 @@ export const getMicrosoftIntegrationStatus = withAuth(async (
     } catch (reconcileError) {
       console.warn('[microsoftActions] supplied-app reconcile failed', {
         tenant,
-        error: reconcileError instanceof Error ? reconcileError.message : 'unknown',
+        ...describeMicrosoftGraphFailureForLog(reconcileError),
       });
     }
     const profiles = await readMicrosoftProfilesForTenant(tenant);

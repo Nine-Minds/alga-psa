@@ -1,5 +1,6 @@
 import { MICROSOFT_CALENDAR_OAUTH_SCOPES } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { inspect } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -312,6 +313,12 @@ vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => hoisted.knexMock,
 }));
 
+vi.mock('../../lib/microsoftPlatformApp', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/microsoftPlatformApp')>();
+  return { ...actual, reconcileMicrosoftPlatformAppProfile: vi.fn(actual.reconcileMicrosoftPlatformAppProfile) };
+});
+
+import { reconcileMicrosoftPlatformAppProfile } from '../../lib/microsoftPlatformApp';
 import {
   archiveMicrosoftProfile,
   createMicrosoftProfile,
@@ -344,6 +351,30 @@ describe('Microsoft integration actions', () => {
     getTenantSecretMock.mockClear();
     setTenantSecretMock.mockClear();
     getAppSecretMock.mockClear();
+  });
+
+  it('keeps reading email setup status and projects a failed supplied-app reconciliation', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sensitive = 'synthetic-sensitive-reconcile-error';
+    const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+    vi.mocked(reconcileMicrosoftPlatformAppProfile).mockRejectedValueOnce(Object.assign(new Error(sensitive), {
+      response: {
+        status: 503,
+        data: { error: { code: 'ServiceUnavailable', message: sensitive } },
+        headers: { 'request-id': requestId, authorization: sensitive },
+      },
+    }));
+
+    try {
+      await expect(getMicrosoftIntegrationStatus()).resolves.toMatchObject({ success: true });
+      expect(warning.mock.calls).toContainEqual([
+        '[microsoftActions] supplied-app reconcile failed',
+        { tenant: 'tenant-1', status: 503, code: 'ServiceUnavailable', requestId },
+      ]);
+      expect(inspect(warning.mock.calls, { depth: null, showHidden: true })).not.toContain(sensitive);
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it('T001/T002/T023/T024/T033/T034/T373/T375: profile creation/listing stays tenant-scoped and excludes other tenants', async () => {

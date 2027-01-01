@@ -7,6 +7,8 @@ import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { findProviderSecretMismatch, normalizeProviderSecretAliases, SECRET_IDENTITY_MISMATCH_MESSAGE } from '@alga-psa/core/providerConnectionIdentity';
 import { getConnection, tenantDb } from '@alga-psa/db';
+import { describeMicrosoftGraphFailureForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
+import { describeMicrosoftProviderFailureForLog } from './microsoftProviderFailureLog';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
 import { normalizeSecretValue, resolveProviderSecrets } from '../providerSecrets';
 import { SystemEmailProviderFactory } from '../system/SystemEmailProviderFactory';
@@ -51,11 +53,13 @@ export class EmailProviderManager implements IEmailProviderManager {
     const enabledConfig = enabledConfigs[0];
     
     if (enabledConfig) {
+      let initializingConfig = enabledConfig;
       try {
         logger.debug(`[EmailProviderManager] Initializing provider: ${enabledConfig.providerId} (${enabledConfig.providerType})`);
 
         const configsToInitialize = enabledConfig.providerType === 'microsoft' ? enabledConfigs : [enabledConfig];
         for (const config of configsToInitialize) {
+          initializingConfig = config;
           const inboundProviderId = config.config?.inboundProviderId;
           const configToInitialize = await this.resolveProviderConfig(
             tenantId,
@@ -75,8 +79,11 @@ export class EmailProviderManager implements IEmailProviderManager {
         const provider = this.providers.get(tenantId)!;
         
         logger.info(`[EmailProviderManager] Initialized provider: ${provider.providerId} (${provider.providerType}) for tenant ${tenantId}`);
-      } catch (error: any) {
-        logger.error(`[EmailProviderManager] Failed to initialize provider ${enabledConfig.providerId}:`, error);
+      } catch (error) {
+        const diagnostics = initializingConfig.providerType === 'microsoft'
+          ? describeMicrosoftProviderFailureForLog(error)
+          : error;
+        logger.error(`[EmailProviderManager] Failed to initialize provider ${initializingConfig.providerId}:`, diagnostics);
         throw error;
       }
     } else {
@@ -120,6 +127,13 @@ export class EmailProviderManager implements IEmailProviderManager {
       if (!message.singleAttempt) {
         if (result.success) {
           logger.info(`[EmailProviderManager] Email sent successfully via ${provider.providerId}, messageId: ${result.messageId}`);
+        } else if (provider.providerType === 'microsoft') {
+          logger.warn(`[EmailProviderManager] Email send failed via ${provider.providerId}:`,
+            describeMicrosoftGraphFailureForLog({
+              status: result.metadata?.status,
+              code: result.metadata?.errorCode,
+              requestId: result.metadata?.requestId,
+            }));
         } else {
           logger.warn(`[EmailProviderManager] Email send failed via ${provider.providerId}: ${result.error}`);
         }
@@ -127,7 +141,10 @@ export class EmailProviderManager implements IEmailProviderManager {
       
       return result;
     } catch (error: any) {
-      if (!message.singleAttempt) logger.error(`[EmailProviderManager] Provider ${provider.providerId} threw exception:`, error);
+      if (!message.singleAttempt) {
+        logger.error(`[EmailProviderManager] Provider ${provider.providerId} threw exception:`,
+          provider.providerType === 'microsoft' ? describeMicrosoftProviderFailureForLog(error) : error);
+      }
       
       throw error instanceof EmailProviderError 
         ? error 
@@ -192,7 +209,8 @@ export class EmailProviderManager implements IEmailProviderManager {
       
       return results;
     } catch (error: any) {
-      logger.error(`[EmailProviderManager] Bulk send failed via ${provider.providerId}:`, error);
+      logger.error(`[EmailProviderManager] Bulk send failed via ${provider.providerId}:`,
+        provider.providerType === 'microsoft' ? describeMicrosoftProviderFailureForLog(error) : error);
       throw error;
     }
   }

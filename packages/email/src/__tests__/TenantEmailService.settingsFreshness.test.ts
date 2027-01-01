@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { inspect } from 'node:util';
+import logger from '@alga-psa/core/logger';
 import { EmailProviderError } from '@alga-psa/types';
 import { connectionFingerprint, verifyProviderSecretFingerprint } from '@alga-psa/core/providerConnectionIdentity';
 
@@ -15,6 +17,7 @@ const runtime = vi.hoisted(() => ({
   routeDisplayName: null as string | null,
   enterprise: false,
   initializationErrorCode: null as string | null,
+  initializationError: null as Error | null,
   fallbackCreated: 0,
   fallbackSent: 0,
   smtpTransports: 0,
@@ -105,6 +108,9 @@ vi.mock('@alga-psa/db', () => ({
       if (table === 'email_domains') {
         return { where: () => ({ first: vi.fn(async () => null) }) };
       }
+      if (table === 'email_providers') {
+        return { whereIn: () => ({ where: () => ({ select: async () => [] }) }) };
+      }
       if (table === 'boards') {
         return { where: () => ({ first: vi.fn(async () => runtime.boardName ? { board_name: runtime.boardName } : undefined) }) };
       }
@@ -164,6 +170,7 @@ vi.mock('../providers/EmailProviderManager', () => ({
       if (runtime.initializationErrorCode) {
         throw new EmailProviderError('SMTP initialization failed', config.providerId, config.providerType, false, runtime.initializationErrorCode);
       }
+      if (runtime.initializationError) throw runtime.initializationError;
       runtime.smtpTransports += 1;
       const capturedConfig = { ...config.config };
       this.provider = {
@@ -224,6 +231,7 @@ function buildSettingsRow(
 
 describe('TenantEmailService settings freshness', () => {
   beforeEach(async () => {
+    vi.clearAllMocks();
     runtime.initializedSettings.length = 0;
     runtime.sent.length = 0;
     runtime.companyName = 'Example MSP';
@@ -240,6 +248,7 @@ describe('TenantEmailService settings freshness', () => {
     runtime.routeDisplayName = null;
     runtime.enterprise = false;
     runtime.initializationErrorCode = null;
+    runtime.initializationError = null;
     runtime.fallbackCreated = 0;
     runtime.fallbackSent = 0;
     runtime.smtpTransports = 0;
@@ -609,5 +618,44 @@ describe('TenantEmailService settings freshness', () => {
     expect(result).toMatchObject({ success: true });
     expect(runtime.fallbackCreated).toBe(1);
     expect(runtime.fallbackSent).toBe(1);
+  });
+
+  it('projects Microsoft initialization exceptions through tenant and base service loggers', async () => {
+    const sensitive = 'synthetic-sensitive-initialization-error';
+    const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+    Object.assign(runtime.settingsRow!, {
+      email_provider: 'microsoft',
+      provider_configs: [{
+        providerId: 'microsoft-provider', providerType: 'microsoft', isEnabled: true,
+        config: { inboundProviderId: 'inbound-provider' },
+      }],
+    });
+    runtime.initializationError = Object.assign(new Error(sensitive), {
+      response: {
+        status: 403,
+        headers: { 'request-id': requestId, authorization: sensitive },
+        data: { error: { code: 'ErrorAccessDenied', message: sensitive } },
+      },
+    });
+
+    const result = await TenantEmailService.getInstance('tenant-settings-freshness').sendEmail({
+      mailClass: 'general', tenantId: 'tenant-settings-freshness', to: 'client@example.test',
+      subject: 'Status update', html: '<p>Status update</p>',
+    });
+
+    expect(result).toMatchObject({
+      success: false, error: `Email provider not ready: ${sensitive}`,
+      metadata: { definitelyNotSent: true, retryable: true, errorCode: 'PROVIDER_NOT_READY' },
+    });
+    const diagnostics = { status: 403, code: 'ErrorAccessDenied', requestId };
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      ['[TenantEmailService[tenant-settings-freshness]] Failed to initialize tenant provider:', diagnostics],
+      ['[TenantEmailService[tenant-settings-freshness]] Failed to initialize email provider:', diagnostics],
+    ]);
+    expect(vi.mocked(logger.warn).mock.calls).toContainEqual([
+      '[TenantEmailService[tenant-settings-freshness]] Microsoft email provider failed to initialize',
+    ]);
+    expect(inspect([logger.debug, logger.info, logger.warn, logger.error]
+      .flatMap(method => vi.mocked(method).mock.calls), { depth: null, showHidden: true })).not.toContain(sensitive);
   });
 });

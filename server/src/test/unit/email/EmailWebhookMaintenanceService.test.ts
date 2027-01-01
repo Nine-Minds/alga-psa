@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { format } from 'node:util';
+import logger from '@alga-psa/core/logger';
 
 const mocks = vi.hoisted(() => ({
   adapter: {
@@ -190,6 +192,7 @@ describe('EmailWebhookMaintenanceService Microsoft recovery sweep', () => {
   });
 
   it('recreates the subscription when renewal fails with a Graph 404', async () => {
+    vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://synthetic-webhook-host.example.com');
     provider.webhook_expires_at = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     mocks.adapter.renewWebhookSubscription.mockRejectedValueOnce({
       response: { status: 404 },
@@ -205,8 +208,36 @@ describe('EmailWebhookMaintenanceService Microsoft recovery sweep', () => {
       lookAheadMinutes: 60,
     });
 
-    expect(mocks.adapter.initializeWebhook).toHaveBeenCalled();
+    const webhookUrl = 'https://synthetic-webhook-host.example.com/api/email/webhooks/microsoft';
+    expect(mocks.adapter.initializeWebhook).toHaveBeenCalledWith(webhookUrl);
+    expect(vi.mocked(logger.info).mock.calls.map(args => format(...args)).join('\n')).not.toContain(webhookUrl);
     expect(results[0]).toMatchObject({ success: true, action: 'recreated' });
+  });
+
+  it('logs safe Graph diagnostics while preserving the renewal failure result', async () => {
+    provider.webhook_expires_at = new Date().toISOString();
+    const detail = 'synthetic-sensitive-renewal-message';
+    const body = 'synthetic-sensitive-renewal-body';
+    const requestId = 'af5437e9-0a6f-4fb1-b447-de0044ba48db';
+    mocks.adapter.renewWebhookSubscription.mockRejectedValueOnce(Object.assign(new Error(detail), {
+      status: 403,
+      code: 'ErrorAccessDenied',
+      requestId,
+      responseBody: { error: { message: body } },
+    }));
+
+    const results = await new EmailWebhookMaintenanceService().renewMicrosoftWebhooks({ tenantId: provider.tenant });
+
+    expect(results[0]).toMatchObject({ success: false, action: 'failed', error: detail });
+    expect(mocks.adapter.initializeWebhook).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      `Failed to renew/recreate subscription for ${provider.id}`,
+      { status: 403, code: 'ErrorAccessDenied', requestId },
+    );
+    const logs = [logger.info, logger.warn, logger.error]
+      .flatMap(method => vi.mocked(method).mock.calls.map(args => format(...args))).join('\n');
+    expect(logs).not.toContain(detail);
+    expect(logs).not.toContain(body);
   });
 
   it('recreates the subscription when Graph rejects renewal with an invalid parameter', async () => {
@@ -607,10 +638,11 @@ describe('EmailWebhookMaintenanceService Microsoft recovery sweep', () => {
   it('T004: probeSubscription (Test Connection forced probe) stays healthy in polling mode on Graph 400 InvalidRequest', async () => {
     provider.delivery_mode = 'polling';
     provider.next_subscription_probe_at = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const detail = 'synthetic-sensitive-Graph-validation-detail';
     mocks.adapter.initializeWebhook.mockResolvedValueOnce({
       success: false,
       errorKind: 'validation',
-      error: 'Request failed with status code 400 (InvalidRequest)',
+      error: `Request failed with status code 400 (InvalidRequest): ${detail}`,
     });
 
     const validationResults = await new EmailWebhookMaintenanceService().renewMicrosoftWebhooks({
@@ -622,6 +654,8 @@ describe('EmailWebhookMaintenanceService Microsoft recovery sweep', () => {
     expect(mocks.adapter.connect).toHaveBeenCalledOnce();
     expect(mocks.adapter.initializeWebhook).toHaveBeenCalledOnce();
     expect(validationResults[0]).toMatchObject({ success: true, action: 'skipped' });
+    const logs = vi.mocked(logger.info).mock.calls.map(args => format(...args)).join('\n');
+    expect(logs).not.toContain(detail);
     const knex = await mocks.getAdminConnection();
     const query = knex();
     expect(query.update).toHaveBeenCalledWith(expect.objectContaining({

@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { inspect } from 'node:util';
 import { simpleParser } from 'mailparser';
+import logger from '@alga-psa/core/logger';
 import type { EmailMessage } from '@alga-psa/types';
 
 const { connectMock, sendMailMock, testConnectionMock } = vi.hoisted(() => ({
   connectMock: vi.fn(),
   sendMailMock: vi.fn(),
   testConnectionMock: vi.fn(),
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { info: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', () => ({
@@ -311,6 +317,7 @@ describe('MicrosoftGraphEmailProvider', () => {
       .rejects.toMatchObject({
         name: 'EmailProviderError',
         errorCode: 'INIT_FAILED',
+        message: expect.stringContaining('Microsoft Mail.Send consent is missing.'),
       });
     expect(connectMock).not.toHaveBeenCalled();
   });
@@ -467,6 +474,41 @@ describe('MicrosoftGraphEmailProvider', () => {
       isRetryable: true, errorCode: 'ErrorTooManyRequests',
       metadata: { status: 429, definitelyNotSent: true, requiresReconciliation: false, retryAfterMs: 19000, requestId: 'graph-throttle' },
     });
+  });
+
+  it.each([
+    { singleAttempt: false, validFields: true },
+    { singleAttempt: false, validFields: false },
+    { singleAttempt: true, validFields: true },
+  ])('safely logs or suppresses Graph send failures ($singleAttempt, $validFields)', async ({ singleAttempt, validFields }) => {
+    const provider = new MicrosoftGraphEmailProvider('microsoft-provider-1');
+    await provider.initialize(providerConfig());
+    const sensitive = 'synthetic-sensitive-graph-data';
+    const code = validFields ? 'TooManyRequests' : sensitive;
+    const requestId = validFields ? 'af5437e9-0a6f-4fb1-b447-de0044ba48db' : sensitive;
+    sendMailMock.mockRejectedValueOnce(Object.assign(new Error(sensitive), {
+      response: {
+        status: 429,
+        headers: { 'request-id': requestId, 'retry-after': '19', Authorization: sensitive },
+        data: { error: { code, message: sensitive } },
+      },
+    }));
+
+    await expect(provider.sendEmail(message({ singleAttempt }), 'tenant-1')).rejects.toMatchObject({
+      errorCode: code,
+      isRetryable: true,
+      metadata: { status: 429, requestId, definitelyNotSent: true, requiresReconciliation: false, retryAfterMs: 19000 },
+    });
+    expect(sendMailMock.mock.calls).toEqual([singleAttempt
+      ? [expect.any(Object), { singleAttempt: true }]
+      : [expect.any(Object)]]);
+    expect(vi.mocked(logger.error).mock.calls).toEqual(singleAttempt ? [] : [[
+      '[MicrosoftGraphEmailProvider:microsoft-provider-1] Send failed',
+      { status: 429, code: validFields ? code : undefined, requestId: validFields ? requestId : undefined, retryable: true },
+    ]]);
+    expect(inspect([vi.mocked(logger.error).mock.calls, vi.mocked(logger.info).mock.calls], {
+      depth: null, showHidden: true,
+    })).not.toContain(sensitive);
   });
 
   it('preserves an HTTP-date retry hint from a raw Graph rejection', async () => {
