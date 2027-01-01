@@ -2956,6 +2956,7 @@
         "settings": "opciones de visualización y valores predeterminados",
         "conditions": "condiciones",
         "opportunity": "oportunidad vinculada",
+        "invoice_numbering": "quién asignó el número de factura (un número que aún espera a Xero llega como un número de factura normal, con el número provisional que tenía)",
         "additional_fields": "campos adicionales",
         "billing_layout": "diseño elegido",
         "contract_template": "plantilla de contrato de origen",

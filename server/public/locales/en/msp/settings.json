@@ -2956,6 +2956,7 @@
         "settings": "display settings and defaults",
         "conditions": "conditions",
         "opportunity": "linked opportunity",
+        "invoice_numbering": "who assigned the invoice number (a number still waiting for Xero arrives as a normal invoice number, with the provisional number it had)",
         "additional_fields": "additional fields",
         "billing_layout": "chosen layout",
         "contract_template": "source contract template",

@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Het standaardbelastingtarief kan niet op deze klant worden toegepast. Controleer het standaardtarief en de belastinginstellingen van de klant en probeer het opnieuw.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
       "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
@@ -999,6 +1000,7 @@
         "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
         "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
         "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "invoice-number-pending": "Deze factuur wacht nog op het factuurnummer van Xero. Exporteer de factuur naar Xero voordat u een betaallink deelt.",
         "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
         "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
@@ -1493,7 +1495,8 @@
       "viewInQuickBooks": "Bekijken in QuickBooks",
       "viewInXero": "Bekijken in Xero",
       "xeroNumberPrefix": "Xero-nr. "
-    }
+    },
+    "numberPending": "Nummer van Xero in afwachting"
   },
   "templateManager": {
     "title": "Factuursjabloonbeheerder",
@@ -3849,6 +3852,7 @@
       "emailNotConfigured": "E-mail is niet geconfigureerd. Configureer de e-mailinstellingen bij Instellingen voordat u facturen verstuurt.",
       "schedulePdfFailed": "Het genereren van factuur-pdf’s kon niet worden gestart. Probeer het opnieuw.",
       "scheduleEmailFailed": "Het e-mailen van facturen kon niet worden gestart. Probeer het opnieuw.",
+      "invoiceNumberPending": "Deze factuur wacht op haar factuurnummer van Xero. Exporteer de factuur naar Xero, of wacht op de volgende synchronisatie, voordat u hem verzendt.",
       "recipientFailed": "De ontvangergegevens voor deze factuur konden niet worden geladen.",
       "sendFailed": "De factuur kon niet per e-mail worden verzonden. Probeer het opnieuw."
     },

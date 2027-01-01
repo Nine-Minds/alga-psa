@@ -2956,6 +2956,7 @@
         "settings": "impostazioni di visualizzazione e valori predefiniti",
         "conditions": "condizioni",
         "opportunity": "opportunità collegata",
+        "invoice_numbering": "chi ha assegnato il numero di fattura (un numero ancora in attesa di Xero arriva come normale numero di fattura, con il numero provvisorio che aveva)",
         "additional_fields": "campi aggiuntivi",
         "billing_layout": "layout scelto",
         "contract_template": "modello di contratto di origine",
