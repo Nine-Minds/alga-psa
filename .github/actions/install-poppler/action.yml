@@ -1,25 +1,30 @@
-name: Install poppler-utils
+name: Install poppler-utils and Ghostscript
 description: >-
-  Install poppler-utils (pdftoppm, pdftotext) for unit suites that rasterize or
-  read generated PDFs. The label PDF end-to-end suite
+  Install poppler-utils (pdftoppm, pdftotext) and Ghostscript (gs) for unit
+  suites that rasterize or read generated PDFs. The label PDF end-to-end suite
   (packages/billing/src/lib/label-batch/labelBatch.e2e.test.ts) shells out to
-  `pdftoppm` and fails, by design, when it is absent; the hosted runner image
-  does not ship it. Poppler has no static release binary, so this goes through
-  apt — bounded, because the hosted runners' Ubuntu mirror has stalled jobs for
-  hours before (see install-ripgrep): every apt call is retried by apt itself
-  and hard-capped with `timeout`.
+  `pdftoppm` and fails, by design, when it is absent. Ghostscript is needed by
+  the R3 SAFER hardening check in packages/documents/src/lib/pdfPageRender.test.ts,
+  which is `it.skipIf(!gs)`; Server unit shard 5 fails whenever any test is
+  skipped, so a runner without `gs` turns that skip into a red shard. The
+  hosted runner image ships neither. Neither has a static release binary, so
+  this goes through apt — bounded, because the hosted runners' Ubuntu mirror
+  has stalled jobs for hours before (see install-ripgrep): every apt call is
+  retried by apt itself and hard-capped with `timeout`.
 runs:
   using: composite
   steps:
-    - name: Install poppler-utils
+    - name: Install poppler-utils and ghostscript
       shell: bash
       run: |
         set -euo pipefail
-        if command -v pdftoppm >/dev/null 2>&1; then
+        if command -v pdftoppm >/dev/null 2>&1 && command -v gs >/dev/null 2>&1; then
           echo "poppler already present: $(pdftoppm -v 2>&1 | head -1)"
+          echo "ghostscript already present: $(gs --version)"
           exit 0
         fi
         apt_opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60)
         sudo timeout 300 apt-get "${apt_opts[@]}" update
-        sudo timeout 300 apt-get "${apt_opts[@]}" install -y --no-install-recommends poppler-utils
+        sudo timeout 300 apt-get "${apt_opts[@]}" install -y --no-install-recommends poppler-utils ghostscript
         pdftoppm -v 2>&1 | head -1
+        gs --version
