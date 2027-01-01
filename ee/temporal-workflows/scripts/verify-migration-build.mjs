@@ -14,6 +14,8 @@ const entries = {
   'packages/conversations/src/files/exportSource.js': ['listPublishedConversationFilesForExport', 'openConversationFileStream'],
   'packages/jobs/src/lib/migrations/recordsImport/apply.js': ['applyRecordsImport'],
   'packages/jobs/src/lib/migrations/recordsImport/registry.js': ['recordsImportDefinition'],
+  'packages/jobs/src/lib/migrations/recordsExport/run.js': ['runRecordsExport'],
+  'packages/jobs/src/lib/migrations/recordsExport/registry.js': ['recordsExportDefinition'],
   'packages/jobs/src/lib/migrations/catalogPricePlan.js': ['planCatalogPrices'],
   'packages/jobs/src/lib/migrations/priceBookJobIdentity.js': ['configurationForPriceBookJob'],
   'packages/jobs/src/lib/migrations/MigrationReportService.js': ['MigrationReportService'],
