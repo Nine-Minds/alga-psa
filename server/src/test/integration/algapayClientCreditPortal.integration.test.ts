@@ -29,7 +29,7 @@ import {
   getClientRefundCreditOverview,
 } from '@alga-psa/client-portal/actions/client-portal-actions/clientCreditActions';
 import { getClientDocumentFolders, getClientDocuments } from '@alga-psa/client-portal/actions/client-portal-actions/client-documents';
-import { getRecentActivity } from '@alga-psa/client-portal/actions/client-portal-actions/dashboard';
+import { getDashboardMetrics, getRecentActivity } from '@alga-psa/client-portal/actions/client-portal-actions/dashboard';
 import { getInvoices } from '@alga-psa/client-portal/actions/account';
 import { resolveClientPortalDocument } from '@alga-psa/client-portal/lib/clientDocumentAccess';
 import { downloadDocument, getAuthorizedDocumentByFileId, getAuthorizedDocumentById } from '@alga-psa/documents/actions/documentActions';
@@ -643,6 +643,35 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
     expect(history).toHaveLength(4);
     expect(history.every((entry) => entry.balance_after === null)).toBe(true);
     expect(history.map((entry) => Math.abs(entry.amount)).sort()).toEqual([2000, 2000, 5000, 700]);
+  });
+
+  it('counts only permitted pending invoices on the dashboard while alga-pay is on', async () => {
+    // A client of its own: the world's invoice sets are asserted exactly elsewhere.
+    const other = await createOrdinaryCreditClient();
+    const branchOnly = await createPortalUser(other.clientId, 'Branch contact', world.roleId);
+    await table('client_portal_user_billing_profiles').insert({
+      tenant: context.tenant, user_id: branchOnly.user_id, billing_profile_id: other.profiles.branch,
+    });
+    const pending = { finalized_at: null, status: 'draft' };
+    // Different numbers per profile, so no wrong subset can give the right count.
+    for (const [profileId, howMany] of [[other.profiles.head, 1], [null, 2], [other.profiles.branch, 4]] as const) {
+      for (let index = 0; index < howMany; index += 1) {
+        await insertInvoice(other.clientId, profileId, 'CAD', 100, pending);
+      }
+    }
+    const count = async (user: any) => {
+      as(user);
+      return ok(await getDashboardMetrics()).pendingInvoices;
+    };
+
+    expect(await count(other.restricted)).toBe(3);
+    expect(await count(branchOnly)).toBe(4);
+    expect(await count(other.unrestricted)).toBe(7);
+
+    context.flag = false;
+    for (const user of [other.restricted, branchOnly, other.unrestricted]) {
+      expect(await count(user)).toBe(7);
+    }
   });
 
   it('denies every invoice action for a sibling profile exactly like a missing invoice', async () => {

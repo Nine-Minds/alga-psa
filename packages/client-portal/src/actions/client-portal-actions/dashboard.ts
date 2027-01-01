@@ -267,13 +267,19 @@ export const getDashboardMetrics = withAuth(async (
         // Pending invoice counts remain financial-document / invoice-state
         // metrics. They should not silently pivot to recurring coverage dates.
         // Only for roles granted billing:read.
+        // With alga-pay on, a profile-restricted contact counts only the
+        // invoices their billing profiles allow, as in recent activity.
         canReadBilling
-          ? scopedDb.table('invoices')
-              .where({
-                'invoices.client_id': clientId
-              })
-              .whereNull('finalized_at')
-              .count('* as count') as unknown as Promise<Array<{ count: string }>>
+          ? (async () => {
+              const pendingQuery = scopedDb.table('invoices')
+                .where({
+                  'invoices.client_id': clientId
+                })
+                .whereNull('finalized_at');
+              const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+              if (profileScope) restrictToInvoiceScope(pendingQuery, profileScope, 'invoices.billing_profile_id');
+              return pendingQuery.count('* as count') as unknown as Promise<Array<{ count: string }>>;
+            })()
           : Promise.resolve([{ count: '0' }]),
 
         // Active assets: FR-B5 reads "deployed" from the status registry's
