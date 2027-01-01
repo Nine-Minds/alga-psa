@@ -207,7 +207,7 @@ A repayment refund leaves the original invoice owed again. Alga writes nothing t
 1. Agree the treatment with the bookkeeper first. A locked period, a batch payment or a bank-reconciled line must be handled in Xero. Do not move a lock date to get past it without their approval. Never use a credit note, revenue credit or tax change, and do not refund again through the processor.
 2. Find the operation (`accounting_sync_operations`, `operation = 'algapay_repayment_reversal'`). Its `alga_entity_id` is the repayment reference.
 3. In Xero, remove the original payment from the invoice.
-4. If the client kept paying part of it, record that retained amount (original payment less every repayment of it) against the same invoice, into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving. **Without it, polling imports the entry as a new payment and the invoice shows paid in Alga.**
+4. If the client kept paying part of it, record that retained amount (original payment less every repayment of it) against the same invoice, into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving. **Without it, polling imports the entry as a new payment and the invoice shows paid in Alga.** To recover, see **If the Reference was left off** below.
 5. Close with `manuallyReconcileAlgaPayAccountingAction`: the reference is the new payment's Xero PaymentID, or `<original PaymentID>:removed` when nothing was retained. Give a reason.
 
 The close is refused unless Xero shows the removed original and, for a part repayment, the named payment, on the original invoice and contact, with the same currency, sale total, tax and account, and an amount due equal to Alga's. Polling also reports that the removed payment could not be reversed locally (`linked_adjustment_payment`). That is expected, since Alga posted the repayment already: dismiss the task.
@@ -221,6 +221,15 @@ These cases stay open:
 - The retained payment recorded for a closed repayment is later deleted. The closure is bound to that PaymentID.
 - One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference. The earlier one stays in `review`, even if it was closed before. Closing the later one is enough to release the other adjustments on the payment.
 - A repayment that cannot be closed at all (none was ever closed for the payment) also leaves the other adjustments on that payment held.
+
+**If the Reference was left off.** Polling has imported the re-recorded payment as new money, so Alga shows too much received. Use this only while the repayment has not been closed. It was shown on the Xero emulator, not on real Xero. To run the accounting sync, press **Sync now** on the **Xero sync activity** card in Settings -> Integrations.
+
+1. In Xero, delete the re-recorded payment, the one without the Reference. The original payment is already removed. Note the PaymentID of the one you delete.
+2. Run the accounting sync. Confirm Alga reversed the imported payment: the invoice's payments show a negative entry for the retained amount with reference `reversal:<PaymentID>`, using the PaymentID from step 1. Xero and Alga do not agree yet, because the retained amount is not in Xero.
+3. Record the retained amount again against the same invoice and into the same account, with **Reference** `algapay:<alga_entity_id>`. Set the reference before saving.
+4. Run the accounting sync again. It should import no new payment.
+5. Confirm the amount due is the same in Xero and Alga.
+6. Close with `manuallyReconcileAlgaPayAccountingAction`, using the **new** payment's PaymentID, not the deleted one's. Give a reason.
 
 ## 4. Installation replacement and writer transfer
 
