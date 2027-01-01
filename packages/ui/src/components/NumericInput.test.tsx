@@ -76,6 +76,7 @@ describe('parseNumericValue', () => {
   it('takes the last separator for the decimal sign when both are there', () => {
     expect(parseNumericValue('1.234,50', 'en')).toBe(1234.5);
     expect(parseNumericValue('1,234.50', 'de')).toBe(1234.5);
+    expect(parseNumericValue('1,234,56', 'en')).toBe(1234.56);
   });
 
   it('is NaN for empty and incomplete text', () => {
