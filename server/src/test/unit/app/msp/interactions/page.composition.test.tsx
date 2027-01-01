@@ -87,7 +87,7 @@ describe('MSP contacts and interactions page composition', () => {
     });
   });
 
-  it('keeps the contacts route on the paged directory read, forwarding the requested view', async () => {
+  it('keeps the contacts route on the paged directory read, forwarding the page address', async () => {
     const initialPage = { page: { contacts: [contacts[0], contacts[2]] } };
     loadContactsPageMock.mockResolvedValue(initialPage);
 
@@ -100,7 +100,8 @@ describe('MSP contacts and interactions page composition', () => {
     expect(providers.type).toBe(DirectoryListProvidersMock);
     expect(layout.type).toBe(ContactsLayoutMock);
     expect(layout.props).toEqual({ uniqueContacts: initialPage.page.contacts, initialPage });
-    expect(loadContactsPageMock).toHaveBeenCalledWith('view-1');
+    // The whole query goes to the action, which takes the first view and reads the list filters from the rest.
+    expect(loadContactsPageMock).toHaveBeenCalledWith('view=view-1&view=view-2');
     // The whole-directory read the route used to make is gone, and the route stays off the interactions data.
     expect(getAllContactsMock).not.toHaveBeenCalled();
     expect(getAllClientsMock).not.toHaveBeenCalled();

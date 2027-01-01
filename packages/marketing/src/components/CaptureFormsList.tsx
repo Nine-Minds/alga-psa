@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
 import { CaptureFormDialog } from './CaptureFormDialog';
 import { copyToClipboard } from './format';
@@ -47,6 +49,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -54,20 +57,26 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.slug', 'Slug'),
       dataIndex: 'slug',
+      kind: 'identifier',
+      keep: 4,
       render: (value: string) => (
-        <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-700))]">
+        <Code boxed className="text-xs">
           {value}
-        </code>
+        </Code>
       ),
     },
     {
       title: t('marketing.forms.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      kind: 'text',
+      keep: 3,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.forms.columns.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (value: boolean, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
@@ -85,10 +94,12 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.captureUrl', 'Capture URL'),
       dataIndex: 'form_id',
+      kind: 'longText',
+      keep: 2,
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
-          <span className="max-w-64 truncate text-xs text-[rgb(var(--color-text-400))]">
+          <span className="truncate text-xs text-[rgb(var(--color-text-400))]">
             {`/api/marketing/capture/${tenant ?? '{tenant}'}/${record.slug}`}
           </span>
           <Button
@@ -106,6 +117,8 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.actions', 'Actions'),
       dataIndex: 'updated_at',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <Button
@@ -125,22 +138,19 @@ export function CaptureFormsList({
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.forms.title', 'Capture forms')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-forms-new"
             type="button"
-            size="sm"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
             }}
-          >
-            {t('marketing.forms.new', 'New form')}
-          </Button>
+            label={t('marketing.forms.new', 'New form')}
+          />
         }
       />
 
@@ -153,7 +163,7 @@ export function CaptureFormsList({
             'Public forms turn inbound leads into contacts — and optionally into opportunity suggestions.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-forms-empty-new"
               type="button"
               size="sm"
@@ -161,9 +171,8 @@ export function CaptureFormsList({
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.forms.new', 'New form')}
-            </Button>
+              label={t('marketing.forms.new', 'New form')}
+            />
           }
         />
       ) : (
@@ -177,6 +186,6 @@ export function CaptureFormsList({
         campaigns={campaigns}
         onCompleted={() => router.refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

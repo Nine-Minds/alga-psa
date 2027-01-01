@@ -21,7 +21,8 @@ describe('ClientPortalSettings dashboard hero gradient contract', () => {
     expect(settingsSource).toContain("value: 'primary-secondary'");
     expect(settingsSource).toContain("portalHeroGradient === 'primary-secondary'");
     expect(settingsSource).toContain('portalHeroGradient: updates.portalHeroGradient ?? portalHeroGradient');
-    expect(settingsSource).toContain('className="!w-fit"');
+    // The settings group sets the width of its dropdowns.
+    expect(settingsSource).not.toContain('!w-fit');
     expect(settingsSource).toContain('linear-gradient(90deg');
   });
 

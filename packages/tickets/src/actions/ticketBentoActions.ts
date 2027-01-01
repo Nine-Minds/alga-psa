@@ -14,7 +14,9 @@ import {
   type SlaExplanationAuditRow,
   type SlaExplanationTicketState,
 } from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
+import { SLA_CORRECTION_EVENT_TYPE } from '@alga-psa/shared/lib/sla/slaCorrections';
 import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { canReadTicketSlaRecord } from '../lib/slaRecordVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -589,6 +591,11 @@ export const getTicketSlaDeadlineExplanation = withAuth(
           ),
         );
       tenantDb(trx, tenant).tenantJoin(auditQuery, 'users as u', 'sal.triggered_by', 'u.user_id', { type: 'left' });
+      // Same rule as ticket history: a correction, with its reason and author, is the MSP's own record and is
+      // not read for a seat technician. The clocks themselves are explained from the remaining events.
+      if (!(await canReadTicketSlaRecord(trx, tenant, user))) {
+        auditQuery.whereNot('sal.event_type', SLA_CORRECTION_EVENT_TYPE);
+      }
       const auditRows = (await auditQuery) as SlaExplanationAuditRow[];
 
       const currentPolicy = ticket.sla_policy_id

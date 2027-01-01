@@ -243,6 +243,7 @@
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {
       "title": "Licentie",
+      "sectionDescription": "De licentie bepaalt welke functies een zelfgehoste installatie heeft.",
       "description": "Licentiebeheer is alleen beschikbaar voor zelfgehoste installaties."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-proefperiode",
         "title": "Uw Pro-proefperiode is actief",
         "description_one": "U hebt nog {{count}} dag om alle Pro-functies te gebruiken.",
         "description_other": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken.",
@@ -263,7 +263,6 @@
         "description_many": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken."
       },
       "licensed": {
-        "eyebrow": "Betaalde licentie",
         "title": "{{tier}} is actief",
         "description": "Uw betaalde licentie is actief op deze appliance.",
         "descriptionWithExpiry": "Uw licentie is actief tot en met {{date}}.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "Uw Pro-abonnement is beëindigd — betaling mislukt. Pro blijft actief tot {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Uw licentie is verlopen",
         "description": "De appliance gebruikt Essentials-functies totdat u een nieuwe licentiesleutel of activeringscode activeert.",
         "badge": "Verlopen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Deze licentie is hier niet geldig",
         "description": "De opgeslagen licentie is uitgegeven voor een andere appliance-tenant. Activeer de juiste licentie om betaalde functies te ontgrendelen.",
         "badge": "Onjuiste installatie"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Uw Pro-proefperiode is afgelopen. Essentials blijft actief voor de belangrijkste PSA-functies.",
         "badge": "Essentials actief"
       },
       "essentials": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Essentials is actief op deze appliance. Blijf de belangrijkste functies gebruiken of start een eenmalige Pro-proefperiode van 15 dagen.",
         "badge": "Essentials actief"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beëindigd",
         "title": "U gebruikt nu de gratis editie",
         "description": "Uw Pro-abonnement is beëindigd. Uw gegevens blijven behouden en de Pro-functies worden weer ingeschakeld zodra u opnieuw abonneert.",
         "badge": "Gratis editie"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "De opgeslagen licentie hoort bij een andere registratie",
+        "description": "Uw Pro-proefperiode loopt door tot {{date}}, maar de opgeslagen licentie neemt het daarna niet over. Activeer de juiste licentie vóór het einde van de proefperiode om Pro te behouden."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Hebt u een licentiecode of -sleutel?",
+      "description": "Activeer deze installatie met een activeringscode, of met een licentiesleutel als deze niet met internet is verbonden.",
       "introPrefix": "Voer de activeringscode of offlinesleutel in die u hebt ontvangen via het",
       "introLink": "licentieportaal",
       "introSuffix": "of van Nine Minds-support.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Uw Pro-abonnement is beëindigd — betaling mislukt.",
       "subscriptionEndedPaymentFailed": "Pro is beëindigd — betaling mislukt. Uw appliance gebruikt Essentials.",
       "resubscribeAt": "Abonneer opnieuw via {{url}}.",
-      "resubscribeToRestore": "Abonneer opnieuw om Pro te herstellen."
+      "resubscribeToRestore": "Abonneer opnieuw om Pro te herstellen.",
+      "claimCodeTenantMismatch": "Deze activeringscode hoort bij een andere registratie, dus er is niets gewijzigd op deze appliance. Open in het licentieportaal de registratie van deze appliance en geef daar een activeringscode uit. Als Pro onder de andere registratie is gekocht, neem dan contact op met de support van Nine Minds om dit over te zetten.",
+      "installCodeNotActivation": "Dit is een installatiecode, geen activeringscode, dus er is niets geactiveerd. Haal na de aankoop van Pro een activeringscode op in het licentieportaal en voer die hier in.",
+      "claimCodeSuperseded": "Deze activeringscode is vervangen door een nieuwere. Gebruik de nieuwste code uit het licentieportaal.",
+      "claimCodeInvalid": "Ongeldige activeringscode. Controleer de code en probeer het opnieuw.",
+      "claimCodeExpired": "Deze activeringscode is verlopen. Vraag een nieuwe aan in het licentieportaal.",
+      "claimCodeConsumed": "Deze activeringscode is al gebruikt.",
+      "claimCodeLicenseUnusable": "De licentieservice heeft een licentie teruggestuurd die niet op deze appliance kan worden gebruikt, dus er is niets gewijzigd. Neem contact op met de support van Nine Minds.",
+      "licenseServiceUnavailable": "De licentieservice is momenteel niet beschikbaar. Probeer het straks opnieuw.",
+      "claimCodeRejected": "De registratie is mislukt. Controleer de activeringscode en probeer het opnieuw.",
+      "otherRegistrationEnded": "Het beëindigde Pro-abonnement hoort bij een andere registratie, niet bij deze appliance.",
+      "trialNotAffected": "Dit heeft geen gevolgen voor uw Pro-proefperiode, die doorloopt tot {{date}}.",
+      "activateCorrectLicense": "Activeer de juiste licentie om betaalde functies te ontgrendelen.",
+      "licenseServiceUnreachable": "Deze appliance kon de licentieservice niet bereiken. Controleer de internetverbinding van de appliance en probeer het opnieuw."
     },
     "lapse": {
       "lapsedTitle": "U gebruikt nu de gratis editie. Abonneer opnieuw om Pro te herstellen.",
@@ -662,7 +674,6 @@
       "client": "Klant",
       "empty": "Geen gezamenlijk beheerde klanten komen overeen met deze zoekopdracht.",
       "loadError": "Gezamenlijk beheerde klanten konden niet worden geladen.",
-      "search": "Klanten zoeken",
       "seats": "Plaatsen",
       "status": "Status",
       "unnamed": "Klant",
@@ -1100,7 +1111,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Tickets zoeken",
       "loadError": "Tickets kunnen niet worden geladen. Vernieuw om uw toegang te controleren.",
       "counts_one": "{{count}} ticket · {{open}} open · {{closed}} gesloten",
       "counts_other": "{{count}} tickets · {{open}} open · {{closed}} gesloten",
@@ -1150,7 +1160,11 @@
       "searchPlaceholder": "Zoeken op nummer of titel",
       "mspAlsoAssigned": "MSP ook toegewezen",
       "unavailableWorkspace": "Werkruimte niet beschikbaar",
-      "reset": "Resetten"
+      "signals": {
+        "escalatedUnassigned": "Geëscaleerd, niet toegewezen",
+        "awaitingReply": "Wacht op uw antwoord"
+      },
+      "client": "Klant"
     },
     "projects": {
       "assignment": {

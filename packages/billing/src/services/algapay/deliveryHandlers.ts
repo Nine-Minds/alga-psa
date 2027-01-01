@@ -120,6 +120,8 @@ export interface DispatchOrRecoverDeliveryInput {
    * replay of `POST` with the exact same `send_reference` and `Idempotency-Key`.
    */
   retryOnConfirmedNotFound?: boolean;
+  /** Called immediately before each customer-facing POST, including retries. */
+  verifyCollection?: () => Promise<unknown>;
 }
 
 export interface DispatchOrRecoverDeliveryResult {
@@ -181,6 +183,7 @@ export async function dispatchOrRecoverAlgaPayDelivery(
     }
   }
 
+  await input.verifyCollection?.();
   try {
     postAttempts += 1;
     const created = await input.client.createDelivery(input.requestId, input.request, {
@@ -218,6 +221,7 @@ export async function dispatchOrRecoverAlgaPayDelivery(
       throw error;
     }
 
+    await input.verifyCollection?.();
     postAttempts += 1;
     const retried = await input.client.createDelivery(input.requestId, input.request, {
       idempotencyKey: input.idempotencyKey,

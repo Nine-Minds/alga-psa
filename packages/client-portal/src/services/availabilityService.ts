@@ -135,7 +135,7 @@ export async function getAvailableTimeSlots(
       minNoticeHours = serviceSettings.minimum_notice_hours ?? 24;
     }
 
-    // Get day of week (0 = Sunday, 6 = Saturday) in UTC
+    // UTC midnight represents the requested calendar date independently of the server timezone.
     const dayOfWeek = targetDate.getUTCDay();
 
     // Check for company-wide exceptions first (user_id is NULL)
@@ -479,8 +479,9 @@ export async function isSlotAvailable(
     const end = new Date(start);
     end.setMinutes(end.getMinutes() + duration);
 
-    const date = start.toISOString().split('T')[0];
-    const dayOfWeek = start.getDay();
+    const tz = tenantTimezone || 'UTC';
+    const date = formatInTimeZone(start, tz, 'yyyy-MM-dd');
+    const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
 
     // Check for company-wide exceptions first
     const companyWideException = await scopedDb.table('availability_exceptions')
@@ -575,10 +576,8 @@ export async function isSlotAvailable(
       const [whStartHour, whStartMinute] = userHours.start_time.split(':').map(Number);
       const [whEndHour, whEndMinute] = userHours.end_time.split(':').map(Number);
 
-      const tz = tenantTimezone || 'UTC';
-      const dateStr = start.toISOString().split('T')[0];
-      const whStart = zonedTimeToUtc(dateStr, whStartHour, whStartMinute, tz);
-      const whEnd = zonedTimeToUtc(dateStr, whEndHour, whEndMinute, tz);
+      const whStart = zonedTimeToUtc(date, whStartHour, whStartMinute, tz);
+      const whEnd = zonedTimeToUtc(date, whEndHour, whEndMinute, tz);
 
       if (start < whStart || end > whEnd) {
         continue;
@@ -711,6 +710,7 @@ export async function getAvailableServicesForClient(
     // Now get services from the contract lines (contract_lines contains contract_id directly)
     const servicesQuery = scopedDb.table('contract_lines as cl')
       .whereIn('cl.contract_id', contractIds)
+      .where('cl.is_active', true)
       .select(
         'sc.service_id',
         'sc.service_name',

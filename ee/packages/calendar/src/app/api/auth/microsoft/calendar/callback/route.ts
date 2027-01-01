@@ -68,6 +68,12 @@ export async function GET(request: NextRequest) {
     if (error) {
       console.error('Microsoft Calendar OAuth error:', error, errorDescription);
       const redirectFailureKind = classifyMicrosoftOAuthFailure({ error, errorDescription });
+      if (redirectFailureKind === 'admin_consent_required') {
+        console.info('Microsoft Calendar OAuth failure classified as admin consent required', {
+          stage: 'authorize',
+          oauthError: error,
+        });
+      }
       const redirectFailureMessage = redirectFailureKind
         ? describeMicrosoftOAuthFailureForMailboxFlow(redirectFailureKind, {
             redirectUri: extractRedirectUriFromDescription(errorDescription),
@@ -224,9 +230,6 @@ export async function GET(request: NextRequest) {
 
     // Get OAuth client credentials
     const secretProvider = await getSecretProviderInstance();
-    const nextauthUrl = process.env.NEXTAUTH_URL || (await secretProvider.getAppSecret('NEXTAUTH_URL')) || '';
-    const isHostedFlow = nextauthUrl.startsWith('https://algapsa.com');
-    
     let clientId: string | null = null;
     let clientSecret: string | null = null;
     let tenantId: string | null = null;
@@ -248,7 +251,6 @@ export async function GET(request: NextRequest) {
       tenant: stateData.tenant,
       provider: 'microsoft',
       secretProvider,
-      hosted: isHostedFlow,
       requestedRedirectUri: stateData.redirectUri
     });
 
@@ -431,6 +433,13 @@ export async function GET(request: NextRequest) {
         correlationId: safeFailure.correlationId,
       });
       const failureKind = classifySafeMicrosoftOAuthFailure(safeFailure);
+      if (failureKind === 'admin_consent_required') {
+        console.info('Microsoft Calendar OAuth failure classified as admin consent required', {
+          stage: 'token_exchange',
+          oauthError: safeFailure.error,
+          errorCodes: safeFailure.errorCodes,
+        });
+      }
       const errorMessage = failureKind
         ? describeMicrosoftOAuthFailureForMailboxFlow(failureKind, {
             redirectUri: extractRedirectUriFromDescription(safeFailure.errorDescription) ?? redirectUri,

@@ -1,0 +1,37 @@
+/* While a DataTable measures its columns (useColumnContentWidths) it takes the width its content
+   asks for. The attribute is set and removed inside one layout effect, so this is never painted. */
+
+table[data-measuring] {
+  table-layout: auto !important;
+  width: max-content !important;
+  min-width: 0 !important;
+}
+table[data-measuring] > * > tr > :is(th, td) {
+  width: auto !important;
+  max-width: none !important;
+}
+/* A row detail spans every column and says nothing about any of them. */
+table[data-measuring] > tbody > tr[data-row-detail] {
+  display: none;
+}
+/* A size container has no width of its own, so its cell would measure as empty. */
+table[data-measuring] [class*='@container'] {
+  container-type: normal !important;
+}
+
+/* The card ends with its table: useTableCard says how wide the card, or a frame that stands in none, may
+   get. Only the element that carries the width follows it, not a card inside. Print has its own widths. */
+@media screen {
+  :is([data-list-card], [data-card], .datatable-container)[style*='--table-card-width'] {
+    max-width: var(--table-card-width);
+  }
+}
+/* While a toolbar row is measured no field stretches or shrinks. */
+[data-action-row][data-measuring] > * {
+  flex: 0 0 auto !important;
+}
+/* A card keeps the room a ListFilterToolbar needs for its filters to stay in the row
+   (LIST_SEARCH_WIDTH). */
+[data-action-row][data-measuring] > .list-filter-search {
+  width: 260px;
+}

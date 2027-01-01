@@ -108,6 +108,7 @@ export const SEAT_AUTHORITY_POLICY: Readonly<Record<string, CoManagedSeatResourc
   contact: { granted: { read: ['own_client'] } },
   billing: { denied: 'Commercial data is never available to a seat technician.' },
   interaction: { denied: 'Interactions are the MSP\'s own record of a client and are outside the operational surface.' },
+  service_request_submission: { denied: 'Service-request submissions are client intake records outside the co-managed seat surface.' },
   schedule_entry: { denied: 'A seat technician is not scheduled or dispatched by the MSP.' },
 });
 

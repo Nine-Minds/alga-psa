@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -18,6 +21,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { dateFromString, dateTimeFromString, dateTimeToString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -584,7 +588,7 @@ export default function WorkflowScheduleDialog({
       return {
         value: workflow.workflow_id,
         label: (
-          <div className="flex items-center gap-2 overflow-hidden flex-nowrap">
+          <div className="flex items-center gap-toolbar overflow-hidden flex-nowrap">
             <span className="font-medium text-gray-900 truncate">{workflow.name}</span>
             <span className="flex-shrink-0">
               {workflow.published_version ? (
@@ -784,7 +788,7 @@ export default function WorkflowScheduleDialog({
     if (type === 'object') {
       const required = new Set(resolved.required ?? []);
       return (
-        <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-3">
+        <div className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
           {fieldPath && (
             <div className="text-sm font-medium text-[rgb(var(--color-text-800))]">
               {label}{isRequired ? <span className="text-destructive"> *</span> : null}
@@ -810,12 +814,12 @@ export default function WorkflowScheduleDialog({
     if (type === 'array') {
       const items = Array.isArray(value) ? value : [];
       return (
-        <div className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-3">
+        <div className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
               {label}{isRequired ? <span className="text-destructive"> *</span> : null}
             </label>
-            <Button
+            <CreateButton
               id={`schedule-form-array-add-${fieldPath || 'root'}`}
               variant="outline"
               size="sm"
@@ -823,9 +827,8 @@ export default function WorkflowScheduleDialog({
                 const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
                 updateFormValue((previous) => setValueAtPath(previous, path, next));
               }}
-            >
-              {t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
-            </Button>
+              label={t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
+            />
           </div>
           {items.length === 0 && (
             <div className="text-xs text-[rgb(var(--color-text-500))]">
@@ -834,7 +837,7 @@ export default function WorkflowScheduleDialog({
           )}
           {items.map((item, index) => (
             <div key={`${fieldPath}[${index}]`} className="rounded border border-[rgb(var(--color-border-100))] p-2">
-              <div className="mb-2 flex justify-end">
+              <div className="mb-head flex justify-end">
                 <Button
                   id={`schedule-form-array-remove-${fieldPath || 'root'}-${index}`}
                   variant="outline"
@@ -865,7 +868,7 @@ export default function WorkflowScheduleDialog({
         label: String(entry)
       }));
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
             {label}{isRequired ? <span className="text-destructive"> *</span> : null}
           </label>
@@ -892,11 +895,11 @@ export default function WorkflowScheduleDialog({
 
     if (type === 'boolean') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
             {label}{isRequired ? <span className="text-destructive"> *</span> : null}
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               aria-label={label}
               checked={Boolean(value)}
@@ -982,17 +985,25 @@ export default function WorkflowScheduleDialog({
     return (
       <div className="space-y-1">
         {fieldLabel}
-        <Input
-          id={`schedule-form-${fieldPath}`}
-          aria-label={label}
-          type={isNumeric ? 'number' : 'text'}
-          value={value == null ? '' : String(value)}
-          onChange={(event) => {
-            const raw = event.target.value;
-            const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-            updateFormValue((previous) => setValueAtPath(previous, path, parsed));
-          }}
-        />
+        {isNumeric ? (
+          <NumericInput
+            id={`schedule-form-${fieldPath}`}
+            aria-label={label}
+            maxDecimals={type === 'integer' ? 0 : 20}
+            value={value == null ? undefined : Number(value)}
+            onChange={(next) => updateFormValue((previous) => setValueAtPath(previous, path, next ?? null))}
+          />
+        ) : (
+          <Input
+            id={`schedule-form-${fieldPath}`}
+            aria-label={label}
+            value={value == null ? '' : String(value)}
+            onChange={(event) => {
+              const next = event.target.value === '' ? null : event.target.value;
+              updateFormValue((previous) => setValueAtPath(previous, path, next));
+            }}
+          />
+        )}
         {fieldFooter}
       </div>
     );
@@ -1084,7 +1095,7 @@ export default function WorkflowScheduleDialog({
   const dialogBusy = isLoadingWorkflows || isLoadingSchedule;
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="schedule-dialog-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
         {t('schedules.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -1122,12 +1133,12 @@ export default function WorkflowScheduleDialog({
         </DialogHeader>
 
         {dialogBusy ? (
-          <div className="py-8 text-sm text-[rgb(var(--color-text-500))]">
+          <div className="text-sm text-[rgb(var(--color-text-500))]">
             {t('schedules.dialog.states.loading', { defaultValue: 'Loading schedule details…' })}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-field">
+            <div className="grid grid-cols-1 gap-field md:grid-cols-2">
               <CustomSelect
                 id="schedule-dialog-workflow"
                 label={t('schedules.dialog.fields.workflow', { defaultValue: 'Workflow' })}
@@ -1173,11 +1184,11 @@ export default function WorkflowScheduleDialog({
                   }
                 ]}
               />
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                   {t('schedules.dialog.fields.enabled', { defaultValue: 'Enabled' })}
                 </label>
-                <div className="flex h-10 items-center gap-2 rounded-lg border border-[rgb(var(--color-border-200))] px-3">
+                <div className="flex h-control items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] px-3">
                   <Switch checked={enabled} onCheckedChange={setEnabled} />
                   <span className="text-sm text-[rgb(var(--color-text-600))]">
                     {enabled
@@ -1205,8 +1216,8 @@ export default function WorkflowScheduleDialog({
                 />
               </div>
             ) : (
-              <div className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-tile">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <div>
                     <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                       {t('schedules.dialog.recurring.title', { defaultValue: 'Recurring schedule' })}
@@ -1217,43 +1228,38 @@ export default function WorkflowScheduleDialog({
                       })}
                     </div>
                   </div>
-                  <div className="inline-flex rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-1">
-                    <button
-                      type="button"
-                      id="schedule-dialog-recurring-mode-builder"
-                      className={`rounded-md px-3 py-1.5 text-sm ${recurringMode === 'builder'
-                        ? 'bg-[rgb(var(--color-primary-500))] text-white'
-                        : 'text-[rgb(var(--color-text-600))]'}`}
-                      onClick={() => {
+                  <ViewSwitcher<RecurringEditorMode>
+                    currentView={recurringMode}
+                    onChange={(nextMode) => {
+                      if (nextMode === 'builder') {
                         const parsedRecurringBuilder = parseRecurringBuilderFromCron(cron);
                         if (parsedRecurringBuilder) {
                           setRecurringBuilder(parsedRecurringBuilder);
                         }
-                        setRecurringMode('builder');
-                      }}
-                    >
-                      {t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule builder' })}
-                    </button>
-                    <button
-                      type="button"
-                      id="schedule-dialog-recurring-mode-advanced"
-                      className={`rounded-md px-3 py-1.5 text-sm ${recurringMode === 'advanced'
-                        ? 'bg-[rgb(var(--color-primary-500))] text-white'
-                        : 'text-[rgb(var(--color-text-600))]'}`}
-                      onClick={() => {
+                      } else {
                         const nextCron = buildCronFromRecurringBuilder(recurringBuilder);
                         if (nextCron) {
                           setCron(nextCron);
                         }
-                        setRecurringMode('advanced');
-                      }}
-                    >
-                      {t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced cron' })}
-                    </button>
-                  </div>
+                      }
+                      setRecurringMode(nextMode);
+                    }}
+                    options={[
+                      {
+                        value: 'builder',
+                        label: t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule builder' }),
+                        id: 'schedule-dialog-recurring-mode-builder',
+                      },
+                      {
+                        value: 'advanced',
+                        label: t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced cron' }),
+                        id: 'schedule-dialog-recurring-mode-advanced',
+                      },
+                    ]}
+                  />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-field md:grid-cols-2">
                   <CustomSelect
                     id="schedule-dialog-day-type-filter"
                     label={t('schedules.dialog.fields.runOn', { defaultValue: 'Run on' })}
@@ -1286,7 +1292,7 @@ export default function WorkflowScheduleDialog({
                     ]}
                   />
                   {dayTypeFilter !== 'any' ? (
-                    <div className="space-y-2">
+                    <div className="space-y-help">
                       <CustomSelect
                         id="schedule-dialog-calendar-source"
                         label={t('schedules.dialog.fields.calendarSource', { defaultValue: 'Calendar source' })}
@@ -1313,8 +1319,8 @@ export default function WorkflowScheduleDialog({
                 </div>
 
                 {dayTypeFilter !== 'any' ? (
-                  <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-3">
-                    <div className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-600))]">
+                  <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
+                    <div className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
                       <Info className="mt-0.5 h-4 w-4 text-[rgb(var(--color-primary-500))]" />
                       <span>
                         {t('schedules.dialog.calendarSource.holidaysNote', {
@@ -1365,8 +1371,8 @@ export default function WorkflowScheduleDialog({
                 ) : null}
 
                 {recurringMode === 'builder' ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="space-y-field">
+                    <div className="grid grid-cols-1 gap-field md:grid-cols-3">
                       <CustomSelect
                         id="schedule-dialog-recurring-frequency"
                         label={t('schedules.dialog.fields.frequency', { defaultValue: 'Frequency' })}
@@ -1409,20 +1415,14 @@ export default function WorkflowScheduleDialog({
                         />
                       </div>
                       {recurringBuilder.frequency === 'monthly' ? (
-                        <Input
+                        <NumericInput
                           id="schedule-dialog-recurring-day-of-month"
                           label={t('schedules.dialog.fields.dayOfMonth', { defaultValue: 'Day of month' })}
-                          type="number"
-                          value={recurringBuilder.dayOfMonth}
-                          onChange={(event) => {
-                            const nextDayOfMonth = event.target.value;
-                            setRecurringBuilder((current) => ({
-                              ...current,
-                              dayOfMonth: nextDayOfMonth,
-                            }));
-                          }}
-                          min="1"
-                          max="31"
+                          maxDecimals={0}
+                          min={1}
+                          max={31}
+                          value={textToNumber(recurringBuilder.dayOfMonth)}
+                          onChange={(value) => setRecurringBuilder((current) => ({ ...current, dayOfMonth: numberToText(value) }))}
                         />
                       ) : (
                         <div className="flex items-end text-xs text-[rgb(var(--color-text-500))]">
@@ -1438,11 +1438,11 @@ export default function WorkflowScheduleDialog({
                     </div>
 
                     {recurringBuilder.frequency === 'weekly' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <div className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                           {t('schedules.dialog.fields.weekdays', { defaultValue: 'Weekdays' })}
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-toolbar">
                           {localizedWeekdayOptions.map((weekday) => {
                             const isSelected = recurringBuilder.weekdays.includes(weekday.value);
                             return (
@@ -1476,7 +1476,7 @@ export default function WorkflowScheduleDialog({
                     ) : recurringSummary ? (
                       <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-white px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
                         <div>{recurringSummary}</div>
-                        <div className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                        <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                           {t('schedules.dialog.recurring.cronPreview', {
                             defaultValue: 'Cron: {{cron}}',
                             cron: effectiveRecurringCron,
@@ -1486,7 +1486,7 @@ export default function WorkflowScheduleDialog({
                     ) : null}
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-field">
                     {unsupportedRecurringCron && (
                       <Alert variant="warning">
                         <AlertDescription>
@@ -1521,8 +1521,8 @@ export default function WorkflowScheduleDialog({
               </Alert>
             )}
 
-            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-tile">
+              <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
                 <div>
                   <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                     {t('schedules.dialog.payload.title', { defaultValue: 'Payload' })}
@@ -1533,28 +1533,26 @@ export default function WorkflowScheduleDialog({
                     })}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    id="schedule-dialog-mode-form"
-                    variant={payloadMode === 'form' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => handlePayloadModeChange('form')}
-                  >
-                    {t('schedules.dialog.payload.mode.form', { defaultValue: 'Form mode' })}
-                  </Button>
-                  <Button
-                    id="schedule-dialog-mode-json"
-                    variant={payloadMode === 'json' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => handlePayloadModeChange('json')}
-                  >
-                    {t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON mode' })}
-                  </Button>
-                </div>
+                <ViewSwitcher<'form' | 'json'>
+                  currentView={payloadMode}
+                  onChange={handlePayloadModeChange}
+                  options={[
+                    {
+                      value: 'form',
+                      label: t('schedules.dialog.payload.mode.form', { defaultValue: 'Form mode' }),
+                      id: 'schedule-dialog-mode-form',
+                    },
+                    {
+                      value: 'json',
+                      label: t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON mode' }),
+                      id: 'schedule-dialog-mode-json',
+                    },
+                  ]}
+                />
               </div>
 
               {payloadSchema && payloadMode === 'form' ? (
-                <div className="space-y-3">
+                <div className="space-y-block">
                   {renderField(payloadSchema, formValue, [], new Set(payloadSchema.required ?? []))}
                 </div>
               ) : payloadMode === 'json' ? (
@@ -1567,16 +1565,16 @@ export default function WorkflowScheduleDialog({
                     className={jsonError ? 'border-destructive' : ''}
                   />
                   {jsonError && (
-                    <div className="mt-1 text-xs text-destructive">{jsonError}</div>
+                    <div className="mt-help text-xs text-destructive">{jsonError}</div>
                   )}
                 </div>
               ) : (
-                <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-4">
-                  <div className="flex items-start gap-3">
+                <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
+                  <div className="flex items-start gap-block">
                     <div className="mt-0.5 rounded-full bg-[rgb(var(--color-background-100))] p-1.5 text-[rgb(var(--color-text-500))]">
                       <Info className="h-4 w-4" />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                       <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                         {t('schedules.dialog.payload.noSchema.title', {
                           defaultValue: 'No payload schema is available for this workflow yet.',
@@ -1593,12 +1591,12 @@ export default function WorkflowScheduleDialog({
               )}
 
               {schemaErrors.length > 0 && (
-                <Alert variant="destructive" className="mt-3">
+                <Alert variant="destructive" className="mt-block">
                   <AlertTitle>
                     {t('schedules.dialog.validation.title', { defaultValue: 'Payload validation errors' })}
                   </AlertTitle>
                   <AlertDescription>
-                    <div className="space-y-1 text-xs">
+                    <div className="space-y-fact text-xs">
                       {schemaErrors.slice(0, 6).map((error, index) => (
                         <div key={`${error.path}-${index}`}>
                           {error.path || t('schedules.dialog.payload.rootKey', { defaultValue: 'payload' })}: {error.message}
@@ -1623,7 +1621,7 @@ export default function WorkflowScheduleDialog({
                 <AlertTitle>{submitError}</AlertTitle>
                 {serverIssues.length > 0 && (
                   <AlertDescription>
-                    <div className="space-y-1 text-xs">
+                    <div className="space-y-fact text-xs">
                       {serverIssues.map((issue, index) => (
                         <div key={`${issue.path ?? 'payload'}-${index}`}>
                           {(issue.path ?? t('schedules.dialog.payload.rootKey', { defaultValue: 'payload' }))}: {issue.message ?? t('schedules.dialog.validation.invalidValue', {

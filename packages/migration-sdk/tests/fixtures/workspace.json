@@ -31,7 +31,11 @@
       "last_name": "last_name example",
       "email": "email example",
       "phone": "phone example",
-      "timezone": "timezone example"
+      "timezone": "timezone example",
+      "manager_package_record_id": "people-example",
+      "phone_extension": "phone_extension example",
+      "date_of_birth": "2026-11-01T00:00:00Z",
+      "rate": 1
     }
   ],
   "work_boards": [
@@ -41,7 +45,35 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "description": "description example"
+      "description": "description example",
+      "default": 0,
+      "inactive": 0,
+      "position": 1,
+      "default_assignee_package_record_id": "people-example",
+      "default_team_package_record_id": "teams-example",
+      "default_priority_package_record_id": "work_priorities-example",
+      "manager_package_record_id": "people-example",
+      "policy_package_record_id": "service_policies-example",
+      "priority_model": "priority_model example",
+      "category_model": "category_model example",
+      "client_visible": 0,
+      "pinned": 0,
+      "list_view": "{\"content\": \"example\"}",
+      "live_timer": 0,
+      "reply_reopens": 0,
+      "reply_reopen_hours": 1,
+      "reply_reopen_state_package_record_id": "work_statuses-example",
+      "reply_acknowledgements_ignored": 0,
+      "shows_contact": 0,
+      "shows_priority": 0,
+      "shows_severity": 0,
+      "shows_urgency": 0,
+      "shows_impact": 0,
+      "shows_category": 0,
+      "shows_subcategory": 0,
+      "shows_assignee": 0,
+      "shows_state": 0,
+      "shows_due_date": 0
     }
   ],
   "work_statuses": [
@@ -55,7 +87,11 @@
       "item_kind": "item_kind example",
       "position": 1,
       "closed": 0,
-      "board_package_record_id": "work_boards-example"
+      "board_package_record_id": "work_boards-example",
+      "icon": "icon example",
+      "color": "color example",
+      "default": 0,
+      "client_selectable": 0
     }
   ],
   "work_priorities": [
@@ -67,7 +103,9 @@
       "name": "name example",
       "position": 1,
       "color": "color example",
-      "item_kind": "item_kind example"
+      "item_kind": "item_kind example",
+      "itil_level": 1,
+      "itil_standard": 0
     }
   ],
   "projects": [
@@ -85,7 +123,11 @@
       "assignee_package_record_id": "people-example",
       "budget_hours": 1.5,
       "billing_profile_package_record_id": "billing_profiles-example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "number": "number example",
+      "contact_package_record_id": "contact-jane",
+      "inactive": 0,
+      "client_view": "{\"content\": \"example\"}"
     }
   ],
   "project_phases": [
@@ -102,7 +144,8 @@
       "state": "state example",
       "position": 1,
       "sort_key": "sort_key example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "completed_at": "2026-11-01T00:00:00Z"
     }
   ],
   "project_states": [
@@ -136,7 +179,11 @@
       "state_package_record_id": "project_states-example",
       "priority_package_record_id": "work_priorities-example",
       "sort_key": "sort_key example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "starts_at": "2026-11-01T00:00:00Z",
+      "team_package_record_id": "teams-example",
+      "kind": "kind example",
+      "rich_description": "rich_description example"
     }
   ],
   "work_dependencies": [
@@ -214,7 +261,8 @@
       "state": "state example",
       "notes": "notes example",
       "submitted_at": "2026-11-01T12:00:00Z",
-      "approved_at": "2026-11-01T12:00:00Z"
+      "approved_at": "2026-11-01T12:00:00Z",
+      "approver_package_record_id": "people-example"
     }
   ],
   "time_records": [
@@ -273,7 +321,8 @@
       "recurring": 0,
       "private": 0,
       "ticket_package_record_id": null,
-      "work_item_package_record_id": "work_items-example"
+      "work_item_package_record_id": "work_items-example",
+      "all_day": 0
     }
   ],
   "interactions": [
@@ -294,7 +343,10 @@
       "notes": "notes example",
       "category": "category example",
       "visibility": "visibility example",
-      "kind_package_record_id": "interaction_kinds-example"
+      "kind_package_record_id": "interaction_kinds-example",
+      "duration_minutes": 1,
+      "state_package_record_id": "work_statuses-example",
+      "labels": "{\"content\": \"example\"}"
     }
   ],
   "appointments": [
@@ -315,7 +367,13 @@
       "requester_name": "requester_name example",
       "requester_email": "requester_email example",
       "timezone": "timezone example",
-      "service_package_record_id": "services-example"
+      "service_package_record_id": "services-example",
+      "approver_package_record_id": "people-example",
+      "approved_at": "2026-11-01T00:00:00Z",
+      "decline_reason": "decline_reason example",
+      "requester_phone": "requester_phone example",
+      "preferred_person_package_record_id": "people-example",
+      "company_name": "company_name example"
     }
   ],
   "meetings": [
@@ -357,7 +415,8 @@
       "author_package_record_id": "people-example",
       "folder": "folder example",
       "client_visible": 0,
-      "file_package_record_id": "files-example"
+      "file_package_record_id": "files-example",
+      "locale": "locale example"
     }
   ],
   "document_revisions": [
@@ -408,7 +467,14 @@
       "review_due_at": "2026-11-01T12:00:00Z",
       "review_days": 1,
       "published_at": "2026-11-01T12:00:00Z",
-      "client_scope": "all"
+      "client_scope": "all",
+      "category_package_record_id": "work_categories-example",
+      "reviewer_package_record_id": "people-example",
+      "reviewed_at": "2026-11-01T00:00:00Z",
+      "publisher_package_record_id": "people-example",
+      "helpful_count": 1,
+      "not_helpful_count": 1,
+      "view_count": 1
     }
   ],
   "knowledge_article_clients": [
@@ -444,7 +510,12 @@
       "definition": "{\"content\": \"example\"}",
       "revision": 1,
       "state": "state example",
-      "schema_ref": "schema_ref example"
+      "schema_ref": "schema_ref example",
+      "concurrency_limit": 1,
+      "pauses_on_failure": 0,
+      "failure_rate_threshold": 1.5,
+      "failure_rate_minimum_runs": 1,
+      "retention": "{\"content\": \"example\"}"
     }
   ],
   "workflow_versions": [
@@ -494,7 +565,9 @@
       "name": "name example",
       "description": "description example",
       "form_package_record_id": "workflow_forms-example",
-      "kind": "kind example"
+      "kind": "kind example",
+      "default_priority": "default_priority example",
+      "default_due_days": 1
     }
   ],
   "workflow_tasks": [
@@ -536,7 +609,8 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "manager_package_record_id": "people-example"
+      "manager_package_record_id": "people-example",
+      "description": "description example"
     }
   ],
   "roles": [
@@ -575,7 +649,12 @@
       "description": "description example",
       "assignee_package_record_id": "people-example",
       "completed": 0,
-      "position": 1
+      "position": 1,
+      "completed_at": "2026-11-01T00:00:00Z",
+      "completed_by_package_record_id": "people-example",
+      "required": 0,
+      "template_package_record_id": "checklist_templates-example",
+      "origin": "origin example"
     }
   ],
   "ticket_reactions": [
@@ -635,7 +714,8 @@
       "name": "name example",
       "description": "description example",
       "calendar_package_record_id": "business_calendars-example",
-      "default": 0
+      "default": 0,
+      "itil_standard": 0
     }
   ],
   "service_targets": [
@@ -648,7 +728,10 @@
       "priority_package_record_id": "work_priorities-example",
       "response_minutes": 1,
       "resolution_minutes": 1,
-      "always_open": 0
+      "always_open": 0,
+      "escalation_1_percent": 1,
+      "escalation_2_percent": 1,
+      "escalation_3_percent": 1
     }
   ],
   "time_change_requests": [
@@ -661,7 +744,8 @@
       "time_record_package_record_id": "time_records-example",
       "author_package_record_id": "people-example",
       "body": "body example",
-      "handled_at": "2026-11-01T12:00:00Z"
+      "handled_at": "2026-11-01T12:00:00Z",
+      "handler_package_record_id": "people-example"
     }
   ],
   "availability": [
@@ -677,7 +761,13 @@
       "ends_at": "17:00:00",
       "available": 0,
       "buffer_before": 1,
-      "buffer_after": 1
+      "buffer_after": 1,
+      "service_package_record_id": "services-example",
+      "open_without_contract": 0,
+      "daily_limit": 1,
+      "advance_days": 1,
+      "notice_hours": 1,
+      "configuration": "{\"content\": \"example\"}"
     }
   ],
   "availability_exceptions": [
@@ -717,7 +807,8 @@
       "state": "state example",
       "notes": "notes example",
       "assigned_at": "2026-11-01T12:00:00Z",
-      "reviewed_at": "2026-11-01T12:00:00Z"
+      "reviewed_at": "2026-11-01T12:00:00Z",
+      "assigner_package_record_id": "people-example"
     }
   ],
   "knowledge_templates": [
@@ -765,7 +856,9 @@
       "created_at": "2026-11-01T00:00:00Z",
       "document_package_record_id": "documents-example",
       "target_type": "tickets",
-      "target_id": "ticket-1001"
+      "target_id": "ticket-1001",
+      "entity_logo": 0,
+      "entity_logo_variant": "entity_logo_variant example"
     }
   ],
   "interaction_kinds": [
@@ -775,7 +868,10 @@
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
-      "icon": "icon example"
+      "icon": "icon example",
+      "color": "color example",
+      "position": 1,
+      "request": 0
     }
   ],
   "service_types": [
@@ -786,7 +882,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
       "description": "description example",
-      "active": 0
+      "active": 0,
+      "position": 1
     }
   ],
   "services": [
@@ -920,7 +1017,9 @@
       "name": "name example",
       "email": "email example",
       "phone": "phone example",
-      "industry": "industry example"
+      "industry": "industry example",
+      "settings": "{\"content\": \"example\"}",
+      "ticket_display": "{\"content\": \"example\"}"
     }
   ],
   "work_categories": [
@@ -932,7 +1031,9 @@
       "name": "name example",
       "parent_package_record_id": null,
       "board_package_record_id": "work_boards-example",
-      "position": 1
+      "position": 1,
+      "itil_standard": 0,
+      "standard_name": "standard_name example"
     }
   ],
   "ticket_assignments": [
@@ -969,7 +1070,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
       "description": "description example",
-      "active": 0
+      "active": 0,
+      "organization_package_record_id": "org-acme"
     }
   ],
   "checklist_template_items": [
@@ -995,7 +1097,16 @@
       "board_package_record_id": "work_boards-example",
       "category_package_record_id": "work_categories-example",
       "priority_package_record_id": "work_priorities-example",
-      "enabled": 0
+      "enabled": 0,
+      "organizations": "{\"content\": \"example\"}",
+      "subcategory_package_record_id": "work_categories-example",
+      "applies_when": "{\"content\": \"example\"}",
+      "applies_when_version": 1,
+      "ticket_origins": "{\"content\": \"example\"}",
+      "keywords": "{\"content\": \"example\"}",
+      "keyword_target": "keyword_target example",
+      "keyword_mode": "keyword_mode example",
+      "from_service_request": 0
     }
   ],
   "time_rules": [
@@ -1010,7 +1121,11 @@
       "active": 0,
       "effective_on": "2026-11-01",
       "expires_on": "2026-11-01",
-      "end_day": 1
+      "end_day": 1,
+      "start_month": 1,
+      "start_day_of_month": 1,
+      "end_month": 1,
+      "end_day_of_month": 1
     }
   ],
   "asset_kinds": [
@@ -1080,7 +1195,8 @@
       "firmware": "firmware example",
       "poe": 0,
       "vlans": "{\"content\": \"example\"}",
-      "port_config": "{\"content\": \"example\"}"
+      "port_config": "{\"content\": \"example\"}",
+      "power_draw_watts": 1.5
     }
   ],
   "asset_printers": [
@@ -1096,7 +1212,9 @@
       "color": 0,
       "duplex": 0,
       "paper_size": "paper_size example",
-      "supplies": "{\"content\": \"example\"}"
+      "supplies": "{\"content\": \"example\"}",
+      "paper_types": "{\"content\": \"example\"}",
+      "monthly_duty_cycle": 1
     }
   ],
   "asset_mobile_devices": [
@@ -1222,7 +1340,8 @@
       "last_at": "2026-11-01T12:00:00Z",
       "next_at": "2026-11-01T12:00:00Z",
       "active": 0,
-      "creator_package_record_id": "people-example"
+      "creator_package_record_id": "people-example",
+      "archived_at": "2026-11-01T00:00:00Z"
     }
   ],
   "asset_maintenance_records": [
@@ -1253,7 +1372,8 @@
       "ticket_package_record_id": "ticket-1001",
       "history_package_record_id": "asset_maintenance_records-example",
       "skip_reason": "skip_reason example",
-      "closed_at": "2026-11-01T12:00:00Z"
+      "closed_at": "2026-11-01T12:00:00Z",
+      "closer_package_record_id": "people-example"
     }
   ],
   "asset_documents": [
@@ -1514,7 +1634,8 @@
       "prepaid_replenishment_tier": "prepaid_replenishment_tier example",
       "prepaid_credit_replenishment_amount_minor": 1000,
       "prepaid_bucket_replenishment_minutes": 1,
-      "prepaid_replenishment_horizon_days": 1
+      "prepaid_replenishment_horizon_days": 1,
+      "template_package_record_id": "contract_templates-example"
     }
   ],
   "contract_lines": [
@@ -1824,6 +1945,7 @@
       "cost_currency_code": "USD",
       "location_package_record_id": "loc-acme-hq",
       "catalog_description": "catalog_description example",
+      "catalog_description_edited": 0,
       "unit_code": "unit_code example",
       "image_document_package_record_id": "documents-example",
       "image_file_package_record_id": "files-example",
@@ -1857,7 +1979,8 @@
       "default": 1,
       "active": 1,
       "billing_email": "billing@example.invalid",
-      "layout_package_record_id": "invoice_layouts-example"
+      "layout_package_record_id": "invoice_layouts-example",
+      "no_invoice_copies": 0
     }
   ],
   "invoice_payments": [
@@ -3281,6 +3404,916 @@
       "person_package_record_id": "people-example",
       "billing_profile_package_record_id": "billing_profiles-example",
       "creator_package_record_id": "people-example"
+    }
+  ],
+  "tags": [
+    {
+      "package_record_id": "tags-example",
+      "source_record_id": "source-tags",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "kind": "kind example",
+      "background_color": "background_color example",
+      "text_color": "text_color example",
+      "board_package_record_id": "work_boards-example"
+    }
+  ],
+  "tag_links": [
+    {
+      "package_record_id": "tag_links-example",
+      "source_record_id": "source-tag_links",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "tag_package_record_id": "tags-example",
+      "target_type": "tickets",
+      "target_id": "ticket-1001",
+      "person_package_record_id": "people-example"
+    }
+  ],
+  "tag_display_rules": [
+    {
+      "package_record_id": "tag_display_rules-example",
+      "source_record_id": "source-tag_display_rules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "kind": "kind example",
+      "audience": "audience example",
+      "tag_package_record_id": "tags-example",
+      "position": 1,
+      "person_package_record_id": "people-example"
+    }
+  ],
+  "tag_references": [
+    {
+      "package_record_id": "tag_references-example",
+      "source_record_id": "source-tag_references",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "tag_package_record_id": "tags-example",
+      "target_type": "tag_display_rules",
+      "target_id": "tag_display_rules-example"
+    }
+  ],
+  "invoice_custom_fields": [
+    {
+      "package_record_id": "invoice_custom_fields-example",
+      "source_record_id": "source-invoice_custom_fields",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "kind": "kind example",
+      "default_value": "{\"content\": \"example\"}"
+    }
+  ],
+  "attribute_definitions": [
+    {
+      "package_record_id": "attribute_definitions-example",
+      "source_record_id": "source-attribute_definitions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "kind": "kind example"
+    }
+  ],
+  "contract_templates": [
+    {
+      "package_record_id": "contract_templates-example",
+      "source_record_id": "source-contract_templates",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "state": "state example",
+      "currency_code": "USD",
+      "guidance": "{\"content\": \"example\"}"
+    }
+  ],
+  "contract_template_lines": [
+    {
+      "package_record_id": "contract_template_lines-example",
+      "source_record_id": "source-contract_template_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "category_package_record_id": "service_categories-example",
+      "shared_line_package_record_id": "contract_lines-example",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "line_kind": "line_kind example",
+      "active": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "position": 1,
+      "custom_rate": "custom_rate example",
+      "billing_timing": "billing_timing example",
+      "cadence_owner": "cadence_owner example",
+      "invoice_line_description": "invoice_line_description example",
+      "invoice_line_subtitle": "invoice_line_subtitle example"
+    }
+  ],
+  "contract_template_line_terms": [
+    {
+      "package_record_id": "contract_template_line_terms-example",
+      "source_record_id": "source-contract_template_line_terms",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "billing_frequency": "billing_frequency example",
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "billing_timing": "billing_timing example"
+    }
+  ],
+  "contract_template_line_services": [
+    {
+      "package_record_id": "contract_template_line_services-example",
+      "source_record_id": "source-contract_template_line_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "custom_rate": "custom_rate example",
+      "notes": "notes example",
+      "position": 1
+    }
+  ],
+  "contract_template_service_configs": [
+    {
+      "package_record_id": "contract_template_service_configs-example",
+      "source_record_id": "source-contract_template_service_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "configuration_kind": "configuration_kind example",
+      "custom_rate": "custom_rate example",
+      "quantity": 1
+    }
+  ],
+  "contract_template_service_fixed_configs": [
+    {
+      "package_record_id": "contract_template_service_fixed_configs-example",
+      "source_record_id": "source-contract_template_service_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "base_rate": "base_rate example",
+      "pricing_basis": "pricing_basis example"
+    }
+  ],
+  "contract_template_service_hourly_configs": [
+    {
+      "package_record_id": "contract_template_service_hourly_configs-example",
+      "source_record_id": "source-contract_template_service_hourly_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "hourly_rate": "hourly_rate example"
+    }
+  ],
+  "contract_template_service_usage_configs": [
+    {
+      "package_record_id": "contract_template_service_usage_configs-example",
+      "source_record_id": "source-contract_template_service_usage_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "unit_of_measure": "unit_of_measure example",
+      "unit_code": "unit_code example",
+      "tiered": 1,
+      "base_rate": "base_rate example",
+      "minimum_usage": 1
+    }
+  ],
+  "contract_template_service_bucket_configs": [
+    {
+      "package_record_id": "contract_template_service_bucket_configs-example",
+      "source_record_id": "source-contract_template_service_bucket_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "total_minutes": 1,
+      "period": "period example",
+      "overage_rate": "overage_rate example",
+      "rollover": 1
+    }
+  ],
+  "contract_template_line_fixed_configs": [
+    {
+      "package_record_id": "contract_template_line_fixed_configs-example",
+      "source_record_id": "source-contract_template_line_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "base_rate": "base_rate example",
+      "prorated": 1,
+      "billing_cycle_alignment": "billing_cycle_alignment example"
+    }
+  ],
+  "contract_template_buckets": [
+    {
+      "package_record_id": "contract_template_buckets-example",
+      "source_record_id": "source-contract_template_buckets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "calendar_package_record_id": "business_calendars-example",
+      "name": "name example",
+      "total_minutes": 1,
+      "overage_rate": "overage_rate example",
+      "rollover": 1,
+      "period": "period example",
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "covers_all_services": 1
+    }
+  ],
+  "contract_template_bucket_services": [
+    {
+      "package_record_id": "contract_template_bucket_services-example",
+      "source_record_id": "source-contract_template_bucket_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "bucket_package_record_id": "contract_template_buckets-example",
+      "service_package_record_id": "services-example",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "burn_multiplier": "burn_multiplier example"
+    }
+  ],
+  "contract_template_prepaid_blocks": [
+    {
+      "package_record_id": "contract_template_prepaid_blocks-example",
+      "source_record_id": "source-contract_template_prepaid_blocks",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "sold_as_service_package_record_id": "services-example",
+      "block_minutes": 1,
+      "price_minor": 1000,
+      "expiry_months": 1,
+      "replenish_when_empty": 1,
+      "replenish_at_percent": 1,
+      "replenish_on_expiry": 1,
+      "replenish_on_renewal": 1,
+      "replenishment_tier": "replenishment_tier example",
+      "issue_mode": "issue_mode example",
+      "rollover_periods": 1
+    }
+  ],
+  "contract_template_service_defaults": [
+    {
+      "package_record_id": "contract_template_service_defaults-example",
+      "source_record_id": "source-contract_template_service_defaults",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "line_kind": "line_kind example",
+      "tax_behavior": "tax_behavior example",
+      "details": "{\"content\": \"example\"}"
+    }
+  ],
+  "contract_template_legacy_services": [
+    {
+      "package_record_id": "contract_template_legacy_services-example",
+      "source_record_id": "source-contract_template_legacy_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "notes": "notes example",
+      "position": 1
+    }
+  ],
+  "contract_template_price_schedules": [
+    {
+      "package_record_id": "contract_template_price_schedules-example",
+      "source_record_id": "source-contract_template_price_schedules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "effective_date": "2026-11-01",
+      "ends_on": "2026-11-01",
+      "duration_value": 1,
+      "duration_unit": "duration_unit example",
+      "custom_rate_minor": 1000,
+      "notes": "notes example",
+      "creator_package_record_id": "people-example",
+      "editor_package_record_id": "people-example"
+    }
+  ],
+  "contract_template_price_sets": [
+    {
+      "package_record_id": "contract_template_price_sets-example",
+      "source_record_id": "source-contract_template_price_sets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "currency_code": "USD",
+      "creator_package_record_id": "people-example",
+      "editor_package_record_id": "people-example"
+    }
+  ],
+  "contract_template_prices": [
+    {
+      "package_record_id": "contract_template_prices-example",
+      "source_record_id": "source-contract_template_prices",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "currency_code": "USD",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "slot_kind": "slot_kind example",
+      "service_package_record_id": "services-example",
+      "bucket_package_record_id": "contract_template_buckets-example",
+      "rate_minor": 1000
+    }
+  ],
+  "contract_template_discount_copies": [
+    {
+      "package_record_id": "contract_template_discount_copies-example",
+      "source_record_id": "source-contract_template_discount_copies",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "client_contract_package_record_id": "client_contracts-example",
+      "discount_key": "discount_key example",
+      "discount_package_record_id": "discounts-example"
+    }
+  ],
+  "contract_line_presets": [
+    {
+      "package_record_id": "contract_line_presets-example",
+      "source_record_id": "source-contract_line_presets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "billing_frequency": "billing_frequency example",
+      "category": "category example",
+      "line_kind": "line_kind example",
+      "hourly_rate": "hourly_rate example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "cadence_owner": "cadence_owner example",
+      "billing_timing": "billing_timing example"
+    }
+  ],
+  "contract_line_preset_services": [
+    {
+      "package_record_id": "contract_line_preset_services-example",
+      "source_record_id": "source-contract_line_preset_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "custom_rate_minor": 1,
+      "unit_of_measure": "unit_of_measure example",
+      "unit_code": "unit_code example",
+      "pricing_basis": "pricing_basis example",
+      "bucket_total_minutes": 1,
+      "bucket_overage_rate_minor": 1,
+      "bucket_rollover": 1
+    }
+  ],
+  "contract_line_preset_fixed_configs": [
+    {
+      "package_record_id": "contract_line_preset_fixed_configs-example",
+      "source_record_id": "source-contract_line_preset_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "base_rate": "base_rate example",
+      "prorated": 1,
+      "billing_cycle_alignment": "billing_cycle_alignment example"
+    }
+  ],
+  "contract_line_preset_prepaid_blocks": [
+    {
+      "package_record_id": "contract_line_preset_prepaid_blocks-example",
+      "source_record_id": "source-contract_line_preset_prepaid_blocks",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "sold_as_service_package_record_id": "services-example",
+      "block_minutes": 1,
+      "price_minor": 1,
+      "expiry_months": 1,
+      "replenish_when_empty": 1,
+      "replenish_at_percent": 1,
+      "replenish_on_expiry": 1,
+      "replenish_on_renewal": 1,
+      "replenishment_tier": "replenishment_tier example",
+      "issue_mode": "issue_mode example",
+      "rollover_periods": 1
+    }
+  ],
+  "marketplace_supplier_offers": [
+    {
+      "package_record_id": "marketplace_supplier_offers-example",
+      "source_record_id": "source-marketplace_supplier_offers",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "key": "key example",
+      "name": "name example",
+      "supplier_package_record_id": "suppliers-example",
+      "service_package_record_id": "services-example",
+      "account_scope": "account_scope example",
+      "namespace": "namespace example",
+      "vendor_sku": "vendor_sku example",
+      "billing_term": "billing_term example",
+      "commitment_term": "commitment_term example",
+      "unit": "unit example",
+      "currency_code": "USD",
+      "state": "state example",
+      "cost_authority": "cost_authority example",
+      "resolver_package_record_id": "people-example",
+      "resolver_name": "resolver_name example",
+      "resolved_at": "2026-11-01T00:00:00Z",
+      "resolution_note": "resolution_note example",
+      "replayed_at": "2026-11-01T00:00:00Z",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_offer_costs": [
+    {
+      "package_record_id": "marketplace_offer_costs-example",
+      "source_record_id": "source-marketplace_offer_costs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "source_kind": "source_kind example",
+      "finality": "finality example",
+      "entry_kind": "entry_kind example",
+      "unit": "unit example",
+      "currency_code": "USD",
+      "unit_cost": "unit_cost example",
+      "quantity_text": "quantity_text example",
+      "total_amount": "total_amount example",
+      "effective_start": "2026-11-01T00:00:00Z",
+      "effective_end": "2026-11-01T00:00:00Z",
+      "effective_date_basis": "effective_date_basis example",
+      "observed_at": "2026-11-01T00:00:00Z",
+      "statement_period_start": "2026-11-01T00:00:00Z",
+      "statement_period_end": "2026-11-01T00:00:00Z",
+      "obligation_key": "obligation_key example",
+      "evidence_ref": "evidence_ref example",
+      "source_revision": "source_revision example",
+      "content_fingerprint": "content_fingerprint example",
+      "attributor_package_record_id": "people-example",
+      "attributor_name": "attributor_name example",
+      "attribution_note": "attribution_note example",
+      "state": "state example",
+      "superseding_cost_package_record_id": "marketplace_offer_costs-example",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_pricing_policies": [
+    {
+      "package_record_id": "marketplace_pricing_policies-example",
+      "source_record_id": "source-marketplace_pricing_policies",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "key": "key example",
+      "name": "name example",
+      "description": "description example",
+      "state": "state example",
+      "author_package_record_id": "people-example",
+      "author_name": "author_name example",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_pricing_policy_versions": [
+    {
+      "package_record_id": "marketplace_pricing_policy_versions-example",
+      "source_record_id": "source-marketplace_pricing_policy_versions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "version_number": 1,
+      "pricing_mode": "pricing_mode example",
+      "rate": "rate example",
+      "fixed_unit_price": "fixed_unit_price example",
+      "fixed_unit_rate_minor": 1,
+      "currency_code": "USD",
+      "unit": "unit example",
+      "cost_authority": "cost_authority example",
+      "repricing_timing": "repricing_timing example",
+      "auto_apply": 1,
+      "effective_start": "2026-11-01T00:00:00Z",
+      "effective_end": "2026-11-01T00:00:00Z",
+      "author_package_record_id": "people-example",
+      "author_name": "author_name example",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_pricing_assignments": [
+    {
+      "package_record_id": "marketplace_pricing_assignments-example",
+      "source_record_id": "source-marketplace_pricing_assignments",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "scope": "scope example",
+      "service_package_record_id": "services-example",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "override_mode": "override_mode example",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "fixed_unit_price": "fixed_unit_price example",
+      "fixed_unit_rate_minor": 1,
+      "fixed_currency_code": "USD",
+      "fixed_unit": "fixed_unit example",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "offer_link": "{}",
+      "cost_authority": "cost_authority example",
+      "repricing_timing": "repricing_timing example",
+      "effective_start": "2026-11-01T00:00:00Z",
+      "effective_end": "2026-11-01T00:00:00Z",
+      "state": "state example",
+      "assigner_package_record_id": "people-example",
+      "assigner_name": "assigner_name example",
+      "note": "note example",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_pricing_decisions": [
+    {
+      "package_record_id": "marketplace_pricing_decisions-example",
+      "source_record_id": "source-marketplace_pricing_decisions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "fingerprint": "fingerprint example",
+      "scope": "scope example",
+      "service_package_record_id": "services-example",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "assignment_package_record_id": "marketplace_pricing_assignments-example",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "policy_version_package_record_id": "marketplace_pricing_policy_versions-example",
+      "policy_version_number": 1,
+      "precedence_source": "precedence_source example",
+      "pricing_mode": "pricing_mode example",
+      "rate": "rate example",
+      "repricing_timing": "repricing_timing example",
+      "effective_date": "2026-11-01",
+      "evaluated_at": "2026-11-01T00:00:00Z",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "cost_package_record_id": "marketplace_offer_costs-example",
+      "cost_source_kind": "cost_source_kind example",
+      "cost_finality": "cost_finality example",
+      "cost_evidence_ref": "cost_evidence_ref example",
+      "cost_content_fingerprint": "cost_content_fingerprint example",
+      "cost_effective_start": "2026-11-01T00:00:00Z",
+      "cost_observed_at": "2026-11-01T00:00:00Z",
+      "unit_cost": "unit_cost example",
+      "unit": "unit example",
+      "currency_code": "USD",
+      "computed_unit_price": "computed_unit_price example",
+      "sell_unit_rate_minor": 1,
+      "currency_fraction_digits": 1,
+      "payload": "{}"
+    }
+  ],
+  "marketplace_pricing_publications": [
+    {
+      "package_record_id": "marketplace_pricing_publications-example",
+      "source_record_id": "source-marketplace_pricing_publications",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "fingerprint": "fingerprint example",
+      "decision_package_record_id": "marketplace_pricing_decisions-example",
+      "decision_fingerprint": "decision_fingerprint example",
+      "scope": "scope example",
+      "target_kind": "target_kind example",
+      "service_package_record_id": "services-example",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "assignment_package_record_id": "marketplace_pricing_assignments-example",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "policy_version_package_record_id": "marketplace_pricing_policy_versions-example",
+      "policy_version_number": 1,
+      "authorization_mode": "authorization_mode example",
+      "authorizer_package_record_id": "people-example",
+      "authorizer_name": "authorizer_name example",
+      "preview_token": "preview_token example",
+      "effective_date": "2026-11-01",
+      "currency_code": "USD",
+      "sell_unit_rate_minor": 1,
+      "preserved_quantity": 1,
+      "price_policy": "price_policy example",
+      "service_price_package_record_id": "service_prices-example",
+      "default_rate_updated": 1,
+      "pricing_revision_package_record_id": "unit_pricing_revisions-example",
+      "revision_version": 1,
+      "state": "state example",
+      "impact": "{}",
+      "metadata": "{}",
+      "published_at": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "marketplace_quantity_links": [
+    {
+      "package_record_id": "marketplace_quantity_links-example",
+      "source_record_id": "source-marketplace_quantity_links",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "offer_link": "{}",
+      "subscription_link": "{}",
+      "cost_authority": "cost_authority example",
+      "quantity_authority": "quantity_authority example",
+      "measure": "measure example",
+      "unit": "unit example",
+      "stale_after_ms": 1,
+      "effective_start": "2026-11-01T00:00:00Z",
+      "effective_end": "2026-11-01T00:00:00Z",
+      "state": "state example",
+      "binder_package_record_id": "people-example",
+      "binder_name": "binder_name example",
+      "note": "note example",
+      "metadata": "{}"
+    }
+  ],
+  "marketplace_pricing_review_issues": [
+    {
+      "package_record_id": "marketplace_pricing_review_issues-example",
+      "source_record_id": "source-marketplace_pricing_review_issues",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "fingerprint": "fingerprint example",
+      "code": "code example",
+      "state": "state example",
+      "scope": "scope example",
+      "service_package_record_id": "services-example",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "assignment_package_record_id": "marketplace_pricing_assignments-example",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "policy_version_package_record_id": "marketplace_pricing_policy_versions-example",
+      "decision_package_record_id": "marketplace_pricing_decisions-example",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "cost_package_record_id": "marketplace_offer_costs-example",
+      "effective_date": "2026-11-01",
+      "currency_code": "USD",
+      "conflict_kind": "conflict_kind example",
+      "conflicting_price_book_package_record_id": "price_books-example",
+      "conflicting_service_price_package_record_id": "service_prices-example",
+      "conflicting_pricing_revision_package_record_id": "unit_pricing_revisions-example",
+      "conflicting_policy_version_package_record_id": "marketplace_pricing_policy_versions-example",
+      "conflicting_assignment_package_record_id": "marketplace_pricing_assignments-example",
+      "conflicting_client_contract_package_record_id": "client_contracts-example",
+      "conflicting_contract_package_record_id": "billing_contracts-example",
+      "conflicting_offer_package_record_id": "marketplace_supplier_offers-example",
+      "conflicting_cost_package_record_id": "marketplace_offer_costs-example",
+      "conflicting_invoice_package_record_id": "invoices-example",
+      "conflict_reference": "conflict_reference example",
+      "summary": "summary example",
+      "guidance": "guidance example",
+      "details": "{}",
+      "occurrence_count": 1,
+      "first_detected_at": "2026-11-01T00:00:00Z",
+      "last_detected_at": "2026-11-01T00:00:00Z",
+      "resolved_at": "2026-11-01T00:00:00Z",
+      "resolver_package_record_id": "people-example",
+      "resolver_name": "resolver_name example",
+      "resolution_note": "resolution_note example"
+    }
+  ],
+  "marketplace_reconciliation_issues": [
+    {
+      "package_record_id": "marketplace_reconciliation_issues-example",
+      "source_record_id": "source-marketplace_reconciliation_issues",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "fingerprint": "fingerprint example",
+      "quantity_link_package_record_id": "marketplace_quantity_links-example",
+      "organization_package_record_id": "org-acme",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "provider_key": "provider_key example",
+      "period_start": "2026-11-01T00:00:00Z",
+      "period_end": "2026-11-01T00:00:00Z",
+      "measure": "measure example",
+      "unit": "unit example",
+      "code": "code example",
+      "severity": "severity example",
+      "scope": "scope example",
+      "summary": "summary example",
+      "details": "{}",
+      "evidence_refs": "{}",
+      "provenance": "{}",
+      "last_good_evidence": "{}",
+      "affects_quantity": 1,
+      "affects_charge": 1,
+      "blocks_billing": 1,
+      "state": "state example",
+      "first_occurred_at": "2026-11-01T00:00:00Z",
+      "opened_at": "2026-11-01T00:00:00Z",
+      "last_occurred_at": "2026-11-01T00:00:00Z",
+      "occurrence_count": 1,
+      "reopen_count": 1,
+      "resolved_at": "2026-11-01T00:00:00Z",
+      "resolver_package_record_id": "people-example",
+      "resolver_name": "resolver_name example",
+      "resolution_kind": "resolution_kind example",
+      "resolution_reason": "resolution_reason example"
+    }
+  ],
+  "marketplace_reconciliation_issue_events": [
+    {
+      "package_record_id": "marketplace_reconciliation_issue_events-example",
+      "source_record_id": "source-marketplace_reconciliation_issue_events",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "issue_package_record_id": "marketplace_reconciliation_issues-example",
+      "position": 1,
+      "kind": "kind example",
+      "from_state": "from_state example",
+      "to_state": "to_state example",
+      "opens": 1,
+      "actor_package_record_id": "people-example",
+      "actor_name": "actor_name example",
+      "reason": "reason example",
+      "resolution_kind": "resolution_kind example",
+      "evidence_refs": "{}",
+      "details": "{}",
+      "occurred_at": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "marketplace_invoice_evidence": [
+    {
+      "package_record_id": "marketplace_invoice_evidence-example",
+      "source_record_id": "source-marketplace_invoice_evidence",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "invoice_package_record_id": "invoices-example",
+      "organization_package_record_id": "org-acme",
+      "invoice_number": "invoice_number example",
+      "invoice_state": "invoice_state example",
+      "state": "state example",
+      "currency_code": "USD",
+      "currency_fraction_digits": 1,
+      "billing_period_start": "2026-11-01",
+      "billing_period_end": "2026-11-01",
+      "subtotal_minor": 1,
+      "tax_minor": 1,
+      "total_minor": 1,
+      "version_token": "version_token example",
+      "source_version": "source_version example",
+      "policy_version": "policy_version example",
+      "draft_state_version": "draft_state_version example",
+      "contract_revision_version": "contract_revision_version example",
+      "quantity_links": "{}",
+      "segment_count": 1,
+      "captured_at": "2026-11-01T00:00:00Z",
+      "capturer_package_record_id": "people-example",
+      "capturer_name": "capturer_name example",
+      "finalized_at": "2026-11-01T00:00:00Z",
+      "finalizer_package_record_id": "people-example",
+      "finalizer_name": "finalizer_name example"
+    }
+  ],
+  "marketplace_invoice_evidence_segments": [
+    {
+      "package_record_id": "marketplace_invoice_evidence_segments-example",
+      "source_record_id": "source-marketplace_invoice_evidence_segments",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "evidence_package_record_id": "marketplace_invoice_evidence-example",
+      "invoice_package_record_id": "invoices-example",
+      "position": 1,
+      "kind": "kind example",
+      "starts_on": "2026-11-01",
+      "ends_on": "2026-11-01",
+      "quantity_text": "quantity_text example",
+      "prior_quantity": "prior_quantity example",
+      "quantity_delta": "quantity_delta example",
+      "service_package_record_id": "services-example",
+      "product_name": "product_name example",
+      "product_sku": "product_sku example",
+      "unit": "unit example",
+      "description": "description example",
+      "organization_package_record_id": "org-acme",
+      "client_contract_package_record_id": "client_contracts-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "quantity_link_package_record_id": "marketplace_quantity_links-example",
+      "quantity_authority": "quantity_authority example",
+      "measure": "measure example",
+      "charge_package_record_id": "invoice_charges-example",
+      "detail_package_record_id": "invoice_charge_details-example",
+      "adjustment_package_record_id": "unit_adjustments-example",
+      "adjustment_segment_package_record_id": "unit_adjustment_segments-example",
+      "sell_currency_code": "USD",
+      "sell_unit_rate_minor": 1,
+      "sell_unit_rate": "sell_unit_rate example",
+      "net_minor": 1,
+      "tax_minor": 1,
+      "pricing_mode": "pricing_mode example",
+      "precedence_source": "precedence_source example",
+      "policy_package_record_id": "marketplace_pricing_policies-example",
+      "policy_version_package_record_id": "marketplace_pricing_policy_versions-example",
+      "policy_version_number": 1,
+      "rate": "rate example",
+      "repricing_timing": "repricing_timing example",
+      "decision_package_record_id": "marketplace_pricing_decisions-example",
+      "publication_package_record_id": "marketplace_pricing_publications-example",
+      "pricing_revision_package_record_id": "unit_pricing_revisions-example",
+      "assignment_revision_package_record_id": "assignment_unit_pricing_revisions-example",
+      "revision_version": 1,
+      "segment_key": "segment_key example",
+      "evidence_refs": "{}",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "cost_package_record_id": "marketplace_offer_costs-example",
+      "cost_source_kind": "cost_source_kind example",
+      "cost_finality": "cost_finality example",
+      "cost_currency_code": "USD",
+      "cost_unit_rate": "cost_unit_rate example",
+      "cost_total_amount": "cost_total_amount example",
+      "cost_effective_start": "2026-11-01T00:00:00Z",
+      "cost_observed_at": "2026-11-01T00:00:00Z",
+      "margin_minor": 1,
+      "margin_rate": "margin_rate example",
+      "margin_status": "margin_status example",
+      "prorated": 1,
+      "covered_days": 1,
+      "period_days": 1,
+      "proration_factor": "proration_factor example",
+      "proration_basis": "proration_basis example"
+    }
+  ],
+  "marketplace_renewal_rules": [
+    {
+      "package_record_id": "marketplace_renewal_rules-example",
+      "source_record_id": "source-marketplace_renewal_rules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "scope": "scope example",
+      "offer_package_record_id": "marketplace_supplier_offers-example",
+      "service_package_record_id": "services-example",
+      "lead_days": 1,
+      "timezone": "timezone example",
+      "trigger_time": "trigger_time example",
+      "state": "state example",
+      "name": "name example",
+      "description": "description example",
+      "metadata": "{}"
+    }
+  ],
+  "audit_entries": [
+    {
+      "package_record_id": "audit_entries-example",
+      "source_record_id": "source-audit_entries",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "occurred_at": "2026-11-01T00:00:00Z",
+      "operation": "operation example",
+      "record_type": "record_type example",
+      "record_source_id": "record_source_id example",
+      "record_entity": "people",
+      "record_package_record_id": "people-example",
+      "actor_package_record_id": "people-example",
+      "actor_source_id": "actor_source_id example",
+      "actor_name": "actor_name example",
+      "changes": "{}",
+      "details": "{}"
     }
   ]
 }

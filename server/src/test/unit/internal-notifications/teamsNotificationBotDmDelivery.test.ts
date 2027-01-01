@@ -285,6 +285,23 @@ describe('deliverTeamsNotificationImpl per-category channel routing (F044/F045)'
     });
   });
 
+  it('names the tenant\'s own app in the DM card and in the fallback title', async () => {
+    hoisted.state.integration = {
+      ...hoisted.state.integration,
+      notification_channels: { assignment: 'both' },
+      branding_enabled: true,
+      branding: { appName: 'Contoso IT Desk', accentColor: '#123ABC', iconFileId: null },
+    };
+
+    await deliverTeamsNotificationImpl({ ...notification(), title: '' });
+
+    const { activity } = (hoisted.sendBotActivityMock.mock.calls[0] as any)[0];
+    expect(activity.attachments[0].content.actions[0].title).toBe('Open in Contoso IT Desk');
+    expect(JSON.stringify(activity)).not.toContain('AlgaPSA');
+    const graphBody = JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string);
+    expect(graphBody.topic.value).toBe('Contoso IT Desk notification');
+  });
+
   it('T077: bot_dm preference without a conversation reference records a typed skipped row and sends nothing', async () => {
     hoisted.state.integration = {
       ...hoisted.state.integration,

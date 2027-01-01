@@ -1,7 +1,6 @@
 'use client'
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
-import { Filter, Plus, XCircle } from 'lucide-react';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import { IInteraction, IInteractionType } from '@alga-psa/types';
 import { QuickAddInteraction } from './QuickAddInteraction';
@@ -10,15 +9,14 @@ import { getInteractionsForEntity } from '@alga-psa/clients/actions';
 import { getAllInteractionTypes } from '@alga-psa/clients/actions';
 import { useDrawer } from '@alga-psa/ui';
 import InteractionDetails from './InteractionDetails';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { ButtonComponent, FormFieldComponent, ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
+import { ButtonComponent, ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -54,12 +52,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
 }) => {
   const { t } = useTranslation('msp/clients');
   const { openDrawer } = useDrawer();
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [interactionTypes, setInteractionTypes] = useState<IInteractionType[]>([]);
-  const [selectedType, setSelectedType] = useState<string>('all');
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
-  const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [interactionsLoadErrorMessage, setInteractionsLoadErrorMessage] = useState<string | null>(null);
   const [typesLoadErrorMessage, setTypesLoadErrorMessage] = useState<string | null>(null);
@@ -80,43 +73,6 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
     type: 'button',
     label: 'Add interaction',
     helperText: 'Opens dialog to create a new interaction'
-  });
-
-  const { automationIdProps: searchInputProps } = useAutomationIdAndRegister<FormFieldComponent>({
-    id: `${id}-search-input`,
-    type: 'formField',
-    fieldType: 'textField',
-    label: 'Search interactions',
-    helperText: 'Search interactions by title or type'
-  });
-
-  const { automationIdProps: filterButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: `${id}-filter-button`,
-    type: 'button',
-    label: 'Filter interactions',
-    helperText: 'Opens filter dialog to narrow down interactions'
-  });
-
-  const { automationIdProps: typeFilterProps } = useAutomationIdAndRegister<FormFieldComponent>({
-    id: `${id}-type-filter`,
-    type: 'formField',
-    fieldType: 'select',
-    label: 'Filter by type',
-    helperText: 'Filter interactions by their type'
-  });
-
-  const { automationIdProps: resetButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: `${id}-reset-button`,
-    type: 'button',
-    label: 'Reset',
-    helperText: 'Clear all applied filters'
-  });
-
-  const { automationIdProps: applyButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: `${id}-apply-button`,
-    type: 'button',
-    label: 'Apply filters',
-    helperText: 'Apply the selected filters'
   });
 
   useEffect(() => {
@@ -163,37 +119,33 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
     }
   };
 
-  const getTypeLabel = (type: IInteractionType) => {
-    return (
-      <div className="flex items-center gap-2">
-        <InteractionIcon icon={type.icon} typeName={type.type_name} />
-        <span>{type.type_name}</span>
-      </div>
-    );
-  };
-
-  const typeFilterOptions = useMemo(
-    () => [
-      { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All types' }) },
-      ...interactionTypes.map((type) => ({
-        value: type.type_id,
-        label: getTypeLabel(type),
-        textValue: type.type_name
-      }))
+  const list = useListController({
+    id,
+    search: { placeholder: t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' }) },
+    filters: [
+      selectFilter({
+        key: 'type',
+        name: t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction type' }),
+        options: [
+          { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All types' }) },
+          ...interactionTypes.map((type) => ({ value: type.type_id, label: type.type_name })),
+        ],
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+      dateFilter({ key: 'startDate', name: t('interactions.feed.startDate', { defaultValue: 'Start date' }) }),
+      dateFilter({ key: 'endDate', name: t('interactions.feed.endDate', { defaultValue: 'End date' }) }),
     ],
-    [interactionTypes, t]
-  );
-
-  const filteredInteractions = useMemo(() => {
-    const search = searchTerm.toLowerCase();
-    return interactions.filter(interaction =>
-      (!search || interaction.title?.toLowerCase().includes(search) ||
-       interaction.type_name?.toLowerCase().includes(search)) &&
-      (selectedType === 'all' || selectedType === '' || interaction.type_id === selectedType) &&
-      (!startDate || new Date(interaction.interaction_date) >= new Date(startDate)) &&
-      (!endDate || new Date(interaction.interaction_date) <= new Date(endDate))
-    );
-  }, [interactions, searchTerm, selectedType, startDate, endDate]);
+    rows: interactions,
+    match: (interaction, { search, values: { type, startDate, endDate } }) => {
+      const text = search.toLowerCase();
+      return (!text || Boolean(interaction.title?.toLowerCase().includes(text) || interaction.type_name?.toLowerCase().includes(text)))
+        && (type === 'all' || interaction.type_id === type)
+        && (!startDate || new Date(interaction.interaction_date) >= new Date(startDate))
+        && (!endDate || new Date(interaction.interaction_date) <= new Date(endDate));
+    },
+    address: { prefix: 'interactions.' },
+  });
 
   const handleInteractionAdded = (newInteraction: IInteraction) => {
     setInteractions([newInteraction, ...interactions]);
@@ -242,75 +194,39 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
     );
   }, [openDrawer, setInteractions, handleInteractionDeleted, handleInteractionUpdated]);
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-  };
-
-  const resetFilters = () => {
-    setSelectedType('all');
-    setStartDate('');
-    setEndDate('');
-  };
-
-  const handleApplyFilters = () => {
-    setIsFilterDialogOpen(false);
-  };
-
   return (
     <ReflectionContainer id={id} label="Interactions feed">
       {/* No width cap — the feed renders inside the 92vw focus drawer and
           should spend the width on its rows, not a dead right margin. */}
       <Card className="w-full">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-4">
+        <div className="p-card">
+          <div className="flex justify-between items-center mb-head">
             <h2 {...titleProps} className="text-2xl font-bold">
               {t('interactions.feed.title', { defaultValue: 'Interactions' })}
             </h2>
-            <Button 
+            <CreateButton
               {...addButtonProps}
               onClick={openQuickAddInteraction} 
               size="default"
               variant="default"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-4 mb-4">
-            <SearchInput
-              {...searchInputProps}
-              value={searchTerm}
-              onChange={handleSearchChange}
-              onClear={() => setSearchTerm('')}
-              placeholder={t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' })}
-              className="w-full h-9 text-sm"
-              containerClassName="flex-1"
+              label={t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
             />
-            <Button 
-              {...filterButtonProps}
-              onClick={() => setIsFilterDialogOpen(true)} 
-              variant="outline"
-              size="default"
-              className="flex items-center gap-2"
-            >
-              <Filter className="h-4 w-4" />
-              {t('interactions.feed.filter', { defaultValue: 'Filters' })}
-            </Button>
           </div>
+          <ListFilterToolbar controller={list} className="mb-block" />
         </div>
         <CardContent>
           {loadErrorMessage ? (
-            <div role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div role="alert" className="mb-block rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700">
               {loadErrorMessage}
             </div>
           ) : null}
           <ShortcutActiveRegion id={`${id}-shortcut-region`} className="outline-none">
           <ul className="space-y-2">
-            {filteredInteractions.map((interaction): React.JSX.Element => (
+            {list.rows.map((interaction): React.JSX.Element => (
               <li 
                 key={interaction.interaction_id} 
                 data-automation-id={`${id}-interaction-${interaction.interaction_id}`}
-                className="flex items-start space-x-3 p-4 hover:bg-gray-50 rounded-lg cursor-pointer border-b border-gray-200 last:border-b-0"
+                className="flex items-start space-x-toolbar p-tile hover:bg-gray-50 rounded-lg cursor-pointer border-b border-gray-200 last:border-b-0"
                 onClick={() => handleInteractionClick(interaction)}
               >
                 <div className="flex-shrink-0">
@@ -332,62 +248,6 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
           </ShortcutActiveRegion>
         </CardContent>
       </Card>
-
-      <Dialog
-        isOpen={isFilterDialogOpen}
-        onClose={() => setIsFilterDialogOpen(false)}
-        title={t('interactions.feed.filterDialogTitle', { defaultValue: 'Filter interactions' })}
-        footer={
-          <div className="flex justify-between w-full">
-            <Button
-              {...resetButtonProps}
-              onClick={resetFilters}
-              variant="ghost"
-              size="sm"
-              className="text-gray-500 hover:text-gray-700 flex items-center gap-1"
-            >
-              <XCircle className="h-4 w-4" />
-              {t('interactions.feed.reset', { defaultValue: 'Reset' })}
-            </Button>
-            <Button
-              {...applyButtonProps}
-              onClick={handleApplyFilters}
-            >
-              {t('interactions.feed.applyFilters', { defaultValue: 'Apply filters' })}
-            </Button>
-          </div>
-        }
-      >
-        <DialogContent>
-          <div className="space-y-4">
-            <CustomSelect
-              {...typeFilterProps}
-              options={typeFilterOptions}
-              value={selectedType}
-              onValueChange={setSelectedType}
-              placeholder={t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction type' })}
-            />
-            <DatePicker
-              id={`${id}-start-date`}
-              label={t('interactions.feed.startDate', { defaultValue: 'Start date' })}
-              placeholder={t('interactions.feed.startDate', { defaultValue: 'Start date' })}
-              clearable
-              className="w-full"
-              value={dateFromString(startDate)}
-              onChange={(date) => setStartDate(dateToString(date))}
-            />
-            <DatePicker
-              id={`${id}-end-date`}
-              label={t('interactions.feed.endDate', { defaultValue: 'End date' })}
-              placeholder={t('interactions.feed.endDate', { defaultValue: 'End date' })}
-              clearable
-              className="w-full"
-              value={dateFromString(endDate)}
-              onChange={(date) => setEndDate(dateToString(date))}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <QuickAddInteraction
         id={`${id}-quick-add`}

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText } from '@alga-psa/ui/lib/numberText';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -62,9 +63,9 @@ export function DateTriggerStatusAgeFields({
   const repeating = value.repeatEveryDays != null;
 
   return (
-    <div className="space-y-3" id="workflow-date-status-age-params">
+    <div className="space-y-field" id="workflow-date-status-age-params">
       <div>
-        <label htmlFor="workflow-date-status-name" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeStatus', { defaultValue: 'Status' })}</label>
+        <label htmlFor="workflow-date-status-name" className="mb-label block text-sm font-medium">{t('designer.form.statusAgeStatus', { defaultValue: 'Status' })}</label>
         <CustomSelect
           id="workflow-date-status-name"
           value={value.statusName}
@@ -75,15 +76,15 @@ export function DateTriggerStatusAgeFields({
           onValueChange={(next) => patch({ statusName: next })}
         />
         {statusMissing && (
-          <p className="mt-1 text-xs text-amber-700">{t('designer.form.statusAgeStatusMissing', { defaultValue: 'No status with this name exists on the selected board.' })}</p>
+          <p className="mt-help text-xs text-amber-700">{t('designer.form.statusAgeStatusMissing', { defaultValue: 'No status with this name exists on the selected board.' })}</p>
         )}
         {loadFailed && (
-          <p className="mt-1 text-xs text-red-600">{t('designer.form.statusAgeOptionsFailed', { defaultValue: 'Could not load statuses and boards.' })}</p>
+          <p className="mt-fact text-xs text-red-600">{t('designer.form.statusAgeOptionsFailed', { defaultValue: 'Could not load statuses and boards.' })}</p>
         )}
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('designer.form.statusAgeMatchByName', { defaultValue: 'Statuses are matched by name. Renaming a status stops this trigger from matching.' })}</p>
+        <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{t('designer.form.statusAgeMatchByName', { defaultValue: 'Statuses are matched by name. Renaming a status stops this trigger from matching.' })}</p>
       </div>
       <div>
-        <label htmlFor="workflow-date-status-board-picker" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeBoard', { defaultValue: 'Board (optional)' })}</label>
+        <label htmlFor="workflow-date-status-board-picker" className="mb-label block text-sm font-medium">{t('designer.form.statusAgeBoard', { defaultValue: 'Board (optional)' })}</label>
         <BoardPicker
           id="workflow-date-status-board-picker"
           boards={boardList}
@@ -94,17 +95,17 @@ export function DateTriggerStatusAgeFields({
           placeholder={t('designer.form.statusAgeAnyBoard', { defaultValue: 'Any board' })}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-field">
         <div>
-          <label htmlFor="workflow-date-status-days" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeDays', { defaultValue: 'Days in status' })}</label>
-          <Input
+          <label htmlFor="workflow-date-status-days" className="mb-label block text-sm font-medium">{t('designer.form.statusAgeDays', { defaultValue: 'Days in status' })}</label>
+          <NumericInput
             id="workflow-date-status-days"
-            type="number"
+            disabled={disabled}
+            maxDecimals={0}
             min={1}
             max={365}
             value={value.days}
-            disabled={disabled}
-            onChange={(event) => patch({ days: parseDayCount(event.target.value) ?? 1 })}
+            onChange={(days) => patch({ days: parseDayCount(numberToText(days)) ?? 1 })}
           />
         </div>
         <div className="flex items-end">
@@ -118,15 +119,15 @@ export function DateTriggerStatusAgeFields({
         </div>
         {repeating && (
           <div>
-            <label htmlFor="workflow-date-status-repeat-days" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeRepeatEvery', { defaultValue: 'Repeat every (days)' })}</label>
-            <Input
+            <label htmlFor="workflow-date-status-repeat-days" className="mb-label block text-sm font-medium">{t('designer.form.statusAgeRepeatEvery', { defaultValue: 'Repeat every (days)' })}</label>
+            <NumericInput
               id="workflow-date-status-repeat-days"
-              type="number"
+              disabled={disabled}
+              maxDecimals={0}
               min={1}
               max={365}
-              value={value.repeatEveryDays ?? ''}
-              disabled={disabled}
-              onChange={(event) => patch({ repeatEveryDays: parseDayCount(event.target.value) ?? 1 })}
+              value={value.repeatEveryDays}
+              onChange={(days) => patch({ repeatEveryDays: parseDayCount(numberToText(days)) ?? 1 })}
             />
           </div>
         )}

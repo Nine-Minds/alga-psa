@@ -17,6 +17,7 @@ const actions = vi.hoisted(() => ({
   getClientExternalCreditNotice: vi.fn(),
   getCurrentUsage: vi.fn(),
   getClientPortalAutopayProfile: vi.fn(),
+  getPortalBillingProfiles: vi.fn(),
   getClientPortalAlgaPayOverviewAction: vi.fn(),
   getClientHoursByService: vi.fn(),
   getClientBucketUsage: vi.fn(),
@@ -28,7 +29,7 @@ const url = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock('@alga-psa/client-portal/actions', () => actions);
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({ getInvoiceForRendering: vi.fn() }));
 vi.mock('../../actions/client-portal-actions/client-billing-segments', () => ({
-  getPortalBillingProfiles: vi.fn().mockResolvedValue([]),
+  getPortalBillingProfiles: actions.getPortalBillingProfiles,
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => url.params }));
 vi.mock('next/dynamic', () => ({ default: () => () => <div>lazy tab</div> }));
@@ -55,6 +56,7 @@ const usageTabs = ['tabs.hoursByService', 'tabs.usageMetrics'];
 describe('BillingOverview usage refusals', () => {
   beforeEach(() => {
     url.params = new URLSearchParams();
+    actions.getPortalBillingProfiles.mockResolvedValue([]);
     actions.getClientClient.mockResolvedValue({ client_name: 'Acme' });
     actions.getClientContractLine.mockResolvedValue(null);
     actions.getClientInvoices.mockResolvedValue([]);
@@ -116,6 +118,20 @@ describe('BillingOverview usage refusals', () => {
     render(<BillingOverview />);
     expect(await screen.findByText('bucket-chart')).toBeInTheDocument();
     for (const name of usageTabs) expect(screen.getByRole('tab', { name })).toBeInTheDocument();
+  });
+
+  it.each(['rejected', 'unavailable'])('exposes Payment Methods when the first profile is %s and a later profile is enabled', async (firstResult) => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'first' }, { billingProfileId: 'second' }]);
+    actions.getClientPortalAutopayProfile.mockImplementation(async (id: string) => {
+      if (id === 'second') return { enabled: true };
+      if (firstResult === 'rejected') throw new Error('Unexpected read failure');
+      return { enabled: false, status: 'unavailable' };
+    });
+
+    render(<BillingOverview />);
+
+    expect(await screen.findByRole('tab', { name: 'tabs.paymentMethods' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'tabs.invoices' })).toBeInTheDocument();
   });
 
   it('reports a genuine bucket load error instead of crashing', async () => {

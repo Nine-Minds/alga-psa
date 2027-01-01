@@ -21,9 +21,7 @@ let pathname = '/msp/settings';
 
 const translations = {
   de: {
-    'msp/settings': {
-      'ticketing.title': 'Ticket-Einstellungen',
-    },
+    'msp/settings': {},
     'features/tickets': {
       'settings.categories.title': 'Kategorien',
       'settings.categories.allBoards': 'Alle Boards',
@@ -295,7 +293,6 @@ describe('/msp/settings ticketing i18n integration', () => {
   it('T104: /msp/settings ticketing renders categories and display settings in de through features/tickets', () => {
     renderTicketingSettings('de');
 
-    expect(screen.getByText('Ticket-Einstellungen')).toBeInTheDocument();
     expect(screen.getByText('Kategorien')).toBeInTheDocument();
     expect(screen.getByText('Alle Boards')).toBeInTheDocument();
     expect(screen.getByText('Reihenfolge')).toBeInTheDocument();
