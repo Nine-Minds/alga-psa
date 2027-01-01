@@ -33,6 +33,7 @@ vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
 }));
 
 let conversationProps: any;
+let batchSaveResult: Promise<boolean> | undefined;
 
 let ticketInfoDirtyFields: string[] = [];
 let ticketPropertiesDirtyFields: string[] = [];
@@ -379,7 +380,7 @@ vi.mock('../bento/TicketBentoLayout', () => ({
         {additionalAgents.map(agent => agent.additional_user_id).join(',')}
       </div>
       <button data-testid="clear-assignee" onClick={() => onSelectChange?.('assigned_to', null)} />
-      <button data-testid="clear-assignee-batch" onClick={() => onBatchSelectChange?.({ assigned_to: null })} />
+      <button data-testid="clear-assignee-batch" onClick={() => { batchSaveResult = onBatchSelectChange?.({ assigned_to: null }); }} />
       <button data-testid="clear-assignee-suppressed" onClick={() => onBatchSelectChange?.({ assigned_to: null }, { suppressContactNotifications: true })} />
       <button
         type="button"
@@ -630,6 +631,22 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
 
     expect(toastErrorMock).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', 'explicit-user');
+  });
+
+  it.each([
+    ['refused', { permissionError: 'Permission denied: Cannot access ticket' }, false],
+    ['saved', 'success', true],
+  ])('tells the form a drawer save was %s, so it only claims success when it was saved', async (_outcome, reply, saved) => {
+    const { updateTicket } = await import('../../../actions/ticketActions');
+    vi.mocked(updateTicket).mockResolvedValueOnce(reply as any);
+    toastErrorMock.mockClear();
+    await act(async () => {
+      renderTicketDetails({ initialTicket: { ...baseTicket, assigned_to: 'explicit-user' } });
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('clear-assignee-batch')); });
+
+    expect(await batchSaveResult).toBe(saved);
+    expect(toastErrorMock).toHaveBeenCalledTimes(saved ? 0 : 1);
   });
 
   it('uses the session user when the session resolves after the first render (no stale null actor)', async () => {

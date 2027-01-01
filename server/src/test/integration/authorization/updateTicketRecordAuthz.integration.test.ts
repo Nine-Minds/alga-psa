@@ -313,6 +313,23 @@ describe('updateTicket record-level authorization', () => {
     expect(await table('tickets').where({ ticket_id: ticketId }).first('contact_group_id')).toEqual({ contact_group_id: ownGroupId });
   }, TEST_TIMEOUT);
 
+  // Nothing moves, so the destination gate has nothing to refuse, and the group matches the ticket's own client.
+  // The user can otherwise edit the ticket: only the record check's contact-group rule stops this write.
+  it('refuses an out-of-scope contact group on a ticket the user can otherwise edit', async () => {
+    const user = await createUser();
+    await narrow(user.user_id, {
+      resourceType: 'client', templateKey: 'selected_clients', config: { selectedClientIds: [fixture.clientId] },
+    }, ['read']);
+    const ticketId = await insertTicket(db, otherFixture);
+    await expectRefused(
+      user,
+      ticketId,
+      { contact_group_id: await insertContactGroup(otherClientId) },
+      expect.objectContaining({ messageKey: 'features/tickets:errors.action.contactGroupUnavailable' }),
+    );
+    await expectSaved(user, ticketId);
+  }, TEST_TIMEOUT);
+
   // Quick Add follows a create with a description update when images were pasted. No exemption:
   // a user who may create but not update keeps the ticket and is refused the second write.
   it('refuses the follow-up description update after a create the user cannot edit, and keeps the ticket', async () => {

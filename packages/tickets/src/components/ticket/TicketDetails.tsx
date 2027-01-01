@@ -2099,7 +2099,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     };
 
-    const handleSelectChange = async (field: keyof ITicket, newValue: string | null) => {
+    /** Resolves to whether the field was saved; a refusal is reported here, so callers must not claim success. */
+    const handleSelectChange = async (field: keyof ITicket, newValue: string | null): Promise<boolean> => {
         const normalizedValue =
             field === 'assigned_to'
                 ? (newValue && newValue !== 'unassigned' ? newValue : null)
@@ -2112,7 +2113,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         if (field === 'status_id' && normalizedValue) {
             propagationDecision = await confirmStatusChange(normalizedValue);
             if (!propagationDecision.proceed) {
-                return;
+                return false;
             }
             warnForClosingStatus(normalizedValue);
         }
@@ -2187,6 +2188,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket(prevTicket => ({ ...prevTicket, [field]: previousValue }));
             handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
         }
+        return updateSucceeded;
     };
 
     const handleAssignTeam = useCallback(async (
@@ -3187,11 +3189,11 @@ const handleClose = () => {
      * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
      * on its own is refused, and writing them one after the other would refuse the first and lose
      * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
-     * that do not land here.
+     * that do not land here. Resolves to whether the write was saved.
      */
-    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+    const handleItilFieldsChange = async (fields: Record<string, unknown>): Promise<boolean> => {
         const changedFields = Object.keys(fields);
-        if (changedFields.length === 0) return;
+        if (changedFields.length === 0) return true;
         const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
@@ -3230,6 +3232,7 @@ const handleClose = () => {
             } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
+            return true;
         } catch (error) {
             if (pair) {
                 handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
@@ -3238,6 +3241,7 @@ const handleClose = () => {
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
+            return false;
         }
     };
 
@@ -3351,18 +3355,19 @@ const handleClose = () => {
                     await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
                 // Both halves in one statement (R4), never one write per half.
-                await handleItilFieldsChange(Object.fromEntries(itilEntries));
+                const itilSaved = await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
-                return true;
+                return itilSaved;
             }
 
+            let allSaved = true;
             for (const [field, value] of ticketEntries) {
-                await handleSelectChange(field as keyof ITicket, value as string | null);
+                if (!await handleSelectChange(field as keyof ITicket, value as string | null)) allSaved = false;
             }
             // The assessment last and in one statement: the board or category this batch also
             // carries is in place by then, and a pair is never split into two refused halves (R4).
-            await handleItilFieldsChange(Object.fromEntries(itilEntries));
-            return true;
+            if (!await handleItilFieldsChange(Object.fromEntries(itilEntries))) allSaved = false;
+            return allSaved;
         } catch (error) {
             console.error('Error in batch save:', error);
             handleTicketActionError(error, t('messages.updateTicketFailed', 'Failed to update ticket'));
