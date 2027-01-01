@@ -1,6 +1,6 @@
 'use client'
 
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
@@ -358,8 +358,12 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
   // --- Item management (persisted immediately on the template being edited) ---
 
+  const itemForm = useRef<FormHandle>(null);
+  const [addingItem, setAddingItem] = useState(false);
   const handleAddItem = async () => {
+    if (addingItem || !itemForm.current?.check()) return;
     if (!editingTemplate || !newItemName.trim()) return;
+    setAddingItem(true);
     try {
       const created = await addChecklistTemplateItem(editingTemplate.template_id, {
         item_name: newItemName,
@@ -373,6 +377,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
       await fetchTemplates();
     } catch (error) {
       handleError(error, t('ticketing.checklistTemplates.messages.error.itemSaveFailed'));
+    } finally {
+      setAddingItem(false);
     }
   };
 
@@ -922,26 +928,30 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </div>
                 ))}
 
-                <div className="flex items-end gap-toolbar">
-                  <div className="flex-1">
-                    <FormField label={t('ticketing.checklistTemplates.fields.items.newItemLabel')}>
-                      <Input
-                      id="new-checklist-template-item-name"
-                      value={newItemName}
-                      onChange={(e) => setNewItemName(e.target.value)}
-                      placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
+                <Form nested ref={itemForm} onSubmit={handleAddItem}>
+                  <div className="flex items-end gap-toolbar">
+                    <div className="flex-1">
+                      <FormField label={t('ticketing.checklistTemplates.fields.items.newItemLabel')}
+                        required error={newItemName.trim() ? null : t('common:form.missing.enterName')}
+                      >
+                        <Input
+                          id="new-checklist-template-item-name"
+                          value={newItemName}
+                          onChange={(e) => setNewItemName(e.target.value)}
+                          placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
+                        />
+                      </FormField>
+                    </div>
+                    <CreateButton
+                      id="add-checklist-template-item-button"
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddItem}
+                      disabled={addingItem}
+                      label={t('ticketing.checklistTemplates.actions.addItem')}
                     />
-                    </FormField>
                   </div>
-                  <CreateButton
-                    id="add-checklist-template-item-button"
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddItem}
-                    disabled={!newItemName.trim()}
-                    label={t('ticketing.checklistTemplates.actions.addItem')}
-                  />
-                </div>
+                </Form>
               </div>
             )}
 
