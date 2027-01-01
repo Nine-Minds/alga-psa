@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Det gick inte att flytta dokumentet",
     "createFailed": "Det gick inte att skapa dokumentet",
     "saveFailed": "Det gick inte att spara dokumentet",
+    "contentNotSyncedYet": "Dina senaste ändringar är inte sparade än. Försök igen när anslutningen har återställts.",
     "loadContentFailed": "Det gick inte att läsa in dokumentets innehåll",
     "downloadFailed": "Det gick inte att ladda ner dokumentet",
     "bulkDeleteFailed": "Det gick inte att radera vissa dokument",

@@ -9,6 +9,7 @@ import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from '@a
 import { Temporal } from '@js-temporal/polyfill';
 import { toISODate } from '@alga-psa/core';
 import { hasPermissionByUserId } from './shared';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity/types';
 import {
   findOrCreateCurrentBucketUsageRecord,
   loadAfterHoursRuleForBucket,
@@ -834,7 +835,14 @@ async function applyTicketAssignmentSideEffects(params: {
     return;
   }
 
-  await staffTicketOnTimeEntry(trx, { tenant: tenantId, actor: actor as IUserWithRoles, ticketId, entryUserId });
+  await staffTicketOnTimeEntry(trx, {
+    tenant: tenantId,
+    actor: actor as IUserWithRoles,
+    ticketId,
+    entryUserId,
+    actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW,
+    source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+  });
 }
 
 async function recalculateProjectTaskActualMinutes(

@@ -54,6 +54,7 @@ vi.mock('@alga-psa/ui/components/Tabs', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return { Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass };
 });
+vi.mock('@alga-psa/auth/actions', () => ({ checkCurrentUserPermission: vi.fn(async () => true) }));
 vi.mock('../contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('./BillingProfileContacts', () => ({ default: () => null }));
 vi.mock('./ClientTaxRates', () => ({ default: () => null }));
@@ -89,13 +90,17 @@ const screens = [
     name: 'the client billing settings',
     open: () => render(<BillingConfiguration client={{ client_id: 'client-1' } as never} onSave={onSave} />),
     submit: (container: HTMLElement) => container.querySelector('form')!.requestSubmit(),
-    saved: (recipients: unknown[]) => ({ clientId: 'client-1', recipients }),
+    // The client list travels with the client save; a profile list has its own action.
+    expectSaved: (recipients: unknown[]) => expect(onSave).toHaveBeenCalledWith({}, { invoiceCopyRecipients: recipients }),
+    notSaved: () => expect(onSave).not.toHaveBeenCalled(),
   },
   {
     name: 'a billing profile',
     open: () => render(<ClientBillingProfileSettings clientId="client-1" billingProfileId="p1" />),
     submit: () => userEvent.click(screen.getByRole('button', { name: 'Save changes' })),
-    saved: (recipients: unknown[]) => ({ clientId: 'client-1', billingProfileId: 'p1', recipients, noCopies: false }),
+    expectSaved: (recipients: unknown[]) => expect(actions.saveInvoiceCopyRecipients)
+      .toHaveBeenCalledWith({ clientId: 'client-1', billingProfileId: 'p1', recipients, noCopies: false }),
+    notSaved: () => expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled(),
   },
 ];
 
@@ -120,16 +125,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each(screens)('a contact group in $name', ({ open, submit, saved }) => {
+describe.each(screens)('a contact group in $name', ({ open, submit, expectSaved, notSaved }) => {
   it('is saved as plain contact rows with the form', async () => {
     const { container } = open();
     await userEvent.click(await screen.findByRole('button', { name: 'Add group' }));
     await userEvent.selectOptions(screen.getByLabelText('Contact group'), 'g-finance');
     await userEvent.click(screen.getByRole('button', { name: 'Add to list' }));
     expect(screen.getByText('ana@example.com')).toBeTruthy();
-    expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled();
+    notSaved();
     await submit(container);
-    await waitFor(() => expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith(saved(filled)));
+    await waitFor(() => expectSaved(filled));
     expect(actions.listClientContactGroups).toHaveBeenCalledWith('client-1');
   });
 
@@ -147,9 +152,7 @@ describe.each(screens)('a contact group in $name', ({ open, submit, saved }) => 
     await userEvent.click(screen.getByRole('button', { name: 'Add to list' }));
     expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull();
     await submit(container);
-    await waitFor(() => expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith(
-      saved([{ email: 'a@example.com', name: null }, { email: 'b@example.com', name: null }]),
-    ));
+    await waitFor(() => expectSaved([{ email: 'a@example.com', name: null }, { email: 'b@example.com', name: null }]));
     expect(toast.error).not.toHaveBeenCalled();
   });
 

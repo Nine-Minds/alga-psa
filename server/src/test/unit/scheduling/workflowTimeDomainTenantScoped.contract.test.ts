@@ -121,7 +121,7 @@ describe('workflow time domain tenant-scoped query contract', () => {
 
     // Ticket reads and writes live in the shared staffing module, which scopes them with `tenantDb`.
     expect(ticketSideEffectSection).toContain("tenantScopedTable(trx, 'users', tenantId)");
-    expect(ticketSideEffectSection).toContain('staffTicketOnTimeEntry(trx, { tenant: tenantId,');
+    expect(ticketSideEffectSection).toMatch(/staffTicketOnTimeEntry\(trx, \{\s*tenant: tenantId,/);
     expect(ticketSideEffectSection).not.toContain('.where({ tenant: tenantId');
 
     expect(taskRecalcSection).toContain("tenantScopedTable(trx, 'time_entries', tenantId)");

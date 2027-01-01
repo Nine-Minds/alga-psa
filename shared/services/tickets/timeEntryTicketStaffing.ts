@@ -10,6 +10,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { HumanWorkAssigneeInvalidError } from '../../lib/humanWork/HumanWorkOwnerRequiredError';
 import { TicketBundleAssignmentLockedError } from '../../lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import type { TicketActivityActor, TicketActivitySource } from '../../lib/ticketActivity/types';
 import { assignTicketToUser, authorizeTicketUpdate } from './ticketAssigneeCore';
 
 // `ticketAssigneeCore` reports a missing permission and a hidden or missing ticket as plain
@@ -32,9 +33,12 @@ export async function staffTicketOnTimeEntry(
     entryUserId: string;
     /** The ticket as read before this transaction locked anything, when the caller already holds it. */
     admissionRow?: { assigned_to?: string | null };
+    /** How the timeline describes the assignment. Defaults to a user, in the UI. */
+    actorType?: TicketActivityActor;
+    source?: TicketActivitySource;
   },
 ): Promise<void> {
-  const { tenant, actor, ticketId, entryUserId } = input;
+  const { tenant, actor, ticketId, entryUserId, actorType, source } = input;
   const db = tenantDb(trx, tenant);
   const isAlreadyOnTicketResources = () => db.table('ticket_resources')
     .where({ ticket_id: ticketId })
@@ -59,7 +63,11 @@ export async function staffTicketOnTimeEntry(
     if (ticket.assigned_to === entryUserId || await isAlreadyOnTicketResources()) return;
 
     if (!ticket.assigned_to) {
-      await assignTicketToUser(trx, { tenant, user, ticketId, assigneeUserId: entryUserId });
+      await assignTicketToUser(trx, {
+        tenant, user, ticketId, assigneeUserId: entryUserId, actorType, source,
+        // Auto-close reads this trigger to tell an automatic assignment from ticket activity.
+        details: { trigger: 'time_entry_auto_assign' },
+      });
       return;
     }
 

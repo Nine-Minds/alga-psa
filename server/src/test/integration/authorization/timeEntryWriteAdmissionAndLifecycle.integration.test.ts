@@ -1245,6 +1245,29 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
       ]);
     });
 
+    it('an assignment leaves one timeline entry marked automatic, and a refused one leaves none', async () => {
+      const timeline = (ticketId: string) => db('ticket_audit_logs').where({ tenant, ticket_id: ticketId });
+      for (const [save, origin] of [
+        [persistAs, { actor_type: 'user', source: 'ui' }],
+        [workflowLog, { actor_type: 'workflow', source: 'workflow' }],
+      ] as const) {
+        const assigned = await insertTicket();
+        await save(ids.admin, assigned);
+        expect(await timeline(assigned)).toEqual([
+          expect.objectContaining({
+            ...origin,
+            event_type: 'TICKET_ASSIGNED',
+            actor_user_id: ids.admin,
+            details: expect.objectContaining({ trigger: 'time_entry_auto_assign' }),
+          }),
+        ]);
+
+        const refused = await insertTicket();
+        await save(ids.readOnlyTicketTech, refused);
+        expect(await timeline(refused)).toHaveLength(0);
+      }
+    });
+
     // The permission mock ignores tenants; the real check resolves roles in the user's tenant and throws without one.
     it('decides staffing with the real permission check for an actor that does not name its tenant', async () => {
       ref.realTicketUpdatePermission = true;

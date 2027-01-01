@@ -4,7 +4,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IComment } from '@alga-psa/types';
-import type { ClientTicketDetailResponse } from '../../actions/client-portal-actions/clientTicketProjection';
+import type { ClientTicketDetailResponse } from '../../lib/clientTicketProjection';
 
 const mocks = vi.hoisted(() => ({
   deleteComment: vi.fn(),

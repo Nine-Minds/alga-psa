@@ -625,6 +625,7 @@
       "bulkFinalizeFailed": "No se pudieron finalizar las facturas seleccionadas. Por favor inténtelo de nuevo.",
       "pdfFailed": "No se pudo generar el PDF. Por favor inténtelo de nuevo.",
       "reverseFailed": "No se pudieron revertir los borradores de facturas. Por favor inténtelo de nuevo.",
+      "reverseInvoiceFailed": "No se pudo revertir el borrador {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "Se omitió {{count}} factura porque está pendiente de la importación del impuesto externo. Importe el impuesto desde su sistema contable, o cámbiela a impuesto interno, y luego finalícela individualmente.",
       "bulkFinalizePendingTax_other": "Se omitieron {{count}} facturas porque están pendientes de la importación del impuesto externo. Importe el impuesto desde su sistema contable, o cámbielas a impuesto interno, y luego finalícelas individualmente.",
       "bulkFinalizeSkipped_one": "No se pudo finalizar {{count}} factura y se omitió.",
@@ -1142,6 +1143,20 @@
         "return": "Comisión por devolución",
         "dispute": "Comisión por disputa",
         "payout": "Comisión por liquidación"
+      },
+      "repaymentWait": {
+        "queued": "Hay un reembolso de {{amount}} en espera. Alga lo ha puesto en cola y lo enviará en breve.",
+        "closing_request": "Hay un reembolso de {{amount}} en espera. Alga está cerrando la solicitud de pago anterior y enviará el reembolso cuando AlgaPay confirme que está cerrada.",
+        "active_payment": "Hay un reembolso de {{amount}} en espera. Todavía hay un pago en curso en la solicitud anterior. Alga cerrará la solicitud y enviará el reembolso cuando termine ese pago.",
+        "request_mismatch": "Hay un reembolso de {{amount}} en espera. La solicitud de pago en AlgaPay no coincide con esta factura, por lo que el reembolso no se ha enviado. Revise la solicitud en AlgaPay.",
+        "close_not_permitted": "Hay un reembolso de {{amount}} en espera. Alga no tiene permiso para cerrar la solicitud de pago anterior. Vuelva a autorizar la conexión de AlgaPay con permisos de solicitudes de pago.",
+        "connection_unavailable": "Hay un reembolso de {{amount}} en espera. No se puede acceder a AlgaPay a través de esta conexión. Revise la conexión de AlgaPay si esto continúa.",
+        "refund_failed": "Ha fallado un reembolso de {{amount}}. Reintente el reembolso o libere el cobro del saldo sin cambios.",
+        "needs_review": "Un reembolso de {{amount}} está retenido y no continuará por sí solo. Revise el pago antes de realizar otras acciones.",
+        "actionRequired": "Se requiere la intervención del personal.",
+        "noAction": "No se requiere ninguna acción.",
+        "since": "En espera desde {{date}}.",
+        "nextCheck": "Próxima comprobación: {{date}}."
       }
     }
   },
@@ -3901,6 +3916,9 @@
       "unfinalizeFailed": "No se pudo revertir la finalización de la factura debido a un error de datos inesperado. Actualice la página e inténtelo de nuevo.",
       "paidOrCancelled": "No se puede modificar una factura pagada o cancelada",
       "syncedVoidInstead": "Esta factura está sincronizada con un sistema contable: anúlela en lugar de eliminarla.",
+      "syncedCannotReopen": "Esta factura está sincronizada con un sistema contable y no se puede reabrir. Anúlela y vuelva a emitirla, o emita una nota de crédito por la diferencia.",
+      "syncedAdjustmentsLocked": "Esta factura está sincronizada con un sistema contable y los ajustes están bloqueados. Anúlela y vuelva a emitirla, o emita una nota de crédito por la diferencia.",
+      "syncedTaxSourceLocked": "Esta factura está sincronizada con un sistema contable y no se puede cambiar su origen fiscal. Anúlela y vuelva a emitirla.",
       "invalidValue": "Uno de los valores de factura seleccionados no es válido. Actualice la página e inténtelo de nuevo.",
       "referenceMissing": "La factura, cliente, contrato o registro de facturación seleccionado ya no existe. Actualice la página e inténtelo de nuevo.",
       "duplicate": "Ya existe una factura en conflicto. Actualice la página e inténtelo de nuevo.",
