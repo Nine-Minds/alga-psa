@@ -88,8 +88,8 @@ export function ServiceRequestConversation({ submissionId, initialView, labels }
   };
 
   return (
-    <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-      <h2 className="mb-2 text-base font-semibold">{labels.heading}</h2>
+    <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+      <h2 className="mb-head text-base font-semibold">{labels.heading}</h2>
       {view ? (
         <>
           {view.conversations.length === 0 && <p className="text-sm">{labels.empty}</p>}
@@ -127,9 +127,9 @@ export function ServiceRequestConversation({ submissionId, initialView, labels }
             />
           </TicketDataSourceProvider>
           {view.documents.some(document => document.file_id) && (
-            <div className="mt-4">
+            <div className="mt-block">
               <h3 className="text-sm font-medium">{labels.attachments}</h3>
-              <ul className="space-y-1">
+              <ul className="space-y-fact">
                 {view.documents.filter(document => document.file_id).map(document => (
                   <li key={document.document_id}>
                     <a className="text-sm text-[rgb(var(--color-primary-600))] hover:underline"

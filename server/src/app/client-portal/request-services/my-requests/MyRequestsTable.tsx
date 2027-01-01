@@ -80,6 +80,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.lastUpdated,
         dataIndex: 'ticket_updated_at',
+        kind: 'date',
         sortable: false,
         render: (_value, row) => {
           const updatedAt = row.ticket_updated_at ?? row.submitted_at;
