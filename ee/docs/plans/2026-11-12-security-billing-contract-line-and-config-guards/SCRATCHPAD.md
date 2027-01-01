@@ -396,3 +396,38 @@ Verified on the tree committed with this note:
 - The two server unit contract files: 75 passed. `guard:citus-sql` and its Node test passed.
 - Other guards passed locally: ee-import-counterparts, ext-v2, no-tracked-env-backups, override-references, ticket-board-field-rules, hocuspocus-compose-build, service-principals-boundary, microsoft-graph-endpoints, keyboard-shortcuts-boundary and no-legacy-workflows-shims.
 - `guard:temporal-readiness:fast`: 571 passed and 14 failed in two Helm test files because `helm` is not installed on this host. Not run: the bidi guard (owner-only `secrets/tenants`), the docker parity guard and the built-output workflow guard. CI covers these.
+
+## Create-only bucket overlay repair and second main merge
+
+### Cause and fix
+
+`createCustomContractLine` and `copyPresetToContractLineInTransaction` insert the line and its `contract_line_services` row, then called `upsertBucketOverlayInTransaction`. Its authorizer found that membership with no pool and demanded `billing:update`, so a create-only MSP user could not create a line with a bucket overlay. Both paths now call `writeBucketOverlayInTransaction`. `authorizeConfigurationUpsert` is unchanged.
+
+The preset copy now relies wholly on its caller for MSP `billing:create`. All callers enforce it: `copyPresetToContractLine` checks it in its transaction; both wizard and quick-add paths into `copyPresetLinesInTransaction` pass `contractAuthoringRefusal` with `create`; REST `createFromTemplate` is `guarded('create')` behind API principals that are internal or service.
+
+Two PostgreSQL cases in `contractActionsMspAuthorization.integration.test.ts` failed with the reported refusal before the fix and pass with it. `setupCommonMocks` installs its own permission mock, so clearing only `authState` does not remove a grant. The older "protects custom line creation and presets" case does exactly that, so its create-only phase still holds update.
+
+### Merge of `origin/main` at `c2dc8273fa`
+
+- `bucketOverlayActions.ts`: the writer stays in `lib/billing/bucketOverlayWrites.ts`. Ported main's `assertBundledServiceRatesAreBilled`, with its stored-rate read, into the writer and kept main's error mapping in the action. Disabling the ported check fails `bundledServiceRate.writePaths` "refuses a rate written with a bucket overlay".
+- `contractLineAction.ts`, `contractLineMappingActions.ts`: took main's `getContractLineBillingCycle` and `loadLineCycleOverrides`; dropped imports that this branch's guards or moved code made unused.
+- `contractLineServiceActions.ts` auto-merged into a broken file: main's code used removed imports. Restored `assertContractLineClientScope` and put main's new `getTemplateServicePriceCurrencies` behind the MSP read guard.
+- Main's `GET /contracts/{contractId}/billing-trace` now uses `guarded('read')` and is in the REST table; the portal matrix covers the new action.
+- Test conflicts kept both sides. Main's tests needed tenant-matched internal actors. A membership fixture now prices its Fixed line, because main refuses a custom rate on an unpriced bundle. Assertions are unchanged.
+
+### Verification
+
+| Lane | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| PostgreSQL integration, 29 files including the portal matrix | 689 | 0 | 0 |
+| Opt-in PostgreSQL and prepaid, renewal and acceptance suites | 814 | 0 | 14 |
+| REST authorization, middleware and coverage contracts | 241 | 0 | 0 |
+| Full billing package | 5751 | 0 | 0 |
+| CI server-unit selection, 6280 files | 54235 | 22 | 2 |
+| `ampMigrationPipeline` with `DB_HOST_ADMIN` and `DB_PORT_ADMIN` | 125 | 0 | 0 |
+
+The 22 unit failures also occur on plain `origin/main` at `c2dc8273fa` (same 22): hocuspocus packages not installed on this host, `designerLocaleParity`, `workspaceTransferPreflight` and the service-period inventory (`recurringTaxRefusal.db.test.ts` unlisted). Two OpenAPI reproducibility cases hit the file-watcher limit during the full run and passed alone; the table counts them as passing.
+
+Several opt-in files exceed the 120-second hook limit on this host; they ran with `--hookTimeout=900000`. `ampWorkspaceTaxProvider.db.test.ts` needs its own database and was not run.
+
+Billing build, billing typecheck (10,000 MiB) and server typecheck (14,000 MiB) passed. The static guards passed except `guard:no-bidi-control-chars`, which needs PCRE2 that this host's ripgrep lacks; a scan of the changed files found none. `guard:temporal-readiness:fast` fails only in its two Helm test files because `helm` is not installed. Not run: docker parity and built-output workflow guards, and a production build.
