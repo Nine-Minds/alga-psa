@@ -15,6 +15,7 @@ import {
   type MicrosoftEmailOAuthPurpose,
 } from '../../utils/email/microsoftEmailOAuthState';
 import { MICROSOFT_MULTI_TENANT_AUTHORITY, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
+import { issueGoogleEmailOAuthState } from '../../utils/email/googleEmailOAuthState';
 import { storeMicrosoftEmailOAuthNonce } from '../../utils/email/microsoftEmailOAuthStateStore';
 import { getMicrosoftEmailSetupMetadataInternal } from '../integrations/microsoftActions';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
@@ -142,10 +143,20 @@ export const initiateEmailOAuth = withAuth(async (
 
       authUrl = generateMicrosoftAuthUrl(clientId, effectiveRedirectUri, state, undefined as any, msTenantAuthority, signed.token);
       returnedState = signed.token;
+    } else if (provider === 'google') {
+      // Signed, expiring, single-use state bound to tenant, initiating user,
+      // provider record, OAuth client and redirect URI (mechanism A).
+      const signedState = await issueGoogleEmailOAuthState({
+        tenant,
+        userId: user.user_id,
+        providerId,
+        clientId,
+        redirectUri: effectiveRedirectUri,
+      });
+      authUrl = generateGoogleAuthUrl(clientId, state.redirectUri, state, undefined, signedState);
+      returnedState = signedState;
     } else {
-      authUrl = provider === 'microsoft'
-        ? generateMicrosoftAuthUrl(clientId, state.redirectUri, state, undefined as any, msTenantAuthority)
-        : generateGoogleAuthUrl(clientId, state.redirectUri, state);
+      authUrl = generateMicrosoftAuthUrl(clientId, state.redirectUri, state, undefined as any, msTenantAuthority);
     }
 
     return { success: true, authUrl, state: returnedState };

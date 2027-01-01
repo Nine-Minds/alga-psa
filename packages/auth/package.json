@@ -14,6 +14,10 @@
       "import": "./src/actions/index.ts",
       "types": "./src/actions/index.ts"
     },
+    "./lib/tokenizer": {
+      "import": "./src/lib/tokenizer.tsx",
+      "types": "./src/lib/tokenizer.tsx"
+    },
     "./lib/meetingDocumentActor": {
       "import": "./src/lib/meetingDocumentActor.ts",
       "types": "./src/lib/meetingDocumentActor.ts"

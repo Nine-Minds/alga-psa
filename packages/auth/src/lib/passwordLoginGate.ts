@@ -14,6 +14,12 @@ import {
   type PolicySubject,
   type TenantAuthPolicy,
 } from './authPolicy';
+import {
+  REMEMBER_DEVICE_COOKIE,
+  issueRememberDeviceToken,
+  parseCookieHeader,
+  verifyRememberDeviceToken,
+} from './rememberDevice';
 import { listBreakGlassCandidates, loadTenantAuthPolicy, recordLoginRefusal } from './authPolicyStore';
 
 /**
@@ -117,7 +123,7 @@ export function surfaceForUserType(userType: string | undefined): PasswordAuthSu
  * Resolves when the user may proceed; throws otherwise.
  *
  *  - no TOTP required                    -> resolves
- *  - known device and skip permitted      -> resolves
+ *  - valid remember-device cookie token and skip permitted -> resolves
  *  - code missing                         -> TwoFactorRequiredError (flow signal, not a failure)
  *  - code wrong                           -> `onInvalidCode()` then throws a plain CredentialsSignin
  */
@@ -133,22 +139,23 @@ export async function completePasswordLoginSecondFactor(params: {
     return;
   }
 
+  // Known-device skip: only a valid remember-device token (HttpOnly cookie minted after a
+  // previous successful TOTP, hashed server-side, bound to this tenant+user) may stand in for
+  // the code. The User-Agent is never consulted, and a missing/invalid token falls through to
+  // the same TwoFactorRequiredError as any other attempt, so there is no oracle.
   if (decision.allowKnownDeviceSkip && request) {
     try {
-      const { generateDeviceFingerprint } = await import('./deviceFingerprint');
-      const { UserSession } = await import('@alga-psa/db/models/UserSession');
-      const userAgent = (request as any).headers?.get?.('user-agent') || 'unknown';
-      const isKnown = await UserSession.isKnownDevice(
-        user.tenant,
-        String(user.user_id),
-        generateDeviceFingerprint(userAgent),
-      );
-      if (isKnown) {
-        return;
+      const token = parseCookieHeader((request as any).headers?.get?.('cookie'), REMEMBER_DEVICE_COOKIE);
+      if (token) {
+        const { getAdminConnection } = await import('@alga-psa/db/admin');
+        const knex = await getAdminConnection();
+        if (await verifyRememberDeviceToken(knex, { tenant: user.tenant, userId: String(user.user_id), token })) {
+          return;
+        }
       }
     } catch (error) {
       // On error, require 2FA for security.
-      logger.warn('[passwordLoginGate] Device recognition check failed, requiring 2FA', {
+      logger.warn('[passwordLoginGate] Remember-device check failed, requiring 2FA', {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -168,11 +175,45 @@ export async function completePasswordLoginSecondFactor(params: {
     await params.onInvalidCode();
     throw new CredentialsSignin();
   }
+
+  // TOTP verified: when the tenant and user allow skipping, remember this browser.
+  if (decision.allowKnownDeviceSkip) {
+    await issueRememberDeviceCookie(user, request);
+  }
+}
+
+async function issueRememberDeviceCookie(user: IUser, request: unknown): Promise<void> {
+  try {
+    const [{ getAdminConnection }, { cookies }] = await Promise.all([
+      import('@alga-psa/db/admin'),
+      import('next/headers'),
+    ]);
+    const knex = await getAdminConnection();
+    const userAgent = (request as any)?.headers?.get?.('user-agent') || null;
+    const { token, expiresAt } = await issueRememberDeviceToken(knex, {
+      tenant: user.tenant,
+      userId: String(user.user_id),
+      userAgent,
+    });
+    const store = await cookies();
+    store.set(REMEMBER_DEVICE_COOKIE, token, {
+      httpOnly: true,
+      secure: (process.env.NEXTAUTH_URL || '').startsWith('https://') || process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      expires: expiresAt,
+    });
+  } catch (error) {
+    // Never fail a sign-in whose TOTP verified; the user simply gets challenged again next time.
+    logger.warn('[passwordLoginGate] Could not issue remember-device token', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 /**
- * JWT-callback check for existing sessions. True when the tenant now requires SSO
- * and this token is an internal password session minted before the cutoff.
+ * JWT-callback check for existing sessions. True when the tenant requires SSO
+ * and this token is an internal password session whose user is not a currently eligible break-glass subject.
  * Never throws: when the policy cannot be read the token is left alone, matching
  * how an unverifiable session lookup is treated.
  */
@@ -203,6 +244,17 @@ export async function isSessionRevokedByLoginPolicy(claims: {
   }
   try {
     const policy = await loadTenantAuthPolicy(claims.tenant);
+    const userId = typeof claims.userId === 'string' ? claims.userId : undefined;
+    // Live eligibility (not cached) only for the one case that can survive: a listed break-glass user.
+    let candidate: Awaited<ReturnType<typeof listBreakGlassCandidates>>[number] | undefined;
+    if (
+      policy.requireSsoForInternalUsers &&
+      userId &&
+      isBreakGlassUser(policy, userId) &&
+      (claims.loginMethod === undefined || claims.loginMethod === 'credentials')
+    ) {
+      [candidate] = await listBreakGlassCandidates(claims.tenant, [userId]);
+    }
     return isPasswordSessionRevokedByPolicy(
       {
         userId: typeof claims.userId === 'string' ? claims.userId : undefined,
@@ -211,6 +263,7 @@ export async function isSessionRevokedByLoginPolicy(claims: {
         authIssuedAtMs: typeof claims.authIssuedAtMs === 'number' ? claims.authIssuedAtMs : undefined,
       },
       policy,
+      candidate,
     );
   } catch (error) {
     logger.warn('[passwordLoginGate] Could not evaluate login policy for session', {

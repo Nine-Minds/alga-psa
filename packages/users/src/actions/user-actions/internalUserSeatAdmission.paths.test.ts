@@ -143,6 +143,8 @@ vi.mock('@alga-psa/db', () => {
     withTransaction: (_db: unknown, cb: (trx: any) => Promise<any>) => runTransaction(cb),
     withAdminTransaction: vi.fn(),
     validateSystemContext: vi.fn(),
+    // Seat admission is under test here, not who may assign roles (covered by userCreateRoleAuthorization.db).
+    authorizeRoleAssignment: async () => ({ allowed: true }),
     lockClientPortalMutations: vi.fn(async () => {}),
     assertClientPortalContactAvailable: vi.fn(async () => {}),
     tenantDb: (conn: any, _tenant: string) => ({

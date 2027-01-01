@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { revokeRememberDeviceTokens, runWithTenant, tenantDb } from '@alga-psa/db';
 import { hashPassword } from '@alga-psa/core/encryption';
 import logger from '@alga-psa/core/logger';
 
@@ -52,6 +52,9 @@ async function writeResetPassword(
   if (updated !== 1) {
     throw new Error(`Expected to reset one password for user ${user_id} in tenant ${tenant}; updated ${updated}`);
   }
+
+  // A password reset invalidates remembered devices (they must pass TOTP again), in the same transaction.
+  await revokeRememberDeviceTokens(trx, { tenant, userId: user_id });
 
   // Bookkeeping runs in savepoints: a failure there must not abort the password write.
   await runWithTenant(tenant, async () => {

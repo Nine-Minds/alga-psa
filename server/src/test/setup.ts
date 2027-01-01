@@ -282,6 +282,8 @@ afterEach(() => {
 });
 
 process.env.NEXTAUTH_SECRET ??= 'localtest-nextauth-secret';
+// No default key exists in product code (F001); tests that mint tokens supply one here.
+process.env.TOKEN_SECRET_KEY ||= 'localtest-token-secret-key';
 
 // Vitest coverage (v8) uses a temp directory under the reports directory.
 // Some runs can error if the temp directory is missing; ensure it exists.

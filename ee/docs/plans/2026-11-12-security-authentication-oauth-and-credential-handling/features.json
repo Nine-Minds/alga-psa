@@ -1,0 +1,544 @@
+[
+  {
+    "id": "F001",
+    "description": "Provide one shared signed, expiring, single-use OAuth state helper (HMAC-signed payload binding tenant, initiating user, purpose, provider/record id, client id and canonical redirect URI, with atomic nonce consumption) by generalizing the existing Microsoft email state module, and use it from every OAuth flow in this plan.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > A. Signed single-use OAuth state"
+    ],
+    "category": "oauth-state",
+    "severity": "high",
+    "location": "packages/integrations/src/utils/email/microsoftEmailOAuthState.ts (createMicrosoftEmailOAuthState, consumeMicrosoftEmailOAuthNonce)",
+    "suggestedFix": "Extract the signing/verification/nonce-consume core from microsoftEmailOAuthState into a provider-agnostic module with a purpose field (email-google, email-microsoft, calendar-google, calendar-microsoft, entra-direct). Nonce consumption must be atomic (single-use store). Callers supply the binding fields; verification returns the payload only when signature, expiry and unused nonce all hold.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F002",
+    "description": "Provide one shared callback-to-opener messaging helper that sends only a minimal status payload (success/error, provider id) to the exact application origin (never \"*\"), never includes access tokens, refresh tokens, authorization codes or raw state, and a matching receiver guard that requires event.origin and event.source to equal the popup the page opened.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > B. Opener messaging"
+    ],
+    "category": "oauth-opener",
+    "severity": "high",
+    "location": "server/src/app/api/auth/microsoft/callback/route.ts respondWithPostMessage; google/calendar callbacks inline scripts; MicrosoftProviderForm messageHandler",
+    "suggestedFix": "Centralize the HTML/script that posts to window.opener so the target origin is the configured application origin and the payload type forbids credential fields; replace the four inline copies. Add a shared receiver predicate (origin + source) for the settings forms.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F003",
+    "description": "Provide one shared atomic single-use consume primitive (a single conditional UPDATE ... WHERE consumed_at IS NULL AND expires_at > now RETURNING, success only when exactly one row is returned) and use it for portal-domain one-time tokens, MCP authorization codes and MCP refresh-token rotation.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > C. Atomic single-use consume"
+    ],
+    "category": "race",
+    "severity": "medium",
+    "location": "packages/auth/src/lib/PortalDomainSessionToken.ts; ee/server/src/lib/mcp/oauth/grants.ts",
+    "suggestedFix": "Add a small helper (or documented pattern) that performs the conditional update and returns the claimed row or null; callers map null to their defined replay policy.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F004",
+    "description": "Provide one shared role-assignment authorization policy (a single function every role-set mutation routes through) that decides whether an actor may assign a given role to a given target, including subset-of-authority and no-self-elevation rules.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > D. Role-assignment policy"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/auth/src/actions/policyActions.ts; packages/users/src/lib/roleActions.ts; packages/users/src/services/UserService.ts",
+    "suggestedFix": "Introduce one policy module consumed by all three assignment paths; the policy takes the actor, the target user and the role(s) and returns allow/deny with a reason code.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F005",
+    "description": "Make service-layer permission checks accept an authorization subject carrying the effective user and the via-principal (act-as) identity, and evaluate permissions with the same intersection semantics as hasApiContextPermission instead of reducing the context to context.user.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > E. Context-aware authorization subject"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/users/src/services/UserService.ts ensurePermission/hasPermission use; server/src/lib/api/controllers/ApiUserController.ts hasApiContextPermission",
+    "suggestedFix": "Thread the full API authorization context into UserService and add a context-aware permission helper used by changePassword and the role-assignment paths.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F006",
+    "description": "Route every user-returning server action and RSC prop in this plan through the existing central allow-list projection (USER_RESPONSE_FIELD_NAMES / sanitizeUserForResponse in packages/types/src/lib/userResponse.ts), so returning('*') or users.* cannot cross a response boundary; add a mutation-result projection helper for the update actions.",
+    "implemented": false,
+    "prdRefs": [
+      "Shared mechanisms > F. User response projection"
+    ],
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/types/src/lib/userResponse.ts; packages/user-composition/src/actions/userQueryActions.ts; packages/client-portal/.../clientUserActions.ts",
+    "suggestedFix": "Reuse the existing sanitizer; add a thin helper that projects update results (select the allow-listed columns in returning(), or sanitize before return). Do not add a parallel deny-list.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F007",
+    "description": "Replace User-Agent-only known-device recognition with a high-entropy remember-device token (HttpOnly Secure cookie, hashed server-side, bound to tenant and user, with expiry and revocation) minted only after a successful TOTP; keep User-Agent solely as display metadata; missing-code attempts must not be a free oracle for guessing candidate User-Agents.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 1. Password login second factor and SSO session policy"
+    ],
+    "fingerprint": "packages/auth/src/lib/passwordLoginGate.ts#completePasswordLoginSecondFactor",
+    "sourceCardId": "44180954-7128-52b2-bd81-5b59d1ffadc6",
+    "category": "authz",
+    "severity": "critical",
+    "location": "packages/auth/src/lib/passwordLoginGate.ts:136-136 (completePasswordLoginSecondFactor); packages/auth/src/lib/deviceFingerprint.ts:35-54; packages/db/src/models/UserSession.ts:355-368 (isKnownDevice)",
+    "suggestedFix": "Replace User-Agent recognition with a high-entropy remember-device token stored in an HttpOnly secure cookie and hashed server-side, bound to tenant and user with expiry and revocation. Mint that token only after successful TOTP; retain User-Agent solely as display metadata.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "While Require SSO is active, reject every internal credentials session unless the user is currently an eligible break-glass subject (admin, active, 2FA-enabled); remove the post-cutoff credentials exception in isPasswordSessionRevokedByPolicy and make session validation use the same live eligibility predicate as password login (or, alternatively, a policy version validated atomically at session insert with cache-safe invalidation). Invert the existing authPolicy.test.ts:196-200 assertion that a post-cutoff credentials session survives.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 1. Password login second factor and SSO session policy"
+    ],
+    "fingerprint": "packages/auth/src/lib/authPolicy.ts#isPasswordSessionRevokedByPolicy",
+    "sourceCardId": "ecf4a821-1e26-5ce7-8116-2ccf2b99f5f1",
+    "category": "authz",
+    "severity": "critical",
+    "location": "packages/auth/src/lib/authPolicy.ts:247-247 (isPasswordSessionRevokedByPolicy); packages/auth/src/lib/passwordLoginGate.ts:78-82; packages/auth/src/lib/authPolicyStore.ts:26,55-70,248-273; packages/auth/src/lib/nextAuthOptions.ts:2143-2145; packages/auth/src/lib/authPolicy.test.ts:196-200",
+    "suggestedFix": "While Require SSO is active, reject every internal credentials session unless the user is currently an eligible break-glass subject. Make session validation use the same live eligibility predicate as password login, and remove the post-cutoff credentials exception; alternatively use a policy version validated atomically when the session is inserted, including cache-safe invalidation. Also: a removed break-glass user's session minted after the cutoff must not survive, and the test at authPolicy.test.ts:196-200 that asserts post-cutoff survival must be inverted.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F009",
+    "description": "Make the MCP OAuth authorize GET and POST same-origin-only: remove permissive credentialed CORS (Allow-Origin reflection + Allow-Credentials) from them, and require an Origin-validated CSRF token bound to the current session for consent decisions. Scope any necessary token-endpoint CORS separately to explicitly allowed behavior. Acceptance: after the authorize pair is tightened, the token endpoint (and discovery/other MCP endpoints that browser-based MCP clients use) keeps exactly its intended explicit CORS behavior (allowed origins/methods/headers, no wildcard with credentials), verified by a test.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 2. MCP OAuth authorization server"
+    ],
+    "fingerprint": "server/src/app/api/mcp/oauth/authorize/route.ts#POST",
+    "sourceCardId": "6bbbce93-e160-5c47-9fe7-cd65945c95af",
+    "category": "csrf",
+    "severity": "critical",
+    "location": "server/src/app/api/mcp/oauth/authorize/route.ts:97-97 (POST); server/src/middleware.ts:25-53,197-200,601-603; packages/auth/src/lib/session.ts:134-159; ee/server/src/lib/mcp/oauth/authServer.ts:224-266",
+    "suggestedFix": "Make the authorization GET and POST same-origin-only, remove permissive credentialed CORS from them, and require an Origin-validated CSRF token bound to the current session for consent decisions. Scope any necessary token-endpoint CORS separately to explicitly allowed behavior.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "Have clientUserActions.updateClientUser return the shared sanitized user DTO (never returning('*') rows containing hashed_password and two_factor_secret), preferably by centralizing user-mutation result projection so returning('*') cannot cross a response boundary; verify the client UI (ClientUserDetails) still works with the projected shape. Acceptance: ClientUserDetails (clientUserActions.ts:160-182 area) renders and saves using the sanitized DTO.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts#updateClientUser",
+    "sourceCardId": "50eafcd5-0a4c-58fc-ac69-2f910a738405",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts:465-465 (updateClientUser, 406-474); packages/client-portal/src/components/settings/ClientUserDetails.tsx:160-182",
+    "suggestedFix": "Have both update actions return the shared sanitized user DTO, preferably by centralizing user mutation result projection so returning('*') cannot cross a response boundary.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "Apply the same sanitized-DTO return to the duplicate updateClientUser in portalInvitationActions (second raw returning('*') return of the target user row).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "fingerprint": "packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts#updateClientUser",
+    "sourceCardId": "50eafcd5-0a4c-58fc-ac69-2f910a738405",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/portal-shared/src/actions/portalInvitationActions.ts:1236-1270 (updateClientUser)",
+    "suggestedFix": "Have both update actions return the shared sanitized user DTO (second site named in the source finding), via the centralized projection.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F012",
+    "description": "Preserve getReportsToSubordinates' existing reporting-chain authorization (a manager may list their own reports without user:read) but project only USER_RESPONSE_FIELD_NAMES and sanitize every returned row so hashed_password and two_factor_secret are never returned.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "fingerprint": "packages/user-composition/src/actions/userQueryActions.ts#getReportsToSubordinates",
+    "sourceCardId": "7f1623ce-2c13-5f9f-aa87-0f69ba6f2c34",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts:170-170 (getReportsToSubordinates, 149-175)",
+    "suggestedFix": "Preserve the existing reporting-chain authorization but project only USER_RESPONSE_FIELD_NAMES and sanitize every returned row.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Preserve the complete API authorization context through UserService so changePassword evaluates user:update and user:admin with the same context-aware intersection (effective user AND act-as via principal) as hasApiContextPermission; a principal lacking user:admin must not be able to reset another user's password by acting as an administrator.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4. Act-as principals and role assignment"
+    ],
+    "fingerprint": "packages/users/src/services/UserService.ts#changePassword",
+    "sourceCardId": "3865eda2-5dbb-5cc8-9733-8cd4675fa599",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/users/src/services/UserService.ts:621-621 (changePassword, 610-635); ee/server/src/lib/service-principals/boundary.ts:95-123; server/src/lib/api/controllers/ApiUserController.ts:304-325",
+    "suggestedFix": "Preserve the complete API authorization context through UserService and evaluate both user:update and user:admin with the same context-aware intersection mechanism used by hasApiContextPermission. Service-layer permission checks should accept an authorization subject containing the effective user and via principal, rather than reducing it to context.user.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Settings > Teams getAllUsers must return no credential material: project through the shared allow-list (USER_RESPONSE_FIELD_NAMES / sanitizeUserForResponse) so hashed_password, two_factor_secret and other sensitive fields never reach client components (TeamList, TeamDetails), preserving names, identifiers, roles, assignment/avatar fields, tenant isolation and the user:read check plus client-principal denial. Acceptance includes a recorded smoke test (see PRD Acceptance criteria).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "sourceCardId": "1403e09c-448c-45bf-810e-7f78ee0429cb",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts:107-138 (getAllUsers); packages/db/src/models/user.ts:79-100 (User.getAll selects users.*); server/src/components/settings/general/TeamList.tsx:1,74-75; TeamDetails.tsx:1,148",
+    "suggestedFix": "Apply a shared allow-listed user-response contract at browser/server-action boundaries, using the existing central sanitizer/projection mechanism instead of separate ad hoc deny-lists. Preserve legitimate internal authentication/password/MFA use of credential-bearing data by tracing consumers before changing internal model return contracts.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "The MSP ticket list must not serialize the current user's credential row: the currentUser prop passed from /msp/tickets page.tsx to the use-client MspTicketsPageClient must be sanitized/allow-listed (fixing at getCurrentUser/getUserWithRoles consumers or at the page boundary), while internal auth flows that need the full row (password verification, MFA, session checks) keep working. Acceptance includes a recorded smoke test of /msp/tickets (see PRD Acceptance criteria).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "sourceCardId": "1403e09c-448c-45bf-810e-7f78ee0429cb",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts:12-14; packages/auth/src/lib/getCurrentUser.ts:53-60,120-121; packages/db/src/lib/getUserWithRoles.ts:34-37,65; server/src/app/msp/tickets/page.tsx:59,368-371; packages/msp-composition/src/tickets/MspTicketsPageClient.tsx:1",
+    "suggestedFix": "Apply the shared allow-listed user-response contract to the ticket-list currentUser prop using the existing projection; trace internal consumers of getCurrentUser/getUserWithRoles before changing their return contracts; keep getTicketById/getConsolidatedTicketData/team-member fixes intact.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Review and fix sibling user-composition response actions that return full user rows (getAllUsersBasic, findUserById/getUserById, getUserWithRoles, getMultipleUsersWithRoles, getReportsToSubordinates) so each projects through the shared allow-list, and cover any other shared serialization path found to carry users.* across a browser/RSC boundary. Acceptance: each sibling action is run with credential-bearing canary users and recursively asserted free of sensitive keys and canary values.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 3. User credential material at response boundaries"
+    ],
+    "sourceCardId": "1403e09c-448c-45bf-810e-7f78ee0429cb",
+    "category": "secrets",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts (findUserById 43, getAllUsersBasic 74, getUserWithRoles 344, getMultipleUsersWithRoles 371)",
+    "suggestedFix": "Review sibling user-composition response actions using full user rows (getAllUsersBasic, findUserById, getReportsToSubordinates) for the same boundary problem and cover shared serialization paths where implicated.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Route assignRoleToUser in policyActions through the shared role-assignment policy: require security_settings:update for unrestricted assignment; if delegated assignment remains supported, require the assigned role's effective permissions to be a subset of the caller's assignable authority and categorically reject self-assignment that increases effective permissions (e.g. a user:update-only user assigning themselves MSP Admin).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4. Act-as principals and role assignment"
+    ],
+    "fingerprint": "packages/auth/src/actions/policyActions.ts#assignRoleToUser",
+    "sourceCardId": "e41a756c-8111-5e44-91a7-18bfe617c132",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/auth/src/actions/policyActions.ts:432-432 (assignRoleToUser, 423-468); getRoles 345-350; server/migrations/utils/permissions/roleGrants.cjs:39,115-118",
+    "suggestedFix": "Route every role-set mutation through one shared role-assignment authorization policy. Require security_settings:update for unrestricted assignment; if delegated assignment remains supported, enforce that the assigned role's effective permissions are a subset of the caller's assignable authority and categorically reject self-assignment that increases effective permissions.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Route the duplicate assignRoleToUser in packages/users roleActions through the same shared role-assignment policy (equivalent unrestricted assignment path named in the source finding).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4. Act-as principals and role assignment"
+    ],
+    "fingerprint": "packages/auth/src/actions/policyActions.ts#assignRoleToUser",
+    "sourceCardId": "e41a756c-8111-5e44-91a7-18bfe617c132",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/users/src/lib/roleActions.ts:73-119 (assignRoleToUser)",
+    "suggestedFix": "Route every role-set mutation through one shared role-assignment authorization policy (this is the second named path).",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F019",
+    "description": "Route UserService.assignRoles (REST/API path) through the same shared role-assignment policy, using the context-aware authorization subject so act-as principals cannot bypass it. Acceptance: an act-as principal with user:update but lacking the role-assignment authority is rejected by assignRoles.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4. Act-as principals and role assignment"
+    ],
+    "fingerprint": "packages/auth/src/actions/policyActions.ts#assignRoleToUser",
+    "sourceCardId": "e41a756c-8111-5e44-91a7-18bfe617c132",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/users/src/services/UserService.ts:741-782 (assignRoles)",
+    "suggestedFix": "Route every role-set mutation through one shared role-assignment authorization policy (this is the third named path).",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F020",
+    "description": "Gate the getRoles action (policyActions.getRoles and roleActions.getRoles list every tenant role without an authorization check) behind an appropriate permission or scope it to what the caller may legitimately assign, so role ids of privileged roles are not handed to any authenticated user.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4. Act-as principals and role assignment"
+    ],
+    "fingerprint": "packages/auth/src/actions/policyActions.ts#assignRoleToUser",
+    "sourceCardId": "e41a756c-8111-5e44-91a7-18bfe617c132",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/auth/src/actions/policyActions.ts:345-350 (getRoles); packages/users/src/lib/roleActions.ts getRoles",
+    "suggestedFix": "Evidence step of the source finding: getRoles exposes every tenant role without an authorization check. Confirm legitimate UI consumers (role pickers) before restricting; restrict or scope the listing.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F021",
+    "description": "Consume portal-domain one-time tokens atomically with a single conditional UPDATE scoped by token hash, portal-domain id, consumed_at IS NULL and expires_at > now, issuing a session only when exactly one row is returned; add a DB-backed test with independent concurrent connections proving only one consumer succeeds.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 5. Single-use tokens and codes"
+    ],
+    "fingerprint": "packages/auth/src/lib/PortalDomainSessionToken.ts#consumePortalDomainOtt",
+    "sourceCardId": "36f856fc-9859-53e5-aebe-87c70e3ef09f",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/auth/src/lib/PortalDomainSessionToken.ts:289-289 (consumePortalDomainOtt, 253-295); server/src/app/api/client-portal/domain-session/route.ts:226-301",
+    "suggestedFix": "Consume the token with one atomic conditional UPDATE scoped by token hash, portal-domain ID, consumed_at IS NULL, and expires_at > now, and issue a session only when exactly one row is returned. Add a behavioral database test using independent concurrent connections that proves only one consumer succeeds.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "Remove the literal \"default\" fallback from the token signing key: read the generated secret consistently (e.g. getSecret('token_secret_key', 'TOKEN_SECRET_KEY')) and throw if it is absent or empty; no fallback.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 6. Token signing key"
+    ],
+    "fingerprint": "packages/auth/src/lib/tokenizer.tsx#getSecretKey",
+    "sourceCardId": "9e3c6824-c888-537a-9dcf-43ce884506e8",
+    "category": "crypto",
+    "severity": "critical",
+    "location": "packages/auth/src/lib/tokenizer.tsx:12-12 (getSecretKey, 9-12); packages/auth/src/actions/useRegister.tsx:106-128; server/src/app/auth/password-reset/set-new-password/SetNewPasswordClient.tsx:130-140",
+    "suggestedFix": "Use the existing generated secret consistently, for example getSecret('token_secret_key', 'TOKEN_SECRET_KEY'), and throw if it is absent or empty instead of retaining a fallback.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F023",
+    "description": "Fix deployment wiring for the token signing key: remove the unused SECRET_KEY chart env (set from undefined crypto.secret_key to an empty string) or bind it to the generated TOKEN_SECRET_KEY secret; add startup validation that fails fast when the signing secret is missing; rotate the signing secret and invalidate all outstanding registration/password-reset tokens as an operator step. Acceptance: after rotation, tokens signed with the previous key or with the literal 'default' are rejected by getInfoFromToken/setNewPassword/registration verification, verified by a test that simulates rotation.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 6. Token signing key"
+    ],
+    "fingerprint": "packages/auth/src/lib/tokenizer.tsx#getSecretKey",
+    "sourceCardId": "9e3c6824-c888-537a-9dcf-43ce884506e8",
+    "category": "crypto",
+    "severity": "critical",
+    "location": "helm/templates/deployment.yaml:659-667; helm/templates/secret.yaml:130-133; helm/values.yaml:402-410; other deployment manifests/compose env that set SECRET_KEY",
+    "suggestedFix": "Remove the unused SECRET_KEY chart wiring or bind it to the generated secret, add startup validation, rotate the signing secret, and invalidate all outstanding registration/reset tokens.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F024",
+    "description": "Stop sending credentials to the opener from the Microsoft email OAuth callback: the success payload must carry only minimal status (no access token, refresh token, authorization code or state; they are already persisted server-side) and be posted to the configured application origin instead of \"*\"; the receiver (MicrosoftProviderForm) must also require event.source to equal the popup it opened.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "server/src/app/api/auth/microsoft/callback/route.ts#GET",
+    "sourceCardId": "6042b6f9-e73e-54ea-a80d-38f40f91b339",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/app/api/auth/microsoft/callback/route.ts:146-146 (GET; payload 861-873; postMessage 111-167 and 939); packages/integrations/src/components/email/MicrosoftProviderForm.tsx:449-465",
+    "suggestedFix": "Do not place tokens, the authorization code, or state in the browser message; they have already been persisted server-side. Return only the minimal success/error status and send it to the configured application origin rather than '*'. The receiver should additionally require event.source to equal the popup it opened.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F025",
+    "description": "Make the self-service preference actions derive the user id exclusively from the authenticated withAuth user and remove userId from their public arguments (setUserPreference); apply the ownership rule consistently to setUserPreference, getUserPreference and getUserPreferencesBatch; if cross-user preference administration is genuinely needed, expose it as a separate action with an explicit dedicated permission and target-user authorization. Decision: no cross-user preference action is created in this plan; if one is later added it must be a separate action requiring a dedicated permission and target-user authorization.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4b. Preference ownership"
+    ],
+    "fingerprint": "packages/user-composition/src/actions/userQueryActions.ts#setUserPreference",
+    "sourceCardId": "c1ce38ff-b71f-547c-857d-285b5ed6c6bc",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts:457-457 (setUserPreference, 398-474); packages/db/src/models/userPreferences.ts:64-85; packages/user-composition/src/hooks/useUserPreference.ts:111-123",
+    "suggestedFix": "Make the self-service preference actions derive the user ID exclusively from the withAuth user and remove userId from their public arguments. If cross-user preference administration is genuinely required, expose it through a separate action with an explicit dedicated permission and target-user authorization. Apply the ownership rule consistently to single reads, batch reads, and writes.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F026",
+    "description": "Apply the same owner-only rule to getUserPreference and getUserPreferencesBatch (disclosure half of the source finding: any guessed preference key of a peer is readable), updating all call sites that currently pass a userId.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4b. Preference ownership"
+    ],
+    "fingerprint": "packages/user-composition/src/actions/userQueryActions.ts#setUserPreference",
+    "sourceCardId": "c1ce38ff-b71f-547c-857d-285b5ed6c6bc",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-composition/src/actions/userQueryActions.ts:398-455 (getUserPreference, getUserPreferencesBatch); all callers of these actions and useUserPreference hook",
+    "suggestedFix": "Apply the ownership rule consistently to single reads, batch reads, and writes.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F027",
+    "description": "Harden the consumer side of preferences that crashed on a poisoned value (ActivitiesTableFilters calls .includes on filters.types): the activity filter state must tolerate malformed stored values.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 4b. Preference ownership"
+    ],
+    "fingerprint": "packages/user-composition/src/actions/userQueryActions.ts#setUserPreference",
+    "sourceCardId": "c1ce38ff-b71f-547c-857d-285b5ed6c6bc",
+    "category": "authz",
+    "severity": "low",
+    "location": "packages/user-activities/src/hooks/useActivityFilterState.ts:74-76; packages/user-activities/src/components/filters/ActivitiesTableFilters.tsx:95-101",
+    "suggestedFix": "Defense in depth for the evidence chain; primary fix is ownership.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F028",
+    "description": "Replace the Google email callback's unsigned base64 state with the signed, expiring, single-use state mechanism and relationship guard used by Microsoft email: bind tenant, initiating user, provider, purpose, client id and canonical redirect URI, and re-check update permission (system_settings update) and provider ownership/type immediately before persisting tokens or marking the provider connected. Acceptance: state bound to a different client id is rejected.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "server/src/app/api/auth/google/callback/route.ts#GET",
+    "sourceCardId": "26f15fd1-2203-527f-bb70-aef5e28bd4be",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/app/api/auth/google/callback/route.ts:101-101 (GET; state decode 101-105; session tenant check 116-134; persistence 210-235); packages/integrations/src/actions/email-actions/oauthActions.ts:39-47,103-115,140-143; emailProviderActions.ts:784-790,915-916; toPublicProvider.ts:52-137",
+    "suggestedFix": "Use the signed, expiring, single-use state mechanism and relationship guard already used by Microsoft email. Bind tenant, initiating user, provider, purpose, client ID, and canonical redirect URI, then re-check update permission and provider ownership/type immediately before persistence.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F029",
+    "description": "Google email callback must also send only status to an exact origin (it currently posts a payload containing OAuth results to \"*\").",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "server/src/app/api/auth/google/callback/route.ts#GET",
+    "sourceCardId": "26f15fd1-2203-527f-bb70-aef5e28bd4be",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/app/api/auth/google/callback/route.ts:25-62,316-317 (postMessage(...,\"*\"))",
+    "suggestedFix": "Applies the same opener-messaging rule used for the Microsoft callback; verify what the payload contains.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F030",
+    "description": "Bind the calendar OAuth server-side state to the initiating user, provider owner, callback purpose and exact application origin; require a matching authenticated Alga session in the Microsoft and Google calendar callbacks and re-check provider ownership before token exchange and persistence, so an authorization URL initiated by one user cannot be completed by a victim into the initiator's provider. Acceptance: if provider ownership changes between initiation and callback, the callback is rejected before token exchange and nothing is persisted.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts#initiateCalendarOAuthImpl",
+    "sourceCardId": "b8417388-ee50-5247-ab6d-464fab0bb752",
+    "category": "csrf",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts:198-198 (initiateCalendarOAuthImpl, 125-157, 198-224); ee/packages/calendar/src/app/api/auth/microsoft/calendar/callback/route.ts:143-227,319-418; ee/packages/calendar/src/app/api/auth/google/calendar/callback/route.ts:105-170,251-316; ee/packages/calendar/src/lib/utils/calendar/oauthHelpers.ts:34-39",
+    "suggestedFix": "Bind the server-side state to the initiating user, provider owner, callback purpose, and exact application origin. Require a matching authenticated session and re-check provider ownership before exchange and persistence.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F031",
+    "description": "Calendar Microsoft and Google callbacks must return only status and provider id to the opener using an exact target origin; never send OAuth tokens through postMessage.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts#initiateCalendarOAuthImpl",
+    "sourceCardId": "b8417388-ee50-5247-ab6d-464fab0bb752",
+    "category": "secrets",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/app/api/auth/microsoft/calendar/callback/route.ts:82-92,441-454; ee/packages/calendar/src/app/api/auth/google/calendar/callback/route.ts:56-62,333-345",
+    "suggestedFix": "Return only status and provider ID to the opener, using an exact target origin; never send OAuth tokens through postMessage.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F032",
+    "description": "Remove synchronization tokens, delta links, webhook routing identifiers (webhookSubscriptionId, webhookVerificationToken, webhookNotificationUrl) and OAuth credentials (access/refresh tokens, token expiry) from the user-writable calendar provider update DTO (vendorConfig) so only trusted adapter and maintenance code can write them.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 8. Calendar provider update and delta links"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts#updateCalendarProviderImpl",
+    "sourceCardId": "79d6c905-ba3f-5012-8461-b06965800ead",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts:357-357 (updateCalendarProviderImpl; vendorConfig: any at 42-48, forward 353-357); ee/packages/calendar/src/lib/services/calendar/CalendarProviderService.ts:95-112,342-378",
+    "suggestedFix": "Remove synchronization tokens, delta links, webhook routing identifiers, and OAuth credentials from the user-writable provider DTO; only trusted adapter and maintenance code should update them.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F033",
+    "description": "Validate every stored delta link and every returned next link against the exact configured Microsoft Graph HTTPS origin and expected path before requesting it, and attach the Authorization bearer only after a same-origin check.",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 8. Calendar provider update and delta links"
+    ],
+    "fingerprint": "ee/packages/calendar/src/lib/actions/integrations/calendarActions.ts#updateCalendarProviderImpl",
+    "sourceCardId": "79d6c905-ba3f-5012-8461-b06965800ead",
+    "category": "ssrf",
+    "severity": "high",
+    "location": "ee/packages/calendar/src/lib/services/calendar/providers/MicrosoftCalendarAdapter.ts:125-131,744-749 (fetchDeltaChanges); CalendarWebhookProcessor.ts:361-412",
+    "suggestedFix": "Additionally, validate every stored delta link and returned next link against the exact configured Microsoft Graph HTTPS origin and expected path before requesting it, and attach authorization only after a same-origin check.",
+    "verifyFirst": false,
+    "extra": true
+  },
+  {
+    "id": "F034",
+    "description": "Consume MCP authorization codes atomically (transactional row lock or UPDATE ... WHERE consumed_at IS NULL RETURNING ...); only the successful claimant receives the grant and a competing claimant follows the defined replay-revocation policy (revoke the grant).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 5. Single-use tokens and codes"
+    ],
+    "fingerprint": "ee/server/src/lib/mcp/oauth/grants.ts#consumeAuthCode",
+    "sourceCardId": "bd46c9d1-bcf0-5107-80cf-8e12012a4968",
+    "category": "authz",
+    "severity": "medium",
+    "location": "ee/server/src/lib/mcp/oauth/grants.ts:136-136 (consumeAuthCode, 127-165); ee/server/src/lib/mcp/oauth/authServer.ts:280-289,312-324",
+    "suggestedFix": "Consume authorization codes with a transactional row lock or an atomic UPDATE ... WHERE consumed_at IS NULL RETURNING ...; only the successful claimant may receive the grant, and a competing claimant should follow the defined replay-revocation policy.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F035",
+    "description": "Apply the same atomic single-use claim to MCP refresh-token rotation (rotateRefreshToken reads then updates consumed_at unconditionally, so two concurrent refreshes can both succeed and fork the token chain).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 5. Single-use tokens and codes"
+    ],
+    "fingerprint": "ee/server/src/lib/mcp/oauth/grants.ts#consumeAuthCode",
+    "sourceCardId": "bd46c9d1-bcf0-5107-80cf-8e12012a4968",
+    "category": "authz",
+    "severity": "medium",
+    "location": "ee/server/src/lib/mcp/oauth/grants.ts:181-214 (rotateRefreshToken)",
+    "suggestedFix": "Not named in the source finding; discovered on the same file during planning. Same atomic conditional-update remedy; confirm it is real.",
+    "verifyFirst": true,
+    "extra": true
+  },
+  {
+    "id": "F036",
+    "description": "Issue signed, expiring, single-use Entra Direct state from initiateEntraDirectOAuth (atomically consuming the nonce), require the callback session's tenant AND user id to match the stored initiator, re-check system_settings:update immediately before changing credentials/connection rows, and derive the redirect URI server-side instead of trusting state. Record the connection creator from the verified initiator / authenticated session user, never from the callback state's userId (route lines 224-225 currently store the forged state.userId).",
+    "implemented": false,
+    "prdRefs": [
+      "Per-area fix approach > 7. OAuth callbacks (email, Entra, calendar)"
+    ],
+    "fingerprint": "ee/server/src/app/api/auth/microsoft/entra/callback/route.ts#GET",
+    "sourceCardId": "e3df1589-e229-55f7-aab8-4a0e24a46840",
+    "category": "authz",
+    "severity": "high",
+    "location": "ee/server/src/app/api/auth/microsoft/entra/callback/route.ts:40-40 (GET; decodeState 40-46; tenant check 108-128; token store 181-193; connection swap 198-228); packages/integrations/src/actions/integrations/entraActions.ts:496-504,540-560; packages/integrations/src/actions/integrations/microsoftActions.ts:1469-1479",
+    "suggestedFix": "Issue signed, expiring, single-use Entra state from the authorized initiation action and atomically consume its nonce. Require the callback session's tenant and user ID to match the stored initiator, re-check system_settings:update immediately before changing credentials, and derive the redirect URI server-side. The connection's creator must come from the verified initiator (matching the session user), not from state.userId.",
+    "verifyFirst": false
+  }
+]

@@ -153,7 +153,7 @@ export function useUserPreference<T>(
         if ((streamedServerValue || userId) && !controller.signal.aborted) {
           const serverValue = streamedServerValue
             ? await streamedServerValue
-            : userId ? await getUserPreference(userId, preferenceKey) : null;
+            : await getUserPreference(preferenceKey);
 
           if (!controller.signal.aborted) {
             if (serverValue !== null) {
@@ -225,7 +225,7 @@ export function useUserPreference<T>(
       }
 
       if (userId) {
-        await setUserPreference(userId, preferenceKey, newValue);
+        await setUserPreference(preferenceKey, newValue);
         lastSavedValueRef.current = newValue;
       }
     } catch (err) {

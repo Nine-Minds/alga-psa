@@ -34,7 +34,7 @@ const SIDEBAR_PERMISSION_KEYS = collectRequiredPermissionKeys(
 
 // LEVERAGE: pattern shell-seed-once — licenseStatus, userAvatar, callLinkState, themePreference, inbox and stopwatch are each a shell promise a client consumer reads once, falling back to its own fetch; a seeded-read hook/registry would replace the per-consumer ref+fallback
 export function loadDirectoryShell(userId: string, tenant: string, selfHost: Promise<boolean>) {
-  const preferences = getUserPreferencesBatch(userId, [
+  const preferences = getUserPreferencesBatch([
     KEYBOARD_SHORTCUTS_PREFERENCE_KEY,
     DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY,
   ]).catch((): Record<string, unknown> => ({}));

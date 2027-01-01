@@ -11,6 +11,12 @@ afterAll(() => {
 });
 
 const hasPermissionMock = vi.fn();
+
+vi.mock('@alga-psa/integrations/utils/oauth/oauthNonceStore', () => ({
+  getOAuthStateSigningSecret: async () => 'test-signing-secret',
+  storeOAuthNonce: async () => undefined,
+  consumeOAuthNonce: async () => true,
+}));
 const featureFlagIsEnabledMock = vi.fn();
 const resolveMicrosoftCredentialsForTenantMock = vi.fn();
 const clearEntraCippCredentialsMock = vi.fn();
@@ -286,7 +292,10 @@ describe('Entra direct connect action permissions', () => {
     const authUrl = new URL(result.data.authUrl);
     const encodedState = result.data.state;
     const stateFromAuthUrl = authUrl.searchParams.get('state');
-    const decodedState = JSON.parse(Buffer.from(encodedState, 'base64').toString('utf8'));
+    // State is a signed token: base64url(payload).signature
+    const [payloadSegment, signatureSegment] = encodedState.split('.');
+    expect(signatureSegment).toBeTruthy();
+    const decodedState = JSON.parse(Buffer.from(payloadSegment, 'base64url').toString('utf8'));
 
     expect(authUrl.origin).toBe('https://login.microsoftonline.com');
     expect(authUrl.pathname).toBe('/common/oauth2/v2.0/authorize');
@@ -296,16 +305,14 @@ describe('Entra direct connect action permissions', () => {
     expect(stateFromAuthUrl).toBe(encodedState);
 
     expect(decodedState).toMatchObject({
+      purpose: 'entra_direct',
       tenant: 'tenant-7',
       userId: 'user-7',
-      provider: 'microsoft',
-      integration: 'entra',
-      connectionType: 'direct',
+      clientId: 'client-id-1',
     });
-    expect(typeof decodedState.timestamp).toBe('number');
-    expect(typeof decodedState.nonce).toBe('string');
+    expect(typeof decodedState.issuedAt).toBe('number');
+    expect(decodedState.expiresAt).toBeGreaterThan(decodedState.issuedAt);
     expect(decodedState.nonce.length).toBeGreaterThan(0);
-    expect(typeof decodedState.redirectUri).toBe('string');
     expect(decodedState.redirectUri).toContain('/api/auth/microsoft/entra/callback');
   });
 

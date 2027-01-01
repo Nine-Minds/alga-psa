@@ -18,6 +18,10 @@
       "import": "./dist/lib/tenantDb.js",
       "types": "./src/lib/tenantDb.ts"
     },
+    "./atomicConsume": {
+      "import": "./dist/lib/atomicConsume.js",
+      "types": "./src/lib/atomicConsume.ts"
+    },
     "./userRoleFloor": {
       "import": "./dist/lib/userRoleFloor.js",
       "types": "./src/lib/userRoleFloor.ts"

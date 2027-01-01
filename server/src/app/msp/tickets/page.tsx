@@ -109,7 +109,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     // Read whether or not the URL overrides it: the list's preference hook is
     // handed this value, and so never spends getCurrentUser + getUserPreference
     // of its own on mount to learn what is already in hand here.
-    const savedPageSize = await getUserPreference(user!.user_id, TICKETS_PAGE_SIZE_SETTING).catch(() => null);
+    const savedPageSize = await getUserPreference(TICKETS_PAGE_SIZE_SETTING).catch(() => null);
     const storedPageSize = typeof savedPageSize === 'number' && Number.isFinite(savedPageSize) && savedPageSize > 0
       ? savedPageSize
       : null;
@@ -357,7 +357,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       getTicketingDisplaySettings(),
       hasBoardFilterParam(searchString)
         ? Promise.resolve(null)
-        : getUserPreference(user!.user_id, TICKETS_LAST_ACTIVE_BOARD_SETTING).catch(() => null),
+        : getUserPreference(TICKETS_LAST_ACTIVE_BOARD_SETTING).catch(() => null),
     ]);
 
     const storedBoardId = typeof rememberedBoardId === 'string' ? rememberedBoardId.trim() : '';

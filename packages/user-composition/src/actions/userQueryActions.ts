@@ -432,6 +432,9 @@ export const getMultipleUsersWithRoles = withAuth(async (
 });
 
 // User Preferences Actions
+// Preferences are strictly self-service: the owner is always the authenticated user. There is
+// deliberately no userId argument and no cross-user variant (a future one would need a dedicated
+// permission and target-user authorization).
 async function readUserPreference(userId: string, settingName: string): Promise<any> {
   try {
     const {tenant} = await createTenantKnex();
@@ -482,38 +485,24 @@ async function readUserPreferencesBatch(userId: string, settingNames: string[]):
 }
 
 export const getUserPreference = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingName: string
-): Promise<any> => readUserPreference(userId, settingName));
-
-export const getUserPreferencesBatch = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingNames: string[]
-): Promise<Record<string, any>> => readUserPreferencesBatch(userId, settingNames));
-
-// The caller's own preferences. The user comes from the authenticated action itself, so a page
-// bootstrap can start this read alongside its own user lookup instead of after it.
-// LEVERAGE: friction current-user-preference — getUserPreference* take a userId that every page caller resolves first, and it is always their own
-export const getCurrentUserPreference = withAuth(async (
   user,
   _ctx,
   settingName: string
 ): Promise<any> => readUserPreference(user.user_id, settingName));
 
-export const getCurrentUserPreferencesBatch = withAuth(async (
+export const getUserPreferencesBatch = withAuth(async (
   user,
   _ctx,
   settingNames: string[]
 ): Promise<Record<string, any>> => readUserPreferencesBatch(user.user_id, settingNames));
 
+// Page bootstraps start these alongside their own user lookup. Same self-only reads as above.
+export const getCurrentUserPreference = getUserPreference;
+export const getCurrentUserPreferencesBatch = getUserPreferencesBatch;
+
 export const setUserPreference = withAuth(async (
-  _user,
+  user,
   _ctx,
-  userId: string,
   settingName: string,
   settingValue: any
 ): Promise<void> => {
@@ -523,7 +512,7 @@ export const setUserPreference = withAuth(async (
 
     const {knex} = await createTenantKnex();
     await UserPreferences.upsert(knex, {
-      user_id: userId,
+      user_id: user.user_id,
       setting_name: settingName,
       setting_value: jsonValue,
       updated_at: new Date()

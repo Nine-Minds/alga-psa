@@ -5,7 +5,7 @@
 // The client-portal scope policy itself is shared: @alga-psa/auth/lib/clientPortalRoleScope.
 
 import { IRole, IUserRole, getRoleAssignmentViolation, isManagedRoleOwnershipError, MANAGED_ROLE_ERROR_LOCALE_KEY } from '@alga-psa/types';
-import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
+import { authorizeRoleAssignment, filterRolesVisibleToUser, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from '@alga-psa/auth/lib/clientPortalRoleScope';
@@ -82,17 +82,20 @@ export const getRoles = withAuth(async (
     return withTransaction(db, async (trx: Knex.Transaction) => {
         // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
         // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
-        // MSP callers: `user:read` sees every role, otherwise [].
+        // MSP callers: `user:read` sees every role; `client:update` alone sees only the pure client roles,
+        // as the assign path allows; anyone else gets [].
         const clientCaller = isClientUserType(user.user_type);
-        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
-            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
-        if (!canSeeRoles) return [];
+        const canReadUsers = await hasPermission(user, 'user', 'read', trx);
+        const canManageClients = !canReadUsers && await hasPermission(user, 'client', 'update', trx);
+        if (!canReadUsers && !canManageClients) return [];
 
         // A capability-owned role is never a manual choice.
         // LEVERAGE: pattern role-picker-omit-managed — every role picker data source repeats `managed_by IS NULL` (auth getRoles, users getRoles, getAllRoles, MCP agents, service principals, bundles)
         const query = tenantDb(trx, tenant).table('roles').whereNull('managed_by');
-        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
-        return await query.select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
+        if (clientCaller || canManageClients) query.where(CLIENT_ONLY_ROLE_FILTER);
+        const all = await query.select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
+        // Privileged roles are not listed to callers who could not hold or assign them.
+        return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
     });
 });
 
@@ -117,7 +120,10 @@ export const assignRoleToUser = withAuth(async (
             const canManageClientRole = role?.client && !role?.msp
                 ? await hasPermission(currentUser, 'client', 'update', trx)
                 : false;
-            if (!canUpdateUsers && !canManageClientRole) {
+            const canAssignAsSecurityAdmin = !canUpdateUsers && !canManageClientRole
+                ? await hasPermission(currentUser, 'security_settings', 'update', trx)
+                : false;
+            if (!canUpdateUsers && !canManageClientRole && !canAssignAsSecurityAdmin) {
                 return permissionError('Permission denied: You do not have permission to change user roles.', 'msp/settings:errors.roles.changePermission');
             }
 
@@ -127,6 +133,13 @@ export const assignRoleToUser = withAuth(async (
 
             if (!role) {
                 return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
+            }
+
+            // Shared role-assignment policy (mechanism D): security_settings:update, or delegated
+            // assignment of roles whose permissions are a subset of the caller's own.
+            const assignment = await authorizeRoleAssignment(trx, tenant, { userId: currentUser.user_id }, [roleId]);
+            if (!assignment.allowed) {
+                return permissionError('Permission denied: You cannot assign a role with more access than you hold.', 'msp/settings:errors.roles.changePermission');
             }
 
             // Client-portal callers: only client roles on client users of their own company,

@@ -7,6 +7,8 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // *.db.test.ts files run in the workspace database runner (scripts/run-workspace-db-tests.mjs).
+    exclude: ['**/node_modules/**', '**/*.db.test.?(c|m)[jt]s?(x)'],
     testTimeout: 10000,
   },
   resolve: {

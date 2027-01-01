@@ -40,5 +40,5 @@ it('renders the local preference while streaming and still saves edits', async (
   expect(actions.getUserPreference).not.toHaveBeenCalled();
 
   act(() => { result.current.setValue(50); });
-  await waitFor(() => expect(actions.setUserPreference).toHaveBeenCalledWith('user-1', 'page-size', 50));
+  await waitFor(() => expect(actions.setUserPreference).toHaveBeenCalledWith('page-size', 50));
 });

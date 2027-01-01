@@ -7,7 +7,7 @@ import { ITicket } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import { PolicyEngine } from '../lib/policy/PolicyEngine';
 import { USER_ATTRIBUTES, TICKET_ATTRIBUTES } from '../lib/attributes/EntityAttributes';
-import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
+import { authorizeRoleAssignment, filterRolesVisibleToUser, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorRejected, removeUserRoles, tenantDb, withTransaction, type UserRoleFloorViolation } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '../lib/withAuth';
 import { isManagedRole } from '../lib/managedRoles';
@@ -337,20 +337,24 @@ const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp
 /**
  * The roles an administrator may edit or assign by hand: every ordinary role. A capability-owned
  * role (`managed_by`) is never offered here, served or not; see `getInspectableRoles`.
+ * Privileged roles are not listed to callers who could not hold or assign them.
  */
 export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
         // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
         // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
-        // MSP callers: `user:read` sees every role, otherwise [].
+        // MSP callers: `user:read` sees every role; `client:update` alone (the contact Portal role picker)
+        // sees only the pure client roles, as the assign path allows; anyone else gets [].
         const clientCaller = isClientUserType(user.user_type);
-        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
-            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
-        if (!canSeeRoles) return [];
+        const canReadUsers = await hasPermission(user, 'user', 'read', trx);
+        const canManageClients = !canReadUsers && await hasPermission(user, 'client', 'update', trx);
+        if (!canReadUsers && !canManageClients) return [];
         const query = tenantScopedTable(trx, 'roles', tenant);
-        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
-        return await query.select(...ROLE_LIST_COLUMNS);
+        if (clientCaller || canManageClients) query.where(CLIENT_ONLY_ROLE_FILTER);
+        const all = await query.select(...ROLE_LIST_COLUMNS);
+        // Privileged roles are not listed to callers who could not hold or assign them.
+        return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
     });
     return omitManagedRoles(roles);
 });
@@ -360,10 +364,11 @@ export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
  * (marked by `managed_by`, to be shown read-only) in tenants served for its capability. Never
  * feed this to a picker or an editable list.
  */
-export const getInspectableRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
+export const getInspectableRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+        const all = await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+        return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);
     });
     return filterRolesByServedCapabilities(tenant, roles);
 });
@@ -451,7 +456,10 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
         const canManageClientRole = role?.client && !role?.msp
             ? await hasPermission(currentUser, 'client', 'update', trx)
             : false;
-        if (!canUpdateUsers && !canManageClientRole) {
+        const canAssignAsSecurityAdmin = !canUpdateUsers && !canManageClientRole
+            ? await hasPermission(currentUser, 'security_settings', 'update', trx)
+            : false;
+        if (!canUpdateUsers && !canManageClientRole && !canAssignAsSecurityAdmin) {
             return permissionError('Permission denied: You do not have permission to change user roles.', 'msp/settings:errors.roles.changePermission');
         }
 
@@ -461,6 +469,13 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
 
         if (!role) {
             return actionError('Role not found. Refresh the role list and try again.', 'msp/settings:errors.roles.roleNotFound');
+        }
+
+        // Shared role-assignment policy: security_settings:update, or delegated assignment of
+        // roles whose permissions are a subset of the caller's own (no self-elevation).
+        const assignment = await authorizeRoleAssignment(trx, tenant, { userId: currentUser.user_id }, [roleId]);
+        if (!assignment.allowed) {
+            return permissionError('Permission denied: You cannot assign a role with more access than you hold.', 'msp/settings:errors.roles.changePermission');
         }
 
         // Client-portal callers: only client-flagged roles on client users of

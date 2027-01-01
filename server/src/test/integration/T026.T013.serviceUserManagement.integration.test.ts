@@ -75,7 +75,7 @@ const tenantRows = () =>
   tenantDb(db, '__test_tenant_fixture__').unscoped('tenants', 'test fixture creates and removes tenant rows');
 
 async function cleanupTenant(tenantId: string) {
-  for (const table of ['user_preferences', 'user_roles', 'roles', 'users']) {
+  for (const table of ['user_preferences', 'user_roles', 'role_permissions', 'permissions', 'roles', 'users']) {
     await tt(tenantId, table).del();
   }
   await tenantRows().where({ tenant: tenantId }).del();
@@ -119,6 +119,10 @@ async function createFixture(opts: { licensedUserCount?: number | null } = {}): 
   });
   const adminRoleId = uuidv4();
   await tt(tenant, 'roles').insert({ tenant, role_id: adminRoleId, role_name: 'Admin', msp: true, client: false });
+  // User creation runs the role-assignment policy: the acting Admin holds security_settings:update.
+  const adminPermissionId = uuidv4();
+  await tt(tenant, 'permissions').insert({ tenant, permission_id: adminPermissionId, resource: 'security_settings', action: 'update', msp: true, client: false });
+  await tt(tenant, 'role_permissions').insert({ tenant, role_id: adminRoleId, permission_id: adminPermissionId });
   // Every created user gets a role: there is no zero-role state.
   const portalRoleId = uuidv4();
   await tt(tenant, 'roles').insert({ tenant, role_id: portalRoleId, role_name: 'User', msp: false, client: true });

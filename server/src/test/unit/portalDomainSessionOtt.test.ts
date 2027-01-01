@@ -101,6 +101,11 @@ class FakeQueryBuilder<T extends Record<string, any>> {
     return this.where(column as string, '=', operatorOrValue);
   }
 
+  whereNull(column: string): this {
+    this.filters.push((row) => (row as any)[column] === null || (row as any)[column] === undefined);
+    return this;
+  }
+
   whereNotNull(column: string): this {
     this.filters.push((row) => (row as any)[column] !== null && (row as any)[column] !== undefined);
     return this;

@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import type { TFunction } from 'i18next';
+import { isSameOriginConsentPost } from '@/lib/mcp/corsPolicy';
 import { isEnterpriseEdition } from '@/lib/features';
 import { createEditionGateResponseBody, EDITION_GATE_CODE } from '@/lib/editionGating/types';
 import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -100,6 +101,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   const { completeAuthorize, resolvePublicBaseUrl } = await import('@product/mcp/entry');
   const base = await resolvePublicBaseUrl(req);
+
+  // Consent is same-origin only (F009): the form post must come from our own public origin.
+  if (!isSameOriginConsentPost(req, base)) {
+    return errorPage(await pageStrings(), 'Cross-origin authorization requests are not allowed.', 403);
+  }
 
   const form = await req.formData();
   const signedRequest = String(form.get('signed_request') ?? '');

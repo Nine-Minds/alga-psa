@@ -23,6 +23,9 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any) => ({ table: (table: string) => conn(table) }),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   assertUserRoleFloor: (...args: any[]) => assertUserRoleFloorMock(...args),
+  // The shared policy has its own DB-backed suite (packages/db roleAssignmentPolicy.db.test.ts).
+  authorizeRoleAssignment: async () => ({ allowed: true }),
+  filterRolesVisibleToUser: async (_trx: any, _tenant: string, _userId: string, roles: any[]) => roles,
   isUserRoleFloorRejected: (result: any) => result?.ok === false,
   syncContactClientAdminFlag: (...args: any[]) => syncContactClientAdminFlagMock(...args),
   // Stand-ins for the shared role writes: the same statements against the

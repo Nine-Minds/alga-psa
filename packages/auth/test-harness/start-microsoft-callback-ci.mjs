@@ -7,7 +7,9 @@ if (process.env.CI !== 'true' || process.env.NATIVE_MICROSOFT_OIDC_ISOLATED !== 
 }
 // The runner owns a private filesystem secret root. Export infrastructure
 // secrets before leaving the image's mounted secret directory behind.
-for (const [key, filename] of [['NEXTAUTH_SECRET', 'nextauth_secret'], ['REDIS_PASSWORD', 'redis_password']]) {
+// TOKEN_SECRET_KEY is required: the application refuses to start without a token signing
+// secret (server/src/instrumentation.ts), and there is deliberately no default key.
+for (const [key, filename] of [['NEXTAUTH_SECRET', 'nextauth_secret'], ['REDIS_PASSWORD', 'redis_password'], ['TOKEN_SECRET_KEY', 'token_secret_key']]) {
   process.env[key] ||= readFileSync(`/run/secrets/${filename}`, 'utf8').trim();
   if (!process.env[key]) throw new Error(`Missing isolated ${key}`);
 }

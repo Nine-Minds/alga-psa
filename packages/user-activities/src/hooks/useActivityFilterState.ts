@@ -1,12 +1,32 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { ActivityFilters } from '@alga-psa/types';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
+import { DEFAULT_TABLE_TYPES } from '../components/constants';
 import { activityFiltersFromAddress, DEFAULT_ACTIVITY_FILTERS } from '../lib/activityFilterValues';
 
 export { DEFAULT_ACTIVITY_FILTERS };
+
+/**
+ * A stored preference is untrusted input (it is plain JSON in a user-writable row). Anything
+ * that is not an object falls back to the defaults, and the array-valued fields the UI calls
+ * array methods on (`.includes`, `.length`) are coerced to arrays of strings so a poisoned
+ * value cannot crash the activities views.
+ */
+export function normalizeStoredActivityFilters(value: unknown): ActivityFilters {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return DEFAULT_ACTIVITY_FILTERS;
+  const raw = { ...(value as Record<string, unknown>) };
+  for (const key of ['types', 'status', 'priority', 'priorityIds', 'assignedTo', 'projectIds', 'phaseIds'] as const) {
+    if (key in raw) {
+      const v = raw[key];
+      raw[key] = Array.isArray(v) ? v.filter((x) => typeof x === 'string') : key === 'types' ? DEFAULT_TABLE_TYPES : undefined;
+    }
+  }
+  if (!('types' in raw)) raw.types = DEFAULT_TABLE_TYPES;
+  return raw as unknown as ActivityFilters;
+}
 
 export interface ActivityFilterState {
   /** Effective filters (override ?? address ?? user/saved). */
@@ -69,7 +89,7 @@ export function useActivityFilterState(
 ): ActivityFilterSource {
   // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const {
-    value: savedFilters,
+    value: rawSavedFilters,
     setValue: setSavedFilters,
     hasResolved: filtersResolved,
   } = useUserPreference<ActivityFilters>('activitiesTableFilters', {
@@ -78,6 +98,7 @@ export function useActivityFilterState(
     debounceMs: 1000,
   });
 
+  const savedFilters = useMemo(() => normalizeStoredActivityFilters(rawSavedFilters), [rawSavedFilters]);
   const [userFilters, setUserFilters] = useState<ActivityFilters>(DEFAULT_ACTIVITY_FILTERS);
   const [override, setOverride] = useState<ActivityFilters | null>(opts.initialOverride ?? null);
   const searchParams = useSearchParams();

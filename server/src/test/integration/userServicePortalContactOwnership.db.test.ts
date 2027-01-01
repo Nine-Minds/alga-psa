@@ -25,6 +25,8 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', async (original) => ({
   ...await original<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: fixture.db }),
+  // Ownership is under test here; role authorization has its own suite (userCreateRoleAuthorization.db.test.ts).
+  authorizeRoleAssignment: async () => ({ allowed: true }),
   withAdminTransaction: async (fn: (trx: Knex.Transaction) => Promise<unknown>) => fixture.db!.transaction(fn),
 }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => fixture.db }));
@@ -111,7 +113,7 @@ describeDb('API portal contact ownership', () => {
       table.foreign(['tenant', 'contact_id']).references(['tenant', 'contact_name_id']).inTable('contacts');
     });
     await db.schema.createTable('roles', (table) => {
-      table.text('tenant'); table.text('role_id'); table.text('role_name');
+      table.text('tenant'); table.text('role_id'); table.text('role_name'); table.text('description');
       table.boolean('client'); table.boolean('msp');
       // The managed-role ownership guard reads the owner marker on every role-table write.
       table.text('managed_by');

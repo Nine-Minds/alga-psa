@@ -93,7 +93,6 @@ describe('invoice layout editor focus mode', () => {
     expect(surface()!.getAttribute('data-focus-mode')).toBe('on');
     await waitFor(() =>
       expect(preferences.setUserPreference).toHaveBeenCalledWith(
-        'user-1',
         'designer_focus_mode_invoice_layout',
         true
       )
@@ -101,7 +100,7 @@ describe('invoice layout editor focus mode', () => {
   });
 
   it('opens focused from its own preference and not from another designer’s', async () => {
-    preferences.getUserPreference.mockImplementation(async (_userId: string, key: string) =>
+    preferences.getUserPreference.mockImplementation(async (key: string) =>
       key === 'designer_focus_mode_invoice_layout' ? true : null
     );
     await renderEditor();
@@ -109,7 +108,7 @@ describe('invoice layout editor focus mode', () => {
     await waitFor(() => expect(surface()!.getAttribute('data-focus-mode')).toBe('on'));
 
     cleanup();
-    preferences.getUserPreference.mockImplementation(async (_userId: string, key: string) =>
+    preferences.getUserPreference.mockImplementation(async (key: string) =>
       key === 'designer_focus_mode_quote_layout' ? true : null
     );
     window.localStorage.clear();

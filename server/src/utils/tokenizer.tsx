@@ -3,13 +3,31 @@ import jwt, { TokenExpiredError, JsonWebTokenError, NotBeforeError, SignOptions,
 import { IUserRegister, TokenResponse } from 'server/src/interfaces'; 
 
 import logger from 'server/src/utils/logger';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getSecret } from '@alga-psa/core/secrets';
 
+
+export class TokenSigningSecretMissingError extends Error {
+    constructor() {
+        super(
+            'Token signing secret is not configured. Provide the "token_secret_key" secret (or the TOKEN_SECRET_KEY environment variable); there is no default.'
+        );
+        this.name = 'TokenSigningSecretMissingError';
+    }
+}
 
 async function getSecretKey(): Promise<Secret> {
-    const secretProvider = await getSecretProviderInstance();
-    const secretKey = await secretProvider.getAppSecret('SECRET_KEY');
-    return secretKey || process.env.SECRET_KEY || 'default';
+    // The generated token secret only. No literal fallback: a default key lets anyone forge
+    // registration and password-reset tokens.
+    const secretKey = await getSecret('token_secret_key', 'TOKEN_SECRET_KEY');
+    if (typeof secretKey !== 'string' || secretKey.trim() === '') {
+        throw new TokenSigningSecretMissingError();
+    }
+    return secretKey;
+}
+
+/** Fails fast (throws) when the token signing secret is missing or empty. Call at startup. */
+export async function assertTokenSigningSecretConfigured(): Promise<void> {
+    await getSecretKey();
 }
 
 

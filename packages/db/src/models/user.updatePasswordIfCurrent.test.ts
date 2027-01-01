@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getAdminConnectionMock, tenantDbMock } = vi.hoisted(() => ({
+const { getAdminConnectionMock, tenantDbMock, revokeMock } = vi.hoisted(() => ({
   getAdminConnectionMock: vi.fn(),
   tenantDbMock: vi.fn(),
+  revokeMock: vi.fn(),
 }));
 
 vi.mock('../lib/admin', () => ({ getAdminConnection: getAdminConnectionMock }));
 vi.mock('../lib/tenantDb', () => ({ tenantDb: tenantDbMock }));
+vi.mock('../lib/rememberDeviceRevocation', () => ({ revokeRememberDeviceTokens: revokeMock }));
 
 import User from './user';
 
@@ -23,6 +25,7 @@ describe('User.updatePasswordIfCurrent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getAdminConnectionMock.mockResolvedValue({});
+    revokeMock.mockResolvedValue(0);
   });
 
   it('updates only when the row still contains the observed nonempty hash', async () => {
@@ -37,6 +40,7 @@ describe('User.updatePasswordIfCurrent', () => {
     expect(builder.where).toHaveBeenNthCalledWith(2, { hashed_password: 'observed-placeholder' });
     expect(builder.whereNull).not.toHaveBeenCalled();
     expect(builder.update).toHaveBeenCalledWith({ hashed_password: 'replacement-hash' });
+    expect(revokeMock).toHaveBeenCalledWith({}, { tenant: 'tenant-1', userId: 'user-1' });
   });
 
   it('matches SQL NULL when no hash was observed and returns false when another writer won', async () => {
@@ -49,6 +53,8 @@ describe('User.updatePasswordIfCurrent', () => {
 
     expect(builder.whereNull).toHaveBeenCalledWith('hashed_password');
     expect(builder.where).toHaveBeenCalledTimes(1);
+    // Another writer won: no password changed here, so no tokens are revoked by this call.
+    expect(revokeMock).not.toHaveBeenCalled();
   });
 
   it('matches an observed empty-string hash as a value rather than SQL NULL', async () => {

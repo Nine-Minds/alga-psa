@@ -33,10 +33,10 @@ const FOLLOW_UP_CARD = '63db81a4-76cf-4486-aca3-a09f7c02efb1';
  * when tenant provisioning moved onto the master-tenant gate
  * (system_settings:update) with the GHSA-v72r-pvf8-6cq2 fix. role.read left it
  * when the API admin permissions (metadata:read, role:*, webhook:*) were
- * provisioned by 20261115120000_add_api_admin_permissions.
+ * provisioned by 20261115120000_add_api_admin_permissions. user.admin left it
+ * once the catalog declared it, so the quarantine only ever shrinks.
  */
 const KNOWN_UNDECLARED = [
-  'user.admin',
   'user_schedule.read_all',
 ] as const;
 
@@ -192,7 +192,7 @@ describe('permission catalog contract', () => {
 
     expect(missing, `Add new production permissions to the catalog; never extend KNOWN_UNDECLARED (${FOLLOW_UP_CARD})`).toEqual([]);
     expect(stale, `Remove stale quarantine entries tracked by ${FOLLOW_UP_CARD}`).toEqual([]);
-    expect(KNOWN_UNDECLARED).toHaveLength(2);
+    expect(KNOWN_UNDECLARED).toHaveLength(1);
   });
 
   it('retains product-specific grants and the secrets screen grants', () => {

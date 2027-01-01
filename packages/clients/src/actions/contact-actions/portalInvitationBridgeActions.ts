@@ -8,7 +8,7 @@ import {
   revokePortalInvitation as revokePortalInvitationAction,
   updateClientUser as updateClientUserAction
 } from '@alga-psa/portal-shared/actions/portalInvitationActions';
-import type { IUser } from '@alga-psa/types';
+import type { IUser, PublicUser } from '@alga-psa/types';
 import type {
   SendInvitationResult,
   BulkSendInvitationResult,
@@ -52,6 +52,6 @@ export async function revokePortalInvitation(
 export async function updateClientUser(
   userId: string,
   data: { is_inactive?: boolean }
-): Promise<IUser | null | ClientUserActionError> {
+): Promise<PublicUser | null | ClientUserActionError> {
   return updateClientUserAction(userId, data);
 }

@@ -41,6 +41,10 @@ vi.mock('@alga-psa/db', () => ({
     await syncContactClientAdminFlagMock(trx, tenant, userId);
     return deleted;
   },
+  // Shared role-assignment authority and role visibility have their own suites (packages/db); this suite
+  // pins the client-portal scope decision on its own, so both allow everything here.
+  authorizeRoleAssignment: async () => ({ allowed: true }),
+  filterRolesVisibleToUser: async (_trx: any, _tenant: string, _userId: string, roles: any[]) => roles,
   // The seat-technician guard has its own suite; these tests pin the writer's own behaviour.
   assertSeatTechnicianWrite: async () => undefined,
   isSeatTechnicianGuardError: () => false,
