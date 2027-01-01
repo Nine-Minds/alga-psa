@@ -127,6 +127,13 @@ describe('Stripe restricted key manifest', () => {
     expect(original).not.toHaveProperty('stripeCapability');
   });
 
+  it('names the customer write permission for a denial that carries no permission ID', async () => {
+    const client = withStripePermissionErrors({
+      customers: { create: async () => { throw Object.assign(new Error('Permission denied.'), { type: 'StripePermissionError', statusCode: 403 }); } },
+    });
+    await expect(client.customers.create()).rejects.toMatchObject({ stripePermissionId: 'customer_write', stripeCapability: 'core-payments' });
+  });
+
   it('covers Stripe operations in each tenant-key SDK file and detects an uncovered call', () => {
     const root = resolve(process.cwd(), 'src/lib');
     for (const file of [

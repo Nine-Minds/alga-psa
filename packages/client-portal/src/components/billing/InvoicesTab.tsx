@@ -592,7 +592,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               className="p-card"
             />
 
-            <div className="mx-4 mb-4 flex flex-wrap gap-x-8 gap-y-2 rounded-md border p-4 text-sm">
+            <div className="mx-card-x mb-block flex flex-wrap gap-x-block gap-y-fact rounded-md border p-card text-sm">
               <p><span className="font-medium">{t('invoice.status', 'Status')}:</span>{' '}
                 {selectedInvoice.status === 'paid' ? t('invoice.paid', 'Paid') : t('invoice.finalized', 'Finalized')}
               </p>

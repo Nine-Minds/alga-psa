@@ -1,21 +1,22 @@
 'use client';
 
 import React from 'react';
+import { Code } from '@alga-psa/ui/components/Code';
+import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { STRIPE_CAPABILITIES, STRIPE_PERMISSION_MANIFEST } from '../../lib/payments/stripePermissionManifest';
 
 export function StripePermissionHelp({ id, title, deferredLabel, states }: { id: string; title: string; deferredLabel: string; states: string }) {
   return <details className="text-sm">
     <summary id={id} className="cursor-pointer font-medium">{title}</summary>
-    <div className="mt-2 space-y-2">
+    <div className="mt-head space-y-field">
       <p>{states}</p>
-      {STRIPE_CAPABILITIES.map((capability) => <section key={capability}>
-        <h4 className="font-medium">{capability}</h4>
+      {STRIPE_CAPABILITIES.map((capability) => <SettingsPart key={capability} title={capability}>
         <ul className="list-disc list-inside">
           {STRIPE_PERMISSION_MANIFEST.filter((permission) => permission.capabilities.includes(capability)).map((permission) => <li key={permission.id}>
-            <code>{permission.id}</code> ({permission.access}){permission.probe.kind === 'first-use' ? ` — ${deferredLabel}` : ''}
+            <Code>{permission.id}</Code> ({permission.access}){permission.probe.kind === 'first-use' ? ` — ${deferredLabel}` : ''}
           </li>)}
         </ul>
-      </section>)}
+      </SettingsPart>)}
     </div>
   </details>;
 }

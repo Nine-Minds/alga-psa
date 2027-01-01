@@ -1,7 +1,13 @@
-import { withStripePermissionErrors } from '../../../../ee/server/src/lib/payments/stripePermissionManifest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  // Same shape as billing's PaymentLinkError; a client-portal test must not import billing (feature-to-feature).
+  PaymentLinkError: class PaymentLinkError extends Error {
+    constructor(readonly code: string, message: string, options?: { cause?: unknown }) {
+      super(message, options);
+      this.name = 'PaymentLinkError';
+    }
+  },
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getOrCreateInvoicePaymentLinkUrl: vi.fn(async () => 'https://checkout.test/session'),
   getActiveInvoicePaymentLinkUrl: vi.fn(),
@@ -55,6 +61,8 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/billing/actions/paymentLinkError', () => ({ PaymentLinkError: mocks.PaymentLinkError }));
+
 vi.mock('@alga-psa/billing/actions/paymentActions', () => ({
   getActiveInvoicePaymentLinkUrl: mocks.getActiveInvoicePaymentLinkUrl,
   getInvoicePaymentStatus: mocks.getInvoicePaymentStatus,
@@ -71,7 +79,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 import { getClientPortalInvoicePaymentLink } from './clientPaymentActions';
-import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
+const { PaymentLinkError } = mocks;
 
 describe('getClientPortalInvoicePaymentLink — offline payment methods', () => {
   beforeEach(() => {
@@ -147,15 +155,10 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
   });
 
   it('carries an ID-less customer write denial to the payer without offering retry', async () => {
-    const stripe = withStripePermissionErrors({
-      customers: { create: async () => {
-        throw Object.assign(new Error('Permission denied.'), { type: 'StripePermissionError', statusCode: 403 });
-      } },
-    });
-    mocks.getOrCreateInvoicePaymentLinkUrl.mockImplementationOnce(async () => {
-      try { return await stripe.customers.create(); }
-      catch (cause) { throw new PaymentLinkError('payment_link_creation_failed', 'Customer update failed', { cause }); }
-    });
+    // The shape EE's permission translation gives an ID-less denial (covered in EE, which owns it);
+    // the portal must not depend on EE code.
+    const cause = Object.assign(new Error('Permission denied.'), { type: 'StripePermissionError', statusCode: 403, stripePermissionId: 'customer_write', stripeCapability: 'core-payments' });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError('payment_link_creation_failed', 'Customer update failed', { cause }));
 
     const result = await getClientPortalInvoicePaymentLink('invoice-1');
     expect(result).toMatchObject({

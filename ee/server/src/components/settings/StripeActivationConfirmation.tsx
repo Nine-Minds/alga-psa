@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { StripeActivationReport } from '../../lib/actions/payment-actions';
 
 /**
@@ -39,7 +40,7 @@ export function StripeActivationConfirmation({ id, activation, confirmed, onConf
           <p className="text-sm">{t('integrations.stripe.activation.intro', { defaultValue: 'Stripe cannot check these write permissions without changing your Stripe data, so they are listed as not verified. A payment that needs one of them fails if the key does not include it.' })}</p>
           <ul className="list-disc list-inside text-sm">
             {activation.requiresConfirmation.map((finding) => (
-              <li key={finding.permissionId}><code>{finding.permissionId}</code> ({finding.capabilities.join(', ')})</li>
+              <li key={finding.permissionId}><Code>{finding.permissionId}</Code> ({finding.capabilities.join(', ')})</li>
             ))}
           </ul>
           {activation.replacing ? (

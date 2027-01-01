@@ -5,6 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ArrowLeft, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import {
   getClientPortalInvoicePaymentLink,
@@ -98,10 +99,12 @@ export function PaymentUnavailable({ code, invoiceId, retryable, stripePermissio
             })}
           </p>
           {stripePermission ? (
-            <div className="mb-block rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-4 text-left text-sm text-[rgb(var(--badge-warning-text))]">
+            <Alert variant="warning" showIcon={false} className="mb-block text-left">
+              <AlertDescription className="space-y-title">
               <p>{t('paymentUnavailable.contactAdministrator', { defaultValue: 'Please contact your tenant administrator to enable online payment.' })}</p>
-              <p className="mt-2">{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
-            </div>
+              <p>{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
+              </AlertDescription>
+            </Alert>
           ) : null}
           {retryMessage ? <p className="text-sm text-gray-500 mb-block">{retryMessage}</p> : null}
 
