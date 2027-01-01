@@ -228,7 +228,7 @@ const Pagination = ({
                     </p>
 
                     <div
-                        className="mr-3 inline-flex flex-wrap items-center gap-1.5 rounded-lg"
+                        className="mr-3 inline-flex flex-wrap items-center gap-toolbar rounded-lg"
                         data-page-buttons=""
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
@@ -273,7 +273,7 @@ const Pagination = ({
             >
                 <div className={`flex items-center justify-center bg-[rgb(var(--color-card))] px-4 py-3 ${className}`}>
                     <div
-                        className="inline-flex items-center gap-1.5 rounded-lg"
+                        className="inline-flex items-center gap-toolbar rounded-lg"
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
                         <button 

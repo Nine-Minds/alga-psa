@@ -782,7 +782,7 @@ export function ContactBentoLayout({
         title={t('contactBento.tickets.title', { defaultValue: 'Tickets' })}
         icon={<Ticket className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-tickets-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/tickets?contactId=${contact.contact_name_id}`}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: ticketsSummary?.totalCount ?? 0 })}</Link></Button>
             {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Add ticket' })} href={newTicketHref} /> : null}
           </div>
@@ -822,7 +822,7 @@ export function ContactBentoLayout({
         title={t('contactBento.interactions.title', { defaultValue: 'Interactions' })}
         icon={<MessageSquarePlus className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-interactions-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/contacts/${contact.contact_name_id}/activity`}>{t('contactBento.viewAll', { defaultValue: 'View all' })}</Link></Button>
             <BentoTileAddButton id={`${id}-interactions-log`} label={t('contactBento.interactions.log', { defaultValue: 'Log interaction' })} onClick={() => setIsInteractionOpen(true)} />
           </div>
@@ -861,7 +861,7 @@ export function ContactBentoLayout({
         title={t('contactBento.documents.title', { defaultValue: 'Documents' })}
         icon={<FileText className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-label">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-documents-view-all`} size="xs" variant="ghost" onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: documents.length })}</Button>
             <BentoTileAddButton id={`${id}-documents-add`} label={t('contactBento.documents.add', { defaultValue: 'Add document' })} onClick={() => setIsDocumentsOpen(true)} />
           </div>

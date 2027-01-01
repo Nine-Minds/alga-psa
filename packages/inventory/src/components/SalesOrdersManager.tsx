@@ -862,7 +862,7 @@ export function SalesOrdersManager({
               <div className="w-56 text-right">
                 {t('salesOrders.fields.unitPriceIn', 'Unit price ({{currency}})', { currency })}
               </div>
-              <div className="w-8" />
+              <div className="w-control shrink-0" />
             </div>
             {/* Keep the footer reachable when a large order pushes past the fold. */}
             <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-fact">
@@ -965,7 +965,7 @@ export function SalesOrdersManager({
                         </div>
                       )}
                     </div>
-                    <div className="w-8 flex justify-center pt-head">
+                    <div className="w-control shrink-0">
                       <Button
                         id={`sales-order-line-remove-${idx}`}
                         variant="ghost"

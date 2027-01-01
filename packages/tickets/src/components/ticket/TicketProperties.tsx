@@ -1090,7 +1090,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 variant="ghost"
                 title={t('properties.appointmentRequests', 'Appointment requests')}
               >
-                <CalendarCheck className="h-4 w-4 mr-toolbar" />
+                <CalendarCheck className="h-4 w-4" />
                 <span>{appointmentRequests.length}</span>
               </Button>
 

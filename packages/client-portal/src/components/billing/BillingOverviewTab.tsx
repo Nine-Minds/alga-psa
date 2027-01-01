@@ -201,7 +201,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   const quotesCard = useMemo(() => (
     <Card className="p-card">
       <div className="flex items-start justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending quotes')}</p>
           {isLoading ? (
             <>
@@ -250,7 +250,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   return (
     <>
       <div id="billing-overview-content" className="space-y-block">
-        <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-block md:grid-cols-2 lg:grid-cols-3">
           {planCard}
           {invoiceCard}
           {quotesCard}

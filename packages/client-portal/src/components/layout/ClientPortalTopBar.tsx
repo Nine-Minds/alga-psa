@@ -38,7 +38,7 @@ export function ClientPortalTopBar({
           <NotificationBell />
           <ThemeToggle />
           {primaryAction && <div className="ml-toolbar">{primaryAction}</div>}
-          {userMenu && <div className="ml-toolbar">{userMenu}</div>}
+          {userMenu && <div className="ml-toolbar flex">{userMenu}</div>}
         </div>
       </div>
       <StaleActionBanner />

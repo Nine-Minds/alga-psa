@@ -1605,7 +1605,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               </span>
               <div className="mt-field grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
                 <div>
-                  <label htmlFor="asset-client-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  <label htmlFor="asset-client-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.client', { defaultValue: 'Client' })}
                   </label>
                   <ClientPicker
@@ -1631,7 +1631,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
                     }
                     disabled={saving || isMspOwned}
-                    className="mt-label"
                   />
                   {isMspOwned && tenantOwnClientError && (
                     <Alert id="asset-msp-client-error" variant="destructive" className="mt-head" role="alert">
@@ -1666,7 +1665,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 </div>
 
                 <div>
-                  <label htmlFor="asset-location-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  <label htmlFor="asset-location-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary location' })}
                   </label>
                   <CustomSelect
@@ -1682,7 +1681,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         defaultValue: 'Select a client first'
                       })}
                     disabled={!formData.client_id || locationsLoading}
-                    className="mt-label"
                   />
                   {locationsLoading && (
                     <p className="mt-help text-sm text-[rgb(var(--color-text-600))]">
@@ -1759,7 +1757,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   />
                 ) : (
                   <div>
-                    <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                    <label htmlFor="asset-contact-select" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
                       {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
                     </label>
                     <ContactPicker

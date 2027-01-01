@@ -351,7 +351,7 @@ function ExtensionsTable({
             size="xs"
             onClick={() => onView(extension)}
           >
-            <EyeIcon className="h-3.5 w-3.5 me-label" />
+            <EyeIcon className="h-3.5 w-3.5" />
             {t('list.view')}
           </Button>
           <Button
@@ -361,7 +361,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/settings/extensions/${extension.id}/settings`}>
-              <Settings className="h-3.5 w-3.5 me-label" />
+              <Settings className="h-3.5 w-3.5" />
               {t('list.settings')}
             </Link>
           </Button>
@@ -383,12 +383,12 @@ function ExtensionsTable({
           >
             {extension.is_enabled ? (
               <>
-                <XCircleIcon className="h-3.5 w-3.5 me-label" />
+                <XCircleIcon className="h-3.5 w-3.5" />
                 {t('list.disable')}
               </>
             ) : (
               <>
-                <CheckCircleIcon className="h-3.5 w-3.5 me-label" />
+                <CheckCircleIcon className="h-3.5 w-3.5" />
                 {t('list.enable')}
               </>
             )}
@@ -408,7 +408,7 @@ function ExtensionsTable({
             asChild
           >
             <Link href={`/msp/extensions/${extension.id}/debug`}>
-              <Terminal className="h-3.5 w-3.5 me-label" />
+              <Terminal className="h-3.5 w-3.5" />
               {t('list.debug')}
             </Link>
           </Button>

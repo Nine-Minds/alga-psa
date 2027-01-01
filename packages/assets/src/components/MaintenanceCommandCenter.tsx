@@ -16,6 +16,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { clientFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -323,7 +324,14 @@ export function MaintenanceCommandCenter() {
     <div className="mb-head flex flex-wrap gap-label border-b border-[rgb(var(--color-border-200))]">{(['queue', 'plans', 'history'] as View[]).map((item) => { const count = item === 'history' ? closedCount : openCount; return <button key={item} id={`maintenance-view-${item}`} onClick={() => setTab(item)} className={`-mb-px border-b-2 px-tile-x pb-line pt-head text-sm font-medium transition-colors ${tab === item ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]' : 'border-transparent text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}`}>{item === 'queue' ? t('maintenanceCommandCenter.tabs.queue', { defaultValue: 'Work queue' }) : item === 'plans' ? t('maintenanceCommandCenter.tabs.plans', { defaultValue: 'Plan queue' }) : t('maintenanceCommandCenter.tabs.history', { defaultValue: 'History' })}
       <Badge variant="default-muted" className="ml-toolbar">{count}</Badge></button>; })}</div>
     {tab === 'queue' && <ListFilterToolbar controller={list} className="mb-head" end={
-      <div className="inline-flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] p-title">{([['list', t('maintenanceCommandCenter.viewMode.list', { defaultValue: 'List' }), List], ['calendar', t('maintenanceCommandCenter.viewMode.calendar', { defaultValue: 'Calendar' }), CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} id={`maintenance-${value}-toggle`} onClick={() => setMode(value)} className={`inline-flex items-center rounded px-inset-x py-fact text-sm font-medium transition-colors ${mode === value ? 'bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] shadow-sm' : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'}`}><Icon className="mr-toolbar h-4 w-4" />{label}</button>)}</div>
+      <ViewSwitcher
+        currentView={mode}
+        onChange={setMode}
+        options={[
+          { value: 'list', label: t('maintenanceCommandCenter.viewMode.list', { defaultValue: 'List' }), icon: List, id: 'maintenance-list-toggle' },
+          { value: 'calendar', label: t('maintenanceCommandCenter.viewMode.calendar', { defaultValue: 'Calendar' }), icon: CalendarDays, id: 'maintenance-calendar-toggle' },
+        ]}
+      />
     } />}
     <div className={`grid items-start gap-block ${tab === 'queue' && mode === 'calendar' ?'xl:grid-cols-[minmax(0,58%)_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)]'}`}><Card className="flex flex-col">{!(tab === 'queue' && mode === 'calendar') && <CardHeader><CardTitle className="text-base">{tab === 'queue' ? t('maintenanceCommandCenter.queue.actionableTitle', { defaultValue: 'Actionable occurrences' }) : tab === 'plans' ? t('maintenanceCommandCenter.queue.plansTitle', { defaultValue: 'Active plan queue (occurrence-backed)' }) : t('maintenanceCommandCenter.tabs.history', { defaultValue: 'History' })}</CardTitle></CardHeader>}<CardContent className="flex flex-1 flex-col overflow-auto">{isLoading ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.queue.loading', { defaultValue: 'Loading maintenance…' })}</p> : mode === 'calendar' && tab === 'queue' ? shown.length ? <Calendar occurrences={shown} selectedId={selected?.occurrence_id} onSelect={setSelected} /> : <EmptyOccurrenceState message={queueEmptyMessage} /> :<OccurrenceList occurrences={shown} selectedId={selected?.occurrence_id} onSelect={setSelected} emptyMessage={tab === 'history' ? t('maintenanceCommandCenter.queue.emptyHistory', { defaultValue: 'Completed and skipped occurrences will appear here once maintenance is closed out.' }) : tab === 'plans' ? t('maintenanceCommandCenter.queue.emptyPlans', { defaultValue: 'Open plan occurrences will appear here as schedules generate work.' }) : queueEmptyMessage} />}{!isLoading && tab === 'queue' && mode === 'list' && shown.length > 0 && shown.length <= 6 && <p className="mt-block text-xs text-[rgb(var(--color-text-400))]">{t('maintenanceCommandCenter.queue.clearBeyond', { defaultValue: 'Queue is clear beyond these {{count}} — widen the due range or check the plan queue.', count: shown.length })}</p>}
     {!isLoading && tab === 'queue' && mode === 'list' && shown.length > 0 && <MiniMonth occurrences={shown} onSelect={setSelected} />}
@@ -389,7 +397,7 @@ function MiniMonth({ occurrences, onSelect }: { occurrences: AssetMaintenanceOcc
       const items = byDay[keyOf(date)] ?? [];
       return <button key={index} onClick={() => items[0] && onSelect(items[0])} disabled={!items.length} className={`flex h-control flex-col items-center justify-center rounded ${isToday ? 'bg-[rgb(var(--color-primary-50))] ring-1 ring-inset ring-[rgb(var(--color-primary-300))]' : ''} ${items.length ? 'cursor-pointer hover:bg-[rgb(var(--color-border-100))]' : 'cursor-default'}`}>
         <span className={`text-[11px] leading-none ${isToday ? 'font-bold text-[rgb(var(--color-primary-700))]' : inMonth ? 'text-[rgb(var(--color-text-600))]' : 'text-[rgb(var(--color-text-300))]'}`}>{date.getDate()}</span>
-        <span className="mt-fact flex h-2 items-center gap-toolbar">{items.slice(0, 3).map((occurrence) => <span key={occurrence.occurrence_id} className={`h-2 w-2 rounded-full ${miniDotClass(occurrence)}`} />)}</span>
+        <span className="mt-fact flex h-2 items-center gap-title">{items.slice(0, 3).map((occurrence) => <span key={occurrence.occurrence_id} className={`h-2 w-2 rounded-full ${miniDotClass(occurrence)}`} />)}</span>
       </button>;
     })}</div>
   </div>;

@@ -264,10 +264,10 @@ export function ListCard({ className, ...rest }: React.HTMLAttributes<HTMLDivEle
  * The sticky toolbar band at the top of a ListCard. It owns the distance to the list it heads: the
  * list under it takes the same `filterPadding` with `pt-0`.
  */
-export function ListToolbarSurface({ density = LIST_BASE, children, ...rest }: { density?: Pick<ListFilterDensity, 'filterPadding'> } & React.HTMLAttributes<HTMLDivElement>) {
+export function ListToolbarSurface({ density = LIST_BASE, className, children, ...rest }: { density?: Pick<ListFilterDensity, 'filterPadding'> } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg ${density.filterPadding} pb-head`}
+      className={cn('sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg', density.filterPadding, 'pb-head', className)}
       data-list-toolbar=""
       {...rest}
     >

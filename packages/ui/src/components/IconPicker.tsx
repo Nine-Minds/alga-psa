@@ -101,7 +101,7 @@ export const IconPicker = ({
   return (
     <div className={cn("space-y-field", className)}>
       {/* Category Tabs */}
-      <div className="flex flex-wrap gap-1 border-b">
+      <div className="flex flex-wrap gap-toolbar border-b">
         {ICON_CATEGORIES.map((category) => (
           <Button
             key={category}

@@ -670,7 +670,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/app/client-portal/billing/invoices/[invoiceId]/payment-success/page.tsx', 3],
   ['server/src/app/msp/billing/page.tsx', 1],
   ['server/src/app/msp/email-logs/EmailLogsClient.tsx', 3],
-  ['server/src/app/msp/extensions/[id]/debug/page.tsx', 38],
+  ['server/src/app/msp/extensions/[id]/debug/page.tsx', 22],
   ['server/src/app/msp/licenses/purchase/success/page.tsx', 10],
   ['server/src/app/msp/onboarding/page.tsx', 3],
   ['server/src/app/msp/search/SearchPageClient.tsx', 13],

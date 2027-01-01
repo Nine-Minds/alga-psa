@@ -66,7 +66,7 @@ const ViewDensityControl: React.FC<ViewDensityControlProps> = ({
   };
 
   return (
-    <div className={`flex items-center gap-1.5 ${className}`.trim()}>
+    <div className={`flex items-center gap-toolbar ${className}`.trim()}>
       <Button
         id={compactId ?? `${idPrefix}-snap-compact`}
         variant="ghost"

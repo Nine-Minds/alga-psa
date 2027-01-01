@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { LogOut, User, CreditCard } from 'lucide-react';
+import { Button } from '@alga-psa/ui/components/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,11 +37,12 @@ export function ClientPortalUserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="relative flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-300))]"
+        <Button
+          id="client-portal-user-menu"
+          variant="ghost"
+          size="icon"
+          className="relative rounded-full"
           aria-label={t('nav.userMenu', { defaultValue: 'User menu' })}
-          data-automation-id="client-portal-user-menu"
         >
           <ContactAvatar
             contactId={userData?.contact_id || ''}
@@ -49,7 +51,7 @@ export function ClientPortalUserMenu({
             size="sm"
           />
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-green-500" />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[220px]">
         {displayName && (

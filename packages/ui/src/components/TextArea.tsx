@@ -11,8 +11,8 @@ type TextAreaSize = 'sm' | 'md' | 'lg';
 
 const textAreaSizeClasses: Record<TextAreaSize, string> = {
   sm: 'py-1 px-2 text-xs',
-  // One row is as tall as a field: a 24px line plus this padding.
-  md: 'py-[calc((var(--ui-control-height)-1.5rem)/2)] px-control-x',
+  // One row is as tall as a field: a 24px line, this padding and the border.
+  md: 'py-[calc((var(--ui-control-height)-1.5rem-2px)/2)] px-control-x',
   lg: 'py-3 px-4 text-base',
 };
 
@@ -80,15 +80,12 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
     // Temporarily collapse to get the minimum height
     element.style.height = 'auto';
 
-    // Get the computed line height to ensure proper minimum height
-    const computedStyle = window.getComputedStyle(element);
-    const lineHeight = parseInt(computedStyle.lineHeight);
+    const style = window.getComputedStyle(element);
+    const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
 
-    // Calculate height based on content
-    const newHeight = Math.max(
-      element.scrollHeight,
-      lineHeight * 1.5 // Minimum height of ~1.5 lines
-    );
+    // A hidden area has no scroll height, so it opens at one line.
+    const newHeight = Math.max(element.scrollHeight, parseFloat(style.lineHeight) + padding) + border;
 
     // Set the new height
     element.style.height = `${newHeight}px`;

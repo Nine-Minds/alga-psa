@@ -141,9 +141,9 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
   if (isLoading) {
     return (
       <div className="flex items-center gap-toolbar">
-        <div className="h-control-xs w-control-xs animate-pulse skeleton-fill rounded" />
+        <div className="h-control w-control animate-pulse skeleton-fill rounded" />
         <span className="text-xs text-gray-400 px-fact">...</span>
-        <div className="h-control-xs w-control-xs animate-pulse skeleton-fill rounded" />
+        <div className="h-control w-control animate-pulse skeleton-fill rounded" />
       </div>
     );
   }
@@ -155,12 +155,12 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
       <Button
         id="ticket-nav-prev"
         variant="outline"
-        size="icon-xs"
+        size="icon"
         disabled={!adjacentData.prevTicketId}
         onClick={() => adjacentData.prevTicketId && navigateToTicket(adjacentData.prevTicketId)}
         aria-label={t('navigation.previousTicket', 'Previous ticket')}
       >
-        <ChevronLeft className="h-3 w-3" />
+        <ChevronLeft className="h-4 w-4" />
       </Button>
 
       <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap px-fact">
@@ -170,12 +170,12 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
       <Button
         id="ticket-nav-next"
         variant="outline"
-        size="icon-xs"
+        size="icon"
         disabled={!adjacentData.nextTicketId}
         onClick={() => adjacentData.nextTicketId && navigateToTicket(adjacentData.nextTicketId)}
         aria-label={t('navigation.nextTicket', 'Next ticket')}
       >
-        <ChevronRight className="h-3 w-3" />
+        <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
   );

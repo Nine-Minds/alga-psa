@@ -4540,8 +4540,8 @@ const handleClose = () => {
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
-                        <div className="flex min-h-control min-w-0 flex-1 items-center justify-between gap-toolbar">
-                            <div className="flex items-center gap-toolbar min-w-0 flex-wrap">
+                        <div className="flex min-h-control min-w-0 flex-1 items-start justify-between gap-toolbar">
+                            <div className="flex min-h-control items-center gap-toolbar min-w-0 flex-wrap">
                                 {capabilities.navigation && ticket.ticket_id && (
                                     <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
                                 )}

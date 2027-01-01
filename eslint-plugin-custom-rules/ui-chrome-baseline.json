@@ -524,7 +524,7 @@
   },
   "packages/assets/src/components/MaintenanceCommandCenter.tsx": {
     "ui-dialog-footer": 2,
-    "ui-raw-button": 7
+    "ui-raw-button": 6
   },
   "packages/assets/src/components/MaintenanceCompletionDialog.tsx": {
     "ui-dialog-footer": 1
@@ -1307,9 +1307,6 @@
   },
   "packages/client-portal/src/components/layout/ClientPortalTopBar.tsx": {
     "ui-page-heading": 1
-  },
-  "packages/client-portal/src/components/layout/ClientPortalUserMenu.tsx": {
-    "ui-raw-button": 1
   },
   "packages/client-portal/src/components/notifications/ClientNotificationCard.tsx": {
     "ui-raw-button": 1
@@ -2599,9 +2596,7 @@
     "ui-error-text": 1
   },
   "server/src/app/msp/extensions/[id]/debug/page.tsx": {
-    "ui-page-heading": 1,
-    "ui-raw-button": 1,
-    "ui-raw-label": 4
+    "ui-page-heading": 1
   },
   "server/src/app/msp/licenses/purchase/success/page.tsx": {
     "ui-page-heading": 1

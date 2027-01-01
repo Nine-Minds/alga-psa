@@ -322,7 +322,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}
             variant="ghost"
-            size="xs"
+            size="sm"
           >
             <ArrowUpDown className="w-4 h-4" />
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
