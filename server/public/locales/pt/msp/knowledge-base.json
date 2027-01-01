@@ -67,6 +67,7 @@
       "notHelpful": "Não é útil"
     },
     "actions": {
+      "open": "Abrir",
       "edit": "Editar",
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
@@ -139,16 +140,14 @@
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
-      "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados"
+      "delete": "Excluir permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",
       "notFound": "Artigo não encontrado",
       "loadError": "Falha ao carregar o artigo",
-      "noChanges": "Nenhuma alteração para salvar",
       "saveError": "Falha ao salvar o artigo",
-      "saveSuccess": "Metadados do artigo salvos",
+      "saveSuccess": "Artigo salvo",
       "publishError": "Falha ao publicar o artigo",
       "publishSuccess": "Artigo publicado",
       "statusChangeError": "Falha ao alterar o status do artigo",
@@ -158,7 +157,9 @@
       "deleteSuccess": "Artigo excluído permanentemente",
       "snapshotSyncFailed": "Falha na sincronização do snapshot",
       "contentSaveSuccess": "Conteúdo do artigo salvo",
-      "contentSaveError": "Falha ao salvar o conteúdo do artigo"
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo",
+      "contentConflict": "Outra pessoa salvou uma versão mais recente deste artigo. Seu texto foi mantido no editor e não foi salvo.",
+      "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida."
     },
     "dialogs": {
       "delete": {
@@ -202,6 +203,11 @@
     "tags": {
       "title": "Etiquetas"
     }
+  },
+  "reader": {
+    "details": "Detalhes",
+    "reviewCycleDays": "{{days}} dias",
+    "noTags": "Nenhuma etiqueta"
   },
   "filters": {
     "title": "Filtros",

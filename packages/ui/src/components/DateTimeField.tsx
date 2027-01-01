@@ -24,6 +24,7 @@ import {
   formatTimeDisplay,
   getDatePlaceholder,
   getDateSeparator,
+  getTimePlaceholder,
   isExactMinuteOption,
   isTypableDateText,
   isTypableTimeText,
@@ -46,6 +47,7 @@ export interface DateTimeFieldProps {
   /** `Date` for date/datetime, `"HH:mm"` for time */
   value?: Date | string;
   onChange: (value: Date | string | undefined) => void;
+  /** What an empty field means ("No end date"), or a filter's name. Without it: the format. */
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -66,14 +68,8 @@ export interface DateTimeFieldProps {
    * clicked, typed, or reached through the "Today" shortcut.
    */
   isDateDisabled?: (date: Date) => boolean;
-  /** Fixed date-fns display pattern; overrides the country-derived format */
-  displayFormat?: string;
-  /** Time format preference; when unset, derived from the active country */
-  timeFormat?: TimeFormatPreference;
   /** Rail granularity. Exact minutes stay reachable whatever this is. */
   minuteStep?: number;
-  /** Makes the wrapper a CSS container so callers can size it down */
-  collapsible?: boolean;
   ref?: React.Ref<HTMLDivElement>;
 }
 
@@ -112,10 +108,7 @@ export function DateTimeField({
   minDate,
   maxDate,
   isDateDisabled,
-  displayFormat,
-  timeFormat,
   minuteStep = 15,
-  collapsible = false,
   ref,
 }: DateTimeFieldProps) {
   const t = usePickerText();
@@ -129,8 +122,7 @@ export function DateTimeField({
   // Language names the months; the country orders the digits and picks the dial.
   const dateFnsLocale = getDateFnsLocale(locale);
   const dateFormat = useDateFormat();
-  const effectiveTimeFormat: TimeFormatPreference =
-    timeFormat ?? (dateFormat.hour12 ? '12h' : '24h');
+  const timeFormat: TimeFormatPreference = dateFormat.hour12 ? '12h' : '24h';
 
   const showDate = variant !== 'time';
   const showTime = variant !== 'date';
@@ -144,13 +136,12 @@ export function DateTimeField({
   }, [variant, value, dateValue]);
 
   const dateDisplay = React.useCallback(
-    (date?: Date) =>
-      (date ? format(date, displayFormat ?? dateFormat.datePattern, { locale: dateFnsLocale }) : ''),
-    [displayFormat, dateFormat.datePattern, dateFnsLocale]
+    (date?: Date) => (date ? format(date, dateFormat.datePattern, { locale: dateFnsLocale }) : ''),
+    [dateFormat.datePattern, dateFnsLocale]
   );
   const timeDisplay = React.useCallback(
-    (time?: string) => formatTimeDisplay(time, effectiveTimeFormat),
-    [effectiveTimeFormat]
+    (time?: string) => formatTimeDisplay(time, timeFormat),
+    [timeFormat]
   );
 
   const [open, setOpen] = React.useState(false);
@@ -558,18 +549,25 @@ export function DateTimeField({
     railWheelRef.current = () => node.removeEventListener('wheel', onWheel);
   }, []);
 
-  const datePlaceholder = showDate
-    ? (variant === 'date' ? placeholder : undefined) ?? getDatePlaceholder(dateFormat)
-    : undefined;
-  const timePlaceholder = showTime
-    ? (variant === 'time' ? placeholder : undefined) ?? timeDisplay('09:00')
-    : undefined;
+  const datePlaceholder =
+    placeholder ||
+    getDatePlaceholder(dateFormat, {
+      day: t('datePicker.format.day', 'dd'),
+      month: t('datePicker.format.month', 'mm'),
+      year: t('datePicker.format.year', 'yyyy'),
+    });
+  // In the pair the words stand in the date half, which comes first.
+  const timePlaceholder =
+    (variant === 'time' && placeholder) ||
+    getTimePlaceholder(timeFormat, {
+      hour: t('timePicker.format.hour', 'hh'),
+      minute: t('timePicker.format.minute', 'mm'),
+    });
 
-  const dateLabel = label || placeholder || t('datePicker.openCalendar', 'Open calendar');
-  const timeLabel =
-    variant === 'time'
-      ? label || placeholder || t('timePicker.placeholder', 'Select time')
-      : t('timePicker.placeholder', 'Select time');
+  // An aria-label would win over a `<label for>` on the screen, so the main input has one only when
+  // the caller passes a name.
+  const ownName = label || placeholder;
+  const timeName = t('timePicker.placeholder', 'Select time');
 
   const footerText =
     variant === 'datetime'
@@ -583,7 +581,7 @@ export function DateTimeField({
     const isMainInput = isDateField || variant === 'time';
     const hasError = field.invalid || (isDateField ? Boolean(dateError) : timeError);
     const text = isDateField ? dateText : timeText;
-    const fieldPlaceholder = (isDateField ? datePlaceholder : timePlaceholder) ?? '';
+    const fieldPlaceholder = isDateField ? datePlaceholder : timePlaceholder;
     // In the pair the value is one thing, so it clears from one place: the date half.
     const canClear =
       clearable && !disabled && (variant === 'time' ? !!timeValue : isDateField && !!dateValue);
@@ -614,12 +612,12 @@ export function DateTimeField({
           required={required}
           role="combobox"
           aria-haspopup="dialog"
-          aria-label={isDateField ? dateLabel : timeLabel}
+          aria-label={isMainInput ? ownName : timeName}
           aria-labelledby={isMainInput ? field.labelId : undefined}
           {...field.aria}
           aria-invalid={hasError || undefined}
           aria-expanded={open}
-          placeholder={isDateField ? datePlaceholder : timePlaceholder}
+          placeholder={fieldPlaceholder}
           onChange={(event) => {
             const input = event.target as HTMLInputElement;
             const next = input.value;
@@ -711,6 +709,9 @@ export function DateTimeField({
             event.preventDefault();
             event.currentTarget.select();
           }}
+          // A pick closes the panel and leaves the field focused, so the next tap
+          // brings no focus event; a narrow field has no icon to open it with.
+          onClick={() => setOpen(true)}
           onBlur={() => {
             if (keepSelectionOnPointerUpRef.current === half) keepSelectionOnPointerUpRef.current = null;
             if (isDateField) commitDateText();
@@ -757,7 +758,7 @@ export function DateTimeField({
 
   return (
     <Popover.Root open={open && !disabled} onOpenChange={setOpen}>
-      <div className={cn(collapsible && '@container', className)} ref={ref}>
+      <div className={className} ref={ref}>
         <Popover.Anchor asChild>
           <div className="dtf-fields" ref={fieldsRef}>
             {showDate && renderField('date')}
@@ -788,7 +789,7 @@ export function DateTimeField({
             side="bottom"
             sideOffset={4}
             avoidCollisions
-            aria-label={dateLabel}
+            aria-label={ownName || (showDate ? t('datePicker.openCalendar', 'Open calendar') : timeName)}
             onOpenAutoFocus={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}
             onInteractOutside={(event) => {
@@ -818,7 +819,7 @@ export function DateTimeField({
               {showTime && (
                 <div className="dtf-rail">
                   <div className="dtf-rail-heading">{t('timePicker.heading', 'Time')}</div>
-                  <div className="dtf-rail-scroll" ref={bindRail} role="listbox" aria-label={timeLabel}>
+                  <div className="dtf-rail-scroll" ref={bindRail} role="listbox" aria-label={(variant === 'time' && ownName) || timeName}>
                     {timeOptions.map((option) => {
                       const selected = option === panelTime;
                       return (
