@@ -707,7 +707,7 @@ describe('One tax engine: quotes and invoices', () => {
         ]) {
           await expect(convert()).rejects.toMatchObject({
             code: 'INVALID_DEFAULT_TAX_RATE',
-            message: expect.stringMatching(/location-specific association|The default tax rate .+ is inactive/),
+            message: expect.stringMatching(/The default tax rate .+ (is assigned to this client for one location only|is inactive)/),
           });
         }
         expect(await invoiceCount()).toBe(invoicesBefore);

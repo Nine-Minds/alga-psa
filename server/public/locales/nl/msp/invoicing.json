@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "Het standaardbelastingtarief {{rate}} is inactief, dus kan de belasting voor deze klant niet worden berekend. Activeer dat tarief opnieuw of kies een ander standaardtarief en probeer het opnieuw.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "Het standaardbelastingtarief {{rate}} hoort bij een inactieve belastingregio, dus kan de belasting voor deze klant niet worden berekend. Activeer de regio opnieuw of kies een ander standaardtarief en probeer het opnieuw.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "Het standaardbelastingtarief {{rate}} geldt niet voor de valuta van deze factuur, dus kan de belasting voor deze klant niet worden berekend. Kies een ander standaardtarief en probeer het opnieuw.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "Het standaardbelastingtarief {{rate}} is alleen voor één locatie aan deze klant toegewezen, dus kan de belasting voor deze klant niet worden berekend. Wijs op het tabblad \"Facturering\" van de klant, onder \"Belastingtarieven\", een standaardbelastingtarief toe en probeer het opnieuw.",
       "NO_TAX_RATE_DEFAULT_ENDED": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}. Het standaardtarief van deze klant, {{rate}}, is op {{rateDate}} verlopen.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}. Het standaardtarief van deze klant, {{rate}}, is inactief.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",

@@ -194,6 +194,26 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
     await expectTax(clientId, 1000);
   });
 
+  it('refuses a tenant default the client holds for one location only, and says what to assign', async () => {
+    const rate = await addRate();
+    await setTenantDefault(rate.taxRateId);
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+    const locationId = uuidv4();
+    await db('client_locations').insert({
+      tenant, location_id: locationId, client_id: clientId, location_name: 'Branch',
+      address_line1: '1 Branch Street', city: 'New York', country_code: 'US', country_name: 'United States',
+    });
+    await db('client_tax_rates').insert({
+      tenant, client_id: clientId, tax_rate_id: rate.taxRateId, location_id: locationId, is_default: false,
+    });
+
+    // The region has an active rate; taxing at it would hide the conflict.
+    await expectRefusal(clientId, { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label, rateProblem: 'location_only' },
+      `The default tax rate ${rate.label} is assigned to this client for one location only, so tax cannot be `
+      + "calculated for this client. Under the client's \"Billing\" tab, in \"Tax rates\", assign a default tax rate, then try again.");
+  });
+
   it('refuses when no default is set and the rate in use has ended', async () => {
     const rate = await addRate({ end_date: ENDED });
     const clientId = await seedClient();

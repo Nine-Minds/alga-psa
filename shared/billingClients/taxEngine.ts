@@ -632,7 +632,8 @@ async function unusableDefaultInRegion(
   const rate = lookup.kind === 'rate'
     ? await describeUnusableRate(knexOrTrx, tenant, lookup.taxRateId, date, currencyCode ?? null, lookup.source)
     : lookup.kind === 'invalid' ? lookup.rate : lookup.lastEndedRate;
-  return rate && rate.regionCode === regionCode ? rate : undefined;
+  // A location-only rate is usable; it is never why its region has no rate.
+  return rate && rate.problem !== 'location_only' && rate.regionCode === regionCode ? rate : undefined;
 }
 
 async function isClientTaxExempt(
@@ -741,8 +742,12 @@ export async function calculateTaxForAmount(
     )) ?? undefined;
   }
   // A newer rate in the default's region stands in for it. A switched-off region
-  // does not, and with no default set there is no region to follow.
-  if (unusable?.regionCode && unusable.problem !== 'region_inactive' && unusable.source !== 'none_set') {
+  // does not, and with no default set there is no region to follow. Nor may the
+  // region hide a location-only conflict, which the client has to resolve.
+  if (
+    unusable?.regionCode && unusable.problem !== 'region_inactive' && unusable.problem !== 'location_only'
+    && unusable.source !== 'none_set'
+  ) {
     const regional = await calculateRegionalTax(knexOrTrx, tenant, unusable.regionCode, netAmount, date, currencyCode);
     if (regional) return regional;
   }

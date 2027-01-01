@@ -481,6 +481,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "La tasa de impuesto predeterminada {{rate}} está inactiva, por lo que no se puede calcular el impuesto de este cliente. Reactive esa tasa o elija otra predeterminada e inténtelo de nuevo.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "La tasa de impuesto predeterminada {{rate}} pertenece a una región fiscal inactiva, por lo que no se puede calcular el impuesto de este cliente. Reactive la región o elija otra predeterminada e inténtelo de nuevo.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "La tasa de impuesto predeterminada {{rate}} no se aplica a la moneda de esta factura, por lo que no se puede calcular el impuesto de este cliente. Elija otra predeterminada e inténtelo de nuevo.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "La tasa de impuesto predeterminada {{rate}} está asignada a este cliente solo para una ubicación, por lo que no se puede calcular el impuesto de este cliente. En la pestaña «Facturación» del cliente, en «Tasas de impuestos», asigne una tasa de impuesto predeterminada e inténtelo de nuevo.",
       "NO_TAX_RATE_DEFAULT_ENDED": "No se encontró una tasa impositiva activa para {{region}} el {{date}}. La tasa predeterminada de este cliente, {{rate}}, venció el {{rateDate}}.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "No se encontró una tasa impositiva activa para {{region}} el {{date}}. La tasa predeterminada de este cliente, {{rate}}, está inactiva.",
       "DISCOUNT_TARGET_NOT_FOUND": "No se encontró el servicio {{serviceId}} para este descuento.",

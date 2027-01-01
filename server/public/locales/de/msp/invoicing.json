@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "Der Standardsteuersatz {{rate}} ist inaktiv, daher kann für diesen Kunden keine Steuer berechnet werden. Reaktivieren Sie diesen Steuersatz oder wählen Sie einen anderen Standard und versuchen Sie es erneut.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "Der Standardsteuersatz {{rate}} gehört zu einer inaktiven Steuerregion, daher kann für diesen Kunden keine Steuer berechnet werden. Reaktivieren Sie die Region oder wählen Sie einen anderen Standard und versuchen Sie es erneut.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "Der Standardsteuersatz {{rate}} gilt nicht für die Währung dieser Rechnung, daher kann für diesen Kunden keine Steuer berechnet werden. Wählen Sie einen anderen Standard und versuchen Sie es erneut.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "Der Standardsteuersatz {{rate}} ist diesem Kunden nur für einen Standort zugewiesen, daher kann für diesen Kunden keine Steuer berechnet werden. Weisen Sie auf der Registerkarte „Abrechnung“ des Kunden unter „Steuersätze“ einen Standardsteuersatz zu und versuchen Sie es erneut.",
       "NO_TAX_RATE_DEFAULT_ENDED": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden. Der Standardsteuersatz dieses Kunden, {{rate}}, ist am {{rateDate}} abgelaufen.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden. Der Standardsteuersatz dieses Kunden, {{rate}}, ist inaktiv.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",

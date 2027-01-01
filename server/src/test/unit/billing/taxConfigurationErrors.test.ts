@@ -51,6 +51,7 @@ describe('tax configuration errors reach the user', () => {
     ['INVALID_DEFAULT_TAX_RATE', 'inactive', 'INVALID_DEFAULT_TAX_RATE_INACTIVE'],
     ['INVALID_DEFAULT_TAX_RATE', 'region_inactive', 'INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE'],
     ['INVALID_DEFAULT_TAX_RATE', 'currency', 'INVALID_DEFAULT_TAX_RATE_CURRENCY'],
+    ['INVALID_DEFAULT_TAX_RATE', 'location_only', 'INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY'],
     ['NO_TAX_RATE', 'ended', 'NO_TAX_RATE_DEFAULT_ENDED'],
     ['NO_TAX_RATE', 'inactive', 'NO_TAX_RATE_DEFAULT_INACTIVE'],
     ['NO_TAX_RATE', 'currency', 'NO_TAX_RATE'],

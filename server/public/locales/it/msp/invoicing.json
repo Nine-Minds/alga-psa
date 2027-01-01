@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "L'aliquota fiscale predefinita {{rate}} è inattiva, quindi non è possibile calcolare l'imposta per questo cliente. Riattivala o scegli un'altra aliquota predefinita, quindi riprova.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "L'aliquota fiscale predefinita {{rate}} appartiene a una regione fiscale inattiva, quindi non è possibile calcolare l'imposta per questo cliente. Riattiva la regione o scegli un'altra aliquota predefinita, quindi riprova.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "L'aliquota fiscale predefinita {{rate}} non si applica alla valuta di questa fattura, quindi non è possibile calcolare l'imposta per questo cliente. Scegli un'altra aliquota predefinita, quindi riprova.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "L'aliquota fiscale predefinita {{rate}} è assegnata a questo cliente solo per una sede, quindi non è possibile calcolare l'imposta per questo cliente. Nella scheda «Fatturazione» del cliente, in «Aliquote fiscali», assegna un'aliquota predefinita, quindi riprova.",
       "NO_TAX_RATE_DEFAULT_ENDED": "Non è stata trovata un'aliquota fiscale attiva per {{region}} alla data {{date}}. L'aliquota predefinita di questo cliente, {{rate}}, è scaduta il {{rateDate}}.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "Non è stata trovata un'aliquota fiscale attiva per {{region}} alla data {{date}}. L'aliquota predefinita di questo cliente, {{rate}}, è inattiva.",
       "DISCOUNT_TARGET_NOT_FOUND": "Il servizio {{serviceId}} per questo sconto non è stato trovato.",

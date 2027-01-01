@@ -1,3 +1,4 @@
+import { createTenantKnex } from '@alga-psa/db';
 import { TaxService } from '../../services/taxService';
 import {
   allocateDiscountsBeforeTax,
@@ -5,6 +6,7 @@ import {
   type DiscountPool,
   type DiscountTaxEntity,
 } from '../discountAllocationBeforeTax';
+import { isTaxCalculatedOutsideAlga } from './isTaxCalculatedOutsideAlga';
 
 /** Minimal charge shape the preview needs (a subset of IBillingCharge). */
 export interface TaxableChargeInput {
@@ -84,6 +86,9 @@ export async function computeTaxAfterDiscounts(input: {
 /**
  * Preview tax backed by the tenant's TaxService. Not a server action: callers
  * (permission-checked actions) own authorization.
+ *
+ * Zero for a client whose tax is calculated outside Alga, like the draft that
+ * generation saves for them: no Alga rate is read, so none can refuse.
  */
 export async function calculatePreviewTaxAfterDiscounts(
   charges: TaxableChargeInput[],
@@ -93,6 +98,9 @@ export async function calculatePreviewTaxAfterDiscounts(
   currencyCode: string,
   adjustments?: { discounts: AutomaticDiscountInput[]; chargeItemIds: string[] },
 ): Promise<number> {
+  const { knex, tenant } = await createTenantKnex();
+  if (tenant && await isTaxCalculatedOutsideAlga(knex, tenant, clientId)) return 0;
+
   const taxService = new TaxService();
   return computeTaxAfterDiscounts({
     charges,

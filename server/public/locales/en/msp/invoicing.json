@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "The default tax rate {{rate}} is inactive, so tax cannot be calculated for this client. Reactivate that rate or choose another default, then try again.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "The default tax rate {{rate}} is in an inactive tax region, so tax cannot be calculated for this client. Reactivate the region or choose another default, then try again.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "The default tax rate {{rate}} does not apply to this invoice's currency, so tax cannot be calculated for this client. Choose another default, then try again.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "The default tax rate {{rate}} is assigned to this client for one location only, so tax cannot be calculated for this client. Under the client's \"Billing\" tab, in \"Tax rates\", assign a default tax rate, then try again.",
       "NO_TAX_RATE_DEFAULT_ENDED": "No active tax rate was found for {{region}} on {{date}}. This client's default rate, {{rate}}, ended on {{rateDate}}.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "No active tax rate was found for {{region}} on {{date}}. This client's default rate, {{rate}}, is inactive.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",

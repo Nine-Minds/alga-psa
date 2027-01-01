@@ -88,6 +88,7 @@ const DEFAULT_RATE_REASON_KEYS: Readonly<Record<string, Readonly<Record<string, 
     inactive: 'INVALID_DEFAULT_TAX_RATE_INACTIVE',
     region_inactive: 'INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE',
     currency: 'INVALID_DEFAULT_TAX_RATE_CURRENCY',
+    location_only: 'INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY',
   },
   NO_TAX_RATE: {
     ended: 'NO_TAX_RATE_DEFAULT_ENDED',

@@ -6,6 +6,9 @@
  * the save transaction, with the invoice and its charges already inserted. The same
  * transaction decides for a client whose default rate cannot be used; a run that does
  * not need that rate bills.
+ *
+ * A client whose tax is calculated outside Alga (an accounting system or a tax
+ * provider) needs no Alga rate, so neither preview nor generation refuses it.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -25,6 +28,7 @@ const userId = uuidv4();
 let db: Knex;
 let tenant: string;
 const access = { permitted: true };
+const taxProviderFlag = { on: true };
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -32,6 +36,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   withTransaction: vi.fn(async (knex: Knex, callback: (trx: Knex.Transaction) => Promise<unknown>) => knex.transaction(callback)),
   requireTenantId: vi.fn(async () => tenant),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
+}));
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  isFeatureFlagEnabled: async () => taxProviderFlag.on,
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
@@ -63,7 +71,10 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
+import { previewGroupedInvoicesForSelectionInputs } from '@alga-psa/billing/actions/invoiceGeneration';
 import { generateGroupedInvoicesAsRecurringBillingRun } from '@alga-psa/billing/actions/recurringBillingRunActions';
+import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
+import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { syncPrepaidBlockIssuancesForContractLine } from '@alga-psa/billing/services/prepaidBlockIssuanceSync';
 import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
@@ -142,6 +153,13 @@ async function freshTenant(): Promise<string> {
   });
   return tenant;
 }
+
+async function preview(candidate: any) {
+  const selectorInputs = candidate.members.map((member: any) => member.selectorInput);
+  return await previewGroupedInvoicesForSelectionInputs([{ previewGroupKey: 'g', selectorInputs }] as any) as any;
+}
+
+registerTaxProvider(createFakeTaxProvider().definition);
 
 describe('recurring generation when the tax region has no active rate', () => {
   beforeAll(async () => {
@@ -320,6 +338,118 @@ describe('recurring generation when the tax region has no active rate', () => {
       for (const name of ['invoice_charges', 'invoice_charge_fixed_details']) {
         await db.raw(`DROP TRIGGER IF EXISTS test_strip_tax_region ON ${name}`);
       }
+    }
+  }, TIMEOUT);
+
+  // The line that needs tax is a project milestone: with no tax region of its own
+  // and no client default it carries no region at all. The fixed line is untaxed.
+  async function dueWithMilestone(taxRegion: string | null = null) {
+    const line = await dueLine();
+    await removeClientDefault(line.clientId);
+    await table('service_catalog').update({ tax_rate_id: null });
+    await endRate(line.nyRateId);
+    await setTenantDefault(line.nyRateId);
+
+    const [statusId, projectId, configId] = [uuidv4(), uuidv4(), uuidv4()];
+    await table('statuses').insert({
+      tenant, status_id: statusId, name: 'Planned', status_type: 'project', item_type: 'project', order_number: 1,
+    });
+    await table('projects').insert({
+      tenant, project_id: projectId, client_id: line.clientId, project_name: 'Rollout',
+      project_number: `P-${projectId.slice(0, 8)}`, status: statusId, wbs_code: projectId.slice(0, 8),
+    });
+    await table('project_billing_configs').insert({
+      tenant, config_id: configId, project_id: projectId, billing_model: 'fixed_price', total_price: 5_000,
+      currency: 'USD', invoice_mode: 'recurring', is_taxable: true, tax_region: taxRegion,
+    });
+    await table('project_billing_schedule_entries').insert({
+      tenant, schedule_entry_id: uuidv4(), config_id: configId, entry_type: 'milestone', description: 'Installed',
+      amount: 5_000, trigger_type: 'manual', status: 'approved', frozen_amount: 5_000,
+    });
+    return line;
+  }
+
+  /** A ticket fixed fee for a service rated in the region whose only rate has ended. */
+  async function dueWithTicketFee() {
+    const line = await dueLine();
+    await removeClientDefault(line.clientId);
+    await endRate(line.nyRateId);
+    const service = await table('service_catalog').where({ tax_rate_id: line.nyRateId }).first();
+    const ticketId = uuidv4();
+    await table('tickets').insert({
+      tenant, ticket_id: ticketId, client_id: line.clientId, title: 'Fixed fee work', ticket_number: `T-${ticketId.slice(0, 8)}`,
+    });
+    await table('ticket_fixed_fee_services').insert({
+      tenant, entry_id: uuidv4(), ticket_id: ticketId, client_id: line.clientId, service_id: service.service_id,
+      quantity: 1, rate: 5_000, currency_code: 'USD', created_at: '2024-01-01',
+    });
+    return line;
+  }
+
+  const useExternalTax = (clientId: string) => table('client_tax_settings')
+    .where({ client_id: clientId }).update({ tax_source_override: 'external' });
+  const useTaxProvider = () => table('tenant_settings')
+    .insert({ tenant, default_tax_provider: 'fake' })
+    .onConflict('tenant').merge({ default_tax_provider: 'fake' });
+  const OUTSIDE_ALGA = [
+    ['an external-tax client', useExternalTax, { tax_source: 'pending_external', tax_provider: null }],
+    ['a tax-provider client', useTaxProvider, { tax_source: 'internal', tax_provider: 'fake' }],
+  ] as const;
+
+  /** A PO ceiling makes generation total the invoice, tax included, before saving it. */
+  const addPurchaseOrderAmount = (clientContractId: string) => table('client_contracts')
+    .where({ client_contract_id: clientContractId }).update({ po_number: 'PO-1', po_amount: 1_000_000 });
+
+  async function expectGeneratedWithoutAlgaTax(line: Awaited<ReturnType<typeof dueLine>>, invoice: object) {
+    expect(await generate(line.due)).toMatchObject({ invoicesCreated: 1, failures: [] });
+    const invoices = await table('invoices').where({ client_id: line.clientId });
+    expect(invoices).toMatchObject([invoice]);
+    expect(Number(invoices[0].tax)).toBe(0);
+  }
+
+  it.each(OUTSIDE_ALGA)('previews and generates %s with a line that has no region', async (_name, arrange, invoice) => {
+    const line = await dueWithMilestone();
+    await arrange(line.clientId);
+
+    expect(await preview(line.due)).toMatchObject({ success: true, previews: [{ data: { tax: 0 } }] });
+    await expectGeneratedWithoutAlgaTax(line, invoice);
+  }, TIMEOUT);
+
+  it.each(OUTSIDE_ALGA)('generates %s through the purchase-order total', async (_name, arrange, invoice) => {
+    const line = await dueWithMilestone();
+    await arrange(line.clientId);
+    await addPurchaseOrderAmount(line.clientContractId);
+
+    await expectGeneratedWithoutAlgaTax(line, invoice);
+  }, TIMEOUT);
+
+  // The engine prices these two charge kinds itself whenever it knows their region.
+  it.each(OUTSIDE_ALGA.flatMap(([name, arrange, invoice]) => [
+    [name, 'project milestone', () => dueWithMilestone('US-NY'), arrange, invoice],
+    [name, 'ticket fixed fee', dueWithTicketFee, arrange, invoice],
+  ] as const))('bills %s a %s in a region with no active rate', async (_name, _kind, setup, arrange, invoice) => {
+    const line = await setup();
+    await arrange(line.clientId);
+
+    expect(await preview(line.due)).toMatchObject({ success: true, previews: [{ data: { tax: 0 } }] });
+    await expectGeneratedWithoutAlgaTax(line, invoice);
+  }, TIMEOUT);
+
+  it.each([
+    ['on Alga tax', true, async () => undefined],
+    ['whose tax provider is behind a switched-off flag', false, useTaxProvider],
+  ] as const)('still refuses the preview for a client %s', async (_name, flagOn, arrange) => {
+    const line = await dueWithMilestone();
+    await arrange();
+    taxProviderFlag.on = flagOn;
+
+    try {
+      expect(await preview(line.due)).toMatchObject({
+        success: false,
+        error: expect.stringContaining(`The default tax rate ${NY_LABEL} ended on ${ENDED}`),
+      });
+    } finally {
+      taxProviderFlag.on = true;
     }
   }, TIMEOUT);
 });

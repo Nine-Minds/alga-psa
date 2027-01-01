@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "Le taux de taxe par défaut {{rate}} est inactif ; la taxe ne peut donc pas être calculée pour ce client. Réactivez ce taux ou choisissez un autre taux par défaut, puis réessayez.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "Le taux de taxe par défaut {{rate}} appartient à une région fiscale inactive ; la taxe ne peut donc pas être calculée pour ce client. Réactivez la région ou choisissez un autre taux par défaut, puis réessayez.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "Le taux de taxe par défaut {{rate}} ne s'applique pas à la devise de cette facture ; la taxe ne peut donc pas être calculée pour ce client. Choisissez un autre taux par défaut, puis réessayez.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "Le taux de taxe par défaut {{rate}} n'est attribué à ce client que pour un seul site ; la taxe ne peut donc pas être calculée pour ce client. Dans l'onglet « Facturation » du client, sous « Taux d'imposition », attribuez un taux de taxe par défaut, puis réessayez.",
       "NO_TAX_RATE_DEFAULT_ENDED": "Aucun taux de taxe actif n'a été trouvé pour {{region}} à la date du {{date}}. Le taux par défaut de ce client, {{rate}}, a pris fin le {{rateDate}}.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "Aucun taux de taxe actif n'a été trouvé pour {{region}} à la date du {{date}}. Le taux par défaut de ce client, {{rate}}, est inactif.",
       "DISCOUNT_TARGET_NOT_FOUND": "Le service {{serviceId}} associé à cette remise est introuvable.",

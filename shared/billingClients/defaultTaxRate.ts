@@ -63,7 +63,9 @@ export type UnusableRateProblem =
   | 'ended'
   | 'not_started'
   | 'region_inactive'
-  | 'currency';
+  | 'currency'
+  /** The rate is fine, but the client holds it for one location only. */
+  | 'location_only';
 
 /** A default rate that cannot be used, described so a refusal can name it. */
 export interface UnusableDefaultRate {
@@ -98,6 +100,8 @@ export function unusableDefaultRateMessage(rate: UnusableDefaultRate | undefined
       return `${subject} is inactive, ${consequence} Reactivate that rate or choose another default, then try again.`;
     case 'region_inactive':
       return `${subject} is in an inactive tax region, ${consequence} Reactivate the region or choose another default, then try again.`;
+    case 'location_only':
+      return `${subject} is assigned to this client for one location only, ${consequence} Under the client's "Billing" tab, in "Tax rates", assign a default tax rate, then try again.`;
     case 'currency':
       return `${subject} does not apply to this invoice's currency, ${consequence} Choose another default, then try again.`;
     default:
@@ -684,9 +688,18 @@ async function planClientDefaultTax(
     .whereNotNull('location_id')
     .first();
   if (conflictingLocationAssociation) {
-    throw new InvalidDefaultTaxRateError(
-      `Cannot set a client-wide default tax rate for client ${clientId}: the resolved rate already has a location-specific association. Review the client's tax associations before retrying.`
-    );
+    const region = await db
+      .table('tax_regions')
+      .where({ region_code: resolved.rate.region_code })
+      .first();
+    const detail: UnusableDefaultRate = {
+      taxRateId: resolved.taxRateId,
+      label: rateLabel(resolved.rate, region?.region_name as string | undefined),
+      regionCode: resolved.rate.region_code as string,
+      problem: 'location_only',
+      source: 'tenant',
+    };
+    throw new InvalidDefaultTaxRateError(unusableDefaultRateMessage(detail)!, detail);
   }
   return { action: 'insert', taxRateId: resolved.taxRateId };
 }

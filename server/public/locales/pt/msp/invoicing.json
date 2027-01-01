@@ -444,6 +444,7 @@
       "INVALID_DEFAULT_TAX_RATE_INACTIVE": "A taxa de imposto padrão {{rate}} está inativa, portanto não é possível calcular o imposto deste cliente. Reative essa taxa ou escolha outra padrão e tente novamente.",
       "INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE": "A taxa de imposto padrão {{rate}} pertence a uma região fiscal inativa, portanto não é possível calcular o imposto deste cliente. Reative a região ou escolha outra padrão e tente novamente.",
       "INVALID_DEFAULT_TAX_RATE_CURRENCY": "A taxa de imposto padrão {{rate}} não se aplica à moeda desta fatura, portanto não é possível calcular o imposto deste cliente. Escolha outra padrão e tente novamente.",
+      "INVALID_DEFAULT_TAX_RATE_LOCATION_ONLY": "A taxa de imposto padrão {{rate}} está atribuída a este cliente apenas para um local, portanto não é possível calcular o imposto deste cliente. Na guia “Cobrança” do cliente, em “Taxas de imposto”, atribua uma taxa de imposto padrão e tente novamente.",
       "NO_TAX_RATE_DEFAULT_ENDED": "Não foi encontrada uma taxa de imposto ativa para {{region}} em {{date}}. A taxa padrão deste cliente, {{rate}}, terminou em {{rateDate}}.",
       "NO_TAX_RATE_DEFAULT_INACTIVE": "Não foi encontrada uma taxa de imposto ativa para {{region}} em {{date}}. A taxa padrão deste cliente, {{rate}}, está inativa.",
       "DISCOUNT_TARGET_NOT_FOUND": "O serviço {{serviceId}} para este desconto não foi encontrado.",

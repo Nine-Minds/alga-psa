@@ -114,6 +114,8 @@ import contractLine from "../../models/contractLine";
 import service from "../../models/service";
 import { InvalidDefaultTaxRateError } from "@alga-psa/shared/billingClients/defaultTaxRate";
 import { TaxService } from "../../services/taxService";
+import { isTaxConfigurationError } from "../../errors/manualInvoiceErrors";
+import { isTaxCalculatedOutsideAlga } from "./isTaxCalculatedOutsideAlga";
 import {
   isFixedLineUnpriceable,
   hasUnitPricedFixedMembers,
@@ -542,6 +544,33 @@ export class BillingEngine {
       this.defaultTaxSettingsProvisionPromises.set(key, pending);
     }
     return pending;
+  }
+
+  /**
+   * Tax for a project schedule or ticket fee charge whose region is known. A
+   * client taxed outside Alga is not refused for want of an Alga rate: their
+   * draft gets no Alga tax either.
+   */
+  private async calculateRegionChargeTax(
+    clientId: string,
+    amount: number,
+    date: ISO8601String,
+    regionCode: string,
+    currencyCode: string,
+  ): Promise<{ taxAmount: number; taxRate: number }> {
+    try {
+      return await new TaxService().calculateTax(
+        clientId, amount, date, regionCode, true, currencyCode,
+      );
+    } catch (error) {
+      if (
+        isTaxConfigurationError(error) &&
+        (await isTaxCalculatedOutsideAlga(this.knex, this.tenant!, clientId))
+      ) {
+        return { taxAmount: 0, taxRate: 0 };
+      }
+      throw error;
+    }
   }
 
   constructor() {
@@ -2694,12 +2723,11 @@ export class BillingEngine {
           effectiveTaxRegion &&
           amount > 0
         ) {
-          const taxResult = await new TaxService().calculateTax(
+          const taxResult = await this.calculateRegionChargeTax(
             client.client_id,
             amount,
             billingPeriod.endDate,
             effectiveTaxRegion,
-            true,
             config.currency ?? billingCurrency,
           );
           taxAmount = taxResult.taxAmount;
@@ -7822,7 +7850,7 @@ export class BillingEngine {
       }
       const region = taxRegion ?? await clientDefaultRegion ?? undefined;
       const tax = !client.is_tax_exempt && isTaxable && region
-        ? await new TaxService().calculateTax(clientId, total, billingPeriod.endDate, region, true, currencyCode)
+        ? await this.calculateRegionChargeTax(clientId, total, billingPeriod.endDate, region, currencyCode)
         : { taxAmount: 0, taxRate: 0 };
       return {
         type: "fixed", ticket_fixed_fee_id: row.entry_id,
