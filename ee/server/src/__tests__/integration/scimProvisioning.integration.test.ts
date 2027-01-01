@@ -12,8 +12,8 @@ import { ScimProvisioningService } from '@ee/lib/scim/service';
 const { getAdminConnectionMock } = vi.hoisted(() => ({ getAdminConnectionMock: vi.fn() }));
 
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: getAdminConnectionMock }));
-vi.mock('@alga-psa/core/rateLimit', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@alga-psa/core/rateLimit')>(),
+vi.mock('@alga-psa/core/rateLimit', async () => ({
+  ...await vi.importActual<typeof import('@alga-psa/core/rateLimit')>('@alga-psa/core/rateLimit'),
   TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: async () => ({ allowed: true, remaining: 10 }) }) },
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTenantTierAccess: async () => undefined }));
