@@ -1450,7 +1450,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     const groupCurrency = group.candidate.currencyCode?.trim() || undefined;
     if (summary.allKnown) {
       return (
-        <div className="flex items-center justify-end gap-1 font-semibold font-mono tabular-nums text-foreground">
+        <div className="flex items-center justify-end gap-1 font-semibold tabular-nums text-foreground">
           <Check className="h-3.5 w-3.5 text-success" />
           {money(summary.knownCents, groupCurrency)}
         </div>
@@ -1459,7 +1459,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     if (summary.hasKnown) {
       return (
         <div className="text-right">
-          <div className="font-semibold font-mono tabular-nums text-foreground">{money(summary.knownCents, groupCurrency)}</div>
+          <div className="font-semibold tabular-nums text-foreground">{money(summary.knownCents, groupCurrency)}</div>
           <div className="text-2xs text-muted-foreground">
             {t('automaticInvoices.amount.plusAtGeneration', {
               count: summary.atGenerationCount,
@@ -2618,7 +2618,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 <div className="ml-auto text-right leading-tight">
                   {selectionKnownCents > 0 ? (
                     <>
-                      <div className="font-semibold font-mono tabular-nums">{money(selectionKnownCents, selectionCurrencyCode)}</div>
+                      <div className="font-semibold tabular-nums">{money(selectionKnownCents, selectionCurrencyCode)}</div>
                       <div className="text-2xs text-primary-foreground/80">
                         {selectionAtGenerationCount > 0
                           ? t('automaticInvoices.summary.knownPlusAtGeneration', {
@@ -3031,7 +3031,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         </span>
                       );
                     }
-                    return <span className="font-medium font-mono tabular-nums">{money(amount, record.member.currencyCode?.trim() || record.group.candidate.currencyCode?.trim() || undefined)}</span>;
+                    return <span className="font-medium tabular-nums">{money(amount, record.member.currencyCode?.trim() || record.group.candidate.currencyCode?.trim() || undefined)}</span>;
                   }
                   return renderGroupAmountCell(record.group);
                 },

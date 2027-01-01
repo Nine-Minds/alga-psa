@@ -113,7 +113,6 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
             >
               <DatePicker
                 id="edit-credit-expiration-date"
-                placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                 clearable
                 value={expirationDate}
                 onChange={setExpirationDate}

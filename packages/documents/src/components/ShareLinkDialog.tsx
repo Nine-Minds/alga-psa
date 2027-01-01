@@ -347,7 +347,6 @@ export default function ShareLinkDialog({
                         onChange={setExpiryDate}
                         clearable
                         minDate={new Date()}
-                        placeholder={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
                       />
                     </FormField>
                   )}

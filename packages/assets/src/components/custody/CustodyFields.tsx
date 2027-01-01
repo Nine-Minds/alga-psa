@@ -182,7 +182,6 @@ export function CustodyDetailFields({
             clearable
             value={calendarDateToLocalDate(value.follow_up_on)}
             onChange={(date) => set('follow_up_on', date ? toCalendarDateString(date) ?? '' : '')}
-            placeholder={t('custody.fields.followUpPlaceholder', { defaultValue: 'Select a date' })}
           />
         </FormField>
       </div>

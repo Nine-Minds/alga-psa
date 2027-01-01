@@ -1306,7 +1306,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           >
                             <span className="font-medium">{o.vendor_name || o.vendor_id}</span>
                             {o.vendor_sku && (
-                              <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">
+                              <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">
                                 {o.vendor_sku}
                               </span>
                             )}

@@ -897,7 +897,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <FormField label={t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag' })} required={!automaticTag}
                 error={!automaticTag && !formData.asset_tag.trim() ? t('common:form.missing.enterValue') : null}>
               {automaticTag ? <p className="text-sm" aria-live="polite">
-                {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
+                {tagPreview ? <span className="font-identifier">{tagPreview}</span> : t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
                 <span className="ml-head text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}

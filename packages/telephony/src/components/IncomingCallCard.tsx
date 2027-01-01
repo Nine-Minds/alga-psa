@@ -225,7 +225,7 @@ export function IncomingCallCard({
           <p className="flex items-center gap-toolbar text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))]">
             <span>{stateLabel}</span>
             {live && (
-              <span id={`${idPrefix}-timer`} className="font-mono normal-case tabular-nums">
+              <span id={`${idPrefix}-timer`} className="normal-case tabular-nums">
                 {formatElapsed(elapsedMs)}
                 {timedOut ? '+' : ''}
               </span>

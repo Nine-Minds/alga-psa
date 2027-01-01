@@ -564,7 +564,7 @@ export function StockUnitsManager({
       dataIndex: 'serial_number',
       kind: 'identifier',
       render: (value: string | null | undefined) =>
-        value ? <span className="font-mono">{value}</span> : emptyCell,
+        value ? <span className="font-identifier">{value}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.product', 'Product'),
@@ -581,7 +581,7 @@ export function StockUnitsManager({
       keep: 7,
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
-        return mac ? <span className="font-mono">{mac}</span> : emptyCell;
+        return mac ? <span className="font-identifier">{mac}</span> : emptyCell;
       },
     },
     {
@@ -640,7 +640,7 @@ export function StockUnitsManager({
       cellClassName: 'text-right tabular-nums',
       render: (value: number | string | null | undefined, record: IStockUnit) => {
         const c = fmtCost(value, record.cost_currency);
-        return c ? <span className="font-mono">{c}</span> : emptyCell;
+        return c ? <span className="font-identifier">{c}</span> : emptyCell;
       },
     },
     {

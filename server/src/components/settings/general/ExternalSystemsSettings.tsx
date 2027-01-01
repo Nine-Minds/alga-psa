@@ -167,7 +167,7 @@ const ExternalSystemsSettings: React.FC = () => {
       dataIndex: 'key',
       kind: 'identifier',
       keep: 2,
-      render: (value: string) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
+      render: (value: string) => <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.urlTemplate'),

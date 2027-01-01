@@ -459,7 +459,7 @@ export function CycleCountsManager({
                           </p>
                           {unexpected.map((serial) => (
                             <div key={serial} className="flex items-center gap-toolbar text-sm">
-                              <span className="font-mono">{serial}</span>
+                              <span className="font-identifier">{serial}</span>
                               <CustomSelect
                                 id={`disposition-${line.service_id}-${serial}`}
                                 value={dispositions[serial] ?? ''}

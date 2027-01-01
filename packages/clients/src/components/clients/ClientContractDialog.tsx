@@ -208,7 +208,6 @@ export function ClientContractDialog({
             >
               <DatePicker
                 id="start-date"
-                placeholder={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}
                 clearable
                 className="w-full"
                 value={dateFromString(startDate)}
@@ -240,7 +239,6 @@ export function ClientContractDialog({
                 >
                   <DatePicker
                     id="end-date"
-                    placeholder={t('clientContractDialog.endDate', { defaultValue: 'End date' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate || '')}

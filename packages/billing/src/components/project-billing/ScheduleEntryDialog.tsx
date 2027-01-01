@@ -309,7 +309,6 @@ export default function ScheduleEntryDialog({
               value={triggerDate}
               onChange={setTriggerDate}
               clearable
-              placeholder={t('billing.entry.datePlaceholder', 'Select a date')}
             />
           </FormField>
         )}

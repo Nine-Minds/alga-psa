@@ -17,6 +17,7 @@ import {
 } from '@alga-psa/ui/components/ListToolbar';
 import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
 import type { ListState } from '@alga-psa/ui/lib/listAddress';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   getEmailLogMetrics,
@@ -278,9 +279,9 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
 
               <div>
                 <div className="text-xs text-[rgb(var(--color-text-500))] mb-label">{t('emailLogs.detail.metadata')}</div>
-                <pre className="text-xs bg-gray-50 border border-gray-200 rounded-md p-tile overflow-auto max-h-72">
+                <CodeBlock className="max-h-72">
                   {JSON.stringify(selected.metadata ?? {}, null, 2)}
-                </pre>
+                </CodeBlock>
               </div>
             </div>
           )}

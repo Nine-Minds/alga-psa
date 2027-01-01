@@ -453,7 +453,6 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   setHasChanges(true);
                   clearErrorIfSubmitted();
                 }}
-                placeholder={t('projectEdit.startDatePlaceholder', 'Select start date')}
               />
             </div>)}
 
@@ -472,7 +471,6 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   setHasChanges(true);
                   clearErrorIfSubmitted();
                 }}
-                placeholder={t('projectEdit.endDatePlaceholder', 'Select end date')}
               />
             </div>)}
           </div>

@@ -465,6 +465,7 @@ function ContractDiscountDialog({
           >
             <DatePicker
               id="contract-discount-start-date"
+              clearable
               value={dateFromString(form.start_date)}
               onChange={(date) => update('start_date', dateToString(date))}
             />

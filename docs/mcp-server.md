@@ -19,7 +19,7 @@ the AlgaPSA API under the **user's own** API token, inheriting their RBAC/ABAC. 
 governance — the user's MCP client is the human-in-the-loop.
 
 **Setup:**
-1. AlgaPSA → **Profile → API & MCP** → create a key.
+1. AlgaPSA → **Profile → API keys** (API & MCP in Enterprise) → create a key.
 2. Add to the MCP client config:
    ```json
    {
@@ -159,6 +159,15 @@ off, which is the default, `server/discover` and every `events/*` method answer 
 
 A client can then subscribe to ticket events and receive them at its own callback URL.
 See [MCP event subscriptions](./mcp-events.md).
+
+### Connected clients
+
+People see and disconnect the AI apps they connected themselves under **Profile → API & MCP**. Admins see
+the active connections of everyone in the workspace, including deactivated people, under **Settings → Security →
+API & MCP**, and can disconnect any of them. The *Last active* date there is approximate: it is the last time
+the app renewed its access. A disconnect revokes the app's tokens and deletes its event subscriptions at once.
+When an Admin does it from that list, the `mcp_connection.admin_revoked` entry in `audit_logs` records who did
+it, whose connection it was and which app.
 
 ### Admin API reference (EE, session-admin or API-key auth)
 

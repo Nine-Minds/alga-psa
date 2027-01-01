@@ -100,6 +100,8 @@ import { BucketOverlayInput } from './ContractWizard';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { toast } from 'react-hot-toast';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import {
   assignContractLineBillingProfile,
   getClientBillingProfilesForBilling,
@@ -2168,13 +2170,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   {t('contractLines.configuration.startDate', { defaultValue: 'Start date' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id ? (
-                                  <Input
+                                  <DatePicker
                                     id={`line-start-date-${line.contract_line_id}`}
-                                    type="date"
-                                    value={editLineData.start_date ?? ''}
-                                    onChange={(e) => setEditLineData({
+                                    label={t('contractLines.configuration.startDate', { defaultValue: 'Start date' })}
+                                    clearable
+                                    value={dateFromString(editLineData.start_date)}
+                                    onChange={(date) => setEditLineData({
                                       ...editLineData,
-                                      start_date: e.target.value || null,
+                                      start_date: dateToString(date) || null,
                                     })}
                                     className="mt-help"
                                   />
@@ -2189,13 +2192,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   {t('contractLines.configuration.endDate', { defaultValue: 'End date' })}
                                 </Label>
                                 {editingLineId === line.contract_line_id ? (
-                                  <Input
+                                  <DatePicker
                                     id={`line-end-date-${line.contract_line_id}`}
-                                    type="date"
-                                    value={editLineData.end_date ?? ''}
-                                    onChange={(e) => setEditLineData({
+                                    label={t('contractLines.configuration.endDate', { defaultValue: 'End date' })}
+                                    clearable
+                                    value={dateFromString(editLineData.end_date)}
+                                    onChange={(date) => setEditLineData({
                                       ...editLineData,
-                                      end_date: e.target.value || null,
+                                      end_date: dateToString(date) || null,
                                     })}
                                     className="mt-help"
                                   />
@@ -2334,7 +2338,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               {editingLineId === line.contract_line_id && services.some(service => service.typeConfig?.pricing_basis === 'unit' || service.service.item_kind === 'product' || service.configuration.configuration_type === 'Usage') && (
                                 <div className="md:col-span-2">
                                   <Label htmlFor={`quantity-effective-${line.contract_line_id}`}>{t('contractLines.services.semanticsEffectiveFrom', {defaultValue: 'Service pricing and measurement changes effective from'})}</Label>
-                                  <Input id={`quantity-effective-${line.contract_line_id}`} type="date" disabled={isSavingLine} value={effectiveBoundary} onChange={event => void handleEffectiveBoundaryChange(line.contract_line_id, event.target.value)} />
+                                  <DatePicker id={`quantity-effective-${line.contract_line_id}`} clearable disabled={isSavingLine} value={dateFromString(effectiveBoundary)} onChange={date => void handleEffectiveBoundaryChange(line.contract_line_id, dateToString(date))} />
                                   <p className="text-sm text-muted-foreground">{t('contractLines.services.prospectiveSemanticsHelp', {defaultValue: 'Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.'})}</p>
                                 </div>
                               )}

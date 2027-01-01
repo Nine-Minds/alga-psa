@@ -849,7 +849,6 @@ export function SalesOrdersManager({
             <FormField label={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}>
               <DatePicker
                 id="sales-order-expected-ship-date"
-                placeholder={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_ship_date)}

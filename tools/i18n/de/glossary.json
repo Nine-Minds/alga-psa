@@ -2371,6 +2371,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "hh",
+      "mm",
       "AlgaPay",
       "true",
       "{{field}}: {{from}} → {{to}}",
@@ -2400,6 +2402,7 @@
       "Android",
       "API",
       "API & MCP",
+      "App",
       "App ID",
       "App IDs",
       "App Store (iOS)",

@@ -4,7 +4,8 @@
       "profile": "Profiel",
       "security": "Beveiliging",
       "sso": "Single sign-on",
-      "apiKeys": "API & MCP",
+      "apiKeys": "API-sleutels",
+      "apiAndMcp": "API & MCP",
       "notifications": "Meldingen",
       "calendar": "Agenda",
       "keyboardShortcuts": "Sneltoetsen",
@@ -100,6 +101,7 @@
       "userRoles": "Gebruikersrollen",
       "policies": "Beleidsregels",
       "apiKeys": "API-sleutels",
+      "apiAndMcp": "API & MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Gebruikersinrichting",
       "servicePrincipals": "Serviceprincipals"
@@ -901,6 +903,33 @@
         "active": "Actief in bronsysteem",
         "inactive": "Inactief in bronsysteem"
       }
+    },
+    "mcpConnections": {
+      "title": "Verbonden MCP-clients",
+      "description": "De AI-apps die gebruikers via MCP met AlgaPSA hebben verbonden. Elke app werkt met de machtigingen van de eigenaar. De datum van de laatste activiteit is een benadering: die laat zien wanneer de app de toegang voor het laatst heeft vernieuwd.",
+      "searchPlaceholder": "Zoeken op eigenaar of app",
+      "columns": {
+        "owner": "Eigenaar",
+        "app": "App",
+        "host": "Host",
+        "connected": "Verbonden",
+        "lastActive": "Laatst actief (ca.)",
+        "actions": "Acties"
+      },
+      "inactiveOwner": "Inactief",
+      "unknownOwner": "Onbekende eigenaar",
+      "neverActive": "Nooit",
+      "empty": "Geen verbonden clients.",
+      "disconnect": "Verbinding verbreken",
+      "subscriptionsLink": "MCP-abonnementen bekijken",
+      "dialog": {
+        "title": "Verbinding met client verbreken",
+        "message": "‘{{app}}’ loskoppelen? Deze verbinding is van {{owner}}. De toegang eindigt direct en ook de gebeurtenisabonnementen van de client worden verwijderd. Om weer verbinding te maken, moet de eigenaar de app opnieuw autoriseren."
+      },
+      "errors": {
+        "loadFailed": "Kan verbindingen niet laden.",
+        "disconnectFailed": "Kan de verbinding niet verbreken."
+      }
     }
   },
   "platformUpdates": {
@@ -981,6 +1010,10 @@
       "invalidExpiration": "Kies een geldige vervaldatum voor deze API-sleutel.",
       "notFound": "API-sleutel niet gevonden.",
       "rateLimitsPositive": "API-limieten moeten positieve gehele getallen zijn."
+    },
+    "mcpConnections": {
+      "internalOnly": "Toestemming geweigerd: het beheer van MCP-verbindingen is voorbehouden aan interne gebruikers",
+      "notFound": "Verbinding niet gevonden."
     },
     "webhooks": {
       "invalidInput": "Controleer de webhook-instellingen en probeer het opnieuw.",

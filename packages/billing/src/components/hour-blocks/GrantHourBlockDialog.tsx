@@ -282,6 +282,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
               services.map((service) => (
                 <FormField key={service.service_id} layout="inline" label={service.service_name}>
                   <Checkbox
+                    id={`grant-hour-block-scope-${service.service_id}`}
                     checked={scopeServiceIds.has(service.service_id)}
                     onChange={() => toggleScope(service.service_id)}
                   />

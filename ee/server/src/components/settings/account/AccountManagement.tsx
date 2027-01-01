@@ -2046,7 +2046,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <p className="font-semibold">{t('productUpgrade.failedTitle')}</p>
                 <p className="text-sm">{t('productUpgrade.failedBody')}</p>
                 {productUpgradeStatus.error && (
-                  <p className="text-sm mt-fact font-mono break-words">{productUpgradeStatus.error}</p>
+                  <p className="text-sm mt-fact break-words">{productUpgradeStatus.error}</p>
                 )}
               </AlertDescription>
             </Alert>

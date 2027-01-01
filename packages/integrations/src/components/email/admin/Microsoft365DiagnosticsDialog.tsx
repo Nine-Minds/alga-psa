@@ -12,6 +12,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { CheckCircle, AlertCircle, XCircle, Clock, Copy } from 'lucide-react';
 import type { PublicEmailProvider } from '../types';
 import { runMicrosoft365Diagnostics } from '@alga-psa/integrations/actions';
@@ -242,9 +243,9 @@ export function Microsoft365DiagnosticsDialog({
                       </div>
                     )}
                     {step.data && (
-                      <pre className="text-xs bg-muted rounded p-2 overflow-auto">
+                      <CodeBlock>
                         {JSON.stringify(step.data, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     )}
                   </div>
                 </details>

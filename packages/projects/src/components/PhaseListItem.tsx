@@ -357,7 +357,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               <DatePicker
                 value={editingStartDate}
                 onChange={(date: Date | undefined) => onStartDateChange?.(date)}
-                placeholder={t('phases.startDatePlaceholder')}
+                label={t('phases.startDate')}
                 className="w-full"
                 clearable={true}
               />
@@ -368,7 +368,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               <DatePicker
                 value={editingEndDate}
                 onChange={(date: Date | undefined) => onEndDateChange?.(date)}
-                placeholder={t('phases.endDatePlaceholder')}
+                label={t('phases.endDate')}
                 className="w-full"
                 clearable={true}
               />

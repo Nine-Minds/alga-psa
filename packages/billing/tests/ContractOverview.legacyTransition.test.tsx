@@ -50,6 +50,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => null,
   useTranslation: () => ({ t: translate }),
+  useOptionalI18n: () => null,
   useFormatters: () => ({
     formatCurrency: (amount: number, currencyCode: string) =>
       `${currencyCode} ${amount.toFixed(2)}`,

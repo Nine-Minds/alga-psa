@@ -19,6 +19,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import {
   applyClientMergeAccountingRemap,
   mergeClientIntoParent,
@@ -815,29 +816,29 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         <p className="text-sm font-medium">
           {t('mergeClients.billingStrategyHeading', { defaultValue: 'Bill merged work and devices under' })}
         </p>
-        {([
-          ['source_profile', t('mergeClients.billingStrategySource', {
-            defaultValue: '{{source}} billing profile, kept as a separate profile on {{target}}',
-            source: preview?.sourceClientName ?? '',
-            target: preview?.targetClientName ?? '',
-          })],
-          ['target_default', t('mergeClients.billingStrategyTarget', {
-            defaultValue: '{{target}} default billing profile',
-            target: preview?.targetClientName ?? '',
-          })],
-        ] as const).map(([value, label]) => (
-          <label key={value} className="flex items-start gap-toolbar text-sm" htmlFor={`merge-billing-strategy-${value}`}>
-            <input
-              id={`merge-billing-strategy-${value}`}
-              type="radio"
-              name="merge-billing-strategy"
-              className="mt-1"
-              checked={billingStrategy === value}
-              onChange={() => setBillingStrategy(value)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
+        <RadioGroup
+          name="merge-billing-strategy"
+          label={t('mergeClients.billingStrategyHeading', { defaultValue: 'Bill merged work and devices under' })}
+          value={billingStrategy}
+          onChange={(strategy) => setBillingStrategy(strategy as typeof billingStrategy)}
+          options={[
+            {
+              value: 'source_profile',
+              label: t('mergeClients.billingStrategySource', {
+                defaultValue: '{{source}} billing profile, kept as a separate profile on {{target}}',
+                source: preview?.sourceClientName ?? '',
+                target: preview?.targetClientName ?? '',
+              }),
+            },
+            {
+              value: 'target_default',
+              label: t('mergeClients.billingStrategyTarget', {
+                defaultValue: '{{target}} default billing profile',
+                target: preview?.targetClientName ?? '',
+              }),
+            },
+          ]}
+        />
         <p className="text-xs text-gray-500">
           {t('mergeClients.billingStrategyHelp', {
             defaultValue:

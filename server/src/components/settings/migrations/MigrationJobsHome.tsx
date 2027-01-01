@@ -667,7 +667,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         {progress.map((item) => (
           <li key={item.name} className="flex items-center justify-between gap-2">
             <span className="truncate">{item.name}</span>
-            <span className="shrink-0 font-mono">
+            <span className="shrink-0 tabular-nums">
               {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
             </span>
           </li>

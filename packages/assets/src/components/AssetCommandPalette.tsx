@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
 import { Command } from 'cmdk';
 import { Search, Plus, RefreshCw, XCircle, ArrowUpRight, ChevronsRight } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { KeyCap } from '@alga-psa/ui/components/Code';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import type { Asset } from '@alga-psa/types';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
@@ -169,9 +171,7 @@ export function AssetCommandPalette({
               })}
               className="flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
             />
-            <kbd className="hidden sm:inline-flex select-none items-center gap-fact rounded border border-gray-200 bg-white px-2 text-[10px] font-medium text-gray-500">
-              <span className="text-xs">ESC</span>
-            </kbd>
+            <KeyCap className="hidden select-none text-xs text-gray-500 sm:inline-flex">ESC</KeyCap>
           </div>
 
           <Command.List className="max-h-80 overflow-y-auto px-3 py-2">
@@ -212,9 +212,7 @@ export function AssetCommandPalette({
                     </span>
                   </span>
                   {action.shortcut && (
-                    <kbd className="inline-flex select-none items-center gap-1 rounded border border-gray-200 bg-gray-50 px-2 text-[10px] font-medium text-gray-500">
-                      {action.shortcut}
-                    </kbd>
+                    <KeyCap className="select-none text-[10px] text-gray-500">{action.shortcut}</KeyCap>
                   )}
                 </Command.Item>
               ))}
@@ -269,9 +267,9 @@ export function AssetCommandPalette({
                     defaultValue: 'Keep typing to search across the full asset list. Tickets and client lookup will arrive in a later drop.'
                   })}
                 </span>
-                <kbd className="inline-flex select-none items-center gap-1 rounded border border-gray-200 bg-white px-2 text-[10px] font-medium text-gray-500">
+                <Badge variant="default-muted" size="sm">
                   {t('assetCommandPalette.hint.badge', { defaultValue: 'Coming soon' })}
-                </kbd>
+                </Badge>
               </div>
             </Command.Group>
           </Command.List>

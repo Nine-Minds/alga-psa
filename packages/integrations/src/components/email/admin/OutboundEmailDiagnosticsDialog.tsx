@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { CheckCircle, AlertCircle, XCircle, Clock, Copy, Download, Send, RefreshCw } from 'lucide-react';
 import type {
   OutboundEmailDiagnosticsReport,
@@ -413,7 +414,7 @@ export function OutboundEmailDiagnosticsDialog({
               {copied && <p role="status" className="text-sm text-muted-foreground">{t('outboundDiagnostics.copyConfirmed', { defaultValue: 'Report copied to clipboard.' })}</p>}
               <details>
                 <summary className="cursor-pointer text-sm font-medium">{t('outboundDiagnostics.technicalDetails', { defaultValue: 'Technical details for support' })}</summary>
-                <pre className="mt-head max-h-80 overflow-auto rounded bg-muted p-tile text-xs">{bundleJson}</pre>
+                <CodeBlock className="mt-head max-h-80">{bundleJson}</CodeBlock>
               </details>
             </div>
           </div>

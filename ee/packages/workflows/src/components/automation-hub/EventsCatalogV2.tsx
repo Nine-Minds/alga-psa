@@ -1,5 +1,6 @@
 'use client';
 
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
@@ -824,7 +825,7 @@ const SchemaForm: React.FC<{
             // ignore parse errors
           }
         }}
-        className="font-mono text-xs min-h-[220px]"
+        className="font-code text-xs min-h-[220px]"
       />
     );
   }
@@ -910,7 +911,7 @@ const EventCard: React.FC<{
               <div className="font-semibold text-gray-900 truncate">{entry.name}</div>
               <EventStatusBadge status={entry.status} />
             </div>
-            <div className="text-xs text-gray-500 font-mono truncate">{entry.event_type}</div>
+            <div className="text-xs text-gray-500 font-identifier truncate">{entry.event_type}</div>
           </div>
         </div>
         <div className="flex items-center gap-toolbar shrink-0">
@@ -1341,7 +1342,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
               <div className="flex items-start justify-between gap-block">
                 <div>
                   <div className="text-lg font-semibold text-gray-900">{selectedEvent.name}</div>
-                  <div className="text-xs font-mono text-gray-500">{selectedEvent.event_type}</div>
+                  <div className="text-xs font-identifier text-gray-500">{selectedEvent.event_type}</div>
                   <div className="mt-fact text-sm text-gray-600">{selectedEvent.description ?? '—'}</div>
                   <div className="mt-fact flex items-center gap-toolbar flex-wrap">
                     <SourceBadge source={selectedEvent.source} />
@@ -1376,7 +1377,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                   <div className="text-sm font-semibold text-gray-800">{t('automation.eventsCatalog.details.schema.heading', { defaultValue: 'Schema' })}</div>
                   <div className="flex items-center gap-toolbar">
                     {selectedEvent.payload_schema_ref && (
-                      <div className="text-xs font-mono text-gray-500">{selectedEvent.payload_schema_ref}</div>
+                      <div className="text-xs font-identifier text-gray-500">{selectedEvent.payload_schema_ref}</div>
                     )}
                     <Button id="workflow-event-details-view-full-schema" variant="ghost" size="sm" onClick={openFullSchema}>
                       {t('automation.eventsCatalog.details.schema.viewFull', { defaultValue: 'View full schema' })}
@@ -1398,7 +1399,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                         return (
                           <div key={key} className="rounded border border-gray-200 bg-white px-2 py-2">
                             <div className="flex items-center gap-toolbar">
-                              <div className="text-xs font-mono text-gray-900 truncate">{key}</div>
+                              <div className="text-xs font-code text-gray-900 truncate">{key}</div>
                               {required && <Badge variant="error" size="sm">{t('automation.eventsCatalog.details.schema.required', { defaultValue: 'required' })}</Badge>}
                               {type && <Badge className="text-[10px] bg-gray-100 text-gray-700 border-gray-200">{String(type)}</Badge>}
                             </div>
@@ -1441,7 +1442,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                             {wf.is_paused && <Badge variant="warning" size="sm">{t('automation.eventsCatalog.details.attached.pausedBadge', { defaultValue: 'Paused' })}</Badge>}
                             {!wf.is_visible && <Badge className="text-[10px] bg-gray-100 text-gray-600 border-gray-200">{t('automation.eventsCatalog.details.attached.hiddenBadge', { defaultValue: 'Hidden' })}</Badge>}
                           </div>
-                          <div className="text-xs text-gray-500 font-mono truncate">{wf.workflow_id} · v{wf.published_version ?? '—'}</div>
+                          <div className="text-xs text-gray-500 font-identifier truncate">{wf.workflow_id} · v{wf.published_version ?? '—'}</div>
                         </div>
                         <div className="flex items-center gap-toolbar shrink-0">
                           <Button id={`workflow-event-details-open-workflow-${wf.workflow_id}`} asChild variant="outline" size="sm">
@@ -1507,8 +1508,8 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                   {t('automation.eventsCatalog.schemaModal.copy', { defaultValue: 'Copy' })}
                 </Button>
               </div>
-              <pre
-                className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+              <CodeBlock
+                className="text-[11px] leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: syntaxHighlightJson(JSON.stringify(fullSchema, null, 2)) }}
               />
             </div>
@@ -1666,12 +1667,12 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
                     <div key={row.event_id} className="rounded border border-gray-200 bg-white px-3 py-2">
                       <div className="flex items-center justify-between gap-toolbar">
                         <div className="min-w-0">
-                          <div className="text-xs text-gray-500 font-mono truncate">{row.event_id}</div>
+                          <div className="text-xs text-gray-500 font-identifier truncate">{row.event_id}</div>
                           <div className="text-sm text-gray-700 truncate">
                             {row.status.toUpperCase()} {row.correlation_key ? `· key=${row.correlation_key}` : ''}
                           </div>
                           {row.payload_schema_ref && (
-                            <div className="text-[11px] text-gray-500 font-mono truncate">{row.payload_schema_ref}</div>
+                            <div className="text-[11px] text-gray-500 font-identifier truncate">{row.payload_schema_ref}</div>
                           )}
                         </div>
                         {row.matched_run_id && (
@@ -1683,7 +1684,7 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
                         )}
                       </div>
                       {row.payload && (
-                        <div className="mt-help text-[11px] text-gray-600 font-mono whitespace-pre-wrap break-words">
+                        <div className="mt-help text-[11px] text-gray-600 font-code whitespace-pre-wrap break-words">
                           {JSON.stringify(row.payload).slice(0, 220)}{JSON.stringify(row.payload).length > 220 ? '…' : ''}
                         </div>
                       )}
@@ -1967,7 +1968,7 @@ const SimulateDialog: React.FC<{
               id="simulate-json"
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
-              className="font-mono"
+              className="font-code"
             />
             </FormField>
           )}
@@ -2000,11 +2001,11 @@ const SimulateDialog: React.FC<{
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                 <div>
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.status', { defaultValue: 'Status' })}</div>
-                  <div className="font-mono">{String((result as any)?.status ?? '—')}</div>
+                  <div>{String((result as any)?.status ?? '—')}</div>
                 </div>
                 <div>
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.eventId', { defaultValue: 'Event ID' })}</div>
-                  <div className="font-mono">{String((result as any)?.eventId ?? '—')}</div>
+                  <div className="font-identifier">{String((result as any)?.eventId ?? '—')}</div>
                 </div>
               </div>
               {Array.isArray((result as any)?.startedRuns) && (result as any).startedRuns.length > 0 && (
@@ -2012,7 +2013,7 @@ const SimulateDialog: React.FC<{
                   <div className="text-xs text-gray-500">{t('automation.eventsCatalog.simulateDialog.result.startedRuns', { defaultValue: 'Started runs' })}</div>
                   {(result as any).startedRuns.slice(0, 5).map((id: string) => (
                     <div key={id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white px-2 py-1">
-                      <div className="font-mono text-xs truncate">{id}</div>
+                      <div className="font-identifier text-xs truncate">{id}</div>
                       <Button id={`workflow-event-simulate-open-run-${id}`} asChild variant="outline" size="sm">
                         <Link href={`/msp/workflows/runs/${encodeURIComponent(id)}`}>{t('automation.eventsCatalog.simulateDialog.result.open', { defaultValue: 'Open' })}</Link>
                       </Button>
@@ -2170,7 +2171,7 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
               <TextArea
                 value={schemaJson}
                 onChange={(e) => setSchemaJson(e.target.value)}
-                className="font-mono"
+                className="font-code"
               />
             </FormField>
           )}

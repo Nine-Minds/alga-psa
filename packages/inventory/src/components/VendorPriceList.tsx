@@ -199,7 +199,7 @@ export function VendorPriceList({
                     <span className="font-medium">{o.service_name || o.service_id}</span>
                     {o.sku && <span className="ml-2 text-xs text-gray-500">{o.sku}</span>}
                   </td>
-                  <td className="py-list-row px-2 font-mono text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
+                  <td className="py-list-row px-2 font-identifier text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
                   <td className="py-list-row px-2 text-right tabular-nums">
                     {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency ?? defaultCurrencyCode) : t('common.emptyValue', '—')}
                   </td>

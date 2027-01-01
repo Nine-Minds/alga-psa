@@ -925,7 +925,8 @@
       "edit": "Bewerken",
       "upload": "Uploaden",
       "closePreview": "Voorbeeld sluiten",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "close": "Sluiten"
     },
     "viewMode": {
       "grid": "Raster",
@@ -1711,12 +1712,42 @@
     "selectedCount": "{{count}} geselecteerd",
     "clearAll": "Alles wissen"
   },
+  "datePicker": {
+    "clear": "Wissen",
+    "today": "Vandaag",
+    "tomorrow": "Morgen",
+    "yesterday": "Gisteren",
+    "selectToday": "Vandaag selecteren",
+    "openCalendar": "Kalender openen",
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand",
+    "previousYear": "Vorig jaar",
+    "nextYear": "Volgend jaar",
+    "monthAndYear": "Maand en jaar selecteren",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "jjjj"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Sluiten",
+    "empty": "leeg",
+    "footerBoth": "Kies een dag om verder te gaan, kies een tijd om op te slaan en te sluiten",
+    "footerDateOnly": "Kies een dag om op te slaan en te sluiten",
+    "footerTimeOnly": "Kies een tijd om op te slaan en te sluiten",
+    "invalidDate": "Geen datum, waarde blijft: {{value}}",
+    "invalidTime": "Geen tijd, waarde blijft: {{value}}",
+    "unavailableDate": "Deze dag kan niet worden gekozen, waarde blijft: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Tijd selecteren",
-    "hour": "Uur",
-    "minute": "Minuut",
-    "period": "Dagdeel",
-    "open": "Tijdkiezer openen"
+    "open": "Tijdkiezer openen",
+    "heading": "Tijd",
+    "format": {
+      "hour": "uu",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Tijdzone selecteren...",

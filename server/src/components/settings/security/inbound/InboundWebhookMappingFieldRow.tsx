@@ -230,7 +230,7 @@ function StaticInput({ field, value, onChange, scope }: StaticInputProps) {
     return (
       <TextArea
         id={inputId}
-        className="font-mono"
+        className="font-code"
         rows={3}
         value={value}
         placeholder="{}"

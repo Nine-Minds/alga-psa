@@ -70,7 +70,7 @@ export function EntraDirectConsentDialog({
           <ul className="space-y-fact" id="entra-direct-consent-scopes">
             {ENTRA_SCOPE_DISCLOSURES.map((entry) => (
               <li key={entry.scope} className="min-w-0 text-sm">
-                <p className="truncate font-mono text-xs text-foreground">{entry.scope}</p>
+                <p className="truncate font-identifier text-xs text-foreground">{entry.scope}</p>
                 <p className="text-sm text-muted-foreground">{t(entry.glossKey)}</p>
               </li>
             ))}

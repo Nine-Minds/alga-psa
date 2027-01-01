@@ -5,6 +5,7 @@ import { ChevronRight, ChevronDown, Package, Variable, Hash, ToggleLeft, List, B
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   TypeCompatibility,
   getTypeCompatibility,
@@ -407,7 +408,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                     {t('sourceDataTree.vars.emptyConjunction', { defaultValue: 'or an' })}{' '}
                     <span className="font-medium">{t('sourceDataTree.vars.assignStep', { defaultValue: 'Set variables' })}</span>{' '}
                     {t('sourceDataTree.vars.emptySuffix', { defaultValue: 'step to populate' })}{' '}
-                    <code className="font-mono">vars.&lt;name&gt;</code>.
+                    <Code>vars.&lt;name&gt;</Code>.
                   </div>
                 ) : (
                   context.vars.map(stepVar => {

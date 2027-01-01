@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, Input, Button, Alert, AlertDescription } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import TwoFactorInput from './TwoFA';
 import type {
   ForcedEnrollmentCredentials,
@@ -119,7 +120,7 @@ export default function PolicyTwoFactorFlow({
           {secret && (
             <p className="text-xs text-center text-[rgb(var(--color-text-500))]">
               {t('auth.twoFactor.enroll.manualKey')}{' '}
-              <code className="font-mono break-all" id={`${idPrefix}-2fa-enroll-secret`}>{secret}</code>
+              <Code className="break-all" id={`${idPrefix}-2fa-enroll-secret`}>{secret}</Code>
             </p>
           )}
           <Input

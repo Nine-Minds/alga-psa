@@ -157,12 +157,12 @@ export function UnitHistoryDialog({
             <div className="grid gap-block text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <div className="text-xs text-gray-500">{t('stockUnits.detail.serial', 'Serial')}</div>
-                <div className="font-mono">{detail.unit.serial_number || t('common.emptyValue', '—')}</div>
+                <div className="font-identifier">{detail.unit.serial_number || t('common.emptyValue', '—')}</div>
               </div>
               {detail.unit.mac_address && (
                 <div>
                   <div className="text-xs text-gray-500">{t('stockUnits.detail.mac', 'MAC')}</div>
-                  <div className="font-mono">{fmtMac(detail.unit.mac_address)}</div>
+                  <div className="font-identifier">{fmtMac(detail.unit.mac_address)}</div>
                 </div>
               )}
               <div>
@@ -175,7 +175,7 @@ export function UnitHistoryDialog({
               </div>
               <div>
                 <div className="text-xs text-gray-500">{t('stockUnits.detail.unitCost', 'Unit cost')}</div>
-                <div className="font-mono">
+                <div className="tabular-nums">
                   {detail.unit.unit_cost == null
                     ? t('common.emptyValue', '—')
                     : money(Number(detail.unit.unit_cost), detail.unit.cost_currency ?? undefined)}
@@ -184,13 +184,13 @@ export function UnitHistoryDialog({
               {detail.unit.received_at && (
                 <div>
                   <div className="text-xs text-gray-500">{t('stockUnits.detail.received', 'Received')}</div>
-                  <div className="font-mono">{fmtDate(detail.unit.received_at)}</div>
+                  <div className="tabular-nums">{fmtDate(detail.unit.received_at)}</div>
                 </div>
               )}
               {detail.unit.delivered_at && (
                 <div>
                   <div className="text-xs text-gray-500">{t('stockUnits.detail.delivered', 'Delivered')}</div>
-                  <div className="font-mono">{fmtDate(detail.unit.delivered_at)}</div>
+                  <div className="tabular-nums">{fmtDate(detail.unit.delivered_at)}</div>
                 </div>
               )}
               {detail.unit.asset_id && (
@@ -218,15 +218,15 @@ export function UnitHistoryDialog({
                   <div className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-gray-400" />
                   <div className="flex flex-wrap items-baseline justify-between gap-toolbar">
                     <div className="text-sm font-medium">{movement.movement_type}</div>
-                    <div className="font-mono text-xs text-gray-500">
+                    <div className="tabular-nums text-xs text-gray-500">
                       {fmtDateTime(movement.created_at) || t('common.emptyValue', '—')}
                     </div>
                   </div>
                   <div className="mt-fact flex flex-wrap gap-x-toolbar gap-y-1 text-xs text-gray-600">
                     <span>
-                      {t('stockUnits.qty', 'Qty')} <span className="font-mono">{movement.quantity}</span>
+                      {t('stockUnits.qty', 'Qty')} <span className="tabular-nums">{movement.quantity}</span>
                     </span>
-                    <span className="font-mono text-gray-500">
+                    <span className="text-gray-500">
                       {locationName(movement.from_location_id)} → {locationName(movement.to_location_id)}
                     </span>
                   </div>

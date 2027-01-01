@@ -292,7 +292,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             id="apply-template-start-date"
             value={startDate}
             onChange={setStartDate}
-            placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
             clearable
           />
         </FormField>

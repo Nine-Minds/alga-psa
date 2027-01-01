@@ -354,6 +354,7 @@ const ContractLineServiceForm: React.FC<ContractLineServiceFormProps> = ({
           >
             <DatePicker
               id="service-configuration-effective-boundary"
+              clearable
               value={dateFromString(effectiveBoundary)}
               onChange={(date) => setEffectiveBoundary(dateToString(date))}
             />

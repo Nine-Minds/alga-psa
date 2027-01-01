@@ -24,6 +24,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useOptionalI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   assetActionErrorMessage,
   isAssetActionError,
@@ -352,9 +353,9 @@ export function LicenseFormDialog({
             {isEdit && license?.has_product_key ? (
               <div id={`${id}-key-current`} className="flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                 <span>{t('licenses.form.currentKey', { defaultValue: 'Current product key:' })}</span>
-                <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                <Code boxed className="text-xs">
                   {revealedKey ?? license.product_key_masked ?? '••••'}
-                </code>
+                </Code>
                 {canReveal && revealedKey === null ? (
                   <Button id={`${id}-key-reveal`} type="button" variant="outline" size="sm" onClick={() => void handleReveal()}>
                     {t('licenses.productKey.reveal', { defaultValue: 'Reveal' })}

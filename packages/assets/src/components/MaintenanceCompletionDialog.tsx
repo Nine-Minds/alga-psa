@@ -8,7 +8,6 @@ import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from "react";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Input } from "@alga-psa/ui/components/Input";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getCurrentDateInUserTimeZone } from "@alga-psa/core";
@@ -171,6 +170,7 @@ export function MaintenanceCompletionDialog({
           >
             <DatePicker
               id={`${idPrefix}-maintenance-performed-date`}
+              clearable
               value={dateFromString(performedDate)}
               onChange={(date) => setPerformedDate(dateToString(date))}
             />

@@ -17,6 +17,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { useTierFeature } from 'server/src/context/TierContext';
 import { TIER_FEATURES } from '@alga-psa/types';
 
@@ -183,9 +184,9 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
           >
             <SettingsField label={t('security.scim.connection.url', { defaultValue: 'Tenant URL' })}>
               <SettingsRow>
-                <code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
+                <Code boxed className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
                   {endpoint}
-                </code>
+                </Code>
                 <Button
                   id="copy-scim-endpoint-button"
                   variant="outline"
@@ -209,9 +210,9 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   })}
                 </p>
                 <SettingsRow>
-                  <code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded bg-[rgb(var(--color-card))] px-control-x text-xs text-[rgb(var(--color-text-800))]">
+                  <Code boxed className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all bg-[rgb(var(--color-card))] px-control-x text-xs text-[rgb(var(--color-text-800))]">
                     {oneTimeToken}
-                  </code>
+                  </Code>
                   <Button
                     id="copy-scim-token-button"
                     variant="outline"
@@ -268,7 +269,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
               </SettingsFact>
               {connection.lastErrorCode && (
                 <SettingsFact label={t('security.scim.health.lastError', { defaultValue: 'Last error' })}>
-                  <span className="font-mono text-xs text-[rgb(var(--badge-error-text))]">{connection.lastErrorCode}</span>
+                  <span className="font-identifier text-xs text-[rgb(var(--badge-error-text))]">{connection.lastErrorCode}</span>
                 </SettingsFact>
               )}
             </SettingsFacts>
@@ -376,7 +377,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                         : t('security.scim.state.inactive', { defaultValue: 'Inactive upstream' })}
                     </div>
                   </div>
-                  <div className="font-mono text-xs text-[rgb(var(--badge-warning-text))]">{identity.failureReason}</div>
+                  <div className="font-identifier text-xs text-[rgb(var(--badge-warning-text))]">{identity.failureReason}</div>
                 </div>
               ))}
             </SettingsSection>

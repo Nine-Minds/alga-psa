@@ -368,7 +368,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     <DateTimePicker
                       value={startTime}
                       onChange={setStartTime}
-                      placeholder={t('workItemPicker.placeholders.startTime', { defaultValue: 'Start time' })}
+                      label={t('workItemPicker.placeholders.startTime', { defaultValue: 'Start time' })}
                       id="adhoc-start-time"
                     />
                   </FormField>
@@ -376,7 +376,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     <DateTimePicker
                       value={endTime}
                       onChange={setEndTime}
-                      placeholder={t('workItemPicker.placeholders.endTime', { defaultValue: 'End time' })}
+                      label={t('workItemPicker.placeholders.endTime', { defaultValue: 'End time' })}
                       id="adhoc-end-time"
                       minDate={startTime}
                     />
@@ -548,7 +548,6 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   }}
                   placeholder={t('workItemPicker.filters.startDate', { defaultValue: 'Start date' })}
                   className="w-full"
-                  collapsible
                   clearable
                 />
               </div>
@@ -563,7 +562,6 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   }}
                   placeholder={t('workItemPicker.filters.endDate', { defaultValue: 'End date' })}
                   className="w-full"
-                  collapsible
                   clearable
                 />
               </div>

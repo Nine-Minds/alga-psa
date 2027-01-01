@@ -459,7 +459,7 @@ export default function ProductMarketplacePanel({
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.offerName}</div>
             {row.externalOfferCode && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.externalOfferCode}
               </div>
             )}
@@ -766,17 +766,18 @@ export default function ProductMarketplacePanel({
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-toolbar">
-          <div className="flex items-end gap-toolbar">
-            <div>
+          <div className="flex min-w-0 flex-wrap items-end gap-toolbar">
+            <div className="min-w-0">
               <Label htmlFor="product-marketplace-publish-date">
                 {t('marketplace.product.policy.effectiveDate', { defaultValue: 'Publication effective date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="product-marketplace-publish-date"
-                type="date"
-                value={publishEffectiveDate}
-                onChange={(e) => {
-                  setPublishEffectiveDate(e.target.value);
+                clearable
+                className="w-short-control max-w-full"
+                value={dateFromString(publishEffectiveDate)}
+                onChange={(date) => {
+                  setPublishEffectiveDate(dateToString(date));
                   setCatalogPreview(null);
                 }}
               />
@@ -1073,6 +1074,7 @@ export default function ProductMarketplacePanel({
               <FormField label={t('marketplace.product.manualCost.effectiveDate', { defaultValue: 'Effective start' })} required error={String((manualEffectiveStart) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <DatePicker
                   id="product-manual-cost-effective-start"
+                  clearable
                   value={dateFromString(manualEffectiveStart)}
                   onChange={(date) => setManualEffectiveStart(dateToString(date))}
                 />

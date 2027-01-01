@@ -67,7 +67,7 @@ function MarginReportBody({
       render: (v: any, rec) => (
         <div className="flex items-center gap-toolbar">
           <span>{v || t('common.emptyValue', '—')}</span>
-          {rec.sku ? <span className="font-mono text-xs text-gray-500">{rec.sku}</span> : null}
+          {rec.sku ? <span className="font-identifier text-xs text-gray-500">{rec.sku}</span> : null}
         </div>
       ),
     },
@@ -226,11 +226,11 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
             <ListToolbarRow className="items-end">
               <div>
                 <Label className="block mb-label" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-                <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+                <DatePicker id="margin-report-from" label={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
               </div>
               <div>
                 <Label className="block mb-label" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-                <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+                <DatePicker id="margin-report-to" label={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
               </div>
               <Button id="margin-report-run" onClick={run} disabled={loading}>
                 {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}

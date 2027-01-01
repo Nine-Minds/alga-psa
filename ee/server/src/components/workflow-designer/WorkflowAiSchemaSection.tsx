@@ -26,6 +26,7 @@ import {
 } from '@alga-psa/workflows/authoring';
 import { useWorkflowAiSchemaTypeOptions } from '@alga-psa/workflows/hooks/useWorkflowEnumOptions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { TFunction } from 'i18next';
 
 type WorkflowAiSchemaSectionProps = {
@@ -304,9 +305,9 @@ const FieldEditor: React.FC<{
           </label>
         ) : (
           <label className="flex items-center gap-toolbar text-xs font-medium text-gray-700">
-            <input
+            <Checkbox
+              id={`workflow-ai-schema-required-${field.id}`}
               aria-label={t('aiSchemaSection.required', { defaultValue: 'Required' })}
-              type="checkbox"
               checked={Boolean(field.required)}
               disabled={disabled}
               onChange={(event) => onUpdate(field.id, (current) => ({ ...current, required: event.target.checked }))}
@@ -318,9 +319,9 @@ const FieldEditor: React.FC<{
 
       {isArray && (
         <label className="mt-field flex items-center gap-toolbar text-xs font-medium text-gray-700">
-          <input
+          <Checkbox
+            id={`workflow-ai-schema-required-${field.id}`}
             aria-label={t('aiSchemaSection.required', { defaultValue: 'Required' })}
-            type="checkbox"
             checked={Boolean(field.required)}
             disabled={disabled}
             onChange={(event) => onUpdate(field.id, (current) => ({ ...current, required: event.target.checked }))}
@@ -576,7 +577,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
             disabled={disabled}
             onChange={(event) => emitAdvancedMode(event.target.value)}
             rows={16}
-            className="font-mono text-xs"
+            className="font-code text-xs"
           />
           <div className="text-[11px] text-gray-500">
             {t('aiSchemaSection.advancedHelperText', {

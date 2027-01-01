@@ -247,7 +247,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                 <SettingsFacts>
                   {consent?.termsVersion ? (
                     <SettingsFact label={t("aiConsent.termsVersion", { defaultValue: "Terms version" })}>
-                      <span id="appliance-ai-consent-terms-version" className="font-mono">
+                      <span id="appliance-ai-consent-terms-version" className="font-identifier">
                         {consent.termsVersion}
                       </span>
                     </SettingsFact>

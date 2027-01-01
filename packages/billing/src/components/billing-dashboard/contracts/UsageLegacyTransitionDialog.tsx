@@ -208,6 +208,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
           >
             <DatePicker
               id="usage-legacy-effective-boundary"
+              clearable
               value={dateFromString(effectiveBoundary)}
               onChange={(date) => {
                 setDateError(null);

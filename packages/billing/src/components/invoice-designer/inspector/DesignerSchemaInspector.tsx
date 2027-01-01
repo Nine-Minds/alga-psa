@@ -36,6 +36,7 @@ import {
 import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
 import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
@@ -191,7 +192,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
             onClick={() => choose(option.path)}
           >
             <span className="font-medium text-slate-800 dark:text-slate-200">{option.label}</span>{' '}
-            <span className="font-mono text-[10px] text-slate-500">{`{{${option.path}}}`}</span>
+            <span className="font-code text-[10px] text-slate-500">{`{{${option.path}}}`}</span>
           </button>
         ))}
       </div>
@@ -342,7 +343,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
       <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))]">
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('designer.inspector.binding.current', { defaultValue: 'Current' })}</div>
         <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{currentLabel}</div>
-        <div className="text-[11px] font-mono text-muted-foreground">{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
+        <div className={`text-[11px] text-muted-foreground ${normalizedBinding ? 'font-code' : ''}`}>{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
       </div>
       <Input
         id={`${domId}-search`}
@@ -406,7 +407,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
                     data-binding-option
                   >
                     <span className="block text-xs font-medium break-words">{option.label}</span>
-                    <span className="block text-[10px] font-mono text-slate-500 break-all">{option.path}</span>
+                    <span className="block text-[10px] font-code text-slate-500 break-all">{option.path}</span>
                     <p className="mt-fact text-[10px] text-slate-500">{option.description}</p>
                   </button>
                 );
@@ -1044,10 +1045,8 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
       const checked = field.checkedValue ? value === field.checkedValue : Boolean(value);
       return (
         <label key={field.id} className="flex items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
-          <input
+          <Checkbox
             id={domId}
-            data-automation-id={domId}
-            type="checkbox"
             checked={checked}
             onChange={(event) => {
               if (!field.checkedValue) {

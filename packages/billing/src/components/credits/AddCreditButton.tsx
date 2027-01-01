@@ -174,7 +174,6 @@ export default function AddCreditButton() {
           >
             <DatePicker
               id="add-credit-expiration-date"
-              placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
               clearable
               value={expirationDate}
               onChange={setExpirationDate}

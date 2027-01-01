@@ -867,7 +867,8 @@ function WindowEditorDialog({
 
         <FormField label={t("integrations.rmm.alertAutomation.schedule.type")}>
           <RadioGroup
-            name="window-schedule-type"
+            id="win-schedule-type"
+            name="win-schedule-type"
             value={f.scheduleType}
             onChange={(value) => setF((prev) => ({ ...prev, scheduleType: value === "weekly" ? "weekly" : "onetime" }))}
             disabled={saving}
@@ -884,9 +885,6 @@ function WindowEditorDialog({
             <FormField label={t("integrations.rmm.alertAutomation.schedule.startsAt")} required error={f.startsAt ? null : t("common:form.missing.enterValue")}>
               <DateTimePicker
                 id="win-starts-at"
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.startsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.startsAt)}
@@ -899,9 +897,6 @@ function WindowEditorDialog({
             <FormField label={t("integrations.rmm.alertAutomation.schedule.endsAt")} required error={f.endsAt ? null : t("common:form.missing.enterValue")}>
               <DateTimePicker
                 id="win-ends-at"
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.endsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.endsAt)}

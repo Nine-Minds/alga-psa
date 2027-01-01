@@ -2259,7 +2259,6 @@ export default function TaskForm({
                 value={startDate}
                 onChange={setStartDate}
                 id="task-start-date-picker"
-                placeholder={taskFormT('startDatePlaceholder', 'Select start date')}
                 maxDate={dueDate}
                 clearable
                 disabled={isSubmitting || frozen('start_date')}
@@ -2270,7 +2269,6 @@ export default function TaskForm({
                 value={dueDate}
                 onChange={setDueDate}
                 id="task-due-date-picker"
-                placeholder={taskFormT('dueDatePlaceholder', 'Select due date')}
                 disabled={isSubmitting || frozen('due_date')}
               />
                                    </FormField>)}

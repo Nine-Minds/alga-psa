@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { ContractDraftDiscount } from '@alga-psa/types';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -199,19 +201,19 @@ export function ContractDiscountsPanel({
           </FormField>
         )}
         <FormField label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}>
-          <Input
+          <DatePicker
             id="wizard-discount-start-date"
-            type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
+            clearable
+            value={dateFromString(startDate)}
+            onChange={(date) => setStartDate(dateToString(date))}
           />
         </FormField>
         <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
-          <Input
+          <DatePicker
             id="wizard-discount-end-date"
-            type="date"
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
+            clearable
+            value={dateFromString(endDate)}
+            onChange={(date) => setEndDate(dateToString(date))}
           />
         </FormField>
       </div>

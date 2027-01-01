@@ -777,7 +777,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
                 : undefined,
             }));
           }}
-          placeholder={t('timeEntryForm.placeholders.selectDate', { defaultValue: 'Select date' })}
+          label={t('timeEntryForm.labels.date', { defaultValue: 'Date' })}
           disabled={!isEditable}
           clearable={false}
           isDateDisabled={isDateDisabled}
@@ -799,7 +799,6 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             id={`${id}-start-time-${index}`}
             value={timeInputs[`start-${index}`] || (entry?.start_time ? formatInputTime(entry.start_time) : '')}
             onChange={(value) => handleTimeChange('start', value)}
-            allowManualInput
             disabled={!isEditable}
           />
         </FormField>
@@ -808,7 +807,6 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             id={`${id}-end-time-${index}`}
             value={timeInputs[`end-${index}`] || (entry?.end_time ? formatInputTime(entry.end_time) : '')}
             onChange={(value) => handleTimeChange('end', value)}
-            allowManualInput
             disabled={!isEditable}
           />
         </FormField>

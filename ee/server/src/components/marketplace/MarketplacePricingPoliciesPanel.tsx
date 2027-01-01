@@ -649,6 +649,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               <FormField label={t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })} required error={String((draft.effectiveStart) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <DatePicker
                   id="marketplace-policy-effective-start"
+                  clearable
                   value={dateFromString(draft.effectiveStart)}
                   onChange={(date) => setDraft({ ...draft, effectiveStart: dateToString(date) })}
                 />

@@ -509,13 +509,13 @@ export function MicrosoftCalendarProviderForm({
                   {t('calendar.providers.microsoft.setup.copy', { defaultValue: 'Copy' })}
                 </Button>
               </div>
-              <div id="microsoft-calendar-redirect-uri" className="break-all rounded-md bg-muted/40 p-2 font-mono text-xs">
+              <div id="microsoft-calendar-redirect-uri" className={`break-all rounded-md bg-muted/40 p-2 text-xs ${redirectUri ? 'font-identifier' : ''}`}>
                 {redirectUri || t('calendar.providers.microsoft.setup.unavailable', { defaultValue: 'Unavailable' })}
               </div>
             </div>
             <div className="space-y-label">
               <p className="text-sm font-medium">{t('calendar.providers.microsoft.setup.permissions', { defaultValue: 'Delegated permissions (Microsoft Graph)' })}</p>
-              <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-2 font-mono text-xs">
+              <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-2 font-identifier text-xs">
                 {MICROSOFT_CALENDAR_OAUTH_SCOPES.map((scope) => (
                   <li key={scope}>{scope.replace('https://graph.microsoft.com/', '')}</li>
                 ))}

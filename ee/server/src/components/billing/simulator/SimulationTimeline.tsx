@@ -139,13 +139,13 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               <div className="mt-title text-[11px] text-[rgb(var(--color-text-400))]">
                 {dateRange(period)}
               </div>
-              <div className="mt-fact font-mono text-lg font-medium text-[rgb(var(--color-text-900))]">
+              <div className="mt-fact tabular-nums text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {formatCurrency(period.total / 100, currencyCode)}
               </div>
               {deltas.map((delta) => (
                 <div
                   key={delta}
-                  className="mt-0.5 font-mono text-[11px] text-[rgb(var(--color-text-500))]"
+                  className="mt-0.5 tabular-nums text-[11px] text-[rgb(var(--color-text-500))]"
                 >
                   {delta}
                 </div>

@@ -13,6 +13,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { CheckCircle, AlertCircle, XCircle, Clock, Copy } from 'lucide-react';
 import type { PublicEmailProvider } from '../types';
 import { runGmailDiagnostics } from '@alga-psa/integrations/actions';
@@ -179,11 +180,11 @@ export function GmailDiagnosticsDialog({
                   </div>
                   <div className="text-sm">
                     {t('gmailDiagnostics.audienceMismatch.expected', { defaultValue: 'Expected:' })}{' '}
-                    <code className="font-mono">{report.summary.expectedWebhookUrl}</code>
+                    <Code>{report.summary.expectedWebhookUrl}</Code>
                   </div>
                   <div className="text-sm">
                     {t('gmailDiagnostics.audienceMismatch.actual', { defaultValue: 'Google is using:' })}{' '}
-                    <code className="font-mono">{report.summary.actualAudience}</code>
+                    <Code>{report.summary.actualAudience}</Code>
                   </div>
                 </AlertDescription>
               </Alert>
@@ -230,9 +231,9 @@ export function GmailDiagnosticsDialog({
                       </div>
                     )}
                     {step.data && (
-                      <pre className="text-xs bg-muted rounded p-2 overflow-auto">
+                      <CodeBlock>
                         {JSON.stringify(step.data, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     )}
                   </div>
                 </details>

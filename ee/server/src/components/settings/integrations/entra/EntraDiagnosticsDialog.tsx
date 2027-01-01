@@ -26,6 +26,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   getEntraConfirmedMappings,
   runEntraClientAccessDiagnostics,
@@ -681,7 +682,7 @@ export function EntraDiagnosticsDialog({
                           value ? (
                             <div key={String(key)} className="flex items-center gap-toolbar">
                               <span className="font-medium">{String(key)}:</span>
-                              <code className="break-all">{String(value)}</code>
+                              <Code className="break-all">{String(value)}</Code>
                               <Button
                                 id={`entra-diag-copy-${key}`}
                                 type="button"
@@ -696,9 +697,9 @@ export function EntraDiagnosticsDialog({
                         )}
                       </div>
                     ) : step.data ? (
-                      <pre className="overflow-auto rounded bg-muted p-2 text-xs">
+                      <CodeBlock>
                         {JSON.stringify(step.data, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     ) : null}
                   </div>
                 </details>
@@ -888,7 +889,7 @@ export function EntraDiagnosticsDialog({
                           <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{t(`integrations.entra.diagnostics.statuses.${step.status}`, { defaultValue: step.status })}</Badge></summary>
                           {step.error?.message && <p className="my-2">{step.error.message}</p>}
                           {step.recommendations?.map((rec, index) => <p key={index} className="my-2">{remedyText(rec)}</p>)}
-                          <pre className="overflow-auto rounded bg-muted p-2">{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</pre>
+                          <CodeBlock>{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</CodeBlock>
                         </details>
                       ))}
                     </div>

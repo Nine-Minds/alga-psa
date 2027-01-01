@@ -28,6 +28,7 @@ import {
   type TeamMemberNotCreated,
 } from '../actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { updateTenantDefaultLocaleAction } from '@alga-psa/tenancy/actions';
 import { isSupportedLocale, type SupportedLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -660,9 +661,9 @@ export function OnboardingWizard({
                 defaultValue: 'View data'
               })}
             </summary>
-            <pre className="mt-fact text-xs overflow-auto">
+            <CodeBlock className="mt-fact">
               {JSON.stringify(wizardData, null, 2)}
-            </pre>
+            </CodeBlock>
           </details>
         </div>
       )}

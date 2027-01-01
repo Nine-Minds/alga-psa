@@ -116,7 +116,7 @@ export default function AssetNumberingSettings() {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
       dataIndex: 'asset_prefix',
       kind: 'identifier',
-      render: (prefix: string) => <span className="font-mono">{prefix}</span>,
+      render: (prefix: string) => <span className="font-identifier">{prefix}</span>,
     },
     ...(canManage ? [{
       title: '',

@@ -5,7 +5,8 @@
       "profile": "Profil",
       "security": "Säkerhet",
       "sso": "Enkel inloggning",
-      "apiKeys": "API och MCP",
+      "apiKeys": "API-nycklar",
+      "apiAndMcp": "API och MCP",
       "notifications": "Aviseringar",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tangentbordsgenvägar",
@@ -100,6 +101,7 @@
       "userRoles": "Användarroller",
       "policies": "Policyer",
       "apiKeys": "API-nycklar",
+      "apiAndMcp": "API och MCP",
       "webhooks": "Webhookar",
       "userProvisioning": "Användaretablering",
       "servicePrincipals": "Tjänstehuvudmän"
@@ -901,6 +903,33 @@
           "deactivateFailed": "Det gick inte att inaktivera API-nyckeln. Kontrollera att du har administratörsbehörighet."
         }
       }
+    },
+    "mcpConnections": {
+      "title": "Anslutna MCP-klienter",
+      "description": "AI-apparna som användare har anslutit till AlgaPSA via MCP. Varje app arbetar med sin ägares behörigheter. Datumet för senaste aktivitet är ungefärligt: det visar när appen senast förnyade sin åtkomst.",
+      "searchPlaceholder": "Sök efter ägare eller app",
+      "columns": {
+        "owner": "Ägare",
+        "app": "App",
+        "host": "Värd",
+        "connected": "Ansluten",
+        "lastActive": "Senast aktiv (ca)",
+        "actions": "Åtgärder"
+      },
+      "inactiveOwner": "Inaktiv",
+      "unknownOwner": "Okänd ägare",
+      "neverActive": "Aldrig",
+      "empty": "Inga anslutna klienter.",
+      "disconnect": "Koppla från",
+      "subscriptionsLink": "Visa MCP-prenumerationer",
+      "dialog": {
+        "title": "Koppla från klient",
+        "message": "Koppla från ”{{app}}”? Den här anslutningen tillhör {{owner}}. Åtkomsten upphör omedelbart och klientens händelseprenumerationer tas också bort. För att ansluta igen måste ägaren godkänna appen på nytt."
+      },
+      "errors": {
+        "loadFailed": "Det gick inte att läsa in anslutningar.",
+        "disconnectFailed": "Det gick inte att koppla från."
+      }
     }
   },
   "platformUpdates": {
@@ -981,6 +1010,10 @@
       "invalidExpiration": "Välj ett giltigt utgångsdatum för denna API-nyckel.",
       "notFound": "API-nyckeln hittades inte.",
       "rateLimitsPositive": "API-anropsgränser måste vara positiva heltal."
+    },
+    "mcpConnections": {
+      "internalOnly": "Åtkomst nekad: Endast interna användare får hantera MCP-anslutningar",
+      "notFound": "Anslutningen hittades inte."
     },
     "webhooks": {
       "invalidInput": "Kontrollera webhookinställningarna och försök igen.",

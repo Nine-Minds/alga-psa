@@ -325,6 +325,8 @@ interface TicketDetailsProps {
      */
     renderQuickInvoice?: (args: { ticket: ITicket }) => React.ReactNode;
     renderReceiveEquipment?: (args: { ticket: ITicket }) => React.ReactNode;
+    /** Live-ticket render prop for the associated-assets panel, so its picker follows the ticket's current client. Falls back to the static `associatedAssets` node. */
+    renderAssociatedAssets?: (args: { ticketId: string; clientId: string; boardId?: string | null }) => React.ReactNode;
 
     /**
      * Optional injected UI for "Create workflow from ticket" (EE only; the composition layer
@@ -421,6 +423,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     renderCreateProjectTask,
     renderQuickInvoice,
     renderReceiveEquipment,
+    renderAssociatedAssets,
     renderCreateWorkflowFromTicket,
     renderClientDetails,
     isAlgaDeskMode = false,
@@ -516,7 +519,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         && Boolean(renderCommentTimeLog);
     const effectiveHideMaterials = hideMaterials || !capabilities.materials;
     const effectiveSurveySummaryCard = capabilities.survey ? surveySummaryCard : undefined;
-    const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
     const effectiveRenderCreateProjectTask = capabilities.createProjectTask ? renderCreateProjectTask : undefined;
     const effectiveRenderQuickInvoice = capabilities.quickInvoice && !effectiveHideBilling ? renderQuickInvoice : undefined;
     // Gates the header "New template from ticket" item and the template link; server actions are authoritative.
@@ -553,6 +555,11 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
+    // Built from the live ticket (not the page-load snapshot) so the panel follows a client change.
+    const liveAssociatedAssets = capabilities.assets && renderAssociatedAssets && ticket.ticket_id && ticket.client_id
+        ? renderAssociatedAssets({ ticketId: ticket.ticket_id, clientId: ticket.client_id, boardId: ticket.board_id })
+        : null;
+    const effectiveAssociatedAssets = capabilities.assets ? (renderAssociatedAssets ? liveAssociatedAssets : associatedAssets) : null;
     useRecordCrumb(ticket.title || ticket.ticket_number, { number: ticket.title ? ticket.ticket_number : null });
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
@@ -3521,7 +3528,9 @@ const handleClose = () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
-                    location_id: null // Reset location when client changes
+                    location_id: null, // Reset location when client changes
+                    // A billing profile belongs to one client, so the previous client's profile must not follow the ticket.
+                    ...(newClientId !== ticket.client_id ? { billing_profile_id: null } : {})
                 });
                 if (isReturnedActionError(result)) {
                     throw result;

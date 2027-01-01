@@ -310,7 +310,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         kind: 'identifier',
         keep: 2,
         render: (_value: unknown, row: AssetAuditItemRecord) => (
-          <span className="font-mono text-xs">
+          <span className="font-identifier text-xs">
             {[row.serial_number, row.asset_tag].filter(Boolean).join(' / ') || '—'}
           </span>
         ),

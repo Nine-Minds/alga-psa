@@ -1,6 +1,7 @@
 'use client';
 
 import { z } from 'zod';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { FormSection } from '@alga-psa/ui/components/FormSection';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -1265,7 +1266,7 @@ function InboundWebhooksListView() {
           description={viewingWebhook ? (
             <>
               {viewingWebhook.name}
-              <span className="block font-mono text-xs">{viewingWebhook.slug}</span>
+              <span className="block font-identifier text-xs">{viewingWebhook.slug}</span>
             </>
           ) : undefined}
         >
@@ -1307,7 +1308,7 @@ function InboundWebhooksListView() {
               {t('security.webhooks.inbound.secret.warning')}
             </p>
             <div className="rounded-md bg-gray-50 p-tile">
-              <code className="break-all text-sm">{revealedInboundSecret?.secret ?? ''}</code>
+              <Code className="break-all text-sm">{revealedInboundSecret?.secret ?? ''}</Code>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button
@@ -1754,7 +1755,7 @@ function InboundWebhooksListView() {
                               key={option.path}
                               id={`inbound-webhook-sample-path-${option.path.replace(/[^a-zA-Z0-9_-]+/g, '-')}`}
                               type="button"
-                              className="block w-full rounded px-2 py-1 text-left font-mono text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
+                              className="block w-full rounded px-2 py-1 text-left font-code text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
                               style={{ paddingLeft: `${Math.max(0, option.path.split('.').length - 1) * 12 + 8}px` }}
                               disabled={!focusedMappingField}
                               onClick={() => handleInsertSamplePath(option.path)}
@@ -1808,7 +1809,7 @@ function InboundWebhooksListView() {
                   <p className="text-sm font-medium text-blue-950">
                     {t('security.webhooks.inbound.handler.envelopeTitle')}
                   </p>
-                  <pre className="mt-head overflow-x-auto rounded bg-white p-tile text-xs text-blue-950">
+                  <CodeBlock className="mt-head">
 {`{
   "source": "<webhook_slug>",
   "body": { },
@@ -1818,7 +1819,7 @@ function InboundWebhooksListView() {
   "idempotency_key": "<key>",
   "received_at": "<iso_timestamp>"
 }`}
-                  </pre>
+                  </CodeBlock>
                 </div>
               </div>
             )}
@@ -1936,9 +1937,9 @@ function InboundWebhooksListView() {
                 <h4 className="mb-head text-sm font-medium text-gray-900">
                   {t(`security.webhooks.inbound.deliveryDetail.sections.${key as string}`)}
                 </h4>
-                <pre className="max-h-80 overflow-auto rounded-md bg-gray-950 p-tile text-xs text-gray-100">
+                <CodeBlock className="max-h-80">
                   {formatJsonForDisplay(value)}
-                </pre>
+                </CodeBlock>
               </div>
             ))}
           </div>
@@ -1980,7 +1981,7 @@ function InboundWebhooksListView() {
               id="inbound-webhook-test-body"
               value={testBodyText}
               onChange={(event) => setTestBodyText(event.target.value)}
-              className="font-mono"
+              className="font-code"
             />
             </FormField>
             <FormField label={t('security.webhooks.inbound.test.headers')}
@@ -1989,7 +1990,7 @@ function InboundWebhooksListView() {
               id="inbound-webhook-test-headers"
               value={testHeadersText}
               onChange={(event) => setTestHeadersText(event.target.value)}
-              className="font-mono"
+              className="font-code"
             />
             </FormField>
           </div>
@@ -2704,7 +2705,7 @@ function OutboundWebhooksSetup() {
               {t('security.webhooks.secret.warning')}
             </p>
             <div className="rounded-md bg-gray-50 p-tile">
-              <code className="break-all text-sm">{revealedSecret ?? ''}</code>
+              <Code className="break-all text-sm">{revealedSecret ?? ''}</Code>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button
@@ -3026,7 +3027,7 @@ function ConfigurationTabBody(props: {
           <TextArea
             id="webhook-retry-config"
             rows={4}
-            className="font-mono"
+            className="font-code"
             value={formState.retryConfigText}
             onChange={(event) => handleFieldChange('retryConfigText', event.target.value)}
             placeholder={`{\n  "max_attempts": 5,\n  "timeout": 10000\n}`}

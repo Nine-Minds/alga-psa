@@ -808,14 +808,12 @@ export function BusinessHoursSettings() {
                       value={entry.start_time}
                       onChange={(value) => updateEntry(entry.day_of_week, 'start_time', value)}
                       disabled={isSavingSchedule || !entry.is_enabled}
-                      allowManualInput
                     />
                     <TimePicker
                       id={`day-end-${entry.day_of_week}`}
                       value={entry.end_time}
                       onChange={(value) => updateEntry(entry.day_of_week, 'end_time', value)}
                       disabled={isSavingSchedule || !entry.is_enabled}
-                      allowManualInput
                     />
                   </div>
                 ))}
@@ -864,7 +862,6 @@ export function BusinessHoursSettings() {
                 const dateStr = toCalendarDateString(date) ?? '';
                 setHolidayFormData(prev => ({ ...prev, holiday_date: dateStr }));
               }}
-              placeholder={t('sla.businessHours.fields.holidayDatePlaceholder', { defaultValue: 'Select date' })}
               disabled={isSavingHoliday}
             />
           </FormField>

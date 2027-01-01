@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useState } from 'react';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import type { IComment } from '@alga-psa/types';
@@ -60,7 +61,7 @@ export function CommentMetadataDebugModal({
             {summaryRows.map((row) => (
               <React.Fragment key={row.label}>
                 <dt className="text-[rgb(var(--color-text-500))] break-words">{row.label}</dt>
-                <dd className="font-mono text-xs text-[rgb(var(--color-text-900))] break-words">
+                <dd className="font-identifier text-xs text-[rgb(var(--color-text-900))] break-words">
                   {row.value}
                 </dd>
               </React.Fragment>
@@ -87,12 +88,12 @@ export function CommentMetadataDebugModal({
                 : t('debug.copy', 'Copy')}
           </Button>
         </div>
-        <pre
-          className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
+        <CodeBlock
+          className="max-h-64"
           tabIndex={0}
         >
           {jsonText}
-        </pre>
+        </CodeBlock>
       </section>
     </Dialog>
   );
