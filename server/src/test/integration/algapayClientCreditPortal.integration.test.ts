@@ -836,7 +836,11 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
       const invoiceHistory: any = ok(await getClientInvoiceCreditHistory({ invoiceId: creditNote }));
       const clawback = written.find(row => row.invoice_id === creditNote).transaction_id;
       expect(invoiceHistory.events.filter((event: any) => event.eventId === clawback)).toEqual([
-        expect.objectContaining({ currencyCode: 'CAD', billingProfileName: 'Branch' }),
+        // The void took the credit back, so it must not read as given back.
+        expect.objectContaining({
+          currencyCode: 'CAD', billingProfileName: 'Branch', kind: 'credit_adjusted', amountMinor: -250,
+          creditNote: expect.objectContaining({ invoiceId: creditNote }),
+        }),
       ]);
     }
 

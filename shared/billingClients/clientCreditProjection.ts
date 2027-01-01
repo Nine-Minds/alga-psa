@@ -123,12 +123,21 @@ export function projectCreditDescription(input: {
   return input.description || null;
 }
 
-export function clientCreditEventKind(transactionType: string, reversal: boolean): ClientCreditEventKind {
+/**
+ * `reversal` is set for an adjustment that undoes another credit row. Only one
+ * that adds credit gives it back; undoing an issue, as a voided credit note
+ * does, takes credit away.
+ */
+export function clientCreditEventKind(
+  transactionType: string,
+  reversal: boolean,
+  amountMinor: number,
+): ClientCreditEventKind {
   if (isClientCreditIssuanceType(transactionType)) return 'credit_issued';
   if (transactionType === 'credit_application') return 'credit_applied';
   if (transactionType === 'credit_expiration') return 'credit_expired';
   if (transactionType === 'credit_transfer') return 'credit_transferred';
-  return reversal ? 'credit_restored' : 'credit_adjusted';
+  return reversal && amountMinor > 0 ? 'credit_restored' : 'credit_adjusted';
 }
 
 /** Names the method no more precisely than the settled payment recorded it. */

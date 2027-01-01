@@ -406,7 +406,7 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
 
   for (const row of ledgerRows) {
     const reversal = Boolean((row.metadata as Row | null)?.reversal_of);
-    const kind = clientCreditEventKind(row.type, reversal);
+    const kind = clientCreditEventKind(row.type, reversal, Number(row.amount));
     const amount = Math.abs(Number(row.amount));
     const issued = kind === 'credit_issued'
       ? issuedCredits.find((credit) => credit.transaction_id === row.transaction_id)
@@ -429,7 +429,10 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
         ? creditIds.map((id) => origins.get(id)?.sourceInvoiceId)
         : []),
       invoice: kind === 'credit_issued' ? null : refs.get(row.invoice_id) ?? null,
-      creditNote: refsFor(refs, creditIds.map((id) => origins.get(id)?.creditNoteId))[0] ?? null,
+      // Credit taken back by a void sits on the voided credit note itself.
+      creditNote: reversal && kind === 'credit_adjusted'
+        ? refs.get(row.invoice_id) ?? null
+        : refsFor(refs, creditIds.map((id) => origins.get(id)?.creditNoteId))[0] ?? null,
       remainingMinor: issued ? Number(issued.remaining_amount) : null,
       held: Boolean(issued?.refund_origin_leg_id) && Number(issued?.remaining_amount) > 0 && !usable.has(issued!.credit_id),
       expirationDate: isoOrNull(issued?.expiration_date),
