@@ -32,7 +32,7 @@ history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own ru
 |---|---|---|---|---|
 | 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | converted with PR 2, which is stacked on PR 1. Both are in review | Branches `feature/csv_imports_background_jobs` and `feature/client_contact_import_dialogs` |
 | 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks converted, stacked on tickets. Stock balances converted, stacked on project tasks | Branches `feature/tickets_csv_background_import`, `feature/project_tasks_csv_import` and `feature/opening_stock_records_import` |
-| 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
+| 3. List and REST CSV exports | PR 1: the list exports. PR 2: the REST exports. Both on the tenant export machinery ([docs/architecture/records-exports.md](../../../../docs/architecture/records-exports.md)) | Tenant data export card (`feature/amp_export`) | converted with PR 2, which is stacked on PR 1. In review | Branch `feature/list_rest_csv_exports`. The REST part is its last commits |
 | 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
 | 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
 | 6. Migration leftovers | Preflight, price book parsing, migration reports, retention for ordinary migrations; decision on the legacy asset import | `feature/amp_export` | open | |
@@ -72,14 +72,14 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 
 | Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
 |---|---|---|---|---|---|---|
-| Clients CSV (`clientActions.ts:1432`) | Browser posts the selected clients, no row limit | Web request | Convert | 3 | open | |
-| Contacts CSV (`contactListPageActions.ts:88`) | All matching contacts | Web request | Convert | 3 | open | |
-| Tickets CSV (`ticketExportActions.ts:225`) | Cuts off at 10,000 without saying so; a selected ticket past that point is dropped | Web request | Convert and fix | 3 | open | |
-| Project tasks CSV (`projectTaskExportActions.ts:362`) | 10,000 | Web request | Convert | 3 | open | |
-| REST contacts, projects, time entries (`ContactService.ts:694`, `ProjectService.ts:1660`, `TimeEntryService.ts:938`) | None | Web request | Convert | 3 | open | |
-| REST time sheets (`TimeSheetService.ts:1594`) | None; loads entries for every sheet at once | Web request | Convert | 3 | open | |
-| REST assets (`ApiAssetController.ts:928`) | 50,000; loads all, then filters | Web request | Convert | 3 | open | |
-| REST invoices (`ApiInvoiceController.ts:757`) | Calls `list({})`, so it returns one page only | Web request | Fix and convert | 3 | open | |
+| Clients CSV (`clientActions.ts:1432`) | Browser posts the selected clients, no row limit | Web request | The list starts a background export. With nothing ticked it holds what the filters show, and the dialog says how many clients that is. `exportClientsToCSV` is gone | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| Contacts CSV (`contactListPageActions.ts:88`) | All matching contacts | Web request | The list starts a background export | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| Tickets CSV (`ticketExportActions.ts:225`) | Cuts off at 10,000 without saying so; a selected ticket past that point is dropped | Web request | The dialog starts a background export. The limit of 10,000 is gone, and a ticked ticket is always in the file | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| Project tasks CSV (`projectTaskExportActions.ts:362`) | 10,000 | Web request | The dialog starts a background export without that limit. `projectTaskExportActions.ts` is gone | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| REST contacts, projects, time entries (`ContactService.ts:694`, `ProjectService.ts:1660`, `TimeEntryService.ts:938`) | None | Web request | Each request starts a background export, waits up to 20 seconds and then answers with the file or with `202` | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
+| REST time sheets (`TimeSheetService.ts:1594`) | None; loads entries for every sheet at once | Web request | As above. Entries and comments are read for 100 sheets at a time | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
+| REST assets (`ApiAssetController.ts:928`) | 50,000; loads all, then filters | Web request | As above. The database filters, and the limit of 50,000 is gone | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
+| REST invoices (`ApiInvoiceController.ts:757`) | Calls `list({})`, so it returns one page only | Web request | As above. The file holds every page | 3 | converted | REST exports PR of card 3 (number follows when it opens) |
 | Accounting export run (`accountingExportActions.ts:343`, `ApiAccountingExportController.ts:513`, `ApiCSVAccountingController.ts:94`) | Whole batch; QuickBooks and Xero calls inside a transaction | Web request | Convert | 4 | open | |
 | Accounting sync cycle | Provider data | Forwarded to web | Make native | 4 | open | |
 | Invoice ZIP and invoice email | No limit on invoices; ZIP read fully into memory | Forwarded to web | Make native | 5 | open | |
@@ -95,9 +95,12 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 | Reports hub CSV buttons | Rows already on screen | Browser | The download costs nothing. The queries behind it are the report rows above | – | verified exception | |
 | Helpdesk, SLA, project hours, warranty, inventory reports | Aggregates, or lists of at most 500 rows | Web request | Exception expected. Card 7 confirms the query time | 7 | open | |
 | Checkout ledger | 5,000 | Web request | Bounded, and says when it cuts off | – | verified exception | |
-| Workflow runs, events, logs, audit | Default 1,000 to 5,000 | Web request | Exception expected. Card 3 confirms a caller cannot raise the limit without bound | 3 | open | |
+| Workflow runs, events, logs, audit | Default 1,000 to 5,000 | Web request | A caller could raise the limit without bound. Now it is at most 1,000 runs or events and 5,000 log or audit rows, whatever the request says. A file that was cut off says so on screen and in `X-Export-Truncated` | 3 | verified exception | List exports PR of card 3 (number follows when it opens) |
 | Usage tabs (#4731), client portal reports | Rows already loaded | Browser | Nothing is fetched for the download | – | verified exception | |
-| Co-managed ticket queue CSV | No limit found in the action | Web request | Measure | 3 | open | |
+| Co-managed ticket queue CSV | No limit found in the action | Web request | Measured, then converted. The query reads the whole queue at once, so an export holds at most 100,000 tickets and is refused above that. It stops when the person who started it signs out | 3 | converted | List exports PR of card 3 (number follows when it opens) |
+| REST webhook export (`ApiWebhookController.export()`), found in card 3 | – | Nowhere | No route calls it | – | verified exception | |
+| Workflow run detail (`exportWorkflowRunDetailAction`) and workflow bundle export, found in card 3 | One run, one workflow | Web request | A single document | – | verified exception | |
+| `GET /api/v1/workflows/export`, found in card 3 | – | Nowhere | The OpenAPI document lists it, but no route exists | – | verified exception | |
 | Single invoice, quote or label PDF, single document | One item | Web request | Exception expected. Card 5 confirms a size limit for label sheets | 5 | open | |
 | `migration-cli`, `scripts/*`, `import-amp-workspace.ts` | Operator machine | Own process | Never in a web process | – | verified exception | |
 
@@ -264,3 +267,50 @@ tables distributed. That run used 1,000 rows for the case above.
 **Not run.** The dialog in a browser, and 20,000 rows under pg-boss and in the Temporal worker: this card had no running app. The
 spec for all of it is `opening-stock-import-dialog.playwright.test.ts`; `RECORDS_IMPORT_ROWS=20000` makes its last case the
 large one. It has not been executed yet.
+
+## Card 3 evidence
+
+Every list and REST export is a tenant export job of a new kind, with one definition per list. The co-managed queue is the only one
+with a row limit of its own. Everything below was measured on 2026-12-31, on a laptop that other work kept busy, with containers
+that belonged to this card alone. Memory was sampled during each run. Every file held as many rows as the database counted, and
+no row twice.
+
+**Enterprise, in the built Temporal worker,** started through a real Temporal server:
+
+| Export | Rows | Seconds | Heap before, peak | Resident memory before, peak |
+|---|---|---|---|---|
+| Tickets list | 50,056 | 3.3 | 312, 357 MB | 701, 732 MB |
+| REST time entries | 50,017 | 1.8 | 216, 264 MB | 1343, 1346 MB |
+| REST assets | 50,031 | 19.1 | 250, 922 MB | 732, 1351 MB |
+
+The heap of the assets run is garbage that Node had not collected yet. With a collection every second it stayed between 210 and
+223 MB. With the heap limited to 448 MB the same export finished in 22.5 seconds, with a peak of 318 MB.
+
+**Community.** The job's handler ran inside the measuring process, not under pg-boss. Event-loop delay was sampled every 10 ms, so
+each figure includes that 10 ms:
+
+| Export | Rows | Seconds | Heap before, peak | Delay p99 | Max |
+|---|---|---|---|---|---|
+| Tickets list | 50,056 | 3.2 | 152, 156 MB | 13.8 ms | 27 ms |
+| REST time entries | 50,017 | 1.8 | 108, 140 MB | 14.5 ms | 15.5 ms |
+| REST assets, CSV | 50,031 | 29.1 | 141, 445 MB | 14.7 ms | 22.9 ms |
+| REST assets, JSON | 50,031 | 24.8 | 193, 426 MB | 15.1 ms | 19.9 ms |
+
+**Co-managed queue,** measured before it was converted. Memory grows with the queue, which is why it has a limit:
+
+| Tickets | Seconds | Heap | Resident memory |
+|---|---|---|---|
+| 10,003 | 0.24 | 21 MB | – |
+| 50,003 | 0.84 | 65 MB | 224 MB |
+| 200,003 | 3.2 | 202 MB | 868 MB |
+
+**Worker build.** `verify-migration-build.mjs` now walks the imports of the export engine and its registry. It finds no server action
+and no Next.js module in them.
+
+**Not run.**
+
+- The lists in a browser: this card had no running app. The spec is `records-export-lists.playwright.test.ts`. It covers all five
+  lists and the Exports screen, and still has to run in both editions. Its records and the columns it compares were checked
+  against a database without a browser.
+- Citus. The new suites are in `citus-runtime-inventory.mjs`. The migration drops and creates an index on a distributed table.
+- A large export under pg-boss itself.
