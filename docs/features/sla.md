@@ -99,6 +99,9 @@ Internal notification subtypes: `sla-warning`, `sla-breach`, `sla-response-met`,
 
 Escalation is a three-level system tied to SLA thresholds:
 - Each board can have up to 3 escalation managers configured (one per level) via `escalation_managers`
+  - Reading the configuration requires an internal user with `sla_policy:read`; setting, clearing or deleting a manager requires `sla_policy:update`
+  - A manager must be an active internal user of the tenant. A client user stored by an earlier version is ignored, so nobody is notified at that level until it is set again
+  - The bulk setter validates the board and every manager before its first write
 - Escalation thresholds are defined on policy targets: `escalation_1_percent` (default 70%), `escalation_2_percent` (90%), `escalation_3_percent` (110%)
 - When a threshold is crossed, the system checks if escalation is needed for that level
 - On escalation:
