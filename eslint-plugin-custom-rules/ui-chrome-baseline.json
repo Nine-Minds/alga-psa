@@ -399,9 +399,6 @@
     "ui-page-spacing": 4,
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/extensions/InstallerPanel.tsx": {
-    "ui-settings-spacing": 1
-  },
   "ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx": {
     "ui-settings-spacing": 7
   },
