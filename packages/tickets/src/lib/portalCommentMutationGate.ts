@@ -19,7 +19,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { IComment } from '@alga-psa/types';
 import { isUuidShaped } from '@alga-psa/validation';
 import { applyTicketVisibilityFilter, getClientContactVisibilityContext } from './clientPortalVisibility.server';
@@ -77,7 +77,7 @@ export function requesterVisibleCommentQuery(trx: Knex.Transaction, tenant: stri
   return query
     .where({ 'c.comment_id': commentId, 'c.publish_state': 'published' })
     .whereNull('c.deleted_at')
-    .whereNull('thread.conversation_id')
+    .whereRaw('?', [mainStreamThreadSql(trx, 'thread')])
     .whereRaw('?? = ??', ['thread.ticket_id', 'c.ticket_id'])
     .whereRaw('?? = ??', ['root.ticket_id', 'c.ticket_id'])
     .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant }, { thread: 'thread', root: 'root', comment: 'c', ownerTenant: 'c.tenant' })]);
