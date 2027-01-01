@@ -7,6 +7,10 @@ import { resolve } from 'node:path';
  * the one helper (`audienceColumns` / `visibilityAudienceColumns` / a resolver that returns them). The types make a
  * typed writer fail to compile when it writes `is_client_visible` by hand (`DocumentInsert`, `DocumentUpdate`,
  * `DocumentFolderInsert` omit the column); this scan covers the writers that go through an untyped query builder.
+ *
+ * The compiler also checks every `knex('documents')`, `trx('document_folders')` and `tenantDb().table('documents')` call
+ * through the knex `Tables` declaration in `@alga-psa/types` (documentKnexTables.ts). This scan stays as the backstop,
+ * including for the one way around the declaration: naming a row type (`table<Row>('documents')`) or casting the builder.
  */
 const root = resolve(__dirname, '../../../..');
 const WRITERS = [
@@ -30,8 +34,12 @@ const WRITERS = [
   'packages/jobs/src/lib/migrations/apply/MigrationDomainApplier.ts',
   'packages/integrations/src/actions/email-actions/emailActions.ts',
   'shared/services/email/processInboundEmailArtifacts.ts',
+  'services/workflow-worker/src/actions/registerEmailAttachmentActions.ts',
+  'ee/temporal-workflows/src/activities/appliance-license-activities.ts',
   'shared/workflow/actions/emailWorkflowActions.ts',
   'shared/workflow/runtime/actions/businessOperations/shared.ts',
+  'shared/workflow/runtime/actions/businessOperations/clients.ts',
+  'shared/workflow/runtime/actions/businessOperations/contacts.ts',
   'shared/models/kbArticleModel.ts',
   'shared/lib/taskDescriptionUploadSession.ts',
   'server/src/lib/api/services/KbArticleService.ts',
@@ -49,6 +57,25 @@ describe('document and folder writers store an audience', () => {
       expect(source).toMatch(HELPERS);
       const handWritten = source.split('\n').filter(line => !/^\s*(\/\/|\*)/.test(line) && HAND_WRITTEN.test(line));
       expect(handWritten).toEqual([]);
+    });
+  }
+});
+
+// A builder that names its own row type or is cast to any opts out of the knex `Tables` typing for `documents` and `document_folders`.
+const TYPING_ESCAPE = /(?:table|knex|trx|db|conn)\s*<[^()]*>\s*\(\s*['"`](?:documents|document_folders)['"`]|\(\s*['"`](?:documents|document_folders)['"`]\s*\)\s*as\s+any|as\s+any\s*\)?\s*\.table\(\s*['"`](?:documents|document_folders)['"`]/;
+// Legacy path that writes columns `documents` does not have; it is untyped on purpose and marked as friction in the source.
+const TYPING_ESCAPE_ALLOWED = new Set(['shared/workflow/actions/emailWorkflowActions.ts']);
+
+describe('document and folder writers stay typed', () => {
+  for (const file of WRITERS) {
+    it(`${file} does not opt out of the documents / document_folders table types`, () => {
+      const source = readFileSync(resolve(root, file), 'utf8');
+      const escapes = source.split('\n').filter(line => !/^\s*(\/\/|\*)/.test(line) && TYPING_ESCAPE.test(line));
+      if (TYPING_ESCAPE_ALLOWED.has(file)) {
+        expect(source).toContain('LEVERAGE: friction document-table-typing');
+      } else {
+        expect(escapes).toEqual([]);
+      }
     });
   }
 });

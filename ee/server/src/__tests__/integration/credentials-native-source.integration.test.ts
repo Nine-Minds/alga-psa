@@ -79,6 +79,7 @@ vi.mock('@ee/lib/integrations/hudu/huduClient', async (importOriginal) => ({
 }));
 
 import { HuduRequestError } from '../../lib/integrations/hudu/huduClient';
+import { audienceColumns } from '@alga-psa/types';
 
 let db: Knex;
 let tenantId: string;
@@ -702,7 +703,7 @@ describe('credential associations — entity-wide (same-client + CRUD + migratio
       }
       case 'document': {
         const documentId = randomUUID();
-        await assocDb('documents').insert({ tenant: assocTenant, document_id: documentId, document_name: 'Doc', user_id: ownerId, created_by: ownerId }).returning('document_id');
+        await assocDb('documents').insert({ tenant: assocTenant, document_id: documentId, document_name: 'Doc', user_id: ownerId, created_by: ownerId, ...audienceColumns('organization_private') }).returning('document_id');
         return documentId;
       }
       default:

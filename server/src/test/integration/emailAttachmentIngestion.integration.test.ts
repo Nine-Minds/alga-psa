@@ -600,6 +600,64 @@ describe('Email attachment ingestion (workflow-worker action override)', () => {
     expect(assoc).toBeTruthy();
   });
 
+  describe('default ticket folder templates are seeded with the matching audience pair', () => {
+    let savedTemplates: any[] = [];
+
+    beforeAll(async () => {
+      savedTemplates = await scopedDb(db, tenantId).table('document_default_folders').where({ entity_type: 'ticket' });
+    }, HOOK_TIMEOUT);
+
+    afterEach(async () => {
+      const tenantScoped = scopedDb(db, tenantId);
+      await tenantScoped.table('document_folders').where({ entity_type: 'ticket' }).delete();
+      await tenantScoped.table('document_default_folders').where({ entity_type: 'ticket' }).delete();
+      if (savedTemplates.length > 0) await tenantScoped.table('document_default_folders').insert(savedTemplates);
+    });
+
+    async function seedFrom(templates: Array<{ path: string; name: string; visible: boolean }>) {
+      const tenantScoped = scopedDb(db, tenantId);
+      await tenantScoped.table('document_default_folders').where({ entity_type: 'ticket' }).delete();
+      await tenantScoped.table('document_default_folders').insert(templates.map((t, index) => ({
+        tenant: tenantId, entity_type: 'ticket', folder_path: t.path, folder_name: t.name, is_client_visible: t.visible, sort_order: index,
+      })));
+      const { action } = await createAttachmentAction();
+      const providerId = uuidv4();
+      await insertMicrosoftProvider(db, tenantId, providerId);
+      const ticketId = uuidv4();
+      const name = `seeded-${ticketId}.txt`;
+      const res = await action.execute(
+        {
+          emailId: `msg-${ticketId}`, attachmentId: `att-${ticketId}`, ticketId, tenant: tenantId, providerId,
+          attachmentData: { id: `att-${ticketId}`, name, contentType: 'text/plain', size: 5 },
+        },
+        { tenant: tenantId, executionId: 'test', idempotencyKey: 'test', parameters: {}, knex: db } as any,
+      );
+      expect(res).toMatchObject({ success: true });
+      const folders = await tenantScoped.table('document_folders').where({ entity_id: ticketId, entity_type: 'ticket' });
+      const doc = await tenantScoped.table('documents').where({ document_name: name }).first();
+      return { folders, doc };
+    }
+
+    it('a template shared with the client is seeded requester/true, one that is not is organization_private/false', async () => {
+      const { folders } = await seedFrom([
+        { path: '/Tickets/Attachments', name: 'Attachments', visible: true },
+        { path: '/Tickets/Internal', name: 'Internal', visible: false },
+      ]);
+      const byPath = Object.fromEntries(folders.map((f: any) => [f.folder_path, f]));
+      expect(byPath['/Tickets/Attachments']).toMatchObject({ audience: 'requester', is_client_visible: true });
+      expect(byPath['/Tickets/Internal']).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+    });
+
+    it('the emailed file lands in the seeded folder with that folder\'s visibility and the matching audience', async () => {
+      const shared = await seedFrom([{ path: '/Tickets/Attachments', name: 'Attachments', visible: true }]);
+      expect(shared.doc).toMatchObject({ audience: 'requester', is_client_visible: true });
+      await scopedDb(db, tenantId).table('document_folders').where({ entity_type: 'ticket' }).delete();
+
+      const staffOnly = await seedFrom([{ path: '/Tickets/Attachments', name: 'Attachments', visible: false }]);
+      expect(staffOnly.doc).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+    });
+  });
+
   it('extracts embedded attachments from HTML data URLs and referenced CID images only', async () => {
     const { action } = await createEmbeddedExtractionAction();
     const result = await action.execute(

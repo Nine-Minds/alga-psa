@@ -29,6 +29,7 @@ import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/worksp
 import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { audienceColumns } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
@@ -357,7 +358,7 @@ describe('billing details of a full transfer', () => {
     const contractBytes = Buffer.from('signed contract'), contractFile = randomUUID(), contractDocument = randomUUID(), contractPath = `${source}/contract.pdf`;
     await storage.upload(contractBytes, contractPath, { mime_type: 'application/pdf' });
     await db('external_files').insert({ tenant: source, file_id: contractFile, file_name: 'contract.pdf', original_name: 'contract.pdf', mime_type: 'application/pdf', file_size: contractBytes.length, storage_path: contractPath, uploaded_by_id: id.user });
-    await db('documents').insert({ tenant: source, document_id: contractDocument, document_name: 'Signed contract.pdf', user_id: id.user, created_by: id.user, file_id: contractFile, mime_type: 'application/pdf' });
+    await db('documents').insert({ tenant: source, document_id: contractDocument, document_name: 'Signed contract.pdf', user_id: id.user, created_by: id.user, file_id: contractFile, mime_type: 'application/pdf', ...audienceColumns('organization_private') });
     const link = (document_id: string, entity_type: string, entity_id: string) => db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id, entity_type, entity_id });
     await link(contractDocument, 'contract', id.contract);
     // Deleting a draft invoice leaves its PDF's link behind. An opportunity stays at the source and is declared as one.
@@ -410,10 +411,10 @@ describe('billing details of a full transfer', () => {
     const source = randomUUID(), user = randomUUID(), document = randomUUID(), unknown = randomUUID();
     await db('tenants').insert({ tenant: source, client_name: 'Small', email: `owner-${source}@example.invalid`, product_code: 'psa' });
     await db('users').insert({ tenant: source, user_id: user, username: user, email: `${user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal' });
-    await db('documents').insert({ tenant: source, document_id: document, document_name: 'Datasheet', user_id: user, created_by: user });
+    await db('documents').insert({ tenant: source, document_id: document, document_name: 'Datasheet', user_id: user, created_by: user, ...audienceColumns('organization_private') });
     // A kind of record nobody files documents under any more, and one nothing is known about.
     await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: document, entity_type: 'billing_plan', entity_id: randomUUID() });
-    await db('documents').insert({ tenant: source, document_id: unknown, document_name: 'Notes', user_id: user, created_by: user });
+    await db('documents').insert({ tenant: source, document_id: unknown, document_name: 'Notes', user_id: user, created_by: user, ...audienceColumns('organization_private') });
     await db('document_associations').insert({ tenant: source, association_id: randomUUID(), document_id: unknown, entity_type: 'shipment', entity_id: randomUUID() });
     const { notes } = await exportPackage(source, 'renumbered');
     expect(blocking(notes).sort()).toEqual(['DOCUMENTS_COMMERCIAL:undefined', 'PARENT_UNAVAILABLE:document_links', 'PARENT_UNAVAILABLE:document_links']);

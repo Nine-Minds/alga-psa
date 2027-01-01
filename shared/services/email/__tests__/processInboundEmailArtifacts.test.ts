@@ -162,6 +162,11 @@ vi.mock('@alga-psa/core/secrets', () => ({
   secretProvider: { getSecret: vi.fn(async () => '') },
 }));
 
+// No co-managed capability is served: `shared_it` cannot be held, which is the tenant these tests describe.
+vi.mock('@alga-psa/core/capability', () => ({
+  serves: vi.fn(async () => ({ served: false })),
+}));
+
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => conn,
 }));
@@ -618,6 +623,30 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
     const documents = h.getTable('documents');
     expect(documents.map((doc) => doc.mime_type).sort()).toEqual(['audio/wav', 'message/rfc822']);
     expect(documents.map((doc) => doc.is_client_visible)).toEqual([false, false]);
+  });
+
+  it('files an emailed file as organization_private/false, without rejecting it, when the target folder is shared_it and the customer has no seat arrangement', async () => {
+    h.getTable('document_folders').push({
+      tenant: 'tenant-1', folder_id: 'folder-it', folder_path: '/Tickets/Attachments', entity_id: 'ticket-1', entity_type: 'ticket',
+      audience: 'shared_it', is_client_visible: false,
+    });
+    const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
+
+    await expect(
+      processInboundEmailArtifactsBestEffort({
+        tenantId: 'tenant-1', providerId: 'provider-1', ticketId: 'ticket-1', scopeLabel: 'reply',
+        emailData: buildEmailData({ attachments: [wavAttachment()] }),
+      }),
+    ).resolves.not.toThrow();
+
+    const documents = h.getTable('documents');
+    const wav = documents.find((doc) => doc.mime_type === 'audio/wav');
+    expect(wav).toBeTruthy();
+    expect(wav).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+    // Nothing is refused: every stored artifact is staff-only, none is shared_it or client-visible.
+    expect(documents.length).toBeGreaterThan(0);
+    for (const doc of documents) expect(doc).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+    expect(h.getTable('email_processed_attachments').find((row) => row.attachment_id === 'attachment-wav-1')).toMatchObject({ processing_status: 'success' });
   });
 
   it('never asks who may read an embedded image when the body embeds none', async () => {
