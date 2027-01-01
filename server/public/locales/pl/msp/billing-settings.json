@@ -1694,8 +1694,7 @@
     },
     "notConnected": {
       "title": "Stripe nie jest połączony",
-      "description": "Aby skonfigurować ustawienia płatności, musisz najpierw połączyć swoje konto Stripe.",
-      "connectButton": "Połącz Stripe"
+      "description": "Aby skonfigurować ustawienia płatności, musisz najpierw połączyć swoje konto Stripe."
     },
     "settings": {
       "paymentLinksInEmails": {

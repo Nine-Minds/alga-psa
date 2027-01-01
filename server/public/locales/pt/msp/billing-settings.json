@@ -1687,8 +1687,7 @@
     },
     "notConnected": {
       "title": "Faixa não conectada",
-      "description": "Para definir as configurações de pagamento, você precisa primeiro conectar sua conta Stripe.",
-      "connectButton": "Conectar faixa"
+      "description": "Para definir as configurações de pagamento, você precisa primeiro conectar sua conta Stripe."
     },
     "settings": {
       "paymentLinksInEmails": {

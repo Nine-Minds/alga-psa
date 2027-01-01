@@ -11,6 +11,7 @@ const hoisted = vi.hoisted(() => ({
   broken: new Set<string>(),
   vault: new Map<string, string>(),
   row: null as Record<string, any> | null,
+  wording: null as null | ((operationPermission: string) => string),
   createEndpoint: vi.fn(),
   constructed: vi.fn(),
 }));
@@ -28,7 +29,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
   })),
 }));
 
-const denial = (permissionId: string) => Object.assign(new Error(`The provided key does not have the required permissions. Missing: ${permissionId}`), {
+const denial = (permissionId: string) => Object.assign(new Error(hoisted.wording?.(permissionId) ?? `The provided key does not have the required permissions. Missing: ${permissionId}`), {
   type: 'StripePermissionError', code: 'permission_error',
 });
 const probe = (operation: string, permissionId: string) => async () => {
@@ -87,6 +88,7 @@ describe('restricted Stripe key activation', () => {
     vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
     vi.stubEnv('STRIPE_WEBHOOK_BASE_URL', 'https://app.example.com');
     hoisted.refused.clear();
+    hoisted.wording = null;
     hoisted.broken.clear();
     hoisted.vault.clear();
     hoisted.row = null;
@@ -133,6 +135,19 @@ describe('restricted Stripe key activation', () => {
     hoisted.refused.add('setup_intent_read');
     const result = await connectStripeAction({ ...rk, confirmUnverifiedWrites: true });
     expect(result).toMatchObject({ success: false, error: expect.stringContaining('setup_intent_read') });
+    expect(hoisted.row).toBeNull();
+  });
+
+  it.each([
+    ['enabling', (id: string) => `Enabling one of the following permissions ('${id}') would allow this request to continue.`],
+    ['having', (id: string) => `Having the 'rak_${id}' permission would allow this request to continue.`],
+  ])('blocks and changes nothing when an optional read is refused with the "%s" wording', async (_name, wording) => {
+    hoisted.wording = wording;
+    hoisted.refused.add('setup_intent_read');
+    const result = await connectStripeAction({ ...rk, confirmUnverifiedWrites: true });
+    expect(result).toMatchObject({ success: false, code: 'stripe-payment/key-permissions', error: expect.stringContaining('setup_intent_read') });
+    expect(hoisted.createEndpoint).not.toHaveBeenCalled();
+    expect(hoisted.vault.size).toBe(0);
     expect(hoisted.row).toBeNull();
   });
 

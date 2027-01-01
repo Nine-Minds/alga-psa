@@ -369,7 +369,8 @@ export const connectStripeAction = withAuth(async (
         try {
           const endpoint = await stripe.webhookEndpoints.retrieve(storedEndpointId);
           if (endpoint.url === tenantWebhookUrl) {
-            await stripe.webhookEndpoints.update(storedEndpointId, { enabled_events: STRIPE_WEBHOOK_EVENTS });
+            // Stripe may have disabled the endpoint; keeping it means it must deliver again.
+            await stripe.webhookEndpoints.update(storedEndpointId, { enabled_events: STRIPE_WEBHOOK_EVENTS, disabled: false });
             keptEndpointId = storedEndpointId;
           }
         } catch (error) {
@@ -438,6 +439,15 @@ export const connectStripeAction = withAuth(async (
         await secrets.deleteTenantSecret(tenant, keyName).catch(() => undefined);
       }
       throw error;
+    }
+    // The commit is known to have succeeded here: the superseded key is no longer referenced.
+    const supersededKeyName = existing?.configuration?.stripe_secret_key_name as string | undefined;
+    if (typeof supersededKeyName === 'string' && supersededKeyName && supersededKeyName !== keyName) {
+      try {
+        await secrets.deleteTenantSecret(tenant, supersededKeyName);
+      } catch {
+        logger.warn('[PaymentActions] Superseded Stripe API key could not be removed from the vault', { tenantId: tenant });
+      }
     }
     const previousId = existingAccountId === accountId && !keptEndpointId ? existing?.configuration?.webhook_endpoint_id : undefined;
     for (const endpointId of new Set([previousId, ...(webhook ? superseded : [])])) {

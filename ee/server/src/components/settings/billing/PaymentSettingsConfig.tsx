@@ -11,9 +11,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { StripeConnectionSettings } from '../integrations/StripeConnectionSettings';
 import toast from 'react-hot-toast';
-import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -248,14 +246,6 @@ const PaymentPreferences: React.FC = () => {
         icon={<CreditCard className="h-6 w-6" />}
         title={t('payment.notConnected.title')}
         description={t('payment.notConnected.description')}
-        action={(
-          <Link href="/msp/settings?tab=Integrations&category=payments">
-            <Button id="go-to-integrations">
-              <CreditCard className="h-4 w-4 mr-2" />
-              {t('payment.notConnected.connectButton')}
-            </Button>
-          </Link>
-        )}
       />
     );
   }

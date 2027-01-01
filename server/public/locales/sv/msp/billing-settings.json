@@ -1686,8 +1686,7 @@
     },
     "notConnected": {
       "title": "Stripe är inte anslutet",
-      "description": "Anslut ditt Stripe-konto först för att konfigurera betalningsinställningarna.",
-      "connectButton": "Anslut Stripe"
+      "description": "Anslut ditt Stripe-konto först för att konfigurera betalningsinställningarna."
     },
     "settings": {
       "paymentLinksInEmails": {

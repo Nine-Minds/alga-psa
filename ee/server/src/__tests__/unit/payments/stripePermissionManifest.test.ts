@@ -122,9 +122,33 @@ describe('Stripe restricted key manifest', () => {
 
   it('propagates unknown Stripe permission IDs without fabricating portal capability context', async () => {
     const original = { type: 'StripePermissionError', message: 'Permission denied: unknown_future_write.' };
-    const client = withStripePermissionErrors({ checkout: { sessions: { create: async () => { throw original; } } } });
-    await expect(client.checkout.sessions.create()).rejects.toBe(original);
+    const client = withStripePermissionErrors({ futureThing: { create: async () => { throw original; } } });
+    await expect(client.futureThing.create()).rejects.toBe(original);
     expect(original).not.toHaveProperty('stripeCapability');
+  });
+
+  const WORDINGS = {
+    enabling: "Enabling one of the following permissions ('checkout_session_write') would allow this request to continue.",
+    having: "Having the 'rak_checkout_session_write' permission would allow this request to continue.",
+  };
+
+  describe.each(Object.entries(WORDINGS))('permission refusal worded as "%s"', (_name, message) => {
+    const refusal = () => Object.assign(new Error(message), { type: 'StripePermissionError', statusCode: 403 });
+
+    it('parses the permission name without a rak_ prefix', () => {
+      expect(getStripePermissionId(refusal(), 'checkout.sessions.create')).toBe('checkout_session_write');
+      expect(getStripePermissionId(Object.assign(new Error(message), { type: 'StripeInvalidRequestError' }), 'checkout.sessions.create')).toBe('checkout_session_write');
+    });
+
+    it('translates the refusal at the failing operation', async () => {
+      const client = withStripePermissionErrors({ checkout: { sessions: { create: async () => { throw refusal(); } } } });
+      await expect(client.checkout.sessions.create()).rejects.toMatchObject({ stripePermissionId: 'checkout_session_write', stripeCapability: 'core-payments' });
+    });
+  });
+
+  it('falls back to the failed operation when the parsed name is not in the manifest', () => {
+    const error = Object.assign(new Error("Having the 'rak_unlisted_write' permission would allow this request to continue."), { type: 'StripePermissionError' });
+    expect(getStripePermissionId(error, 'customers.list')).toBe('customer_read');
   });
 
   it('names the customer write permission for a denial that carries no permission ID', async () => {

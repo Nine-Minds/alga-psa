@@ -1687,8 +1687,7 @@
     },
     "notConnected": {
       "title": "Stripe non connecté",
-      "description": "Pour configurer les paramètres de paiement, vous devez d'abord connecter votre compte Stripe.",
-      "connectButton": "Connecter Stripe"
+      "description": "Pour configurer les paramètres de paiement, vous devez d'abord connecter votre compte Stripe."
     },
     "settings": {
       "paymentLinksInEmails": {

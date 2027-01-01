@@ -154,6 +154,22 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
     expect(mocks.loggerError).toHaveBeenCalled();
   });
 
+  it.each([
+    "Enabling one of the following permissions ('checkout_session_write') would allow this request to continue.",
+    "Having the 'rak_checkout_session_write' permission would allow this request to continue.",
+  ])('shows the administrator guidance, not the retry message, for a refusal worded "%s"', async (wording) => {
+    // The shape EE's permission translation gives a refusal worded either way (covered in EE).
+    const cause = Object.assign(new Error(wording), { stripePermissionId: 'checkout_session_write', stripeCapability: 'core-payments' });
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(new PaymentLinkError('payment_link_creation_failed', 'Checkout failed', { cause }));
+    const result = await getClientPortalInvoicePaymentLink('invoice-1');
+    expect(result).toMatchObject({ success: false, error: {
+      code: 'stripe_permission_denied', retryable: false,
+      message: 'Your payment could not be started. Please contact your tenant administrator.',
+    } });
+    expect(JSON.stringify(result)).not.toContain('Enabling');
+    expect(JSON.stringify(result)).not.toContain('rak_');
+  });
+
   it('carries an ID-less customer write denial to the payer without offering retry', async () => {
     // The shape EE's permission translation gives an ID-less denial (covered in EE, which owns it);
     // the portal must not depend on EE code.

@@ -1686,8 +1686,7 @@
     },
     "notConnected": {
       "title": "Stripe is nie gekoppel nie",
-      "description": "Koppel eers u Stripe-rekening om betalingsinstellings op te stel.",
-      "connectButton": "Koppel Stripe"
+      "description": "Koppel eers u Stripe-rekening om betalingsinstellings op te stel."
     },
     "settings": {
       "paymentLinksInEmails": {

@@ -350,9 +350,6 @@
     "ui-page-spacing": 9,
     "ui-settings-spacing": 2
   },
-  "ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx": {
-    "ui-page-spacing": 1
-  },
   "ee/server/src/components/settings/billing/StripeImportReview.tsx": {
     "ui-page-spacing": 1,
     "ui-raw-label": 1

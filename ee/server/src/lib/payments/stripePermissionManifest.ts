@@ -60,11 +60,22 @@ export function getStripePermissionId(error: unknown, operation?: string): strin
   if (!permissionError && candidate.type !== 'StripeInvalidRequestError' && candidate.type !== 'invalid_request_error') return null;
   const message = [candidate.message, candidate.raw?.message].filter((v): v is string => typeof v === 'string').join(' ');
   const match = message.match(/\b([a-z]+(?:_[a-z]+)*_(?:read|write))\b/i);
-  if (match) return match[1];
+  if (match) {
+    // Stripe words a refusal as "Enabling ('customer_write') permissions" or
+    // "Having the 'rak_checkout_session_write' permission ...": the second form is prefixed.
+    const parsed = match[1].replace(/^rak_/i, '');
+    if (STRIPE_PERMISSION_MANIFEST.some((permission) => permission.id === parsed)) return parsed;
+    // An identifier outside the manifest still refuses the operation that failed.
+    return manifestPermissionForOperation(operation) ?? parsed;
+  }
   // Some SDK/API versions omit the permission identifier from the denial.
   // Recover it only for an invalid-request response that clearly describes a
   // permission denial, using the operation that raised it.
   if (!permissionError && !(/permission|restricted key|not authorized/i.test(message))) return null;
+  return manifestPermissionForOperation(operation);
+}
+
+function manifestPermissionForOperation(operation?: string): string | null {
   return STRIPE_PERMISSION_MANIFEST.find((permission) => permission.operations.includes(operation ?? ''))?.id ?? null;
 }
 
