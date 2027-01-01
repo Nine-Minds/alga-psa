@@ -41787,6 +41787,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
         },
+        "inbound_reply_reopen_email_conversations_enabled": {
+          "type": "boolean",
+          "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
+        },
         "client_portal_visible": {
           "type": "boolean"
         },
