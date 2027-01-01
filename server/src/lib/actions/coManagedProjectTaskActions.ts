@@ -119,7 +119,7 @@ export const editCoManagedProjectTaskAction = withAuth(async (user, { tenant }, 
   } catch (error) { return commandFailure(error); }
 });
 
-export const assignCoManagedProjectTaskAction = withAuth(async (user, { tenant }, customerTenant: string, relationshipId: string, taskId: string, input: CoManagedTaskAssignmentRequest): Promise<CoManagedTaskCommandResult<{ referenceId: string; revision: number; assigneeName: string }>> => {
+export const assignCoManagedProjectTaskAction = withAuth(async (user, { tenant }, customerTenant: string, relationshipId: string, taskId: string, input: CoManagedTaskAssignmentRequest): Promise<CoManagedTaskCommandResult<{ referenceId: string; revision: number; assigneeName: string | null }>> => {
   await requireCapabilityForAction('co-managed', tenant, 'serves');
   try {
     const actor = await coManagedBrowserActor(user, tenant);

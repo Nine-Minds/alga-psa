@@ -588,6 +588,7 @@
       "bulkFinalizeFailed": "Impossibile finalizzare le fatture selezionate. Per favore riprova.",
       "pdfFailed": "Impossibile generare il PDF. Per favore riprova.",
       "reverseFailed": "Impossibile stornare le bozze di fattura/e. Per favore riprova.",
+      "reverseInvoiceFailed": "Impossibile stornare la bozza {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} fattura è stata saltata perché è in attesa dell'importazione dell'imposta esterna. Importa l'imposta dal tuo sistema contabile, oppure passala all'imposta interna, quindi finalizzala singolarmente.",
       "bulkFinalizePendingTax_other": "{{count}} fatture sono state saltate perché sono in attesa dell'importazione dell'imposta esterna. Importa l'imposta dal tuo sistema contabile, oppure passale all'imposta interna, quindi finalizzale singolarmente.",
       "bulkFinalizeSkipped_one": "Impossibile finalizzare {{count}} fattura ed è stata saltata.",
@@ -3170,6 +3171,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Descrizione del ticket formattata",
         "description": "Descrizione strutturata del ticket per gli elementi di testo formattato nei fogli di lavoro cliente a pagina intera."
+      },
+      "label_ownershipNote": {
+        "label": "Nota sulla proprietà",
+        "description": "Percorso dati: {{path}}"
       }
     },
     "canvas": {
@@ -3826,6 +3831,9 @@
       "unfinalizeFailed": "Non è stato possibile annullare la finalizzazione della fattura a causa di un errore imprevisto nei dati. Aggiornare la pagina e riprovare.",
       "paidOrCancelled": "Non è possibile modificare una fattura pagata o annullata",
       "syncedVoidInstead": "Questa fattura è sincronizzata con un sistema contabile: annullarla anziché eliminarla.",
+      "syncedCannotReopen": "Questa fattura è sincronizzata con un sistema contabile e non può essere riaperta. Annullala ed emettila di nuovo oppure emetti una nota di credito per la differenza.",
+      "syncedAdjustmentsLocked": "Questa fattura è sincronizzata con un sistema contabile e le rettifiche sono bloccate. Annullala ed emettila di nuovo oppure emetti una nota di credito per la differenza.",
+      "syncedTaxSourceLocked": "Questa fattura è sincronizzata con un sistema contabile e la fonte delle imposte non può essere modificata. Annullala ed emettila di nuovo.",
       "invalidValue": "Uno dei valori della fattura selezionati non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "La fattura, il cliente, il contratto o il record di fatturazione selezionato non esiste più. Aggiornare la pagina e riprovare.",
       "duplicate": "Esiste già una fattura in conflitto. Aggiornare la pagina e riprovare.",
@@ -3833,7 +3841,8 @@
       "missingFieldNamed": "Manca un campo obbligatorio della fattura: {{field}}.",
       "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
       "deleteNotDraft": "È possibile eliminare solo le fatture in bozza; annulla invece la fattura.",
-      "deleteHasPayments": "Le fatture con pagamenti registrati non possono essere eliminate."
+      "deleteHasPayments": "Le fatture con pagamenti registrati non possono essere eliminate.",
+      "linkedAdjustmentSource": "Su questa fattura è registrato un rimborso o uno storno AlgaPay. Non può essere riaperta né eliminata."
     },
     "billingCycle": {
       "notFoundRefresh": "Ciclo di fatturazione non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
@@ -3881,7 +3890,9 @@
       "paymentsRecordedMixed": "Storna i pagamenti di questa fattura ({{sources}}) prima di annullarla.",
       "creditNoteCreditApplied": "Questa nota di credito ha credito applicato. Annulla l’applicazione del credito prima di annullarla.",
       "activeAttemptReservation": "Per questa fattura è in corso un tentativo di incasso AlgaPay. Attendi che termini e venga riconciliato prima di annullarla.",
-      "remoteAlreadySettled": "Questa fattura è già stata saldata in AlgaPay. Riconcilia il pagamento prima di annullarla."
+      "remoteAlreadySettled": "Questa fattura è già stata saldata in AlgaPay. Riconcilia il pagamento prima di annullarla.",
+      "linkedRefundNote": "Questa nota di credito registra una correzione di rimborso AlgaPay. Non può essere annullata, eliminata, riaperta o modificata.",
+      "linkedAdjustmentSource": "Questa fattura ha una correzione di rimborso AlgaPay registrata o ancora in corso. Annullarla conteggerebbe il rimborso due volte."
     },
     "reversePayment": {
       "permissionDenied": "Autorizzazione negata: per stornare i pagamenti delle fatture è necessaria l’autorizzazione al pagamento delle fatture.",
