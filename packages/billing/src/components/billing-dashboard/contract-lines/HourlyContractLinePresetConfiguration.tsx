@@ -2,9 +2,10 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -191,12 +193,12 @@ export function HourlyPresetConfiguration({
   };
 
   if (loading && !plan) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <div className={`m-4 flex items-start gap-3 ${className}`}>
+      <div className={`flex items-start gap-block ${className}`}>
         {back}
         <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
@@ -208,7 +210,7 @@ export function HourlyPresetConfiguration({
 
    if (!plan) {
       return (
-        <div className="flex items-center gap-3 p-4">
+        <div className="flex items-center gap-toolbar">
           {back}
           {t('preset.hourly.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
@@ -219,9 +221,18 @@ export function HourlyPresetConfiguration({
 
   return (
     <Tooltip.Provider> {/* Use Radix Provider */}
-        <div className={`space-y-6 ${className}`}>
+        <>
+        <RecordHeading
+          back={back}
+          title={t('preset.hourly.basics.cardTitle', {
+              defaultValue: 'Edit contract line preset: {{name}} (hourly)',
+              name: plan?.preset_name || '...',
+            })}
+          crumb={plan?.preset_name}
+        />
+        <div className={`space-y-block ${className}`}>
             {saveError && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>{saveError}</AlertDescription>
                 </Alert>
@@ -231,26 +242,28 @@ export function HourlyPresetConfiguration({
             {/* Contract Line Preset Basics - Inline Editing */}
             <Card>
                 <CardHeader>
-                    <div className="flex items-center gap-3">
-                      {back}
-                      <CardTitle>
-                        {t('preset.hourly.basics.cardTitle', {
-                          defaultValue: 'Edit contract line preset: {{name}} (hourly)',
-                          name: plan?.preset_name || '...',
+                    <CardTitle>
+                        {t('preset.hourly.basics.heading', {
+                          defaultValue: 'Contract line preset basics',
                         })}
-                      </CardTitle>
-                    </div>
+                    </CardTitle>
+                    <CardDescription>
+                        {t('preset.hourly.basics.description', {
+                          defaultValue:
+                            'Name the contract line preset and choose how it should bill by default.',
+                        })}
+                    </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-field">
                     {planBasicsErrors.length > 0 && (
                         <Alert variant="destructive">
                             <AlertDescription>
-                                <p className="font-medium mb-2">
+                                <p className="font-medium mb-head">
                                   {t('common.validation.prefix', {
                                     defaultValue: 'Please correct the following:',
                                   })}
                                 </p>
-                                <ul className="list-disc list-inside space-y-1">
+                                <ul className="list-disc list-inside space-y-fact">
                                     {planBasicsErrors.map((err, idx) => (
                                         <li key={idx}>{err}</li>
                                     ))}
@@ -259,21 +272,8 @@ export function HourlyPresetConfiguration({
                         </Alert>
                     )}
 
-                    <section className="space-y-4">
-                        <div>
-                            <h3 className="text-lg font-semibold">
-                              {t('preset.hourly.basics.heading', {
-                                defaultValue: 'Contract line preset basics',
-                              })}
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                                {t('preset.hourly.basics.description', {
-                                  defaultValue:
-                                    'Name the contract line preset and choose how it should bill by default.',
-                                })}
-                            </p>
-                        </div>
-                        <div className="space-y-3">
+                    <section>
+                        <div className="space-y-field">
                             <div>
                                 <Label htmlFor="hourly-name">
                                   {t('preset.hourly.basics.nameLabel', {
@@ -314,27 +314,24 @@ export function HourlyPresetConfiguration({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-field pt-block border-t">
                             <div>
                                 <Label htmlFor="minimum-billable-time">
                                   {t('preset.hourly.basics.minimumBillableTimeLabel', {
                                     defaultValue: 'Minimum billable time (minutes)',
                                   })}
                                 </Label>
-                                <Input
+                                <NumericInput
                                     id="minimum-billable-time"
-                                    type="number"
-                                    min="0"
-                                    value={minimumBillableTime}
-                                    onChange={(e) => {
-                                        setMinimumBillableTime(wholeMinutes(e.target.value));
-                                        markBasicsDirty();
+                                    maxDecimals={0}
+                                    min={0}
+                                    value={minimumBillableTime || undefined}
+                                    onChange={(minutes) => {
+                                      setMinimumBillableTime(wholeMinutes(minutes));
+                                      markBasicsDirty();
                                     }}
-                                    placeholder={t('preset.hourly.basics.minutesPlaceholder', {
-                                      defaultValue: 'e.g., 15',
-                                    })}
                                 />
-                                <p className="text-sm text-muted-foreground mt-1">
+                                <p className="text-sm text-muted-foreground mt-help">
                                   {t('preset.hourly.basics.minimumBillableTimeHelp', {
                                     defaultValue:
                                       'e.g., 15 minutes - any time entry less than this will be rounded up',
@@ -347,20 +344,17 @@ export function HourlyPresetConfiguration({
                                     defaultValue: 'Round up to nearest (minutes)',
                                   })}
                                 </Label>
-                                <Input
+                                <NumericInput
                                     id="round-up-to-nearest"
-                                    type="number"
-                                    min="0"
-                                    value={roundUpToNearest}
-                                    onChange={(e) => {
-                                        setRoundUpToNearest(wholeMinutes(e.target.value));
-                                        markBasicsDirty();
+                                    maxDecimals={0}
+                                    min={0}
+                                    value={roundUpToNearest || undefined}
+                                    onChange={(minutes) => {
+                                      setRoundUpToNearest(wholeMinutes(minutes));
+                                      markBasicsDirty();
                                     }}
-                                    placeholder={t('preset.hourly.basics.minutesPlaceholder', {
-                                      defaultValue: 'e.g., 15',
-                                    })}
                                 />
-                                <p className="text-sm text-muted-foreground mt-1">
+                                <p className="text-sm text-muted-foreground mt-help">
                                   {t('preset.hourly.basics.roundUpToNearestHelp', {
                                     defaultValue:
                                       'e.g., 15 minutes - time entries will be rounded up to the nearest interval',
@@ -377,7 +371,7 @@ export function HourlyPresetConfiguration({
                       isSaving={isSavingBasics}
                       saveDisabled={!isBasicsDirty}
                       onSave={handleSavePlanBasics}
-                      className="pt-4 border-t"
+                      className="pt-block border-t"
                     >
                       <Button
                           id="reset-hourly-plan-basics"
@@ -406,6 +400,7 @@ export function HourlyPresetConfiguration({
                 </CardContent>
             </Card>
         </div>
+        </>
     </Tooltip.Provider>
   );
 }

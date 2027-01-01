@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialDaysRemaining_many": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialExpiresIn_few": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
-    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro."
+    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
+    "trialWithWrongTenantLicense": "Avaliação Pro ativa até {{date}}. A licença armazenada foi emitida para outra instância e não entrará em vigor depois disso. Ative a licença correta para manter o Pro."
   },
   "nav": {
     "dashboard": "Painel",
@@ -177,12 +178,15 @@
     "selected": "Selecionado",
     "selectedOption": "{{label}} selecionado",
     "useCustomValue": "Usar \"{{value}}\"",
-    "addNew": "Adicionar novo"
+    "attention_one": "{{count}} campo precisa de atenção",
+    "attention_many": "{{count}} campos precisam de atenção",
+    "attention_other": "{{count}} campos precisam de atenção",
+    "helpFor": "Ajuda para {{label}}"
   },
   "pickers": {
-    "addNewClient": "Adicionar novo cliente",
+    "addNewClient": "Novo cliente",
     "clientsSelectedCount": "{{count}} clientes",
-    "addNewContact": "Adicionar novo contato",
+    "addNewContact": "Novo contato",
     "loadingUsers": "Carregando usuários...",
     "errorLoadingUsers": "Erro ao carregar usuários",
     "searchUsers": "Pesquisar usuários...",
@@ -234,7 +238,7 @@
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
     "newNamePlaceholder": "Nome do novo tipo de serviço...",
-    "addNew": "Adicionar novo tipo de serviço",
+    "addNew": "Novo tipo de serviço",
     "deleteTitle": "Excluir tipo de serviço",
     "deleteConfirm": "Tem certeza de que deseja excluir este tipo de serviço? Esta ação não pode ser desfeita.",
     "errors": {
@@ -822,7 +826,7 @@
     "delete": "Excluir",
     "deletePermanently": "Excluir permanentemente",
     "previewUnavailable": "Visualização indisponível",
-    "newDocument": "Novo documento",
+    "newDocument": "Adicionar documento",
     "uploadFile": "Carregar arquivo",
     "deleteTitle": "Excluir documento permanentemente",
     "deleteMessage": "Tem certeza de que deseja excluir permanentemente \"{{name}}\" do sistema?\\n\\nIsso removerá o arquivo completamente e ele não estará mais disponível em nenhum lugar. Esta ação não pode ser desfeita.",
@@ -1154,7 +1158,8 @@
       "edit": "Editar",
       "upload": "Carregar",
       "closePreview": "Fechar visualização",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "close": "Fechar"
     },
     "viewMode": {
       "grid": "Grade",
@@ -1645,12 +1650,42 @@
       "system": "Sistema"
     }
   },
+  "datePicker": {
+    "clear": "Limpar",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "yesterday": "Ontem",
+    "selectToday": "Selecionar hoje",
+    "openCalendar": "Abrir o calendário",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "previousYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "monthAndYear": "Selecionar mês e ano",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Fechar",
+    "empty": "vazio",
+    "footerBoth": "Escolha um dia para continuar ou uma hora para salvar e fechar",
+    "footerDateOnly": "Escolha um dia para salvar e fechar",
+    "footerTimeOnly": "Escolha uma hora para salvar e fechar",
+    "invalidDate": "Não é uma data; valor mantido: {{value}}",
+    "invalidTime": "Não é uma hora; valor mantido: {{value}}",
+    "unavailableDate": "Esse dia não pode ser escolhido; valor mantido: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Selecionar hora",
-    "hour": "Hora",
-    "minute": "Minuto",
-    "period": "Período",
-    "open": "Abrir o seletor de hora"
+    "open": "Abrir o seletor de hora",
+    "heading": "Hora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Selecione o fuso horário...",
@@ -1726,7 +1761,7 @@
     "teamsTab": {
       "signedInAs": "Conectado como {{name}}",
       "openInFullPsa": "Aberto em PSA completo",
-      "iframeTitle": "{{destination}} em AlgaPSA",
+      "iframeTitle": "{{destination}} em {{appName}}",
       "fullPsaHint": "Use \"Abrir em PSA completo\" para obter um contexto mais rico do que um cartão do Teams pode mostrar.",
       "fallback": {
         "label": "Registro solicitado indisponível:",
@@ -1780,7 +1815,7 @@
       "documentTitle": "Autorizar {{client}}",
       "consentTitle": "Autorizar acesso",
       "consentRequest": "<strong>{{client}}</strong> está solicitando acesso ao AlgaPSA <em>em seu nome</em>.",
-      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Configurações → MCP.",
+      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Perfil → API e MCP.",
       "approve": "Aprovar",
       "deny": "Negar"
     },
@@ -2006,8 +2041,7 @@
     "skip": "Ignorar este item",
     "rename": "Importar com um nome diferente",
     "newNamePlaceholder": "Informe o novo nome",
-    "reorder": "Importar com uma ordem diferente",
-    "newOrderPlaceholder": "Informe a nova ordem"
+    "reorder": "Importar com uma ordem diferente"
   },
   "tags": {
     "editTitle": "Editar tag",
@@ -2073,6 +2107,7 @@
     },
     "actions": {
       "removeTag": "Remover tag {{tag}}",
+      "addTag": "Adicionar tag",
       "saving": "..."
     },
     "errors": {
@@ -2147,9 +2182,36 @@
     "mixed": "Parcialmente ativado",
     "empty": "Nenhuma categoria de notificação por e-mail disponível."
   },
+  "listToolbar": {
+    "filters": "Filtros",
+    "removeFilter": "Remover filtro: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Colunas",
+      "hidden": "Ocultas",
+      "someHidden": "Algumas colunas estão ocultas",
+      "alwaysShown": "Sempre visível",
+      "move": "Mover {{column}}: arraste ou use as teclas de seta para cima e para baixo",
+      "moved": "{{column}}, posição {{position}} de {{total}}"
+    },
+    "density": "Densidade",
+    "display": {
+      "title": "Exibição"
+    },
     "defaultView": "Visualização padrão",
-    "unsavedChanges": "Esta visualização tem alterações não salvas",
+    "view": "Visualização",
+    "changed": {
+      "view": "Alterada desde que esta visualização foi salva",
+      "default": "Difere da visualização padrão"
+    },
+    "defaults": {
+      "board": "Padrão deste quadro",
+      "everyone": "Padrão para todos",
+      "saveBoard": "Salvar como padrão deste quadro",
+      "saveEveryone": "Salvar como padrão para todos",
+      "resetBoard": "Redefinir este quadro para o padrão para todos"
+    },
     "searchPlaceholder": "Pesquisar visualizações",
     "noMatches": "Nenhuma visualização correspondente",
     "sections": {
@@ -2159,7 +2221,7 @@
       "sharedEmpty": "Nenhuma visualização compartilhada ainda"
     },
     "labels": {
-      "myDefault": "Minha padrão",
+      "startView": "Minha visualização inicial",
       "sharedByYou": "Compartilhada por você"
     },
     "visibility": {
@@ -2169,8 +2231,8 @@
     "actions": {
       "delete": "Excluir",
       "manage": "Gerenciar",
-      "setDefault": "Definir como minha padrão",
-      "clearDefault": "Remover minha padrão",
+      "setStartView": "Definir como minha visualização inicial",
+      "clearStartView": "Deixar de usar como minha visualização inicial",
       "copyLink": "Copiar link",
       "saveChangesTo": "Salvar alterações em \"{{name}}\"",
       "saveAsNew": "Salvar como nova visualização…",
@@ -2205,8 +2267,8 @@
       "saved": "\"{{name}}\" salva",
       "updated": "\"{{name}}\" atualizada",
       "deleted": "Visualização excluída",
-      "defaultSet": "Visualização padrão definida",
-      "defaultCleared": "Visualização padrão removida",
+      "startViewSet": "Visualização inicial definida",
+      "startViewCleared": "Visualização inicial removida",
       "linkCopied": "Link copiado",
       "droppedReferences": "Alguns itens de \"{{name}}\" não existem mais e foram ignorados: {{fields}}"
     },
@@ -2222,7 +2284,7 @@
       "cannotReadList": "Você não tem permissão para ver esta lista.",
       "saveFailed": "Não foi possível salvar a visualização.",
       "deleteFailed": "Não foi possível excluir a visualização.",
-      "defaultFailed": "Não foi possível alterar sua visualização padrão.",
+      "startViewFailed": "Não foi possível alterar sua visualização inicial.",
       "copyFailed": "Não foi possível copiar o link."
     },
     "searchNotSavedNote": "As visualizações não mantêm seu texto de pesquisa."
@@ -2613,6 +2675,7 @@
   },
   "backTo": {
     "previous": "Voltar",
+    "ticket": "Voltar ao chamado",
     "tickets": "Voltar para tickets",
     "cannedResponses": "Voltar para respostas prontas",
     "ticketTemplates": "Voltar para modelos de tickets",
@@ -2621,7 +2684,9 @@
     "boards": "Voltar para quadros",
     "clients": "Voltar para clientes",
     "contacts": "Voltar para contatos",
+    "contact": "Voltar para o contato",
     "assets": "Voltar para ativos",
+    "asset": "Voltar para o ativo",
     "siteAudits": "Voltar para auditorias no local",
     "licenses": "Voltar para licenças",
     "projects": "Voltar para projetos",
@@ -2647,6 +2712,8 @@
     "taxRates": "Voltar para taxas de imposto",
     "quickBooksSettings": "Voltar para as configurações do QuickBooks",
     "serviceRequests": "Voltar para solicitações de serviço",
+    "serviceRequest": "Voltar para a solicitação de serviço",
+    "surveyTemplates": "Voltar para modelos de pesquisa",
     "myRequests": "Voltar para minhas solicitações",
     "knowledgeBase": "Voltar para a base de conhecimento",
     "articles": "Voltar para artigos",

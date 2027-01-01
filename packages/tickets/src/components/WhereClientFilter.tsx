@@ -44,7 +44,7 @@ export function WhereClientFilter({
   const selectionLabel = useWhereSelectionLabel();
 
   return (
-    <div id={id} className="inline-flex items-center">
+    <div id={id} className="w-full">
       <AsyncClientPicker
         id="client-picker"
         data-automation-id={`${id}-picker`}

@@ -30,6 +30,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   return createLocaleTranslationMock('msp/integrations');
 });
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
+
 vi.mock('@alga-psa/integrations/actions', () => ({
   getEntraSyncRunDetail: getEntraSyncRunDetailMock,
   getEntraSyncWorkerAvailability: getEntraSyncWorkerAvailabilityMock,
@@ -93,6 +95,7 @@ const rowText = () =>
 
 describe('EntraClientsTab', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '', '/');
     getEntraSyncRunDetailMock.mockReset();
     getEntraSyncWorkerAvailabilityMock.mockReset();
     runEntraPreflightMock.mockReset();
@@ -159,12 +162,12 @@ describe('EntraClientsTab', () => {
       client({ managedTenantId: 'd', lastRunStatus: null, lastSyncedAt: null }),
     ]);
 
-    expect(document.getElementById('entra-clients-filter-all')?.textContent).toContain('4');
+    fireEvent.click(document.getElementById('entra-clients-filter-state')!);
     // A partly failed client is a failing client; it used to match no filter.
-    expect(document.getElementById('entra-clients-filter-failing')?.textContent).toContain('2');
-    expect(document.getElementById('entra-clients-filter-never-synced')?.textContent).toContain('1');
+    expect(screen.getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['All (4)', 'Failing (2)', 'Never synced (1)', 'Synced (1)']);
 
-    fireEvent.click(document.getElementById('entra-clients-filter-failing') as HTMLButtonElement);
+    fireEvent.click(screen.getByRole('option', { name: 'Failing (2)' }));
     expect(rowText()).toHaveLength(2);
   });
 

@@ -158,6 +158,8 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({

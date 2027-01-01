@@ -44,13 +44,10 @@
     "all": "Alle Lebenszyklusphasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Nach Lebenszyklus filtern",
-    "lifecycleFilterLabel": "Lebenszyklusfilter",
     "title": "Kundenseite",
     "description": "Hauptseite zur Kundenverwaltung mit Suche, Filtern und Kundenraster-/Listenansicht",
     "searchPlaceholder": "Kunden, Notizen, Dokumente und Interaktionen suchen",
-    "createClient": "Client erstellen",
-    "createClientShort": "+ Client erstellen",
+    "newClient": "Neuer Kunde",
     "allClients": "Alle Kunden",
     "activeClients": "Aktive Kunden",
     "inactiveClients": "Inaktive Kunden",
@@ -59,8 +56,6 @@
     "individuals": "Einzelpersonen",
     "filterByStatus": "Nach Status filtern",
     "filterByType": "Nach Typ filtern",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Clienttypfilter",
     "cardsView": "Karten",
     "tableView": "Tabelle",
     "loadingClients": "Kunden werden geladen...",
@@ -70,7 +65,6 @@
     "deleteSelectedClients": "Ausgewählte Kunden löschen",
     "markAsInactive": "Als inaktiv markieren",
     "markShort": "Markieren",
-    "reset": "Zurücksetzen",
     "deleteResults": "Ergebnisse löschen",
     "associatedRecords": "Zugehörige Aufzeichnungen",
     "deleteBlockedSingle": "Dieser Kunde kann aufgrund der folgenden zugehörigen Datensätze nicht gelöscht werden:",
@@ -273,6 +267,10 @@
       "memberAdded": "Kontakt zur Gruppe hinzugefügt",
       "memberRemoved": "Kontakt aus der Gruppe entfernt",
       "memberFailed": "Die Mitglieder der Gruppe konnten nicht geändert werden",
+      "defaultLabel": "Standardgruppe für neue Tickets: {{name}}",
+      "defaultTooltip": "Standardgruppe für neue Tickets: Neue Tickets dieses Kunden werden mit dieser Gruppe geteilt. Ihre Mitglieder erhalten die Ticket-E-Mails und können die Tickets im Portal öffnen.",
+      "defaultSaved": "Standardkontaktgruppe aktualisiert",
+      "defaultFailed": "Standardkontaktgruppe konnte nicht gespeichert werden",
       "deleteTitle": "„{{name}}“ löschen?",
       "deleteUnused": "Diese Gruppe wird nirgends verwendet.",
       "deleteMembers_one": "{{count}} Kontakt wird aus der Gruppe entfernt:",
@@ -287,12 +285,14 @@
       "deleteTickets_few": "Die Gruppe wird aus {{count}} Tickets entfernt.",
       "deleteTickets_many": "Die Gruppe wird aus {{count}} Tickets entfernt.",
       "deleteTickets_other": "Die Gruppe wird aus {{count}} Tickets entfernt.",
+      "deleteDefault": "Dies ist die Standardgruppe des Kunden. Neue Tickets werden danach nicht mehr automatisch mit einer Gruppe geteilt.",
       "deletePortalNote": "Mitglieder, die keine andere Gruppe einschränkt, sehen im Kundenportal alle Tickets, Geräte und Projekte dieses Kunden.",
       "deleteSharedRequestsNote": "Die Mitglieder sehen die Serviceanfragen der jeweils anderen nicht mehr, sofern keine andere Gruppe sie teilt.",
       "deleteAllRequestsNote": "Die Mitglieder sehen dann nur noch eigene Serviceanfragen und die unterstellter Personen, sofern keine andere Gruppe mehr teilt.",
       "deleteForms": "Die Gruppe wird aus diesen Serviceanfrage-Formularen entfernt:",
       "deleteFormNobody": "{{name}} (wird niemandem mehr angeboten)",
       "create": "Gruppe erstellen",
+      "add": "Gruppe hinzufügen",
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "save": "Gruppe speichern",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Serviceanfragen: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Gesamtes Unternehmen",
       "serviceRequestSummaryContact": "Eigene und Team"
+    },
+    "defaultContactGroup": {
+      "label": "Standardkontaktgruppe",
+      "help": "Neue Tickets dieses Kunden werden mit dieser Gruppe geteilt. Ihre Mitglieder erhalten die Ticket-E-Mails und können die Tickets im Portal öffnen.",
+      "none": "Keine",
+      "option_one": "{{name}} ({{count}} Mitglied)",
+      "option_few": "{{name}} ({{count}} Mitglieder)",
+      "option_many": "{{name}} ({{count}} Mitglieder)",
+      "option_other": "{{name}} ({{count}} Mitglieder)",
+      "nobodyNotified": "Niemand wird benachrichtigt",
+      "empty": "Dieser Kunde hat noch keine Kontaktgruppen.",
+      "openGroups": "Kontaktgruppen öffnen"
     },
     "assets": "Assets",
     "documents": "Dokumente",
@@ -604,7 +616,7 @@
       "unset": "nicht gesetzt"
     },
     "service": {
-      "newTicket": "Neues Ticket",
+      "newTicket": "Ticket hinzufügen",
       "none": "Keine offenen Tickets.",
       "oldest": "ältestes offen",
       "open": "offene Tickets",
@@ -727,7 +739,6 @@
     "title": "Kundenstandortmanager",
     "listTitle": "Standorte",
     "addLocation": "Standort hinzufügen",
-    "addNewLocation": "Neuen Standort hinzufügen",
     "editLocation": "Standort bearbeiten",
     "deleteLocation": "Standort löschen",
     "emptyTitle": "Noch keine Standorte",
@@ -904,6 +915,12 @@
     "reviewing": "Auswirkung wird geprüft …",
     "confirmSave": "Bestätigen und speichern",
     "reviewChanges": "Änderungen prüfen",
+    "profileCycles": {
+      "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
+      "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
+      "others": "Andere wiederkehrende Buchungen werden nach diesem Abrechnungsplan fakturiert.",
+      "contractAnniversary": "Buchungen nach Vertragsjubiläum werden an ihren eigenen Terminen abgerechnet."
+    },
     "impact": {
       "title": "Vor dem Anwenden prüfen",
       "periods": "{{count}} bevorstehende(r) Abrechnungszeitraum/-räume über {{lines}} Vertragsposition(en) werden an den neuen Zeitplan angepasst.",
@@ -942,7 +959,7 @@
     "addError": "Der Vertrag konnte nicht zum Kunden hinzugefügt werden",
     "deactivateError": "Der Vertrag konnte nicht deaktiviert werden",
     "updateError": "Der Vertrag konnte nicht aktualisiert werden",
-    "createContract": "Vertrag erstellen",
+    "createContract": "Vertrag hinzufügen",
     "quickAdd": "Schnell hinzufügen",
     "billingProfile": "Abrechnungsprofil",
     "billingProfileUnassigned": "Nicht zugeordnet",
@@ -971,10 +988,8 @@
     "endDateAfterStart": "Das Enddatum muss nach dem Startdatum liegen",
     "endDateRequired": "Das Enddatum ist erforderlich, wenn es nicht läuft",
     "noticePeriodInvalid": "Die Tage der Kündigungsfrist müssen eine nicht negative ganze Zahl sein",
-    "noticePeriodPlaceholder": "z.B. 30",
     "renewalMode": "Erneuerungsmodus",
     "renewalTermInvalid": "Bei Verträgen mit automatischer Verlängerung müssen die Monate der Verlängerungslaufzeit eine positive ganze Zahl sein",
-    "renewalTermPlaceholder": "z.B. 12",
     "startDate": "Startdatum",
     "startDateRequired": "Startdatum ist erforderlich",
     "updateAssignment": "Zuweisung aktualisieren",
@@ -1244,7 +1259,7 @@
   "clientTaxRates": {
     "title": "Standard-Kundensteuersatz",
     "assignDefaultRate": "Standardtarif zuweisen",
-    "createNewRate": "Neuen Steuersatz erstellen",
+    "createNewRate": "Neuer Steuersatz",
     "selectAssign": "Zuzuordnenden Steuersatz auswählen",
     "selectChange": "Neuen Standardtarif auswählen",
     "description": "Beschreibung:",
@@ -1432,7 +1447,6 @@
   },
   "contractLines": {
     "title": "Vertragslinien",
-    "addNewPlan": "Neuen Plan hinzufügen",
     "plan": "Plan",
     "category": "Kategorie",
     "startDate": "Startdatum",
@@ -1450,7 +1464,7 @@
   },
   "serviceCatalog": {
     "title": "Servicekatalog",
-    "addNewService": "Neuen Dienst hinzufügen",
+    "addNewService": "Neuer Dienst",
     "serviceName": "Dienstname",
     "category": "Kategorie",
     "defaultRate": "Standardtarif",
@@ -1481,7 +1495,6 @@
     "loadingRegions": "Regionen werden geladen...",
     "loadTaxRegionsError": "Steuerregionen konnten nicht geladen werden.",
     "percentageLabel": "Prozentsatz (%) *",
-    "percentagePlaceholder": "z.B. 8,25 *",
     "regionLabel": "Steuerregion *",
     "selectRegion": "Steuerregion auswählen *",
     "startDateLabel": "Startdatum *",
@@ -1559,6 +1572,8 @@
     "changeCard": "Diese Karte für die automatische Zahlung verwenden",
     "title": "Automatische Zahlung · {{profile}}",
     "active": "Aktiviert",
+    "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Der Kunde muss diese Zahlungsmethode im Kundenportal erneut hinzufügen und für die automatische Zahlung auswählen.",
+    "notCollectingCard": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden und sie dann für die automatische Zahlung auswählen.",
     "authorization": "Autorisiert von {{user}} am {{date}} ({{source}})",
     "attestation": "Der Kunde hat wiederkehrende Belastungen autorisiert",
     "enable": "Automatische Zahlung aktivieren",
@@ -1575,6 +1590,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Banklastschrift zurückgegeben",
       "scheduled": "Geplant",
       "processing": "In Bearbeitung",
       "succeeded": "Erfolgreich",
@@ -1584,7 +1600,10 @@
     },
     "cardStatus": {
       "active": "Aktiv"
-    }
+    },
+    "noticeReview": "Prüfen Sie vor dem erneuten Versand die Zustellung im Protokoll Ihres Anbieters",
+    "bankAccount": "US-Bankkonto",
+    "changeBankAccount": "Dieses Bankkonto für automatische Zahlungen verwenden"
   },
   "actions": {
     "cancel": "Abbrechen",
@@ -1729,10 +1748,12 @@
         "cancelled": "Abgesagt",
         "failed": "Aufzeichnung nicht verfügbar",
         "recordingPending": "Aufzeichnung ausstehend"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripte sind in Microsoft Teams deaktiviert. Bitten Sie Ihren Teams-Administrator, sie zu aktivieren.",
+      "transcriptPermissionDenied": "Microsoft hat den Zugriff auf das Transkript verweigert. Bitten Sie Ihren Teams-Administrator, die Berechtigungen zu prüfen."
     },
     "quickAdd": {
-      "clientRequired": "Wählen Sie einen Kunden für diese Interaktion aus",
+      "clientRequired": "Wählen Sie einen Kunden aus.",
       "contactPlaceholder": "Kontakt auswählen",
       "selectClientFirst": "Zuerst Kunden auswählen",
       "teams": {
@@ -1762,7 +1783,7 @@
         "checkingCapability": "Verfügbarkeit von Teams-Besprechungen wird geprüft...",
         "createFailed": "Teams-Besprechung konnte nicht erstellt werden",
         "createToggle": "Teams-Besprechung erstellen",
-        "endRequired": "Zum Erstellen einer Teams-Besprechung ist eine Endzeit erforderlich",
+        "endRequired": "Geben Sie eine Endzeit ein. Eine Teams-Besprechung braucht sie.",
         "invitesDisabled": "E-Mail-Einladungen sind in den Einstellungen der Teams-Integration deaktiviert — Teilnehmer werden von Microsoft nicht benachrichtigt.",
         "invitesSummary": "Microsoft sendet Kalendereinladungen per E-Mail an: {{recipients}}.",
         "invitesSummaryYou": "Sie (Ersteller)",
@@ -1773,7 +1794,7 @@
           "not_configured": "Die Teams-Integration wurde nicht konfiguriert."
         },
         "scheduleSummary": "Ein Zeitplaneintrag wird zu Ihrem AlgaPSA-Kalender hinzugefügt.",
-        "startRequired": "Zum Erstellen einer Teams-Besprechung ist eine Startzeit erforderlich",
+        "startRequired": "Geben Sie eine Startzeit ein. Eine Teams-Besprechung braucht sie.",
         "unavailable": "Die Erstellung von Teams-Besprechungen ist für diesen Mandanten nicht verfügbar."
       },
       "loadFailed": "Die Interaktionsoptionen konnten nicht geladen werden. Versuchen Sie es erneut.",
@@ -1790,24 +1811,16 @@
         "placeholder": "Benutzer auswählen"
       },
       "endBeforeStart": "Die Endzeit darf nicht vor der Startzeit liegen.",
-      "endBeforeStartShort": "Die Endzeit darf nicht vor der Startzeit liegen",
       "rangeTooLong": "Interaktionen dürfen nicht länger als 24 Stunden dauern.",
       "reflectionLabel": "Interaktion schnell hinzufügen",
-      "validationIntro": "Bitte beheben Sie die folgenden Fehler:",
-      "typeRequired": "Bitte wählen Sie einen Interaktionstyp aus",
-      "titleRequired": "Titel ist erforderlich",
+      "typeRequired": "Wählen Sie einen Interaktionstyp aus.",
+      "titleRequired": "Geben Sie einen Titel ein.",
       "loadingEditor": "Editor wird geladen...",
       "dialog": {
-        "createTitle": "Neue Interaktion hinzufügen",
+        "createTitle": "Neue Interaktion",
         "editTitle": "Interaktion bearbeiten"
       },
       "actions": {
-        "cancel": "Abbrechen",
-        "cancelHelper": "Erstellen oder Bearbeiten dieser Interaktion abbrechen",
-        "save": "Interaktion speichern",
-        "saveHelper": "Diese neue Interaktion erstellen",
-        "update": "Interaktion aktualisieren",
-        "updateHelper": "Änderungen an dieser Interaktion speichern",
         "close": "Dialog schließen",
         "closeHelper": "Interaktionsdialog schließen"
       },
@@ -1819,9 +1832,9 @@
         },
         "title": {
           "label": "Titel der Interaktion",
-          "helper": "Geben Sie einen aussagekräftigen Titel für diese Interaktion ein",
-          "placeholder": "Titel"
+          "helper": "Geben Sie einen aussagekräftigen Titel für diese Interaktion ein"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Notizen zur Interaktion",
           "helper": "Fügen Sie detaillierte Notizen zu dieser Interaktion hinzu"
@@ -1874,12 +1887,9 @@
     },
     "feed": {
       "addInteraction": "Interaktion hinzufügen",
+      "newInteraction": "Neue Interaktion",
       "allTypes": "Alle Typen",
-      "applyFilters": "Filter anwenden",
       "endDate": "Enddatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Interaktionen filtern",
-      "reset": "Zurücksetzen",
       "searchPlaceholder": "Interaktionen suchen",
       "startDate": "Startdatum",
       "title": "Interaktionen",
@@ -1888,7 +1898,6 @@
       "typesLoadFailed": "Interaktionstypen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "overall": {
-      "allContacts": "Alle Kontakte",
       "allStatuses": "Alle Status",
       "allUsers": "Alle Benutzer",
       "columns": {
@@ -1909,15 +1918,9 @@
       "openUser": "Benutzer {{name}} öffnen",
       "byUser": "Von {{name}}",
       "collapse": "Letzte Interaktionen einklappen",
-      "contactsFromClient": "Kontakte des ausgewählten Kunden",
-      "endTime": "Endzeit",
       "endTimeLabel": "Endzeit der Interaktion",
-      "endTimePlaceholder": "Bis zu dieser Endzeit filtern",
       "expand": "Letzte Interaktionen ausklappen",
-      "startTime": "Startzeit",
       "startTimeLabel": "Startzeit der Interaktion",
-      "startTimePlaceholder": "Ab dieser Startzeit filtern",
-      "statusPlaceholder": "Status",
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
@@ -2015,7 +2018,6 @@
       },
       "drawerLoadError": "Asset-Details können derzeit nicht geladen werden. Bitte versuchen Sie es erneut.",
       "expiredSuffix": "(Abgelaufen)",
-      "filterByType": "Nach Typ filtern",
       "inventory": {
         "subtitle": "Alle Assets des Kunden verwalten und nachverfolgen",
         "title": "Asset-Inventar"
@@ -2042,7 +2044,6 @@
         "totalAssets": "Assets gesamt",
         "upcomingMaintenance": "Bevorstehende Wartung"
       },
-      "typePlaceholder": "Alle Asset-Typen...",
       "types": {
         "all": "Alle Asset-Typen",
         "mobileDevice": "Mobilgerät",
@@ -2059,6 +2060,7 @@
       },
       "groups": {
         "newGroup": "Neue Gruppe",
+        "addGroup": "Gruppe hinzufügen",
         "drawerTitle": "Asset-Gruppe",
         "name": "Name",
         "kind": "Art",
@@ -2079,12 +2081,7 @@
     "tickets": {
       "addTicket": "Ticket hinzufügen",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",
@@ -2185,17 +2182,25 @@
     "cardOnFileLabel": "Hinterlegte Karte",
     "cardOnFileHint": "Hinterlegte Karten werden vom Kunden im Kundenportal verwaltet.",
     "noCardOnFile": "Keine Karte hinterlegt",
+    "cardOnFileStopped": "Diese Karte kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden.",
     "cardType": {
       "card": "Karte",
       "bankAccount": "Bankkonto"
     },
     "cardExpiry": ", gültig bis {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}“ ist keine anerkannte Zahlungsbedingung und wurde nie angewendet. Beim Speichern wird sie gelöscht.",
+    "billingCycleHint": "Vertragspositionen, die über dieses Profil abgerechnet werden, berechnen ihren Satz einmal pro Zyklus. Gilt, wenn das Profil separat abrechnet oder das Standardprofil ist.",
+    "legacyBillingCycle": "„{{value}}“ ist kein anerkannter Abrechnungszyklus und wurde nie angewendet. Beim Speichern wird er gelöscht.",
     "cardOnFile": "{{type}} mit Endziffern {{last4}}{{expiry}}",
     "tenantDefaultValue": "Mandantenstandard: {{value}}",
     "usingClientCopyList": "Es gilt die Liste des Kunden. Fügen Sie hier jemanden hinzu, um für dieses Profil eine eigene Liste zu verwenden.",
     "noInvoiceCopies": "Für dieses Profil keine Kopien senden",
-    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert."
+    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert.",
+    "cadenceImpact": {
+      "lines": "Abrechnungszyklus wechselt bei {{count}} Vertragsposition(en): bisher {{previousCycle}}, künftig {{cycle}}.",
+      "perPeriodRates": "Davon berechnen {{count}} einen Satz pro Zeitraum. Der Satz wird nicht umgerechnet: Jede berechnet künftig ihren vollen Betrag in jedem {{cycle}} Zeitraum.",
+      "shortFirstPeriod": "{{count}} Vertragsposition(en) erhalten einen kürzeren ersten Zeitraum zum vollen Satz. Der erste ist {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Rechnungen auch senden an",
@@ -2255,14 +2260,12 @@
     "creditSwitch": "Prepaid-Guthaben-Warnungen",
     "creditSwitchHelp": "Warnen, wenn das verfügbare Prepaid-Guthaben unter den konfigurierten Schwellenwert fällt",
     "creditThreshold": "Guthaben-Schwellenwert",
-    "creditThresholdPlaceholder": "z. B. 500,00",
     "creditThresholdHelp": "Restliches Prepaid-Guthaben, das eine Warnung auslöst",
     "creditCurrency": "Währung",
     "creditAmountError": "Geben Sie einen positiven Guthaben-Schwellenwert ein",
     "bucketSwitch": "Paketnutzungs-Warnungen",
     "bucketSwitchHelp": "Warnen, wenn ein Prepaid-Stundenpaket den konfigurierten Verbrauch erreicht",
     "bucketPercent": "Verbrauchsschwellenwert (%)",
-    "bucketPercentPlaceholder": "z. B. 80",
     "bucketPercentHelp": "Prozentsatz der Paketkapazität, der eine Warnung auslöst",
     "percentRangeError": "Geben Sie eine ganze Zahl von 1 bis 100 ein",
     "notifyClient": "Auch den Rechnungsempfänger des Kunden per E-Mail benachrichtigen",
@@ -2403,7 +2406,12 @@
       "selectionNotThisClient": "Eines der ausgewählten Abrechnungsprofile gehört nicht zu diesem Kunden.",
       "ignoredPaymentTerm": "Die unbekannte Zahlungsbedingung „{{value}}“ wurde ignoriert.",
       "invalidPaymentTerms": "Wählen Sie eine der aufgeführten Zahlungsbedingungen.",
-      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden."
+      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden.",
+      "invalidBillToLocation": "Der Rechnungsstandort gehört nicht zu diesem Kunden.",
+      "invalidBillingContact": "Der Rechnungskontakt gehört nicht zu diesem Kunden.",
+      "invalidInvoiceTemplate": "Diese Rechnungsvorlage existiert nicht.",
+      "defaultCannotBeUnset": "Ein Kunde muss immer ein Standard-Abrechnungsprofil haben. Legen Sie stattdessen ein anderes Profil als Standard fest.",
+      "invalidBillingCycle": "Wählen Sie einen der aufgeführten Abrechnungszyklen."
     },
     "clientMerge": {
       "blocked": "Diese Zusammenführung kann nicht abgeschlossen werden.",
@@ -2474,7 +2482,7 @@
     "seesTicketsColumn": "Sieht Profil-Tickets",
     "noContacts": "Dieser Kunde hat keine Kontakte.",
     "noProfile": "Kein Profil",
-    "contractsDescription": "Wird ein Vertrag mit seinen ursprünglichen Daten übernommen, ändert sich kein Abrechnungszeitraum. Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum.",
+    "contractsDescription": "Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum. Die Abrechnungszeiträume bleiben unverändert, außer wenn eine Vertragsposition ihren Abrechnungszyklus wechselt. Das wird hier angezeigt.",
     "noContracts": "Dieser Kunde hat keine Verträge.",
     "unnamedContract": "Vertrag",
     "openEnded": "unbefristet",

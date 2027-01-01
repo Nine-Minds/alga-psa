@@ -1,9 +1,8 @@
 {
   "management": {
     "title": "Service requests",
-    "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
-    "createBlank": "Create blank",
+    "createBlank": "New service request",
     "startFromExample": "Start from example",
     "loading": "Loading service requests…",
     "columns": {
@@ -756,7 +755,7 @@
       "choiceLabel": "Choice {{index}}",
       "newChoice": "Choice {{index}}",
       "removeChoice": "Remove this choice",
-      "addChoice": "Add a choice",
+      "addChoice": "Add choice",
       "checkTheAnswer": "Check the answer",
       "checkHelp": {
         "default": "Leave a box empty to skip that check.",
@@ -796,7 +795,7 @@
         "at-most": "at most",
         "at-least": "at least"
       },
-      "addVisibilityRule": "Add a condition",
+      "addVisibilityRule": "Add condition",
       "formSettings": {
         "title": "The whole form",
         "description": "How the form looks and what happens after it is sent.",
@@ -1021,6 +1020,10 @@
     "noAccess": {
       "title": "You cannot submit service requests",
       "description": "Submitting a request for a client contact requires permission to create tickets and to view clients and contacts. Ask an administrator to grant access."
-    }
+    },
+    "failedTitle": "Request saved, but processing failed",
+    "failedBody": "The request was saved, but processing it failed. See the request's submission details for the reason.",
+    "pendingTitle": "Request saved",
+    "pendingBody": "The request was saved and is still being processed."
   }
 }

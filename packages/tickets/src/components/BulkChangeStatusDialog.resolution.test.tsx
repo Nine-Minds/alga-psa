@@ -29,6 +29,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children, hasUnsavedChanges }: { children: React.ReactNode; hasUnsavedChanges?: boolean }) => (
     <div data-testid="dialog" data-has-unsaved-changes={String(!!hasUnsavedChanges)}>{children}</div>
   ),
@@ -165,7 +166,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
       const onConfirm = renderDialog(undefined, true);
 
       fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
-      const field = await screen.findByLabelText(REQUIRED_LABEL);
+      const field = await screen.findByRole('textbox', { name: REQUIRED_LABEL });
       expect(screen.queryByLabelText(RESOLUTION_LABEL)).not.toBeInTheDocument();
       expect(field).toHaveAttribute('aria-required', 'true');
       expect(field).toBeRequired();

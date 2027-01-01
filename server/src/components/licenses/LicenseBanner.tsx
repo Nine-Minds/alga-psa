@@ -84,7 +84,11 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
 
   switch (state) {
     case 'trial':
-      if (daysRemaining !== null && daysRemaining <= 7) {
+      if (status.storedLicenseWrongTenant && status.expiresAt) {
+        // Pro runs on the trial alone: the stored license will not take over.
+        message = t('licenseBanner.trialWithWrongTenantLicense', { defaultValue: 'Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro.', date: formatDate(status.expiresAt, dateOptions) });
+        urgency = 'warning';
+      } else if (daysRemaining !== null && daysRemaining <= 7) {
         message = t('licenseBanner.trialExpiresIn', { defaultValue: 'Pro trial expires in {{count}} days. Enter a license key to keep Pro features.', count: daysRemaining });
         urgency = 'warning';
       } else if (daysRemaining !== null) {
@@ -173,9 +177,9 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
       className="rounded-none border-x-0 border-t-0 shadow-none"
       aria-label={t('licenseBanner.ariaLabel', { defaultValue: 'License status' })}
     >
-      <AlertDescription className="flex items-center justify-between gap-4">
+      <AlertDescription className="flex items-center justify-between gap-block">
         <span>{message}</span>
-        <div className="flex flex-shrink-0 items-center gap-3">
+        <div className="flex flex-shrink-0 items-center gap-toolbar">
           {updatePaymentUrl ? (
             <Button id="license-banner-update-payment-button" variant="link" size="xs" asChild>
               <a href={updatePaymentUrl} target="_blank" rel="noopener noreferrer">

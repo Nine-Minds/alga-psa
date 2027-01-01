@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../actions', () => ({
   getUnitDetail: (...args: unknown[]) => mocks.getUnitDetail(...args),
   listLoanerClientContacts: (...args: unknown[]) => mocks.listLoanerClientContacts(...args),
@@ -41,7 +45,9 @@ vi.mock('react-hot-toast', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (_key: string, fallback?: string | { defaultValue?: string }, values?: Record<string, unknown>) =>
     ((typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? _key).replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? ''));
-  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
+  return {
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
@@ -109,6 +115,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ id, isOpen, title, children }: any) =>
     isOpen ? <section id={id}><h2>{title}</h2>{children}</section> : null,
 }));
@@ -260,6 +267,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('LoanersManager — optional contact support and ledger-backed views', () => {
   it('renders contact name in the table (never raw UUIDs), searches by contact name, and filters overdue rows', () => {
     const { container } = render(<LoanersManager initialLoaners={sampleLoaners} />);
@@ -275,7 +285,7 @@ describe('LoanersManager — optional contact support and ledger-backed views', 
     expect(container.textContent).toContain('1 overdue');
 
     // Search by contact name narrows to Jane Acme's row
-    const searchInput = container.querySelector<HTMLInputElement>('#loaners-search-input')!;
+    const searchInput = container.querySelector<HTMLInputElement>('#loaners-search')!;
     fireEvent.change(searchInput, { target: { value: 'Jane Acme' } });
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(container.querySelector('tbody tr')?.getAttribute('data-unit-id')).toBe('u-overdue');
@@ -284,8 +294,8 @@ describe('LoanersManager — optional contact support and ledger-backed views', 
     fireEvent.change(searchInput, { target: { value: '' } });
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
 
-    const overdueFilter = container.querySelector<HTMLSelectElement>('#loaners-overdue-filter')!;
-    fireEvent.change(overdueFilter, { target: { value: 'overdue' } });
+    const overdueFilter = container.querySelector('#loaners-filter-overdue')!;
+    fireEvent.click(overdueFilter);
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(container.querySelector('tbody tr')?.getAttribute('data-unit-id')).toBe('u-overdue');
   });

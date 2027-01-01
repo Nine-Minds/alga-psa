@@ -24,7 +24,8 @@ export async function resolveConversationAiProvider(tenantId: string): Promise<
   { status: 'available'; generate: ConversationAiGenerate } | { status: 'unavailable' }
 > {
   try {
-    if (!await isTicketConversationsProAvailable(tenantId)) return { status: 'unavailable' };
+    // The OpenAI SDK's global debug mode logs request and response bodies.
+    if (process.env.DEBUG === 'true' || !await isTicketConversationsProAvailable(tenantId)) return { status: 'unavailable' };
     const provider = await resolveChatProvider(tenantId, 'chat');
     return {
       status: 'available',
@@ -46,7 +47,8 @@ export async function resolveConversationAiProvider(tenantId: string): Promise<
         const choice = response.choices[0];
         const requestedTools = response.choices.some(({ finish_reason, message }) =>
           finish_reason === 'tool_calls' || finish_reason === 'function_call' ||
-          Boolean(message.tool_calls?.length || message.function_call));
+          message.function_call != null ||
+          (message.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length > 0)));
         return {
           requestedTools,
           stopped: response.choices.length === 1 && choice?.finish_reason === 'stop' && !choice.message.refusal,

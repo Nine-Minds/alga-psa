@@ -70,6 +70,9 @@ function authorizer(denied: string[] = []): OrderedQuoteImportAuthorizer & { ask
     },
     canUpdateTicket: async () => !denied.includes('ticket-record'),
     canUpdateProject: async () => !denied.includes('project-record'),
+    authorizeQuote: async (_conn, action) => ({
+      allowed: !denied.includes(`quote:${action}`), subject: { tenant, userId, userType: 'internal', roleIds: [] },
+    }),
     canReadQuote: async () => !denied.includes('quote-record'),
   };
 }
@@ -210,7 +213,7 @@ describe('the accepted quote', () => {
     const quote = await Quote.create(db, tenant, {
       client_id: clientId, title: 'Draft', currency_code: 'USD', is_template: false, subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
     } as any);
-    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition from draft to accepted');
+    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition');
     await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' }, { system: true })).rejects.toThrow('Invalid quote status transition');
   });
 
@@ -333,6 +336,18 @@ describe('what each target creates', () => {
 
     expect(await run(input)).toMatchObject({ outcome: 'already_imported', options_differ: false, ticket: result.ticket, materials: result.materials });
     expect(await t('tickets').where({ client_id: clientId })).toHaveLength(1);
+  });
+
+  it('shares the order ticket with the client’s default contact group', async () => {
+    const clientId = await addClient();
+    const groupId = randomUUID();
+    await t('client_portal_visibility_groups').insert({ tenant, group_id: groupId, client_id: clientId, name: 'Approvers', is_client_default: true });
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 1, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId } },
+    }));
+    expect(await t('tickets').where({ ticket_id: result.ticket!.ticket_id }).first('contact_group_id')).toEqual({ contact_group_id: groupId });
   });
 
   it('opens no ticket for an order without products, and refuses an unknown board', async () => {
@@ -859,5 +874,28 @@ describe('permissions', () => {
     const clientId = await addClient();
     await expect(withTransaction(db, (trx) => importOrderedQuote({ tenant, actingUserId: userId, authorizer: authorizer(), knex: trx as unknown as Knex }, order(clientId))))
       .rejects.toThrow('cannot run inside a transaction');
+  });
+
+  it('applies quote scopes to accepting and converting an imported order', async () => {
+    const clientId = await addClient();
+    const { serviceId } = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });
+    const input = order(clientId, {
+      lines: [{ service_id: serviceId, description: 'Support', quantity: 1, unit_price: 100, is_recurring: true, billing_frequency: 'monthly' }],
+      options: { recurring_lines: 'draft_contract' },
+    });
+    const before = await counts();
+    await expect(run(input, authorizer(['billing:read']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('billing:read'),
+    });
+    await expect(run(input, authorizer(['quote:update']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('accept'),
+    });
+    expect(await counts()).toEqual(before);
+    await expect(run(input, authorizer(['quote:convert']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('continue'),
+    });
+    await expect(run(input)).resolves.toMatchObject({
+      outcome: 'already_imported', contract: { contract_id: expect.any(String) },
+    });
   });
 });

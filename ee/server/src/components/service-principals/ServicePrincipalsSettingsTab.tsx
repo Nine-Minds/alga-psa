@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
@@ -120,7 +121,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.name', { defaultValue: 'Name' }),
         dataIndex: 'name',
-        minWidth: '150px',
+        kind: 'name',
         render: (value: string, record) => (
           <div>
             <div className="font-medium">{value}</div>
@@ -131,7 +132,8 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.kind', { defaultValue: 'Type' }),
         dataIndex: 'kind',
-        minWidth: '100px',
+        kind: 'status',
+        keep: 4,
         render: (value: ServicePrincipalRow['kind']) => (
           <Badge variant={value === 'mcp_agent' ? 'info' : 'default-muted'}>
             {value === 'mcp_agent'
@@ -143,7 +145,8 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.allowActAs', { defaultValue: 'Act-as' }),
         dataIndex: 'allow_act_as',
-        minWidth: '80px',
+        kind: 'status',
+        keep: 5,
         render: (value: boolean) =>
           value
             ? t('common:yes', { defaultValue: 'Yes' })
@@ -152,9 +155,10 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'is_inactive',
-        minWidth: '140px',
+        kind: 'status',
+        keep: 1,
         render: (_: boolean, record) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {hasPro && (
               <Switch
                 id={`service-principal-active-${record.user_id}`}
@@ -175,35 +179,42 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.roles', { defaultValue: 'Roles' }),
         dataIndex: 'role_names',
-        minWidth: '120px',
+        kind: 'text',
+        keep: 2,
         render: (value: string[]) => (value.length ? value.join(', ') : '—'),
       },
       {
         title: t('servicePrincipals.columns.keys', { defaultValue: 'Active keys' }),
         dataIndex: 'active_key_count',
-        minWidth: '90px',
+        kind: 'number',
+        keep: 3,
         render: (value: number) => value,
       },
       {
         title: t('servicePrincipals.columns.lastUsed', { defaultValue: 'Last used' }),
         dataIndex: 'last_used_at',
-        minWidth: '100px',
+        kind: 'date',
+        keep: 6,
         render: (value: string | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.never', { defaultValue: 'Never' }),
       },
       {
         title: t('servicePrincipals.columns.createdBy', { defaultValue: 'Created by' }),
         dataIndex: 'created_by_name',
-        minWidth: '110px',
+        kind: 'person',
+        keep: 7,
         render: (value: string | null) => value ?? '—',
       },
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'user_id',
-        minWidth: '215px',
+        kind: 'actions',
+        keep: 'always',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '330px',
         sortable: false,
         render: (_: string, record) => (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             {hasPro && (
               <>
                 <Button
@@ -305,13 +316,12 @@ export function ServicePrincipalsSettingsTab() {
       <DataTable id="service-principals-table" data={activeRows} columns={columns} pagination={false} />
       {hasPro && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="service-principal-new"
             disabled={!canCreate}
             onClick={() => setDialog({ open: true, principal: null })}
-          >
-            {t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
-          </Button>
+            label={t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
+          />
         </SettingsRow>
       )}
 

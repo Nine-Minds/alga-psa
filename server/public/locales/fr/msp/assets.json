@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Créer un actif",
+        "label": "Nouvel actif",
         "description": "Ouvrir l'ajout rapide pour enregistrer un nouvel actif"
       },
       "refreshData": {
@@ -143,17 +143,18 @@
       "openActionsForAsset": "Actions ouvertes pour l'élément {{name}}",
       "viewDetails": "Afficher les détails",
       "editAsset": "Modifier l'élément",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "refreshData": "Actualiser les données",
       "fullAdd": "Ajout complet"
     },
     "table": {
       "name": "Nom",
-      "tag": "Étiqueter",
-      "type": "Taper",
+      "tag": "Étiquette",
+      "type": "Type",
       "details": "Détails",
       "status": "Statut",
       "agent": "Agent",
+      "agentStatus": "Statut de l’agent",
       "client": "Client",
       "location": "Emplacement",
       "actions": "Actes",
@@ -201,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Rechercher par nom, étiquette, numéro de série ou identifiant source",
-      "reset": "Réinitialiser",
       "status": "Statut",
       "type": "Taper",
       "agent": "Agent",
-      "columns": "Colonnes",
       "client": {
         "loading": "Chargement des clients…",
-        "placeholder": "Client",
-        "clear": "Effacer le filtre client"
+        "placeholder": "Client"
       },
       "rmmManaged": {
         "managed": "RMM géré",
@@ -234,39 +232,15 @@
         "stale": "Aucun audit depuis 90 jours"
       },
       "sourceIdPlaceholder": "Identifiant source",
-      "sourceIdLabel": "Filtrer par identifiant source",
       "holderKind": {
         "any": "Tout détenteur"
       },
       "overdue": {
-        "any": "Toute échéance",
         "overdue": "En retard"
       },
       "acceptance": {
         "any": "Toute acceptation"
       }
-    },
-    "activeFilters": {
-      "status": "Statut : {{value}}",
-      "type": "Tapez : {{value}}",
-      "client": "Client : {{value}}",
-      "agent": "Agent : {{value}}",
-      "sourceId": "Identifiant source : {{value}}"
-    },
-    "columns": {
-      "select": "sélectionner",
-      "name": "nom",
-      "asset_tag": "étiquette d'actif",
-      "asset_type": "type d'actif",
-      "details": "détails",
-      "status": "statut",
-      "agent_status": "statut d'agent",
-      "client_name": "nom du client",
-      "location": "emplacement",
-      "actions": "actes",
-      "import_source": "source d’importation",
-      "held_by": "Détenu par",
-      "due": "Échéance"
     },
     "print": {
       "title": "Actifs",
@@ -508,8 +482,7 @@
     "description": "En-tête chromé pour l'expérience détaillée des actifs, y compris l'identité, les badges et les actions d'actualisation",
     "assetTag": "Numéro d'actif : {{tag}}",
     "actions": {
-      "createTicket": "Créer un ticket",
-      "menu": "Actes",
+      "createTicket": "Ajouter un ticket",
       "refreshing": "Rafraîchissant...",
       "refreshData": "Actualiser les données",
       "rebootDevice": "Redémarrer l'appareil",
@@ -682,7 +655,7 @@
     "actions": {
       "viewClient": "Afficher le client",
       "manageClientLocations": "Gérer les emplacements des clients",
-      "createVendor": "Créer un fournisseur",
+      "createVendor": "Nouveau fournisseur",
       "clearHolder": "Retirer le détenteur"
     },
     "alerts": {
@@ -756,7 +729,6 @@
       "selectContact": "Sélectionnez un contact",
       "noVendor": "Aucun fournisseur",
       "selectVendor": "Sélectionner un fournisseur",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Valeur par défaut du client",
       "loadingOwnCompany": "Chargement de votre entreprise…"
     },
@@ -1038,7 +1010,7 @@
     },
     "defaultTitle": "Problème avec {{name}}",
     "actions": {
-      "open": "Créer un ticket",
+      "open": "Ajouter un ticket",
       "create": "Créer un ticket",
       "creating": "Création..."
     },
@@ -1090,7 +1062,7 @@
     "title": "Ajout rapide d'un actif",
     "description": "Flux d'actifs de création rapide avec des champs essentiels pour ajouter un nouvel enregistrement d'actif",
     "actions": {
-      "addAsset": "Ajouter un actif",
+      "addAsset": "Nouvel actif",
       "creating": "Création...",
       "createAsset": "Créer un actif"
     },
@@ -1155,7 +1127,6 @@
       "modelName": "ex. ThinkPad T14",
       "noVendor": "Aucun fournisseur",
       "selectVendor": "Sélectionner un fournisseur",
-      "purchaseCost": "0,00",
       "orderNumber": "Saisir le numéro de commande"
     },
     "sections": {
@@ -1374,7 +1345,6 @@
       "description": "Description facultative...",
       "maintenanceType": "Sélectionnez le type d'entretien",
       "frequency": "Sélectionnez la fréquence",
-      "interval": "1",
       "nextMaintenanceDate": "Sélectionnez une date"
     },
     "frequencyOptions": {
@@ -1569,7 +1539,7 @@
       "skip": "Ignorer",
       "skipTooltip": "Ignorer en précisant obligatoirement un motif — le plan passe à l'occurrence suivante",
       "complete": "Terminer l'entretien",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "openTicket": "Ouvrir le ticket ↗",
       "pausePlan": "Mettre le plan en pause"
     },
@@ -1604,14 +1574,13 @@
       "allStatuses": "Tous les statuts",
       "completed": "Terminées",
       "skipped": "Ignorées",
-      "button": "Filtres",
-      "allClients": "Tous les clients",
       "allAssetTypes": "Tous les types d'actifs",
       "allPlanTypes": "Tous les types de plans",
       "due": "Échéance",
-      "clearAll": "Tout effacer",
-      "done": "Terminé",
-      "clientChip": "Client"
+      "clientChip": "Client",
+      "status": "Statut",
+      "assetType": "Type d'actif",
+      "planType": "Type de plan"
     },
     "viewMode": {
       "list": "Liste",
@@ -1773,7 +1742,7 @@
     "title": "Historique des services",
     "description": "Onglet Historique de service résumant l'activité de maintenance et de ticket pour l'actif",
     "actions": {
-      "createTicket": "Créer un ticket"
+      "createTicket": "Ajouter un ticket"
     },
     "table": {
       "ticketId": "Identifiant du ticket",
@@ -2049,6 +2018,10 @@
       "shippedVendor": "Expédié au fournisseur",
       "returnedTo": "Restitué au client ({{counterparty}})",
       "returned": "Restitué au client",
+      "sealed": "Scellé dans {{box}}",
+      "unsealed": "Boîte rouverte : {{box}}",
+      "installedAtClient": "Installé chez le client",
+      "aBox": "une boîte de préparation",
       "updated": "Détails de garde mis à jour",
       "fields": {
         "purpose": "objet",
@@ -2236,7 +2209,7 @@
       "kind": "Cycle de vie"
     },
     "actions": {
-      "add": "Ajouter un statut",
+      "add": "Nouveau statut",
       "rename": "Renommer",
       "archive": "Archiver",
       "openMenu": "Ouvrir le menu",
@@ -2444,7 +2417,8 @@
         "allLocations": "Tous les emplacements",
         "holder": "Responsable",
         "allPurposes": "Tous les objets",
-        "mine": "Les miens"
+        "mine": "Les miens",
+        "anyHolder": "Tous les responsables"
       },
       "empty": "Aucun matériel sous garde pour cette vue."
     },
@@ -2599,7 +2573,7 @@
       "empty": "Aucun actif dans cette vue.",
       "markPresent": "Pointer comme présent",
       "undoMark": "Annuler le pointage",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "ticketTitle": "Actif manquant lors de l’audit sur site : {{asset}}",
       "ticketDescription": "Introuvable lors de l’audit sur site démarré le {{date}}."
     },
@@ -2912,7 +2886,7 @@
       "expiringSoon": "Expire bientôt"
     },
     "actions": {
-      "create": "Créer une licence",
+      "create": "Nouvelle licence",
       "edit": "Modifier",
       "delete": "Supprimer",
       "cancel": "Annuler",
@@ -3128,10 +3102,8 @@
       "acceptance": "Acceptation",
       "from": "Attribué à partir du",
       "to": "Attribué jusqu'au",
-      "clear": "Effacer les filtres",
       "allItemKinds": "Tous les types d'élément",
       "allHolderKinds": "Tous les types de détenteur",
-      "allClients": "Tous les clients",
       "allStatuses": "Tous les statuts",
       "allAcceptance": "Tous les états d'acceptation"
     },

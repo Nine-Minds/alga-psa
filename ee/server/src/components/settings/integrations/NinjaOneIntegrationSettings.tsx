@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { CheckCircle, Link, Unlink, RefreshCw, Monitor, ExternalLink, Eye, EyeOff, Save } from 'lucide-react';
@@ -22,6 +23,7 @@ import {
   SettingsSection,
   SettingsSections,
 } from '@alga-psa/ui/components/SettingsSection';
+import { Code } from '@alga-psa/ui/components/Code';
 import NinjaOneComplianceDashboard from './NinjaOneComplianceDashboard';
 import OrganizationMappingManager from './ninjaone/OrganizationMappingManager';
 import {
@@ -372,11 +374,11 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.name', { defaultValue: 'Enter a Name (e.g., "AlgaPSA")' })}</li>
                     <li>
                       {t('integrations.rmm.ninjaOne.setup.steps.redirectUri', { defaultValue: 'Add the redirect URI:' })}{' '}
-                      <code className="bg-muted px-1 py-0.5 rounded text-xs break-all">
+                      <Code boxed className="text-xs break-all">
                         {typeof window !== 'undefined'
                           ? `${window.location.origin}/api/integrations/ninjaone/callback`
                           : '/api/integrations/ninjaone/callback'}
-                      </code>
+                      </Code>
                     </li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.scopes', { defaultValue: 'Under "Scopes", check "Monitoring" and "Management"' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.grantTypes', { defaultValue: 'Under "Allowed grant types", check "Authorization code", "Client credentials", and "Refresh token"' })}</li>
@@ -603,27 +605,28 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
         )}
       </SettingsSections>
 
-      {/* Disconnect Confirmation Modal */}
-      {showDisconnectConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl border border-border">
-            <h3 className="text-lg font-semibold text-foreground">
-              {t('integrations.rmm.ninjaOne.disconnectModal.title', { defaultValue: 'Disconnect NinjaOne' })}
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t('integrations.rmm.ninjaOne.disconnectModal.description', { defaultValue: 'Are you sure you want to disconnect NinjaOne? This will stop device synchronization and alert notifications, and remove your stored API credentials. Organization mappings will be preserved.' })}
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button id="ninjaone-disconnect-cancel-btn" variant="outline" onClick={() => setShowDisconnectConfirm(false)}>
-                {t('integrations.rmm.ninjaOne.disconnectModal.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              <Button id="ninjaone-disconnect-confirm-btn" variant="destructive" onClick={handleDisconnect}>
-                {t('integrations.rmm.ninjaOne.disconnectModal.confirm', { defaultValue: 'Disconnect' })}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Disconnect confirmation */}
+      <Dialog
+        id="ninjaone-disconnect"
+        isOpen={showDisconnectConfirm}
+        onClose={() => setShowDisconnectConfirm(false)}
+        title={t('integrations.rmm.ninjaOne.disconnectModal.title', { defaultValue: 'Disconnect NinjaOne' })}
+        className="max-w-md"
+        footer={
+          <>
+            <Button id="ninjaone-disconnect-cancel-btn" variant="outline" onClick={() => setShowDisconnectConfirm(false)}>
+              {t('integrations.rmm.ninjaOne.disconnectModal.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button id="ninjaone-disconnect-confirm-btn" variant="destructive" onClick={handleDisconnect}>
+              {t('integrations.rmm.ninjaOne.disconnectModal.confirm', { defaultValue: 'Disconnect' })}
+            </Button>
+          </>
+        }
+      >
+        <DialogDescription className="text-sm text-muted-foreground">
+          {t('integrations.rmm.ninjaOne.disconnectModal.description', { defaultValue: 'Are you sure you want to disconnect NinjaOne? This will stop device synchronization and alert notifications, and remove your stored API credentials. Organization mappings will be preserved.' })}
+        </DialogDescription>
+      </Dialog>
     </>
   );
 };

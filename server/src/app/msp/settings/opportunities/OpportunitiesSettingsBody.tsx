@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CustomTabs, { type TabContent } from '@alga-psa/ui/components/CustomTabs';
@@ -89,6 +89,10 @@ const resolveSection = (section: string | null | undefined): string => {
   return SECTION_ALIASES[requested] ?? requested;
 };
 
+type NumberKey = 'nudge_days' | 'interrupt_days' | 'renewal_lead_days' | 'asset_age_years';
+/** The settings while they are edited: an emptied number is undefined. */
+type SettingsDraft = Omit<IOpportunitySettings, NumberKey> & Partial<Pick<IOpportunitySettings, NumberKey>>;
+
 /**
  * Opportunity settings, one tab per subject so the page reads the same way the
  * Ticketing and Projects settings do.
@@ -97,7 +101,7 @@ export default function OpportunitiesSettingsBody() {
   const { t } = useTranslation('msp/opportunities');
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
-  const [settings, setSettings] = useState<IOpportunitySettings | null>(null);
+  const [settings, setSettings] = useState<SettingsDraft | null>(null);
   const [currencyCode, setCurrencyCode] = useState<string>('USD');
   const [saving, setSaving] = useState(false);
   const [voice, setVoice] = useState<IOpportunityVoiceProfile | null>(null);
@@ -143,22 +147,18 @@ export default function OpportunitiesSettingsBody() {
     return <Skeleton className="h-64 w-full rounded-lg" />;
   }
 
-  const patch = (partial: Partial<IOpportunitySettings>) => setSettings({ ...settings, ...partial });
-  const numberField = (value: number, apply: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const n = Number(e.target.value);
-    if (Number.isFinite(n) && n >= 0) apply(Math.floor(n));
-  };
+  const patch = (partial: Partial<SettingsDraft>) => setSettings({ ...settings, ...partial });
 
   const save = async () => {
     setSaving(true);
     try {
       const updated = await writeOpportunitySettings({
-        nudge_days: settings.nudge_days,
-        interrupt_days: settings.interrupt_days,
+        nudge_days: settings.nudge_days ?? 0,
+        interrupt_days: settings.interrupt_days ?? 0,
         escalation_mode: settings.escalation_mode,
-        renewal_lead_days: settings.renewal_lead_days,
+        renewal_lead_days: settings.renewal_lead_days ?? 0,
         tm_threshold_cents: settings.tm_threshold_cents,
-        asset_age_years: settings.asset_age_years,
+        asset_age_years: settings.asset_age_years ?? 0,
       });
       setSettings(updated);
       toast.success(t('opportunities.settings.saved', 'Settings saved'));
@@ -192,7 +192,6 @@ export default function OpportunitiesSettingsBody() {
       mode="edit"
       isSaving={saving}
       onSave={save}
-      className="justify-start"
     />
   );
 
@@ -221,19 +220,21 @@ export default function OpportunitiesSettingsBody() {
             )}
           >
             <div className="grid grid-cols-1 gap-x-block gap-y-field sm:grid-cols-2">
-              <Input
+              <NumericInput
                 id="opportunities-settings-nudge-days"
-                type="number"
                 label={t('opportunities.settings.nudgeDays', 'Remind the owner after (days)')}
-                value={String(settings.nudge_days)}
-                onChange={numberField(settings.nudge_days, (n) => patch({ nudge_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.nudge_days}
+                onChange={(nudge_days) => patch({ nudge_days })}
               />
-              <Input
+              <NumericInput
                 id="opportunities-settings-interrupt-days"
-                type="number"
                 label={t('opportunities.settings.interruptDays', 'Escalate after (days)')}
-                value={String(settings.interrupt_days)}
-                onChange={numberField(settings.interrupt_days, (n) => patch({ interrupt_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.interrupt_days}
+                onChange={(interrupt_days) => patch({ interrupt_days })}
               />
               <SettingsField
                 label={t('opportunities.settings.escalation', 'Escalation method')}
@@ -269,12 +270,13 @@ export default function OpportunitiesSettingsBody() {
             )}
           >
             <div className="grid grid-cols-1 items-end gap-x-block gap-y-field sm:grid-cols-3">
-              <Input
+              <NumericInput
                 id="opportunities-settings-renewal-lead"
-                type="number"
                 label={t('opportunities.settings.renewalLead', 'Renewal lead time (days)')}
-                value={String(settings.renewal_lead_days)}
-                onChange={numberField(settings.renewal_lead_days, (n) => patch({ renewal_lead_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.renewal_lead_days}
+                onChange={(renewal_lead_days) => patch({ renewal_lead_days })}
               />
               <CurrencyInput
                 id="opportunities-settings-tm-threshold"
@@ -285,12 +287,13 @@ export default function OpportunitiesSettingsBody() {
                   patch({ tm_threshold_cents: value == null ? 0 : toMinorUnits(value, undefined, currencyCode) })
                 }
               />
-              <Input
+              <NumericInput
                 id="opportunities-settings-asset-age"
-                type="number"
                 label={t('opportunities.settings.assetAge', 'Asset refresh age (years)')}
-                value={String(settings.asset_age_years)}
-                onChange={numberField(settings.asset_age_years, (n) => patch({ asset_age_years: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.asset_age_years}
+                onChange={(asset_age_years) => patch({ asset_age_years })}
               />
             </div>
             <div className="divide-y divide-border rounded-md border border-border">
@@ -411,7 +414,6 @@ export default function OpportunitiesSettingsBody() {
                   setSavingVoice(false);
                 }
               }}
-              className="justify-start"
             />
           </SettingsSection>
         </SettingsSections>

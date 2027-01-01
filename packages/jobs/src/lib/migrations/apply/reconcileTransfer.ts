@@ -7,7 +7,7 @@ import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly'
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_217_COLUMNS, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_CONTENT_COLUMNS, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpCoreDetailEntity, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
 import { LAYOUT_CHOICES, builtInLayoutId, clientInvoiceLayout } from '../layoutChoices';
@@ -22,6 +22,8 @@ import { reconcileContractTemplates } from './reconcileContractTemplates';
 import { reconcileMarketplacePricing } from './reconcileMarketplacePricing';
 import { arrivingRule } from './marketplaceRules';
 import { NAMES_ITSELF, restoredSlotKey, unnamedPurchase } from './workspaceAppliers';
+import { nativeQuoteSnapshot } from '../quoteSnapshot';
+import { workspaceId } from '../workspaceExport';
 import { ownRows } from '../ownRows';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './workspaceMapping';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, nativeTagOwner } from './documentTargetTypes';
@@ -295,6 +297,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         const carried = new Set(Object.entries(projection.columns).filter(([column]) => payload[column] != null).map(([, target]) => target));
         if (layouts && payload.standard_layout_code != null) carried.add(chosen);
         for (const [column, target] of Object.entries(projection.columns)) {
+          if (entity === 'quote_decisions' && column.startsWith('snapshot_')) continue; // compared as a whole below
           const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
             ? 'date' : workspaceFields(entity)[column].kind;
           // A payment's link to the one it reverses is inside its metadata, and was verified above.
@@ -302,7 +305,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           if (payload[column] == null) {
             // What `workspaceAppliers` fills in because the database takes no such row without it.
             const filledIn = (NAMES_ITSELF[entity]?.includes(target) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
-            const later = AMP_210_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
+            const later = AMP_210_COLUMNS[entity]?.includes(column) || AMP_217_COLUMNS[entity]?.includes(column); // an older package does not have it, and the database has a default
             if (financial && !later && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
             continue;
           }
@@ -323,6 +326,14 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           }
           if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
             throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
+          }
+        }
+        if (entity === 'quote_decisions') {
+          const signed = await nativeQuoteSnapshot(trx, context, payload, workspaceId);
+          if ((native.snapshot_id ?? null) !== (signed?.snapshot_id ?? null) || (native.snapshot_version ?? null) !== (signed?.snapshot_version ?? null)
+            || (native.snapshot_hash ?? null) !== (signed?.snapshot_hash ?? null)
+            || !isDeepStrictEqual(native.snapshot_content ?? null, signed ? JSON.parse(signed.snapshot_content) : null)) {
+            throw new Error('Transfer reconciliation failed for quote_decisions.snapshot_content');
           }
         }
         if (entity === 'financial_transactions' && !isDeepStrictEqual(native.metadata, await nativeCreditProvenance(trx, context, payload.extension_json))) {

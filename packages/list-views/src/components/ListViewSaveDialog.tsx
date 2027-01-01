@@ -94,7 +94,7 @@ export function ListViewSaveDialog({
   ];
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-2">
+    <div className="flex w-full items-center justify-between gap-toolbar">
       <div>
         {mode === 'manage' && canDelete && onDelete && (
           <Button
@@ -128,27 +128,22 @@ export function ListViewSaveDialog({
       title={mode === 'create'
         ? t('listViews.dialog.createTitle', 'Save as new view')
         : t('listViews.dialog.manageTitle', 'Manage view')}
-      className="max-w-md"
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
-          <div>
-            <Input
-              id={`${id}-name-input`}
-              label={t('listViews.dialog.nameLabel', 'Name')}
-              value={name}
-              maxLength={LIST_VIEW_NAME_MAX_LENGTH}
-              autoFocus
-              onChange={(event) => {
-                setName(event.target.value);
-                if (nameError) setNameError(null);
-              }}
-            />
-            {nameError && (
-              <p className="mt-1 text-sm text-[rgb(var(--color-destructive))]" role="alert">{nameError}</p>
-            )}
-          </div>
+        <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-field">
+          <Input
+            id={`${id}-name-input`}
+            label={t('listViews.dialog.nameLabel', 'Name')}
+            required
+            error={nameError ?? undefined}
+            value={name}
+            maxLength={LIST_VIEW_NAME_MAX_LENGTH}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (nameError) setNameError(null);
+            }}
+          />
           <RadioGroup
             id={`${id}-visibility`}
             name={`${id}-visibility`}
@@ -173,7 +168,7 @@ export function ListViewSaveDialog({
           />
           <div id={`${id}-keeps-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             <p className="font-medium">{t('listViews.dialog.keepsTitle', 'This view keeps')}</p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-fact list-disc pl-5">
               {keptParts.map((part) => <li key={part}>{part}</li>)}
             </ul>
           </div>

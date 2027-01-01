@@ -11,12 +11,30 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 13,
+  supportedMinor: 19,
 } as const;
 
-const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
+/**
+ * The minor a producer stamps unless its package needs a newer one. An importer refuses a minor
+ * newer than it knows, so stamping the newest one would turn older destinations away from packages
+ * that hold nothing new to them.
+ */
+const PRODUCED_MINOR = 13;
+const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${PRODUCED_MINOR}` as const;
 export const AMP_FORMAT_VERSION = `${currentMinor}.0` as const;
 export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
+/** Stamped on a package that holds `protected_files` rows, and on no other. */
+export const AMP_PROTECTED_FILES_VERSION = '2.14.0';
+/** Stamped on a package in which a document or a folder names its audience, and on no other. */
+export const AMP_DOCUMENT_AUDIENCE_VERSION = '2.15.0';
+/** Stamped on a package in which a record holds a tax provider setting, and on no other. */
+export const AMP_TAX_PROVIDER_VERSION = '2.16.0';
+/** Stamped on a package in which a quote line's description was edited for its quote, and on no other. */
+export const AMP_QUOTE_DESCRIPTION_EDITED_VERSION = '2.17.0';
+/** Stamped on a package in which a quote decision holds signed content, and on no other. */
+export const AMP_QUOTE_SNAPSHOT_VERSION = '2.18.0';
+/** Stamped on a package in which an installed program names its architecture or last installation time, and on no other. */
+export const AMP_SOFTWARE_INSTALLATION_VERSION = '2.19.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -112,13 +130,37 @@ export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 /** Columns 2.11 added to tables of an earlier minor. */
 export const AMP_211_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   client_contracts: ['template_package_record_id'],
-  software_installations: ['architecture', 'last_installed_at'],
+  quote_items: ['tax_unresolved'],
 };
 /** Columns 2.12 added to tables of an earlier minor. */
 export const AMP_212_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
 /** Columns 2.13 added to tables of an earlier minor. */
 export const AMP_213_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS];
+/** Columns 2.15 added to tables of an earlier minor. */
+export const AMP_215_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  documents: ['audience'],
+  document_folders: ['audience'],
+};
+/** Columns 2.16 added to tables of an earlier minor: the tax provider settings. */
+export const AMP_216_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  workspaces: ['default_tax_provider', 'default_provider_tax_code'],
+  services: ['provider_tax_code'],
+  client_tax_settings: ['tax_provider'],
+  invoices: ['tax_provider'],
+};
+/** Columns 2.17 added to tables of an earlier minor: whether a quote line's description was edited for its quote. */
+export const AMP_217_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  quote_items: ['catalog_description_edited'],
+};
+/** Columns 2.18 added to tables of an earlier minor: the signed content of a quote decision. */
+export const AMP_218_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  quote_decisions: ['snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash', 'snapshot_standard_layout_code'],
+};
+/** Columns 2.19 added to tables of an earlier minor: what tells side-by-side software installations apart. */
+export const AMP_219_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  software_installations: ['architecture', 'last_installed_at'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS, AMP_216_COLUMNS, AMP_217_COLUMNS, AMP_218_COLUMNS, AMP_219_COLUMNS];
 
 /**
  * Columns added after a table was introduced.
@@ -214,6 +256,59 @@ export function tablesRequiringAmp213(version: string): readonly AmpWorkspaceEnt
 export function columnsRequiringAmp213(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 13 ? AMP_213_COLUMNS[table] ?? [] : [];
+}
+
+/** `protected_files` is new in 2.14. */
+export function tablesRequiringAmp214(version: string): readonly 'protected_files'[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 14 ? ['protected_files'] : [];
+}
+
+export function columnsRequiringAmp215(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 15 ? AMP_215_COLUMNS[table] ?? [] : [];
+}
+
+export function columnsRequiringAmp216(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 16 ? AMP_216_COLUMNS[table] ?? [] : [];
+}
+
+export function columnsRequiringAmp217(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 17 ? AMP_217_COLUMNS[table] ?? [] : [];
+}
+
+export function columnsRequiringAmp218(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 18 ? AMP_218_COLUMNS[table] ?? [] : [];
+}
+
+export function columnsRequiringAmp219(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 19 ? AMP_219_COLUMNS[table] ?? [] : [];
+}
+
+/** The version a producer stamps on these rows. */
+export function packageFormatVersion(rows: { protected_files?: readonly unknown[]; documents?: readonly object[]; document_folders?: readonly object[];
+  workspaces?: readonly object[]; services?: readonly object[]; client_tax_settings?: readonly object[]; invoices?: readonly object[]; quote_items?: readonly object[];
+  quote_decisions?: readonly object[]; software_installations?: readonly object[] }): string {
+  const tables = rows as Readonly<Record<string, readonly object[] | undefined>>;
+  const holdsValue = (additions: Readonly<Record<string, readonly string[]>>) => Object.entries(additions).some(([table, columns]) =>
+    tables[table]?.some(row => columns.some(column => (row as Record<string, unknown>)[column] != null)));
+  // The highest minor wins: a 2.19 reader also reads everything below it.
+  if (holdsValue(AMP_219_COLUMNS)) return AMP_SOFTWARE_INSTALLATION_VERSION;
+  if (holdsValue(AMP_218_COLUMNS)) return AMP_QUOTE_SNAPSHOT_VERSION;
+  // The flag is NOT NULL, so `false` is the ordinary value and only a line that was edited needs a destination that carries it.
+  // The export writes a flag as 1 or 0.
+  const edited = (row: { catalog_description_edited?: unknown }) => row.catalog_description_edited === true || row.catalog_description_edited === 1;
+  if (rows.quote_items?.some(row => edited(row as { catalog_description_edited?: unknown }))) return AMP_QUOTE_DESCRIPTION_EDITED_VERSION;
+  // An older destination would drop the provider and bill with its own tax, so it has to refuse the package.
+  const namesTaxProvider = holdsValue(AMP_216_COLUMNS);
+  if (namesTaxProvider) return AMP_TAX_PROVIDER_VERSION;
+  const namesAudience = (row: { audience?: unknown }) => row.audience != null;
+  if (rows.documents?.some(namesAudience) || rows.document_folders?.some(namesAudience)) return AMP_DOCUMENT_AUDIENCE_VERSION;
+  return rows.protected_files?.length ? AMP_PROTECTED_FILES_VERSION : AMP_FORMAT_VERSION;
 }
 
 /**

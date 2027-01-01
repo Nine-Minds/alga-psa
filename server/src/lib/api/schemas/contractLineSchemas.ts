@@ -74,6 +74,11 @@ export const prepaidBlockConfigSchema = z.object({
   }
 });
 
+export const LINE_BILLING_PROFILE_DESCRIPTION =
+  "Billing profile the line's charges are invoiced on. Must be an active profile of the client that owns the contract. Without one (null) the line follows the contract's billing profile, and after that the client's default profile.";
+
+const lineBillingProfileField = uuidSchema.nullable().optional();
+
 // Base contract line schema (without refinements)
 const baseContractLineSchema = z.object({
   contract_line_name: z.string().min(1, 'Plan name is required').max(255),
@@ -117,6 +122,7 @@ const baseContractLineSchema = z.object({
   is_active: z.boolean().optional().default(true),
   features: z.array(z.string()).optional(),
   location_id: uuidSchema.optional().nullable(),
+  billing_profile_id: lineBillingProfileField,
 
   // Optional Prepaid Block overlay (Hourly lines only). On update: object = upsert, null = remove.
   prepaid_block: prepaidBlockConfigSchema.nullable().optional()
@@ -167,6 +173,7 @@ export const contractLineResponseSchema = z.object({
   after_hours_multiplier: z.number().nullable(),
   is_active: z.boolean().optional(),
   features: z.array(z.string()).optional(),
+  billing_profile_id: lineBillingProfileField,
   prepaid_block: prepaidBlockConfigSchema.nullable().optional(),
   display_kind: z.enum(['Fixed', 'Hourly', 'Usage', 'PrepaidBlock']).optional(),
   created_at: z.string().datetime(),
@@ -496,7 +503,8 @@ export const addContractLineSchema = z.object({
   contract_line_id: uuidSchema,
   custom_rate: z.number().min(0).optional(),
   display_order: z.number().min(0).optional(),
-  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional(),
+  billing_profile_id: lineBillingProfileField
 });
 
 const contractCreateShape = {
@@ -563,6 +571,54 @@ export const CONTRACT_START_DATE_DESCRIPTION =
 export const CONTRACT_END_DATE_DESCRIPTION =
   "Latest end_date across the contract's client assignments (client_contracts); MAX ignores assignments with a null (open-ended) end_date. Falls back to the contract's own stored end_date only when the contract has no assignments.";
 
+export const contractBillingTraceQuerySchema = z.object({
+  client_contract_id: uuidSchema.optional()
+    .describe('Assignment to trace. Default: the assignment of the client that owns the contract.'),
+  as_of: isoDateSchema.optional().describe('YYYY-MM-DD, default today. Invoice date used in the due date example.'),
+}).strict();
+
+const billingTraceProfileRefSchema = z.object({
+  billing_profile_id: uuidSchema,
+  name: z.string(),
+  is_active: z.boolean(),
+  is_default: z.boolean(),
+});
+const billingTraceSourceSchema = z.enum(['contract_line', 'contract', 'work_item', 'client_default']);
+const billingTraceInvoiceReasonSchema = z.enum(['same_profile', 'own_invoice', 'not_billed_separately'])
+  .describe('own_invoice: the profile bills separately. not_billed_separately: the charges are attributed to the profile but land on the default profile\'s invoice.');
+const billingTraceProfileSchema = billingTraceProfileRefSchema.extend({
+  source: billingTraceSourceSchema,
+  line_count: z.number().int(),
+  invoice_profile: billingTraceProfileRefSchema,
+  invoice_reason: billingTraceInvoiceReasonSchema,
+  terms: z.object({
+    value: z.string(),
+    name: z.string().optional(),
+    source: z.enum(['profile', 'client', 'tenant', 'default']),
+    days: z.number().int().nullable(),
+    due_date_example: z.object({ invoice_date: z.string(), due_date: z.string() }),
+  }).describe('Payment terms of the invoice profile.'),
+  fields: z.array(z.record(z.string(), z.unknown()))
+    .describe('Bill-to, tax, delivery, template, PO number, currency and cadence of that invoice, each with key, value and source.'),
+});
+
+export const contractBillingTraceResponseSchema = z.object({
+  contract_id: uuidSchema,
+  as_of: z.string(),
+  lines: z.array(z.object({
+    contract_line_id: uuidSchema,
+    contract_line_name: z.string().nullable(),
+    billing_profile: billingTraceProfileRefSchema.describe('Profile the line\'s charges are attributed to.'),
+    source: billingTraceSourceSchema.describe('Where that profile comes from: the line, its contract, or the client\'s default.'),
+    invoice_profile: billingTraceProfileRefSchema.describe('Profile whose invoice carries the charges.'),
+    invoice_reason: billingTraceInvoiceReasonSchema,
+  })).describe('Active lines of the contract, in display order.'),
+  profiles: z.array(billingTraceProfileSchema).describe('The same result grouped by profile, most lines first.'),
+  work_item_profiles: z.array(billingTraceProfileSchema)
+    .describe('Profiles the client\'s tickets and projects carry, which hourly time on lines without a line or contract profile can follow instead.'),
+  warnings: z.array(z.object({ code: z.string() }).loose()),
+});
+
 export const contractResponseSchema = z.object({
   contract_id: uuidSchema,
   contract_name: z.string(),
@@ -624,7 +680,8 @@ export const createClientContractLineSchema = z.object({
   client_contract_id: uuidSchema.optional(),
   // The assignment copies a template line onto the client's contract, so it
   // carries the same resolution as every other template/preset copy.
-  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional(),
+  billing_profile_id: lineBillingProfileField
 });
 
 export const updateClientContractLineSchema = createUpdateSchema(createClientContractLineSchema);
@@ -640,6 +697,7 @@ export const clientContractLineResponseSchema = z.object({
   end_date: z.string().datetime().nullable(),
   is_active: z.boolean(),
   custom_rate: z.number().nullable(),
+  billing_profile_id: lineBillingProfileField,
   client_contract_id: uuidSchema.nullable(),
   template_contract_id: uuidSchema.optional().nullable(),
   created_at: z.string().datetime(),
@@ -922,7 +980,8 @@ export const copyContractLineSchema = z.object({
   // Copying a line whose stored frequency is not the owning client's billing
   // cycle authors that frequency again, so the copy needs an explicit answer:
   // bill it on the contract's own schedule, or per client billing period.
-  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional(),
+  billing_profile_id: lineBillingProfileField
 });
 
 const hasUniqueServices = (services: Array<{ service_id: string }> | undefined) =>
@@ -1002,7 +1061,8 @@ export const createPlanFromTemplateSchema = z.object({
     custom_rate: z.number().min(0).optional(),
     quantity: z.number().int().min(1).optional()
   })).refine(hasUniqueServices, { message: 'Each service can be listed once' }).optional(),
-  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional(),
+  billing_profile_id: lineBillingProfileField
 });
 
 // ============================================================================

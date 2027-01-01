@@ -12,6 +12,7 @@ import type { GetUserAvatarUrlsBatch } from './UserPicker';
 import { Input } from './Input';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import type { ITeam } from '@alga-psa/types';
 import TeamAvatar from './TeamAvatar';
 import { useTranslation } from '../lib/i18n/client';
@@ -98,6 +99,8 @@ const MultiUserAndTeamPicker = ({
   'data-automation-id': dataAutomationId
 }: MultiUserAndTeamPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const triggerId = id || 'multi-user-picker';
+  const field = useFormFieldButton(triggerId);
   const placeholder = placeholderProp ?? t('pickers.selectUsers', { defaultValue: 'Select users...' });
   const teamSectionLabel = teamSectionLabelProp ?? t('pickers.teams', { defaultValue: 'Teams' });
   const unnamedUser = t('pickers.unnamedUser', { defaultValue: 'Unnamed user' });
@@ -503,7 +506,7 @@ const MultiUserAndTeamPicker = ({
           ) : (
             <UserMinus className="w-4 h-4 text-gray-500" />
           )}
-          <span className="text-sm">
+          <span className="truncate text-sm">
             {firstPinned
               ? firstPinned.label
               : firstUser
@@ -888,11 +891,12 @@ const MultiUserAndTeamPicker = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      {label && <h5 className="font-bold mb-1">{label}</h5>}
+      {label && !field.inField && <h5 className="font-bold mb-1">{label}</h5>}
 
       <Button
         ref={buttonRef}
-        id={id || 'multi-user-picker'}
+        id={triggerId}
+        {...field.aria}
         data-automation-id={dataAutomationId}
         type="button"
         variant="outline"
@@ -904,9 +908,8 @@ const MultiUserAndTeamPicker = ({
         <ChevronDown className="w-4 h-4 text-gray-500 ml-2 flex-shrink-0" />
       </Button>
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );

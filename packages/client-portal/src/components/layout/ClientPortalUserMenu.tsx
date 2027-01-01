@@ -68,7 +68,7 @@ export function ClientPortalUserMenu({
           id="client-profile-menu-item"
           onSelect={() => router.push('/client-portal/profile')}
         >
-          <User className="mr-2 h-4 w-4" />
+          <User className="mr-toolbar h-4 w-4" />
           {t('nav.profile')}
         </DropdownMenuItem>
         {hasAccountAccess && (
@@ -76,12 +76,12 @@ export function ClientPortalUserMenu({
             id="client-account-menu-item"
             onSelect={() => router.push('/client-portal/account')}
           >
-            <CreditCard className="mr-2 h-4 w-4" />
+            <CreditCard className="mr-toolbar h-4 w-4" />
             {t('nav.account')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem id="client-sign-out-menu-item" onSelect={onSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
+          <LogOut className="mr-toolbar h-4 w-4" />
           {t('nav.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>

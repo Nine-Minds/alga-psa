@@ -275,6 +275,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     file_package_record_id: 'file_id',
     locale: 'rendered_locale',
+    audience: 'audience',
   } },
   document_revisions: { table: 'document_versions', key: 'version_id', columns: {
     document_package_record_id: 'document_id',
@@ -491,6 +492,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     target_type: 'entity_type',
     target_id: 'entity_id',
+    audience: 'audience',
   } },
   knowledge_reviewers: { table: 'kb_article_reviewers', key: 'reviewer_id', columns: {
     article_package_record_id: 'article_id',
@@ -565,6 +567,7 @@ export const WORKSPACE_MAPPING = {
     is_license: 'is_license',
     license_term: 'license_term',
     license_billing_cadence: 'license_billing_cadence',
+    provider_tax_code: 'provider_tax_code',
   } },
   price_books: { table: 'catalog_price_books', key: 'price_book_id', columns: {
     name: 'name',
@@ -1164,6 +1167,7 @@ export const WORKSPACE_MAPPING = {
     due_date_overridden: 'due_date_overridden',
     layout_package_record_id: 'template_id',
     custom_field_values: 'custom_fields',
+    tax_provider: 'tax_provider',
   } },
   invoice_charges: { table: 'invoice_charges', key: 'item_id', columns: {
     billing_profile_package_record_id: 'billing_profile_id',
@@ -1296,10 +1300,12 @@ export const WORKSPACE_MAPPING = {
     cost_currency_code: 'cost_currency',
     location_package_record_id: 'location_id',
     catalog_description: 'catalog_description',
+    catalog_description_edited: 'catalog_description_edited',
     unit_code: 'unit_code',
     image_document_package_record_id: 'image_document_id',
     image_file_package_record_id: 'image_file_id',
     image_hidden: 'image_hidden',
+    tax_unresolved: 'tax_unresolved',
   } },
   billing_profiles: { table: 'client_billing_profiles', key: 'billing_profile_id', columns: {
     organization_package_record_id: 'client_id',
@@ -1372,6 +1378,7 @@ export const WORKSPACE_MAPPING = {
     billing_profile_package_record_id: 'billing_profile_id',
     reverse_charge: 'is_reverse_charge_applicable',
     tax_source: 'tax_source_override',
+    tax_provider: 'tax_provider_override',
   } },
   client_tax_rates: { table: 'client_tax_rates', key: 'client_tax_rates_id', columns: {
     organization_package_record_id: 'client_id',
@@ -1512,6 +1519,12 @@ export const WORKSPACE_MAPPING = {
     ip_address: 'ip',
     user_agent: 'user_agent',
     decided_at: 'decided_at',
+    // Written together, after every record the content names: `quoteSnapshot.ts`.
+    snapshot_id: 'snapshot_id',
+    snapshot_version: 'snapshot_version',
+    snapshot_content: 'snapshot_content',
+    snapshot_hash: 'snapshot_hash',
+    // `snapshot_standard_layout_code` is no column; it names a built-in layout inside the content.
   } },
   hour_blocks: { table: 'hour_blocks', key: 'block_id', columns: {
     organization_package_record_id: 'client_id',

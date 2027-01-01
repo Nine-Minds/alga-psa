@@ -68,10 +68,10 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.13.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.19.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
-| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.13 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
+| `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP ZIP (2.13, or the higher minor its data needs) named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
 
 **Deployment prerequisite.** In Enterprise the `migration_prepare` job runs in the Temporal
 worker, which reads the uploaded sources and writes the converted package with *its own*
@@ -195,12 +195,17 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 to 2.13 added.
+document, product detail and everything AMP 2.8 to 2.13 added, the tax provider settings of AMP 2.16, and the signed quote content of AMP 2.18.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
 definitions. The named values of a ticket (`attributes`) and of a client (`properties`) travel as `custom_field_values`.
 Only the tenant-owner profile writes any of this. A tag on a record that is deleted or not carried is left out.
+
+**Signed quotes.** AMP 2.18 carries what a client was shown when accepting or rejecting a quote. Export and import check it
+against the hash made at signing. The destination points it at its own records and files and hashes it again, so its hash
+differs from the original; keep the package if you need the original. Damaged or oversized content, and content naming a
+record that stays behind, blocks the transfer. Decisions from packages before 2.18 arrive without signed content.
 
 **What the audit log holds.** AMP 2.13 adds the log of recorded changes: when, who, what was done and to which record.
 An entry stays in when its record or its author was deleted, with the original ids. Entries about credentials, passwords,
@@ -228,7 +233,7 @@ artifacts always agree:
 | Format | Artifact | Contents |
 | --- | --- | --- |
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
-| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. `invoices.csv` then names the PDF of each finalized invoice in `pdf_path`, says in `pdf_origin` whether it is `stored`, `rendered_for_export` or `none`, and dates a rendered one in `pdf_rendered_at`. |
+| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. `invoices.csv` then names the PDF of each finalized invoice in `pdf_path`, says in `pdf_origin` whether it is `stored`, `rendered_for_export` or `none`, and dates a rendered one in `pdf_rendered_at`. `protected_files.csv` lists the files of named ticket conversations, with their bytes under `protected-files/`. |
 
 Stored artifacts are product output, not tenant content: their file-store rows carry an
 `alga_artifact` marker, the `files` entity of a later export withholds them and declares how many
@@ -332,6 +337,34 @@ every path that serves file bytes — document view, preview and thumbnail, shar
 thumbnails, mail attachments and inline images — refuses a marked file, as does creating a
 document from one or copying one into a document. File-store ids of export artifacts are never
 sent to the browser; the download route takes the export and the format.
+
+**Files of named ticket conversations.** An export with files carries the published files of named
+ticket conversations as `protected_files` (AMP 2.14); staged, prepared, discarded and purged files are
+not included. Deleting a message deletes its files, so they are not included either. The conversations and their messages are not carried, and an import holds these files
+back: it stages none of their bytes and creates no file, document, association or message for them.
+The review, the import report and the export's "what an import would restore" list them
+(`PROTECTED_FILES_HELD_BACK`). The files remain readable in the package and its CSV bundle. A
+records-only export declares that they exist. The co-managed download neither carries nor mentions
+them. A destination older than AMP 2.14 refuses a package that holds them.
+
+**Who may read a document.** Documents and folders keep their audience. `client_visible` says whether clients see
+one. Sharing with the client's own IT travels as `audience` (AMP 2.15), and a destination older than that refuses a
+package that holds one. A package without the field, as every older one, restores what `client_visible` says: visible to
+clients, or private to the workspace. An unknown audience makes the package invalid, and an audience that contradicts
+`client_visible` takes the narrower of the two.
+
+**Quote line descriptions.** A quote line keeps its description text, and whether that text was edited for the quote
+(`quote_items.catalog_description_edited`, AMP 2.17). A package older than 2.17, or one without the column, restores
+every line as not edited: the column is left to the destination's default, `false`, never `NULL`. A destination
+older than 2.17 refuses a package that holds an edited line.
+
+**Tax provider settings.** The workspace's tax provider and default tax code, each client's choice (including `none`),
+the provider of each invoice and each service's tax code travel (AMP 2.16). A destination older than that refuses a
+package that holds any of them. A package without a workspace default leaves the destination's own as it is. Provider
+credentials are never exported: connect the provider again at the destination. The provider's documents, queued
+operations and line results stay at the source, because they describe documents in the source's account with the
+provider and repeating them could commit or void those. The export declares them when there are any, and a transfer
+can accept that. An imported invoice keeps its `tax_provider` and has no document record.
 
 **Field limits.** A ticket description, comment or other authored body travels up to the 4 MiB
 content limit; any other text field up to 64 KiB. A value past its limit is shortened, recorded
@@ -550,7 +583,7 @@ command keeps its stricter rule, below.
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Projects | The same as tickets. |
 | Asset prefix of a client | Left off when a client here uses it already. |
-| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
+| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, with the narrowest audience among them: hidden from clients unless all of them were visible. |
 | Marketplace pricing policies | Kept beside the ones that are here. When a policy here has the same key, the restored one gets a numbered key (`standard-2`). The review lists both cases as possible duplicates. |
 | Marketplace pricing of a matched product | Taken from the source whole, like its prices, when the package has marketplace pricing at all. An active rule the product had here is switched off, also when the source has none for it. A wholesale offer it was linked to here is unlinked, because with two offers a rule that names none cannot tell which cost to use, and the charge is held back. Nothing is deleted. With the admin's consent (below), and the result names the product. |
 | Wholesale offers and costs entered by hand or from a file | An offer is matched by its key, with the admin's consent (below), and takes the packaged values. The key of a typed-in offer holds its vendor, so it matches only when the vendor does. A cost is matched by its offer, source and content, so the same price list is not added twice, before or after the import. Other active costs that a matched offer had here become `superseded`, and the result names the offer. |
@@ -782,9 +815,9 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.13 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.19 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-A package older than 2.13 is checked against the tables and columns of its own version.
+A package older than 2.17 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.

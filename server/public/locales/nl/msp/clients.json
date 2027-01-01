@@ -44,13 +44,10 @@
     "all": "Alle levenscyclusfasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filteren op levenscyclus",
-    "lifecycleFilterLabel": "Levenscyclusfilter",
     "title": "Klantenpagina",
     "description": "Hoofdbeheerpagina voor klanten met zoeken, filters en klantenraster/lijstweergave",
     "searchPlaceholder": "Zoek klanten, notities, documenten en interacties",
-    "createClient": "Klant aanmaken",
-    "createClientShort": "+ Klant aanmaken",
+    "newClient": "Nieuwe klant",
     "allClients": "Alle klanten",
     "activeClients": "Actieve klanten",
     "inactiveClients": "Inactieve klanten",
@@ -59,8 +56,6 @@
     "individuals": "Individuen",
     "filterByStatus": "Filter op status",
     "filterByType": "Filter op type",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Klanttypefilter",
     "cardsView": "Kaarten",
     "tableView": "Tafel",
     "loadingClients": "Klanten laden...",
@@ -70,7 +65,6 @@
     "deleteSelectedClients": "Geselecteerde klanten verwijderen",
     "markAsInactive": "Markeer als inactief",
     "markShort": "Markering",
-    "reset": "Opnieuw instellen",
     "deleteResults": "Resultaten verwijderen",
     "associatedRecords": "Bijbehorende records",
     "deleteBlockedSingle": "Kan deze client niet verwijderen vanwege de volgende gekoppelde records:",
@@ -273,6 +267,10 @@
       "memberAdded": "Contactpersoon toegevoegd aan de groep",
       "memberRemoved": "Contactpersoon uit de groep verwijderd",
       "memberFailed": "De leden van de groep konden niet worden gewijzigd",
+      "defaultLabel": "Standaardgroep voor nieuwe tickets: {{name}}",
+      "defaultTooltip": "Standaardgroep voor nieuwe tickets: nieuwe tickets van deze klant worden met deze groep gedeeld. De leden krijgen de ticketmails en kunnen de tickets openen in het portaal.",
+      "defaultSaved": "Standaardcontactgroep bijgewerkt",
+      "defaultFailed": "Standaardcontactgroep opslaan mislukt",
       "deleteTitle": "‘{{name}}’ verwijderen?",
       "deleteUnused": "Deze groep wordt nergens gebruikt.",
       "deleteMembers_one": "{{count}} contactpersoon wordt uit de groep verwijderd:",
@@ -287,12 +285,14 @@
       "deleteTickets_few": "De groep wordt uit {{count}} tickets verwijderd.",
       "deleteTickets_many": "De groep wordt uit {{count}} tickets verwijderd.",
       "deleteTickets_other": "De groep wordt uit {{count}} tickets verwijderd.",
+      "deleteDefault": "Dit is de standaardgroep van de klant. Nieuwe tickets worden daarna niet meer automatisch met een groep gedeeld.",
       "deletePortalNote": "Leden die door geen andere groep worden beperkt, zien alle tickets, apparaten en projecten van deze klant in het klantenportaal.",
       "deleteSharedRequestsNote": "Leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
       "deleteAllRequestsNote": "Leden zien dan alleen nog hun eigen serviceaanvragen en die van medewerkers die aan hen rapporteren, tenzij een andere groep meer deelt.",
       "deleteForms": "De groep wordt verwijderd uit deze serviceaanvraagformulieren:",
       "deleteFormNobody": "{{name}} (wordt aan niemand meer aangeboden)",
       "create": "Groep aanmaken",
+      "add": "Groep toevoegen",
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "save": "Groep opslaan",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Serviceaanvragen: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Hele bedrijf",
       "serviceRequestSummaryContact": "Eigen en team"
+    },
+    "defaultContactGroup": {
+      "label": "Standaardcontactgroep",
+      "help": "Nieuwe tickets van deze klant worden met deze groep gedeeld. De leden krijgen de ticketmails en kunnen de tickets openen in het portaal.",
+      "none": "Geen",
+      "option_one": "{{name}} ({{count}} lid)",
+      "option_few": "{{name}} ({{count}} leden)",
+      "option_many": "{{name}} ({{count}} leden)",
+      "option_other": "{{name}} ({{count}} leden)",
+      "nobodyNotified": "Niemand krijgt een melding",
+      "empty": "Deze klant heeft nog geen contactgroepen.",
+      "openGroups": "Contactgroepen openen"
     },
     "assets": "Assets",
     "documents": "Documenten",
@@ -604,7 +616,7 @@
       "unset": "niet ingesteld"
     },
     "service": {
-      "newTicket": "Nieuw ticket",
+      "newTicket": "Ticket toevoegen",
       "none": "Geen open tickets.",
       "oldest": "oudste open",
       "open": "openstaande tickets",
@@ -727,7 +739,6 @@
     "title": "Klantlocatiemanager",
     "listTitle": "Locaties",
     "addLocation": "Locatie toevoegen",
-    "addNewLocation": "Nieuwe locatie toevoegen",
     "editLocation": "Locatie bewerken",
     "deleteLocation": "Locatie verwijderen",
     "emptyTitle": "Nog geen locaties",
@@ -904,6 +915,12 @@
     "reviewing": "Impact controleren…",
     "confirmSave": "Bevestigen en opslaan",
     "reviewChanges": "Wijzigingen bekijken",
+    "profileCycles": {
+      "default": "Het standaard facturatieprofiel wordt volgens zijn eigen cyclus gefactureerd ({{cycle}}). Dit schema geldt voor facturatieprofielen zonder eigen cyclus.",
+      "separate": "Kosten op de factuur van facturatieprofiel “{{name}}” volgen de cyclus van dat profiel ({{cycle}}).",
+      "others": "Andere terugkerende kosten worden volgens dit schema gefactureerd.",
+      "contractAnniversary": "Kosten op de contractverjaardag worden op hun eigen datums gefactureerd."
+    },
     "impact": {
       "title": "Controleer voordat u toepast",
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",
@@ -942,7 +959,7 @@
     "addError": "Kan contract niet toevoegen aan klant",
     "deactivateError": "Kan het contract niet deactiveren",
     "updateError": "Kan contract niet updaten",
-    "createContract": "Contract aanmaken",
+    "createContract": "Contract toevoegen",
     "quickAdd": "Snel toevoegen",
     "billingProfile": "Facturatieprofiel",
     "billingProfileUnassigned": "Niet toegewezen",
@@ -971,10 +988,8 @@
     "endDateAfterStart": "De einddatum moet na de startdatum liggen",
     "endDateRequired": "De einddatum is vereist als deze niet aan de gang is",
     "noticePeriodInvalid": "Dagen van de opzegtermijn moeten een niet-negatief geheel getal zijn",
-    "noticePeriodPlaceholder": "bijvoorbeeld 30",
     "renewalMode": "Verlengingsmodus",
     "renewalTermInvalid": "De maanden van de verlengingstermijn moeten een positief geheel getal zijn voor contracten met automatische verlenging",
-    "renewalTermPlaceholder": "bijvoorbeeld 12",
     "startDate": "Startdatum",
     "startDateRequired": "Startdatum is vereist",
     "updateAssignment": "Opdracht bijwerken",
@@ -1244,7 +1259,7 @@
   "clientTaxRates": {
     "title": "Standaard belastingtarief voor klanten",
     "assignDefaultRate": "Wijs standaardtarief toe",
-    "createNewRate": "Nieuw belastingtarief maken",
+    "createNewRate": "Nieuw belastingtarief",
     "selectAssign": "Selecteer het belastingtarief dat u wilt toewijzen",
     "selectChange": "Selecteer nieuw standaardtarief",
     "description": "Beschrijving:",
@@ -1432,7 +1447,6 @@
   },
   "contractLines": {
     "title": "Contractregels",
-    "addNewPlan": "Nieuw abonnement toevoegen",
     "plan": "Plan",
     "category": "Categorie",
     "startDate": "Startdatum",
@@ -1450,7 +1464,7 @@
   },
   "serviceCatalog": {
     "title": "Servicecatalogus",
-    "addNewService": "Nieuwe dienst toevoegen",
+    "addNewService": "Nieuwe dienst",
     "serviceName": "Dienstnaam",
     "category": "Categorie",
     "defaultRate": "Standaardtarief",
@@ -1481,7 +1495,6 @@
     "loadingRegions": "Regio's laden...",
     "loadTaxRegionsError": "Kan belastingregio's niet laden.",
     "percentageLabel": "Percentage (%) *",
-    "percentagePlaceholder": "bijvoorbeeld 8,25 *",
     "regionLabel": "Belastingregio *",
     "selectRegion": "Selecteer belastingregio *",
     "startDateLabel": "Startdatum *",
@@ -1559,6 +1572,8 @@
     "changeCard": "Deze kaart gebruiken voor automatische betaling",
     "title": "Automatische betaling · {{profile}}",
     "active": "Ingeschakeld",
+    "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. De klant moet deze betaalmethode opnieuw toevoegen in het klantenportaal en kiezen voor automatische betaling.",
+    "notCollectingCard": "Automatische betaling int momenteel niets: {{method}} kan niet worden belast. De klant moet deze kaart opnieuw toevoegen of een andere gebruiken in het klantenportaal en die daarna kiezen voor automatische betaling.",
     "authorization": "Gemachtigd door {{user}} op {{date}} ({{source}})",
     "attestation": "De klant heeft terugkerende afschrijvingen gemachtigd",
     "enable": "Automatische betaling inschakelen",
@@ -1575,6 +1590,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankincasso teruggeboekt",
       "scheduled": "Gepland",
       "processing": "In verwerking",
       "succeeded": "Geslaagd",
@@ -1584,7 +1600,10 @@
     },
     "cardStatus": {
       "active": "Actief"
-    }
+    },
+    "noticeReview": "Controleer de e-mailbezorging in het logboek van uw provider voordat u opnieuw verzendt",
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Deze bankrekening gebruiken voor automatische betalingen"
   },
   "actions": {
     "cancel": "Annuleren",
@@ -1729,10 +1748,12 @@
         "cancelled": "Geannuleerd",
         "failed": "Opname niet beschikbaar",
         "recordingPending": "In afwachting van opname"
-      }
+      },
+      "transcriptAccessDisabled": "Transcripties zijn uitgeschakeld in Microsoft Teams. Vraag uw Teams-beheerder om ze in te schakelen.",
+      "transcriptPermissionDenied": "Microsoft heeft de toegang tot de transcriptie geweigerd. Vraag uw Teams-beheerder om de machtigingen te controleren."
     },
     "quickAdd": {
-      "clientRequired": "Selecteer een klant voor deze interactie",
+      "clientRequired": "Selecteer een klant.",
       "contactPlaceholder": "Contact selecteren",
       "selectClientFirst": "Selecteer eerst een klant",
       "teams": {
@@ -1762,7 +1783,7 @@
         "checkingCapability": "Beschikbaarheid van Teams-vergaderingen controleren...",
         "createFailed": "Kan Teams-vergadering niet aanmaken",
         "createToggle": "Teams-vergadering aanmaken",
-        "endRequired": "Eindtijd is vereist om een Teams-vergadering aan te maken",
+        "endRequired": "Voer een eindtijd in. Een Teams-vergadering heeft die nodig.",
         "invitesDisabled": "E-mailuitnodigingen zijn uitgeschakeld in de instellingen van de Teams-integratie: deelnemers worden niet door Microsoft op de hoogte gebracht.",
         "invitesSummary": "Microsoft e-mailt agenda-uitnodigingen naar: {{recipients}}.",
         "invitesSummaryYou": "u (maker)",
@@ -1773,7 +1794,7 @@
           "not_configured": "De Teams-integratie is niet geconfigureerd."
         },
         "scheduleSummary": "Er wordt een planningsinvoer toegevoegd aan uw AlgaPSA-agenda.",
-        "startRequired": "Starttijd is vereist om een Teams-vergadering aan te maken",
+        "startRequired": "Voer een starttijd in. Een Teams-vergadering heeft die nodig.",
         "unavailable": "Het aanmaken van Teams-vergaderingen is niet beschikbaar voor deze tenant."
       },
       "loadFailed": "Interactieopties konden niet worden geladen. Probeer het opnieuw.",
@@ -1790,24 +1811,16 @@
         "placeholder": "Gebruiker selecteren"
       },
       "endBeforeStart": "De eindtijd moet op of na de starttijd liggen.",
-      "endBeforeStartShort": "De eindtijd moet op of na de starttijd liggen",
       "rangeTooLong": "Interacties mogen niet langer dan 24 uur duren.",
       "reflectionLabel": "Snel interactie toevoegen",
-      "validationIntro": "Corrigeer de volgende fouten:",
-      "typeRequired": "Selecteer een interactietype",
-      "titleRequired": "Titel is verplicht",
+      "typeRequired": "Selecteer een interactietype.",
+      "titleRequired": "Voer een titel in.",
       "loadingEditor": "Editor laden...",
       "dialog": {
-        "createTitle": "Nieuwe interactie toevoegen",
+        "createTitle": "Nieuwe interactie",
         "editTitle": "Interactie bewerken"
       },
       "actions": {
-        "cancel": "Annuleren",
-        "cancelHelper": "Het aanmaken of bewerken van deze interactie annuleren",
-        "save": "Interactie opslaan",
-        "saveHelper": "Deze nieuwe interactie aanmaken",
-        "update": "Interactie bijwerken",
-        "updateHelper": "Wijzigingen in deze interactie opslaan",
         "close": "Dialoogvenster sluiten",
         "closeHelper": "Het interactiedialoogvenster sluiten"
       },
@@ -1819,9 +1832,9 @@
         },
         "title": {
           "label": "Interactietitel",
-          "helper": "Voer een beschrijvende titel in voor deze interactie",
-          "placeholder": "Titel"
+          "helper": "Voer een beschrijvende titel in voor deze interactie"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interactienotities",
           "helper": "Voeg gedetailleerde notities toe over deze interactie"
@@ -1874,12 +1887,9 @@
     },
     "feed": {
       "addInteraction": "Interactie toevoegen",
+      "newInteraction": "Nieuwe interactie",
       "allTypes": "Alle typen",
-      "applyFilters": "Filters toepassen",
       "endDate": "Einddatum",
-      "filter": "Filteren",
-      "filterDialogTitle": "Interacties filteren",
-      "reset": "Resetten",
       "searchPlaceholder": "Interacties zoeken",
       "startDate": "Startdatum",
       "title": "Interacties",
@@ -1888,7 +1898,6 @@
       "typesLoadFailed": "Interactietypen konden niet worden geladen. Probeer het opnieuw."
     },
     "overall": {
-      "allContacts": "Alle contacten",
       "allStatuses": "Alle statussen",
       "allUsers": "Alle gebruikers",
       "columns": {
@@ -1909,15 +1918,9 @@
       "openUser": "Gebruiker {{name}} openen",
       "byUser": "Door {{name}}",
       "collapse": "Recente interacties samenvouwen",
-      "contactsFromClient": "Contacten van de geselecteerde klant",
-      "endTime": "Eindtijd",
       "endTimeLabel": "Eindtijd interactie",
-      "endTimePlaceholder": "Filteren tot deze eindtijd",
       "expand": "Recente interacties uitvouwen",
-      "startTime": "Starttijd",
       "startTimeLabel": "Starttijd interactie",
-      "startTimePlaceholder": "Filteren vanaf deze starttijd",
-      "statusPlaceholder": "Status",
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
@@ -2015,7 +2018,6 @@
       },
       "drawerLoadError": "Kan assetdetails momenteel niet laden. Probeer het opnieuw.",
       "expiredSuffix": "(Verlopen)",
-      "filterByType": "Filteren op type",
       "inventory": {
         "subtitle": "Beheer en volg alle assets van de klant",
         "title": "Assetinventaris"
@@ -2042,7 +2044,6 @@
         "totalAssets": "Totaal aantal assets",
         "upcomingMaintenance": "Aankomend onderhoud"
       },
-      "typePlaceholder": "Alle assettypen...",
       "types": {
         "all": "Alle assettypen",
         "mobileDevice": "Mobiel apparaat",
@@ -2059,6 +2060,7 @@
       },
       "groups": {
         "newGroup": "Nieuwe groep",
+        "addGroup": "Groep toevoegen",
         "drawerTitle": "Assetgroep",
         "name": "Naam",
         "kind": "Soort",
@@ -2079,12 +2081,7 @@
     "tickets": {
       "addTicket": "Ticket toevoegen",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",
@@ -2185,17 +2182,25 @@
     "cardOnFileLabel": "Opgeslagen kaart",
     "cardOnFileHint": "De klant beheert opgeslagen kaarten in het klantenportaal.",
     "noCardOnFile": "Geen kaart opgeslagen",
+    "cardOnFileStopped": "Deze kaart kan niet worden belast. De klant moet deze kaart opnieuw toevoegen of een andere gebruiken in het klantenportaal.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"
     },
     "cardExpiry": ", geldig tot {{month}}/{{year}}",
     "legacyPaymentTerms": "‘{{value}}’ is geen erkende betalingsvoorwaarde en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
+    "billingCycleHint": "Contractregels die op dit profiel worden gefactureerd, rekenen hun tarief één keer per cyclus. Geldt wanneer het profiel apart factureert of het standaardprofiel is.",
+    "legacyBillingCycle": "‘{{value}}’ is geen erkende facturatiecyclus en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
     "cardOnFile": "{{type}} eindigend op {{last4}}{{expiry}}",
     "tenantDefaultValue": "Standaard van de tenant: {{value}}",
     "usingClientCopyList": "De lijst van de klant wordt gebruikt. Voeg hier iemand toe om voor dit profiel een aparte lijst te gebruiken.",
     "noInvoiceCopies": "Geen kopieën sturen voor dit profiel",
-    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt."
+    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt.",
+    "cadenceImpact": {
+      "lines": "Facturatiecyclus wijzigt voor {{count}} contractregel(s): was {{previousCycle}}, wordt {{cycle}}.",
+      "perPeriodRates": "Daarvan rekenen er {{count}} een tarief per periode. Het tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "shortFirstPeriod": "{{count}} contractregel(s) krijgen een kortere eerste periode tegen het volledige tarief. De eerste is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Facturen ook sturen naar",
@@ -2255,14 +2260,12 @@
     "creditSwitch": "Prepaid-tegoedmeldingen",
     "creditSwitchHelp": "Waarschuwen wanneer het beschikbare prepaid-tegoed onder de geconfigureerde drempel komt",
     "creditThreshold": "Tegoeddrempel",
-    "creditThresholdPlaceholder": "bijv. 500,00",
     "creditThresholdHelp": "Resterend prepaid-tegoed dat een melding activeert",
     "creditCurrency": "Valuta",
     "creditAmountError": "Voer een positieve tegoeddrempel in",
     "bucketSwitch": "Pakketgebruikmeldingen",
     "bucketSwitchHelp": "Waarschuwen wanneer een prepaid-urenpakket het geconfigureerde verbruik bereikt",
     "bucketPercent": "Verbruiksdrempel (%)",
-    "bucketPercentPlaceholder": "bijv. 80",
     "bucketPercentHelp": "Percentage van de pakketcapaciteit dat een melding activeert",
     "percentRangeError": "Voer een geheel getal van 1 tot 100 in",
     "notifyClient": "De facturatie-ontvanger van de klant ook e-mailen",
@@ -2403,7 +2406,12 @@
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
       "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
-      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
+      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden.",
+      "invalidBillToLocation": "De factuurlocatie hoort niet bij deze klant.",
+      "invalidBillingContact": "De factuurcontactpersoon hoort niet bij deze klant.",
+      "invalidInvoiceTemplate": "Dat factuursjabloon bestaat niet.",
+      "defaultCannotBeUnset": "Een klant moet altijd een standaard facturatieprofiel hebben. Stel in plaats daarvan een ander profiel in als standaard.",
+      "invalidBillingCycle": "Kies een van de vermelde facturatiecycli."
     },
     "clientMerge": {
       "blocked": "Deze samenvoeging kan niet worden voltooid.",
@@ -2474,7 +2482,7 @@
     "seesTicketsColumn": "Ziet profieltickets",
     "noContacts": "Deze klant heeft geen contactpersonen.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "Een contract met zijn oorspronkelijke datums meenemen verandert geen enkele facturatieperiode. Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum.",
+    "contractsDescription": "Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum. De facturatieperioden blijven gelijk, tenzij een contractregel van facturatiecyclus wijzigt. Dat wordt hier getoond.",
     "noContracts": "Deze klant heeft geen contracten.",
     "unnamedContract": "Contract",
     "openEnded": "doorlopend",
