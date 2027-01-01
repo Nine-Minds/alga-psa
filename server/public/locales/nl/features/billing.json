@@ -589,7 +589,7 @@
       "held": "{{amount}} vastgehouden, nu niet te gebruiken",
       "onHold": "Vastgehouden",
       "none": "Geen beschikbaar tegoed",
-      "repaymentDue": "Terug te betalen",
+      "repaymentDue": "Nieuwe betaling verschuldigd",
       "amountDue": "Nu verschuldigd bedrag: {{amount}}",
       "remaining": "{{amount}} resterend",
       "remainingHeld": "{{amount}} resterend, vastgehouden",

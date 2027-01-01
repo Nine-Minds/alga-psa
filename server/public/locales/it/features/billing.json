@@ -589,7 +589,7 @@
       "held": "{{amount}} in sospeso, non disponibile al momento",
       "onHold": "In sospeso",
       "none": "Nessun credito disponibile",
-      "repaymentDue": "Restituzione dovuta",
+      "repaymentDue": "Nuovo pagamento dovuto",
       "amountDue": "Importo ora dovuto: {{amount}}",
       "remaining": "{{amount}} rimanenti",
       "remainingHeld": "{{amount}} rimanenti, in sospeso",

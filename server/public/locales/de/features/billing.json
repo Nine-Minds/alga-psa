@@ -589,7 +589,7 @@
       "held": "{{amount}} zurückgehalten, derzeit nicht verfügbar",
       "onHold": "Zurückgehalten",
       "none": "Kein verfügbares Guthaben",
-      "repaymentDue": "Rückzahlung fällig",
+      "repaymentDue": "Erneute Zahlung fällig",
       "amountDue": "Jetzt fälliger Betrag: {{amount}}",
       "remaining": "{{amount}} verbleibend",
       "remainingHeld": "{{amount}} verbleibend, zurückgehalten",
