@@ -3383,7 +3383,7 @@ describe('S25 inbound email conversations', () => {
     });
 
     const assertRecordedQuietly = async (f: Closed, path: 'legacy' | 'durable',
-      msg: Awaited<ReturnType<typeof fileReply>>, conversationId: string, ticketId: string) => {
+      msg: Awaited<ReturnType<typeof fileReply>>, conversationId: string, ticketId: Closed['ticketId']) => {
       const before = await untouched(f);
       await deliverWithFiles(f, path, msg);
       await f.assertLanded(msg.id, conversationId, ticketId);
