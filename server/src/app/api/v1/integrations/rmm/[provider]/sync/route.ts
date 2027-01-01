@@ -8,7 +8,7 @@
  */
 import { NextRequest } from 'next/server';
 import { TierAccessError } from '@alga-psa/licensing';
-import { z } from 'zod';
+import { rmmSyncTriggerSchema } from '@/lib/api/schemas/rmmIntegrationSchemas';
 import { hasPermission } from '@/lib/auth/rbac';
 import { createTenantKnex } from '@/lib/db';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
@@ -24,10 +24,6 @@ import {
   RmmProviderNotSchedulableError,
   triggerRmmDeviceSync,
 } from '@/lib/api/services/rmmDeviceSyncTriggerService';
-
-const bodySchema = z.object({
-  syncType: z.enum(['full', 'incremental']).default('incremental'),
-});
 
 export async function POST(
   request: NextRequest,
@@ -45,7 +41,7 @@ export async function POST(
     }
 
     const raw = await req.json().catch(() => ({}));
-    const parsed = bodySchema.safeParse(raw ?? {});
+    const parsed = rmmSyncTriggerSchema.safeParse(raw ?? {});
     if (!parsed.success) {
       throw new ValidationError('Invalid request body', parsed.error.issues);
     }

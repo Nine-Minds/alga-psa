@@ -1012,6 +1012,7 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
             return builder;
           },
           whereIn() { return builder; },
+          whereNot() { return builder; },
           forUpdate() {
             return builder;
           },

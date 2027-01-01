@@ -248,7 +248,7 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
             { label: t('reportsPage.metrics.activeChannels', { defaultValue: 'Active channels' }), value: report.summary.activeChannels },
             { label: t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' }), value: report.summary.healthyChannels },
             { label: t('reportsPage.metrics.emailsProcessed', { defaultValue: 'Emails processed' }), value: report.summary.processedEmails },
-            { label: t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), value: report.summary.ticketsCreated },
+            { label: t('reportsPage.metrics.ticketsFromEmail', { defaultValue: 'Tickets from email' }), value: report.summary.ticketsCreated ?? na },
             { label: t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' }), value: report.summary.failedEmails },
           ],
           tables: [
@@ -267,7 +267,7 @@ const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
                 channel.mailbox,
                 t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status }),
                 channel.processedEmails,
-                channel.ticketsCreated,
+                channel.ticketsCreated ?? na,
                 channel.failedEmails,
                 minutes(channel.avgTicketCreationMinutes, na, context.locale),
               ]),

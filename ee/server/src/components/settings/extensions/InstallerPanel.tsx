@@ -6,8 +6,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -38,6 +36,8 @@ type ApiError = {
 };
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
+/** Matches the server's cap on signature text. */
+const MAX_SIGNATURE_FILE_BYTES = 4096;
 
 /** Refusals the user can act on, in the user's language; the server's own message is English. */
 const REFUSAL_MESSAGE_KEYS: Record<string, string> = {
@@ -57,20 +57,16 @@ export default function InstallerPanel() {
   const [file, setFile] = useState<File | null>(null);
   const [installing, setInstalling] = useState(false);
 
+  // Optional detached signature written by `alga sign`
+  const [signatureFile, setSignatureFile] = useState<File | null>(null);
+  const signatureInputRef = useRef<HTMLInputElement | null>(null);
+
   // Background flow state
   const uploadKeyRef = useRef<string | null>(null);
-  const manifestFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Outcomes
   const [error, setError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<FinalizeSuccess | null>(null);
-
-  // Optional manifest override (collapsed by default, user can expand to customize)
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [manifestJson, setManifestJson] = useState('');
-
-  // Legacy: only shown if extraction fails
-  const [needsManifest, setNeedsManifest] = useState(false);
 
   const refusalMessage = useCallback((code?: string, details?: unknown): string | undefined => {
     const key = code ? REFUSAL_MESSAGE_KEYS[code] : undefined;
@@ -96,19 +92,6 @@ export default function InstallerPanel() {
     return false;
   }, [refusalMessage, t]);
 
-  const handleManifestFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) {
-      try {
-        const text = await f.text();
-        setManifestJson(text);
-      } catch {
-        toast.error(t('messages.manifestReadFailed'));
-      }
-    }
-    e.target.value = '';
-  }, [t]);
-
   const reset = useCallback(async () => {
     try {
       const key = uploadKeyRef.current;
@@ -123,13 +106,22 @@ export default function InstallerPanel() {
     setInstalling(false);
     setError(null);
     setSuccess(null);
-    setNeedsManifest(false);
-    setShowAdvanced(false);
-    setManifestJson('');
-    if (manifestFileInputRef.current) {
-      manifestFileInputRef.current.value = '';
+    setSignatureFile(null);
+    if (signatureInputRef.current) {
+      signatureInputRef.current.value = '';
     }
   }, []);
+
+  const handleSignatureChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    if (f && f.size > MAX_SIGNATURE_FILE_BYTES) {
+      toast.error(t('messages.invalidSignatureFile', { filename: f.name }));
+      e.currentTarget.value = '';
+      setSignatureFile(null);
+      return;
+    }
+    setSignatureFile(f);
+  }, [t]);
 
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -152,7 +144,6 @@ export default function InstallerPanel() {
     setInstalling(true);
     setError(null);
     setSuccess(null);
-    setNeedsManifest(false);
 
     try {
       // 0) Refuse a bundle over the server's limit before sending it
@@ -181,26 +172,20 @@ export default function InstallerPanel() {
       }
       uploadKeyRef.current = key;
 
-      // 2) Finalize - manifest is auto-extracted from bundle, but user can override
+      // 2) Finalize - the server reads the manifest from the bundle
       try {
-        const trimmedManifest = manifestJson.trim();
+        const signatureText = signatureFile ? await signatureFile.text() : undefined;
         const finalizeResponse = await extFinalizeUpload({
           key,
           size: file.size,
-          // Only pass manifestJson if user provided an override
-          ...(trimmedManifest ? { manifestJson: trimmedManifest } : {}),
+          ...(signatureText ? { signature: { text: signatureText } } : {}),
           responseMode: 'result' as const,
         });
 
         if (!finalizeResponse.success) {
           const { code, message, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
-          // Show manual manifest input if extraction failed or manifest is invalid
-          const manifestIssue = code === 'MANIFEST_NOT_FOUND' || code === 'MANIFEST_EXTRACTION_FAILED' || code === 'INVALID_MANIFEST';
-          if (manifestIssue) {
-            setNeedsManifest(true);
-          }
           setError({
-            error: refusalMessage(code, details) || message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
+            error: refusalMessage(code, details) || message || t('installer.finalizeError'),
             code,
             details,
           });
@@ -227,57 +212,7 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, installFinalized, manifestJson, refusalMessage, t]);
-
-  // Secondary finalize step if manifest is required
-  const handleFinalizeWithManifest = useCallback(async () => {
-    const key = uploadKeyRef.current;
-    if (!key) return;
-    const trimmedManifest = manifestJson.trim();
-    if (!trimmedManifest) {
-      setError({ error: t('installer.finalizeRequireManifest') });
-      return;
-    }
-
-    setInstalling(true);
-    setError(null);
-
-    try {
-      // Validate JSON locally to avoid server round trip with invalid payload
-      JSON.parse(trimmedManifest);
-
-      const finalizeResponse = await extFinalizeUpload({
-        key,
-        size: file?.size,
-        manifestJson: trimmedManifest,
-        responseMode: 'result' as const,
-      });
-
-      if (!finalizeResponse.success) {
-        const { message, code, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
-        setError({
-          error: refusalMessage(code, details) || message || t('installer.finalizeProvidedFailed'),
-          code,
-          details,
-        });
-        return;
-      }
-
-      const fin = finalizeResponse.data;
-      if (!(await installFinalized(fin))) return;
-
-      setSuccess(fin);
-      setNeedsManifest(false);
-    } catch (err: any) {
-      setError({
-        error: err?.message ?? t('installer.finalizeProvidedFailed'),
-        code: err?.code,
-        details: err?.details,
-      });
-    } finally {
-      setInstalling(false);
-    }
-  }, [manifestJson, file?.size, installFinalized, refusalMessage, t]);
+  }, [file, signatureFile, installFinalized, refusalMessage, t]);
 
   const actionButtons = success ? (
     <>
@@ -286,15 +221,6 @@ export default function InstallerPanel() {
       </Button>
       <Button id="installer-another-btn" variant="ghost" onClick={reset}>
         {t('installer.installAnother')}
-      </Button>
-    </>
-  ) : needsManifest ? (
-    <>
-      <Button id="installer-finalize-btn" disabled={installing || !manifestJson.trim()} onClick={handleFinalizeWithManifest}>
-        {installing ? t('installer.finalizing') : t('installer.finalize')}
-      </Button>
-      <Button id="installer-cancel-btn" variant="ghost" disabled={installing} onClick={reset}>
-        {t('installer.cancel')}
       </Button>
     </>
   ) : (
@@ -322,95 +248,16 @@ export default function InstallerPanel() {
             />
           </SettingsField>
 
-          {/* Optional manifest override - collapsible */}
-          {!needsManifest && (
-            <>
-              <SettingsRow>
-                <Button
-                  id="installer-advanced-toggle"
-                  variant="ghost"
-                  className="-ml-control-x"
-                  aria-expanded={showAdvanced}
-                  onClick={() => setShowAdvanced(!showAdvanced)}
-                  disabled={installing}
-                >
-                  <ChevronDown className={`mr-1 h-4 w-4 transition-transform ${showAdvanced ? '' : '-rotate-90'}`} />
-                  {t('installer.advancedOptions')}
-                </Button>
-              </SettingsRow>
-              {showAdvanced && (
-                <SettingsField label={t('installer.customManifestLabel')} htmlFor="installer-manifest-json">
-                  <TextArea
-                    id="installer-manifest-json"
-                    wrapperClassName="mb-0"
-                    placeholder={t('installer.customManifestPlaceholder')}
-                    rows={8}
-                    value={manifestJson}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                    disabled={installing}
-                  />
-                  <Input
-                    id="installer-manifest-file"
-                    type="file"
-                    accept=".json"
-                    ref={manifestFileInputRef}
-                    containerClassName="hidden"
-                    onChange={handleManifestFileChange}
-                    disabled={installing}
-                  />
-                  <SettingsRow className="mt-head">
-                    <Button
-                      id="installer-manifest-browse-btn"
-                      variant="outline"
-                      onClick={() => manifestFileInputRef.current?.click()}
-                      disabled={installing}
-                    >
-                      {t('installer.browse')}
-                    </Button>
-                  </SettingsRow>
-                </SettingsField>
-              )}
-            </>
-          )}
-
-          {/* Fallback: shown only if manifest extraction failed */}
-          {needsManifest && (
-            <>
-              <div className="text-sm text-warning">
-                {t('installer.manifestExtractFailed')}
-              </div>
-              <SettingsField label={t('installer.manifestJsonLabel')} htmlFor="installer-manifest-json-fallback">
-                <TextArea
-                  id="installer-manifest-json-fallback"
-                  wrapperClassName="mb-0"
-                  placeholder={t('installer.manifestJsonPlaceholder')}
-                  rows={10}
-                  value={manifestJson}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                  disabled={installing}
-                />
-                <Input
-                  id="installer-manifest-file-fallback"
-                  type="file"
-                  accept=".json"
-                  ref={manifestFileInputRef}
-                  containerClassName="hidden"
-                  onChange={handleManifestFileChange}
-                  disabled={installing}
-                />
-                <SettingsRow className="mt-head">
-                  <Button
-                    id="installer-manifest-browse-btn-fallback"
-                    variant="outline"
-                    onClick={() => manifestFileInputRef.current?.click()}
-                    disabled={installing}
-                  >
-                    {t('installer.browse')}
-                  </Button>
-                </SettingsRow>
-              </SettingsField>
-            </>
-          )}
+          <SettingsField label={t('installer.signatureLabel')} htmlFor="installer-signature-input" help={t('installer.signatureHint')}>
+            <Input
+              id="installer-signature-input"
+              type="file"
+              accept=".SIGNATURE,.json"
+              ref={signatureInputRef}
+              disabled={installing}
+              onChange={handleSignatureChange}
+            />
+          </SettingsField>
         </>
       )}
 

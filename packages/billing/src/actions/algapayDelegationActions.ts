@@ -26,6 +26,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { computeBalanceDue } from '../lib/balanceDue';
+import { hasAlgaPayExternalRefundHold } from '../services/algapay/externalRefundHold';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from '../services/algapay/publishPolicy';
 import {
@@ -966,6 +967,15 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         errorResult = actionError(
           'This invoice is not delegated to AlgaPay.',
           `${KEY_PREFIX}.notDelegated`,
+        );
+        return;
+      }
+
+      // Acknowledging here would amend the request up to the restored balance.
+      if (await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
+        errorResult = actionError(
+          'Resolve the refund made outside Alga in the AlgaPay review queue before reconciling this invoice.',
+          `${KEY_PREFIX}.externalRefundReviewRequired`,
         );
         return;
       }

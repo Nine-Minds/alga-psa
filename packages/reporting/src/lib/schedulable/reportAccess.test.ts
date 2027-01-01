@@ -12,6 +12,9 @@ vi.mock('@alga-psa/db', () => ({ tenantDb, getUserWithRoles: getUserWithRolesMoc
 vi.mock('@alga-psa/auth', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
+}));
 vi.mock('../reports/clientScope/reportClientScope', () => ({
   resolveReportClientScope: (...args: unknown[]) => resolveReportClientScopeMock(...args),
 }));

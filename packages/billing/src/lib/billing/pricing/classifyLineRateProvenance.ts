@@ -13,8 +13,8 @@
  * This module is pure so preview, apply and the UI share one answer.
  */
 
+import { resolveInvoicedLineRate } from "./resolveInvoiceBundleFee";
 import {
-  resolveFixedLineRate,
   type ResolveFixedLineRateInput,
   type ResolvedRate,
 } from "./resolveFixedLineRate";
@@ -50,6 +50,8 @@ export interface ClassifyLineRateInput {
   contractHasEnded: boolean;
   /** Services on the line; used for the currency skip rule. */
   serviceIds: string[];
+  /** Defaults to `Fixed`; decides whether the line is priced as a bundle. */
+  contractLineType?: string;
 }
 
 function toCents(value: number | string | null | undefined): number | null {
@@ -112,24 +114,27 @@ export function classifyLineRateProvenance(
 
   // Treat the stored line rate as NULL: does the line still resolve to the same
   // number? `inherited` + a null rate is exactly the state we would write.
-  const asInherited = resolveFixedLineRate({
-    ...input.resolver,
-    line: {
-      ...input.resolver.line,
-      custom_rate: null,
-      rate_provenance: "inherited",
+  const asInherited = resolveInvoicedLineRate(
+    {
+      ...input.resolver,
+      line: {
+        ...input.resolver.line,
+        custom_rate: null,
+        rate_provenance: "inherited",
+      },
     },
-  });
+    input.contractLineType,
+  );
 
-  const resolvedRateCents = asInherited.line.rateCents;
+  const resolvedRateCents = asInherited.rateCents;
   if (resolvedRateCents === null) {
     return {
       ...base,
       classification: "skip",
       skipReason: "no_member_catalog_rate",
       reason: "The line's services resolve to no catalog rate.",
-      provenance: asInherited.line.provenance,
-      source: asInherited.line.source,
+      provenance: asInherited.provenance,
+      source: asInherited.source,
     };
   }
 
@@ -140,8 +145,8 @@ export function classifyLineRateProvenance(
       reason: "Priced at the catalog rate; safe to follow it.",
       storedRateCents,
       resolvedRateCents,
-      provenance: asInherited.line.provenance,
-      source: asInherited.line.source,
+      provenance: asInherited.provenance,
+      source: asInherited.source,
     };
   }
 
@@ -152,7 +157,7 @@ export function classifyLineRateProvenance(
     storedRateCents,
     resolvedRateCents,
     provenance: "custom",
-    source: asInherited.line.source,
+    source: asInherited.source,
   };
 }
 

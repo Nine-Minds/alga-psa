@@ -237,11 +237,20 @@ async function refresh(providerId: string) {
   );
 }
 
+/**
+ * Run the callback with a properly signed state for whoever is signed in, so a
+ * refusal comes from the check under test and not from the state.
+ */
 async function oauthCallback(providerId: string, stateTenant = tenantId) {
   const { GET } = await import('../../app/api/auth/google/callback/route');
-  const state = Buffer.from(
-    JSON.stringify({ tenant: stateTenant, providerId, redirectUri: `${BASE_URL}/api/auth/google/callback` })
-  ).toString('base64');
+  const { issueGoogleEmailOAuthState } = await import('@alga-psa/integrations/utils/email/googleEmailOAuthState');
+  const state = await issueGoogleEmailOAuthState({
+    tenant: stateTenant,
+    userId: mocks.session?.user.id ?? users.admin,
+    providerId,
+    clientId: 'tenant-google_client_id',
+    redirectUri: `${BASE_URL}/api/auth/google/callback`,
+  });
   const response = await GET({
     nextUrl: new URL(`${BASE_URL}/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`),
   } as any);
@@ -262,8 +271,8 @@ function expectProvisioned() {
   expect(mocks.registerWatch).toHaveBeenCalled();
 }
 
-async function expectCallbackRefused(providerId: string, result: any) {
-  expect(result).toMatchObject({ type: 'oauth-callback', provider: 'google', success: false });
+async function expectCallbackRefused(providerId: string, result: any, error: string) {
+  expect(result).toMatchObject({ type: 'oauth-callback', provider: 'google', success: false, error });
   expectUntouched();
   expect(mocks.tokenExchange).not.toHaveBeenCalled();
   expect(await configRow(providerId)).toMatchObject({ access_token: 'stored-access', refresh_token: 'stored-refresh' });
@@ -357,21 +366,25 @@ describeDb('Gmail provisioning authorization (DB-backed)', () => {
   });
 
   describe('Google OAuth callback', () => {
-    it.each([null, 'client', 'unprivileged'] as const)('refuses %s', async (who) => {
+    it.each([
+      [null, 'tenant_mismatch'],
+      ['client', 'forbidden'],
+      ['unprivileged', 'forbidden'],
+    ] as const)('refuses %s', async (who, error) => {
       const providerId = await seedProvider();
       signIn(who);
-      await expectCallbackRefused(providerId, await oauthCallback(providerId));
+      await expectCallbackRefused(providerId, await oauthCallback(providerId), error);
     });
 
     it('refuses when the permission lookup throws', async () => {
       const providerId = await seedProvider();
       mocks.permissionLookupFails = true;
-      await expectCallbackRefused(providerId, await oauthCallback(providerId));
+      await expectCallbackRefused(providerId, await oauthCallback(providerId), 'forbidden');
     });
 
     it('refuses state for another tenant', async () => {
       const providerId = await seedProvider();
-      await expectCallbackRefused(providerId, await oauthCallback(providerId, otherTenantId));
+      await expectCallbackRefused(providerId, await oauthCallback(providerId, otherTenantId), 'tenant_mismatch');
     });
 
     it('saves tokens and provisions for an administrator', async () => {

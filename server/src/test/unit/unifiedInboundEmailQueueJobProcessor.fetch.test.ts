@@ -699,13 +699,15 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           threadId: 'gmail-thread-1',
         }),
       }),
-      { collectDiagnostics: true, loadSourceSha256: expect.any(Function), mayRetryConversationFiles: true }
+      { collectDiagnostics: true, loadSourceMime: expect.any(Function), mayRetryConversationFiles: true }
     );
     expect(gmailDownloadMessageSourceMock).not.toHaveBeenCalled();
     const rawMime = Buffer.from('Message-ID: <actual-rfc-id@example.com>\r\n\r\nBody');
     gmailDownloadMessageSourceMock.mockResolvedValue(rawMime);
-    const [, { loadSourceSha256 }] = processInboundEmailInAppMock.mock.calls[0];
-    expect(await loadSourceSha256()).toBe(createHash('sha256').update(rawMime).digest('hex'));
+    const [, { loadSourceMime }] = processInboundEmailInAppMock.mock.calls[0];
+    // Admission may need the bytes twice (digest, then held source); they are downloaded once.
+    expect(await loadSourceMime()).toBe(rawMime);
+    expect(await loadSourceMime()).toBe(rawMime);
     expect(gmailDownloadMessageSourceMock).toHaveBeenCalledExactlyOnceWith('g-msg-1');
   });
 
