@@ -100,7 +100,7 @@ async function openWithResolution(text?: string) {
     />,
   );
   fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
-  const field = (await screen.findByLabelText('Resolution comment')) as HTMLTextAreaElement;
+  const field = (await screen.findByRole('textbox', { name: 'Resolution comment' })) as HTMLTextAreaElement;
   if (text !== undefined) fireEvent.change(field, { target: { value: text } });
   return { onClose, field };
 }
@@ -119,7 +119,7 @@ describe('BulkChangeStatusDialog unsaved resolution guard (real Dialog)', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(question()).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
-    expect((screen.getByLabelText('Resolution comment') as HTMLTextAreaElement).value).toBe('Replaced the switch');
+    expect((screen.getByRole('textbox', { name: 'Resolution comment' }) as HTMLTextAreaElement).value).toBe('Replaced the switch');
   });
 
   // Radix registers its outside-pointerdown listener in a setTimeout(0), so flush it first.
@@ -143,7 +143,7 @@ describe('BulkChangeStatusDialog unsaved resolution guard (real Dialog)', () => 
 
     expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
-    expect((screen.getByLabelText('Resolution comment') as HTMLTextAreaElement).value).toBe('Replaced the switch');
+    expect((screen.getByRole('textbox', { name: 'Resolution comment' }) as HTMLTextAreaElement).value).toBe('Replaced the switch');
   });
 
   it('T6: Escape with no text closes immediately without asking', async () => {

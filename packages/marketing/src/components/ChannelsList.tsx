@@ -42,7 +42,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
       dataIndex: 'name',
       kind: 'name',
       render: (value: string, record: IMarketingChannel) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
             {platformChip(record.platform)}
           </span>

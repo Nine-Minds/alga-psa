@@ -104,41 +104,39 @@ export const ConfirmationDialog = ({
             options={options}
             value={selectedValue}
             onChange={setSelectedValue}
-            className="mt-4"
+            className="mt-block"
           />
         )}
         <DialogFooter>
-          <div className="mt-4 flex justify-end gap-2">
-            {/* Render Cancel/Close button */}
+          {/* Render Cancel/Close button */}
+          <Button
+            variant="outline"
+            onClick={onClose}
+            id={`${id}-close`}
+            disabled={isProcessing}
+          >
+            {cancelLabel === undefined ? t('actions.cancel') : cancelLabel}
+          </Button>
+          {/* Render third button if provided */}
+          {thirdButtonLabel && onCancel && (
             <Button
               variant="outline"
-              onClick={onClose}
-              id={`${id}-close`}
+              onClick={handleCancel}
               disabled={isProcessing}
+              id={`${id}-cancel`}
             >
-              {cancelLabel === undefined ? t('actions.cancel') : cancelLabel}
+              {thirdButtonLabel}
             </Button>
-            {/* Render third button if provided */}
-            {thirdButtonLabel && onCancel && (
-              <Button
-                variant="outline"
-                onClick={handleCancel}
-                disabled={isProcessing}
-                id={`${id}-cancel`}
-              >
-                {thirdButtonLabel}
-              </Button>
-            )}
-            {/* Render Confirm button (last focusable element) */}
-            <Button
-              onClick={handleConfirm}
-              disabled={isConfirming || isProcessing}
-              id={`${id}-confirm`}
-              ref={confirmButtonRef}
-            >
-              {confirmLabel === undefined ? t('actions.confirm') : confirmLabel}
-            </Button>
-          </div>
+          )}
+          {/* Render Confirm button (last focusable element) */}
+          <Button
+            onClick={handleConfirm}
+            disabled={isConfirming || isProcessing}
+            id={`${id}-confirm`}
+            ref={confirmButtonRef}
+          >
+            {confirmLabel === undefined ? t('actions.confirm') : confirmLabel}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

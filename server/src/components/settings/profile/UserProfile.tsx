@@ -2,7 +2,7 @@
 
 // App-owned profile settings page (depends on auth/users/etc; keep out of @alga-psa/ui).
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -31,6 +31,7 @@ import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendar
 import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
 import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
+import { useMcpConnectionsAvailable } from '../mcp/useMcpConnectionsAvailable';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
@@ -39,6 +40,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getUserLocaleAction, updateUserLocaleAction } from '@alga-psa/user-composition/actions/localeActions';
 import { getInheritedLocaleAction } from '@alga-psa/tenancy/actions/locale-actions/getInheritedLocale';
 import type { SupportedLocale } from '@alga-psa/core/i18n/config';
+import { getMicrosoftEmailAdminConsentUrl } from '@alga-psa/integrations/actions/integrations/microsoftEmailSetupActions';
 
 function ConnectSsoLoading() {
   const { t } = useTranslation('msp/profile');
@@ -79,6 +81,8 @@ const CalendarProfileSettings = dynamic(
   },
 );
 
+const ConnectedClientsCard = dynamic(() => import('../mcp/ConnectedClientsCard'));
+
 type NotificationView = 'email' | 'internal';
 
 interface UserProfileProps {
@@ -94,6 +98,12 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const { isAlgaDesk, surfaceKind } = useProduct();
   const isCalendarTabAvailable = isCalendarEnterpriseEdition() && !isAlgaDesk;
   const isEquipmentTabAvailable = !isAlgaDesk;
+  const tabEligibility = {
+    surfaceKind,
+    isCalendarTabAvailable,
+    isEquipmentTabAvailable,
+  };
+  const showMcpConnections = useMcpConnectionsAvailable();
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,9 +122,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const [isLocaleLoading, setIsLocaleLoading] = useState(false);
   
   // Determine initial tab from URL or default to "Profile"
-  const initialTab = useMemo(() => {
-    return resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
-  }, [isCalendarTabAvailable, isEquipmentTabAvailable, surfaceKind, tabParam]);
+  const initialTab = resolveEligibleProfileTab(tabParam, tabEligibility);
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -508,8 +516,15 @@ export default function UserProfile({ userId }: UserProfileProps) {
     },
     {
       id: 'api-keys',
-      label: t('profile.tabs.apiKeys', { defaultValue: 'API keys' }),
-      content: <ApiKeysSetup />,
+      label: showMcpConnections
+        ? t('profile.tabs.apiAndMcp', { defaultValue: 'API & MCP' })
+        : t('profile.tabs.apiKeys', { defaultValue: 'API keys' }),
+      content: (
+        <SettingsSections>
+          {showMcpConnections && <ConnectedClientsCard />}
+          <ApiKeysSetup />
+        </SettingsSections>
+      ),
     },
     {
       id: 'notifications',
@@ -545,7 +560,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
     ...(isCalendarTabAvailable ? [{
       id: 'calendar',
       label: t('profile.tabs.calendar', { defaultValue: 'Calendar' }),
-      content: <CalendarProfileSettings />,
+      content: <CalendarProfileSettings getMicrosoftAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />,
     }] : []),
     ...(isEquipmentTabAvailable ? [{
       id: 'equipment',
@@ -563,7 +578,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   ];
 
   // Navigation and the URL tab come from the same eligibility decision.
-  const eligibleTabIds = getEligibleProfileTabIds({ surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
+  const eligibleTabIds = getEligibleProfileTabIds(tabEligibility);
   const eligibleTabs = tabContent.filter((tab) => eligibleTabIds.includes(tab.id));
 
   return (

@@ -71,6 +71,7 @@ import {
   describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
 } from '@alga-psa/tickets/actions/ticketConversationComposerActions';
 import { GET as downloadConversationFile } from '../../app/api/conversation-files/[fileId]/route';
+import { GET as downloadDocumentRoute } from '../../app/api/documents/download/[fileId]/route';
 import { registerCoManagedSeatPeopleProjector } from '@alga-psa/co-managed/seatPeopleProjection';
 import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
 import { registerServerMaintenanceJobs } from '../../lib/jobs/registerServerMaintenanceJobs';
@@ -153,6 +154,7 @@ vi.mock('@alga-psa/auth', async (load) => ({
     user: { id: harness.session.user_id, tenant: harness.session.tenant, user_type: harness.session.user_type },
   },
   getApiKeyUserOverride: () => harness.apiKeyOverride,
+  getCurrentUser: async () => harness.session,
 }));
 vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
   getCurrentUserWithRevocationCheck: async () => harness.session,
@@ -4380,6 +4382,219 @@ describe('S16: what the named composer reads', () => {
     expect(await activityFiles()).toEqual({
       [visible.commentId]: expected[visible.commentId],
       [copy.commentId]: [file(copyId, 'handover')],
+    });
+  });
+
+  describe('files on main-conversation messages in All activity', () => {
+    async function grant(actor: ConversationActor, resource: string, action = 'read') {
+      const { tenant, userId } = actor;
+      let permission = await db('permissions').where({ tenant, resource, action, msp: true }).first('permission_id');
+      if (!permission) {
+        permission = { permission_id: randomUUID() };
+        await insert('permissions', { tenant, permission_id: permission.permission_id, resource, action, msp: true, client: false });
+      }
+      const { role_id } = await db('user_roles').where({ tenant, user_id: userId }).first();
+      await insert('role_permissions', { tenant, role_id, permission_id: permission.permission_id });
+    }
+
+    /** A ticket document with bytes, as the ticket composer's upload leaves it. */
+    async function upload(owner: ConversationOwnerRef, uploader: ConversationActor, name: string, mimeType = 'application/pdf') {
+      const { tenant } = owner;
+      const fileId = randomUUID(), documentId = randomUUID(), path = `test/${tenant}/${fileId}`;
+      const body = `bytes of ${name}`;
+      await insert('external_files', {
+        tenant, file_id: fileId, file_name: name, original_name: name, mime_type: mimeType,
+        file_size: body.length, storage_path: path, uploaded_by_id: uploader.userId,
+      });
+      objects.set(path, Buffer.from(body));
+      await insert('documents', {
+        tenant, document_id: documentId, document_name: name, file_id: fileId, mime_type: mimeType,
+        user_id: uploader.userId, created_by: uploader.userId,
+      });
+      await insert('document_associations', { tenant, document_id: documentId, entity_type: 'ticket', entity_id: owner.ownerId });
+      return { fileId, documentId, name, body, size: body.length,
+        url: `/api/documents/download/${fileId}`, viewUrl: `/api/documents/view/${fileId}` };
+    }
+    type Upload = Awaited<ReturnType<typeof upload>>;
+
+    async function mainMessage(owner: ConversationOwnerRef, author: ConversationActor, note: string,
+      options: { attached?: Upload[]; internal?: boolean; markdown?: string } = {}) {
+      const { tenant } = owner;
+      const commentId = await Comment.insert(db, tenant, {
+        ticket_id: owner.ownerId, user_id: author.userId, author_type: 'internal',
+        is_internal: options.internal ?? false, is_resolution: false, note,
+      });
+      await db('comments').where({ tenant, comment_id: commentId })
+        .update({ note, markdown_content: options.markdown ?? null });
+      for (const file of options.attached ?? []) {
+        await insert('ticket_comment_attachments', {
+          tenant, ticket_id: owner.ownerId, comment_id: commentId, created_by: author.userId,
+          document_id: file.documentId, state: 'attached', expires_at: new Date(),
+        });
+      }
+      return commentId;
+    }
+
+    const text = (value: string) => ({ type: 'text', text: value, styles: {} });
+    const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+    const fileBlock = (file: Upload) => ({ type: 'file', props: { url: file.url, name: file.name } });
+    const listed = (file: Upload) => ({ fileId: file.fileId, fileName: file.name, size: file.size, source: 'document' });
+    const activity = async (ticketId: string) => (await getTicketConversationActivity(ticketId))!;
+    const entry = async (ticketId: string, commentId: string) =>
+      (await activity(ticketId)).find((row) => row.commentId === commentId)!;
+    const fetchDocument = async (actor: ConversationActor, fileId: string) => {
+      signIn(actor);
+      const response = await downloadDocumentRoute(new NextRequest(`http://localhost/api/documents/download/${fileId}`),
+        { params: Promise.resolve({ fileId }) });
+      return { status: response.status, body: await response.text() };
+    };
+
+    it('lists an attachment-only message’s file once and serves its bytes', async () => {
+      const { owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'document');
+      const file = await upload(owner, tech, 'quarterly-report.pdf');
+      const note = JSON.stringify([fileBlock(file), paragraph()]);
+      const commentId = await mainMessage(owner, tech, note, { attached: [file], markdown: `[${file.name}](${file.url})` });
+
+      signIn(tech);
+      const message = await entry(ticketId, commentId);
+      expect(message.files).toEqual([listed(file)]);
+      expect(JSON.parse(message.note!)).toEqual([paragraph()]);
+      expect(message.markdownContent).toBeNull();
+      expect(await fetchDocument(tech, file.fileId)).toEqual({ status: 200, body: file.body });
+      // The stored message keeps its block.
+      expect((await db('comments').where({ tenant: owner.tenant, comment_id: commentId }).first()).note).toBe(note);
+    });
+
+    it('lists older uploads named only by their URL, keeps readable images inline and follows ticket attachment access', async () => {
+      const { owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'ticket_attachment');
+      const older = await upload(owner, tech, 'older-upload.log', 'text/plain');
+      const picture = await upload(owner, tech, 'screenshot.png', 'image/png');
+      const olderId = await mainMessage(owner, tech, `[log](${older.url})\n\n![](${picture.viewUrl})`);
+      const image = { type: 'image', props: { url: picture.viewUrl, name: picture.name } };
+      const imageId = await mainMessage(owner, tech, JSON.stringify([image]), { attached: [picture] });
+
+      signIn(tech);
+      expect(await entry(ticketId, olderId)).toMatchObject({
+        note: `[log](${older.url})\n\n![](${picture.viewUrl})`, files: [listed(older)],
+      });
+      const inline = await entry(ticketId, imageId);
+      expect(inline.files).toEqual([]);
+      expect(JSON.parse(inline.note!)).toEqual([image]);
+    });
+
+    it('lists nothing for a removed attachment or a deleted message', async () => {
+      const { tenant, owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'document');
+      const removed = await upload(owner, tech, 'withdrawn.pdf');
+      const gone = await upload(owner, tech, 'deleted-with-message.pdf');
+      const removedId = await mainMessage(owner, tech, JSON.stringify([paragraph(text('Kept'))]), { attached: [removed] });
+      await db('ticket_comment_attachments').where({ tenant, document_id: removed.documentId }).update({ state: 'removed' });
+      const deletedId = await mainMessage(owner, tech, JSON.stringify([fileBlock(gone)]), { attached: [gone] });
+      await db('comments').where({ tenant, comment_id: deletedId }).update({ deleted_at: new Date() });
+
+      signIn(tech);
+      expect((await entry(ticketId, removedId)).files).toEqual([]);
+      expect(await entry(ticketId, deletedId)).toBeUndefined();
+      expect(JSON.stringify(await activity(ticketId))).not.toContain('deleted-with-message');
+    });
+
+    it('never names a file to a reader who cannot open it', async () => {
+      const { tenant, owner, ticketId, tech, seat, otherSeat } = await composerWorld();
+      const author = await createUser(tenant);
+      await grant(author, 'document');
+      const names = ['block', 'byid', 'image', 'link', 'markdown', 'html', 'internal'];
+      const files = Object.fromEntries(await Promise.all(names.map(async (name) =>
+        [name, await upload(owner, author, `sekrit-${name}.pdf`)] as const)));
+      const rich = await mainMessage(owner, author, JSON.stringify([
+        paragraph(text('Visible words')),
+        fileBlock(files.block),
+        // The URL form workspace transfers write, naming the document instead of its file.
+        { type: 'file', props: { url: `/api/documents/${files.byid.documentId}/download`, name: files.byid.name } },
+        { type: 'image', props: { url: files.image.viewUrl, name: files.image.name, caption: 'sekrit-caption' } },
+        paragraph({ type: 'link', href: files.link.url, content: [text(files.link.name)] }),
+      ]), { attached: [files.block, files.byid, files.image, files.link], markdown: `[${files.block.name}](${files.block.url})` });
+      const markdown = await mainMessage(owner, author, `Also visible\n\n[${files.markdown.name}](${files.markdown.url})`);
+      const html = await mainMessage(owner, author, `<a href="${files.html.url}">${files.html.name}</a>`);
+      const internal = await mainMessage(owner, author, JSON.stringify([fileBlock(files.internal)]),
+        { attached: [files.internal], internal: true });
+      const expectNoFiles = async (actor: ConversationActor) => {
+        signIn(actor);
+        const serialized = JSON.stringify(await getTicketConversationActivity(ticketId));
+        expect(serialized).not.toContain('sekrit');
+        for (const file of Object.values(files)) {
+          expect(serialized).not.toContain(file.fileId);
+          expect(serialized).not.toContain(file.documentId);
+          expect((await fetchDocument(actor, file.fileId)).status).not.toBe(200);
+        }
+      };
+
+      // Reads the ticket, holds no document permission.
+      await expectNoFiles(tech);
+      signIn(tech);
+      expect((await activity(ticketId)).map((row) => row.commentId)).toEqual(expect.arrayContaining([rich, markdown, html, internal]));
+      expect((await entry(ticketId, rich)).note).toContain('Visible words');
+      expect((await entry(ticketId, markdown)).note).toContain('Also visible');
+
+      // A reader with access gets each file of the message once.
+      signIn(author);
+      const offered = (await entry(ticketId, rich)).files!;
+      expect(offered.filter((file) => file.fileId === files.byid.fileId)).toEqual([listed(files.byid)]);
+      expect((await entry(ticketId, rich)).note).not.toContain(files.byid.documentId);
+
+      // A seat technician with document access still reads no internal-only message.
+      await grant(seat, 'document');
+      signIn(seat);
+      const seen = JSON.stringify(await activity(ticketId));
+      expect(seen).not.toContain(internal);
+      expect(seen).not.toContain('sekrit-internal');
+      expect(seen).not.toContain(files.internal.fileId);
+      expect((await fetchDocument(seat, files.internal.fileId)).status).not.toBe(200);
+
+      // A seat of another client and a user of another tenant read nothing at all.
+      await grant(otherSeat, 'document');
+      await expectNoFiles(otherSeat);
+      const foreign = (await world()).tech;
+      await grant(foreign, 'document');
+      await expectNoFiles(foreign);
+    });
+
+    it('lists a protected file shared into the main conversation', async () => {
+      const { tenant, owner, ticketId, tech, seat, secret } = await composerWorld();
+      signIn(tech);
+      const request = { ...messageInput('Private handover'), fileIds: [await stageFile(tech, secret, 'handover')] };
+      const source = published(await postTicketConversationMessage(ticketId, secret, request));
+      const sourceFileId = (await copiesOf(tenant, request.operationId))[0].file_id as string;
+      const revision = await prepareConversationShare(appDb, tech, owner, {
+        sourceCommentId: source.commentId, destinationConversationId: null,
+        expectedRevision: 0, selectedFileIds: [sourceFileId],
+      }, memory);
+      const [copyId] = (await getConversationDraft(appDb, tech, owner, null)).payload!.selectedFileIds;
+      // Posted with no text.
+      const commentId = await mainMessage(owner, tech, '');
+      await consumePreparedConversationDraft(appDb, tech, owner, { revision, commentId });
+      const shared = { fileId: copyId, fileName: 'handover.txt', size: 'handover'.length };
+
+      for (const reader of [tech, seat]) {
+        signIn(reader);
+        expect((await entry(ticketId, commentId)).files).toEqual([shared]);
+        const response = await downloadConversationFile(new Request('http://localhost/file'),
+          { params: Promise.resolve({ fileId: copyId }) });
+        expect(await response.text()).toBe('handover');
+      }
+      const seen = JSON.stringify(await activity(ticketId));
+      expect(seen).not.toContain(source.commentId);
+      expect(seen).not.toContain(sourceFileId);
+
+      // More messages than one share read takes.
+      for (let index = 0; index < 101; index += 1) await mainMessage(owner, tech, `Filler ${index}`);
+      signIn(tech);
+      expect((await entry(ticketId, commentId)).files).toEqual([shared]);
+
+      // The main conversation hides shared files with rollout off, so All activity does too.
+      setFlag(false);
+      expect((await entry(ticketId, commentId)).files).toEqual([]);
     });
   });
 

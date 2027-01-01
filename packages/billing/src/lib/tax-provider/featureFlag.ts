@@ -1,2 +1,1 @@
-/** Gates the whole tax provider path. Registered as off in @alga-psa/core's flag defaults. */
-export const TAX_PROVIDER_FEATURE_FLAG = 'tax-provider-engine';
+export { TAX_PROVIDER_FEATURE_FLAG } from '@alga-psa/shared/billingClients/taxProvider/featureFlag';

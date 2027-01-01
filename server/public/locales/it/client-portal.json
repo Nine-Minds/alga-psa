@@ -618,6 +618,7 @@
         "update": "Aggiorna o rinnova l’autorizzazione",
         "usdOnly": "Il pagamento automatico richiede la fatturazione in USD"
       },
+      "cardStopped": "Non è possibile effettuare addebiti. Aggiungi di nuovo questa carta o usane un'altra.",
       "loadError": "Impossibile caricare i dati di fatturazione",
       "addPaymentError": "Impossibile aggiungere il metodo di pagamento",
       "removePaymentError": "Impossibile rimuovere il metodo di pagamento",

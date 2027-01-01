@@ -618,6 +618,7 @@
         "update": "Actualizar o renovar la autorización",
         "usdOnly": "El pago automático requiere facturación en USD"
       },
+      "cardStopped": "No se pueden realizar cargos. Vuelva a añadir esta tarjeta o use otra.",
       "loadError": "No se pudieron cargar los datos de facturación",
       "addPaymentError": "No se pudo agregar el método de pago",
       "removePaymentError": "No se pudo eliminar el método de pago",

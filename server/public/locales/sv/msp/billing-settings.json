@@ -1509,6 +1509,8 @@
       "reset": "Börja om",
       "default": "standard",
       "done": "Importen är klar",
+      "doneWithFailures": "Importen är klar med fel. Lyckades: {{succeeded}}. Misslyckades: {{failed}}.",
+      "noneImported": "Importen misslyckades. Inga kunder importerades. Misslyckades: {{failed}}.",
       "methodAttest": "Kunden har godkänt återkommande betalningar med den här betalningsmetoden",
       "alreadyEnrolled": "Redan anmäld",
       "scaRisk": "SCA-risk: inget bevis för att kortet sparats för användning utan kundmedverkan",
@@ -1580,7 +1582,8 @@
       "warnings": {
         "no-payment-methods": "Kunden har inga betalningsmetoder",
         "customer-currency-mismatch": "Stripe-kundens valuta skiljer sig från faktureringsvalutan",
-        "no-importable-method": "Inga betalningsmetoder kan importeras"
+        "no-importable-method": "Inga betalningsmetoder kan importeras",
+        "no-billing-email": "Ingen fakturerings-e-post hittades. Betalningslänkar misslyckas tills du lägger till en."
       },
       "resultStatus": {
         "imported": "Importerad",

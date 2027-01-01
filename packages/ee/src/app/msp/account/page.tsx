@@ -7,16 +7,18 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import AccountManagement from '../../../components/settings/account/AccountManagement';
 
 export default function AccountPage() {
   const { t } = useTranslation('msp/account');
 
   return (
-    <div className="container max-w-4xl mx-auto py-8">
-      <PageHeader className="mb-6" title={t('page.title')} />
-      <AccountManagement />
-    </div>
+    <ListPage>
+      <ListPageHeading title={t('page.title')} />
+      <div className="space-y-block">
+        <AccountManagement />
+      </div>
+    </ListPage>
   );
 }

@@ -10,6 +10,7 @@ import { checkMigrationFreshness } from '../ci/check-migration-freshness.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CHECK = path.resolve(here, '../ci/check-migration-freshness.mjs');
+const LINT = path.resolve(here, '../ci/migration-lint.mjs');
 
 const NEWEST = 'server/migrations/20240315120000_newest_on_main.cjs';
 
@@ -280,6 +281,140 @@ test('the lint annotation for rule 6 is honoured', (t) => {
   const out = r.cli();
   assert.equal(out.status, 0, out.stdout + out.stderr);
   assert.match(out.stdout, /ALLOWED by migration-lint annotation - must run before the seed step/);
+});
+
+// --- Same table, different order from main ----------------------------------
+
+const alter = (table, column = 'c') => `exports.up = async (knex) => { await knex.raw('ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} text'); };\n`;
+const BEHIND = 'server/migrations/20240314120000_behind.cjs';
+
+/** main's newest touches `widgets`; the PR adds `source` one day behind it. */
+function sameTableRepo(t, source) {
+  const r = scratchRepo(t);
+  r.write(NEWEST, alter('widgets'));
+  r.commit('main touches widgets');
+  r.git('branch', '-f', 'main', 'HEAD');
+  r.write(BEHIND, source);
+  r.commit('pr');
+  return r;
+}
+
+test('a migration stamped before one on main that touches the same table fails and names both and the table', async (t) => {
+  const r = sameTableRepo(t, alter('widgets', 'd'));
+  assert.deepEqual((await r.check()).problems, [
+    { kind: 'same-table', file: BEHIND, timestamp: '20240314120000', clashes: [{ file: NEWEST, tables: ['widgets'] }] },
+  ]);
+  const out = r.cli();
+  assert.equal(out.status, 1, out.stderr);
+  assert.match(out.stdout, /OUT OF ORDER: .*20240315120000_newest_on_main\.cjs \(widgets\)/);
+  assert.match(out.stdout, /rename it to a timestamp later than 20240315120000/);
+});
+
+test('behind main on a different table passes, and so does the same table when stamped later', async (t) => {
+  assert.deepEqual((await sameTableRepo(t, alter('gadgets')).check()).problems, []);
+  const r = scratchRepo(t);
+  r.write(NEWEST, alter('widgets'));
+  r.commit('main');
+  r.git('branch', '-f', 'main', 'HEAD');
+  r.write('server/migrations/20240316000000_later.cjs', alter('widgets', 'd'));
+  r.commit('pr');
+  assert.deepEqual((await r.check()).problems, []);
+});
+
+test('main gaining a same-table migration after the PR was cut turns it red, across CE and EE', async (t) => {
+  const r = scratchRepo(t);
+  r.write(BEHIND, alter('widgets'));
+  r.commit('pr');
+  assert.deepEqual((await r.check()).problems, []);
+  r.git('switch', '-q', 'main');
+  r.write('ee/server/migrations/20240316000000_landed.cjs', alter('widgets', 'd'));
+  r.commit('main moves on');
+  assert.deepEqual(summary(await r.check()), [{ kind: 'same-table', file: BEHIND }]);
+});
+
+test('a migration past the age limit is reported as stale only', async (t) => {
+  const r = scratchRepo(t);
+  r.write(NEWEST, alter('widgets'));
+  r.commit('main');
+  r.git('branch', '-f', 'main', 'HEAD');
+  const file = 'server/migrations/20240201120000_old.cjs';
+  r.write(file, alter('widgets', 'd'));
+  r.commit('pr');
+  assert.deepEqual(summary(await r.check()), [{ kind: 'stale', file }]);
+});
+
+test('the rule 6 annotation waives a same-table finding', async (t) => {
+  const r = sameTableRepo(t, `// migration-lint: allow 6 - commutes with the widgets column on main\n${alter('widgets', 'd')}`);
+  const result = await r.check();
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.allowed[0].kind, 'same-table');
+});
+
+test('could not decide: a migration behind main that does not parse', (t) => {
+  const out = sameTableRepo(t, 'exports.up = async (knex => {;\n').cli();
+  assert.equal(out.status, 2, out.stdout);
+  assert.match(out.stderr, /cannot parse .*20240314120000_behind\.cjs/);
+});
+
+test('parity: migration-lint and the freshness check agree on rule 6', async (t) => {
+  for (const [table, clashes] of [['widgets', true], ['gadgets', false]]) {
+    const r = sameTableRepo(t, alter(table, 'd'));
+    const lint = spawnSync('node', [LINT, '--repo', r.repo, '--base', 'main', '--json'], { encoding: 'utf8' });
+    const lintFiles = JSON.parse(lint.stdout).violations.filter((v) => String(v.rule) === '6').map((v) => v.file);
+    const freshFiles = (await r.check()).problems.map((p) => p.file);
+    assert.deepEqual(lintFiles, clashes ? [BEHIND] : [], `lint, ${table}`);
+    assert.deepEqual(freshFiles, lintFiles, `freshness, ${table}`);
+  }
+});
+
+// PR #871 (7ab742c819): both add the same column. A fresh database runs the unguarded
+// file first and passes; one that already ran the newer file fails on the older one.
+test('regression #871: the July 2025 pubsub_initialised_at pair is refused', async (t) => {
+  const landed = 'server/migrations/20250719190720_add_pubsub_initialised_at_to_google_config.cjs';
+  const late = 'server/migrations/20250719133450_add_pubsub_initialised_at_to_google_config.cjs';
+  const r = scratchRepo(t);
+  r.write(landed, `
+exports.up = function(knex) {
+  return knex.schema.hasColumn('google_email_provider_config', 'pubsub_initialised_at')
+    .then((exists) => {
+      if (!exists) {
+        return knex.schema.table('google_email_provider_config', function (table) {
+          table.timestamp('pubsub_initialised_at').nullable();
+        });
+      }
+    });
+};
+
+exports.down = function(knex) {
+  return knex.schema.hasColumn('google_email_provider_config', 'pubsub_initialised_at')
+    .then((exists) => {
+      if (exists) {
+        return knex.schema.table('google_email_provider_config', function (table) {
+          table.dropColumn('pubsub_initialised_at');
+        });
+      }
+    });
+};
+`);
+  r.commit('main');
+  r.git('branch', '-f', 'main', 'HEAD');
+  r.write(late, `
+exports.up = function(knex) {
+  return knex.schema.alterTable('google_email_provider_config', (table) => {
+    table.timestamp('pubsub_initialised_at').nullable();
+  });
+};
+
+exports.down = function(knex) {
+  return knex.schema.alterTable('google_email_provider_config', (table) => {
+    table.dropColumn('pubsub_initialised_at');
+  });
+};
+`);
+  r.commit('pr');
+  assert.deepEqual((await r.check()).problems, [
+    { kind: 'same-table', file: late, timestamp: '20250719133450', clashes: [{ file: landed, tables: ['google_email_provider_config'] }] },
+  ]);
 });
 
 test('could not decide: missing base or head ref, no common commit, bad arguments', (t) => {

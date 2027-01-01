@@ -618,6 +618,7 @@
         "update": "Werk magtiging by of hernu dit",
         "usdOnly": "Outomatiese betaling vereis fakturering in USD"
       },
+      "cardStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Voeg hierdie kaart weer by of gebruik 'n ander een.",
       "loadError": "Die data vir rekeningadministrasie kon nie gelaai word nie.",
       "addPaymentError": "Die betaalmetode kon nie bygevoeg word nie.",
       "removePaymentError": "Die betaalmetode kon nie verwyder word nie.",

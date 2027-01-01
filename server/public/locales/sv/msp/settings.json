@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Skapa hemlighet",
+      "createTitle": "Ny hemlighet",
       "editTitle": "Redigera hemlighet",
       "deleteTitle": "Radera hemlighet",
       "fields": {
         "name": {
-          "label": "Namn *",
+          "label": "Namn",
           "placeholder": "MY_API_KEY",
           "help": "Använd endast versaler, siffror och understreck"
         },
         "value": {
-          "label": "Värde *",
+          "label": "Värde",
           "placeholder": "Ange hemlighetens värde",
           "editPlaceholder": "Ange ett nytt värde för att uppdatera",
-          "editHelp": "Lämna tomt för att behålla det nuvarande värdet"
+          "editHelp": "Lämna tomt för att behålla det nuvarande värdet",
+          "show": "Visa värde",
+          "hide": "Dölj värde"
         },
         "description": {
           "label": "Beskrivning",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Avbryt",
-        "create": "Skapa hemlighet",
-        "update": "Uppdatera hemlighet",
         "delete": "Radera hemlighet",
         "deleting": "Raderar…"
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Det gick inte att läsa in hemligheter",
         "deleteFailed": "Det gick inte att radera hemligheten",
         "saveFailed": "Det gick inte att spara hemligheten",
-        "nameRequired": "Hemlighetens namn krävs",
-        "valueRequired": "Hemlighetens värde krävs",
-        "noChanges": "Inga ändringar att spara",
-        "fixValidation": "Åtgärda valideringsfelen"
+        "nameRequired": "Ange ett namn på hemligheten.",
+        "valueRequired": "Ange ett värde för hemligheten.",
+        "noChanges": "Inget har ändrats. Ange ett nytt värde eller en ny beskrivning, eller avbryt."
       },
       "permissionDenied": "Du har inte behörighet att visa hemligheter."
     }
@@ -2957,6 +2956,7 @@
         "settings": "visningsinställningar och standardvärden",
         "conditions": "villkor",
         "opportunity": "länkad affärsmöjlighet",
+        "invoice_numbering": "vem som tilldelade fakturanumret (ett nummer som fortfarande väntar på Xero kommer som ett vanligt fakturanummer, med det preliminära numret det hade)",
         "additional_fields": "ytterligare fält",
         "billing_layout": "vald layout",
         "contract_template": "ursprunglig avtalsmall",
@@ -6028,13 +6028,19 @@
       "empty": "Inga anslutna klienter.",
       "meta": "{{host}} · ansluten {{date}}",
       "disconnect": "Koppla från",
+      "serverUrl": {
+        "label": "MCP-serveradress",
+        "help": "Lägg till den här adressen i din AI-app för att ansluta den.",
+        "copied": "Adressen har kopierats",
+        "copyFailed": "Det gick inte att kopiera adressen."
+      },
       "errors": {
         "load": "Det gick inte att läsa in anslutningar.",
         "disconnect": "Det gick inte att koppla från."
       },
       "dialog": {
         "title": "Koppla från klient",
-        "message": "Koppla från ”{{name}}”? Den förlorar åtkomsten omedelbart och måste godkännas på nytt för att ansluta igen.",
+        "message": "Koppla från ”{{name}}”? Åtkomsten återkallas omedelbart och klientens händelseprenumerationer tas bort. Du måste godkänna klienten på nytt för att ansluta igen.",
         "confirm": "Koppla från",
         "cancel": "Avbryt"
       }

@@ -272,7 +272,7 @@ const TicketNumberingSettings = () => {
             <p className="text-xs text-gray-500 mt-1">{t('ticketing.numbering.fields.nextPreview.help')}</p>
           </div>
           <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-            <span className="text-2xl font-mono font-semibold text-gray-900">{previewNumber}</span>
+            <span className="text-2xl font-identifier font-semibold text-gray-900">{previewNumber}</span>
           </div>
         </div>
 

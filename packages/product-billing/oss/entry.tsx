@@ -12,7 +12,7 @@ export const BillingDashboard: React.FC = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.billingFeatures', {
             defaultValue: 'Advanced billing features require Pro. Please upgrade to access this feature.',
@@ -28,7 +28,7 @@ export const InvoiceTemplates = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.invoiceTemplates', {
             defaultValue: 'Custom invoice templates require Pro. Please upgrade to access this feature.',
@@ -44,7 +44,7 @@ export const PaymentProcessing = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.paymentProcessing', {
             defaultValue: 'Advanced payment processing requires Pro. Please upgrade to access this feature.',
@@ -60,7 +60,7 @@ export const BillingReports = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('proFeature.title', { defaultValue: 'Pro feature' })}</h2>
         <p className="text-gray-600">
           {t('proFeature.billingReports', {
             defaultValue: 'Advanced billing reports require Pro. Please upgrade to access this feature.',

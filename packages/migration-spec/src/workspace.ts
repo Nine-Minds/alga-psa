@@ -1377,6 +1377,7 @@ export const AMP_WORKSPACE_FIELDS = {
     cost_currency_code: { kind: 'currency' },
     location_package_record_id: { kind: 'reference', target: 'locations' },
     catalog_description: { kind: 'text' },
+    catalog_description_edited: { kind: 'flag' },
     unit_code: { kind: 'text' },
     image_document_package_record_id: { kind: 'reference', target: 'documents' },
     /** The picture as the quote shows it; it outlives the document it came from. */

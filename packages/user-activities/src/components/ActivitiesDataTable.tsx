@@ -155,7 +155,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       keep: 4,
       cellClassName: 'relative',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {/* Left-edge color accent for the activity type — flush to the row's left
               border, full height. Positioned inline because this file's Tailwind classes
               aren't all in the scanned content globs. */}
@@ -175,7 +175,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       kind: 'name',
       keep: 'always',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).workItemType === 'ad_hoc' && (
             <span className="px-1.5 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 dark:text-gray-400 rounded flex-shrink-0">
               {t('table.values.adHocBadge', { defaultValue: 'Ad hoc' })}
@@ -225,7 +225,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
           return <span className="text-muted-foreground">—</span>;
         }
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {getPriorityIcon(record.priorityColor, record.priorityName)}
             <span>{record.priorityName || (value as string)}</span>
           </div>

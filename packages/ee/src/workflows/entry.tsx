@@ -8,7 +8,7 @@ export const DnDFlow = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">
+        <h2 className="text-xl font-semibold mb-title">
           {t('workflowDesigner.enterpriseHeading', { defaultValue: 'Pro feature' })}
         </h2>
         <p className="text-gray-600">

@@ -6,6 +6,7 @@ import { isConversationUuid, isTicketConversationsOpen, resolveConversationAcces
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isReplyTokenMarker } from '../commentNoise';
 import { messageFiles, type TicketConversationFile } from './conversationView';
+import { mainMessageFiles } from './mainMessageFiles';
 import { getNativeTicketReadAccess } from './ticketAccessProvider';
 import './registerTicketConversationAccess';
 
@@ -17,7 +18,10 @@ export interface TicketConversationActivityEntry {
   note: string | null;
   markdownContent: string | null;
   createdAt: string;
-  /** Protected files of a named message. Main-stream messages list none here. */
+  /**
+   * The message's files that this reader can open. A main-stream body is filtered to match: it names
+   * no other upload, and `markdownContent` is null whenever `note` holds the body.
+   */
   files?: TicketConversationFile[];
 }
 
@@ -88,9 +92,13 @@ export async function readTicketConversationActivity(
   // The native stream suppresses inbound reply-token markers. They are mail
   // routing metadata and have no message to open in the source stream.
   const readable = rows.filter((row) => row.conversationId !== null || !isReplyTokenMarker(row.note ?? row.markdownContent));
-  const files = await messageFiles(db, owner.tenant, readable.flatMap((row) => (
-    row.conversationId === null ? [] : [{ commentId: row.commentId, conversationId: row.conversationId }])));
-  return readable.map((row) => ({
-    ...row, createdAt: new Date(row.createdAt).toISOString(), files: files.get(row.commentId) ?? [],
+  const entries = readable.map((row) => ({
+    ...row, createdAt: new Date(row.createdAt).toISOString(), files: [] as TicketConversationFile[],
   }));
+  // A main link only asks whether its message is readable; that answer needs no file work.
+  if (isMainLink) return entries;
+  const files = await messageFiles(db, owner.tenant, entries.flatMap((row) => (
+    row.conversationId === null ? [] : [{ commentId: row.commentId, conversationId: row.conversationId }])));
+  const main = await mainMessageFiles(db, actor, owner, entries.filter((row) => row.conversationId === null));
+  return entries.map((row) => ({ ...row, ...(main.get(row.commentId) ?? { files: files.get(row.commentId) ?? [] }) }));
 }

@@ -1295,6 +1295,7 @@ export const WORKSPACE_MAPPING = {
     cost_currency_code: 'cost_currency',
     location_package_record_id: 'location_id',
     catalog_description: 'catalog_description',
+    catalog_description_edited: 'catalog_description_edited',
     unit_code: 'unit_code',
     image_document_package_record_id: 'image_document_id',
     image_file_package_record_id: 'image_file_id',

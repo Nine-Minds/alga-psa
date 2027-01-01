@@ -735,7 +735,7 @@ describe('QuickAddTicket duplicate mode', () => {
     renderDuplicate();
     await waitForDraftSettled();
 
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Onboard new employee');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Onboard new employee');
     expect(screen.getByDisplayValue('Laptop, accounts, badge')).toBeInTheDocument();
 
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-1');
@@ -1015,7 +1015,7 @@ describe('QuickAddTicket duplicate mode', () => {
 
     expect(getTicketDuplicateSourceMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Quick add ticket' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New ticket' })).toBeInTheDocument();
   });
 
   it('shows a loader permission error in the Alert and keeps Create validating normally', async () => {
@@ -1030,11 +1030,11 @@ describe('QuickAddTicket duplicate mode', () => {
 
     // Nothing was prefilled and no duplicate pill is shown.
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('');
 
     // Create still validates as usual (title/board/etc. missing) and does not call addTicket.
     fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
-    await waitFor(() => expect(screen.getAllByText(/title is required/i).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/enter a title/i).length).toBeGreaterThan(0));
     expect(addTicketMock).not.toHaveBeenCalled();
   });
 });

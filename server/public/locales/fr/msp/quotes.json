@@ -399,6 +399,14 @@
       "oneTimeLabel": "Titre de la section ponctuelle",
       "monthlyPlaceholder": "Mensuel",
       "oneTimePlaceholder": "Unique"
+    },
+    "taxAreas": {
+      "changed_one": "Zone fiscale modifiée sur {{count}} ligne pour correspondre à {{clientName}}.",
+      "changed_other": "Zone fiscale modifiée sur {{count}} lignes pour correspondre à {{clientName}}.",
+      "kept_one": "{{count}} ligne conserve sa propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "kept_other": "{{count}} lignes conservent leur propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "useClientArea": "Utiliser la zone fiscale de {{clientName}}",
+      "newClient": "le nouveau client"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Éléments de campagne",
     "actions": {
       "addDiscount": "Ajouter une remise",
       "collapse": "Effondrement",
@@ -641,6 +648,13 @@
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
+    },
+    "productDescription": {
+      "edited": "Modifiée pour ce devis",
+      "label": "Description du produit",
+      "matchesProduct": "Identique au produit",
+      "productGone": "Produit absent du catalogue",
+      "useCurrent": "Utiliser la description actuelle du produit"
     },
     "taxUnresolved": {
       "badge": "Aucun taux de taxe pour {{region}}",

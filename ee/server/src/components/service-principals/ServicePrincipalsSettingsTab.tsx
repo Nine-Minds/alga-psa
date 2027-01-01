@@ -158,7 +158,7 @@ export function ServicePrincipalsSettingsTab() {
         kind: 'status',
         keep: 1,
         render: (_: boolean, record) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {hasPro && (
               <Switch
                 id={`service-principal-active-${record.user_id}`}
@@ -214,7 +214,7 @@ export function ServicePrincipalsSettingsTab() {
         minWidth: '330px',
         sortable: false,
         render: (_: string, record) => (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             {hasPro && (
               <>
                 <Button

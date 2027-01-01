@@ -399,6 +399,14 @@
       "oneTimeLabel": "Afdelingstitel vir eenmalige items",
       "monthlyPlaceholder": "Maandeliks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied op {{count}} reël verander om by {{clientName}} te pas.",
+      "changed_other": "Belastinggebied op {{count}} reëls verander om by {{clientName}} te pas.",
+      "kept_one": "{{count}} reël behou sy eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "kept_other": "{{count}} reëls behou hul eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "useClientArea": "Gebruik {{clientName}} se belastinggebied",
+      "newClient": "die nuwe kliënt"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Reëlitems",
     "actions": {
       "addDiscount": "Voeg afslag by",
       "collapse": "Vou in",
@@ -641,6 +648,13 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "productDescription": {
+      "edited": "Vir hierdie kwotasie gewysig",
+      "label": "Produkbeskrywing",
+      "matchesProduct": "Stem ooreen met die produk",
+      "productGone": "Produk is nie meer in die katalogus nie",
+      "useCurrent": "Gebruik huidige produkbeskrywing"
     },
     "taxUnresolved": {
       "badge": "Geen belastingkoers vir {{region}}",

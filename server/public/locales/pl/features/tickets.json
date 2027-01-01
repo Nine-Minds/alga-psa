@@ -1008,7 +1008,10 @@
       "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie „Synchronizuj aktualizacje”. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
       "checkingMasters": "Sprawdzanie istniejących połączeń...",
       "existingMasterSuffix": "(istniejące zgłoszenie nadrzędne)",
-      "existingMasterLocked": "Jedno z wybranych zgłoszeń jest już zgłoszeniem nadrzędnym. Zostanie użyte jako nadrzędne; pozostałe zostaną dodane jako podrzędne.",
+      "existingMasterChangeable": "Jedno z wybranych zgłoszeń jest już głównym zgłoszeniem pakietu. Wybranie innego zgłoszenia jako głównego sprawia, że to zgłoszenie staje się głównym, ustawienia pakietu (tryb, ponowne otwarcie po odpowiedzi podrzędnego) przechodzą na nie, a obecne główne zgłoszenie staje się podrzędnym.",
+      "changeMasterSummary": "{{newMaster}} zostanie głównym zgłoszeniem pakietu, a {{oldMaster}} zostanie podrzędnym. Ustawienia pakietu przechodzą na {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} i {{newMaster}} muszą być oba otwarte lub oba zamknięte, aby {{newMaster}} mogło zostać głównym zgłoszeniem. Najpierw otwórz ponownie lub zamknij jedno z nich.",
+      "syncUpdatesKeptHelp": "Tryb istniejącego pakietu zostaje zachowany i przechodzi na nowe główne zgłoszenie.",
       "multipleExistingMasters": "Wiele wybranych zgłoszeń jest już zgłoszeniami nadrzędnymi ({{count}}). Rozłącz wszystkie oprócz jednego przed łączeniem.",
       "propagationSummary": "{{masters}} wybranych zgłoszeń to zgłoszenia nadrzędne w trybie synchronizacji; ta zmiana zamknie lub ponownie otworzy {{children}} zgłoszeń podrzędnych.",
       "masterSummary": "{{children}} zgłoszeń podrzędnych",
@@ -1165,25 +1168,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Szybkie dodanie zgłoszenia",
+    "dialogTitle": "Nowe zgłoszenie",
     "dialogLabel": "Okno szybkiego dodawania zgłoszenia",
     "formLabel": "Formularz szybkiego dodawania zgłoszenia",
-    "requiredFieldsTitle": "Uzupełnij wymagane pola:",
     "descriptionLabel": "Opis",
-    "clientPlaceholder": "Wybierz klienta *",
+    "clientPlaceholder": "Wybierz klienta",
     "noContactsForSelectedClient": "Brak kontaktów dla wybranego klienta",
     "noLocationsForSelectedClient": "Brak lokalizacji dla wybranego klienta",
     "locationNone": "Brak",
     "selectLocation": "Wybierz lokalizację",
-    "selectBoard": "Wybierz tablicę *",
     "assignedTo": "Przypisane do",
     "assignToPlaceholder": "Przypisz do",
     "additionalAgents": "Dodatkowi agenci",
     "additionalAgentsPlaceholder": "Dodatkowi agenci...",
     "selectCategory": "Wybierz kategorię",
     "selectItilCategory": "Wybierz kategorię ITIL",
-    "selectStatus": "Wybierz status *",
-    "selectPriority": "Wybierz priorytet *",
+    "selectPriority": "Wybierz priorytet",
     "dueDate": "Termin",
     "selectDate": "Wybierz datę",
     "timePlaceholder": "Godzina",
@@ -1192,8 +1192,7 @@
     "teamAssignmentFailed": "Zgłoszenie zostało utworzone, ale przypisanie zespołu nie powiodło się",
     "tagCreationFailed_one": "Nie udało się utworzyć {{count}} tagu",
     "tagCreationFailed_other": "Nie udało się utworzyć {{count}} tagów",
-    "requiredFieldsHeading": "Uzupełnij wymagane pola:",
-    "titlePlaceholder": "Tytuł zgłoszenia *",
+    "titlePlaceholder": "Tytuł zgłoszenia",
     "descriptionPlaceholder": "Opis",
     "noContactsForClient": "Brak kontaktów dla wybranego klienta",
     "selectContact": "Wybierz kontakt",
@@ -1201,15 +1200,13 @@
     "defaultSuffix": "(domyślna)",
     "noLocationsForClient": "Brak lokalizacji dla wybranego klienta",
     "unnamedLocation": "Lokalizacja bez nazwy",
-    "boardPlaceholder": "Wybierz tablicę *",
+    "boardPlaceholder": "Wybierz tablicę",
     "assignTo": "Przypisz do",
     "addTeamMembers": "Dodaj członków zespołu",
-    "statusPlaceholder": "Wybierz status *",
+    "statusPlaceholder": "Wybierz status",
     "priorityCalculated": "Priorytet (obliczony)",
     "showPriorityMatrix": "Pokaż macierz priorytetów ITIL",
-    "submit": "Dodaj zgłoszenie",
-    "submitting": "Dodawanie...",
-    "createAndView": "Utwórz + wyświetl zgłoszenie",
+    "saveAndOpen": "Zapisz i otwórz",
     "openingTicket": "Otwieranie zgłoszenia…",
     "continueEditing": "Kontynuuj edycję",
     "clipboardDraftMessage": "Ten opis szybkiego dodawania zawiera wklejone obrazy, które nie zostały jeszcze dołączone do zapisanego zgłoszenia. Kontynuować edycję czy usunąć przygotowane obrazy i zamknąć?",
@@ -1485,7 +1482,7 @@
       "copySuccess": "Skopiowano {{created}} kategorii; pominięto {{skipped}} już istniejących.",
       "copyFailed": "Nie udało się skopiować kategorii",
       "editCategory": "Edytuj kategorię",
-      "categoryName": "Nazwa kategorii *",
+      "categoryName": "Nazwa kategorii",
       "enterCategoryName": "Wpisz nazwę kategorii",
       "selectBoard": "Wybierz tablicę",
       "displayOrder": "Kolejność wyświetlania",
@@ -1538,11 +1535,10 @@
       "noBoard": "Brak tablicy",
       "loadingBoards": "Ładowanie tablic…",
       "boardRequiredHelp": "Wymagane dla kategorii najwyższego poziomu",
-      "parentCategoryOptional": "Kategoria nadrzędna (opcjonalnie)",
+      "parentCategory": "Kategoria nadrzędna",
       "selectParentCategory": "Wybierz kategorię nadrzędną",
       "parentHelpWithBoard": "Wybierz kategorię nadrzędną, aby utworzyć podkategorię, lub pozostaw puste dla poziomu najwyższego",
       "parentHelpWithoutBoard": "Najpierw wybierz tablicę albo kategorię nadrzędną, aby odziedziczyć jej tablicę",
-      "creating": "Tworzenie...",
       "copySourceLabel": "Wybierz tablicę źródłową",
       "copyTargetLabel": "Wybierz tablicę docelową",
       "copyEmpty": "Brak kategorii na tej tablicy.",
@@ -1812,16 +1808,17 @@
     "selectBoardForImport": "Wybierz tablicę dla zaimportowanych kategorii",
     "importParentCategoriesRequired": "Nie można zaimportować podkategorii bez ich kategorii nadrzędnych. Zaznacz także: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Proszę wybrać klienta",
-      "boardRequired": "Proszę wybrać tablicę",
-      "statusRequired": "Proszę wybrać status",
-      "priorityRequired": "Proszę wybrać priorytet",
-      "impactRequired": "Proszę wybrać wpływ",
-      "urgencyRequired": "Proszę wybrać pilność"
+      "clientRequired": "Wybierz klienta.",
+      "boardRequired": "Wybierz tablicę.",
+      "statusRequired": "Wybierz status.",
+      "priorityRequired": "Wybierz priorytet.",
+      "impactRequired": "Wybierz wpływ.",
+      "urgencyRequired": "Wybierz pilność.",
+      "titleRequired": "Wpisz tytuł."
     },
     "category": {
-      "nameRequired": "Nazwa kategorii jest wymagana",
-      "boardRequiredForTopLevel": "Tablica jest wymagana dla kategorii najwyższego poziomu"
+      "nameRequired": "Wpisz nazwę kategorii.",
+      "boardRequiredForTopLevel": "Wybierz tablicę albo kategorię nadrzędną."
     },
     "materials": {
       "productRequired": "Wybierz produkt",
@@ -1907,7 +1904,8 @@
       "closedMasterChoiceNotAllowed": "Ta opcja nie jest dozwolona dla tego zgłoszenia nadrzędnego. Wybierz jedną z opcji: {{choices}}.",
       "choiceOnOpenMaster": "Ta opcja ma zastosowanie tylko wtedy, gdy zgłoszenie nadrzędne pakietu jest zamknięte.",
       "closeRuleFailed": "Tego zgłoszenia nie można jeszcze zamknąć: {{reason}}",
-      "reopenUnavailable": "Nie można ponownie otworzyć zgłoszenia nadrzędnego, ponieważ nie skonfigurowano żadnego otwartego statusu zgłoszenia."
+      "reopenUnavailable": "Nie można ponownie otworzyć zgłoszenia nadrzędnego, ponieważ nie skonfigurowano żadnego otwartego statusu zgłoszenia.",
+      "masterClosedStateMismatch": "Obecne główne zgłoszenie pakietu i zgłoszenie wybrane jako nowe główne muszą być oba otwarte lub oba zamknięte. Najpierw otwórz ponownie lub zamknij jedno z nich."
     },
     "ticket": {
       "validationDetails": "Popraw dane zgłoszenia: {{details}}",
@@ -2091,6 +2089,10 @@
       "masterBanner": "To zgłoszenie jest nadrzędnym w pakiecie ({{count}} podrzędnych). Tryb: {{mode}}.",
       "childLockedNotice": "Pola workflow są zablokowane; pracuj w zgłoszeniu nadrzędnym.",
       "childLinkedNotice": "Jest powiązane ze zgłoszeniem nadrzędnym i zarządzane niezależnie.",
+      "makeMaster": "Ustaw jako główne",
+      "promoteConfirmTitle": "Zmienić główne zgłoszenie pakietu?",
+      "promoteConfirmMessage": "Ustawić {{newMaster}} jako główne zgłoszenie tego pakietu? Ustawienia pakietu (tryb, ponowne otwarcie po odpowiedzi podrzędnego) przechodzą na {{newMaster}}, a obecne główne zgłoszenie {{oldMaster}} staje się podrzędnym.",
+      "promoteConfirmLabel": "Ustaw jako główne",
       "multipleClients": "Wielu klientów",
       "mode": "Tryb: {{mode}}",
       "unbundle": "Rozpakuj",
@@ -3358,20 +3360,32 @@
     }
   },
   "live": {
-    "updatedOne": "Zaktualizowano 1 zgłoszenie",
-    "updatedMany": "Zaktualizowano {{count}} zgłoszeń",
-    "newOne": "1 nowe zgłoszenie",
-    "newMany": "{{count}} nowych zgłoszeń",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nowe zgłoszenie i 1 zaktualizowane zgłoszenie",
-        "manyUpdated": "1 nowe zgłoszenie i {{updatedCount}} zaktualizowanych zgłoszeń"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nowych zgłoszeń i 1 zaktualizowane zgłoszenie",
-        "manyUpdated": "{{newCount}} nowych zgłoszeń i {{updatedCount}} zaktualizowanych zgłoszeń"
-      }
-    },
+    "newCount_one": "{{count}} nowe zgłoszenie",
+    "newCount_few": "{{count}} nowe zgłoszenia",
+    "newCount_many": "{{count}} nowych zgłoszeń",
+    "newCount_other": "{{count}} nowych zgłoszeń",
+    "updatedCount_one": "Zaktualizowano {{count}} zgłoszenie",
+    "updatedCount_few": "Zaktualizowano {{count}} zgłoszenia",
+    "updatedCount_many": "Zaktualizowano {{count}} zgłoszeń",
+    "updatedCount_other": "Zaktualizowano {{count}} zgłoszeń",
+    "refresh": "Odśwież listę",
+    "focusNew_one": "Wyświetlono {{count}} nowe zgłoszenie",
+    "focusNew_few": "Wyświetlono {{count}} nowe zgłoszenia",
+    "focusNew_many": "Wyświetlono {{count}} nowych zgłoszeń",
+    "focusNew_other": "Wyświetlono {{count}} nowych zgłoszeń",
+    "focusUpdated_one": "Wyświetlono {{count}} zaktualizowane zgłoszenie",
+    "focusUpdated_few": "Wyświetlono {{count}} zaktualizowane zgłoszenia",
+    "focusUpdated_many": "Wyświetlono {{count}} zaktualizowanych zgłoszeń",
+    "focusUpdated_other": "Wyświetlono {{count}} zaktualizowanych zgłoszeń",
+    "focusNewCapped_one": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_few": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_many": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_other": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_one": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_few": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_many": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_other": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "showAll": "Pokaż wszystkie zgłoszenia",
     "updatedBadge": "Zaktualizowano",
     "boardActivity": "Nowa aktywność na tej tablicy"
   },
@@ -3625,7 +3639,8 @@
       "entries": {
         "all": "Wszystkie wpisy",
         "activity": "Tylko aktywność",
-        "comments": "Tylko komentarze"
+        "comments": "Tylko komentarze",
+        "sla": "Tylko SLA"
       },
       "entryType": "Typ",
       "eventType": "Zdarzenie",
@@ -3890,6 +3905,42 @@
       "reactFailed": "Nie udało się zaktualizować reakcji.",
       "deleteTitle": "Usunąć tę wiadomość?",
       "deleteMessage": "Wiadomość i jej pliki zostaną usunięte."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA odpowiedzi",
+      "resolution": "SLA rozwiązania",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Wynik",
+      "at": "Zakończono",
+      "dueAt": "Termin"
+    },
+    "value": {
+      "none": "Nie ustawiono",
+      "met": "Dotrzymane",
+      "breached": "Naruszone"
+    },
+    "actor": {
+      "engine": "Monitorowanie SLA",
+      "unknownUser": "Użytkownik"
+    },
+    "correction": {
+      "title": "{{actor}} skorygował(a) {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Powód: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: wysłano alert o naruszeniu",
+      "warning": "{{phase}}: wysłano ostrzeżenie przy {{percent}}%",
+      "generic": "{{phase}}: wysłano alert"
+    },
+    "outcome": {
+      "met": "{{phase}}: zapisano jako dotrzymane",
+      "breached": "{{phase}}: zapisano jako naruszone",
+      "recorded": "{{phase}}: zapisano wynik"
     }
   }
 }

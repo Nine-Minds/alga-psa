@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro trial active — {{count}} days remaining.",
     "trialDaysRemaining_many": "Pro trial active — {{count}} days remaining.",
     "trialExpiresIn_few": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
-    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features."
+    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
+    "trialWithWrongTenantLicense": "Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -176,7 +177,10 @@
     "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow",
     "selected": "Selected",
     "selectedOption": "Selected {{label}}",
-    "useCustomValue": "Use \"{{value}}\""
+    "useCustomValue": "Use \"{{value}}\"",
+    "attention_one": "{{count}} field needs attention",
+    "attention_other": "{{count}} fields need attention",
+    "helpFor": "Help for {{label}}"
   },
   "pickers": {
     "addNewClient": "New client",
@@ -1153,7 +1157,8 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "close": "Close"
     },
     "viewMode": {
       "grid": "Grid",
@@ -1644,12 +1649,42 @@
       "system": "System"
     }
   },
+  "datePicker": {
+    "clear": "Clear",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "selectToday": "Select today",
+    "openCalendar": "Open calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "monthAndYear": "Select month and year",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "yyyy"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Close",
+    "empty": "nothing",
+    "footerBoth": "Pick a day to keep going, pick a time to save and close",
+    "footerDateOnly": "Pick a day to save and close",
+    "footerTimeOnly": "Pick a time to save and close",
+    "invalidDate": "Not a date — kept {{value}}",
+    "invalidTime": "Not a time — kept {{value}}",
+    "unavailableDate": "That day can’t be chosen — kept {{value}}"
+  },
   "timePicker": {
     "placeholder": "Select time",
-    "hour": "Hour",
-    "minute": "Minute",
-    "period": "Period",
-    "open": "Open time picker"
+    "open": "Open time picker",
+    "heading": "Time",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Select timezone...",
@@ -1779,7 +1814,7 @@
       "documentTitle": "Authorize {{client}}",
       "consentTitle": "Authorize access",
       "consentRequest": "<strong>{{client}}</strong> is requesting access to AlgaPSA <em>as you</em>.",
-      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Settings → MCP.",
+      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Profile → API & MCP.",
       "approve": "Approve",
       "deny": "Deny"
     },
@@ -2648,7 +2683,9 @@
     "boards": "Back to boards",
     "clients": "Back to clients",
     "contacts": "Back to contacts",
+    "contact": "Back to contact",
     "assets": "Back to assets",
+    "asset": "Back to asset",
     "siteAudits": "Back to site audits",
     "licenses": "Back to licenses",
     "projects": "Back to projects",
@@ -2674,6 +2711,8 @@
     "taxRates": "Back to tax rates",
     "quickBooksSettings": "Back to QuickBooks settings",
     "serviceRequests": "Back to service requests",
+    "serviceRequest": "Back to service request",
+    "surveyTemplates": "Back to survey templates",
     "myRequests": "Back to my requests",
     "knowledgeBase": "Back to knowledge base",
     "articles": "Back to articles",

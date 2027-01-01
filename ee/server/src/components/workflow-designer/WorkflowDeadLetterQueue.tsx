@@ -127,8 +127,8 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
       onBack={handleRunDetailsClose}
       backTo="deadLetter"
       list={
-      <div className="flex-1 min-w-0 space-y-3 overflow-hidden">
-        <Card className="p-4">
+      <div className="flex-1 min-w-0 space-y-block overflow-hidden">
+        <Card className="p-card">
           <ListFilterToolbar
             controller={list}
             end={
@@ -139,7 +139,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
           />
         </Card>
 
-        <Card className="p-4 overflow-hidden">
+        <Card className="p-card overflow-hidden">
           <div className="overflow-auto">
             <Table>
               <TableHeader>
@@ -160,7 +160,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
                     className={selectedRunId === run.run_id ? 'bg-table-selected' : 'cursor-pointer'}
                     onClick={() => setSelectedRunId(run.run_id)}
                   >
-                    <TableCell className="font-mono text-xs">{run.run_id}</TableCell>
+                    <TableCell className="font-identifier text-xs">{run.run_id}</TableCell>
                     <TableCell>{run.workflow_name ?? run.workflow_id}</TableCell>
                     <TableCell>v{run.workflow_version}</TableCell>
                     <TableCell>
@@ -175,14 +175,14 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
                 ))}
                 {runs.length === 0 && !isLoading && (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-sm text-gray-500 py-6">
+                    <TableCell colSpan={7} className="text-center text-sm text-gray-500 py-list-row">
                       {t('deadLetter.states.empty', { defaultValue: 'No dead-letter runs found.' })}
                     </TableCell>
                   </TableRow>
                 )}
                 {isLoading && (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-sm text-gray-500 py-6">
+                    <TableCell colSpan={7} className="text-center text-sm text-gray-500 py-list-row">
                       {t('deadLetter.states.loading', { defaultValue: 'Loading dead-letter runs...' })}
                     </TableCell>
                   </TableRow>
@@ -191,7 +191,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
             </Table>
           </div>
           {nextCursor !== null && (
-            <div className="flex justify-center mt-4">
+            <div className="flex justify-center mt-block">
               <Button
                 id="workflow-dead-letter-load-more"
                 variant="outline"

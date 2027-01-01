@@ -113,7 +113,7 @@ export function ServiceTierEditor({
           label={t('forms.tierEditor.actions.addTier', { defaultValue: 'Add tier' })}
         />
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-block">
         {validationError && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />

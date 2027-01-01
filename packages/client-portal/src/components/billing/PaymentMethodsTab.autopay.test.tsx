@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 
 const actions = vi.hoisted(() => ({
   getPortalBillingProfiles: vi.fn(), getPaymentMethods: vi.fn(), getClientPortalAutopayProfile: vi.fn(),
@@ -159,5 +159,78 @@ describe('PaymentMethodsTab with an enrolled method that needs new authorization
     expect(await screen.findByText('Auto-pay is enabled.')).toBeInTheDocument();
     expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
     expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'bank-b', 'v1');
+  });
+});
+
+describe('PaymentMethodsTab rows for methods that cannot be charged', () => {
+  const stoppedWarning = "Can't be charged. Add this card again or use another one.";
+  const stoppedCard = { payment_method_id: 'card-a', type: 'credit_card', brand: 'Visa', last4: '0341', status: 'requires_update' };
+  const workingCard = { payment_method_id: 'card-b', type: 'credit_card', brand: 'Visa', last4: '4242', status: 'active' };
+  const stoppedBank = { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321', status: 'requires_update' };
+  const savedCard = (id: string, last4: string, isDefault: boolean) =>
+    ({ id, billingProfileId: 'profile-1', type: 'credit_card', last4, expMonth: '12', expYear: '2030', isDefault });
+
+  const renderRows = async (saved: Array<{ id: string }>, methods: Array<{ status: string }>) => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
+    actions.getPaymentMethods.mockResolvedValue(saved);
+    actions.getClientPortalAutopayProfile.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, bankSetupAvailable: true,
+      methods, chargeableMethods: methods.filter(method => method.status === 'active'),
+    });
+    render(<PaymentMethodsTab />);
+    await screen.findByRole('button', { name: 'Add payment method' });
+    return saved.map(({ id }) => {
+      const row = document.getElementById(`portal-remove-card-${id}`)!.parentElement!.parentElement!;
+      return within(row);
+    });
+  };
+  const expectNothingChanged = () => {
+    expect(actions.setDefaultPaymentMethod).not.toHaveBeenCalled();
+    expect(actions.enrollClientPortalAutopay).not.toHaveBeenCalled();
+    expect(actions.disableClientPortalAutopay).not.toHaveBeenCalled();
+    expect(actions.removePaymentMethod).not.toHaveBeenCalled();
+  };
+
+  it('warns on a stopped default card and does not present it as the default', async () => {
+    const [row] = await renderRows([savedCard('card-a', '0341', true)], [stoppedCard]);
+
+    expect(row.getByText(stoppedWarning)).toBeInTheDocument();
+    expect(row.queryByText(/\(Default\)/)).not.toBeInTheDocument();
+    expect(row.queryByRole('button', { name: 'Set default' })).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expectNothingChanged();
+  });
+
+  it('warns and offers no default on a stopped card beside a working one', async () => {
+    const [stopped, working] = await renderRows(
+      [savedCard('card-a', '0341', false), savedCard('card-b', '4242', false)],
+      [stoppedCard, workingCard],
+    );
+
+    expect(stopped.getByText(stoppedWarning)).toBeInTheDocument();
+    expect(stopped.queryByRole('button', { name: 'Set default' })).not.toBeInTheDocument();
+    expect(working.queryByText(stoppedWarning)).not.toBeInTheDocument();
+    expect(working.getByRole('button', { name: 'Set default' })).toBeInTheDocument();
+    expectNothingChanged();
+  });
+
+  it('keeps a working default card as it was', async () => {
+    const [row] = await renderRows([savedCard('card-b', '4242', true)], [workingCard]);
+
+    expect(row.getByText('4242 (12/2030) · (Default)')).toBeInTheDocument();
+    expect(row.queryByText(stoppedWarning)).not.toBeInTheDocument();
+    expectNothingChanged();
+  });
+
+  it('keeps the bank wording for a bank account needing permission and never calls it the default', async () => {
+    const [row] = await renderRows(
+      [{ id: 'bank-a', billingProfileId: 'profile-1', type: 'bank_account', last4: '4321', isDefault: true } as { id: string }],
+      [stoppedBank],
+    );
+
+    expect(row.getByText('Test Bank •••• 4321 · Update or renew authorization')).toBeInTheDocument();
+    expect(row.queryByText(/can't be charged/i)).not.toBeInTheDocument();
+    expect(row.queryByText(/\(Default\)/)).not.toBeInTheDocument();
+    expectNothingChanged();
   });
 });

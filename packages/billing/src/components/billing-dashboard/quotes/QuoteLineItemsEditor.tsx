@@ -12,13 +12,15 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Pencil, Info } from 'lucide-react';
+import { Pencil, Info, RotateCcw } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import type { CatalogPickerItem } from '../../../actions/serviceActions';
+import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getServiceCatalogDescriptions, type CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
 import { QuoteLineImage } from './QuoteLineImage';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
@@ -38,10 +40,13 @@ import {
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
   createDraftQuoteItemFromService,
+  isCatalogDescriptionDiverged,
   draftTaxRowKey,
   resolveDraftDiscountAmounts,
+  withEditedCatalogDescription,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
+import { resolveCatalogDescriptionWrite } from '../../../lib/quoteItemCatalogDescription';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 import { isTaxUnresolvedLine, type DraftRowTaxById } from './QuoteTaxUnresolvedNote';
 import { minorUnitsToRateText, parseRateTextToMinorUnits } from '../../../lib/currency/rateInput';
@@ -298,6 +303,9 @@ const isQuoteWideGroup = (group: LocationGroupEntry<DraftQuoteItem>): boolean =>
   && group.items.length > 0
   && group.items.every((item) => item.is_discount);
 
+const LOOKUP_RETRY_INITIAL_DELAY_MS = 1000;
+const LOOKUP_RETRY_MAX_DELAY_MS = 30000;
+
 const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   items,
   currencyCode,
@@ -325,6 +333,170 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   const [discountTargetValue, setDiscountTargetValue] = useState('');
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  // Current catalog text per product, for "Use current product description".
+  // `undefined` for a service id = not loaded yet; a loaded id with no key in
+  // the result means the product no longer exists (stored as `null` here would
+  // be indistinguishable from "empty text", so absence is tracked separately).
+  const [currentDescriptions, setCurrentDescriptions] = useState<Record<string, string | null>>({});
+  const [goneServiceIds, setGoneServiceIds] = useState<Record<string, true>>({});
+  const requestedServiceIds = useRef<Set<string>>(new Set());
+
+  // Stable key: only changes when the *set* of catalog-backed services changes,
+  // so typing / quantity edits don't re-run the lookup effect.
+  const catalogBackedServiceKey = useMemo(
+    () => Array.from(new Set(
+      items.filter((item) => !item.is_discount && item.service_id).map((item) => item.service_id as string)
+    )).sort().join('\u0000'),
+    [items]
+  );
+
+  // Unmount-only guard. Results of a started lookup are merged by id (idempotent)
+  // even if the quote lines changed meanwhile; dropping them would leave their ids
+  // marked as requested and therefore never fetched again.
+  const isMountedRef = useRef(true);
+
+  // A failed lookup releases its ids and schedules ONE retry timer. When it fires it
+  // bumps `lookupRetryNonce`, which re-runs the lookup effect even though the set of
+  // service ids (`catalogBackedServiceKey`) is unchanged. Backoff doubles per
+  // consecutive failure (1s, 2s, 4s ... capped at 30s) and resets after a success.
+  const [lookupRetryNonce, setLookupRetryNonce] = useState(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryDelayRef = useRef(LOOKUP_RETRY_INITIAL_DELAY_MS);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (retryTimerRef.current !== null) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const ids = catalogBackedServiceKey ? catalogBackedServiceKey.split('\u0000') : [];
+    const missing = ids.filter((id) => !requestedServiceIds.current.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => requestedServiceIds.current.add(id));
+
+    // Release the ids and, unless a retry is already pending, schedule one.
+    const failLookup = () => {
+      missing.forEach((id) => requestedServiceIds.current.delete(id));
+      if (!isMountedRef.current || retryTimerRef.current !== null) return;
+      const delay = retryDelayRef.current;
+      retryDelayRef.current = Math.min(delay * 2, LOOKUP_RETRY_MAX_DELAY_MS);
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        if (isMountedRef.current) setLookupRetryNonce((n) => n + 1);
+      }, delay);
+    };
+
+    getServiceCatalogDescriptions(missing)
+      .then((result) => {
+        if (!isMountedRef.current) return;
+        if (isActionPermissionError(result) || isActionMessageError(result)) {
+          // A refusal is an answer, not an outage: retrying will not change it.
+          // Release the ids (a later change of lines may ask again) and leave the
+          // refresh button disabled; never read the error's keys as products.
+          missing.forEach((id) => requestedServiceIds.current.delete(id));
+          return;
+        }
+        if (!result || typeof result !== 'object') {
+          failLookup();
+          return;
+        }
+        retryDelayRef.current = LOOKUP_RETRY_INITIAL_DELAY_MS;
+        setCurrentDescriptions((prev) => ({ ...prev, ...result }));
+        const gone: Record<string, true> = {};
+        for (const id of missing) {
+          if (!Object.prototype.hasOwnProperty.call(result, id)) gone[id] = true;
+        }
+        if (Object.keys(gone).length > 0) setGoneServiceIds((prev) => ({ ...prev, ...gone }));
+      })
+      .catch(failLookup);
+  }, [catalogBackedServiceKey, lookupRetryNonce]);
+
+  const renderProductDescription = (item: DraftQuoteItem) => {
+    if (item.is_discount) return null;
+
+    // A line whose product was deleted keeps its frozen snapshot, read-only.
+    if (!item.service_id) {
+      if (!item.catalog_description) return null;
+      return (
+        <div className="space-y-1">
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+            {t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
+          </div>
+          <p
+            id={`quote-line-product-description-readonly-${item.local_id}`}
+            className="whitespace-pre-wrap text-xs text-muted-foreground"
+          >
+            {item.catalog_description}
+          </p>
+        </div>
+      );
+    }
+
+    const serviceId = item.service_id;
+    const isGone = Boolean(goneServiceIds[serviceId]);
+    const isLoaded = Object.prototype.hasOwnProperty.call(currentDescriptions, serviceId);
+    const currentText = isLoaded ? currentDescriptions[serviceId] : undefined;
+    const matches = isLoaded
+      && !resolveCatalogDescriptionWrite(item.catalog_description, currentText).catalog_description_edited;
+    const canRefresh = !disabled && isLoaded && !isGone && !matches;
+    const disabledReason = isGone
+      ? t('quoteLineItems.productDescription.productGone', { defaultValue: 'Product no longer in the catalog' })
+      : matches
+        ? t('quoteLineItems.productDescription.matchesProduct', { defaultValue: 'Matches the product' })
+        : null;
+
+    const refreshButton = (
+      <Button
+        id={`quote-line-product-description-refresh-${item.local_id}`}
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={!canRefresh}
+        onClick={() => updateItem(item.local_id, withEditedCatalogDescription(item, currentText ?? null))}
+      >
+        <RotateCcw className="mr-1 h-3 w-3" />
+        {t('quoteLineItems.productDescription.useCurrent', { defaultValue: 'Use current product description' })}
+      </Button>
+    );
+
+    return (
+      <div className="space-y-1">
+        <TextArea
+          id={`quote-line-product-description-${item.local_id}`}
+          label={t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
+          value={item.catalog_description ?? ''}
+          onChange={(event) => updateItem(item.local_id, withEditedCatalogDescription(item, event.target.value))}
+          disabled={disabled}
+          rows={2}
+        />
+        {isCatalogDescriptionDiverged(item, isLoaded ? currentText : undefined) && (
+          <div
+            id={`quote-line-product-description-edited-${item.local_id}`}
+            className="text-xs text-muted-foreground"
+          >
+            {t('quoteLineItems.productDescription.edited', { defaultValue: 'Edited for this quote' })}
+          </div>
+        )}
+        {!disabled && (
+          // A disabled button swallows pointer events, so the tooltip hangs off a wrapper.
+          <div className="flex flex-wrap pt-1">
+            {disabledReason ? (
+              <Tooltip content={disabledReason}>
+                <span className="inline-block">{refreshButton}</span>
+              </Tooltip>
+            ) : refreshButton}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const itemTargetOptions = items.filter((item) => !item.is_discount);
   const serviceTargetOptions = Array.from(new Map(
@@ -515,7 +687,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         }}
         className={`${dragClass} ${discountRowClass}`.trim() || undefined}
       >
-        <td className="px-3 py-3 align-top text-lg text-muted-foreground">
+        <td className="px-3 py-list-row align-top text-lg text-muted-foreground">
           {/* Only the handle drags: a draggable row swallows click-drag text
               selection inside the row's inputs. */}
           <span
@@ -535,31 +707,34 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             ⋮⋮
           </span>
         </td>
-        <td className="px-3 py-3 align-top">
-          <div className="space-y-2">
+        <td className="px-3 py-list-row align-top">
+          <div className="space-y-toolbar">
             {isDiscount && (
               <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                 {t('quoteLineItems.discounts.badge', { defaultValue: 'Discount' })}
                 {item.discount_type === 'percentage' ? ` (${item.discount_percentage}%)` : ''}
               </span>
             )}
-            <Input
-              value={item.description}
-              onChange={(event) => updateItem(item.local_id, { description: event.target.value })}
-              disabled={disabled}
-            />
-            <div className="text-xs text-muted-foreground">
-              {isDiscount
-                ? getDiscountTargetLabel(item)
-                : (
-                  <>
-                    {item.service_name || t('quoteLineItems.labels.customItem', { defaultValue: 'Custom item' })}
-                    {item.service_sku ? ` • ${item.service_sku}` : ''}
-                    {item.unit_of_measure ? ` • ${item.unit_of_measure}` : ''}
-                  </>
-                )
-              }
+            <div className="space-y-help">
+              <Input
+                value={item.description}
+                onChange={(event) => updateItem(item.local_id, { description: event.target.value })}
+                disabled={disabled}
+              />
+              <div className="text-xs text-muted-foreground">
+                {isDiscount
+                  ? getDiscountTargetLabel(item)
+                  : (
+                    <>
+                      {item.service_name || t('quoteLineItems.labels.customItem', { defaultValue: 'Custom item' })}
+                      {item.service_sku ? ` • ${item.service_sku}` : ''}
+                      {item.unit_of_measure ? ` • ${item.unit_of_measure}` : ''}
+                    </>
+                  )
+                }
+              </div>
             </div>
+            {renderProductDescription(item)}
             {!isDiscount && (
               <QuoteLineImage
                 item={item}
@@ -579,7 +754,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               />
             )}
             {!isDiscount && (
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / section' })}
                 </div>
@@ -596,7 +771,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             )}
           </div>
         </td>
-        <td className="px-3 py-3 align-top text-muted-foreground">
+        <td className="px-3 py-list-row align-top text-muted-foreground">
           {isDiscount ? (
             <span className="text-xs text-amber-600 dark:text-amber-400">
               {item.discount_type === 'percentage'
@@ -607,18 +782,18 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             <>
               {quoteBillingMethodLabel(item.billing_method, t) ?? '—'}
               {item.is_recurring && item.billing_frequency ? (
-                <div className="mt-2 text-xs text-muted-foreground">
+                <div className="mt-fact text-xs text-muted-foreground">
                   {formatBillingFrequency(item.billing_frequency)}
                 </div>
               ) : null}
             </>
           )}
         </td>
-        <td className="px-3 py-3 align-top">
+        <td className="px-3 py-list-row align-top">
           {isDiscount ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-fact">
               <Checkbox
                 id={`quote-line-optional-${item.local_id}`}
                 checked={item.is_optional}
@@ -686,7 +861,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className="px-3 py-3 align-top text-muted-foreground">
+        <td className="px-3 py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
@@ -698,11 +873,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             />
           )}
         </td>
-        <td className="px-3 py-3 align-top text-muted-foreground">
+        <td className="px-3 py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">{item.discount_percentage}%</span>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <InlineEditableValue
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
@@ -736,7 +911,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                         quoteCurrency: currencyCode,
                       })}
                     >
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-fact text-xs text-muted-foreground">
                         <Info className="h-3 w-3" aria-hidden="true" />
                         {t('quoteLineItems.markup.unavailable', { defaultValue: 'Markup unavailable' })}
                       </span>
@@ -764,10 +939,10 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className={`px-3 py-3 align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+        <td className={`px-3 py-list-row align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
           {isDiscount ? `- ${formatMoney(resolvedTotal)}` : formatMoney(resolvedTotal)}
         </td>
-        <td className="px-3 py-3 align-top">
+        <td className="px-3 py-list-row align-top">
           <Button
             id={`quote-line-remove-${item.local_id}`}
             type="button"
@@ -784,7 +959,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   const renderPhaseSections = (sections: QuotePhaseSection[], sectionKeyPrefix: string) => (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {sections.map((section) => {
         const sectionKey = `${sectionKeyPrefix}:${section.key}`;
         const isCollapsed = collapsedSections[sectionKey] === true;
@@ -793,7 +968,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <div key={sectionKey} className="overflow-hidden rounded-md border border-border">
             <button
               type="button"
-              className="flex w-full items-center justify-between bg-muted/40 px-4 py-3 text-left"
+              className="flex w-full items-center justify-between gap-toolbar bg-muted/40 px-tile-x py-list-row text-left"
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
@@ -820,14 +995,14 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="bg-background text-left">
                     <tr>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
+                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
@@ -883,8 +1058,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
       .filter((candidate) => !isQuoteWideGroup(candidate)).length + 1;
 
     return (
-      <div className="flex flex-col gap-3 rounded-t-md bg-muted/40 px-4 py-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex-1 space-y-2">
+      <div className="flex flex-col gap-toolbar rounded-t-md bg-muted/40 px-tile-x py-tile-y md:flex-row md:items-start md:justify-between">
+        <div className="flex-1 space-y-label">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {isQuoteWideBand
               ? t('quoteLineItems.locations.quoteWide', { defaultValue: 'Quote-wide' })
@@ -946,7 +1121,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   const renderLocationGroupSubtotal = (group: LocationGroupEntry<DraftQuoteItem>) => {
     const totals = calculateDraftNetTotals(group.items);
     return (
-      <div className="flex flex-wrap items-center justify-end gap-6 border-t border-border bg-background/70 px-4 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-end gap-toolbar border-t border-border bg-background/70 px-tile-x py-list-row text-sm">
         <span className="text-xs uppercase tracking-wide text-muted-foreground">
           {t('quoteLineItems.locations.subtotal', { defaultValue: 'Location subtotal' })}
         </span>
@@ -956,11 +1131,10 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   return (
-    <section className="space-y-4 rounded-lg border border-border bg-background/40 p-4">
-      <div className="space-y-3">
-        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
-        {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
-        <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-head">
+      <div className="space-y-help">
+        <div className="flex flex-wrap items-center gap-toolbar">
+          {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
           {isDiscountOpen ? (
             <Button
               id="quote-line-toggle-discount"
@@ -1012,7 +1186,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
       </div>
 
       {isDiscountOpen && (
-        <div className="grid gap-3 rounded-md border border-dashed border-amber-300 bg-amber-50/40 dark:border-amber-700 dark:bg-amber-950/20 p-3 lg:grid-cols-[1fr,1fr,1fr,1fr,auto]">
+        <div className="grid gap-toolbar rounded-md border border-dashed border-amber-300 bg-amber-50/40 dark:border-amber-700 dark:bg-amber-950/20 p-tile lg:grid-cols-[1fr,1fr,1fr,1fr,auto]">
           <CustomSelect
             id="quote-discount-type"
             value={discountType}
@@ -1092,7 +1266,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               options={serviceTargetOptions}
             />
           ) : (
-            <div className="rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-3 py-2 text-sm text-muted-foreground">
+            <div className="flex min-h-control items-center rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-3 text-sm text-muted-foreground">
               {t('quoteLineItems.discounts.fullQuoteSubtotal', {
                 defaultValue: 'Applies to the full quote subtotal',
               })}
@@ -1109,22 +1283,22 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
       )}
 
       {items.length === 0 && !showLocationGroups ? (
-        <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-md border border-dashed border-border p-empty text-center text-sm text-muted-foreground">
           {t('quoteLineItems.empty', {
             defaultValue: 'No line items yet. Use the catalog search above to add your first item.',
           })}
         </div>
       ) : showLocationGroups ? (
-        <div className="space-y-4">
+        <div className="space-y-block">
           {locationGroups.map((group, index) => (
             <div key={group.key} className="overflow-hidden rounded-md border border-border">
               {renderLocationGroupHeader(group, index)}
-              <div className="border-t border-border p-4 space-y-3">
+              <div className="border-t border-border p-tile space-y-head">
                 {/* A catalog row added here would be sited anyway, so the
                     quote-wide band offers no picker. */}
                 {isQuoteWideGroup(group) ? null : renderServicePicker(group.location_id ?? null, `loc-${group.key}`)}
                 {group.items.length === 0 ? (
-                  <div className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                  <div className="rounded-md border border-dashed border-border p-empty text-center text-sm text-muted-foreground">
                     {t('quoteLineItems.locations.emptyGroup', { defaultValue: 'No items yet for this location.' })}
                   </div>
                 ) : (
