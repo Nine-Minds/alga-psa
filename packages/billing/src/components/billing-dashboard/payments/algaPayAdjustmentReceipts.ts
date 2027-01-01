@@ -188,7 +188,9 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       if (!inScope() || locator.key !== key) return { kind: 'superseded' } as const;
 
       // An uncertain request may already have been accepted. A rejection of a
-      // later retry cannot make that original request safe to replace.
+      // later retry cannot make that original request safe to replace. A retry
+      // records a rejection only from a `rejected:` locator, so that marker
+      // means every dispatch under the key was definitively rejected.
       const canRecordRejection = !retry || locator.rejected;
       // A pristine locator still stores the bare key. A dispatched attempt
       // leaves a token in storage even across reloads and missing receipts.
@@ -220,7 +222,8 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
 
       const errorKey = getActionErrorMessageKey(result);
       const definitivelyRejected = errorKey === 'msp/billing:payments.adjustments.disabled'
-        ? initialSubmission
+        // Closed admission says nothing about an earlier dispatch.
+        ? initialSubmission || locator.rejected
         : errorKey && definitiveRejections.has(errorKey);
       // Persist the submission decision before the independent receipt read.
       // The locator only records it if this attempt still owns the key.

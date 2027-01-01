@@ -1297,6 +1297,83 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     },
   );
 
+  it.each(['rejected', 'unknown'] as const)('replaces a stale key after a disabled reconfirmation only if every attempt was %s', async history => {
+    const unknown = history === 'unknown';
+    const fixture = await mount({ surface, behavior: unknown ? ['stale', 'timeout'] : ['stale'] });
+    const { page, calls, acceptedSubmissions } = fixture;
+    const submissions = () => calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+    const button = (name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true });
+    try {
+      let dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await button('Preview adjustment').click();
+      await button('Confirm adjustment').click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('quote has changed');
+      await browserExpect(button('Confirm adjustment')).toBeEnabled();
+      if (unknown) {
+        await button('Confirm adjustment').click();
+        await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+        await browserExpect(button('Retry same submission')).toBeEnabled();
+      }
+
+      // Close admission only once the reconfirmation or retry is waiting for its answer.
+      const dispatches = submissions().length + 1;
+      const release = fixture.holdSubmit();
+      try {
+        const disabled = page.waitForResponse(response => response.url().endsWith('/action/submit'));
+        await button(unknown ? 'Retry same submission' : 'Confirm adjustment').click();
+        await expect.poll(() => submissions().length).toBe(dispatches);
+        fixture.closeAdmission();
+        release();
+        expect(await (await disabled).json()).toMatchObject({ messageKey: 'msp/billing:payments.adjustments.disabled' });
+        await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+      } finally { release(); }
+
+      const [refund] = submissions();
+      const attempts = submissions();
+      expect(new Set(attempts.map(attempt => attempt.submissionKey))).toEqual(new Set([refund.submissionKey]));
+      expect(attempts.every(attempt => attempt.mode === 'refund')).toBe(true);
+      const locator = await page.evaluate(key => Object.entries(localStorage)
+        .filter(([location]) => location.endsWith(`:${key}`)).map(([, value]) => value), refund.submissionKey);
+      expect.soft(locator).toEqual([unknown ? expect.stringMatching(/^attempt:/) : `rejected:${refund.submissionKey}`]);
+
+      fixture.reopenAdmission();
+      fixture.restrictToCredit();
+      await page.reload();
+      dialog = await open(page);
+      await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+      await button('Re-enter adjustment details').click();
+      await fillCustom(page, 'credit', 25);
+      await button('Preview adjustment').click();
+      fixture.resolveLegs('succeeded', 'succeeded');
+      await button('Confirm adjustment').click();
+
+      if (unknown) {
+        await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+        expect(submissions()).toEqual(attempts);
+        expect(acceptedSubmissions).toHaveLength(0);
+        // The original request can still turn up under its original key.
+        fixture.restoreRefundPermission();
+        fixture.acceptSubmission();
+        await page.reload();
+        const receipt = await open(page, 'Adjustment receipt');
+        await browserExpect(receipt.getByRole('status')).toContainText('Refund to original payment method · USD 100.00');
+        expect(calls.filter(call => call.action === 'read').at(-1)?.input)
+          .toMatchObject({ submissionKey: refund.submissionKey });
+        expect(submissions()).toEqual(attempts);
+        expect(acceptedSubmissions).toMatchObject([{ submissionKey: refund.submissionKey, mode: 'refund' }]);
+      } else {
+        await browserExpect(dialog.getByRole('status').filter({ hasText: 'Issue account credit · USD 25.00' })).toBeVisible();
+        const credit = submissions().at(-1)!;
+        expect(submissions()).toEqual([...attempts, credit]);
+        expect(credit).toMatchObject({ mode: 'credit', cash: 0, futureCredit: 2500 });
+        expect(credit.submissionKey).not.toBe(refund.submissionKey);
+        expect(acceptedSubmissions).toMatchObject([credit]);
+      }
+      expect(calls.filter(call => call.action === 'legacy')).toHaveLength(0);
+    } finally { await fixture.close(); }
+  });
+
   it('closes on same-key retry before a delayed authorized receipt resolves', async () => {
     const fixture = await mount({ surface, behavior: ['timeout'], trackPaymentRefresh: true });
     const { page, calls, acceptedSubmissions } = fixture;
