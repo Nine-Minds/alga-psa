@@ -40,6 +40,7 @@ import { voidInvoice, voidInvoiceInAlgaOnly } from '../../../actions/voidInvoice
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { getEffectiveTaxSourceForClient, updateInvoiceTaxSource } from '@alga-psa/billing/actions/taxSourceActions';
 import { InvoiceTaxSourceBadge } from '../../invoices/InvoiceTaxSourceBadge';
+import { InvoiceNumberPendingBadge } from '../../invoices/InvoiceNumberPendingBadge';
 import { InvoiceSyncBadge, qboInvoiceDeepLink, xeroInvoiceDeepLink } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
 import { resolveTemplatePrintSettingsFromAst } from '../../../lib/invoice-template-ast/printSettings';
@@ -135,6 +136,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const [taxSource, setTaxSource] = useState<TaxSource>('internal');
+  const [invoiceNumberSource, setInvoiceNumberSource] = useState<string | null>(null);
   const [sourceQuote, setSourceQuote] = useState<IQuote | null>(null);
   const [invoiceAnnotations, setInvoiceAnnotations] = useState<IInvoiceAnnotation[]>([]);
   const [previewRefreshCounter, setPreviewRefreshCounter] = useState(0);
@@ -361,6 +363,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         if (cancelled) return;
 
         if (isAuthenticationFailure(viewModel)) throw Object.assign(new Error('AuthenticationError'), { name: 'AuthenticationError' });
+        if (!viewModel || isActionPermissionError(viewModel)) setDetailedInvoiceData(null);
         if (isReturnedActionError(viewModel)) {
           throw new Error(getErrorMessage(viewModel));
         }
@@ -376,6 +379,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
 
         // Extract tax source from the enriched view model (mapped as taxSource).
         setTaxSource(((viewModel as unknown as { taxSource?: TaxSource }).taxSource) || 'internal');
+        setInvoiceNumberSource((viewModel as unknown as { invoice_number_source?: string }).invoice_number_source ?? null);
 
         setPoSummary(summary);
         setResolvedTemplateId(templateId);
@@ -664,6 +668,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             </h3>
             <div className="flex items-center gap-toolbar">
               <InvoiceTaxSourceBadge taxSource={taxSource} />
+              <InvoiceNumberPendingBadge
+                invoiceNumberSource={invoiceNumberSource ?? invoiceSummary?.invoice_number_source ?? null}
+              />
               {!syncHidden && syncStatus && (
                 <InvoiceSyncBadge status={syncStatus} environment={syncStatus.environment} />
               )}
@@ -988,6 +995,30 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <InvoiceHistorySection invoiceId={invoiceId} refreshKey={previewRefreshCounter} />
         ) : null}
 
+        {!isLoading && detailedInvoiceData && selectedTemplate && (
+          <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
+        )}
+
+        {algaPayEnabled && isFinalized && detailedInvoiceData && selectedTemplate
+          && previewInvoiceIdentityRef.current === invoiceId && !previewAuthenticationExpired && (
+          <>
+            <AlgaPayDelegationStatusBanner
+              invoiceId={invoiceId}
+              isFinalized={isFinalized}
+              readOnly={readOnly}
+              refreshKey={previewRefreshCounter}
+              onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+            />
+            <AlgaPayInvoiceTimelinePanel
+              invoiceId={invoiceId}
+              isFinalized={isFinalized}
+              readOnly={readOnly}
+              refreshKey={previewRefreshCounter}
+              onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+            />
+          </>
+        )}
+
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
@@ -999,27 +1030,6 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           </div>
         ) : detailedInvoiceData && selectedTemplate ? (
           <>
-            <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
-
-            {algaPayEnabled && isFinalized && invoiceId ? (
-              <>
-                <AlgaPayDelegationStatusBanner
-                  invoiceId={invoiceId}
-                  isFinalized={isFinalized}
-                  readOnly={readOnly}
-                  refreshKey={previewRefreshCounter}
-                  onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
-                />
-                <AlgaPayInvoiceTimelinePanel
-                  invoiceId={invoiceId}
-                  isFinalized={isFinalized}
-                  readOnly={readOnly}
-                  refreshKey={previewRefreshCounter}
-                  onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
-                />
-              </>
-            ) : null}
-
             {paymentLinkRefusal ? (
               <Alert variant="info" className="mb-block" id="invoice-payment-link-refusal">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">

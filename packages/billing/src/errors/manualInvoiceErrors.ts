@@ -65,3 +65,28 @@ export class ManualInvoiceError extends Error {
     this.name = 'ManualInvoiceError';
   }
 }
+
+const TAX_CONFIGURATION_ERROR_CODES: ReadonlySet<string> = new Set<HandledManualInvoiceErrorCode>([
+  'NO_TAX_RATE',
+  'TAX_RATE_COVERAGE_GAP',
+  'INVALID_DEFAULT_TAX_RATE',
+]);
+
+/**
+ * Tax could not be calculated because of how tax is configured. The message
+ * says what to fix, so action boundaries return it instead of throwing.
+ */
+export function isTaxConfigurationError(error: unknown): error is ManualInvoiceError {
+  return error instanceof ManualInvoiceError && TAX_CONFIGURATION_ERROR_CODES.has(error.code);
+}
+
+/**
+ * Translation key for a tax configuration error, or undefined when the locale
+ * string cannot be filled: a period-based NO_TAX_RATE carries no single date.
+ */
+export function taxConfigurationMessageKey(error: ManualInvoiceError): string | undefined {
+  if (error.code === 'INVALID_DEFAULT_TAX_RATE' || (error.code === 'NO_TAX_RATE' && error.params.date)) {
+    return `msp/invoicing:manualInvoices.errors.${error.code}`;
+  }
+  return undefined;
+}

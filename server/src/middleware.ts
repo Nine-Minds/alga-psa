@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 import { auth } from './app/api/auth/[...nextauth]/edge-auth';
 import { bodySizeGuardResponse } from './middleware/bodySizeGuard';
+import { allowedCorsOrigin, appendVaryOrigin, buildCorsAllowlist, extensionCorsAllowlist } from './middleware/cors';
 import { principalApiSurfaceResponse } from './middleware/principalApiSurface';
 import { getSessionCookieName } from './lib/auth/sessionCookies';
 import { i18nMiddleware, shouldSkipI18n } from './middleware/i18n';
@@ -35,34 +36,44 @@ import {
 // unless it is explicitly allowlisted below.
 
 // =============================================================================
-// CORS Configuration - Allow all origins
+// CORS Configuration - credentialed CORS only for allowlisted origins
 // =============================================================================
+// An origin gets Access-Control-Allow-Origin (+ Allow-Credentials) only when it is the canonical
+// app origin (NEXTAUTH_URL), the origin the request itself arrived on (same-origin portal/vanity
+// hosts), or - outside production - a localhost dev origin. Every other origin gets no CORS
+// headers, so browsers block cross-origin reads. `*` is never sent. See middleware/cors.ts.
 
 /**
- * Apply CORS headers to a response, allowing all origins.
+ * Apply CORS headers to a response; only allowlisted origins get ACAO and credentials.
  */
-function applyCorsHeaders(response: NextResponse, origin: string | null): NextResponse {
-  response.headers.set('Access-Control-Allow-Origin', origin || '*');
-  response.headers.set('Access-Control-Allow-Credentials', 'true');
-  if (origin) {
-    response.headers.set('Vary', 'Origin');
+function applyCorsHeaders(response: NextResponse, origin: string | null, allowed: ReadonlySet<string>): NextResponse {
+  const match = allowedCorsOrigin(origin, allowed);
+  if (match) {
+    response.headers.set('Access-Control-Allow-Origin', match);
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+  } else {
+    response.headers.delete('Access-Control-Allow-Origin');
+    response.headers.delete('Access-Control-Allow-Credentials');
   }
+  appendVaryOrigin(response.headers);
   return response;
 }
 
 /**
- * Create a CORS preflight response for OPTIONS requests.
+ * Create a CORS preflight response for OPTIONS requests. Disallowed or missing origins get a
+ * bare 204 so the browser fails the preflight closed.
  */
-function corsPreflightResponse(origin: string | null): NextResponse {
+function corsPreflightResponse(origin: string | null, allowed: ReadonlySet<string>): NextResponse {
   const response = new NextResponse(null, { status: 204 });
-  response.headers.set('Access-Control-Allow-Origin', origin || '*');
-  response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-API-Key,X-Tenant-ID,X-Request-ID,X-Idempotency-Key');
-  response.headers.set('Access-Control-Allow-Credentials', 'true');
-  response.headers.set('Access-Control-Max-Age', '86400');
-  if (origin) {
-    response.headers.set('Vary', 'Origin, Access-Control-Request-Headers');
+  const match = allowedCorsOrigin(origin, allowed);
+  if (match) {
+    response.headers.set('Access-Control-Allow-Origin', match);
+    response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-API-Key,X-Tenant-ID,X-Request-ID,X-Idempotency-Key');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    response.headers.set('Access-Control-Max-Age', '86400');
   }
+  response.headers.set('Vary', 'Origin, Access-Control-Request-Headers');
   return response;
 }
 
@@ -527,6 +538,15 @@ const _middleware = auth(async (request) => {
     ? await resolveHostSurface(requestHostname)
     : null;
   const origin = request.headers.get('origin');
+  const corsAllowed = extensionCorsAllowlist(
+    pathname,
+    buildCorsAllowlist({
+      canonicalOrigin: getCanonicalUrl()?.origin ?? null,
+      requestOrigin,
+      nodeEnv: process.env.NODE_ENV,
+    }),
+    process.env,
+  );
   // MCP OAuth CORS split (F009): authorize is same-origin only, the token/revoke/resource endpoints
   // use a credential-free explicit policy, everything else keeps the platform-wide policy.
   const mcpAuthorize = isMcpAuthorizePath(pathname);
@@ -534,7 +554,7 @@ const _middleware = auth(async (request) => {
   const cors = (res: NextResponse, o: string | null): NextResponse => {
     if (mcpAuthorize) return res;
     if (mcpBrowserClient) return applyMcpBrowserClientCors(res);
-    return applyCorsHeaders(res, o);
+    return applyCorsHeaders(res, o, corsAllowed);
   };
   const nextAction = request.headers.get('next-action');
 
@@ -551,7 +571,7 @@ const _middleware = auth(async (request) => {
     if (mcpBrowserClient) {
       return applyMcpBrowserClientPreflightHeaders(new NextResponse(null, { status: 204 }));
     }
-    return corsPreflightResponse(origin);
+    return corsPreflightResponse(origin, corsAllowed);
   }
 
   const principalApiRefusal = principalApiSurfaceResponse(request);
