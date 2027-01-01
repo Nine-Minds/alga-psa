@@ -112,6 +112,9 @@ import { wireLocalTestDbEnv, createTestDbConnection } from '../../../../test-uti
 import { createClient } from '../../../../test-utils/testDataFactory';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { createTenantKnex } from '@alga-psa/db';
+import { ExpectedInvoiceActionError } from '@alga-psa/billing/lib/invoiceDeletionErrors';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { bulkLinkHistoricalInvoices } from '@alga-psa/billing/actions/qboOnboardingActions';
 import { lockInvoiceForExternalSync } from '@alga-psa/billing/lib/invoiceExternalSyncLock';
 import { ACCOUNTING_EXPORT_INVOICE_CANCELLED } from '@alga-psa/billing/lib/invoiceExternalSyncLock';
@@ -152,8 +155,8 @@ async function seedClient(name: string): Promise<string> {
   });
 }
 
-/** Finalized, sent, unmapped invoice with no payments or applied credit. */
-async function seedFinalizedInvoice(clientId: string): Promise<string> {
+/** Unmapped invoice with no payments or applied credit. */
+async function seedInvoice(clientId: string, status: 'sent' | 'draft' = 'sent'): Promise<string> {
   const invoiceId = uuidv4();
   const now = new Date().toISOString();
   await db('invoices').insert({
@@ -166,13 +169,13 @@ async function seedFinalizedInvoice(clientId: string): Promise<string> {
     subtotal: 5000,
     tax: 0,
     total_amount: 5000,
-    status: 'sent',
+    status,
     credit_applied: 0,
     currency_code: 'USD',
     is_manual: false,
     is_prepayment: false,
     invoice_type: 'standard',
-    finalized_at: now,
+    finalized_at: status === 'draft' ? null : now,
   });
   return invoiceId;
 }
@@ -238,7 +241,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
     permissionMock.mockImplementation(async () => true);
 
     const clientId = await seedClient('Void Then Export Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const voidResult = await voidInvoice(invoiceId, 'void first');
     expect(voidResult).toEqual({ success: true });
@@ -272,7 +275,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
     permissionMock.mockImplementation(async () => true);
 
     const clientId = await seedClient('Export Then Void Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const exportHolder = await db.transaction();
     try {
@@ -324,6 +327,97 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
     expect((ops[0].payload as Record<string, unknown>).requestedByUserId).toBe(userId);
   }, 60000);
 
+  it('export-then-delete: deletion sees the Xero mapping committed while it waited on the invoice lock', async () => {
+    const clientId = await seedClient('Export Then Delete Client');
+    const invoiceId = await seedInvoice(clientId);
+    const exportHolder = await db.transaction();
+    let deletion: ReturnType<typeof hardDeleteInvoice> | undefined;
+
+    try {
+      await lockInvoiceForExternalSync(exportHolder, tenantId, invoiceId);
+      deletion = hardDeleteInvoice(invoiceId);
+      await waitForLockWaiters(1);
+
+      await exportHolder('tenant_external_entity_mappings').insert({
+        tenant: tenantId,
+        integration_type: 'xero',
+        alga_entity_type: 'invoice',
+        alga_entity_id: invoiceId,
+        external_entity_id: `XERO-${invoiceId}`,
+        sync_status: 'synced',
+      });
+      await exportHolder.commit();
+
+      await expect(deletion).resolves.toEqual({
+        actionError: 'This invoice is synced to an accounting system — void it instead of deleting.',
+        messageKey: 'msp/invoicing:errors.invoice.syncedVoidInstead',
+      });
+    } finally {
+      if (!exportHolder.isCompleted()) await exportHolder.rollback();
+      await deletion?.catch(() => undefined);
+    }
+
+    expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first()).toMatchObject({
+      status: 'sent',
+    });
+    expect(await db('tenant_external_entity_mappings').where({
+      tenant: tenantId,
+      alga_entity_id: invoiceId,
+      integration_type: 'xero',
+    }).first()).toMatchObject({ sync_status: 'synced' });
+    expect(await db('audit_logs').where({
+      tenant: tenantId, record_id: invoiceId, operation: 'invoice_deleted',
+    })).toEqual([]);
+  }, 60000);
+
+  it('void-then-finalize: finalization refuses after a concurrent void commits', async () => {
+    permissionMock.mockImplementation(async () => true);
+    const clientId = await seedClient('Void Then Finalize Client');
+    const invoiceId = await seedInvoice(clientId, 'draft');
+    const batchId = uuidv4();
+    await db('accounting_export_batches').insert({
+      tenant: tenantId, batch_id: batchId, adapter_type: 'quickbooks_csv', status: 'delivered',
+    });
+    const [line] = await db('accounting_export_lines').insert({
+      tenant: tenantId, batch_id: batchId, document_id: invoiceId,
+      amount_cents: 5000, currency_code: 'USD', status: 'delivered',
+    }).returning('*');
+
+    const voidHolder = await db.transaction();
+    let finalization: Promise<unknown> | undefined;
+    try {
+      vi.mocked(createTenantKnex).mockResolvedValueOnce({ knex: voidHolder, tenant: tenantId });
+      await expect(voidInvoice(invoiceId, 'Voided before finalization locks the invoice')).resolves.toEqual({ success: true });
+
+      // The pool can still see the original draft. Finalization passes preflight
+      // and queues on the invoice row lock held by the uncommitted void.
+      finalization = finalizeInvoiceWithKnex(invoiceId, db, tenantId, userId, {
+        internalValidation: true,
+        skipAutoApply: true,
+      }).catch((error: unknown) => error);
+      await waitForLockWaiters(1);
+      await voidHolder.commit();
+
+      const refusal = await finalization;
+      expect(refusal).toBeInstanceOf(ExpectedInvoiceActionError);
+      expect(refusal).toMatchObject({ message: 'Cancelled invoices cannot be finalized' });
+    } finally {
+      if (!voidHolder.isCompleted()) await voidHolder.rollback();
+      await finalization;
+    }
+
+    expect(await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).first()).toMatchObject({
+      status: 'cancelled', finalized_at: null,
+    });
+    expect(await db('transactions').where({
+      tenant: tenantId, invoice_id: invoiceId, type: 'invoice_cancelled',
+    })).toHaveLength(1);
+    expect(await db('accounting_export_lines').where({ tenant: tenantId, batch_id: batchId }).first()).toEqual(line);
+    expect(await db('audit_logs').where({
+      tenant: tenantId, record_id: invoiceId, operation: 'invoice_finalized',
+    })).toEqual([]);
+  }, 60000);
+
   it('no-remote-mutate actor on the connected tenant is refused for an unmapped invoice — the denial is connection-based, not mapping-based', async () => {
     // This suite's tenant is connected (the file-level qbo mock serves a
     // realm), and the default permission mock denies remote_mutate. The void
@@ -332,7 +426,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
     // mapping row, so a denial cannot be used to learn whether an invoice is
     // mapped.
     const clientId = await seedClient('Unmapped Connected Denial Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const voidResult = await voidInvoice(invoiceId, 'unmapped connected void');
     expect(voidResult.success).toBe(false);
@@ -361,7 +455,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
     });
 
     const clientId = await seedClient('Revoked Mid-Flight Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const exportHolder = await db.transaction();
     try {
@@ -403,7 +497,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
   it('createExternalEntityMapping-vs-void: a void that commits first makes the mapping insertion refuse on the cancelled invoice', async () => {
     permissionMock.mockImplementation(async () => true);
     const clientId = await seedClient('Mapping After Void Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const voidResult = await voidInvoice(invoiceId, 'void before mapping');
     expect(voidResult).toEqual({ success: true });
@@ -426,7 +520,7 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
   it('createExternalEntityMapping creates an invoice mapping the void then treats as remote-affecting', async () => {
     permissionMock.mockImplementation(async () => true);
     const clientId = await seedClient('Mapping Before Void Client');
-    const invoiceId = await seedFinalizedInvoice(clientId);
+    const invoiceId = await seedInvoice(clientId);
 
     const created = await createExternalEntityMapping({
       integration_type: 'quickbooks_online',
@@ -455,8 +549,8 @@ describe('invoice void vs invoice export mapping — real concurrency', () => {
   it('updateExternalEntityMapping refuses to retarget an invoice mapping onto a cancelled invoice', async () => {
     permissionMock.mockImplementation(async () => true);
     const clientId = await seedClient('Mapping Retarget Client');
-    const liveInvoiceId = await seedFinalizedInvoice(clientId);
-    const cancelledInvoiceId = await seedFinalizedInvoice(clientId);
+    const liveInvoiceId = await seedInvoice(clientId);
+    const cancelledInvoiceId = await seedInvoice(clientId);
 
     const created = await createExternalEntityMapping({
       integration_type: 'quickbooks_online',
