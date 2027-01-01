@@ -19,7 +19,8 @@ const refs = vi.hoisted(() => ({
 const autopaySpy = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: refs.userId }, { tenant: refs.tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: refs.userId, tenant: refs.tenant, user_type: 'internal' }, { tenant: refs.tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: refs.userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
