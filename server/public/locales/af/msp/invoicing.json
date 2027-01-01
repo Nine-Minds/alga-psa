@@ -382,7 +382,7 @@
       "leaveUnbilled": "Laat ongefaktureer",
       "confirm": {
         "title": "Laat hierdie tydperk ongefaktureer?",
-        "message": "{{client}}, {{period}} sal nie gefaktureer word nie. Jy kan dit nie hier ongedaan maak nie."
+        "message": "{{client}}, {{period}} sal nie gefaktureer word nie. U kan dit nie hier ongedaan maak nie."
       },
       "errors": {
         "load": "Kon nie die teruggehoue tydperke van beëindigde kontrakte laai nie. Verfris die bladsy.",
