@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
+import { IDEMPOTENCY_TTL_MS, type XeroAccountingHost, type XeroAccountingStore, type XeroRecord } from './adjustments';
 
 /** Xero-shaped error the wire shell serializes. */
 export class XeroWireError extends Error {
@@ -28,7 +29,7 @@ export interface XeroOrganisation {
   tenantType: 'ORGANISATION';
 }
 
-interface OrgData {
+interface OrgData extends XeroAccountingStore {
   invoices: Map<string, Record<string, unknown>>;
   contacts: Map<string, Record<string, unknown>>;
 }
@@ -112,6 +113,10 @@ export class XeroEmulatorCore implements EmulatorCore {
   private idCounter = 0;
   private lastMutationMs = 0;
   receivedRequests: XeroReceivedRequest[] = [];
+  /** EffectiveRate overrides (percent) for tax types, as configured per organisation. */
+  private taxRateOverrides = new Map<string, number>();
+  private idempotent = new Map<string, { fingerprint: string; at: number; status: number; body: unknown }>();
+  private lostResponses: Array<{ method: string; pathPrefix: string }> = [];
 
   constructor(readonly env: HostEnv) {
     this.reset();
@@ -130,6 +135,9 @@ export class XeroEmulatorCore implements EmulatorCore {
     this.lastMutationMs = 0;
     this.receivedRequests = [];
     this.accessTokenTtlSeconds = 1800;
+    this.taxRateOverrides.clear();
+    this.idempotent.clear();
+    this.lostResponses = [];
     // Seed an organisation; fixtures must explicitly grant application consent.
     this.seedOrganisation({ tenantName: 'Alga Emulated Org' });
   }
@@ -304,7 +312,9 @@ export class XeroEmulatorCore implements EmulatorCore {
       tenantType: 'ORGANISATION',
     };
     this.organisations.push(organisation);
-    this.orgData.set(organisation.tenantId, { invoices: new Map(), contacts: new Map() });
+    this.orgData.set(organisation.tenantId, {
+      invoices: new Map(), contacts: new Map(), creditNotes: new Map(), payments: new Map(),
+    });
     return organisation;
   }
 
@@ -358,6 +368,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       { AccountID: 'acct-sales', Code: '200', Name: 'Sales', Type: 'REVENUE', Status: 'ACTIVE' },
       { AccountID: 'acct-other-revenue', Code: '260', Name: 'Other Revenue', Type: 'REVENUE', Status: 'ACTIVE' },
       { AccountID: 'acct-old-sales', Code: '299', Name: 'Legacy Sales', Type: 'REVENUE', Status: 'ARCHIVED' },
+      { AccountID: 'acct-bank', Code: '090', Name: 'Operating Bank', Type: 'BANK', Status: 'ACTIVE', CurrencyCode: 'USD' },
     ];
   }
 
@@ -367,7 +378,7 @@ export class XeroEmulatorCore implements EmulatorCore {
       Name: model.name,
       TaxType: taxType,
       Status: 'ACTIVE',
-      EffectiveRate: roundMoney(model.rate * 100),
+      EffectiveRate: this.taxRateOverrides.get(taxType) ?? roundMoney(model.rate * 100),
       TaxComponents:
         taxType === 'OUTPUT'
           ? [
@@ -760,6 +771,81 @@ export class XeroEmulatorCore implements EmulatorCore {
     return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
       [...data.invoices.values()].map((invoice) => ({ xeroTenantId: tenantId, ...invoice })),
     );
+  }
+
+  // --- Adjustments (credit notes, payments, allocations) ---
+
+  /** Bookkeeping the adjustments module needs from the core. */
+  accountingHost(): XeroAccountingHost {
+    return {
+      newId: prefix => this.newId(prefix),
+      nextUpdatedAt: () => this.nextUpdatedAt(),
+      accounts: () => this.accounts(),
+      calculateNote: payload => {
+        this.validateInvoiceLineCatalogRefs(payload);
+        this.validateInvoiceLineTotals(payload);
+        const lineAmountType = normalizeLineAmountType(payload.LineAmountTypes) ?? 'Exclusive';
+        const tax = this.calculateTax(lineAmountType, Array.isArray(payload.LineItems) ? payload.LineItems as XeroRecord[] : []);
+        return {
+          LineAmountTypes: lineAmountType, LineItems: tax.lines,
+          SubTotal: tax.subTotal, TotalTax: tax.totalTax, Total: tax.total,
+        };
+      },
+    };
+  }
+
+  setTaxRate(taxType: string, effectiveRate: number): { taxType: string; effectiveRate: number } {
+    this.taxRateOverrides.set(taxType, effectiveRate);
+    return { taxType, effectiveRate };
+  }
+
+  /**
+   * Replay the first response for a repeated Idempotency-Key. Errors replay
+   * too, and reusing a key for a different request is refused.
+   */
+  withIdempotency(key: string | undefined, fingerprint: string, run: () => unknown): { status: number; body: unknown } {
+    if (key && key.length > 128) throw new XeroWireError(400, { error: 'Idempotency-Key is too long' });
+    const saved = key ? this.idempotent.get(key) : undefined;
+    if (saved && this.nowMs() - saved.at < IDEMPOTENCY_TTL_MS) {
+      if (saved.fingerprint !== fingerprint) {
+        throw new XeroWireError(400, { Detail: 'Idempotency key was already used for a different request' });
+      }
+      return saved;
+    }
+    let status = 200;
+    let body: unknown;
+    try {
+      body = run();
+    } catch (error) {
+      if (!(error instanceof XeroWireError)) throw error;
+      status = error.status;
+      body = error.body;
+    }
+    if (key) this.idempotent.set(key, { fingerprint, at: this.nowMs(), status, body: structuredClone(body) });
+    return { status, body };
+  }
+
+  /** Apply the next matching write, then drop the connection before responding. */
+  armLostResponse(method: string, pathPrefix: string): { method: string; pathPrefix: string } {
+    this.lostResponses.push({ method, pathPrefix });
+    return { method, pathPrefix };
+  }
+
+  takeLostResponse(method: string, path: string): boolean {
+    const index = this.lostResponses.findIndex(fault => fault.method === method && path.startsWith(fault.pathPrefix));
+    if (index < 0) return false;
+    this.lostResponses.splice(index, 1);
+    return true;
+  }
+
+  creditNotes(): XeroRecord[] {
+    return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
+      [...data.creditNotes.values()].map(note => ({ xeroTenantId: tenantId, ...note })));
+  }
+
+  payments(): XeroRecord[] {
+    return [...this.orgData.entries()].flatMap(([tenantId, data]) =>
+      [...data.payments.values()].map(payment => ({ xeroTenantId: tenantId, ...payment })));
   }
 
   // --- Contacts ---

@@ -16,6 +16,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import knex, { type Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import algapay from '@alga-psa/emulator-algapay';
+import xeroEmulator from '@alga-psa/emulator-xero';
+import { XeroAdapter } from '@alga-psa/billing/adapters/accounting/xeroAdapter';
+import { XeroClientService } from '../../../../packages/integrations/src/lib/xero/xeroClientService';
+import { createTestService } from '../../../test-utils/billingTestHelpers';
 import {
   AlgaPayClient,
   ALGAPAY_SCHEMA_VERSION,
@@ -183,6 +187,9 @@ vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', async original => (
 }));
 vi.mock('@enterprise/lib/billing/accountingSync/algapayAccounting', () =>
   import('../../../../ee/server/src/lib/billing/accountingSync/algapayAccounting'));
+
+vi.mock('@enterprise/lib/billing/accountingSync/xeroAdjustmentProvider', () =>
+  import('../../../../ee/server/src/lib/billing/accountingSync/xeroAdjustmentProvider'));
 
 const adjustmentAccounting = (tenant: string) => db('accounting_sync_operations')
   .where({ tenant }).whereNotNull('algapay_effect_id').orderBy('operation');
@@ -513,6 +520,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   async function adjustmentFixture(
     paid: number, amount: number, mode: 'refund' | 'repayment' | 'split', submit = false,
     accounting?: 'qbo' | 'xero', futureCreditMinor = 5000,
+    /** Adjust the finalized charge before quoting. Passing it keeps line tax on submitted adjustments. */
+    prepareCharge?: (charge: { tenant: string; invoiceId: string; itemId: string }) => Promise<void>,
   ) {
     const tenant = await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
@@ -522,7 +531,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const actor = await createUser(db, tenant);
     const [{ billing_profile_id: profileId }] = await db('client_billing_profiles')
       .insert({ tenant, client_id: clientId, name: 'Original profile', is_default: true }).returning('billing_profile_id');
-    const tax = !submit || mode === 'refund' ? 5000 : 0;
+    const tax = !submit || mode === 'refund' || prepareCharge ? 5000 : 0;
     const subtotal = 50000 - tax;
     await db('invoices').where({ tenant, invoice_id: invoiceId })
       .update({ billing_profile_id: profileId, invoice_type: 'standard', subtotal, tax });
@@ -574,6 +583,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     if (submit) await grantRecovery();
 
     async function submitAdjustment() {
+      await prepareCharge?.({ tenant, invoiceId, itemId });
       const common = {
         source: { invoiceId, connectionId, paymentId: source.payment_id, allocationId: payment.allocation_id },
         gross, cash: amount, futureCredit: credit, reason: 'Synthetic adjustment',
@@ -7800,5 +7810,386 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     );
     expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(0);
     expect(publishedWorkflowEvents).toHaveLength(0);
+  });
+
+  describe('S25 AlgaPay adjustments in Xero (real adapter and client, emulated provider)', () => {
+    const REALM = 'connection-a';
+    const ORGANISATION = 'organisation-a';
+    const APP = 'xero-adjustment-app';
+    const FULL_SCOPE = 'offline_access accounting.settings.read accounting.invoices accounting.payments accounting.contacts';
+    const ENDPOINTS = ['XERO_API_BASE_URL', 'XERO_OAUTH_TOKEN_URL', 'XERO_CLIENT_ID', 'XERO_CLIENT_SECRET'];
+    const previousEnv: Record<string, string | undefined> = {};
+    let xero: EmulatorHost;
+    let base: string;
+    let admin: string;
+    let token: string;
+
+    beforeAll(async () => {
+      for (const key of ENDPOINTS) previousEnv[key] = process.env[key];
+      xero = new EmulatorHost({ emulators: [xeroEmulator], controlPort: 0, ports: { xero: 0 } });
+      const started = await xero.start();
+      base = `http://127.0.0.1:${started.ports.xero}`;
+      admin = `http://127.0.0.1:${started.controlPort}/control/xero`;
+      process.env.XERO_API_BASE_URL = `${base}/api.xro/2.0`;
+      process.env.XERO_OAUTH_TOKEN_URL = `${base}/connect/token`;
+      process.env.XERO_CLIENT_ID = APP;
+      process.env.XERO_CLIENT_SECRET = 'secret';
+    });
+
+    afterAll(async () => {
+      for (const key of ENDPOINTS) {
+        if (previousEnv[key] === undefined) delete process.env[key];
+        else process.env[key] = previousEnv[key];
+      }
+      await xero?.stop();
+    });
+
+    async function post(path: string, body: unknown) {
+      const response = await (await fetch(`${admin}/${path}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      })).json() as { ok: boolean; result: any };
+      expect(response.ok, JSON.stringify(response)).toBe(true);
+      return response.result;
+    }
+    const act = (name: string, body: object) => post(`actions/${name}`, { xeroTenantId: ORGANISATION, ...body });
+    const read = async (name: string) => (await (await fetch(`${admin}/state/${name}`)).json()).result as any[];
+    const notes = () => read('credit-notes');
+    const payments = () => read('payments');
+    const accountingWrites = async () => (await read('received-requests'))
+      .filter(request => ['PUT', 'DELETE'].includes(request.method) && /CreditNotes|Payments/.test(request.path))
+      .map(request => `${request.method} ${request.path.split('?')[0].replace('/api.xro/2.0/', '').replace(/(note|alloc)-[a-z0-9]+-[a-f0-9]+/g, '$1')}`);
+
+    async function connect(tenant: string, scope: string, storedScope: string | null = scope) {
+      await post('reset', {});
+      await post('seed/application', {
+        type: 'confidential', clientId: APP, clientSecret: 'secret', redirectUris: ['http://localhost/callback'],
+      });
+      await post('seed/organisation', { tenantId: ORGANISATION, tenantName: 'Demo' });
+      await act('set-connections', { clientId: APP, xeroTenantIds: [ORGANISATION] });
+      const authorize = new URL(`${base}/identity/connect/authorize`);
+      authorize.search = new URLSearchParams({
+        response_type: 'code', client_id: APP, redirect_uri: 'http://localhost/callback', scope,
+      }).toString();
+      const code = new URL((await fetch(authorize, { redirect: 'manual' })).headers.get('location')!).searchParams.get('code')!;
+      const tokens = await (await fetch(`${base}/connect/token`, {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code', code, redirect_uri: 'http://localhost/callback',
+          client_id: APP, client_secret: 'secret',
+        }),
+      })).json() as { access_token: string; refresh_token: string };
+      token = tokens.access_token;
+      process.env[`TENANT_${tenant}_xero_credentials`] = JSON.stringify({ [REALM]: {
+        connectionId: REALM, xeroTenantId: ORGANISATION, accessToken: token, refreshToken: tokens.refresh_token,
+        accessTokenExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        ...(storedScope === null ? {} : { scope: storedScope }),
+      } });
+    }
+
+    async function api(method: string, path: string, body?: unknown) {
+      const response = await fetch(`${base}/api.xro/2.0/${path}`, {
+        method, headers: { authorization: `Bearer ${token}`, 'xero-tenant-id': ORGANISATION, 'content-type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      expect(response.status, path).toBe(200);
+      return response.json() as Promise<any>;
+    }
+
+    const due = async (invoiceId: string) => (await api('GET', `Invoices/${invoiceId}`)).Invoices[0].AmountDue as number;
+
+    async function xeroInvoice(contactId: string, net: number, tax: number) {
+      return (await api('PUT', 'Invoices', { Invoices: [{
+        Type: 'ACCREC', Status: 'AUTHORISED', Contact: { ContactID: contactId }, LineAmountTypes: 'Exclusive',
+        LineItems: [{ Description: 'Service', Quantity: 1, UnitAmount: net, LineAmount: net,
+          ...(tax ? { TaxType: 'OUTPUT', TaxAmount: tax } : { TaxType: 'NONE' }) }],
+      }] })).Invoices[0].InvoiceID as string;
+    }
+
+    type Options = {
+      mode?: 'split' | 'repayment'; scope?: string; storedScope?: string | null; serviceMapped?: boolean;
+      cash?: 'refunded' | 'failed';
+    };
+
+    async function fixture(options: Options = {}) {
+      const mode = options.mode ?? 'split';
+      let serviceId = '';
+      const prepare = async ({ tenant, itemId }: { tenant: string; itemId: string }) => {
+        serviceId = await createTestService({ db, tenantId: tenant } as never, { seedServicePrice: false });
+        await db('invoice_charges').where({ tenant, item_id: itemId })
+          .update({ service_id: serviceId, tax_region: 'TEST', tax_rate: 11.11, is_taxable: true });
+      };
+      const f = await adjustmentFixture(50000, mode === 'split' ? 10000 : 7500, mode, mode === 'split', 'xero', 5000,
+        mode === 'split' ? prepare : undefined);
+      if (options.cash === 'failed') {
+        await failCash(f);
+        await runAdjustmentCreditWorker(db, f.tenant);
+      } else {
+        await f.ack(await f.providerRefund());
+        await f.engine.pollEvents(f.tenant, f.connectionId);
+      }
+      if (mode === 'split' && options.cash !== 'failed') {
+        const attempt = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.creditLeg!.leg_id);
+        await issueRefundCredit(db, {
+          tenant: f.tenant, adjustmentId: f.adjustment.adjustment_id, legId: f.creditLeg!.leg_id,
+          attemptId: attempt!.attempt_id,
+        });
+      }
+
+      await connect(f.tenant, options.scope ?? FULL_SCOPE,
+        options.storedScope === undefined ? options.scope ?? FULL_SCOPE : options.storedScope);
+      await act('set-tax-rate', { taxType: 'OUTPUT', effectiveRate: 11.11 });
+      const contact = await post('seed/contact', { name: 'Client', xeroTenantId: ORGANISATION });
+      const originalId = await xeroInvoice(contact.ContactID, 450, 50);
+      const originalPayment = await act('record-payment', { invoiceId: originalId, amountCents: 50000 });
+
+      const ledger = new SyncMappingLedger(db, f.tenant, 'xero');
+      const map = (type: string, id: string, remote: string, metadata?: Record<string, unknown>) => ledger.insert({
+        algaEntityType: type, algaEntityId: id, externalEntityId: remote, targetRealm: REALM, metadata,
+      });
+      await map('client', f.clientId, contact.ContactID);
+      await map('invoice', f.invoiceId, originalId);
+      // Carries the revision a pushed payment is saved with, so polling it is a no-op.
+      await map('invoice_payment', f.source.payment_id, originalPayment.PaymentID,
+        { sync_token: originalPayment.UpdatedDateUTC });
+      if (serviceId && options.serviceMapped !== false) await map('service', serviceId, 'CONSULT', { xeroTargetKind: 'item' });
+      await map('tax_code', 'TEST', 'OUTPUT');
+
+      const scope = { knex: db, tenantId: f.tenant, adapterType: 'xero', targetRealm: REALM };
+      const adapter = await XeroAdapter.create();
+      const provider = (await adapter.adjustmentAccounting(f.tenant, REALM))!;
+      const operations = await adjustmentAccounting(f.tenant) as AccountingSyncOperation[];
+      const run = (current: AdjustmentAccountingProvider = provider, conn = db) =>
+        reconcileAdjustmentOperations({ ...scope, knex: conn }, readAdjustmentAccountingConnections, async () => current);
+      const settle = async (passes = 4, current?: AdjustmentAccountingProvider) => {
+        for (let pass = 0; pass < passes; pass++) await run(current);
+      };
+      const state = async (name: 'algapay_cash_correction' | 'algapay_spendable_credit' | 'algapay_repayment_reversal') =>
+        readAdjustmentReconciliation(db, operations.find(op => op.operation === name)!, readAdjustmentAccountingConnections);
+      const poll = async () => {
+        await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+        return runAccountingSyncCycle({ ...scope, adapter, force: true });
+      };
+      const cashNote = async () => (await notes()).find(note => Number(note.Total) === 100);
+      const creditNote = async () => (await notes()).find(note => Number(note.Total) === 50);
+      async function draw(amountMinor = 5000) {
+        const invoiceId = await drawReconciliationCredit(f as never, amountMinor);
+        const remoteId = await xeroInvoice(contact.ContactID, 500, 0);
+        await map('invoice', invoiceId, remoteId);
+        return { invoiceId, remoteId };
+      }
+      return { ...f, scope, adapter, provider, operations, map, run, settle, state, poll, contact, originalId,
+        originalPayment, cashNote, creditNote, draw };
+    }
+
+    const remaining = async (noteId: string) => (await api('GET', `CreditNotes/${noteId}`)).CreditNotes[0];
+
+    it('delivers the worked split, draw and restoration once each, without importing its own echoes', async () => {
+      const f = await fixture();
+      const localPayments = await f.payments();
+      // The worker stops after the note, before its refund payment is sent.
+      const stopped = vi.spyOn(XeroClientService.prototype, 'createPayment')
+        .mockRejectedValueOnce(new Error('worker stopped'));
+      await f.run();
+      stopped.mockRestore();
+      expect((await notes()).map(note => Number(note.Total)).sort()).toEqual([100, 50].sort());
+      expect(await payments()).toHaveLength(1);
+      expect(await f.state('algapay_cash_correction')).not.toMatchObject({ state: 'synced' });
+      // The next run records only the payment.
+      await f.settle(2);
+      expect((await accountingWrites()).sort()).toEqual(['PUT CreditNotes', 'PUT CreditNotes', 'PUT Payments']);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+
+      const cash = await remaining((await f.cashNote()).CreditNoteID);
+      expect(cash).toMatchObject({ Status: 'PAID', Total: 100, RemainingCredit: 0, Allocations: [] });
+      expect(cash.Payments).toEqual([expect.objectContaining({ Amount: 100 })]);
+      const credit = await remaining((await f.creditNote()).CreditNoteID);
+      expect(credit).toMatchObject({ Status: 'AUTHORISED', Total: 50, RemainingCredit: 50, Payments: [], Allocations: [] });
+      expect(Number(cash.TotalTax) + Number(credit.TotalTax))
+        .toBeCloseTo(f.operations.reduce((sum, op) => sum + Number(op.payload!.taxReductionMinor), 0) / 100, 10);
+      expect(await due(f.originalId)).toBe(0);
+
+      // The echoes of all of these are ours, not customer payments.
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+      await f.run();
+      const next = await f.draw();
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(450);
+      expect(await remaining(credit.CreditNoteID)).toMatchObject({ RemainingCredit: 0 });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+      await f.settle(2);
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced' });
+
+      await db.transaction(trx => reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture'));
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(500);
+      expect(await remaining(credit.CreditNoteID)).toMatchObject({ RemainingCredit: 50, Allocations: [] });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+
+      const written = await accountingWrites();
+      expect(written).toHaveLength(5);
+      await f.settle(3);
+      expect(await accountingWrites()).toEqual(written);
+      expect(await notes()).toHaveLength(2);
+      expect(await payments()).toHaveLength(2);
+      expect(await f.payments()).toEqual(localPayments);
+      expect((await db('algapay_accounting_steps').where({ tenant: f.tenant })).map(row => row.step).sort())
+        .toEqual(['cash_note_refund', 'correction', 'correction', 'credit_application', 'credit_restoration']);
+    }, 120_000);
+
+    it('converges when Xero accepts each kind of write and the response is lost', async () => {
+      const f = await fixture();
+      const lose = (method: 'PUT' | 'DELETE', pathPrefix: string) => act('arm-lost-response', { method, pathPrefix });
+      await lose('PUT', '/CreditNotes');
+      await lose('PUT', '/CreditNotes');
+      await lose('PUT', '/Payments');
+      await f.settle();
+      const credit = await f.creditNote();
+      await lose('PUT', `/CreditNotes/${credit.CreditNoteID}/Allocations`);
+      const next = await f.draw();
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(450);
+      await lose('DELETE', `/CreditNotes/${credit.CreditNoteID}/Allocations`);
+      await db.transaction(trx => reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture'));
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(500);
+      expect(await notes()).toHaveLength(2);
+      expect(await payments()).toHaveLength(2);
+      expect(await accountingWrites()).toHaveLength(5);
+      expect((await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_returned' }))
+        .filter(row => row.evidence.outcome === 'unknown')).toHaveLength(5);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'synced' });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced' });
+    }, 120_000);
+
+    it('creates one effect per step when a stale worker writes alongside the current one', async () => {
+      const f = await fixture();
+      const attempts: string[] = [];
+      // Both requests reach Xero with nothing recorded locally, as after a lost lease.
+      const doubled: AdjustmentAccountingProvider = Object.assign(Object.create(f.provider), {
+        write: async (...args: Parameters<AdjustmentAccountingProvider['write']>) => {
+          const results = await Promise.allSettled([f.provider.write(...args), f.provider.write(...args)]);
+          attempts.push(`${args[0].step}:${results.filter(result => result.status === 'fulfilled').length}`);
+        },
+      });
+      await Promise.all([f.run(doubled), f.run(doubled)]);
+      await f.settle(3, doubled);
+      // Two equal draws from one note onto one invoice.
+      const next = await f.draw(2500);
+      await runWithTenant(f.tenant, () =>
+        applyCreditToInvoiceInternal(f.tenant, f.user, f.clientId, next.invoiceId, 2500));
+      await f.settle(5, doubled);
+      expect(await notes()).toHaveLength(2);
+      expect(await payments()).toHaveLength(2);
+      const credit = await remaining((await f.creditNote()).CreditNoteID);
+      expect(credit.Allocations.map((item: any) => item.Amount)).toEqual([25, 25]);
+      expect(await due(next.remoteId)).toBe(450);
+      expect(attempts.map(item => item.split(':')[0]).sort()).toEqual(
+        ['cash_note_refund', 'correction', 'correction', 'credit_application', 'credit_application']);
+      const bound = await db('tenant_external_entity_mappings')
+        .where({ tenant: f.tenant, alga_entity_type: 'algapay_credit_application' });
+      expect(new Set(bound.map(row => row.external_entity_id)).size).toBe(2);
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced' });
+    }, 120_000);
+
+    it.each([
+      ['a grant without payment writes', 'offline_access accounting.settings.read accounting.invoices accounting.payments.read accounting.contacts', undefined, 'xero_payment_permission_missing', 1],
+      ['an unknown grant', FULL_SCOPE, null, 'xero_credit_note_permission_missing', 0],
+    ])('blocks with %s and leaves no cash note behind', async (_name, scope, storedScope, reason, spendableNotes) => {
+      const f = await fixture({ scope, storedScope });
+      await f.settle();
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'blocked', reason });
+      expect(await f.cashNote()).toBeUndefined();
+      expect(await notes()).toHaveLength(spendableNotes);
+      expect(await payments()).toHaveLength(1);
+    }, 60_000);
+
+    it('blocks an unmapped service and an unusable refund account before writing', async () => {
+      const unmapped = await fixture({ serviceMapped: false });
+      await unmapped.settle(2);
+      expect(await unmapped.state('algapay_cash_correction')).toMatchObject({ state: 'blocked', reason: 'xero_service_mapping_missing' });
+      expect(await unmapped.state('algapay_spendable_credit')).toMatchObject({ state: 'blocked', reason: 'xero_service_mapping_missing' });
+      expect(await accountingWrites()).toEqual([]);
+
+      const account = await fixture();
+      await act('delete-payment', { paymentId: account.originalPayment.PaymentID });
+      await account.settle(2);
+      expect(await account.state('algapay_cash_correction')).toMatchObject({ state: 'blocked', reason: 'xero_refund_account_unavailable' });
+      expect(await account.cashNote()).toBeUndefined();
+    }, 90_000);
+
+    it('sends an unsolicited allocation, a removed refund and a voided note to review without rewriting', async () => {
+      const f = await fixture();
+      await f.settle(3);
+      const credit = await f.creditNote();
+      const outside = await xeroInvoice(f.contact.ContactID, 500, 0);
+      await f.map('invoice', randomUUID(), outside);
+      await act('allocate-credit', { creditNoteId: credit.CreditNoteID, invoiceId: outside, amountCents: 1000 });
+      expect(await f.poll()).toMatchObject({ stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+      await f.run();
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'review' });
+      await f.draw();
+      await f.settle(3);
+      expect((await remaining(credit.CreditNoteID)).Allocations).toHaveLength(1);
+
+      const refund = (await payments()).find(payment => payment.Amount === 100)!;
+      await act('delete-payment', { paymentId: refund.PaymentID });
+      await f.poll();
+      await f.settle(2);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'review' });
+      expect(await payments()).toHaveLength(2);
+      await act('void-credit-note', { creditNoteId: (await f.cashNote()).CreditNoteID });
+      await f.settle(2);
+      expect(await f.state('algapay_cash_correction')).toMatchObject({ state: 'review' });
+      expect(await notes()).toHaveLength(2);
+    }, 120_000);
+
+    const syncStates = async (tenant: string) => Promise.all(
+      (await adjustmentAccounting(tenant) as AccountingSyncOperation[]).map(async op => [
+        op.operation, (await readAdjustmentReconciliation(db, op, readAdjustmentAccountingConnections))?.state,
+      ]));
+
+    it('exports only the outstanding cash effect once a failed cash leg is repaired', async () => {
+      const f = await fixture({ cash: 'failed' });
+      await f.settle(3);
+      expect(await syncStates(f.tenant)).toEqual([['algapay_spendable_credit', 'synced']]);
+      expect(await accountingWrites()).toEqual(['PUT CreditNotes']);
+      const [credit] = await notes();
+
+      expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
+      expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
+      await f.engine.pollEvents(f.tenant, f.connectionId);
+      await f.settle(3);
+      expect(await accountingWrites()).toEqual(['PUT CreditNotes', 'PUT CreditNotes', 'PUT Payments']);
+      expect((await syncStates(f.tenant)).sort()).toEqual(
+        [['algapay_cash_correction', 'synced'], ['algapay_spendable_credit', 'synced']]);
+      expect(await remaining(credit.CreditNoteID)).toEqual(expect.objectContaining({ Total: 50, RemainingCredit: 50 }));
+      expect(await remaining((await f.cashNote()).CreditNoteID)).toMatchObject({ RemainingCredit: 0 });
+      expect(await due(f.originalId)).toBe(0);
+    }, 120_000);
+
+    it('exports a converted failed cash leg as more credit, with no cash correction', async () => {
+      const f = await fixture({ cash: 'failed' });
+      await f.settle(3);
+      expect(await convert(f)).toMatchObject({ kind: 'conversion_accepted' });
+      await runAdjustmentCreditWorker(db, f.tenant);
+      await f.settle(4);
+      expect(await syncStates(f.tenant)).toEqual(
+        [['algapay_spendable_credit', 'synced'], ['algapay_spendable_credit', 'synced']]);
+      expect(await accountingWrites()).toEqual(['PUT CreditNotes', 'PUT CreditNotes']);
+      const credits = await Promise.all((await notes()).map(note => remaining(note.CreditNoteID)));
+      expect(credits.map(note => note.RemainingCredit).sort((a, b) => a - b)).toEqual([50, 100]);
+      expect(await payments()).toHaveLength(1);
+    }, 120_000);
+
+    it('leaves a repayment blocked as unsupported with nothing written', async () => {
+      const f = await fixture({ mode: 'repayment' });
+      await f.settle(2);
+      expect(await f.state('algapay_repayment_reversal'))
+        .toMatchObject({ state: 'blocked', reason: 'xero_repayment_reversal_unsupported' });
+      expect(await accountingWrites()).toEqual([]);
+    }, 60_000);
   });
 });

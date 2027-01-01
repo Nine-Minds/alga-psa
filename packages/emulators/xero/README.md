@@ -33,3 +33,30 @@ connection removal, plus best-effort failure handling that preserves the grant.
 Auth/state/logger dependencies are isolated; this is native consumer coverage,
 not the full OAuth callback, disconnect UI, or a running-worker journey. See the
 [suite parity inventory](../PROTOCOL_PARITY.md) for remaining gaps.
+
+# Adjustment accounting
+
+`PUT /CreditNotes`, `PUT /Payments`, credit note allocation create and delete,
+the matching reads (including `where=CreditNoteNumber=="…"` and
+`where=Reference=="…"`), `GET /Organisation`, `GET /Accounts/{id}`, computed
+`AmountDue`/`RemainingCredit`, `Idempotency-Key` replay for six minutes, and
+scope refusal on those writes. Fixtures can make outside edits and arm a lost
+response (`arm-lost-response`).
+
+## Not checked against a real Xero organisation
+
+Taken from Xero's documentation and OpenAPI file, or assumed:
+
+- A duplicate receivable `CreditNoteNumber` on PUT is refused, including after a void.
+- A payment or allocation above the remaining amount is refused atomically.
+- Behaviour of two concurrent requests with one `Idempotency-Key` (here they
+  serialize), whether errors are replayed, and the refusal of a reused key with
+  a different body.
+- A deleted allocation disappears from the note's `Allocations`. If Xero returns
+  it with `IsDeleted`, the provider ignores it but the change poller does not.
+- A credit note refund payment names the note under `Invoice` on read.
+- `where` filtering on `Reference` and `CreditNoteNumber`.
+- The note's `UpdatedDateUTC` moves when it is paid, allocated or unallocated.
+- Insufficient scope answers 401.
+- Period locks, rounding on non-base currencies, exchange rates and
+  region-specific tax behaviour are not modelled.
