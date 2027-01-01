@@ -94,8 +94,10 @@ describe('Cadence-change resync wiring', () => {
     expect(cadenceEditor).toContain('previewClientCadenceChangeAsync');
     // First click reviews, second click (once an impact exists) applies.
     expect(cadenceEditor).toContain('form="client-billing-schedule-form"');
-    expect(cadenceEditor).toContain(
-      '<Form id="client-billing-schedule-form" onSubmit={() => void (cadenceImpact ? saveSchedule : reviewChange)()}>',
+    expect(cadenceEditor.replace(/\s+/g, ' ')).toContain(
+      '<Form id="client-billing-schedule-form" onSubmit={() => { ' +
+      "if (saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history') return; " +
+      'void (cadenceImpact ? saveSchedule : reviewChange)(); }}>',
     );
     expect(cadenceEditor).toContain('client-billing-cadence-impact');
     // Editing the proposed cadence invalidates a stale impact.
