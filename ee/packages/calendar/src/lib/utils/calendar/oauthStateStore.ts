@@ -95,9 +95,9 @@ export async function consumeCalendarOAuthState(
   try {
     const client = await getRedisClient();
     if (client) {
-      const raw = await client.get(key);
+      // GETDEL: a state can be consumed exactly once, even by concurrent callbacks.
+      const raw = await client.getDel(key);
       if (raw) {
-        await client.del(key).catch(() => {});
         try {
           return JSON.parse(raw) as StoredCalendarOAuthState;
         } catch (error) {

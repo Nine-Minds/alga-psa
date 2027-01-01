@@ -17314,6 +17314,8 @@ components:
           format: uuid
         inbound_reply_reopen_enabled:
           type: boolean
+        inbound_reply_reopen_email_conversations_enabled:
+          type: boolean
         inbound_reply_reopen_cutoff_hours:
           type: integer
         inbound_reply_reopen_status_id:
@@ -17411,6 +17413,11 @@ components:
           description: Show the stopwatch on tickets in this board. When false, the
             stopwatch cannot be started on this board's tickets; a stopwatch
             already running keeps running. Defaults to true.
+        inbound_reply_reopen_email_conversations_enabled:
+          type: boolean
+          description: Apply the board reopen policy to email conversations when reopening
+            on inbound replies is enabled. Writable in Enterprise for Pro
+            tenants admitted by ticket-conversations. Defaults to false.
         client_portal_visible:
           type: boolean
         use_client_default_contact_group:
@@ -17460,6 +17467,11 @@ components:
           description: Show the stopwatch on tickets in this board. When false, the
             stopwatch cannot be started on this board's tickets; a stopwatch
             already running keeps running. Defaults to true.
+        inbound_reply_reopen_email_conversations_enabled:
+          type: boolean
+          description: Apply the board reopen policy to email conversations when reopening
+            on inbound replies is enabled. Writable in Enterprise for Pro
+            tenants admitted by ticket-conversations. Defaults to false.
         client_portal_visible:
           type: boolean
         use_client_default_contact_group:
@@ -117242,7 +117254,13 @@ paths:
                 $ref: "#/components/schemas/WorkV1ApiError"
     put:
       summary: Update ticket
-      description: Updates ticket fields. Supplying assigned_team_id preserves an
+      description: Updates ticket fields. Changing client_id sets an omitted
+        contact_name_id or location_id (and the billing profile) to null when it
+        belongs to another client. A supplied contact_name_id or location_id
+        that does not belong to the resulting client is refused with 400, as is
+        a client change while client-owned assets of another client are linked
+        to the ticket (unlink them first). A destination outside the caller's
+        access is refused with 403. Supplying assigned_team_id preserves an
         explicit or existing assignee, otherwise assigns the lead, and adds
         active members as additional agents. Teams without a lead are now
         refused with 400. Null assigned_team_id clears the team while retaining

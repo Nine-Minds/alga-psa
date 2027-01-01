@@ -440,7 +440,10 @@ export const getServiceCatalogCostInfo = withAuth(async (
   user,
   { tenant },
   serviceIds: string[]
-): Promise<ProductCatalogCostInfoResult> => {
+): Promise<ProductCatalogCostInfoResult | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
   const costPolicy = await catalogCostPolicyForUser(user);
   if (uniqueServiceIds.length === 0) {
@@ -1595,6 +1598,9 @@ export const validateServiceCurrencyPrices = withAuth(async (
   serviceIds: string[],
   requiredCurrency: string
 ): Promise<{ valid: boolean; missingServices: Array<{ service_id: string; service_name: string }> } | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
