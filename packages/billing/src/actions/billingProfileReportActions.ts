@@ -1,9 +1,11 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { findReport, reportScopeResources } from '@alga-psa/reporting/catalog/reportCatalog';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import { clientOutOfScopeError } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { BillingProfileSource } from '@alga-psa/types';
@@ -85,6 +87,9 @@ export interface SpendByProfileInput {
 /** Statuses whose amounts are settled enough to report on. */
 const REPORTABLE_INVOICE_STATUSES = ['sent', 'paid', 'partially_paid', 'overdue', 'finalized'];
 
+/** The report shows billing records, so a `billing` bundle rule limits its clients as much as a `client` rule. */
+const SCOPE_RESOURCES = reportScopeResources(findReport('spend-by-billing-profile')!);
+
 async function assertCanReadReport(user: any): Promise<void> {
   if (!(await hasPermission(user, 'billing_profile_report', 'read'))) {
     throw new Error('Permission denied: Cannot view spend by billing profile');
@@ -94,9 +99,9 @@ async function assertCanReadReport(user: any): Promise<void> {
 /**
  * The catalog gate plus the per-client scope check.
  *
- * This report is about one client, so narrowing it is answering "may this viewer read that client?"
- * rather than scoping a handle: a client-restricted viewer asking about a client outside their scope is
- * refused, which is the same rule the other client-keyed reports use.
+ * This report is about one client, so a client-restricted viewer asking about a client outside their
+ * scope is refused, which is the same rule the other client-keyed reports use. The report's own queries
+ * also start from the client-scoped handle, as a second layer behind this check.
  */
 async function refuseReport(
   user: IUserWithRoles,
@@ -106,7 +111,7 @@ async function refuseReport(
 ): Promise<BillingProfileReportError | null> {
   const refused = await reportAccessRefusal(user, tenant, 'spend-by-billing-profile', knex);
   if (refused) return refused;
-  return clientOutOfScopeError(knex, tenant, user, clientId);
+  return clientOutOfScopeError(knex, tenant, user, clientId, { resources: SCOPE_RESOURCES });
 }
 
 function reportErrorFrom(error: unknown): BillingProfileReportError | null {
@@ -124,13 +129,12 @@ function normalizeRange(periodStart: string, periodEnd: string): { start: string
 
 async function fetchSpendRows(
   knex: Knex,
+  db: TenantDb,
   tenant: string,
   clientId: string,
   start: string,
   end: string,
 ): Promise<SpendByProfileRow[]> {
-  const db = tenantDb(knex, tenant);
-
   const profiles = await listClientBillingProfiles(knex, tenant, clientId, {
     includeInactive: true,
   });
@@ -193,15 +197,19 @@ export const getSpendByBillingProfile = withAuth(async (
     const { knex } = await createTenantKnex();
     const refused = await refuseReport(user, tenant, knex, input.clientId);
     if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'spend-by-billing-profile',
+      resources: SCOPE_RESOURCES,
+    });
 
     const range = normalizeRange(input.periodStart, input.periodEnd);
     if (!range) {
       return actionError('Choose a period whose start is on or before its end.', 'msp/billing:errors.billingProfile.periodOrder');
     }
 
-    const rows = await fetchSpendRows(knex, tenant, input.clientId, range.start, range.end);
+    const rows = await fetchSpendRows(knex, db, tenant, input.clientId, range.start, range.end);
 
-    const currencyRow = await tenantDb(knex, tenant)
+    const currencyRow = await db
       .table('clients')
       .where({ client_id: input.clientId })
       .first('default_currency_code');
@@ -226,6 +234,7 @@ export const getSpendByBillingProfile = withAuth(async (
         periodEnd: comparisonRange.end,
         rows: await fetchSpendRows(
           knex,
+          db,
           tenant,
           input.clientId,
           comparisonRange.start,
@@ -259,13 +268,16 @@ export const getChargesForBillingProfile = withAuth(async (
     const { knex } = await createTenantKnex();
     const refused = await refuseReport(user, tenant, knex, input.clientId);
     if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, {
+      reportId: 'spend-by-billing-profile',
+      resources: SCOPE_RESOURCES,
+    });
 
     const range = normalizeRange(input.periodStart, input.periodEnd);
     if (!range) {
       return actionError('Choose a period whose start is on or before its end.', 'msp/billing:errors.billingProfile.periodOrder');
     }
 
-    const db = tenantDb(knex, tenant);
     const query = db.table('invoice_charges as ic');
     db.tenantJoin(query, 'invoices as i', 'i.invoice_id', 'ic.invoice_id');
     db.tenantJoin(query, 'service_catalog as sc', 'sc.service_id', 'ic.service_id', {
