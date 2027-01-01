@@ -179,7 +179,8 @@ export async function assertCredentialEncryptionConfigured(
     if (loadSample) {
       const sample = await loadSample(scheme);
       if (sample) {
-        await decryptCredentialValue(sample, scheme);
+        if (transit) await decryptWithVault(sample, transit);
+        else decryptAesGcm(sample, await getAesKey());
       } else if (transit) {
         const probe = 'credential vault startup validation';
         const encrypted = await encryptWithVault(probe, transit);

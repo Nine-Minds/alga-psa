@@ -130,6 +130,26 @@ describe('credential encryption — startup configuration guard', () => {
     expect(getSecretMock).toHaveBeenCalledWith('credential_encryption_key', 'CREDENTIAL_ENCRYPTION_KEY');
   });
 
+  it.each(['correct', 'missing', 'incorrect'])('validates a stored sample with the %s key and gates protected writes', async (configuration) => {
+    delete process.env.ALGA_VAULT_ADDR;
+    delete process.env.VAULT_ADDR;
+    getSecretMock.mockResolvedValue('test-known-key');
+    const { passwordCiphertext } = await encryptCredentialValues({ password: 'test-sample', otpSecret: null });
+    resetCredentialAesKeyCache();
+    getSecretMock.mockResolvedValue(configuration === 'correct' ? 'test-known-key' : configuration === 'missing' ? '' : 'test-other-key');
+
+    const verify = assertCredentialEncryptionConfigured(async () => passwordCiphertext);
+    if (configuration === 'correct') {
+      await expect(verify).resolves.toBeUndefined();
+      await expect(encryptCredentialValues({ password: 'next', otpSecret: null })).resolves.toMatchObject({
+        passwordCiphertext: expect.any(String),
+      });
+    } else {
+      await expect(verify).rejects.toThrow();
+      await expect(encryptCredentialValues({ password: 'next', otpSecret: null })).rejects.toThrow(/vault encryption is unavailable/);
+    }
+  });
+
   it('passes when Vault Transit is configured even without an AES key', async () => {
     process.env.ALGA_VAULT_ADDR = 'https://vault.example.test';
     process.env.ALGA_VAULT_TOKEN = 'vault-token';
