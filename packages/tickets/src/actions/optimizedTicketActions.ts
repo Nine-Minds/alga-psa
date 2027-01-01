@@ -3132,7 +3132,10 @@ export async function updateTicketInTransaction(
     }
 
     if (options?.clearTeamOnAssignment) {
-      await removeTeamFromTicketCore(trx, tenant, user.user_id, id, { mode: 'remove_all', stamp: false }, { lockedTicket: currentTicket });
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, id, { mode: 'remove_all' }, {
+        lockedTicket: currentTicket,
+        stamp: false,
+      });
     }
 
     // A bundled child's workflow fields are locked only while its master is in

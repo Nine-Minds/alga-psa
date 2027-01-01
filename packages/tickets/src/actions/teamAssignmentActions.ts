@@ -106,7 +106,14 @@ export const removeTeamFromTicket = withAuth(async (
     await withTransaction(db, async (trx: Knex.Transaction) => {
       const ticket = await authorizeTeamAssignment(user, trx, tenant, ticketId, 'remove');
 
-      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, options, { lockedTicket: ticket, activity: uiTeamActivity(user.user_id) });
+      const removalOptions: RemoveTeamFromTicketOptions = {
+        mode: options.mode,
+        keepUserIds: options.keepUserIds,
+      };
+      await removeTeamFromTicketCore(trx, tenant, user.user_id, ticketId, removalOptions, {
+        lockedTicket: ticket,
+        activity: uiTeamActivity(user.user_id),
+      });
     });
 
     // Invalidate ticket list cache so team badge removal is reflected

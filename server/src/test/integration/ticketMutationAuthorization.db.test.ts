@@ -1109,6 +1109,50 @@ it('T003/T023 assign and remove teams through the locked row on both surfaces', 
 });
 
 
+it('stamps and audits native team removal even when the request supplies stamp false', async () => {
+  const oldStamp = new Date('2026-01-01T00:00:00Z');
+  const ticketId = await insertTicket(db, visible, {
+    assigned_team_id: teamId, assigned_to: admin.user_id, updated_at: oldStamp, updated_by: null,
+  });
+  const request = { mode: 'keep_all', stamp: false } as const;
+
+  await expect(as(admin, () => removeTeamFromTicket(ticketId, request))).resolves.toBeUndefined();
+
+  const ticket = await ticketRow(ticketId);
+  expect(ticket).toMatchObject({ assigned_team_id: null, assigned_to: admin.user_id, updated_by: admin.user_id });
+  expect(new Date(ticket.updated_at).getTime()).toBeGreaterThan(oldStamp.getTime());
+  const entries = await table('ticket_audit_logs').where({ ticket_id: ticketId });
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({
+    actor_user_id: admin.user_id,
+    changes: { assigned_team_id: { old: teamId, new: null } },
+  });
+  expect(new Date(entries[0].occurred_at).getTime()).toBe(new Date(ticket.updated_at).getTime());
+});
+
+it('records one stamped entry for bulk user assignment that also clears a team', async () => {
+  const previousAssignee = await addPrincipal('internal');
+  const ticketId = await insertTicket(db, visible, {
+    assigned_team_id: teamId, assigned_to: previousAssignee.user_id,
+  });
+
+  await expect(as(admin, () => bulkAssignTickets([ticketId], { kind: 'user', userId: admin.user_id })))
+    .resolves.toEqual({ updatedIds: [ticketId], failed: [] });
+
+  const ticket = await ticketRow(ticketId);
+  expect(ticket).toMatchObject({ assigned_team_id: null, assigned_to: admin.user_id, updated_by: admin.user_id });
+  const entries = await table('ticket_audit_logs').where({ ticket_id: ticketId });
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({
+    actor_user_id: admin.user_id,
+    changes: {
+      assigned_team_id: { old: teamId, new: null },
+      assigned_to: { old: previousAssignee.user_id, new: admin.user_id },
+    },
+  });
+  expect(new Date(entries[0].occurred_at).getTime()).toBe(new Date(ticket.updated_at).getTime());
+});
+
 async function setTicketRule(ruleId: string, action: 'update' | 'create', templateKey: 'same_team' | 'selected_clients' | 'assigned', clientId = visible.clientId) {
   await table('authorization_bundle_rules').where({ revision_id: ruleId, resource_type: 'ticket', action })
     .update({ template_key: templateKey, config: templateKey === 'selected_clients' ? { selectedClientIds: [clientId] } : {} });
