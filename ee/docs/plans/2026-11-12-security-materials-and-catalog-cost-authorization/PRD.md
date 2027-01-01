@@ -101,7 +101,7 @@ The billing import can create catalog entries and update mapped entries in the s
 1. Land the shared pieces first (façade move, material boundary helper, catalog projection) with unit tests, then migrate callers one surface at a time.
 2. Biggest regression risk is a legitimate role losing a picker: technicians on project task forms and time entry may lack `service:read`. Decide the operational-choice rule before changing `getServices` (open question) and verify the technician and default roles in the permission catalog (`server/migrations/utils/permissions/catalog.cjs`).
 3. Removing `client_id` from action inputs touches the ticket and project material UIs; update types and callers together. No migration is required. A defensive DB constraint tying `ticket_materials.client_id` to the ticket's client is optional and, if added, must follow the Citus migration guidance (distributed tables; check for existing mismatched rows first).
-4. Hiding cost for callers without `service:update` removes the catalog-cost line in the project material edit drawer and the quote markup indicator for those callers; both must render cleanly when the field is absent.
+4. Callers without `service:update` receive no cost. The project material add and edit forms keep the "Catalog unit cost" field and show "Not configured"; the quote markup indicator is not shown to them. Both must render cleanly when the field is absent.
 5. Errors for hidden records should not reveal existence (same shape for missing and denied where the surrounding module already conceals).
 
 ## Project billing overview

@@ -100,7 +100,7 @@ export default function ProjectMaterialsDrawer({
   const [productPrices, setProductPrices] = useState<IServicePrice[]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>('');
   const [saleRate, setSaleRate] = useState<number>(0);
-  const [selectedCatalogCost, setSelectedCatalogCost] = useState<{ cost: number; currency: string } | null>();
+  const [selectedCatalogCost, setSelectedCatalogCost] = useState<{ cost: number; currency: string } | null>(null);
   const catalogCostByProductId = useRef(new Map<string, { cost: number; currency: string } | null>());
   const [projectCurrency, setProjectCurrency] = useState<string | null>(null);
   const [billingOptions, setBillingOptions] = useState<Array<{ schedule_entry_id: string; description: string; phase_name: string | null }>>([]);
@@ -176,13 +176,9 @@ export default function ProjectMaterialsDrawer({
       });
 
       const options: SelectOption[] = result.items.map((item) => {
-        if ('cost' in item) {
-          catalogCostByProductId.current.set(item.service_id, item.cost == null || !item.cost_currency
-            ? null
-            : { cost: item.cost, currency: item.cost_currency });
-        } else {
-          catalogCostByProductId.current.delete(item.service_id);
-        }
+        catalogCostByProductId.current.set(item.service_id, item.cost == null || !item.cost_currency
+          ? null
+          : { cost: item.cost, currency: item.cost_currency });
         return {
           value: item.service_id,
           label: item.sku ? `${item.service_name} (${item.sku})` : item.service_name,
@@ -307,7 +303,7 @@ export default function ProjectMaterialsDrawer({
     setProductPrices([]);
     setSelectedCurrency('');
     setSaleRate(0);
-    setSelectedCatalogCost(undefined);
+    setSelectedCatalogCost(null);
     setBillingDestination('next_project_invoice');
     setBillingScheduleEntryId(null);
     setQuantity(1);
@@ -564,7 +560,7 @@ export default function ProjectMaterialsDrawer({
                 onChange={(value, option) => {
                   setSelectedProductId(value);
                   setSelectedProductLabel(option?.label ?? '');
-                  setSelectedCatalogCost(catalogCostByProductId.current.get(value));
+                  setSelectedCatalogCost(catalogCostByProductId.current.get(value) ?? null);
                   setSelectedCurrency('');
                   setAddError(null);
                 }}
@@ -623,14 +619,14 @@ export default function ProjectMaterialsDrawer({
                     onChange={(amount) => setSaleRate(toMinorUnits(amount ?? 0, undefined, selectedPrice.currency_code))}
                   />
                 </div>
-                {selectedCatalogCost !== undefined && <div className="space-y-label">
+                <div className="space-y-label">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
                   <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
                   </div>
-                </div>}
+                </div>
               </div>
             )}
 
@@ -893,12 +889,12 @@ export default function ProjectMaterialsDrawer({
             <div className="space-y-field">
               <div>
                 <div className="font-medium">{editingMaterial.service_name}</div>
-                {'catalog_unit_cost' in editingMaterial && <div className="text-sm text-gray-500">
+                <div className="text-sm text-gray-500">
                   {materialsT('catalogUnitCost', 'Catalog unit cost')}: {' '}
                   {editingMaterial.catalog_unit_cost != null && editingMaterial.catalog_cost_currency
                     ? money(editingMaterial.catalog_unit_cost, editingMaterial.catalog_cost_currency)
                     : materialsT('costNotConfigured', 'Not configured')}
-                </div>}
+                </div>
               </div>
               <div className="space-y-label">
                 <Label htmlFor={`${id}-edit-sale-price`}>{materialsT('salePrice', 'Sale price')}</Label>
