@@ -84,17 +84,17 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
       onClose={onClose}
       title={box ? st('editTitle', 'Edit box {{identifier}}', { identifier: box.identifier }) : st('createTitle', 'New box')}
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         {!box && (
           <p className="text-sm text-muted-foreground">
             {st('numbering', 'Boxes are numbered in order on this project; a number is never reused.')}
           </p>
         )}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-name">{st('name', 'Name (optional)')}</Label>
           <Input id="staging-box-name" value={name} maxLength={500} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-task">{st('task', 'Task')}</Label>
           <CustomSelect
             id="staging-box-task"
@@ -106,8 +106,8 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
             onValueChange={setTaskId}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-field">
+          <div className="space-y-label">
             <Label htmlFor="staging-box-location">{st('location', 'Where the box is')}</Label>
             <CustomSelect
               id="staging-box-location"
@@ -116,12 +116,12 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
               onValueChange={setLocationId}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="staging-box-location-note">{st('locationNote', 'Shelf / bay')}</Label>
             <Input id="staging-box-location-note" value={locationNote} maxLength={500} onChange={(e) => setLocationNote(e.target.value)} />
           </div>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-notes">{st('notes', 'Notes (printed on the manifest)')}</Label>
           <Input id="staging-box-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
         </div>

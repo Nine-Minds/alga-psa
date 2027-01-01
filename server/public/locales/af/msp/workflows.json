@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Totaal",
-      "activeWorkflows": "Aktiewe werkvloeie",
       "runCount": "Uitvoerings: {{count}}"
     },
     "filters": {
-      "all": "Alles",
       "allWorkflows": "Alle werkvloeie",
-      "searchLabel": "Uitvoerings-ID of korrelasiesleutel",
       "searchPlaceholder": "Soek volgens uitvoerings-ID of korrelasiesleutel",
       "statusLabel": "Status",
       "workflowLabel": "Werkvloei",
       "versionLabel": "Werkvloeiweergawe",
-      "versionPlaceholder": "Enige weergawe",
-      "fromLabel": "Vanaf",
-      "toLabel": "Tot",
       "sortLabel": "Sorteer"
     },
     "actions": {
-      "applyFilters": "Pas filters toe",
-      "reset": "Stel terug",
       "viewLatestRun": "Bekyk jongste uitvoering",
       "runNow": "Voer nou uit",
       "exportCsv": "Voer CSV uit",
@@ -159,8 +151,6 @@
       "replay": "Herhaal",
       "close": "Sluit",
       "view": "Bekyk",
-      "apply": "Pas toe",
-      "reset": "Stel terug",
       "exportCsv": "Voer CSV uit",
       "loadMore": "Laai meer",
       "exportAuditCsv": "Voer oudit-CSV uit"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Uitvoeringslogboeke",
       "description": "Bedryfsgebeurtenisse wat vir hierdie uitvoering aangeteken is.",
-      "searchLabel": "Soek",
       "searchPlaceholder": "Soek in logboekboodskappe",
       "levelLabel": "Vlak",
       "empty": "Geen logboekinskrywings gevind nie.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Gebeurtenisnaam",
       "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Korrelasiesleutel",
-      "correlationKeyPlaceholder": "Korrelasiesleutel…",
-      "statusLabel": "Status",
-      "fromLabel": "Vanaf",
-      "toLabel": "Tot",
-      "datePlaceholder": "Enige datum"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Pas filters toe",
-      "reset": "Stel terug",
       "exportCsv": "Voer CSV uit",
       "exportJson": "Voer JSON uit",
       "close": "Sluit",
@@ -1357,7 +1341,6 @@
       "modeLabel": "Modus:",
       "modePinned": "Vasgelê",
       "modeInferred": "Afgelei",
-      "close": "Sluit",
       "loadingSchema": "Laai skema…",
       "publishedContractSchema": "Gepubliseerde kontrakskema",
       "publishedSnapshot": "Momentopname van die gepubliseerde skema.",
@@ -1447,11 +1430,9 @@
       "selectValue": "Kies ’n waarde",
       "booleanTrue": "waar",
       "booleanFalse": "onwaar",
-      "numberPlaceholder": "Getal",
       "textPlaceholder": "Waarde",
       "removeValue": "Verwyder waarde",
       "addValue": "Voeg waarde by",
-      "builderUnavailable": "Die bouer kan net voorwaardes wys wat uit ’n lys veldkontroles bestaan wat óf almal met “en” óf almal met “of” verbind is.",
       "modes": {
         "builder": "Bouer",
         "expression": "Uitdrukking"
@@ -1553,7 +1534,8 @@
         "issueRoot": "(datalading)",
         "openEvent": "Maak gebeurtenis oop",
         "loadError": "Kon nie oorgeslane gebeurtenisse laai nie.",
-        "empty": "Geen gebeurtenisse in hierdie tydvenster oorgeslaan nie."
+        "empty": "Geen gebeurtenisse in hierdie tydvenster oorgeslaan nie.",
+        "groupLabel": "Tipe"
       }
     },
     "waitFilterOperators": {
@@ -3538,7 +3520,6 @@
       "actions": {
         "eventCatalog": "Gebeurteniskatalogus",
         "newWorkflow": "Nuwe werkvloei",
-        "createFirst": "Skep u eerste werkvloei",
         "retry": "Probeer weer",
         "resetFilters": "Stel terug"
       },
@@ -3663,10 +3644,9 @@
           "categoryName": "Kategorie · Naam",
           "mostActive": "Aktiefste (7 d)"
         },
-        "apply": "Pas toe",
-        "clear": "Vee filters uit",
         "viewGrid": "Roosteraansig",
-        "viewList": "Lysaansig"
+        "viewList": "Lysaansig",
+        "category": "Kategorie"
       },
       "card": {
         "workflowsCount": "Werkvloeie: {{count}}",
@@ -3852,7 +3832,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Kon nie gebeurtenisse laai nie.",
         "workflowCreated": "Werkvloei geskep",
         "createWorkflowFailed": "Kon nie die werkvloei skep nie.",
         "detachConfirm": "Ontkoppel hierdie werkvloei van die gebeurtenis? Dit publiseer ’n nuwe weergawe sonder die sneller.",

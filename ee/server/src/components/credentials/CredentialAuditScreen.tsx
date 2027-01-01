@@ -15,16 +15,12 @@
  * restricted credential's trail.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
-import { StringDateRangePicker } from '@alga-psa/ui/components/DateRangePicker';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { Activity, Eye, PencilLine, RefreshCw, Users } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -37,7 +33,9 @@ import {
   ListPageHeading,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
-import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, dateRangeFilter, multiSelectFilter, userFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { getAllUsers } from '@alga-psa/user-composition/actions';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
@@ -128,47 +126,51 @@ function localDayBoundaryIso(day: string, edge: 'start' | 'end'): string | undef
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-function hasActiveFilters(filters: CredentialAuditFilterState): boolean {
-  return Boolean(
-    (filters.operations && filters.operations.length > 0)
-    || filters.actorUserId
-    || filters.clientId
-    || filters.from
-    || filters.to
-  );
-}
-
 export function CredentialAuditScreen() {
   const { t } = useTranslation('msp/credentials');
 
   const [context, setContext] = useState<CredentialsContext | null>(null);
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
 
-  const [operations, setOperations] = useState<CredentialAuditEventOperation[]>([]);
-  const [actorUserId, setActorUserId] = useState<string>('');
-  const [clientId, setClientId] = useState<string | null>(null);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const { operationLabel, actorLabel } = useCredentialAuditLabels();
+  const list = useListController({
+    id: 'credentials-audit',
+    filters: [
+      multiSelectFilter({
+        key: 'operation',
+        name: t('credentials.audit.filter.operation'),
+        options: CREDENTIAL_AUDIT_OPERATION_FILTERS.map(({ id }) => ({ value: id, label: operationLabel(id) })),
+      }),
+      userFilter({
+        key: 'actor',
+        name: t('credentials.audit.filter.actor'),
+        anyone: t('credentials.audit.filter.allActors'),
+        users,
+      }),
+      clientFilter({ key: 'clientId', name: t('credentials.audit.filter.client') }),
+      dateRangeFilter({ key: 'period', name: t('credentials.audit.filter.dateRange') }),
+    ],
+  });
+  const { values } = list.query;
 
   const filters = useMemo<CredentialAuditFilterState>(
     () => ({
-      operations,
-      actorUserId: actorUserId || undefined,
-      clientId: clientId ?? undefined,
-      from: from ? localDayBoundaryIso(from, 'start') : undefined,
-      to: to ? localDayBoundaryIso(to, 'end') : undefined,
+      operations: CREDENTIAL_AUDIT_OPERATION_FILTERS
+        .filter(({ id }) => values.operation.includes(id))
+        .flatMap(({ operations }) => operations),
+      actorUserId: values.actor || undefined,
+      clientId: values.clientId || undefined,
+      from: localDayBoundaryIso(values.period.from, 'start'),
+      to: localDayBoundaryIso(values.period.to, 'end'),
     }),
-    [operations, actorUserId, clientId, from, to]
+    [values]
   );
 
   const { events, nextCursor, isLoading, loadError, loadMore, refresh } = useCredentialAudit(
     filters,
     context?.tierOk === true && context?.canAudit === true
   );
-  const { operationLabel, actorLabel } = useCredentialAuditLabels();
   const { formatDate } = useFormatters();
-
-  const activeFilters = hasActiveFilters(filters);
 
   const summary = useMemo(() => {
     const visibleEvents = events ?? [];
@@ -205,24 +207,6 @@ export function CredentialAuditScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const toggleOperationFilter = useCallback((filterOperations: CredentialAuditEventOperation[]) => {
-    setOperations((prev) => {
-      const isSelected = filterOperations.every((operation) => prev.includes(operation));
-      if (isSelected) {
-        return prev.filter((operation) => !filterOperations.includes(operation));
-      }
-      return [...new Set([...prev, ...filterOperations])];
-    });
-  }, []);
-
-  const clearFilters = useCallback(() => {
-    setOperations([]);
-    setActorUserId('');
-    setClientId(null);
-    setFrom('');
-    setTo('');
   }, []);
 
   if (!context) {
@@ -284,7 +268,7 @@ export function CredentialAuditScreen() {
             onClick={() => void refresh()}
             disabled={isLoading}
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`mr-toolbar h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             {t('credentials.screen.refresh')}
           </Button>
         }
@@ -323,83 +307,7 @@ export function CredentialAuditScreen() {
 
       <ListCard id="credentials-audit-table">
         <ListToolbarSurface id="credentials-audit-filters">
-          <div className="space-y-head">
-            <div>
-              <div className="mb-label text-sm font-semibold text-[rgb(var(--color-text-700))]">
-                {t('credentials.audit.filter.operation')}
-              </div>
-              <div id="credentials-audit-operation-filters" className="grid gap-toolbar sm:grid-cols-2 lg:grid-cols-4">
-                {CREDENTIAL_AUDIT_OPERATION_FILTERS.map((filter) => {
-                  const checked = filter.operations.every((operation) => operations.includes(operation));
-                  return (
-                    <Checkbox
-                      key={filter.id}
-                      id={`credentials-audit-operation-${filter.id}`}
-                      size="sm"
-                      checked={checked}
-                      onChange={() => toggleOperationFilter(filter.operations)}
-                      label={operationLabel(filter.id)}
-                      containerClassName={`min-h-control cursor-pointer rounded-lg border px-block [&_label]:text-sm ${
-                        checked
-                          ? 'border-[rgb(var(--color-primary-400))] bg-primary-50 dark:bg-primary-500/20'
-                          : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            <div className="grid items-end gap-toolbar lg:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(300px,2fr)]">
-              <div className="flex min-w-0 flex-col gap-label">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('credentials.audit.filter.actor')}
-                </span>
-                <UserPicker
-                  id="credentials-audit-actor-filter"
-                  users={users}
-                  value={actorUserId}
-                  onValueChange={setActorUserId}
-                  placeholder={t('credentials.audit.filter.allActors')}
-                  unassignedLabel={t('credentials.audit.filter.allActors')}
-                  labelStyle="none"
-                  buttonWidth="full"
-                  className="min-w-[180px]"
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-label">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('credentials.audit.filter.client')}
-                </span>
-                <ClientPicker
-                  id="credentials-audit-client-filter"
-                  searchClients={searchClientsForPicker}
-                  selectedClientId={clientId}
-                  onSelect={setClientId}
-                  placeholder={t('credentials.audit.filter.allClients')}
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-label">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('credentials.audit.filter.dateRange')}
-                </span>
-                <StringDateRangePicker
-                  id="credentials-audit-date-range"
-                  value={{ from, to }}
-                  onChange={(range) => {
-                    setFrom(range.from);
-                    setTo(range.to);
-                  }}
-                  fromPlaceholder={t('credentials.audit.filter.fromDate')}
-                  toPlaceholder={t('credentials.audit.filter.toDate')}
-                />
-              </div>
-              {activeFilters && (
-                <Button id="credentials-audit-clear-filters" variant="ghost" size="sm" className="justify-self-start" onClick={clearFilters}>
-                  {t('credentials.audit.clearFilters')}
-                </Button>
-              )}
-            </div>
-          </div>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
 
         <ListCardBody>
@@ -415,7 +323,7 @@ export function CredentialAuditScreen() {
             </p>
           ) : events && events.length === 0 ? (
             <p id="credentials-audit-empty" className="text-sm text-[rgb(var(--color-text-500))]">
-              {activeFilters ? t('credentials.audit.emptyFiltered') : t('credentials.audit.empty')}
+              {list.isFiltered ? t('credentials.audit.emptyFiltered') : t('credentials.audit.empty')}
             </p>
           ) : (
             <div className="overflow-x-auto">

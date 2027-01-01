@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KitManager } from './KitManager';
 
 const getKitDetail = vi.fn();
@@ -10,6 +10,10 @@ const createKitProduct = vi.fn();
 const listKitTenantUnits = vi.fn(async () => [] as Array<{ code: string; label: string }>);
 const registerKitTenantUnit = vi.fn();
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../actions', () => ({
   addKitComponent: vi.fn(),
   createKitProduct: (...args: unknown[]) => createKitProduct(...args),
@@ -32,7 +36,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
       const replacements = typeof fallback === 'object' ? fallback : values ?? {};
       return template.replace(/{{(\w+)}}/g, (_match, name) => String(replacements[name] ?? ''));
   };
-  return { useTranslation: () => ({ t }) };
+  return {
+    useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+    useOptionalI18n: () => null,
+    useTranslation: () => ({ t }),
+  };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -141,6 +149,9 @@ afterEach(() => {
   listKitTenantUnits.mockImplementation(async () => []);
 });
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('KitManager pricing policy UI', () => {
   it('renders sum as calculated, fixed as one field, and keeps Create kit conditional', async () => {
     getKitDetail.mockResolvedValue(detail);
@@ -157,7 +168,7 @@ describe('KitManager pricing policy UI', () => {
     expect(document.querySelector('#kit-fixed-price')).toBeNull();
     expect(screen.getByText('Component selling prices × quantity')).toBeTruthy();
     expect(screen.getByText(/\$250\.00 each/)).toBeTruthy();
-    expect(screen.getByText(/\$500\.00 extended/)).toBeTruthy();
+    expect(screen.getByText(/\$500\.00 extended/).className).toContain('tabular-nums');
     expect(document.querySelector('#kit-create-sales-order-link')?.getAttribute('href'))
       .toBe('/msp/inventory/sales-orders?create=1&service_id=kit-1');
     expect(document.querySelector('#kit-view-sales-orders-link')?.getAttribute('href'))
@@ -217,7 +228,7 @@ describe('KitManager pricing policy UI', () => {
     fireEvent.change(document.querySelector('#kits-search')!, { target: { value: 'missing kit' } });
     expect(screen.getByText('No kits match those filters.')).toBeTruthy();
     fireEvent.change(document.querySelector('#kits-search')!, { target: { value: '' } });
-    fireEvent.change(document.querySelector('#kits-status-filter')!, { target: { value: 'no_bom' } });
+    fireEvent.change(document.querySelector('#kits-filter-status')!, { target: { value: 'no_bom' } });
     expect(screen.getByText('No kits match those filters.')).toBeTruthy();
   });
 

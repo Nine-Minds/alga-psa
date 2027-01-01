@@ -28,6 +28,6 @@ export function PageHeaderActionsOutlet() {
 /** Shows its children in the page header of the scope around it; without a scope, where it stands. */
 export function PageHeaderActions({ children }: { children: React.ReactNode }) {
   const outlet = React.useContext(OutletContext);
-  if (outlet === undefined) return <div className="mb-page-head flex flex-wrap items-center justify-end gap-toolbar">{children}</div>;
+  if (outlet === undefined) return <div className="mb-page-head flex flex-wrap items-center justify-end gap-toolbar" data-action-row>{children}</div>;
   return outlet ? createPortal(children, outlet) : null;
 }

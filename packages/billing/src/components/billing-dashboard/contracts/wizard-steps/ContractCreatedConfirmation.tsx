@@ -20,8 +20,8 @@ export function ContractCreatedConfirmation({ data }: ContractCreatedConfirmatio
   const groups = groupFirstInvoiceLines(firstInvoiceLines(data, t));
 
   return (
-    <div id="contract-wizard-created-confirmation" className="space-y-4" role="status">
-      <div className="flex items-center gap-2">
+    <div id="contract-wizard-created-confirmation" className="space-y-head" role="status">
+      <div className="flex items-center gap-toolbar">
         <CheckCircle2 className="h-5 w-5 text-[rgb(var(--color-status-success))]" />
         <h3 className="text-lg font-semibold">
           {t('wizardCreated.heading', {
@@ -30,7 +30,7 @@ export function ContractCreatedConfirmation({ data }: ContractCreatedConfirmatio
           })}
         </h3>
       </div>
-      <div className="space-y-1 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="space-y-fact text-sm text-[rgb(var(--color-text-500))]">
         <p className="font-medium text-[rgb(var(--color-text-700))]">
           {t('wizardCreated.firstInvoiceHeading', { defaultValue: 'First invoice' })}
         </p>
@@ -44,6 +44,7 @@ export function ContractCreatedConfirmation({ data }: ContractCreatedConfirmatio
             billingFrequency={group.billingFrequency}
             startDate={data.start_date}
             clientId={data.client_id}
+            billingProfileId={data.billing_profile_id}
             lineNames={group.names}
           />
         ))}

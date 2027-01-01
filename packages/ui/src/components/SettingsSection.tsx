@@ -5,12 +5,13 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Card, CardDescription, CardTitle } from './Card';
 import { Label } from './Label';
+import { LONG_WORDS, SectionColumns } from './SectionColumns';
 import { Switch } from './Switch';
 import '../styles/settings-section.css';
 
 /** The sections of a settings page, one block apart. */
 export function SettingsSections({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('space-y-block', className)}>{children}</div>;
+  return <div className={cn('space-y-block', className)} data-settings-sections>{children}</div>;
 }
 
 interface SettingsSectionProps {
@@ -35,9 +36,6 @@ interface SettingsSectionProps {
   className?: string;
 }
 
-// The columns follow the card's own width, not the window's, so the sidebar never squeezes them.
-const TWO_COLUMNS = '@[900px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] @[900px]:gap-x-8';
-
 /**
  * One setting group: what it is at the left, its fields at the right. In a card
  * under 900px wide the heading stands above the fields.
@@ -57,7 +55,7 @@ export function SettingsSection({
   const cardTitle = <CardTitle className={tone === 'danger' ? 'text-destructive' : undefined}>{title}</CardTitle>;
   const badgeRow = badges ? <div className="flex flex-wrap items-center gap-2">{badges}</div> : null;
   const text = (
-    <div className="min-w-0 space-y-title">
+    <div className={cn('min-w-0 space-y-title', LONG_WORDS)}>
       {badgeRow && !collapse ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {cardTitle}
@@ -89,10 +87,11 @@ export function SettingsSection({
   ) : foldButton ?? text;
 
   return (
-    <Card id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
-      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && !wide && TWO_COLUMNS)}>
+    // `data-card`: a group keeps the width of the groups around it. A table in it ends its own frame.
+    <Card data-card={undefined} id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
+      <SectionColumns stacked={!open || wide}>
         {actions ? (
-          <div className="flex flex-wrap items-start justify-between gap-toolbar">
+          <div className="flex flex-wrap items-start justify-between gap-toolbar" data-action-row>
             {/* The basis keeps a long description from pushing the actions to the next line. */}
             <div className="min-w-0 flex-[1_1_12rem]">{heading}</div>
             <div className="flex flex-wrap items-center gap-toolbar">{actions}</div>
@@ -100,9 +99,18 @@ export function SettingsSection({
         ) : heading}
         {/* `data-settings-group` gives the dropdowns, dates and number fields their one width. */}
         {open ? <div className="min-w-0 space-y-field" data-settings-group>{children}</div> : null}
-      </div>
+      </SectionColumns>
     </Card>
   );
+}
+
+/**
+ * A table of a group with the filter row above it. A group is as wide as the groups around it and its
+ * table often is not; in this holder the filter row ends where the table does (useTableCard), so what
+ * stands at the end of the row stands above the last column.
+ */
+export function SettingsList({ children }: { children: React.ReactNode }) {
+  return <div className="space-y-field" data-list-card="">{children}</div>;
 }
 
 interface SettingsFieldProps {

@@ -35,7 +35,6 @@
       "advancedSettings": "Gevorderde instellings",
       "edit": "Wysig",
       "delete": "Skrap",
-      "addNew": "Voeg nuwe belastingtarief by",
       "add": "Voeg belastingtarief by",
       "update": "Werk belastingtarief by",
       "cancel": "Kanselleer"
@@ -54,8 +53,7 @@
       },
       "placeholders": {
         "loadingRegions": "Streke word gelaai...",
-        "selectRegion": "Kies belastingstreek",
-        "percentage": "Voer persentasie in"
+        "selectRegion": "Kies belastingstreek"
       },
       "activeHint": "Onaktiewe tariewe word geïgnoreer wanneer belasting op fakture bereken word.",
       "regionDescription": "Hierdie tarief geld vir fakture waarop belasting in {{region}} gehef word."
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Om belastingkomponente te gebruik, merk die tarief as saamgestel wanneer u dit wysig."
     },
     "brackets": {
-      "intro": "By progressiewe belasting geld elke kerf se tarief net vir die deel van die bedrag wat in daardie kerf val.",
       "precedence": "As u belastingkerwe opstel, geniet die tariewe vir dié kerwe voorrang bo die vaste persentasie."
     }
   },
@@ -264,13 +261,11 @@
       "configurationType": "Opstellingstipe",
       "quantity": {
         "label": "Hoeveelheid",
-        "placeholder": "Voer hoeveelheid in",
         "help": "Aantal eenhede van hierdie diens",
         "errorNegative": "Die hoeveelheid kan nie negatief wees nie."
       },
       "customRate": {
         "label": "Pasgemaakte tarief",
-        "placeholder": "Voer tarief in",
         "placeholderDefault": "Verstek: {{rate}}",
         "helpCustom": "Pasgemaakte tarief vir hierdie diens",
         "helpUseDefault": "Laat die veld leeg om die verstektarief ({{rate}}) te gebruik.",
@@ -297,7 +292,6 @@
       },
       "unitRate": {
         "label": "Eenheidstarief",
-        "placeholder": "0.00",
         "help": "Die tarief wat elke dienstydperk per gebruikersplek of eenheid gehef word."
       }
     },
@@ -325,13 +319,11 @@
     "fields": {
       "minimumBillableTime": {
         "label": "Minimum faktureerbare tyd (minute)",
-        "placeholder": "15",
         "help": "Minimum tyd om te faktureer (bv. 15 minute)",
         "errorNegative": "Die minimum faktureerbare tyd kan nie negatief wees nie."
       },
       "roundUpToNearest": {
         "label": "Interval vir afronding na bo (minute)",
-        "placeholder": "15",
         "help": "Rond elke tydinskrywing na bo af tot die naaste veelvoud van die interval.",
         "errorNegative": "Die afrondingsinterval kan nie negatief wees nie."
       },
@@ -341,7 +333,6 @@
       },
       "newUserTypeRate": {
         "label": "Tarief",
-        "placeholder": "Voer tarief in",
         "errorNegative": "Die tarief vir die gebruikerstipe kan nie negatief wees nie."
       }
     },
@@ -378,7 +369,6 @@
       },
       "minimumUsage": {
         "label": "Minimumverbruik",
-        "placeholder": "0",
         "help": "Die minimum wat vir aangetekende verbruik geld (0 vir geen minimum nie). Dit geld slegs as daar ’n verbruiksinskrywing vir die tydperk is, selfs al is nul uitdruklik aangeteken. Die minimum lei op sigself nooit tot ’n heffing nie.",
         "errorNegative": "Die minimumverbruik kan nie negatief wees nie.",
         "labelAdditive": "Minimum per inskrywing",
@@ -422,7 +412,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Totale aantal minute",
-        "placeholder": "Voer die totale aantal minute in",
         "help": "Die totale aantal minute in die urepoel vir hierdie kontrakreël",
         "errorPositive": "Die totale aantal minute moet groter as nul wees."
       },
@@ -435,7 +424,6 @@
       },
       "overageRate": {
         "label": "Oorskrydingstarief",
-        "placeholder": "Voer oorskrydingstarief in",
         "help": "Die uurtarief vir ure wat bo die urepoel se perk gebruik word",
         "errorNegative": "Die oorskrydingstarief kan nie negatief wees nie."
       },

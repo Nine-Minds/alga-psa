@@ -23,6 +23,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from 'react-i18next';
 import { InvoiceEmailCopies } from './InvoiceEmailCopies';
 
@@ -329,7 +330,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       id="send-invoice-email-dialog"
       className="max-w-2xl"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="send-invoice-email-cancel"
             variant="outline"
@@ -353,7 +354,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
                 {t('sendEmail.actions.sending', {
                   count: Math.max(validRecipientCount, 1),
                   defaultValue:
@@ -364,7 +365,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-2" />
+                <Mail className="h-4 w-4 mr-toolbar" />
                 {validRecipientCount > 0
                   ? t('sendEmail.actions.send', {
                       count: validRecipientCount,
@@ -381,16 +382,16 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       )}
     >
       {loading ? (
-        <div className="flex items-center justify-center py-12">
+        <div className="flex items-center justify-center py-empty">
           <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
-          <span className="ml-3 text-muted-foreground">
+          <span className="ml-block text-muted-foreground">
             {t('sendEmail.loading', { defaultValue: 'Loading recipient information...' })}
           </span>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-field">
           {senders.length > 1 && (!algaPayEnabled || deliveryMode !== 'delegated') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <label htmlFor="invoice-email-sender-select" className="text-sm font-medium">
                 {t('sendEmail.fields.from', { defaultValue: 'From' })}
               </label>
@@ -403,8 +404,8 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             </div>
           )}
           {algaPayEnabled && (
-            <div className="space-y-3">
-              <div className="space-y-2">
+            <div className="space-y-field">
+              <div className="space-y-label">
                 <label htmlFor="invoice-email-delivery-mode-select" className="text-sm font-medium">
                   {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery method' })}
                 </label>
@@ -440,17 +441,15 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                   ]}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <label
                   htmlFor="invoice-email-resend-checkbox"
-                  className="flex items-center gap-2 text-sm font-medium cursor-pointer"
+                  className="flex items-center gap-toolbar text-sm font-medium cursor-pointer"
                 >
-                  <input
+                  <Checkbox
                     id="invoice-email-resend-checkbox"
-                    type="checkbox"
                     checked={isResend}
                     onChange={(event) => setIsResend(event.target.checked)}
-                    className="h-4 w-4 rounded border-[rgb(var(--color-border-300))] text-primary-600 focus:ring-primary-500"
                   />
                   <span>
                     {t('sendEmail.resend.label', {
@@ -467,9 +466,9 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             </div>
           )}
           {/* Summary */}
-          <div className="bg-muted rounded-lg p-4">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
+          <div className="bg-muted rounded-lg p-tile">
+            <div className="flex items-center gap-block">
+              <div className="flex items-center gap-toolbar">
                 <Mail className="h-5 w-5 text-primary-500" />
                 <span className="font-medium">
                   {t('sendEmail.summary.invoices', {
@@ -482,7 +481,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 </span>
               </div>
               {validRecipientCount > 0 && (
-                <div className="flex items-center gap-2 text-green-600">
+                <div className="flex items-center gap-toolbar text-green-600">
                   <CheckCircle className="h-4 w-4" />
                   <span>
                     {t('sendEmail.summary.readyToSend', {
@@ -493,7 +492,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 </div>
               )}
               {invalidRecipientCount > 0 && (
-                <div className="flex items-center gap-2 text-amber-600">
+                <div className="flex items-center gap-toolbar text-amber-600">
                   <AlertCircle className="h-4 w-4" />
                   <span>
                     {t('sendEmail.summary.missingEmail', {
@@ -507,15 +506,15 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           </div>
 
           {/* Recipients List */}
-          <div className="space-y-3">
+          <div className="space-y-head">
             <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('sendEmail.recipients.title', { defaultValue: 'Recipients' })}
             </h3>
-            <div className="max-h-64 overflow-y-auto space-y-2">
+            <div className="max-h-64 overflow-y-auto space-y-board-card">
               {recipients.map((recipient) => (
                 <div
                   key={recipient.invoiceId}
-                  className={`border rounded-lg p-4 ${
+                  className={`border rounded-lg p-tile ${
                     recipient.recipientEmail && recipient.invoiceStatus !== 'cancelled'
                       ? 'border-[rgb(var(--color-border-200))] bg-card'
                       : 'border-warning/30 bg-warning/10'
@@ -524,7 +523,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       {/* Invoice Info */}
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex items-center gap-toolbar mb-head">
                         <FileText className="h-4 w-4 text-muted-foreground" />
                         <span className="font-medium">{recipient.invoiceNumber}</span>
                         <span className="text-muted-foreground">-</span>
@@ -532,7 +531,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                       </div>
 
                       {/* Client */}
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                      <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-fact">
                         <Building className="h-4 w-4 text-muted-foreground" />
                         <span>{recipient.clientName}</span>
                       </div>
@@ -543,7 +542,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           Hidden for an unsegmented client (D6). */}
                       {recipient.clientHasMultipleBillingProfiles ? (
                         <div
-                          className="flex items-center gap-2 text-sm text-muted-foreground mb-1"
+                          className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label"
                           data-automation-id={`send-invoice-billing-profile-${recipient.invoiceId}`}
                         >
                           <Layers className="h-4 w-4 text-muted-foreground" />
@@ -561,7 +560,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {/* Recipient */}
                       {recipient.invoiceStatus === 'cancelled' ? (
-                        <div className="flex items-center gap-2 text-sm text-warning">
+                        <div className="flex items-center gap-toolbar text-sm text-warning">
                           <AlertCircle className="h-4 w-4" />
                           <span>
                             {t('sendEmail.invoiceCancelledRefusal', {
@@ -570,7 +569,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           </span>
                         </div>
                       ) : recipient.recipientEmail ? (
-                        <div className="flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-toolbar text-sm">
                           <User className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{recipient.recipientName}</span>
                           <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
@@ -579,7 +578,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           </span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2 text-sm text-warning">
+                        <div className="flex items-center gap-toolbar text-sm text-warning">
                           <AlertCircle className="h-4 w-4 shrink-0" />
                           <span>{noRecipientText(recipient)}</span>
                         </div>
@@ -587,7 +586,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {recipient.recipientEmail && recipient.invoiceStatus !== 'cancelled' ? (
                         isAlgaPayDelivery(recipient) ? (
-                          <p className="mt-1 text-xs text-muted-foreground">{algaPayCopiesNote}</p>
+                          <p className="mt-fact text-xs text-muted-foreground">{algaPayCopiesNote}</p>
                         ) : (
                           <InvoiceEmailCopies
                             invoiceId={recipient.invoiceId}
@@ -604,7 +603,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                       ) : null}
 
                       {recipient.invoiceStatus === 'paid' ? (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                        <div className="flex items-center gap-toolbar text-sm text-muted-foreground mt-1">
                           <CheckCircle className="h-4 w-4" />
                           <span>
                             {t('sendEmail.paidReceiptNotice', {
@@ -616,7 +615,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {algaPayEnabled && recipient.existingDeliveryStatus ? (
                         <div
-                          className="text-xs text-muted-foreground mt-1"
+                          className="text-xs text-muted-foreground mt-fact"
                           data-automation-id={`send-invoice-delivery-status-${recipient.invoiceId}`}
                         >
                           {t('sendEmail.resend.previousDelivery', {
@@ -628,7 +627,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {/* Due Date */}
                       {recipient.dueDate && (
-                        <div className="text-xs text-muted-foreground mt-1">
+                        <div className="text-xs text-muted-foreground mt-fact">
                           {t('sendEmail.fields.due', { defaultValue: 'Due' })}: {recipient.dueDate}
                         </div>
                       )}
@@ -641,9 +640,9 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
               {errors.map((error, index) => (
                 <div
                   key={`error-${index}`}
-                  className="border border-destructive/30 bg-destructive/10 rounded-lg p-4"
+                  className="border border-destructive/30 bg-destructive/10 rounded-lg p-tile"
                 >
-                  <div className="flex items-center gap-2 text-sm text-destructive">
+                  <div className="flex items-center gap-toolbar text-sm text-destructive">
                     <AlertCircle className="h-4 w-4" />
                     <span>
                       {error.messageKey
@@ -657,7 +656,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           </div>
 
           {/* Custom Message (Optional) */}
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('sendEmail.fields.additionalMessage', { defaultValue: 'Additional message' })}
             </label>
@@ -673,8 +672,8 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           </div>
 
           {/* Email Preview Info */}
-          <div className="text-sm text-muted-foreground bg-blue-50 border border-blue-100 rounded-lg p-3">
-            <p className="flex items-start gap-2">
+          <div className="text-sm text-muted-foreground bg-blue-50 border border-blue-100 rounded-lg p-tile">
+            <p className="flex items-start gap-toolbar">
               <Mail className="h-4 w-4 mt-0.5 text-blue-500" />
               <span>
                 {t('sendEmail.preview', {

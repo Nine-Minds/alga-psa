@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -51,17 +52,6 @@ const InteractionStatusSettings = (): React.JSX.Element => {
   // Delete confirmation state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [statusToDelete, setStatusToDelete] = useState<IStatus | null>(null);
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   useEffect(() => {
     const initUser = async () => {
@@ -260,14 +250,13 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.name'),
       dataIndex: 'name',
-      width: '25%',
-      minWidth: '140px',
+      kind: 'name',
     },
     {
       title: t('interactions.statuses.table.status'),
       dataIndex: 'is_closed',
-      width: '35%',
-      minWidth: '240px',
+      kind: 'status',
+      keep: 1,
       render: (value, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <span className="text-sm mr-2">
@@ -290,8 +279,8 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.default'),
       dataIndex: 'is_default',
-      width: '20%',
-      minWidth: '190px',
+      kind: 'status',
+      keep: 2,
       render: (_, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <Switch
@@ -312,14 +301,14 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.order'),
       dataIndex: 'order_number',
-      width: '10%',
-      minWidth: '110px',
+      kind: 'number',
+      keep: 3,
       render: (value) => value || 0,
     },
     {
       title: t('interactions.statuses.table.actions'),
       dataIndex: 'action',
-      width: '10%',
+      kind: 'actions',
       render: (_, item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -367,22 +356,17 @@ const InteractionStatusSettings = (): React.JSX.Element => {
         data={statuses.filter(s => s.status_type === STATUS_TYPE).sort((a, b) => (a.order_number || 0) - (b.order_number || 0))}
         columns={statusColumns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
       />
 
       <SettingsRow>
-        <Button
+        <CreateButton
           id='add-interaction-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-        >
-          <Plus className="h-4 w-4 mr-2" /> {t('interactions.statuses.actions.addStatus')}
-        </Button>
+          label={t('interactions.statuses.actions.addStatus')}
+        />
         <Button
           id='import-interaction-statuses-button'
           onClick={handleImportStatuses}

@@ -28,6 +28,8 @@ export type ConversationAccess =
 
 export type ConversationAccessProvider = (
   db: Knex | Knex.Transaction, owner: ConversationOwnerRef, actor: ConversationActor,
+  // Read-only callers need the same record scope without probing mutation admission.
+  options?: { readOnly?: boolean },
 ) => Promise<ConversationProviderDecision>;
 
 interface Providers { primary: Map<string, ConversationAccessProvider>; shared: Map<string, ConversationAccessProvider> }
@@ -56,21 +58,23 @@ export const isConversationUuid = (value: unknown): value is string => typeof va
 
 const DENIED = { status: 'denied' } as const;
 
-/** Fails closed: a malformed id, unknown owner type, missing provider or provider error is `denied`.
- * Says nothing about the capability gate; the conversation primitives apply that. */
+/** Fails closed: a malformed id, unknown owner type, missing provider or provider error is `denied` unless a durable caller
+ * opts to handle provider errors as retryable failures. Says nothing about the capability gate; the conversation primitives apply that. */
 export async function resolveConversationAccess(
-  owner: ConversationOwnerRef, actor: ConversationActor, options: { db?: Knex | Knex.Transaction } = {},
+  owner: ConversationOwnerRef, actor: ConversationActor,
+  options: { db?: Knex | Knex.Transaction; throwOnProviderError?: boolean; readOnly?: boolean } = {},
 ): Promise<ConversationAccess> {
   if (![owner?.tenant, owner?.ownerId, actor?.tenant, actor?.userId].every(isConversationUuid)) return DENIED;
   const provider = registry().primary.get(owner.ownerType);
   if (!provider) return DENIED;
   try {
     const db = options.db ?? await getConnection(owner.tenant);
-    let decision = await provider(db, owner, actor);
+    const admission = { readOnly: options.readOnly };
+    let decision = await provider(db, owner, actor, admission);
     if (decision.status === 'unsupported') {
       const shared = registry().shared.get(owner.ownerType);
       if (!shared) return { status: 'unsupported' };
-      decision = await shared(db, owner, actor);
+      decision = await shared(db, owner, actor, admission);
       if (decision.status === 'unsupported') return { status: 'unsupported' };
     }
     if (decision.status !== 'allowed' || decision.reader.tenant !== actor.tenant) return DENIED;
@@ -78,12 +82,13 @@ export async function resolveConversationAccess(
     const reader = decision.reader;
     const audiences = CONVERSATION_AUDIENCES.filter((audience) => isContentAudienceVisible(audience, contentOwner, reader));
     if (audiences.length === 0) return DENIED;
-    return { ...decision, canWrite: decision.canWrite === true, audiences };
+    return { ...decision, canWrite: !options.readOnly && decision.canWrite === true, audiences };
   } catch (error) {
     logger.warn('conversation_access_failed', {
       event: 'conversation_access_failed', ownerType: owner.ownerType, tenantId: owner.tenant,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (options.throwOnProviderError) throw error;
     return DENIED;
   }
 }

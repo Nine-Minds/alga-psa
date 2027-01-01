@@ -5,11 +5,12 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { calendarDisplayDates, calendarStoredDates, moveCalendarStart } from '../../lib/calendarDateDisplay';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -642,7 +643,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     }
 
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-block flex flex-wrap gap-toolbar">
         {artifacts.map((artifact) => {
           if (artifact.artifact_type === 'transcript' && !artifact.document_id && !artifact.download_url) {
             return null;
@@ -669,9 +670,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                 )}
                 {label}
               </a>
@@ -1094,31 +1095,25 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     setIsDeleteDialogOpen(true);
   };
 
+  // The pinned button row of whichever overlay holds the form.
+  const Footer = isInDrawer ? DrawerFooter : DialogFooter;
+
   // Create the content of the form
   const content = (
-    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className={`bg-white ${isInDrawer ? 'p-4' : 'px-0 pt-1 pb-2'} rounded-lg h-auto flex flex-col transition-all duration-300 z-10
-    ${isInDrawer ? 
-      'w-fit max-w-[90vw] shadow-none' : 
-      'max-w-[95vw] w-auto min-w-[300px] max-h-[90vh] shadow-none'
-      }`} noValidate
-    >
+    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="flex flex-col" noValidate>
       {isInDrawer && (
-        <div className="shrink-0 pb-4 border-b flex justify-between items-center">
-          <h2 className="text-xl font-bold">
-            {popupTitle}
-          </h2>
-        </div>
+        <DrawerHeader title={popupTitle} />
       )}
-      <div className={`flex-1 overflow-y-auto space-y-4 ${isInDrawer ? 'p-1' : ''}`}>
+      <div className="flex-1 space-y-block overflow-y-auto">
         {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
-              <p className="font-medium mb-2">
+              <p className="font-medium mb-head">
                 {t('entryPopup.validation.summaryTitle', {
                   defaultValue: 'Please fill in the required fields:',
                 })}
               </p>
-              <ul className="list-disc list-inside space-y-1">
+              <ul className="list-disc list-inside space-y-fact">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>
                 ))}
@@ -1129,21 +1124,21 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       </div>  
         {/* Display message for private events */}
         {privateEventMessage && (
-          <Alert variant="warning" className="mb-4">
+          <Alert variant="warning" className="mb-block">
             <AlertDescription>{privateEventMessage}</AlertDescription>
           </Alert>
         )}
 
         {/* Info badge for approved appointment requests */}
         {isAppointmentRequest && event && appointmentRequestData && appointmentRequestData.status === 'approved' && (
-          <Alert variant="success" className="mb-4">
+          <Alert variant="success" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('entryPopup.appointmentRequest.approved.title', {
                   defaultValue: 'Approved appointment',
                 })}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {appointmentRequestData.approved_at
                   ? t('entryPopup.appointmentRequest.approved.descriptionWithDate', {
                       defaultValue: 'This appointment originated from a client request and was approved on {{date}}.',
@@ -1154,14 +1149,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   })}
               </p>
               {appointmentRequestData.online_meeting_url && (
-                <div className="mt-3">
+                <div className="mt-block">
                   <Button
                     id="join-teams-meeting-entry-popup"
                     type="button"
                     variant="outline"
                     onClick={() => window.open(appointmentRequestData.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                   >
-                    <ExternalLink className="h-4 w-4 mr-2" />
+                    <ExternalLink className="h-4 w-4 mr-toolbar" />
                     {t('entryPopup.appointmentRequest.approved.joinTeamsMeeting', {
                       defaultValue: 'Join Teams meeting',
                     })}
@@ -1182,11 +1177,11 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
           const contactPhone = !ar.is_authenticated ? ar.requester_phone : null;
           if (!companyLabel && !contactName && !contactEmail && !contactPhone) return null;
           return (
-            <div className="mb-4 rounded border border-gray-200 bg-gray-50 p-3">
-              <p className="text-sm font-semibold text-gray-700 mb-2">
+            <div className="mb-block rounded border border-gray-200 bg-gray-50 p-tile">
+              <p className="text-sm font-semibold text-gray-700 mb-head">
                 {t('entryPopup.appointmentRequest.requesterInfo.title', { defaultValue: 'Requester info' })}
               </p>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              <div className="grid grid-cols-2 gap-x-block gap-y-fact text-sm">
                 {companyLabel && (
                   <div>
                     <div className="text-xs text-gray-500">
@@ -1234,7 +1229,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
         {/* Status display for declined/cancelled appointment requests */}
         {isAppointmentRequest && event && appointmentRequestData && (appointmentRequestData.status === 'declined' || appointmentRequestData.status === 'cancelled') && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Alert variant={appointmentRequestData.status === 'declined' ? 'destructive' : 'default'}>
               <AlertDescription>
                 <p className="font-medium">
@@ -1246,7 +1241,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         defaultValue: 'Cancelled appointment request',
                       })}
                 </p>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {appointmentRequestData.status === 'declined' && appointmentRequestData.declined_reason
                     ? t('entryPopup.appointmentRequest.declined.descriptionWithReason', {
                         defaultValue: 'This appointment request was declined: {{reason}}',
@@ -1271,7 +1266,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   defaultValue: 'Requested date & time',
                 })}
               </Label>
-              <div className="text-sm bg-gray-50 p-3 rounded border">
+              <div className="text-sm bg-gray-50 p-tile rounded border">
                 {formatDate(new Date(event.scheduled_start), { dateStyle: 'medium', timeStyle: 'short' })} - {formatDate(new Date(event.scheduled_end), { timeStyle: 'short' })}
               </div>
             </div>
@@ -1279,7 +1274,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {event.notes && (
               <div>
                 <Label>{t('entryPopup.fields.notes', { defaultValue: 'Notes' })}</Label>
-                <div className="text-sm bg-gray-50 p-3 rounded border whitespace-pre-wrap">
+                <div className="text-sm bg-gray-50 p-tile rounded border whitespace-pre-wrap">
                   {event.notes}
                 </div>
               </div>
@@ -1289,7 +1284,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
         {/* Appointment Request Approval UI - Only for PENDING requests */}
         {isAppointmentRequest && event && appointmentRequestData && appointmentRequestData.status === 'pending' && (
-          <div className="space-y-4">
+          <div className="space-y-field">
                 <Alert className="border-rose-200 bg-rose-50">
                   <AlertDescription>
                     <p className="font-medium text-rose-900">
@@ -1297,7 +1292,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         defaultValue: 'Pending appointment request',
                       })}
                     </p>
-                    <p className="text-sm text-rose-700 mt-1">
+                    <p className="text-sm text-rose-700 mt-fact">
                       {t('entryPopup.appointmentRequest.pending.description', {
                         defaultValue: 'This is an appointment request from a client. You can approve or decline it below.',
                       })}
@@ -1342,14 +1337,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       defaultValue: 'Scheduled date & time',
                     })}
                   </Label>
-                  <div className="text-sm bg-gray-50 p-3 rounded border">
+                  <div className="text-sm bg-gray-50 p-tile rounded border">
                     {formatDate(new Date(event.scheduled_start), { dateStyle: 'medium', timeStyle: 'short' })} - {formatDate(new Date(event.scheduled_end), { timeStyle: 'short' })}
                   </div>
                 </div>
 
                 <div>
                   <Label>{t('entryPopup.fields.notes', { defaultValue: 'Notes' })}</Label>
-                  <div className="text-sm bg-gray-50 p-3 rounded border whitespace-pre-wrap">
+                  <div className="text-sm bg-gray-50 p-tile rounded border whitespace-pre-wrap">
                     {event.notes || t('entryPopup.appointmentRequest.noNotes', {
                       defaultValue: 'No notes provided',
                     })}
@@ -1357,7 +1352,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 </div>
 
                 {!showDeclineForm ? (
-                  <div className="flex gap-2 pt-4">
+                  <div className="flex gap-toolbar">
                     <Button
                       id="approve-appointment-request"
                       onClick={handleApproveRequest}
@@ -1365,7 +1360,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <Check className="h-4 w-4 mr-2" />
+                      <Check className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.appointmentRequest.actions.approve', { defaultValue: 'Approve' })}
                     </Button>
                     <Button
@@ -1376,12 +1371,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <X className="h-4 w-4 mr-2" />
+                      <X className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.appointmentRequest.actions.decline', { defaultValue: 'Decline' })}
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-4 pt-4 border-t">
+                  <div className="space-y-field pt-field border-t">
                     <div>
                       <Label htmlFor="decline-reason">
                         {t('entryPopup.appointmentRequest.declineReasonLabel', {
@@ -1399,7 +1394,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       />
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex gap-toolbar">
                       <Button
                         id="confirm-decline-request"
                         variant="destructive"
@@ -1408,7 +1403,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         className="flex-1"
                         type="button"
                       >
-                        <X className="h-4 w-4 mr-2" />
+                        <X className="h-4 w-4 mr-toolbar" />
                         {t('entryPopup.appointmentRequest.actions.confirmDecline', {
                           defaultValue: 'Confirm decline',
                         })}
@@ -1434,14 +1429,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
         {/* Regular Edit Form - show if NOT an appointment request OR if it's an approved appointment request */}
         {(!isAppointmentRequest || (appointmentRequestData && appointmentRequestData.status === 'approved')) && (
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-field">
           <div className="relative">
             {viewOnly || !canEditFields || lockWorkItem || isSourceOwnedWorkItemType(entryData.work_item_type) ? (
-              <div className="flex justify-between items-start gap-3 pt-1 pb-4">
+              <div className="flex justify-between items-start gap-block">
                 {selectedWorkItem ? (
                   <div className="min-w-0 flex-1 text-sm text-gray-500 space-y-0.5">
                     {!hideWorkItemRow && (
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center justify-between gap-toolbar">
                       <div className="min-w-0 truncate">
                         <span>{getWorkItemLabel(selectedWorkItem.type)}</span>
                         <span aria-hidden="true"> · </span>
@@ -1489,7 +1484,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             ) : !selectedWorkItem && entryData.work_item_id && !ENTRY_OWNED_WORK_ITEM_TYPES.has(entryData.work_item_type) ? (
               // Same as the read-only branch: the linked work item is still
               // loading, so don't flash the ad-hoc label in its place.
-              <div className="flex items-center p-2">
+              <div className="flex items-center">
                 <Skeleton
                   id="entry-popup-work-item-loading"
                   className="h-5 w-48"
@@ -1498,11 +1493,11 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 />
               </div>
             ) : (
-              <div className="flex items-start gap-3">
+              <div className="flex items-center gap-toolbar">
                 <div className="min-w-0 flex-1">
                   {selectedWorkItem ? (
-                    <div className="flex justify-between items-center p-2">
-                      <div>
+                    <div className="flex justify-between items-center gap-toolbar">
+                      <div className="min-w-0">
                         <div className="font-medium">{selectedWorkItem.name}</div>
                         <div className="text-sm text-[rgb(var(--color-text-500))]">
                           {getWorkItemLabel(selectedWorkItem.type)}
@@ -1534,9 +1529,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             )}
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-field">
           <div>
-            <label htmlFor="title" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-label">
               {t('entryPopup.fields.title', { defaultValue: 'Title' })}
             </label>
             <Input
@@ -1569,10 +1564,10 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             </div>
           )}
           {(showAssigneePicker || (entryData.assigned_user_ids?.length === 1 && entryData.assigned_user_ids[0] === currentUserId)) && (
-          <div className="flex gap-4 items-start">
+          <div className="flex flex-col gap-field sm:flex-row sm:items-start">
             {showAssigneePicker && (
               <div className="flex-1">
-                <label htmlFor="assigned_users" className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="assigned_users" className="block text-sm font-medium text-gray-700 mb-label">
                   {isGroupCalendarEntry
                     ? t('entryPopup.fields.assignedUsersOptional', { defaultValue: 'Assigned users' })
                     : t('entryPopup.fields.assignedUsers', { defaultValue: 'Assigned users *' })}
@@ -1608,7 +1603,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             )}
           </div>
           )}
-          <div className="flex gap-4">
+          <div className="flex flex-col gap-field sm:flex-row">
             <div className="flex-1">
               <label className="block text-sm font-medium text-gray-700">
                 {t('entryPopup.fields.start', { defaultValue: 'Start *' })}
@@ -1628,7 +1623,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     scheduled_end: moveCalendarStart(date, prev, event, intendedDurationRef.current)
                   }));
                 }}
-                className="mt-1"
+                className="mt-label"
                 disabled={!canEditFields} // Disable based on permissions
               />
             </div>
@@ -1663,14 +1658,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     scheduled_end: date
                   }));
                 }}
-                className="mt-1"
+                className="mt-label"
                 minDate={entryData.scheduled_start}
                 disabled={!canEditFields} // Disable based on permissions
               />
             </div>
           </div>
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-label">
               {t('entryPopup.fields.notes', { defaultValue: 'Notes' })}
             </label>
             <TextArea
@@ -1694,7 +1689,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   variant="outline"
                   onClick={() => window.open(entryTeamsMeeting.join_url, '_blank', 'noopener,noreferrer')}
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  <ExternalLink className="h-4 w-4 mr-toolbar" />
                   {t('entryPopup.teamsMeeting.join', { defaultValue: 'Join Teams meeting' })}
                 </Button>
               </div>
@@ -1712,7 +1707,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       variant="outline"
                       disabled
                     >
-                      <Video className="h-4 w-4 mr-2" />
+                      <Video className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}
                     </Button>
                   </span>
@@ -1727,7 +1722,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   onClick={handleCreateTeamsMeeting}
                   disabled={isCreatingTeamsMeeting}
                 >
-                  <Video className="h-4 w-4 mr-2" />
+                  <Video className="h-4 w-4 mr-toolbar" />
                   {isCreatingTeamsMeeting
                     ? t('entryPopup.teamsMeeting.creating', { defaultValue: 'Creating Teams meeting…' })
                     : t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}
@@ -1736,35 +1731,31 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             ) : null
           )}
         </div>
-        <div className="space-y-4">
-          {/* LEVERAGE: pattern recurrence-engine — inline recurrence UI should move onto RecurrenceRuleEditor / shared/lib/recurrence */}
-          <div className="relative z-10">
-            <CustomSelect
-              label={t('entryPopup.recurrence.label', { defaultValue: 'Recurrence' })}
-              value={recurrencePattern?.frequency || 'none'}
-              onValueChange={handleRecurrenceChange}
-              options={recurrenceOptions}
-              disabled={!canEditFields} // Disable based on permissions
-            />
-          </div>
+        {/* LEVERAGE: pattern recurrence-engine — inline recurrence UI should move onto RecurrenceRuleEditor / shared/lib/recurrence */}
+        <div className="relative z-10">
+          <CustomSelect
+            label={t('entryPopup.recurrence.label', { defaultValue: 'Recurrence' })}
+            value={recurrencePattern?.frequency || 'none'}
+            onValueChange={handleRecurrenceChange}
+            options={recurrenceOptions}
+            containerClassName="mb-0"
+            disabled={!canEditFields} // Disable based on permissions
+          />
         </div>
         {recurrencePattern && (
-          <div className="space-y-4">
-            <div className="flex gap-4">
+          <div className="space-y-field">
+            <div className="flex gap-field">
               <div className="flex-1">
-                <label htmlFor="interval" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="interval" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}
                 </label>
-                <Input
+                <NumericInput
                   id="interval"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.interval}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, interval: value };
@@ -1782,13 +1773,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   value={recurrencePattern.endDate ? 'date' : recurrencePattern.count ? 'count' : 'never'}
                   onValueChange={handleEndTypeChange}
                   options={endTypeOptions}
+                  containerClassName="mb-0"
                   disabled={!canEditFields} // Disable based on permissions
                 />
               </div>
             </div>
             {recurrencePattern.endDate && (
               <div>
-                <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })}
                 </label>
                 <DatePicker
@@ -1804,19 +1796,16 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             )}
             {recurrencePattern.count && (
               <div>
-                <label htmlFor="count" className="block text-sm font-medium text-gray-700">
+                <label htmlFor="count" className="block text-sm font-medium text-gray-700 mb-label">
                   {t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}
                 </label>
-                <Input
+                <NumericInput
                   id="count"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.count}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, count: value };
@@ -1830,7 +1819,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               </div>
             )}
             {recurrencePattern.frequency === 'daily' && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Switch
                   id="workdays-only"
                   checked={recurrencePattern.workdaysOnly ?? true}
@@ -1856,7 +1845,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         </div>
         )}
 
-      <DrawerFooter className="items-center gap-3">
+      <Footer className="items-center">
         {/* Destructive action sits apart from the primary pair, styled as a quiet action. */}
         {showDeleteButton && (
           <Button
@@ -1893,7 +1882,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             saveDisabled={isEditing && !canEditFields}
           />
         )}
-      </DrawerFooter>
+      </Footer>
     </form>
   );
 

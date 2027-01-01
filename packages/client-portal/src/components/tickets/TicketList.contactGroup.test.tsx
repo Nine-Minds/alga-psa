@@ -13,7 +13,11 @@ const state = vi.hoisted(() => ({
   ].map((row) => ({ ...row, title: row.ticket_id, entered_at: '2026-01-01', status_id: 'open' })),
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => null, useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => state.translation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+  useTranslation: () => state.translation,
+}));
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getClientTickets: async () => state.tickets, isInClientContactGroup: async () => state.inGroup,
   updateTicketStatus: vi.fn(), getClientPortalTicketStatuses: async () => [],
@@ -25,13 +29,7 @@ vi.mock('@alga-psa/teams/actions', () => ({ getTeamAvatarUrlsBatchAction: async 
 vi.mock('@alga-psa/ui/components', () => ({ ResponseStateBadge: () => null }));
 vi.mock('./ClientAddTicket', () => ({ ClientAddTicket: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, options, value, onValueChange }: any) => id
-    ? <select data-testid={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
-        {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    : null,
-}));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
@@ -44,12 +42,12 @@ vi.mock('@alga-psa/tickets/lib', async () => ({
   ...await import('@alga-psa/tickets/lib/ticketStatusFilter'),
   ...await import('@alga-psa/tickets/lib/ticketListPresentation'),
 }));
-vi.mock('@alga-psa/tickets/components', () => ({ CategoryPicker: () => null }));
+vi.mock('@alga-psa/tickets/components/CategoryPicker', () => ({ default: () => null }));
 
 import { TicketList } from './TicketList';
 
 afterEach(cleanup);
-const FILTER = 'client-portal-ticket-group-filter';
+const groupFilter = () => screen.queryByRole('switch', { name: 'filters.sharedWithMyGroups' });
 
 it('names the group on a shared ticket and filters to the tickets shared with my groups', async () => {
   state.inGroup = true;
@@ -58,7 +56,7 @@ it('names the group on a shared ticket and filters to the tickets shared with my
   expect(screen.getByText('contactGroup.sharedWithGroup:Finance')).toBeTruthy();
   expect(screen.getByText('contactGroup.sharedWithGroup:Board room')).toBeTruthy();
 
-  fireEvent.change(await screen.findByTestId(FILTER), { target: { value: 'my-groups' } });
+  fireEvent.click(await screen.findByRole('switch', { name: 'filters.sharedWithMyGroups' }));
   await waitFor(() => expect(screen.getAllByTestId('row')).toHaveLength(1));
   expect(screen.getByText('shared')).toBeTruthy();
 
@@ -70,5 +68,5 @@ it('offers no group filter to someone who is in no group', async () => {
   state.inGroup = false;
   render(<TicketList />);
   await waitFor(() => expect(screen.getAllByTestId('row')).toHaveLength(3));
-  expect(screen.queryByTestId(FILTER)).toBeNull();
+  expect(groupFilter()).toBeNull();
 });

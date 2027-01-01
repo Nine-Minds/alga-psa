@@ -44,6 +44,9 @@ import {
 import { PaymentProviderRegistry, PAYMENT_PROVIDER_TYPES } from './PaymentProviderRegistry';
 import { createStripePaymentProvider, StripeCheckoutRejectedError } from './StripePaymentProvider';
 import { SavedPaymentMethodService } from './SavedPaymentMethodService';
+import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
+import { stripeObjectId } from './stripeAchEligibility';
+import { pendingStripeAch, withStripeCheckoutLock } from './stripeAchCollection';
 import { AutopayService } from './AutopayService';
 import { signalInvoiceAutopay } from '../temporal/invoiceAutopay';
 import { recordTransaction } from 'server/src/lib/utils/transactionUtils';
@@ -174,6 +177,41 @@ export class PaymentService {
    * Returns existing active link if one exists and is not expired.
    */
   async getOrCreatePaymentLink(invoiceId: string, options?: { verifyCollection: true }): Promise<PaymentLinkResult | null> {
+    if (this.provider?.providerType !== 'stripe') return this.createOrReusePaymentLink(invoiceId, options);
+    return withStripeCheckoutLock(this.knex, this.tenantId, invoiceId, async (trx) => {
+      if (await pendingStripeAch(trx, this.tenantId, invoiceId)) {
+        throw new PaymentLinkError('payment_pending', 'A bank payment is already processing for this invoice.');
+      }
+      return this.createOrReusePaymentLink(invoiceId, options);
+    });
+  }
+
+  /**
+   * Closes or settles every Checkout Session before a bank debit. Returns false
+   * while any of them could still collect this invoice.
+   */
+  async clearCheckoutBeforeAch(invoiceId: string): Promise<boolean> {
+    // A replaced session was only cancelled locally and may still be open at Stripe.
+    await directCheckoutHolds(this.knex, this.tenantId, invoiceId)
+      .where({ status: 'cancelled' }).update({ status: 'expire_pending' });
+    await this.recoverCompletedCheckoutIntents(invoiceId);
+    await this.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+    const links = await this.tenantTable<IInvoicePaymentLink>('invoice_payment_links')
+      .where({ invoice_id: invoiceId, provider_type: 'stripe' })
+      .whereIn('status', ['active', 'expire_pending', 'completed', ...DIRECT_CHECKOUT_CREATING_STATUSES]);
+    for (const link of links) {
+      // The provider may hold a session whose id never reached us.
+      if ((DIRECT_CHECKOUT_CREATING_STATUSES as readonly string[]).includes(link.status)) return false;
+      const details = await this.provider?.getPaymentLinkStatus(link.external_link_id);
+      if (!details) return false;
+      if (details.status === 'cancelled' || details.status === 'failed' || details.status === 'refunded') continue;
+      if (details.status === 'succeeded' && await this.findRecordedPayment(invoiceId, details.paymentId)) continue;
+      return false;
+    }
+    return true;
+  }
+
+  private async createOrReusePaymentLink(invoiceId: string, options?: { verifyCollection: true }): Promise<PaymentLinkResult | null> {
     if (!this.provider) {
       logger.debug('[PaymentService] No payment provider configured', {
         tenantId: this.tenantId,
@@ -502,7 +540,9 @@ export class PaymentService {
       provider_type: event.provider,
       external_event_id: event.eventId,
       event_type: event.eventType,
-      event_data: event.payload as Record<string, unknown>,
+      event_data: this.requiresMinimalStripeEvent(event)
+        ? this.minimalStripeEventData(event)
+        : event.payload as Record<string, unknown>,
       invoice_id: event.invoiceId,
       processed: false,
       processing_status: 'processing',
@@ -587,14 +627,51 @@ export class PaymentService {
   /**
    * Handles specific webhook event types.
    */
+  private minimalStripeEventData(event: PaymentWebhookEvent) {
+    const object = (event.payload as any)?.data?.object;
+    return { id: event.eventId, type: event.eventType, objectId: object?.id,
+      paymentIntentId: event.paymentIntentId ?? stripeObjectId(object?.payment_intent),
+      setupIntentId: event.setupIntentId, chargeId: stripeObjectId(object?.charge ?? object?.latest_charge),
+      // A held refund is replayed from this row, so keep the fields the parser and its lookup read.
+      ...(event.eventType === 'charge.refunded' ? { data: { object: {
+        id: object?.id, payment_intent: stripeObjectId(object?.payment_intent), amount_refunded: object?.amount_refunded,
+        refunded: object?.refunded, currency: object?.currency, metadata: { invoice_id: object?.metadata?.invoice_id },
+      } } } : {}) };
+  }
+
+  private requiresMinimalStripeEvent(event: PaymentWebhookEvent): boolean {
+    const object = (event.payload as any)?.data?.object;
+    return !!(event.eventType.startsWith('setup_intent.') || event.eventType.startsWith('mandate.')
+      || object?.mode === 'setup' || object?.type === 'us_bank_account'
+      || object?.payment_method_types?.includes('us_bank_account') || object?.payment_method_details?.type === 'us_bank_account'
+      || event.eventType.startsWith('charge.dispute.'));
+  }
+
   private async handleWebhookEvent(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
     if (event.eventType === 'checkout.session.completed' && (event.payload as any)?.data?.object?.mode === 'setup') {
       await (await SavedPaymentMethodService.create(this.tenantId)).completeSetup(event.externalLinkId ?? '');
       return { success: true, paymentRecorded: false };
     }
-    if (event.eventType === 'setup_intent.succeeded' && event.setupIntentId) {
+    const object = (event.payload as any)?.data?.object;
+    if (event.setupIntentId && (event.eventType === 'setup_intent.succeeded'
+      || (event.eventType.startsWith('setup_intent.') && object?.payment_method_types?.includes('us_bank_account')))) {
+      if (object?.metadata?.tenant_id !== this.tenantId) return { success: true, paymentRecorded: false };
       await (await SavedPaymentMethodService.create(this.tenantId)).completeSetup(event.setupIntentId);
       return { success: true, paymentRecorded: false };
+    }
+    if (event.eventType === 'mandate.updated' && object?.status === 'inactive' && object?.payment_method_details?.type === 'us_bank_account') {
+      await (await SavedPaymentMethodService.create(this.tenantId)).invalidateBankMandate(object.id);
+      return { success: true, paymentRecorded: false };
+    }
+    // A card PaymentIntent can advertise ACH in its payment_method_types
+    // when Stripe chooses the available methods dynamically. The reservation
+    // identifies how Alga actually submitted this particular attempt.
+    const achAttempt = event.autopayAttemptId && event.eventType.startsWith('payment_intent.')
+      ? await this.tenantTable('invoice_autopay_attempts').where({ attempt_id: event.autopayAttemptId, is_ach: true }).first('attempt_id')
+      : null;
+    if (achAttempt || (event.eventType === 'charge.failed' && object?.payment_method_details?.type === 'us_bank_account')
+      || event.eventType === 'charge.dispute.created' || event.eventType === 'charge.dispute.closed') {
+      return (await AutopayService.create(this.tenantId)).handleAchWebhook(event);
     }
     if (event.eventType.startsWith('payment_method.') && event.externalPaymentMethodId) {
       await (await SavedPaymentMethodService.create(this.tenantId)).syncFromProviderEvent(event);
@@ -977,7 +1054,8 @@ export class PaymentService {
 
       // Stripe reports a cumulative total for this payment even after rollback.
       // A guarded posting (including a recovered early refund) pins that
-      // payment's subsequent snapshots to the same ledger policy.
+      // payment's subsequent snapshots to the same ledger policy. Unguarded
+      // rows also carry an event ID but are marked collection_guarded: false.
       const enforceCollection = flagEnabled ||
         Boolean(await this.pendingStripeRefunds(trx, invoiceId).where(function () {
           this.where({ external_event_id: event.eventId });
@@ -990,7 +1068,9 @@ export class PaymentService {
         }).first('event_id')) ||
         Boolean(event.paymentIntentId && await db.table('invoice_payments').where({
           invoice_id: invoiceId, reference_number: event.paymentIntentId, payment_method: 'stripe_refund',
-        }).whereRaw("metadata->>'stripe_event_id' IS NOT NULL").first('payment_id'));
+        }).whereRaw("metadata->>'stripe_event_id' IS NOT NULL")
+          .whereRaw("metadata->>'collection_guarded' IS DISTINCT FROM 'false'")
+          .first('payment_id'));
       // Commit ownership before provider recovery or posting can fail. A
       // settlement taking the invoice lock next must see and apply this offset.
       if (enforceCollection) {
@@ -1075,7 +1155,7 @@ export class PaymentService {
     };
   }
 
-  /** Runs under the invoice lock on the guarded path. */
+  /** Runs under the invoice lock. */
   private async postStripeRefund(
     trx: Knex.Transaction,
     invoice: InvoiceData,
@@ -1091,17 +1171,30 @@ export class PaymentService {
     const invalidateCheckout = () => db.table('invoice_payment_links')
       .where({ invoice_id: invoiceId, status: 'active' }).update({ status: 'expire_pending' });
 
-    if (enforceCollection) {
-      const recorded = db.table('invoice_payments').where({
-        invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe_refund',
-      });
-      const existing = await recorded.clone().whereRaw("metadata->>'stripe_event_id' = ?", [event.eventId])
-        .first('payment_id', 'amount');
-      if (existing) return { paymentId: existing.payment_id, amount: -Number(existing.amount), invoice, alreadyRecorded: true };
+    const recorded = db.table('invoice_payments').where({
+      invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe_refund',
+    });
+    const existing = await recorded.clone().whereRaw("metadata->>'stripe_event_id' = ?", [event.eventId])
+      .first('payment_id', 'amount');
+    if (existing) return { paymentId: existing.payment_id, amount: -Number(existing.amount), invoice, alreadyRecorded: true };
 
-      const original = event.paymentIntentId ? await db.table('invoice_payments')
-        .where({ invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe', status: 'completed' })
-        .where('amount', '>', 0).limit(2) : [];
+    const original = event.paymentIntentId ? await db.table('invoice_payments')
+      .where({ invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe', status: 'completed' })
+      .where('amount', '>', 0).limit(2) : [];
+    // Stripe reports a cumulative total, so only the part not yet in the ledger is new.
+    const refunded = await recorded.sum('amount as total').first();
+    const priorRefunds = -Number(refunded?.total ?? 0);
+    const delta = amount - priorRefunds;
+    // Other negative rows against the payment, such as an ACH return reversal.
+    const otherOffsets = original.length ? await db.table('invoice_payments')
+      .where({ invoice_id: invoiceId }).where('amount', '<', 0)
+      .whereRaw('(payment_method, reference_number) IS DISTINCT FROM (?, ?)', ['stripe_refund', reference])
+      .where(function () {
+        this.where({ reference_number: reference });
+        for (const row of original) this.orWhereRaw("metadata->>'reversed_payment_id' = ?", [row.payment_id]);
+      }).sum('amount as total').first() : undefined;
+
+    if (enforceCollection) {
       const captured = Number(original[0]?.amount);
       // Older payment rows carry currency in the matching transaction.
       const originalTransaction = original.length === 1 && !original[0].metadata?.currency
@@ -1113,18 +1206,8 @@ export class PaymentService {
       const invoiceCurrency = (invoice.currency_code || 'USD').toUpperCase();
       const currency = event.currency?.toUpperCase();
       const originalCurrency = String(original[0]?.metadata?.currency ?? originalTransaction?.metadata?.currency ?? '').toUpperCase();
-      const refunded = await recorded.sum('amount as total').first();
-      const priorRefunds = -Number(refunded?.total ?? 0);
-      const otherOffsets = original.length === 1 ? await db.table('invoice_payments')
-        .where({ invoice_id: invoiceId }).where('amount', '<', 0)
-        .whereRaw('(payment_method, reference_number) IS DISTINCT FROM (?, ?)', ['stripe_refund', reference])
-        .where(function () {
-          this.where({ reference_number: reference })
-            .orWhereRaw("metadata->>'reversed_payment_id' = ?", [original[0].payment_id]);
-        }).sum('amount as total').first() : undefined;
       const totalPayments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
         .sum('amount as total').first();
-      const delta = amount - priorRefunds;
 
       if (original.length !== 1 || currency !== invoiceCurrency || currency !== originalCurrency ||
           !Number.isSafeInteger(amount) || amount <= 0 ||
@@ -1134,11 +1217,27 @@ export class PaymentService {
         await invalidateCheckout();
         return 'held' as const;
       }
-
-      // Stripe reports cumulative refunds. An older snapshot has no new effect.
-      if (delta <= 0) return null;
       amount = delta;
+    } else {
+      // Never refund more than is left of the payment. Without a payment row
+      // (the refund arrived first) there is nothing to measure against.
+      const captured = original.reduce((total, row) => total + Number(row.amount), 0);
+      const refundable = original.length ? captured + Number(otherOffsets?.total ?? 0) - priorRefunds : delta;
+      amount = Math.min(delta, refundable);
+      if (delta > 0 && delta > refundable) {
+        logger.warn('[PaymentService] Stripe refund exceeds what is left of the payment', {
+          tenantId: this.tenantId,
+          invoiceId,
+          paymentIntentId: event.paymentIntentId,
+          eventId: event.eventId,
+          unrecordedRefund: delta,
+          recordedRefund: Math.max(0, amount),
+        });
+      }
     }
+
+    // An older or repeated snapshot has no new effect.
+    if (amount <= 0) return null;
 
     const [payment] = await db.table('invoice_payments').insert({
       tenant: this.tenantId,
@@ -1149,7 +1248,7 @@ export class PaymentService {
       reference_number: reference,
       notes: `Stripe refund via ${event.eventType}`,
       status: 'refunded',
-      ...(enforceCollection ? { metadata: { stripe_event_id: event.eventId } } : {}),
+      metadata: { stripe_event_id: event.eventId, ...(enforceCollection ? {} : { collection_guarded: false }) },
     }).returning('payment_id');
 
     await recordTransaction(trx, {
@@ -1175,7 +1274,8 @@ export class PaymentService {
     });
   }
 
-  private async applyPendingStripeRefunds(trx: Knex.Transaction, invoiceId: string, paymentIntentId: string) {
+  /** Shared with ACH settlement, which lands the payment outside the webhook recording path. */
+  async applyPendingStripeRefunds(trx: Knex.Transaction, invoiceId: string, paymentIntentId: string) {
     const pending = await this.pendingStripeRefunds(trx, invoiceId)
       .orderBy('created_at', 'asc').select('event_data');
     if (!pending.length || !this.provider) return [];
@@ -1852,6 +1952,9 @@ export class PaymentService {
    * Gets payment details for an invoice.
    */
   async getInvoicePaymentStatus(invoiceId: string): Promise<PaymentDetails | null> {
+    const pending = await pendingStripeAch(this.knex, this.tenantId, invoiceId);
+    if (pending) return { paymentId: pending.payment_intent_id ?? pending.attempt_id, status: 'pending',
+      amount: Number(pending.amount), currency: pending.currency, createdAt: new Date(pending.created_at), paymentMethodType: 'us_bank_account' };
     if (!this.provider) {
       return null;
     }

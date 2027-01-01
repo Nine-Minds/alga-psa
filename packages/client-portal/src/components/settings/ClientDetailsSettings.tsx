@@ -283,7 +283,6 @@ export function ClientDetailsSettings() {
           isSaving={isLoading}
           saveDisabled={!hasUnsavedChanges}
           onSave={handleSave}
-          className="justify-start"
         />
       </SettingsSection>
 

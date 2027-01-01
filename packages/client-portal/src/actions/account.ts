@@ -19,9 +19,10 @@ import {
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
-import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
+import { assertSavedPaymentMethodDefaultEligible, completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
 import { headers } from 'next/headers';
 
 export type ClientPortalAccountActionError = ActionMessageError;
@@ -165,6 +166,7 @@ type InvoiceRow = {
 
 type ServiceRow = {
   id: string;
+  contract_line_id: string;
   name: string;
   description: string | null;
   status: string;
@@ -433,7 +435,7 @@ export const removePaymentMethod = withAuth(async (user, { tenant }, id: string)
   return { success: true };
 });
 
-export const startClientPortalCardSetup = withAuth(async (user, { tenant }, billingProfileId: string): Promise<{ url: string } | ClientPortalAccountActionError> => {
+export const startClientPortalCardSetup = withAuth(async (user, { tenant }, billingProfileId: string, bankAccount: boolean = false): Promise<{ url: string } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
@@ -441,12 +443,12 @@ export const startClientPortalCardSetup = withAuth(async (user, { tenant }, bill
   if (permitted && !permitted.has(billingProfileId)) throw new Error('You do not have access to that billing profile.');
   const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ billing_profile_id: billingProfileId, client_id: clientId, is_active: true }).first();
   if (!profile) throw new Error('Billing profile is unavailable.');
-  const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing');
+  const setup = await startSavedPaymentMethodSetup(tenant, clientId, billingProfileId, '/client-portal/billing', false, bankAccount);
   if (!setup?.url) throw new Error('Hosted card setup is unavailable.');
   return { url: setup.url };
 });
 
-export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, sessionId: string): Promise<{ success: boolean } | ClientPortalAccountActionError> => {
+export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, sessionId: string): Promise<{ success: boolean; verification?: string } | ClientPortalAccountActionError> => {
   const { knex } = await createTenantKnex();
   const clientId = await getClientIdFromUser(knex, user, tenant);
   if (!clientId) return noClientForUserError();
@@ -455,8 +457,8 @@ export const completeClientPortalCardSetup = withAuth(async (user, { tenant }, s
   const permitted = await getPermittedBillingProfileIds(knex, tenant, user, clientId);
   if (permitted && !permitted.has(String(setup.billingProfileId))) throw new Error('You do not have access to that billing profile.');
   const completed = await completeSavedPaymentMethodSetup(tenant, sessionId);
-  if (!completed) throw new Error('Hosted card setup is unavailable.');
-  return { success: true };
+  if (!completed) throw new Error('Hosted payment method setup is unavailable.');
+  return { success: !!completed.paymentMethodId, verification: completed.verification };
 });
 
 export const getClientPortalAutopayProfile = withAuth(async (
@@ -532,7 +534,7 @@ export const setDefaultPaymentMethod = withAuth(async (user, { tenant }, id: str
         client_id: clientId,
         is_deleted: false
       })
-      .first('billing_profile_id');
+      .first('billing_profile_id', 'type', 'provider_type');
     if (!method) {
       throw new Error('Payment method not found.');
     }
@@ -542,17 +544,23 @@ export const setDefaultPaymentMethod = withAuth(async (user, { tenant }, id: str
       throw new Error('You do not have access to that billing profile.');
     }
 
-    // Default is one per profile, so only this profile's cards are cleared.
+    const stripeBank = method.type === 'bank_account' && method.provider_type === 'stripe';
+    await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ billing_profile_id: method.billing_profile_id, client_id: clientId }).forUpdate().first('billing_profile_id');
+    if (stripeBank) await assertSavedPaymentMethodDefaultEligible(tenant, id);
+    // Default is one per profile.
     await clearDefaultPaymentMethod(trx, tenant, clientId, method.billing_profile_id);
 
     // Set the new default
-    return await tenantDb(trx, tenant).table('payment_methods')
+    const updated = await tenantDb(trx, tenant).table('payment_methods')
       .where({
         payment_method_id: id,
         client_id: clientId,
         is_deleted: false
       })
+      .modify(query => { if (stripeBank) query.where({ status: 'active' }); })
       .update({ is_default: true });
+    if (updated !== 1) throw new Error('Payment method changed. Choose a payment method again.');
   });
 
   return { success: true };
@@ -569,6 +577,8 @@ export const getInvoices = withAuth(async (user, { tenant }): Promise<Invoice[] 
       .where({
         client_id: clientId
       })
+      // Not client-facing until the accounting system has numbered it.
+      .where('invoice_number_source', '<>', 'pending_external')
       .orderBy('created_at', 'desc')
       .limit(10)
       .select('*') as unknown as InvoiceRow[];
@@ -639,6 +649,9 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
   // The cadence a client-cadence line is billed on.
   const clientBillingCycle = await getClientBillingCycle(knex, tenant, clientId);
 
+  // A billing profile with its own cycle bills its lines on that one.
+  const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { clientIds: [clientId] });
+
   const now = new Date().toISOString();
 
   const services = await withTransaction(knex, async (trx: Knex.Transaction): Promise<ServiceRow[]> => {
@@ -686,6 +699,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'cl.billing_frequency',
         'cl.cadence_owner',
         'cl.description as contract_line_description',
+        trx.raw('min(cl.contract_line_id::text) as contract_line_id'),
         // 'bucket.total_hours', // Removed old bucket field
         // 'bucket.overage_rate', // Removed old bucket field
         // 'bucket.billing_period as bucket_period', // Removed old bucket field
@@ -720,7 +734,9 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'clb.overage_rate', // Added new bucket field
         'clb.allow_rollover', // Added new bucket field
         'cc.start_date',
-        'cc.end_date'
+        'cc.end_date',
+        // Alike lines on differently cycled profiles are billed differently: one row each.
+        ...(cycleOverrides.size > 0 ? ['cl.billing_profile_id', 'cc.billing_profile_id'] : [])
       );
   });
 
@@ -729,7 +745,10 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
     // client's billing schedule bills once per THIS client's period whatever
     // its own frequency column says (the engine never reads it), so printing
     // the stored value beside the rate would state the wrong period.
-    const billedCadence = effectiveBillingCadence(service, clientBillingCycle);
+    const billedCadence = effectiveBillingCadence(
+      service,
+      cycleOverrides.get(service.contract_line_id) ?? clientBillingCycle,
+    );
     const hasCustomRate = service.custom_rate != null;
     const rate = hasCustomRate ? service.custom_rate : service.default_rate;
     const isBucketPlan = Boolean(service.psbc_total_minutes);

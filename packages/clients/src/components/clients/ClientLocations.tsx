@@ -19,6 +19,7 @@ import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/cl
 import { ITaxRegion } from '@alga-psa/types';
 import CountryPicker from '@alga-psa/ui/components/CountryPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
@@ -32,7 +33,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfiles } from '../../actions/clientBillingProfileActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
+import { Edit2, Trash2, MapPin, Star, ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
 import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -165,7 +166,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
       <Card className="relative">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="text-base flex items-center gap-toolbar">
               <MapPin className="h-4 w-4" />
               {locationLabel}
               {location.is_default && (
@@ -174,7 +175,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
             </CardTitle>
             
             {showActions && (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {!location.is_default && (
                   <Button
                     id={`set-default-location-${location.location_id}-button`}
@@ -288,7 +289,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
               </div>
             )}
 
-            <div className="flex gap-4 mt-2">
+            <div className="flex gap-toolbar mt-2">
               {location.is_billing_address && (
                 <Badge variant="info" size="sm">
                   {t('clients.locations.card.billingTag', 'Billing')}
@@ -315,7 +316,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
             )}
 
             {renderEquipment && (
-              <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-2">
+              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
                 <button
                   type="button"
                   id={`client-location-equipment-toggle-${location.location_id}`}
@@ -344,19 +345,19 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
 
 const ReadOnlyLocationSummarySkeleton: React.FC = () => {
   return (
-    <div className="space-y-3" aria-hidden="true">
+    <div className="space-y-block" aria-hidden="true">
       {Array.from({ length: 2 }).map((_, index) => (
         <Card key={`location-skeleton-${index}`} className="relative">
           <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Skeleton className="h-4 w-4 rounded-full" />
               <Skeleton className="h-5 w-40" />
             </div>
           </CardHeader>
-          <CardContent className="pt-0 space-y-3">
+          <CardContent className="pt-0 space-y-block">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-4/5" />
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Skeleton className="h-5 w-16 rounded-full" />
               <Skeleton className="h-5 w-20 rounded-full" />
             </div>
@@ -881,15 +882,15 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
     if (locations.length === 0) {
       return (
-        <div className="text-center py-4 text-gray-500">
-          <MapPin className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+        <div className="text-center py-empty text-gray-500">
+          <MapPin className="h-8 w-8 mx-auto mb-head text-gray-300" />
           <p className="text-sm">{t('clients.locations.empty.title', 'No locations added yet')}</p>
         </div>
       );
     }
     
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         {locations.map((location) => (
           <LocationCard
             key={location.location_id}
@@ -917,20 +918,18 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   // Editing mode - show full management interface
   return (
     <ReflectionContainer id="client-locations-manager" label={t('clients.locations.managerLabel', 'Client locations manager')}>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between mb-4">
+      <div className="space-y-field">
+        <div className="flex items-center justify-between mb-head">
           <h3 className="text-lg font-medium">{t('clients.locations.listTitle', 'Locations')}</h3>
-          <Button 
+          <CreateButton
             id="add-client-location-button"
             variant="default"
             data-automation-id="add-client-location-button"
             onClick={handleAddLocation} 
             size="sm"
             disabled={isLocationsLoading}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('clients.locations.buttons.add', 'Add location')}
-          </Button>
+            label={t('clients.locations.buttons.add', 'Add location')}
+          />
         </div>
       </div>
       {/* Location Form Dialog */}
@@ -947,7 +946,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           ? t('clients.locations.dialog.editTitle', 'Edit location')
           : t('clients.locations.dialog.addTitle', 'Add new location')}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-location-button"
               data-automation-id="cancel-location-button"
@@ -979,12 +978,12 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       >
         <DialogContent>
 
-          <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-4" noValidate>
+          <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive" className="mb-4">
+              <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
-                  <p className="font-medium mb-2">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <p className="font-medium mb-head">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, index) => (
                       <li key={index}>{err}</li>
                     ))}
@@ -1038,7 +1037,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               <div {...cityFieldProps}>
                 <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')} *</Label>
                 <Input
@@ -1106,7 +1105,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 />
               </div>
               
-              <div {...emailFieldProps} className="space-y-1">
+              <div {...emailFieldProps} className="space-y-label">
                 <Label htmlFor="email-input" className="block">{t('clients.locations.form.email', 'Email')}</Label>
                 <Input
                   id="email-input"
@@ -1145,8 +1144,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               />
             </div>
             
-            <div className="space-y-4">
-              <div className="flex items-center space-x-2" {...isDefaultFieldProps}>
+            <div className="space-y-field">
+              <div className="flex items-center space-x-toolbar" {...isDefaultFieldProps}>
                 <Switch
                   id="is-default-switch"
                   checked={formData.is_default}
@@ -1155,7 +1154,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="is-default-switch">{t('clients.locations.form.defaultLocation', 'Default location')}</Label>
               </div>
               
-              <div className="flex items-center space-x-2" {...isBillingAddressFieldProps}>
+              <div className="flex items-center space-x-toolbar" {...isBillingAddressFieldProps}>
                 <Switch
                   id="is-billing-address-switch"
                   checked={formData.is_billing_address}
@@ -1164,7 +1163,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 <Label htmlFor="is-billing-address-switch">{t('clients.locations.form.billingAddress', 'Billing address')}</Label>
               </div>
               
-              <div className="flex items-center space-x-2" {...isShippingAddressFieldProps}>
+              <div className="flex items-center space-x-toolbar" {...isShippingAddressFieldProps}>
                 <Switch
                   id="is-shipping-address-switch"
                   checked={formData.is_shipping_address}
@@ -1227,10 +1226,10 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       />
       
       {/* Locations List */}
-      <div className="space-y-3">
+      <div className="space-y-block">
         {isLocationsLoading ? (
           <div
-            className="flex flex-col items-center justify-center gap-3 py-12"
+            className="flex flex-col items-center justify-center gap-block py-empty"
             aria-busy="true"
             data-automation-id="client-locations-loading"
           >
@@ -1262,8 +1261,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             ))}
 
             {locations.length === 0 && (
-              <div className="text-center py-8 text-gray-500">
-                <MapPin className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+              <div className="text-center py-empty text-gray-500">
+                <MapPin className="h-12 w-12 mx-auto mb-head text-gray-300" />
                 <p>{t('clients.locations.empty.title', 'No locations added yet')}</p>
                 <p className="text-sm">{t('clients.locations.empty.description', 'Click "Add location" to get started')}</p>
               </div>

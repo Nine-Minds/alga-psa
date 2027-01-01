@@ -6,7 +6,7 @@ This document explains the **single-run** Google Pub/Sub initialisation strategy
 
 ## Problem Recap
 
-Previously the stack called `setupPubSub` four times:
+Previously the stack ran Pub/Sub setup four times:
 
 1. `upsertEmailProvider → finalizeGoogleProvider`  
 2. `finalizeGoogleProvider → GmailWebhookService.setupGmailWebhook`  
@@ -21,7 +21,7 @@ Google interpreted this as spammy topic/subscription creation and suspended the 
 sequenceDiagram
     participant OAuth as OAuth Callback
     participant CFG as configureGmailProvider
-    participant PubSub as setupPubSub
+    participant PubSub as provisionGmailPubSub
     participant Gmail as GmailWebhookService.registerWatch
 
     OAuth->>CFG: providerId, tenant, projectId
@@ -33,15 +33,28 @@ sequenceDiagram
 
 Key points:
 
-* **`configureGmailProvider`** is the *only* function that may call `setupPubSub`.
+* **`configureGmailProvider`** is the *only* function that may call `provisionGmailPubSub`.
 * Provider CRUD operations set `skipAutomation=true`, so normal **Save** does *not* touch Pub/Sub.
 * A timestamp `pubsub_initialised_at` in `google_email_provider_config` guards against accidental extra runs (24-hour cool-down) unless `force=true`.
 
 ### Code Pointers
 
-* Orchestration: `server/src/lib/actions/email-actions/configureGmailProvider.ts`
+* Orchestration: `packages/integrations/src/services/email/gmailProviderConfiguration.ts`
 * Gmail watch only: `server/src/services/email/GmailWebhookService.ts`
-* Low-level GCP client: `server/src/lib/actions/email-actions/setupPubSub.ts`
+* Low-level GCP client: `packages/integrations/src/services/email/gmailPubSubProvisioning.ts`
+
+### Authorization boundary
+
+Neither module is a Server Action. They carry no `'use server'` directive, are not exported from any barrel, and are imported by their deep path. Do not re-export them from an action module: that would make them callable by anyone, with any tenant.
+
+They do not authorize anything themselves, so each caller must:
+
+| Caller | Authority |
+|--------|-----------|
+| Provider save actions, refresh-watch route, Google OAuth callback | MSP (internal) user with `ticket_settings:update`, tenant from the session |
+| Watch renewal job | Trusted system work, tenant from the job |
+
+`provisionGmailPubSub({ tenant, projectId })` derives the topic, subscription and webhook URL itself. `configureGmailProvider` does nothing unless the provider is a Google provider of that tenant.
 
 ## Refresh Endpoint
 

@@ -47,10 +47,11 @@ export function toBusinessDate(value: string | Date, timeZone: string): string {
 export async function resolvePrepaidBlockBusinessDate(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  at: string | Date = new Date(),
+  at?: string | Date,
 ): Promise<string> {
   const timeZone = await resolveEffectiveTimeZone(trx, tenant);
-  return toBusinessDate(at, timeZone);
+  const instant = at === undefined ? new Date(Temporal.Now.instant().epochMilliseconds) : at;
+  return toBusinessDate(instant, timeZone);
 }
 
 function toPlainDate(value: string | Date): Temporal.PlainDate {

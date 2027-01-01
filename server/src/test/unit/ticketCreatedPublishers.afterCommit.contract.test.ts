@@ -19,7 +19,7 @@ describe('ticket creation publisher commit ordering', () => {
   it('binds Teams message-extension ticket events to an owned transaction', () => {
     const source = readRepoFile('ee/packages/microsoft-teams/src/lib/teams/actions/teamsActionRegistry.ts');
 
-    expect(source).toContain('await withTransaction(knex, (trx: any) =>');
+    expect(source).toContain('await withTransaction(knex, async (trx: any) =>');
     expect(source).toContain('new ServerEventPublisher(trx)');
   });
 

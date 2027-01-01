@@ -27,7 +27,7 @@ vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: string | { defaultValue?: string }) =>
     (typeof options === 'string' ? options : options?.defaultValue) ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({}) };
 });
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }));

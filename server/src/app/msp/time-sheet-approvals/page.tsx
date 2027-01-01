@@ -21,14 +21,14 @@ export default async function TimeSheetApprovalsPage() {
   if (!currentUser) {
     const { t } = await getServerTranslation(undefined, 'common');
     return (
-      <div className="p-6 flex items-center justify-center">
-        <Card className="max-w-xl w-full p-6">
-          <CardHeader className="flex flex-row items-center gap-3 p-0 mb-4">
+      <div className="flex items-center justify-center">
+        <Card className="max-w-xl w-full p-card">
+          <CardHeader className="flex flex-row items-center gap-toolbar p-0 mb-head">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">{t('pages.errors.teamLeadAccessRequired')}</CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
-            <p className="text-[rgb(var(--color-text-700))] mb-4">
+          <CardContent>
+            <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('pages.errors.teamLeadAccessDetail', { defaultValue: 'To approve time sheets for your team members, you need to be a team lead.' })}
             </p>
             <Button id="go-to-team-settings" asChild>

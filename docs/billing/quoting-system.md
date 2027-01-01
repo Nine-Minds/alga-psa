@@ -436,7 +436,7 @@ Rejection requires a comment. The comment is stored as `rejection_reason`; the q
 
 ### Edge cases
 
-- **Quote changed between render and submit** ("changed since you opened it"): the page notifies the client that the quote has been updated and that they should contact the MSP. No decision is recorded.
+- **Quote changed between render and submit** ("changed since you opened it"): the page notifies the client that the quote has been updated and asks them to reload the page to see the updated total. The server has already saved the corrected totals, so the reloaded page shows the new figures and can be submitted. No decision is recorded for the stale submission.
 - **Quote already decided**: the page shows the decision date and the existing outcome instead of action buttons.
 - **Expired or revoked link**: the page shows a specific "link no longer valid" message. The submit endpoint returns a generic `404 invalid_link` to avoid leaking state.
 

@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Benutzername",
@@ -321,7 +320,7 @@
       "description": "Konfigurieren Sie Standardwerte für Tickets, die durch E-Mail-Verarbeitung erstellt werden"
     },
     "actions": {
-      "addDefaults": "Standardwerte hinzufügen"
+      "addDefaults": "Neue Standardwerte"
     },
     "form": {
       "editTitle": "Ticket-Standardwerte bearbeiten",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "So funktioniert es",
+      "description": "Wann diese Standardwerte für ein Ticket gelten.",
       "items": {
         "providerReference": "• Jeder E-Mail-Anbieter kann auf eine Ticket-Standardwertkonfiguration verweisen",
         "requiredValues": "• Wenn eine E-Mail ein Ticket erstellt, liefern diese Standardwerte die erforderlichen Feldwerte",
@@ -702,10 +702,8 @@
       "startDate": "Startdatum",
       "endDate": "Enddatum",
       "status": "Status",
-      "recipient": "Empfänger",
-      "recipientPlaceholder": "E-Mail suchen…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket-Nr.…",
+      "recipientPlaceholder": "Nach Empfänger suchen…",
+      "ticket": "Ticketnummer",
       "statusOptions": {
         "all": "Alle",
         "sent": "Gesendet",

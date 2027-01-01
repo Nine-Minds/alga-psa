@@ -6,11 +6,10 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
@@ -151,7 +150,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         </>
       )}
     >
-      <div className="space-y-block">
+      <SettingsSections>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{migrationDisplayErrorMessage(error, t)}</AlertDescription>
@@ -160,8 +159,11 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
 
         {record && (
           <>
-            <Card>
-              <CardContent className="space-y-2 pt-6 text-sm">
+            <SettingsSection
+              title={t('importExport.export.detail.about', { defaultValue: 'About this export' })}
+              description={t('importExport.export.detail.aboutDescription', { defaultValue: 'Who started it, what it contains and how long its files can be downloaded.' })}
+            >
+              <div className="space-y-fact text-sm">
                 <p>
                   {t('importExport.export.detail.startedBy', { defaultValue: 'Started by {{name}}', name: details?.userNames[record.requestedBy] ?? '—' })}
                 </p>
@@ -201,17 +203,17 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                     {exportProgressMessage(record.progress, t, i18n.language)}
                   </p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </SettingsSection>
 
             {record.state === 'completed' && <RestoreVerdict record={record} />}
 
             {exportArtifactsAreContent(record) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t('importExport.export.detail.artifacts', { defaultValue: 'Artifacts' })}</CardTitle>
-                </CardHeader>
-                <CardContent>
+              <SettingsSection
+                title={t('importExport.export.detail.artifacts', { defaultValue: 'Artifacts' })}
+                description={t('importExport.export.detail.artifactsDescription', { defaultValue: 'The files this export made. The SHA-256 value shows whether a downloaded file is complete and unchanged.' })}
+              >
+                <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -226,7 +228,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                         <TableRow key={artifact.kind}>
                           <TableCell>{exportArtifactLabel(artifact.kind, t)}</TableCell>
                           <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
-                          <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
+                          <TableCell className="font-identifier text-xs break-all">{artifact.sha256}</TableCell>
                           <TableCell className="text-right">
                             {details?.canManage && displayState === 'completed' && (
                               <Button
@@ -247,60 +249,56 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                       ))}
                     </TableBody>
                   </Table>
-                </CardContent>
-              </Card>
+                </div>
+              </SettingsSection>
             )}
 
             {counts.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t('importExport.export.detail.counts', { defaultValue: 'Records exported' })}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                    {counts.map(([entity, count]) => (
-                      <li key={entity} className="flex justify-between gap-2">
-                        <span className="text-muted-foreground">{migrationEntityLabel(entity, t)}</span>
-                        <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
+              <SettingsSection
+                title={t('importExport.export.detail.counts', { defaultValue: 'Records exported' })}
+                description={t('importExport.export.detail.countsDescription', { defaultValue: 'How many records of each type the export contains.' })}
+              >
+                <ul className="grid grid-cols-1 gap-x-block gap-y-fact text-sm sm:grid-cols-2">
+                  {counts.map(([entity, count]) => (
+                    <li key={entity} className="flex justify-between gap-toolbar">
+                      <span className="text-muted-foreground">{migrationEntityLabel(entity, t)}</span>
+                      <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </SettingsSection>
             )}
 
             <InvoicePdfs record={record} />
 
             {byReason.size > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t('importExport.export.detail.exclusions', { defaultValue: 'Left out of this export' })}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm">
-                  {[...byReason.entries()].map(([reason, details_]) => (
-                    <div key={reason}>
-                      <p className="font-medium text-foreground">{exportExclusionReasonLabel(reason, t)}</p>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                        {[...new Set(details_)].map((detail, index) => (
-                          <li key={`${reason}-${index}`}>{detail}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+              <SettingsSection
+                title={t('importExport.export.detail.exclusions', { defaultValue: 'Left out of this export' })}
+                description={t('importExport.export.detail.exclusionsDescription', { defaultValue: 'What the export does not contain, and why.' })}
+              >
+                {[...byReason.entries()].map(([reason, details_]) => (
+                  <div key={reason} className="text-sm">
+                    <p className="font-medium text-foreground">{exportExclusionReasonLabel(reason, t)}</p>
+                    <ul className="mt-help list-disc space-y-fact pl-5 text-muted-foreground">
+                      {[...new Set(details_)].map((detail, index) => (
+                        <li key={`${reason}-${index}`}>{detail}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </SettingsSection>
             )}
 
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('importExport.export.detail.downloads', { defaultValue: 'Download history' })}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {(details?.downloads.length ?? 0) === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t('importExport.export.detail.noDownloads', { defaultValue: 'No one has downloaded this export yet.' })}
-                  </p>
-                ) : (
+            <SettingsSection
+              title={t('importExport.export.detail.downloads', { defaultValue: 'Download history' })}
+              description={t('importExport.export.detail.downloadsDescription', { defaultValue: 'Who downloaded files of this export, and when.' })}
+            >
+              {(details?.downloads.length ?? 0) === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('importExport.export.detail.noDownloads', { defaultValue: 'No one has downloaded this export yet.' })}
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -319,12 +317,12 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                       ))}
                     </TableBody>
                   </Table>
-                )}
-              </CardContent>
-            </Card>
+                </div>
+              )}
+            </SettingsSection>
           </>
         )}
-      </div>
+      </SettingsSections>
     </SettingsPageFrame>
   );
 };
@@ -347,10 +345,14 @@ const InvoicePdfs = ({ record }: { record: TenantExportDetails['export'] }): Rea
     ['missing', missing, t('importExport.export.invoicePdfs.missing', { defaultValue: 'No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.' })],
   ];
   return (
-    <SettingsSection id="tenant-export-invoice-pdfs" title={t('importExport.export.invoicePdfs.title', { defaultValue: 'PDFs of finalized invoices and credit notes' })}>
-      <ul className="space-y-1 text-sm">
+    <SettingsSection
+      id="tenant-export-invoice-pdfs"
+      title={t('importExport.export.invoicePdfs.title', { defaultValue: 'PDFs of finalized invoices and credit notes' })}
+      description={t('importExport.export.invoicePdfs.description', { defaultValue: 'Where the PDF of each finalized invoice and credit note in this export came from.' })}
+    >
+      <ul className="space-y-fact text-sm">
         {lines.filter(([, count]) => count > 0).map(([key, count, label]) => (
-          <li key={key} className="flex justify-between gap-6">
+          <li key={key} className="flex justify-between gap-block">
             <span className="text-muted-foreground">{label}</span>
             <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
           </li>
@@ -359,9 +361,9 @@ const InvoicePdfs = ({ record }: { record: TenantExportDetails['export'] }): Rea
       {numbers.length > 0 && (
         <div className="text-sm">
           <p className="font-medium text-foreground">{t('importExport.export.invoicePdfs.missingList', { defaultValue: 'Without a PDF' })}</p>
-          <p id="tenant-export-invoices-without-pdf" className="mt-1 break-words text-muted-foreground">{listed.join(', ')}</p>
+          <p id="tenant-export-invoices-without-pdf" className="mt-help break-words text-muted-foreground">{listed.join(', ')}</p>
           {numbers.length > LISTED_INVOICES && (
-            <Button id="tenant-export-invoices-without-pdf-button" className="mt-2" variant="outline" size="sm" aria-expanded={showAll} aria-controls="tenant-export-invoices-without-pdf"
+            <Button id="tenant-export-invoices-without-pdf-button" className="mt-toolbar" variant="outline" size="sm" aria-expanded={showAll} aria-controls="tenant-export-invoices-without-pdf"
               onClick={() => setShowAll(shown => !shown)}>
               {showAll
                 ? t('importExport.export.invoicePdfs.showFirst', { defaultValue: 'Show the first {{number}} only', number: LISTED_INVOICES })
@@ -381,19 +383,17 @@ const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): 
   const badge = exportRestoreBadge(verdict, t);
   const money = reasons.filter(reason => reason.category === 'money'), others = reasons.filter(reason => reason.category !== 'money');
   const list = (items: typeof reasons) => (
-    <ul className="list-disc space-y-1 pl-5">
+    <ul className="list-disc space-y-fact pl-5">
       {[...new Set(items.map(item => exportExclusionDetailMessage(item, t)))].map(message => <li key={message}>{message}</li>)}
     </ul>
   );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-3">
-          {t('importExport.export.restore.title', { defaultValue: 'Import into another workspace' })}
-          <Badge variant={badge.variant}>{badge.label}</Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+    <SettingsSection
+      title={t('importExport.export.restore.title', { defaultValue: 'Import into another workspace' })}
+      badges={<Badge variant={badge.variant}>{badge.label}</Badge>}
+      description={t('importExport.export.restore.description', { defaultValue: 'Whether this export can be imported again, and what would not come back.' })}
+    >
+      <div className="space-y-field text-sm">
         <p>
           {verdict === 'none'
             ? t('importExport.export.restore.noneText', { defaultValue: 'This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.' })
@@ -413,8 +413,8 @@ const RestoreVerdict = ({ record }: { record: TenantExportDetails['export'] }): 
           </Alert>
         )}
         {others.length > 0 && list(others)}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };
 

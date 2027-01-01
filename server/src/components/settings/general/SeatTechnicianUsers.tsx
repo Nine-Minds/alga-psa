@@ -33,16 +33,16 @@ export default function SeatTechnicianUsers({ users, listings }: {
   const [explaining, setExplaining] = useState<IUser | null>(null);
 
   const columns: ColumnDefinition<IUser>[] = [
-    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', sortable: false, minWidth: '130px', render: (_value, user) => fullName(user) },
-    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false, minWidth: '170px' },
-    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', id: 'client', sortable: false, minWidth: '120px',
+    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', kind: 'name', sortable: false, render: (_value, user) => fullName(user) },
+    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', kind: 'text', keep: 2, sortable: false },
+    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', kind: 'text', keep: 3, id: 'client', sortable: false,
       render: (_value, user) => listings[user.user_id]?.clientName
         ?? t('users.seatTechnicians.clientUnavailable', { defaultValue: 'Client not available' }) },
-    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', id: 'status', sortable: false, minWidth: '110px',
+    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', kind: 'status', keep: 1, id: 'status', sortable: false,
       render: (_value, user) => listings[user.user_id]?.state === 'invited'
         ? t('users.seatTechnicians.state.invited', { defaultValue: 'Invitation pending' })
         : t('users.seatTechnicians.state.active', { defaultValue: 'Active' }) },
-    { title: t('users.seatTechnicians.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'user_id', id: 'actions', sortable: false, minWidth: '160px',
+    { title: t('users.seatTechnicians.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'user_id', kind: 'actions', id: 'actions', sortable: false,
       render: (_value, user) => (
         <Button id={`seat-technician-effective-access-${user.user_id}`} size="sm" variant="outline" className="whitespace-nowrap"
           onClick={() => setExplaining(user)}>
@@ -116,7 +116,7 @@ function EffectiveAccessDialog({ user, onClose }: { user: IUser; onClose: () => 
       footer={<div className="flex justify-end"><Button id="seat-technician-effective-access-close" variant="outline" onClick={onClose}>
         {t('users.seatTechnicians.dialog.close', { defaultValue: 'Close' })}</Button></div>}>
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('users.seatTechnicians.dialog.help', { defaultValue: 'Choose a ticket to see whether this seat technician can read it, and why.' })}
           </p>
@@ -148,7 +148,7 @@ function EffectiveAccessDialog({ user, onClose }: { user: IUser; onClose: () => 
                 <Alert variant="destructive"><AlertDescription id="seat-technician-effective-access-denied">
                   {t('users.seatTechnicians.dialog.denied', { defaultValue: '{{name}} cannot read this ticket.', name })}
                 </AlertDescription></Alert>
-                <ul id="seat-technician-effective-access-reasons" className="list-disc space-y-1 pl-5 text-sm">
+                <ul id="seat-technician-effective-access-reasons" className="list-disc space-y-fact pl-5 text-sm">
                   {outcome.explanations.map((explanation) => (
                     <li key={explanation.code} id={`seat-technician-effective-access-reason-${explanation.kind}`}>
                       {sentence(tAdmin(explanation.messageKey, {

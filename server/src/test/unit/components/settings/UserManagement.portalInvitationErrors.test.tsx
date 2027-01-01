@@ -45,7 +45,7 @@ vi.mock('@/lib/actions/licensingActions', () => ({
   getLicenseUsageAction: vi.fn(async () => ({ success: false })),
   getUserSeatAvailabilityAction: vi.fn(async () => null),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/clients/components/contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
@@ -62,7 +62,7 @@ vi.mock('@/components/settings/general/CopyClientPortalLinkButton', () => ({ Cop
 vi.mock('@/components/settings/general/org-chart/OrgChart', () => ({ default: () => null }));
 vi.mock('@/components/settings/general/UserList', () => ({ default: () => null }));
 vi.mock('@/components/settings/general/SeatTechnicianUsers', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ formatDate: String }), useTranslation: () => ({ t: mocks.t }) }));
 
 import UserManagement from '@/components/settings/general/UserManagement';
 

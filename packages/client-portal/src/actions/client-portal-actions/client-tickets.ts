@@ -912,6 +912,11 @@ export const addClientTicketComment = withAuth(async (
 
       let responseStateChanged = false;
       if (!isInternal) {
+        // Independent of the response-state tracking setting. Run before
+        // applyCommentResponseState so a freshly reopened master receives
+        // awaiting_internal in sync_updates mode.
+        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
+
         const { previousState, newState } = await applyCommentResponseState(trx, {
           tenant,
           ticketId,
@@ -920,9 +925,6 @@ export const addClientTicketComment = withAuth(async (
           userId,
         });
         responseStateChanged = newState !== previousState;
-
-        // Independent of the response-state tracking setting.
-        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
       }
 
       // Publish comment added event
@@ -1701,6 +1703,9 @@ export const createClientTicket = withAuth(async (user, { tenant }, data: FormDa
         priority_id: validatedData.priority_id,
         client_id: visibility.clientId,
         contact_id: visibility.contactId, // Maps to contact_name_id in database
+        // Nothing here tells the person that colleagues would see the ticket, so the client's
+        // default contact group does not apply.
+        contact_group_id: null,
         // The portal never asks where the ticket is, so leave it unsaid: the model fills it from
         // the portal user's own contact (or the client default), and a remote worker gets none.
         location_id: undefined,

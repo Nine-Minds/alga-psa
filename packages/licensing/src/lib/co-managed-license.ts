@@ -19,3 +19,8 @@ export function getCoManagedLicenseCapacity(
   }
   return claims.co_managed_seats ?? 0;
 }
+
+/** A co-managed customer workspace never owns the installation license; its sponsoring MSP does. */
+export function ownsInstallationLicense(productCode: string | null): boolean {
+  return productCode !== 'co_managed';
+}

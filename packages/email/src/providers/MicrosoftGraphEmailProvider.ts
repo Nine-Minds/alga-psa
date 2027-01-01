@@ -66,9 +66,8 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
 
   async initialize(config: Record<string, any>): Promise<void> {
     try {
-      const validated = this.validateConfig(config);
+      const validated = this.validateConfiguration(config);
       this.mailbox = validated.inboundProvider.mailbox.trim();
-      this.assertMailSendConsent(validated.inboundProvider.provider_config?.access_token);
       this.adapter = new MicrosoftGraphAdapter(validated.inboundProvider);
       await this.adapter.connect();
       this.initialized = true;
@@ -90,10 +89,12 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
   async sendEmail(message: EmailMessage, tenantId: string): Promise<EmailSendResult> {
     this.ensureInitialized();
 
+    let transportStarted = false;
     try {
       const payload = await this.buildSendPayload(message);
-      const metadata = await this.adapter!.sendMail(payload);
-      logger.info(`[MicrosoftGraphEmailProvider:${this.providerId}] Email accepted by Microsoft Graph`, {
+      transportStarted = true;
+      const metadata = await this.adapter!.sendMail(payload, ...(message.singleAttempt ? [{ singleAttempt: true }] : []));
+      if (!message.singleAttempt) logger.info(`[MicrosoftGraphEmailProvider:${this.providerId}] Email accepted by Microsoft Graph`, {
         tenantId,
         mailbox: this.mailbox,
         requestId: metadata.requestId,
@@ -107,8 +108,14 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
         metadata,
       };
     } catch (error: any) {
+      if (message.singleAttempt && !transportStarted) {
+        return {
+          success: false, providerId: this.providerId, providerType: this.providerType, sentAt: new Date(),
+          error: 'Microsoft Graph could not encode the message.', metadata: { definitelyNotSent: true },
+        };
+      }
       if (error && typeof error === 'object') error.fromAddress = message.from?.email || this.mailbox;
-      throw this.toProviderError(error);
+      throw this.toProviderError(error, message.singleAttempt);
     }
   }
 
@@ -130,7 +137,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
     }
   }
 
-  private validateConfig(config: Record<string, any>): MicrosoftGraphConfig {
+  validateConfiguration(config: Record<string, any>): MicrosoftGraphConfig {
     const inboundProvider = config?.inboundProvider as InboundEmailProviderConfig | undefined;
     if (!inboundProvider?.id || inboundProvider.provider_type !== 'microsoft') {
       throw new Error('A Microsoft inbound email provider is required');
@@ -147,6 +154,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       throw new Error('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
     }
 
+    this.assertMailSendConsent(vendorConfig.access_token);
     return { inboundProvider };
   }
 
@@ -352,7 +360,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
     }
   }
 
-  private toProviderError(error: any): EmailProviderError {
+  private toProviderError(error: any, singleAttempt?: boolean): EmailProviderError {
     if (error instanceof EmailProviderError) return error;
 
     const status = Number(error?.status || error?.response?.status || 0) || undefined;
@@ -386,7 +394,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       message = 'Microsoft Graph is temporarily unavailable. Try again later.';
     }
 
-    logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Send failed`, {
+    if (!singleAttempt) logger.error(`[MicrosoftGraphEmailProvider:${this.providerId}] Send failed`, {
       status,
       code,
       requestId,

@@ -185,7 +185,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
         title={t("aiConsent.title", { defaultValue: "AI data sharing" })}
         description={t("aiConsent.subtitle")}
       >
-        <div className="h-8 w-72 max-w-full animate-pulse rounded skeleton-fill" />
+        <div className="h-control w-72 max-w-full animate-pulse rounded skeleton-fill" />
         <div className="h-4 w-full animate-pulse rounded skeleton-fill" />
       </SettingsSection>
     );
@@ -201,26 +201,24 @@ export default function ApplianceAiSection(): React.JSX.Element {
         {/* ---- Data-sharing consent card ------------------------------------ */}
         <SettingsSection
           id="appliance-ai-consent-card"
-          title={(
-            <span className="flex flex-wrap items-center gap-2">
-              {t("aiConsent.title", { defaultValue: "AI data sharing" })}
-              <Badge
-                id="appliance-ai-consent-status"
-                variant={hasConsent ? "success" : status === "revoked" ? "error" : "default-muted"}
-                className="gap-1.5"
-              >
-                {hasConsent ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {hasConsent
-                  ? t("aiConsent.status.granted", { defaultValue: "Consent granted" })
-                  : status === "revoked"
-                    ? t("aiConsent.status.revoked", { defaultValue: "Consent revoked" })
-                    : t("aiConsent.status.missing", { defaultValue: "Not granted" })}
-              </Badge>
-            </span>
+          title={t("aiConsent.title", { defaultValue: "AI data sharing" })}
+          badges={(
+            <Badge
+              id="appliance-ai-consent-status"
+              variant={hasConsent ? "success" : status === "revoked" ? "error" : "default-muted"}
+              className="gap-fact"
+            >
+              {hasConsent ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {hasConsent
+                ? t("aiConsent.status.granted", { defaultValue: "Consent granted" })
+                : status === "revoked"
+                  ? t("aiConsent.status.revoked", { defaultValue: "Consent revoked" })
+                  : t("aiConsent.status.missing", { defaultValue: "Not granted" })}
+            </Badge>
           )}
           description={t("aiConsent.subtitle", {
             defaultValue:
@@ -249,7 +247,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                 <SettingsFacts>
                   {consent?.termsVersion ? (
                     <SettingsFact label={t("aiConsent.termsVersion", { defaultValue: "Terms version" })}>
-                      <span id="appliance-ai-consent-terms-version" className="font-mono">
+                      <span id="appliance-ai-consent-terms-version" className="font-identifier">
                         {consent.termsVersion}
                       </span>
                     </SettingsFact>
@@ -269,7 +267,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     variant="outline"
                     onClick={() => setShowRevokeDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.revoke", { defaultValue: "Revoke consent" })}
@@ -279,7 +277,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     id="appliance-ai-consent-accept"
                     onClick={() => setShowAcceptDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
@@ -315,7 +313,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.acceptDialog.confirm", { defaultValue: "I agree, enable AI" })
         }
         message={
-          <div className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.acceptDialog.body", {
                 defaultValue:
@@ -347,7 +345,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.revokeDialog.confirm", { defaultValue: "Revoke consent" })
         }
         message={
-          <div className="space-y-2 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-text text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.revokeDialog.body", {
                 defaultValue:
@@ -385,18 +383,14 @@ function BalanceCard({
   return (
     <SettingsSection
       id="appliance-ai-balance-card"
-      title={(
-        <span className="flex flex-wrap items-center gap-2">
-          {t("aiBalance.title", { defaultValue: "AI credits" })}
-          {summary ? (
-            <Badge id="appliance-ai-balance-status" variant={subscriptionBadge(summary.subscriptionStatus)}>
-              {t(`aiBalance.status.${summary.subscriptionStatus}`, {
-                defaultValue: summary.subscriptionStatus,
-              })}
-            </Badge>
-          ) : null}
-        </span>
-      )}
+      title={t("aiBalance.title", { defaultValue: "AI credits" })}
+      badges={summary ? (
+        <Badge id="appliance-ai-balance-status" variant={subscriptionBadge(summary.subscriptionStatus)}>
+          {t(`aiBalance.status.${summary.subscriptionStatus}`, {
+            defaultValue: summary.subscriptionStatus,
+          })}
+        </Badge>
+      ) : null}
       description={t("aiBalance.subtitle", {
         defaultValue:
           "Prepaid credits fund AI features on this appliance. Purchases are made in the Nine Minds store.",
