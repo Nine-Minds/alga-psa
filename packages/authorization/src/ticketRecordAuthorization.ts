@@ -18,7 +18,7 @@ import {
   type RelationshipRule,
 } from './kernel';
 import type { AuthorizationKernel } from './kernel';
-import { createClientScopeContext } from './clientScopeAuthorization';
+import { createClientScopeContext, type ClientScopeContext } from './clientScopeAuthorization';
 import {
   authorizationEvaluationSnapshotQuery, bundleNarrowingRuleFromRow, loadAuthorizationEvaluationSnapshot,
   type AuthorizationEvaluationSnapshot,
@@ -340,6 +340,17 @@ const TICKET_CLIENT_RECORDS = [
 const CONTACT_GROUP_REFERENCE = { field: 'contact_group_id', table: 'client_portal_visibility_groups',
   idColumn: 'group_id', message: "This contact group is not available for the ticket's client. Choose another group." } as const;
 
+/** Group ownership and client read scope are separate from the ticket decision. */
+async function assertContactGroupClientInScope(
+  scope: ClientScopeContext,
+  ownerClientId: string | null | undefined,
+): Promise<void> {
+  const permitted = ownerClientId
+    ? await scope.permits('client', ownerClientId)
+    : !(await scope.narrowing('client')).narrowed;
+  if (!permitted) throw new TicketRecordAccessDeniedError();
+}
+
 export type TicketDestinationClearedFields = Partial<Record<Exclude<keyof TicketDestinationPatch, 'client_id'>, null>>;
 
 /** A write that would leave the ticket pointing at another client's record. `field` is the request key at fault. */
@@ -385,8 +396,9 @@ export async function assertTicketDestinationAllowed(input: {
 
   // May the actor choose this destination? The same client and contact scope the pickers apply.
   const requestCache = input.evaluation?.context.requestCache ?? new RequestLocalAuthorizationCache();
+  let clientScope: ClientScopeContext | undefined;
   if (clientChanged || (changed.has('contact_name_id') && next.contact_name_id)) {
-    const clientScope = await createClientScopeContext(trx, tenant, user, requestCache);
+    clientScope = await createClientScopeContext(trx, tenant, user, requestCache);
     if (clientChanged) {
       const permitted = clientId ? await clientScope.permits('client', clientId)
         : !(await clientScope.narrowing('client')).narrowed;
@@ -408,6 +420,10 @@ export async function assertTicketDestinationAllowed(input: {
     const query = tenantScopedTable(trx, tenant, table).where({ ['idColumn' in reference ? reference.idColumn : field]: id });
     if (lock) query.forShare();
     const row = await query.first('client_id');
+    if (field === 'contact_group_id') {
+      clientScope ??= await createClientScopeContext(trx, tenant, user, requestCache);
+      await assertContactGroupClientInScope(clientScope, row?.client_id);
+    }
     if (row && (row.client_id ?? null) === clientId) continue;
     if (proposed[field] !== undefined) mismatch ??= new TicketDestinationOwnershipError(field, message);
     else {
@@ -787,7 +803,8 @@ export async function authorizeTicketRecordCandidate(input: {
   const { trx, tenant, user, viaPrincipalUserId, candidate } = input;
   if (!trx.isTransaction) throw new Error('Ticket creation authorization requires a transaction');
   const candidateRow = { ...candidate, entered_by: candidate.entered_by ?? user.user_id ?? undefined };
-  for (const entry of await lockedTicketContexts(trx, tenant, user, viaPrincipalUserId)) {
+  const contexts = await lockedTicketContexts(trx, tenant, user, viaPrincipalUserId);
+  for (const entry of contexts) {
     if (input.requireCreatePermission
       && !(await hasPermission(entry.user, 'ticket', 'create', trx, { lock: true }))) {
       throw new RecordCreateDeniedError('ticket', 'ticket');
@@ -820,6 +837,12 @@ export async function authorizeTicketRecordCandidate(input: {
     if (!id) continue;
     const row = await tenantScopedTable(trx, tenant, table)
       .where({ ['idColumn' in reference ? reference.idColumn : field]: id }).forShare().first('client_id');
+    if (field === 'contact_group_id') {
+      for (const entry of contexts) {
+        const scope = await createClientScopeContext(trx, tenant, entry.user, entry.context.requestCache);
+        await assertContactGroupClientInScope(scope, row?.client_id);
+      }
+    }
     if (!row || (row.client_id ?? null) !== (candidate.client_id ?? null)) {
       throw new TicketDestinationOwnershipError(field, message);
     }

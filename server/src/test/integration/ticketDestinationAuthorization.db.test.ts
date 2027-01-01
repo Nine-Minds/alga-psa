@@ -72,7 +72,7 @@ import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { removeAssetAssociation } from '@alga-psa/assets/actions/assetActions';
 import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
-import { updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
+import { addTicket, updateTicket } from '../../../../packages/tickets/src/actions/ticketActions';
 import { TicketService } from '../../lib/api/services/TicketService';
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
@@ -86,6 +86,8 @@ let mspUser: any;
 let restricted: any;
 /** Kept to the fixture's board by a bundle; no client rule. */
 let boardRestricted: any;
+/** A client read rule without any ticket rules. */
+let clientRestricted: any;
 let outsideBoard: { boardId: string; statusId: string };
 
 type Party = { clientId: string; contactId: string; locationId: string; profileId: string };
@@ -126,7 +128,7 @@ async function insertOtherClient(label: string): Promise<Party> {
 async function insertTicketWriter(): Promise<any> {
   const [roleId, userId] = [randomUUID(), randomUUID()];
   await table('roles').insert({ tenant: tenant(), role_id: roleId, role_name: `Destination writer ${roleId.slice(0, 8)}`, msp: true, client: false });
-  for (const action of ['read', 'update']) {
+  for (const action of ['read', 'update', 'create']) {
     const permission = await table('permissions').where({ resource: 'ticket', action, msp: true }).first();
     await table('role_permissions').insert({ tenant: tenant(), role_id: roleId, permission_id: permission.permission_id });
   }
@@ -223,6 +225,11 @@ beforeAll(async () => {
   await restrict(boardRestricted, ['read', 'update'].map((action) => ({
     resourceType: 'ticket', action, templateKey: 'selected_boards', config: { selectedBoardIds: [fixture.boardId] },
   })));
+  clientRestricted = await insertTicketWriter();
+  await restrict(clientRestricted, [{
+    resourceType: 'client', action: 'read', templateKey: 'selected_clients',
+    config: { selectedClientIds: [A.clientId] },
+  }]);
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
@@ -355,6 +362,22 @@ describe.each(Object.entries(writers))('ticket destination authorization through
     expect(await ticketRow(ticketId)).toMatchObject({ contact_group_id: group.id });
   }, HOOK_TIMEOUT);
 
+  it('enforces independent client read scope on a group-only update', async () => {
+    const [before, after] = [await insertGroup(B, 'B current'), await insertGroup(B, 'B replacement')];
+    const ticketId = await ticketOfA({ client_id: B.clientId, contact_name_id: B.contactId,
+      location_id: B.locationId, billing_profile_id: B.profileId, contact_group_id: before.id });
+    await expectSaved(clientRestricted, ticketId, { title: 'Ticket remains editable' });
+    await expectRefused(clientRestricted, ticketId, { contact_group_id: after.id }, /Permission denied/, 403);
+    expect(await ticketRow(ticketId)).toMatchObject({ contact_group_id: before.id });
+    const visibleGroup = await insertGroup(A, 'Visible group');
+    const visibleTicket = await ticketOfA();
+    for (const groupId of [after.id, randomUUID()]) {
+      await expectRefused(clientRestricted, visibleTicket, { contact_group_id: groupId }, /Permission denied/, 403);
+    }
+    await expectSaved(clientRestricted, visibleTicket, { contact_group_id: visibleGroup.id });
+    expect(await ticketRow(visibleTicket)).toMatchObject({ contact_group_id: visibleGroup.id });
+  }, HOOK_TIMEOUT);
+
   it('reports the contact_group_id field for a group owned by another client', async () => {
     const group = await insertGroup(B, 'B approvers');
     const ticketId = await ticketOfA();
@@ -425,6 +448,52 @@ describe.each(Object.entries(writers))('ticket destination authorization through
     expect(await ticketRow(ticketId)).toMatchObject({ client_id: B.clientId, contact_name_id: null });
     expect(await auditRows(ticketId)).toEqual([]);
     expect(events.published).toEqual([]);
+  }, HOOK_TIMEOUT);
+});
+
+describe.each(['native create', 'REST create'] as const)('contact group client scope through %s', surface => {
+  function create(user: any, party: Party, title: string, groupId?: string) {
+    const data = {
+      title, client_id: party.clientId, board_id: fixture.boardId,
+      status_id: fixture.openStatusId, priority_id: fixture.priorityId,
+      ...(groupId ? { contact_group_id: groupId } : {}),
+    };
+    return run(user, async () => {
+      if (surface === 'native create') {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(data)) form.set(key, value);
+        const result = await addTicket(form);
+        return result && 'ticket_id' in result ? 'success' : result;
+      }
+      await new TicketService().create(data, { tenant: tenant(), userId: user.user_id, user });
+      return 'success';
+    });
+  }
+
+  it('rejects an explicitly supplied group outside independent client scope', async () => {
+    const [visible, hidden] = [await insertGroup(A, 'Visible group'), await insertGroup(B, 'Hidden group')];
+    const title = `Scoped create ${randomUUID()}`;
+    expect(await create(clientRestricted, B, `${title} without group`)).toMatchObject({ ok: true });
+    for (const groupId of [hidden.id, randomUUID()]) {
+      const denied = await create(clientRestricted, B, title, groupId);
+      expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/Permission denied/) });
+      if (surface === 'REST create') expect(denied.status).toBe(403);
+    }
+    expect(await table('tickets').where({ title }).first()).toBeUndefined();
+    expect(await create(clientRestricted, A, title, visible.id)).toMatchObject({ ok: true });
+    expect(await table('tickets').where({ title }).first()).toMatchObject({ contact_group_id: visible.id });
+  }, HOOK_TIMEOUT);
+
+  it('reports an ownership mismatch when the group is in scope', async () => {
+    const group = await insertGroup(A, 'Wrong client group');
+    const title = `Wrong ownership ${randomUUID()}`;
+    const denied = await create(clientRestricted, B, title, group.id);
+    expect(denied).toMatchObject({ ok: false, message: expect.stringMatching(/contact group/i) });
+    if (surface === 'REST create') {
+      expect(denied.status).toBe(400);
+      expect(denied.message).toContain('contact_group_id');
+    }
+    expect(await table('tickets').where({ title }).first()).toBeUndefined();
   }, HOOK_TIMEOUT);
 });
 
