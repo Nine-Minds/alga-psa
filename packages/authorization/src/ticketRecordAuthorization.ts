@@ -229,7 +229,22 @@ export type TicketProposedPlacement = TicketDestinationPatch & Pick<
   Partial<ITicket>, 'board_id' | 'assigned_to' | 'assigned_team_id'
 >;
 
-export async function authorizeTicketRecordAccess(input: {
+function assertProposedPlacementAllowed(
+  trx: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  context: TicketAuthorizationContext,
+  evaluation: Parameters<AuthorizationKernel['authorizeMutation']>[0],
+  current: TicketRecordRow,
+  proposed: TicketProposedPlacement,
+  options: { lock?: boolean; requireCreateScope?: boolean } = {},
+): Promise<TicketDestinationClearedFields> {
+  return assertTicketDestinationAllowed({
+    trx, tenant, user, current, proposed, evaluation: { context, input: evaluation }, ...options,
+  });
+}
+
+export async function authorizeTicketRecordAccessDecision(input: {
   trx: Conn;
   tenant: string;
   user: IUserWithRoles;
@@ -245,7 +260,7 @@ export async function authorizeTicketRecordAccess(input: {
    * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
-}): Promise<TicketRecordRow> {
+}) {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
@@ -285,9 +300,7 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   if (input.action === 'update' && input.proposed) {
-    await assertTicketDestinationAllowed({
-      ...input, current: ticket, proposed: input.proposed, evaluation: { context, input: evaluation },
-    });
+    await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
   }
 
   if (input.action === 'delete' && !(await hasPermission(
@@ -299,7 +312,13 @@ export async function authorizeTicketRecordAccess(input: {
     throw new Error('Permission denied: Cannot delete ticket');
   }
 
-  return ticket;
+  return { ticket, decision };
+}
+
+export async function authorizeTicketRecordAccess(
+  input: Parameters<typeof authorizeTicketRecordAccessDecision>[0],
+): Promise<TicketRecordRow> {
+  return (await authorizeTicketRecordAccessDecision(input)).ticket;
 }
 
 /** The columns of a ticket that name a client, or a record belonging to one. */
@@ -737,8 +756,8 @@ export async function authorizeResolvedTicketAssignment(input: {
   user: SubjectUserInput;
   viaPrincipalUserId?: string | null;
   lockedTicket: LockedTicketRow;
-  assignedTo: string;
-  teamId: string;
+  assignedTo: string | null;
+  teamId: string | null;
 }): Promise<void> {
   const { trx, tenant, user, viaPrincipalUserId, lockedTicket, assignedTo, teamId } = input;
   if (!trx.isTransaction) throw new Error('Ticket assignment authorization requires a transaction');

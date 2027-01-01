@@ -287,6 +287,7 @@ vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () =
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => ({
   ...await importOriginal<any>(),
   authorizeTicketRecordMutation: vi.fn(),
+  authorizeResolvedTicketAssignment: vi.fn(),
 }));
 vi.mock('@alga-psa/shared/services/assets/maintenanceLifecycle', async importOriginal => ({
   ...await importOriginal<any>(),

@@ -4,7 +4,7 @@ import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import {
   authorizeTicketRecordMutation,
-  type TicketProposedPlacement,
+  authorizeResolvedTicketAssignment,
   type LockedTicketRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { TicketModel } from '../../models/ticketModel';
@@ -29,21 +29,21 @@ export type AuthorizedTicketRow = LockedTicketRow;
  */
 export async function authorizeTicketUpdate(
   trx: Knex.Transaction,
-  input: { tenant: string; user: IUserWithRoles; ticketId: string; proposed?: TicketProposedPlacement },
+  input: { tenant: string; user: IUserWithRoles; ticketId: string },
 ): Promise<AuthorizedTicketRow> {
   const { tenant, user, ticketId } = input;
   // Portal roles can hold ticket:update; these writes are for MSP principals only.
   if (!isMspPrincipalUserType(user.user_type)) {
     throw new Error('Permission denied: Cannot update tickets');
   }
-  // The record check below evaluates record policy only, not RBAC.
+  // Keep the coarse permission error while the mutation gate retains the permission rows.
   if (!await hasPermission(user, 'ticket', 'update', trx)) {
     throw new Error('Permission denied: Cannot update tickets');
   }
 
   return authorizeTicketRecordMutation({
     trx, tenant, ticketId, principal: { user }, action: 'update', conceal: 'all',
-    requireUpdatePermission: true, proposed: input.proposed, dropTeamOnUnassignment: true,
+    requireUpdatePermission: true,
   });
 }
 
@@ -57,7 +57,7 @@ export async function assignTicketToUser(
   input: { tenant: string; user: IUserWithRoles; ticketId: string; assigneeUserId: string | null },
 ): Promise<{ previousAssigneeId: string | null; assigneeId: string | null }> {
   const { tenant, user, ticketId, assigneeUserId } = input;
-  const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId, proposed: { assigned_to: assigneeUserId } });
+  const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId });
 
   // A bundled child's assignee is locked while its master is in sync_updates
   // mode. TicketModel.updateTicket only guards team-driven changes.
@@ -73,6 +73,11 @@ export async function assignTicketToUser(
   if (assigneeUserId) {
     await assertActorMayAssign(trx, tenant, user, [assigneeUserId]);
   }
+
+  await authorizeResolvedTicketAssignment({
+    trx, tenant, user, lockedTicket: ticket, assignedTo: assigneeUserId,
+    teamId: assigneeUserId === null && ticket.assigned_to ? null : ticket.assigned_team_id,
+  });
 
   await TicketModel.updateTicket(ticketId, {
     assigned_to: assigneeUserId,

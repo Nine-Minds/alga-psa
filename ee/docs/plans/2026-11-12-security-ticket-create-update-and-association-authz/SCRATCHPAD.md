@@ -184,3 +184,5 @@ The CE canonical query scenario was recorded from three matching runs. It uses 5
 The Records Import worker stops without settling the interrupted row if a transaction observes revoked requester permissions. Earlier committed rows remain available. An unrestricted importer still clears a visible contact from another client and reports the warning before authorizing the resolved ticket candidate.
 
 The additional EE conversation down-migration test fails because `email_conversation_inbound_receipts` references `conversation_message_publications`. Its test and migrations match main. The ticket-deletion regressions separately verify the denial, rollback and successful commit paths with stored objects.
+
+Main advanced to `dd5ed810cce91197bd2146b9aa6385a5a47b8029` during verification. Its co-managed routing delivery code consumes the read decision and the ticket row. The repair exports that decision through the same context builder and preserves the row-returning wrapper. A three-way preview confirmed compatibility without a second merge.
