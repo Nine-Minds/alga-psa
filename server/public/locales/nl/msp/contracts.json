@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Tarief (voor belastingtoewijzing)",
       "shareOfLineFee": "Aandeel in het regeltarief",
       "title": "Services ({{count}})",
-      "configurationRepairNeedsReview": "Laad de contractregel opnieuw. Als er nog steeds een niet-ondersteund type staat, verwijdert u de service en voegt u deze opnieuw toe met het juiste factureringstype en de juiste tarieven. Neem contact op met support als u de regel niet kunt bewerken.",
+      "configurationRepairNeedsReview": "Laad de contractregel opnieuw. Als er nog steeds een niet-ondersteund type staat, verwijdert u de service, slaat u de regel op en voegt u de service daarna opnieuw toe met het juiste factureringstype en de juiste tarieven. Neem contact op met support als u de regel niet kunt bewerken.",
       "configurationRepaired": "Serviceconfiguratie hersteld",
       "unsupportedConfiguration": "Niet-ondersteunde factureringsconfiguratie ({{type}})",
       "missingConfigurationType": "type ontbreekt",

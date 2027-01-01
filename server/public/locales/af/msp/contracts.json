@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Tarief (vir belastingtoedeling)",
       "shareOfLineFee": "Aandeel van reëlfooi",
       "title": "Dienste ({{count}})",
-      "configurationRepairNeedsReview": "Herlaai die kontrakreël. As dit steeds ’n onondersteunde tipe wys, verwyder die diens en voeg dit weer met die korrekte faktureringstipe en tariewe by. Kontak ondersteuning as jy die reël nie kan wysig nie.",
+      "configurationRepairNeedsReview": "Herlaai die kontrakreël. As dit steeds ’n onondersteunde tipe wys, verwyder die diens, stoor die reël en voeg dan die diens weer met die korrekte faktureringstipe en tariewe by. Kontak ondersteuning as jy die reël nie kan wysig nie.",
       "configurationRepaired": "Dienskonfigurasie herstel",
       "unsupportedConfiguration": "Onondersteunde faktureringkonfigurasie ({{type}})",
       "missingConfigurationType": "tipe ontbreek",

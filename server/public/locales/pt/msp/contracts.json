@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Taxa (para alocação de impostos)",
       "shareOfLineFee": "Parcela da tarifa da linha",
       "title": "Serviços ({{count}})",
-      "configurationRepairNeedsReview": "Recarregue a linha do contrato. Se continuar a apresentar um tipo não suportado, remova o serviço e adicione-o novamente com o tipo de faturação e as tarifas corretas. Contacte o suporte se não conseguir editar a linha.",
+      "configurationRepairNeedsReview": "Recarregue a linha do contrato. Se continuar a apresentar um tipo não suportado, remova o serviço, guarde a linha e depois adicione novamente o serviço com o tipo de faturação e as tarifas corretas. Contacte o suporte se não conseguir editar a linha.",
       "configurationRepaired": "Configuração do serviço reparada",
       "unsupportedConfiguration": "Configuração de faturação não suportada ({{type}})",
       "missingConfigurationType": "tipo em falta",

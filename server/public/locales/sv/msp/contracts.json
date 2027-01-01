@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Taxa (för skattefördelning)",
       "shareOfLineFee": "Andel av radavgiften",
       "title": "Tjänster ({{count}})",
-      "configurationRepairNeedsReview": "Läs in avtalsraden igen. Om den fortfarande visar en typ som inte stöds, ta bort tjänsten och lägg till den igen med rätt faktureringstyp och priser. Kontakta supporten om raden inte går att redigera.",
+      "configurationRepairNeedsReview": "Läs in avtalsraden igen. Om den fortfarande visar en typ som inte stöds, ta bort tjänsten, spara raden och lägg sedan till tjänsten igen med rätt faktureringstyp och priser. Kontakta supporten om raden inte går att redigera.",
       "configurationRepaired": "Tjänstens konfiguration har reparerats",
       "unsupportedConfiguration": "Faktureringskonfigurationen stöds inte ({{type}})",
       "missingConfigurationType": "typ saknas",

@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Tarif (für Steuerzuweisung)",
       "shareOfLineFee": "Anteil am Positionspreis",
       "title": "Dienste ({{count}})",
-      "configurationRepairNeedsReview": "Laden Sie die Vertragsposition neu. Wird weiterhin ein nicht unterstützter Typ angezeigt, entfernen Sie den Dienst und fügen Sie ihn mit dem richtigen Abrechnungstyp und den passenden Tarifen erneut hinzu. Wenden Sie sich an den Support, falls die Position nicht bearbeitet werden kann.",
+      "configurationRepairNeedsReview": "Laden Sie die Vertragsposition neu. Wird weiterhin ein nicht unterstützter Typ angezeigt, entfernen Sie den Dienst, speichern Sie die Position und fügen Sie den Dienst dann mit dem richtigen Abrechnungstyp und den passenden Tarifen erneut hinzu. Wenden Sie sich an den Support, falls die Position nicht bearbeitet werden kann.",
       "configurationRepaired": "Dienstkonfiguration korrigiert",
       "unsupportedConfiguration": "Nicht unterstützte Abrechnungskonfiguration ({{type}})",
       "missingConfigurationType": "Typ fehlt",

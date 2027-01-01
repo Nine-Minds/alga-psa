@@ -532,7 +532,7 @@ export const repairContractLineServiceConfiguration = withAuth(async (
       await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
       const repaired = await repairServiceConfigurationInTransaction(trx, tenant, contractLineId, configId);
       return repaired ? { repaired: true as const } : actionError(
-        'Reload the line. If it still shows an unsupported type, remove and re-add the service with the correct billing type and rates, or contact support if the line cannot be edited.',
+        'Reload the line. If it still shows an unsupported type, remove the service, save the line, then add the service again with the correct billing type and rates, or contact support if the line cannot be edited.',
         'msp/contracts:contractLines.services.configurationRepairNeedsReview',
       );
     });

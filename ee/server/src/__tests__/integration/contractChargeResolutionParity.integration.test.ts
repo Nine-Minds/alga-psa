@@ -55,7 +55,11 @@ import {
   cloneContractLineToContract,
   cloneTemplateLineToContract,
 } from "@alga-psa/billing/repositories/contractLineRepository";
-import { repairContractLineServiceConfiguration } from "@alga-psa/billing/actions/contractLineServiceActions";
+import {
+  addServiceToContractLine,
+  removeServiceFromContractLine,
+  repairContractLineServiceConfiguration,
+} from "@alga-psa/billing/actions/contractLineServiceActions";
 import { invoiceGenerationActionErrorFrom } from "@alga-psa/billing/actions/invoiceGenerationActionErrors";
 import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
 import { syncPrepaidBlockIssuancesForContractLine } from "@alga-psa/billing/services/prepaidBlockIssuanceSync";
@@ -357,8 +361,8 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     }));
   });
 
-  it("requires explicit correction when multiple typed detail rows exist", async () => {
-    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [] });
+  it("bills an ambiguous service only after it is removed and added again", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
     const tenant = context.tenantId;
     const config = await context.db("contract_line_service_configuration")
       .where({ tenant, contract_line_id: contract.hourlyLineId, configuration_type: "Hourly" })
@@ -373,6 +377,20 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(await context.db("contract_line_service_configuration").where({ tenant, config_id: config.config_id })
       .first("configuration_type")).toEqual({ configuration_type: "Ambiguous" });
     await expect(runEngineDryRun(context, contract)).rejects.toThrow(/unsupported configuration type "Ambiguous"/);
+
+    const { runWithTenant } = await import("@alga-psa/db");
+    expect(await runWithTenant(tenant, () =>
+      removeServiceFromContractLine(contract.hourlyLineId, contract.hourlyServiceId))).toBe(true);
+    for (const table of ["contract_line_service_configuration", "contract_line_service_hourly_configs", "contract_line_service_usage_config"]) {
+      expect(await context.db(table).where({ tenant, config_id: config.config_id })).toEqual([]);
+    }
+    expect(await runWithTenant(tenant, () => addServiceToContractLine(
+      contract.hourlyLineId, contract.hourlyServiceId, 1, undefined, "Hourly", { hourly_rate: 5_000 },
+    ))).toEqual(expect.any(String));
+    contract.scenario = await loadParitySnapshot(context, contract);
+    const result = await compare(context, contract, { hourlyHours: 1 }, { kinds: ["hourly"] });
+    expect(result.engine).toEqual(result.simulator);
+    expect(result.engine.map((line) => line.net)).toEqual([5_000]);
   });
 
   it.each([

@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Tariffa (per allocazione fiscale)",
       "shareOfLineFee": "Quota del canone della riga",
       "title": "Servizi ({{count}})",
-      "configurationRepairNeedsReview": "Ricarica la riga del contratto. Se mostra ancora un tipo non supportato, rimuovi il servizio e aggiungilo di nuovo con il tipo di fatturazione e le tariffe corretti. Contatta l’assistenza se non puoi modificare la riga.",
+      "configurationRepairNeedsReview": "Ricarica la riga del contratto. Se mostra ancora un tipo non supportato, rimuovi il servizio, salva la riga e poi aggiungi di nuovo il servizio con il tipo di fatturazione e le tariffe corretti. Contatta l’assistenza se non puoi modificare la riga.",
       "configurationRepaired": "Configurazione del servizio riparata",
       "unsupportedConfiguration": "Configurazione di fatturazione non supportata ({{type}})",
       "missingConfigurationType": "tipo mancante",

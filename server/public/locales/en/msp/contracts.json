@@ -708,7 +708,7 @@
       "rateTaxAllocation": "Rate (for tax allocation)",
       "shareOfLineFee": "Share of line fee",
       "title": "Services ({{count}})",
-      "configurationRepairNeedsReview": "Reload the line. If it still shows an unsupported type, remove and re-add the service with the correct billing type and rates, or contact support if the line cannot be edited.",
+      "configurationRepairNeedsReview": "Reload the line. If it still shows an unsupported type, remove the service, save the line, then add the service again with the correct billing type and rates, or contact support if the line cannot be edited.",
       "configurationRepaired": "Service configuration repaired",
       "unsupportedConfiguration": "Unsupported billing configuration ({{type}})",
       "missingConfigurationType": "missing type",
