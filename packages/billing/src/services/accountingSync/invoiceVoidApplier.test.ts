@@ -16,6 +16,12 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   }
 }));
 
+const voidHoldMock = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<string | undefined> => undefined));
+
+vi.mock('./algapayAccounting', () => ({
+  findAdjustmentVoidHold: voidHoldMock
+}));
+
 vi.mock('@alga-psa/db', () => ({
   writeAccountingAudit: writeAccountingAuditMock
 }));
@@ -122,6 +128,24 @@ function auditCall(index = 0): { operation: string; params: VoidAuditParams } {
 describe('drainVoidInvoiceOps', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ['credit is still applied in the provider', () => voidHoldMock.mockResolvedValueOnce('Waiting for AlgaPay credit'), 1],
+    ['the credit check fails', () => voidHoldMock.mockRejectedValueOnce(new Error('database unavailable')), 0]
+  ])('leaves the op pending without spending an attempt when %s', async (_name, arrange, reasons) => {
+    arrange();
+    const ops = makeOps({ listPending: vi.fn(async () => [makePendingOp()]), setDependencyReason: vi.fn() });
+    await drainVoidInvoiceOps({
+      knex: {} as any, tenantId: TENANT, adapterType: ADAPTER, targetRealm: REALM, ops: ops as any,
+      ledger: makeLedger({ findByAlgaId: vi.fn(async () => MAPPING) }) as any,
+      exceptions: makeExceptions() as any, stats: makeStats()
+    });
+    expect(ops.setDependencyReason).toHaveBeenCalledTimes(reasons);
+    expect(ops.markInProgress).not.toHaveBeenCalled();
+    expect(ops.markDone).not.toHaveBeenCalled();
+    expect(ops.markFailed).not.toHaveBeenCalled();
+    expect(qboVoidMock).not.toHaveBeenCalled();
   });
 
   it('does nothing when no pending ops', async () => {

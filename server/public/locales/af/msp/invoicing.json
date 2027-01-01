@@ -588,6 +588,7 @@
       "bulkFinalizeFailed": "Die gekose fakture kon nie gefinaliseer word nie. Probeer weer.",
       "pdfFailed": "Die PDF kon nie gegenereer word nie. Probeer weer.",
       "reverseFailed": "Die gekose konsepfakture kon nie omgekeer word nie. Probeer weer.",
+      "reverseInvoiceFailed": "Kon {{invoiceNumber}} nie omkeer nie. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} faktuur is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die faktuur oor na interne belasting. Finaliseer dit dan afsonderlik.",
       "bulkFinalizePendingTax_other": "{{count}} fakture is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die fakture oor na interne belasting. Finaliseer hulle dan afsonderlik.",
       "bulkFinalizeSkipped_one": "{{count}} faktuur kon nie gefinaliseer word nie en is oorgeslaan.",
@@ -1100,6 +1101,20 @@
         "return": "Terugstuurfooi",
         "dispute": "Dispuutfooi",
         "payout": "Uitbetalingsfooi"
+      },
+      "repaymentWait": {
+        "queued": "'n Terugbetaling van {{amount}} wag. Alga het dit in die tou geplaas en sal dit binnekort stuur.",
+        "closing_request": "'n Terugbetaling van {{amount}} wag. Alga sluit die ou betaalversoek en sal die terugbetaling stuur sodra AlgaPay bevestig dat dit gesluit is.",
+        "active_payment": "'n Terugbetaling van {{amount}} wag. 'n Betaling op die ou versoek is nog aan die gang. Alga sal die versoek sluit en die terugbetaling stuur wanneer daardie betaling klaar is.",
+        "request_mismatch": "'n Terugbetaling van {{amount}} wag. Die betaalversoek in AlgaPay stem nie met hierdie faktuur ooreen nie, dus is die terugbetaling nie gestuur nie. Gaan die versoek in AlgaPay na.",
+        "close_not_permitted": "'n Terugbetaling van {{amount}} wag. Alga mag nie die ou betaalversoek sluit nie. Magtig die AlgaPay-verbinding weer met toestemmings vir betaalversoeke.",
+        "connection_unavailable": "'n Terugbetaling van {{amount}} wag. AlgaPay kan nie deur hierdie verbinding bereik word nie. Gaan die AlgaPay-verbinding na as dit voortduur.",
+        "refund_failed": "'n Terugbetaling van {{amount}} het misluk. Probeer die terugbetaling weer, of stel invordering van die onveranderde saldo vry.",
+        "needs_review": "'n Terugbetaling van {{amount}} is teruggehou en sal nie vanself voortgaan nie. Hersien die betaling voordat jy verder optree.",
+        "actionRequired": "Personeeloptrede word vereis.",
+        "noAction": "Geen optrede is nodig nie.",
+        "since": "Wag sedert {{date}}.",
+        "nextCheck": "Volgende kontrole {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3830,6 +3845,9 @@
       "unfinalizeFailed": "Die faktuur kon weens ’n onverwagte datafout nie heropen word nie. Verfris en probeer weer.",
       "paidOrCancelled": "’n Betaalde of gekanselleerde faktuur kan nie gewysig word nie.",
       "syncedVoidInstead": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer. Verklaar dit nietig in plaas daarvan om dit te skrap.",
+      "syncedCannotReopen": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en kan nie heropen word nie. Verklaar dit nietig en reik dit weer uit, of reik ’n kredietnota vir die verskil uit.",
+      "syncedAdjustmentsLocked": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en aanpassings is gesluit. Verklaar dit nietig en reik dit weer uit, of reik ’n kredietnota vir die verskil uit.",
+      "syncedTaxSourceLocked": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en die belastingbron kan nie verander word nie. Verklaar dit nietig en reik dit weer uit.",
       "invalidValue": "Een van die gekose faktuurwaardes is ongeldig. Verfris en probeer weer.",
       "referenceMissing": "Die gekose faktuur, kliënt, kontrak of faktureringsrekord bestaan nie meer nie. Verfris en probeer weer.",
       "duplicate": "Daar bestaan reeds ’n faktuur wat hiermee bots. Verfris en probeer weer.",
@@ -3888,7 +3906,8 @@
       "activeAttemptReservation": "’n AlgaPay-invorderingspoging is vir hierdie faktuur aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur nietig verklaar.",
       "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar.",
       "linkedRefundNote": "Hierdie kredietnota teken 'n AlgaPay-terugbetalingsregstelling aan. Dit kan nie nietig verklaar, uitgevee, oopgemaak of verander word nie.",
-      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel."
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel.",
+      "algaPayCreditInAccounting": "Hierdie faktuur het AlgaPay-krediet gebruik wat in u rekeningkundige stelsel aangeteken is, of kan wees, en kan dus nie slegs in AlgaPSA nietig verklaar word nie. Verklaar dit eerder in albei stelsels nietig: gebruik die gewone nietigverklaring, wat die krediet in die rekeningkunde teruggee. As u rekeningkundige stelsel Xero is, verklaar die faktuur daarna self in Xero nietig nadat die krediet teruggegee is."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",

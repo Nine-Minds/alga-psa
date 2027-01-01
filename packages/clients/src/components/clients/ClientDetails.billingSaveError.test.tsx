@@ -157,7 +157,14 @@ vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: 
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));
 
 // Unrelated BillingConfiguration sub-sections (keep real BillingConfiguration itself)
-vi.mock('./BillingConfigForm', () => ({ default: () => <div data-testid="billing-config-form" /> }));
+// Save sends only what changed, so the stand-in form can make a change.
+vi.mock('./BillingConfigForm', () => ({
+  default: ({ handleSelectChange }: { handleSelectChange: (name: string) => (value: string) => void }) => (
+    <button type="button" id="edit-billing-email" onClick={() => handleSelectChange('billing_email')('new@acme.example')}>
+      edit
+    </button>
+  ),
+}));
 vi.mock('./ClientTaxRates', () => ({ default: () => null }));
 vi.mock('./ClientZeroDollarInvoiceSettings', () => ({ default: () => null }));
 vi.mock('./ClientDefaultTimeEntryServiceSettings', () => ({ default: () => null }));
@@ -255,6 +262,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -282,6 +290,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -310,6 +319,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {

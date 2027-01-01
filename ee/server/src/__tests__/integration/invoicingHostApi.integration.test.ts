@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tenantDb } from '@alga-psa/db'
 import type { Knex } from 'knex'
 import path from 'node:path'
@@ -237,7 +237,150 @@ describe('Invoicing Host API – internal endpoint + DB integration', () => {
     expect(storedDueDate).toBe(dueDate)
     expect(row?.po_number).toBe(poNumber)
   })
+
+  describe('default dates follow the tenant timezone', () => {
+    let originalSettingsRow: { settings: unknown } | undefined
+
+    beforeAll(async () => {
+      originalSettingsRow = await tenantTable(db, tenantId, 'tenant_settings').first('settings')
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    afterAll(async () => {
+      if (originalSettingsRow) {
+        await tenantTable(db, tenantId, 'tenant_settings').update({ settings: originalSettingsRow.settings })
+      } else {
+        await tenantTable(db, tenantId, 'tenant_settings').delete()
+      }
+    })
+
+    it('uses the next calendar day for a tenant ahead of UTC', async () => {
+      await setTenantTimeZone(db, tenantId, 'Australia/Sydney')
+      setClock('2026-03-10T22:00:00Z')
+
+      const { dates } = await createInvoiceForDates()
+
+      expect(dates).toEqual({ invoiceDate: '2026-03-11', dueDate: '2026-03-11' })
+    })
+
+    it('uses the previous calendar day for a tenant behind UTC', async () => {
+      await setTenantTimeZone(db, tenantId, 'America/New_York')
+      setClock('2026-03-10T02:00:00Z')
+
+      const { dates } = await createInvoiceForDates()
+
+      expect(dates).toEqual({ invoiceDate: '2026-03-09', dueDate: '2026-03-09' })
+    })
+
+    it('keeps an explicit invoiceDate and defaults dueDate to it', async () => {
+      await setTenantTimeZone(db, tenantId, 'Australia/Sydney')
+      setClock('2026-03-10T22:00:00Z')
+
+      const { dates } = await createInvoiceForDates({ invoiceDate: '2026-01-14' })
+
+      expect(dates).toEqual({ invoiceDate: '2026-01-14', dueDate: '2026-01-14' })
+    })
+
+    it('keeps an explicit dueDate and defaults invoiceDate to the tenant date', async () => {
+      await setTenantTimeZone(db, tenantId, 'Australia/Sydney')
+      setClock('2026-03-10T22:00:00Z')
+
+      const { dates } = await createInvoiceForDates({ dueDate: '2026-04-20' })
+
+      expect(dates).toEqual({ invoiceDate: '2026-03-11', dueDate: '2026-04-20' })
+    })
+
+    it('uses the UTC date when the tenant has no timezone', async () => {
+      await setTenantTimeZone(db, tenantId, null)
+      setClock('2026-03-10T02:00:00Z')
+
+      const { dates } = await createInvoiceForDates()
+
+      expect(dates).toEqual({ invoiceDate: '2026-03-10', dueDate: '2026-03-10' })
+    })
+
+    it('produces identical amounts with and without a tenant timezone', async () => {
+      setClock('2026-03-10T22:00:00Z')
+
+      await setTenantTimeZone(db, tenantId, null)
+      const withoutZone = await createInvoiceForDates({}, { taxed: true })
+      await setTenantTimeZone(db, tenantId, 'Australia/Sydney')
+      const withZone = await createInvoiceForDates({}, { taxed: true })
+
+      expect(withZone.dates).not.toEqual(withoutZone.dates)
+      expect(withoutZone.amounts.tax).toBeGreaterThan(0)
+      expect(withZone.amounts).toEqual(withoutZone.amounts)
+    })
+  })
 })
+
+// Fake only Date: faking timers as well can hang database calls.
+function setClock(instant: string): void {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(instant))
+}
+
+async function setTenantTimeZone(db: Knex, tenant: string, timeZone: string | null): Promise<void> {
+  const settings = JSON.stringify(timeZone ? { timezone: timeZone } : {})
+  await tenantTable(db, tenant, 'tenant_settings')
+    .insert({ tenant, settings })
+    .onConflict('tenant')
+    .merge({ settings })
+}
+
+async function createInvoiceForDates(
+  explicitDates: { invoiceDate?: string; dueDate?: string } = {},
+  options: { taxed?: boolean } = {}
+) {
+  const { handleInternalInvoicingInstallRequest } = await import('@ee/lib/extensions/invoicingInternalApi')
+
+  const { installId } = await seedInstalledExtension(db, tenantId, {
+    grantedCaps: ['cap:invoice.manual.create'],
+    versionCaps: ['cap:invoice.manual.create'],
+  })
+
+  const clientId = uuidv4()
+  await tenantTable(db, tenantId, 'clients').insert({
+    tenant: tenantId,
+    client_id: clientId,
+    client_name: `Ext Invoice Client ${clientId.slice(0, 6)}`,
+    billing_cycle: 'monthly',
+    is_tax_exempt: false,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  })
+  const { serviceId } = await seedService(db, tenantId)
+  if (options.taxed) await applyTenPercentTax(db, tenantId, clientId, serviceId)
+
+  const res = await handleInternalInvoicingInstallRequest({
+    installId,
+    headers: new Headers({ 'x-runner-auth': 'runner-test-token' }),
+    body: {
+      operation: 'createManualInvoice',
+      clientId,
+      ...explicitDates,
+      items: [{ serviceId, quantity: 3, description: 'Manual item', rate: 3333 }],
+    },
+  })
+  expect(res.body?.error).toBeUndefined()
+  expect(res.status).toBe(201)
+
+  const row = await tenantTable(db, tenantId, 'invoices')
+    .where({ invoice_id: res.body.invoice.invoiceId })
+    .first<{ invoice_date: Date; due_date: Date }>(['invoice_date', 'due_date'])
+  const { subtotal, tax, total } = res.body.invoice
+
+  return {
+    dates: {
+      invoiceDate: new Date(row!.invoice_date).toISOString().slice(0, 10),
+      dueDate: new Date(row!.due_date).toISOString().slice(0, 10),
+    },
+    amounts: { subtotal, tax, total },
+  }
+}
 
 async function ensureTenant(db: Knex): Promise<string> {
   const row = await unscopedTable(db, 'tenants', 'invoicing host API test reuses a seeded tenant when one exists')
@@ -342,4 +485,39 @@ async function applyEeMigrationsForExtensionInstalls(connection: Knex): Promise<
     const mod = require(full)
     await mod.up(connection)
   }
+}
+
+// A region and rate of its own, so no other test's service or client is affected.
+async function applyTenPercentTax(db: Knex, tenant: string, clientId: string, serviceId: string): Promise<void> {
+  const taxRateId = uuidv4()
+  const regionCode = `EXT-${clientId.slice(0, 8)}`
+  await tenantTable(db, tenant, 'tax_regions').insert({ tenant, region_code: regionCode, region_name: 'Ext 10%' })
+  await tenantTable(db, tenant, 'tax_rates').insert({
+    tenant,
+    tax_rate_id: taxRateId,
+    region_code: regionCode,
+    tax_percentage: 10,
+    start_date: '2026-01-01',
+    is_active: true,
+  })
+  await tenantTable(db, tenant, 'client_tax_rates').insert({ tenant, client_id: clientId, tax_rate_id: taxRateId, is_default: true })
+  // Without this row the tax service creates it on a second connection, which hangs on the invoice transaction.
+  const billingProfileId = uuidv4()
+  await tenantTable(db, tenant, 'client_billing_profiles').insert({
+    tenant,
+    billing_profile_id: billingProfileId,
+    client_id: clientId,
+    name: 'Default',
+    is_default: true,
+    is_system_managed_default: true,
+    is_active: true,
+    billing_email: 'billing@example.invalid',
+  })
+  await tenantTable(db, tenant, 'client_tax_settings').insert({
+    tenant,
+    client_id: clientId,
+    billing_profile_id: billingProfileId,
+    is_reverse_charge_applicable: false,
+  })
+  await tenantTable(db, tenant, 'service_catalog').where({ service_id: serviceId }).update({ tax_rate_id: taxRateId })
 }

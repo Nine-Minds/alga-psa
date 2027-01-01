@@ -22,6 +22,7 @@ import { formatDate as formatAppointmentDate, formatTime as formatAppointmentTim
 import type { Knex } from 'knex';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { resolveTicketNoticeUrl } from '../../notifications/serviceRequestNoticeLink';
 import { deliverUserMentionEmail, lazyMentionRecipients } from '../../notifications/mentionEmailDelivery';
 import { extractMentionUserIds, individualMentionIds, resolveEveryoneMention } from '../../notifications/mentionRecipients';
 import {
@@ -1477,7 +1478,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNot
           ticketAudience: { ticketId, audience: 'requester' },
           type: 'info',
           category: 'tickets',
-          link: portalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, portalUrl, [{ userId: contactUser.user_id }]),
           data: metadata
         });
 
@@ -1597,7 +1598,7 @@ async function handleTicketClosed(event: TicketClosedEvent, opts?: InternalNotif
           ticketAudience: { ticketId, audience: 'requester' },
           type: 'success',
           category: 'tickets',
-          link: portalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, portalUrl, [{ userId: contactUser.user_id }]),
           data: {
             ticketId: ticket.ticket_number || 'New Ticket',
             ticketTitle: ticket.title
@@ -2285,7 +2286,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         if (recipient.principalId === userId || (!isSponsor && notifiedUserIds.has(recipient.principalId))) continue;
         const isRequester = recipient.principalId === requesterUserId;
         if (!shouldCreateTicketCommentNotification(suppression, isRequester ? 'contact' : 'internal')) continue;
-        const link = isSponsor ? '/msp/co-managed' : isRequester ? ticketPortalUrl : ticketUrl;
+        const link = isSponsor ? '/msp/co-managed' : isRequester
+          ? ticketPortalUrl && await resolveTicketNoticeUrl(db, tenantId, ticketId, ticketPortalUrl, [{ userId: recipient.principalId }])
+          : ticketUrl;
         if (!link) continue;
         const coManagedAuthorType = !isRequester ? await resolveCommentAuthorType() : undefined;
         await createNotificationFromTemplateInternal(isSponsor ? await getConnection(targetTenant) : db, {
@@ -2394,7 +2397,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
           ticketAudience: { ticketId, audience: commentAudience },
           type: 'info',
           category: 'tickets',
-          link: ticketPortalUrl,
+          link: await resolveTicketNoticeUrl(db, tenantId, ticketId, ticketPortalUrl, [{ userId: contactUser.user_id }]),
           data: {
             authorName,
             ticketId: ticket.ticket_number || 'New Ticket',

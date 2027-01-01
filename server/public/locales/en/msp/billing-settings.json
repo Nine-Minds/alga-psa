@@ -1563,6 +1563,7 @@
         "duplicate-customer-in-input": "The same Stripe customer appears on more than one row",
         "duplicate-profile-in-input": "The same billing profile appears with more than one Stripe customer",
         "customer-claimed-by-other": "Stripe customer is already mapped to another client or billing profile",
+        "customer-import-in-progress": "Someone else is importing this Stripe customer right now. Try again in a moment.",
         "customer-metadata-owned-by-other": "Stripe customer metadata names a different tenant, client or billing profile",
         "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer",
         "client-not-found": "Client not found",

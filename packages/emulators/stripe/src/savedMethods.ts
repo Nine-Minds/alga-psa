@@ -43,6 +43,8 @@ export interface MethodSeed {
   outcome?: StripeMethodOutcome['kind'];
   code?: string;
   declineCode?: string;
+  metadata?: Record<string, string>;
+  allowRedisplay?: 'always' | 'limited' | 'unspecified';
 }
 
 export interface StripePaymentMethod {
@@ -205,14 +207,31 @@ export class SavedMethodStore {
 
   // ── Seeders ───────────────────────────────────────────────────────────────
 
-  seedPaymentMethod(seed: MethodSeed & { customer?: string }): StripePaymentMethod {
+  /** `offSession` also records the succeeded off-session SetupIntent that shows the method was saved for reuse. */
+  seedPaymentMethod(seed: MethodSeed & { customer?: string; offSession?: boolean; isDefault?: boolean }): StripePaymentMethod {
     const account = seed.account ?? null;
     this.deps.assertKnownAccount(account);
     if (seed.customer !== undefined) this.requireCustomer(seed.customer, account);
     const outcome = toOutcome(seed);
     const record = this.buildMethod(seed.id ?? this.deps.newId('pm'), account, seed, outcome);
     record.object.customer = seed.customer ?? null;
+    record.object.metadata = { ...seed.metadata };
+    if (seed.allowRedisplay) record.object.allow_redisplay = seed.allowRedisplay;
+    if ((seed.offSession || seed.isDefault) && seed.customer === undefined) {
+      throw invalidRequest('offSession and isDefault need a customer.', 'customer', 'parameter_missing');
+    }
     this.paymentMethods.set(record.object.id, record);
+    if (seed.isDefault) {
+      this.deps.findCustomer(seed.customer!, account)!.invoice_settings.default_payment_method = record.object.id;
+    }
+    if (seed.offSession) {
+      const id = this.deps.newId('seti');
+      this.setupIntents.set(id, { account, returnUrl: null, mandateAcceptance: null, object: {
+        id, object: 'setup_intent', status: 'succeeded', usage: 'off_session', customer: seed.customer!,
+        payment_method: record.object.id, payment_method_types: [seed.type], mandate: null, next_action: null,
+        last_setup_error: null, client_secret: `${id}_secret`, metadata: {}, created: this.deps.nowUnix(), livemode: false,
+      } });
+    }
     return record.object;
   }
 
@@ -242,9 +261,32 @@ export class SavedMethodStore {
     return requireOwned(this.setupIntents, id, account, 'setup_intent').object;
   }
 
+  getMandate(id: string, account: string | null): StripeMandate {
+    return requireOwned(this.mandates, id, account, 'mandate').object;
+  }
+
   findSetupIntent(id: string): { intent: StripeSetupIntent; returnUrl: string | null } {
     const record = requireRecord(this.setupIntents, id, 'setup_intent');
     return { intent: record.object, returnUrl: record.returnUrl };
+  }
+
+  listCustomerPaymentMethods(customerId: string, account: string | null): StripePaymentMethod[] {
+    this.requireCustomer(customerId, account);
+    return [...this.paymentMethods.values()]
+      .filter((record) => record.account === account && record.object.customer === customerId)
+      .map((record) => record.object);
+  }
+
+  listSetupIntents(account: string | null, customerId?: string): StripeSetupIntent[] {
+    return [...this.setupIntents.values()]
+      .filter((record) => record.account === account && (!customerId || record.object.customer === customerId))
+      .map((record) => record.object);
+  }
+
+  updatePaymentMethod(id: string, metadata: Record<string, string>, account: string | null): StripePaymentMethod {
+    const method = this.getPaymentMethod(id, account);
+    method.metadata = { ...method.metadata, ...metadata };
+    return method;
   }
 
   // ── Confirmation ──────────────────────────────────────────────────────────

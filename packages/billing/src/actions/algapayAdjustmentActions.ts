@@ -38,6 +38,7 @@ const cashErrors = {
   refund_connection_unavailable: ['refundConnectionUnavailable', 'Restore the AlgaPay merchant connection before requesting a refund.'],
   refunds_disabled: ['refundsDisabled', 'Enable refunds on the AlgaPay merchant connection before requesting a refund.'],
   missing_refund_grant: ['missingRefundGrant', 'Reauthorize the AlgaPay connection with refund permission before requesting a refund.'],
+  missing_request_grant: ['missingRequestGrant', 'Reauthorize the AlgaPay connection with payment request permissions before requesting a repayment refund.'],
   refund_writer_unavailable: ['refundWriterUnavailable', 'Reconcile the AlgaPay connection and invoice delegation with the active writer before requesting a refund.'],
   invalid_refund_payload: ['invalidRefundPayload', 'Review the original payment reference and refund details before trying again.'],
 } satisfies Record<CashEligibilityError, [string, string]>;
@@ -100,15 +101,17 @@ async function adjustmentChoices(
   lineLimits: readonly { gross: number }[],
 ) {
   const lineCapacity = sumMinor(lineLimits.map(line => line.gross));
-  const cashError = modes.includes('refund')
-    ? await cashEligibilityError(trx, tenant, { source, amounts: { cash: 1 } }, 'Adjustment', false)
-    : null;
+  const checkCash = (mode: AlgapayAdjustmentMode) =>
+    cashEligibilityError(trx, tenant, { source, amounts: { cash: 1 } }, 'Adjustment', false, mode);
+  const cashError = modes.includes('refund') ? await checkCash('refund') : null;
+  const repaymentCashError = modes.includes('repayment') ? await checkCash('repayment') : null;
   return modes.map(mode => {
     const modeCapacity = maximumSettlementGross(capacity, mode);
     const maximumGross = mode === 'repayment' ? modeCapacity : Math.min(modeCapacity, lineCapacity);
     const minimumReason = maximumGross === 0 ? 'noCapacity'
       : mode === 'split' && maximumGross === 1 ? 'splitMinimum' : undefined;
-    const cashReason = mode !== 'credit' && cashError ? cashErrors[cashError][0] : undefined;
+    const modeCashError = mode === 'repayment' ? repaymentCashError : cashError;
+    const cashReason = mode !== 'credit' && modeCashError ? cashErrors[modeCashError][0] : undefined;
     const reason = mode === 'split' ? minimumReason ?? cashReason : cashReason ?? minimumReason;
     const unavailableMessageKey = reason ? `${keys}.${reason}` : null;
     return { mode, capacity: { ...capacity, maximumGross: modeCapacity }, maximumGross, unavailableMessageKey };

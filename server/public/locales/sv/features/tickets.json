@@ -2350,7 +2350,7 @@
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",
-      "fieldCleared": "rensade {{field}}",
+      "fieldCleared": "{{actor}} rensade {{field}}",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2368,7 +2368,12 @@
         "response_state": "svarsstatus",
         "closed_at": "stängningsdatum",
         "closed_by": "stängt av",
-        "url": "URL"
+        "url": "URL",
+        "location": "plats",
+        "itil_impact": "ITIL-påverkan",
+        "itil_urgency": "ITIL-brådska",
+        "description": "beskrivning",
+        "master_ticket": "gruppens huvudärende"
       },
       "event": {
         "created": "skapat",
@@ -2396,7 +2401,12 @@
         "close_rules_overridden": "stängningsregler åsidosatta",
         "close_rules_bypassed": "stängningsregler kringgångna",
         "auto_close_warning_sent": "varning om automatisk stängning skickad",
-        "bundle_child_added": "underärende tillagt i grupp"
+        "bundle_child_added": "underärende tillagt i grupp",
+        "watcher_added": "bevakare tillagd",
+        "watcher_paused": "bevakare pausad",
+        "watcher_resumed": "bevakare återupptagen",
+        "watcher_removed": "bevakare borttagen",
+        "bundle_membership_changed": "gruppmedlemskap ändrat"
       },
       "filterEverything": "Allt",
       "filterReplies": "Svar",
@@ -2414,7 +2424,7 @@
       "someone": "Någon",
       "ticketUpdated": "Ärendet har uppdaterats",
       "fieldChanged": "{{actor}} ändrade {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} sattes till {{to}}",
+      "fieldSet": "{{actor}} satte {{field}} till {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} ändrade gruppens huvudärendestatus (underärenden uppdaterades inte)",
       "bundleStatusClosed": "{{actor}} stängde gruppens huvudärende och dess underärenden ({{count}})",
@@ -2443,7 +2453,19 @@
       "showAllActivity": "Visa all aktivitet",
       "collapseActivity": "Fäll ihop äldre aktivitet",
       "replyingToComment": "Svarar {{name}}",
-      "createdFromTemplate": "{{actor}} skapade detta ärende från mallen \"{{name}}\""
+      "createdFromTemplate": "{{actor}} skapade detta ärende från mallen \"{{name}}\"",
+      "watcherAdded": "{{actor}} lade till {{watcher}} i bevakningslistan",
+      "watcherPaused": "{{actor}} pausade {{watcher}} i bevakningslistan",
+      "watcherResumed": "{{actor}} återupptog {{watcher}} i bevakningslistan",
+      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
+      "watcherFallback": "en bevakare",
+      "descriptionEdited": "{{actor}} redigerade beskrivningen",
+      "fieldChangedPlain": "{{actor}} ändrade {{field}}",
+      "bundleJoined": "{{actor}} lade till det här ärendet i gruppen under {{master}}",
+      "bundleLeft": "{{actor}} tog bort det här ärendet från gruppen (låg under {{master}})",
+      "bundlePromoted": "{{actor}} gjorde det här ärendet till gruppens huvudärende (låg under {{master}})",
+      "bundleMasterChanged": "{{actor}} ändrade gruppens huvudärende från {{from}} till {{to}}",
+      "bundleMasterFallback": "ett annat ärende"
     },
     "board": {
       "conversation": "Konversation",
@@ -3352,7 +3374,12 @@
       "closedAt": "stängningstid",
       "closedBy": "stängt av",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "plats",
+      "itilImpact": "ITIL-påverkan",
+      "itilUrgency": "ITIL-brådska",
+      "description": "beskrivning",
+      "bundleMaster": "gruppens huvudärende"
     },
     "externalSystemFallback": "ett externt system",
     "annotation": {
@@ -3402,6 +3429,17 @@
       "externalLinkUpdated": "{{actor}} uppdaterade länken till {{reference}}",
       "externalLinkRemoved": "{{actor}} tog bort länken till {{reference}}",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} redigerade beskrivningen",
+      "watcherFallback": "en bevakare",
+      "watcherAdded": "{{actor}} lade till {{watcher}} i bevakningslistan",
+      "watcherPaused": "{{actor}} pausade {{watcher}} i bevakningslistan",
+      "watcherResumed": "{{actor}} återupptog {{watcher}} i bevakningslistan",
+      "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
+      "bundleJoined": "{{actor}} lade till det här ärendet i gruppen under {{master}}",
+      "bundleLeft": "{{actor}} tog bort det här ärendet från gruppen (låg under {{master}})",
+      "bundlePromoted": "{{actor}} gjorde det här ärendet till gruppens huvudärende (låg under {{master}})",
+      "bundleMasterChanged": "{{actor}} ändrade gruppens huvudärende från {{from}} till {{to}}",
+      "bundleMasterFallback": "ett annat ärende",
       "contactGroupNotified_one": "Kontaktgruppen {{group}} har meddelats: {{count}} medlem",
       "contactGroupNotified_few": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
       "contactGroupNotified_many": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
@@ -3446,6 +3484,7 @@
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
         "bundleStatusPropagated": "Gruppstatus överförd till underärenden",
+        "bundleMembershipChanged": "Gruppmedlemskap ändrat",
         "contactGroupNotified": "Kontaktgrupp meddelad"
       },
       "sources": {
@@ -3496,7 +3535,9 @@
     "boardFieldAdjusted": {
       "none": "ingen",
       "unknownValue": "ett värde som inte längre finns"
-    }
+    },
+    "fieldCleared": "rensade {{field}}",
+    "fieldChangedPlain": "ändrade {{field}}"
   },
   "bundle": {
     "toggleChildren": "Visa eller dölj gruppens underärenden",
@@ -3718,6 +3759,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
+      "filesMissing": "Inte sparad: {{names}}. Be avsändaren att skicka igen.",
       "reply": "Svara",
       "replyingTo": "Svar till {{name}}",
       "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",
