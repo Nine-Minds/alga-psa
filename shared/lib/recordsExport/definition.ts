@@ -45,6 +45,12 @@ export interface RecordsExportContent {
   envelope?: { head: string; tail: string };
 }
 
+/** The record a list belongs to. Without a name when the reader may not see it. */
+export interface RecordsExportSubject {
+  id: string;
+  name: string | null;
+}
+
 export interface RecordsExportDefinition {
   /** Unique name, stored as `tenant_export_jobs.export_kind`. */
   source: string;
@@ -60,6 +66,8 @@ export interface RecordsExportDefinition {
   parseParams(raw: unknown): Record<string, unknown>;
   /** Without extension. */
   fileName(params: Record<string, unknown>): string;
+  /** For a list that every project or client has for itself: whose list this is. Its page shows no other export. */
+  subject?(params: Record<string, unknown>): RecordsExportSubject | null;
   /**
    * Runs once, when the export is started: checks beyond `resource` (which `open` has to make again), and settles in
    * the params what only the process with the caller's session can answer.
@@ -83,6 +91,11 @@ export class RecordsExportRefusedError extends Error {
 /** By code: each built module carries its own copy of the class. */
 export function recordsExportRefusal(error: unknown): RecordsExportRefusalCode | null {
   return (error as { recordsExportRefusal?: RecordsExportRefusalCode } | null)?.recordsExportRefusal ?? null;
+}
+
+/** A name as part of a file name. */
+export function recordsExportFileNamePart(name: string): string {
+  return name.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60).replace(/^-+|-+$/g, '');
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

@@ -178,7 +178,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                   })}
                   {' · '}
                   {record.exportKind
-                    ? recordsExportLabel(record.exportKind, t)
+                    ? recordsExportLabel(record.exportKind, t, record.subjectName)
                     : record.includeFiles
                       ? t('importExport.export.detail.withFiles', { defaultValue: 'with files' })
                       : t('importExport.export.detail.recordsOnly', { defaultValue: 'records only' })}

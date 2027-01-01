@@ -2749,6 +2749,7 @@
       "permission": "U het nie toestemming om hierdie rekords uit te voer nie.",
       "not_found": "Hierdie uitvoer bestaan nie meer nie.",
       "already_running": "U het reeds ’n uitvoer van hierdie lys aan die gang. Wag totdat dit klaar is, of stop dit.",
+      "already_running_elsewhere": "U het reeds ’n uitvoer vir {{name}} aan die gang. Begin hierdie een wanneer dit klaar is.",
       "tenant_import_active": "’n Volledige invoer in hierdie werkruimte is nie klaar nie, dus kan nog niks uitgevoer word nie.",
       "invalid": "Hierdie rekords kan nie so uitgevoer word nie. Verander die keuse of die filters en probeer weer."
     }

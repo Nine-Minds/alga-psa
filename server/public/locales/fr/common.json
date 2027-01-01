@@ -2750,6 +2750,7 @@
       "permission": "Vous n'avez pas l'autorisation d'exporter ces enregistrements.",
       "not_found": "Cet export n'existe plus.",
       "already_running": "Vous avez déjà un export de cette liste en cours. Attendez qu'il se termine ou arrêtez-le.",
+      "already_running_elsewhere": "Vous avez déjà un export pour {{name}} en cours. Lancez celui-ci quand il sera terminé.",
       "tenant_import_active": "Un import complet dans cet espace de travail n'est pas terminé : rien ne peut encore être exporté.",
       "invalid": "Ces enregistrements ne peuvent pas être exportés ainsi. Modifiez la sélection ou les filtres et réessayez."
     }

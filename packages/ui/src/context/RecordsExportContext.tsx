@@ -13,7 +13,7 @@ type Failure = ActionMessageError | ActionPermissionError;
 export interface RecordsExportClient {
   start(input: { source: string; params: Record<string, unknown> }): Promise<{ exportJobId: string } | Failure>;
   status(exportJobId: string): Promise<RecordsExportStatus | Failure>;
-  latest(source: string): Promise<RecordsExportStatus | null>;
+  latest(source: string, subjectId?: string): Promise<RecordsExportStatus | null>;
   cancel(exportJobId: string): Promise<RecordsExportStatus | Failure>;
   dismiss(exportJobId: string): Promise<void | Failure>;
 }

@@ -29,6 +29,8 @@ export class RecordsExportRequestError extends Error {
     message: string,
     /** The running export, for `already_running`. */
     readonly exportJobId?: string,
+    /** Whose list it exports, when that is not the one asked for now. */
+    readonly subjectName?: string,
   ) {
     super(message);
     this.name = 'RecordsExportRequestError';
@@ -80,11 +82,14 @@ export async function createRecordsExport(
   let request: RecordsExportRequest;
   try {
     if (!formats.includes(format)) throw new RecordsExportRefusedError('INVALID', `Format ${format} is not offered for this export.`);
-    const params = definition.parseParams(input.params);
+    const parsed = definition.parseParams(input.params);
+    const params = await definition.prepare?.(knex, tenant, user, parsed) ?? parsed;
+    const subject = definition.subject?.(params);
     request = {
-      params: await definition.prepare?.(knex, tenant, user, params) ?? params,
+      params,
       format,
       origin: input.origin,
+      ...(subject ? { subject } : {}),
       ...(input.apiKeyId ? { apiKeyId: input.apiKeyId } : {}),
       ...(input.viaPrincipalUserId ? { viaPrincipalUserId: input.viaPrincipalUserId } : {}),
       ...(needsSession && input.sessionId ? { sessionId: input.sessionId } : {}),
@@ -117,7 +122,11 @@ export async function createRecordsExport(
       throw new RecordsExportRequestError('tenant_import_active', 'A full import into this workspace is not finished.');
     }
     if (error instanceof TenantExportSlotTakenError) {
-      throw new RecordsExportRequestError('already_running', 'You already have an export of this list running.', (await running())?.exportJobId);
+      const other = await running();
+      const subject = other?.request?.subject;
+      const elsewhere = subject?.id !== request.subject?.id ? subject?.name ?? undefined : undefined;
+      throw new RecordsExportRequestError('already_running', elsewhere
+        ? `You already have an export for ${elsewhere} running.` : 'You already have an export of this list running.', other?.exportJobId, elsewhere);
     }
     throw error;
   }
@@ -161,6 +170,7 @@ function toStatus(record: TenantExportJobRecord): RecordsExportStatus {
   return {
     exportJobId: record.exportJobId,
     source: record.exportKind!,
+    subjectId: record.request?.subject?.id ?? null,
     state: expired ? 'expired' : record.state,
     rows: record.rowCounts[record.exportKind!] ?? record.progress?.rows ?? 0,
     fileName: record.artifacts[0]?.fileName ?? null,
@@ -186,11 +196,14 @@ export async function getRecordsExportStatus(
   return toStatus(record);
 }
 
-/** The person's newest export of this list, running or ended. Null without one, or without the permission. */
+/**
+ * The person's newest export of this list, running or ended. Null without one, or without the permission. `subjectId`
+ * names the project or client whose list it is; without it, exports of such a list are left out.
+ */
 export async function getLatestRecordsExport(
-  knex: Knex, tenant: string, user: IUserWithRoles, source: string,
+  knex: Knex, tenant: string, user: IUserWithRoles, source: string, subjectId: string | null = null,
 ): Promise<RecordsExportStatus | null> {
-  const record = await new TenantExportJobRepository(knex, tenant).latestRecordsExport(user.user_id, source);
+  const record = await new TenantExportJobRepository(knex, tenant).latestRecordsExport(user.user_id, source, subjectId);
   if (!record) return null;
   try {
     return await getRecordsExportStatus(knex, tenant, { user }, record.exportJobId);

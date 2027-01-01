@@ -2749,6 +2749,7 @@
       "permission": "Du har inte behörighet att exportera de här posterna.",
       "not_found": "Den här exporten finns inte längre.",
       "already_running": "Du har redan en export av den här listan igång. Vänta tills den är klar eller stoppa den.",
+      "already_running_elsewhere": "Du har redan en export för {{name}} igång. Starta den här när den är klar.",
       "tenant_import_active": "En fullständig import till den här arbetsytan är inte klar, så inget kan exporteras ännu.",
       "invalid": "De här posterna kan inte exporteras så här. Ändra urvalet eller filtren och försök igen."
     }

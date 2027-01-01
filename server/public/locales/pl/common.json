@@ -2777,6 +2777,7 @@
       "permission": "Nie masz uprawnień do eksportu tych rekordów.",
       "not_found": "Ten eksport już nie istnieje.",
       "already_running": "Masz już uruchomiony eksport tej listy. Poczekaj na jego zakończenie albo go zatrzymaj.",
+      "already_running_elsewhere": "Masz już uruchomiony eksport dla: {{name}}. Uruchom ten, gdy tamten się zakończy.",
       "tenant_import_active": "Pełny import do tego obszaru roboczego nie został ukończony, więc nie można jeszcze niczego eksportować.",
       "invalid": "Tych rekordów nie można wyeksportować w ten sposób. Zmień zaznaczenie lub filtry i spróbuj ponownie."
     }

@@ -29,7 +29,7 @@ test.describe('list exports', () => {
   let tenantData: TenantTestData;
   let tenant: string;
   let customer: string;
-  const projectId = uuidv4();
+  const [projectId, otherProjectId] = [uuidv4(), uuidv4()];
   const table = (name: string) => tenantDb(db, tenant).table(name);
 
   test.beforeAll(async () => {
@@ -62,9 +62,9 @@ test.describe('list exports', () => {
       status_id: openId, priority_id: priorityId, entered_by: userId, entered_at: new Date(Date.UTC(2026, 0, n)), is_closed: false,
     })));
 
-    await table('projects').insert({
-      tenant, project_id: projectId, project_name: 'Export project', client_id: clientId, status: projectStatusId, wbs_code: 'EXP', project_number: 'EXP', is_inactive: false,
-    });
+    await table('projects').insert(([[projectId, 'Export project', 'EXP'], [otherProjectId, 'Other project', 'OTH']] as const).map(([project_id, project_name, code]) => ({
+      tenant, project_id, project_name, client_id: clientId, status: projectStatusId, wbs_code: code, project_number: code, is_inactive: false,
+    })));
     await table('project_phases').insert({ tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Planning', status: 'pending', order_number: 1, wbs_code: 'EXP.1' });
     await table('project_status_mappings').insert({
       tenant, project_status_mapping_id: mappingId, project_id: projectId, status_id: taskStatusId, display_order: 1, is_visible: true, is_standard: false,
@@ -177,6 +177,14 @@ test.describe('list exports', () => {
     await page.locator('#export-tasks-btn').click({ timeout: 60_000 });
     const rows = await leaveReturnAndDownload(page, path, 'project-tasks');
     expect(sorted(rows.map((row) => row['Task Name']))).toEqual(['Export task 1', 'Export task 2']);
+    await expect(visible(page, 'project-tasks-export-status')).toContainText('EXP-Export-project');
+
+    // Another project does not offer this file as its own.
+    await goto(page, `/msp/projects/${otherProjectId}`);
+    await expect(page.getByRole('heading', { name: 'Other project' })).toBeVisible({ timeout: 180_000 });
+    await expect(visible(page, 'project-actions-more')).toBeVisible();
+    await page.waitForTimeout(3_000);
+    await expect(visible(page, 'project-tasks-export-status')).toHaveCount(0);
   });
 
   test('customer tickets, and every export on the Exports screen', async ({ page }) => {
@@ -190,7 +198,7 @@ test.describe('list exports', () => {
     expect(sorted(exports.map((row) => `${row.export_kind} ${row.state}`))).toEqual(
       ['clients', 'co_managed_tickets', 'contacts', 'project_tasks', 'tickets'].map((source) => `${source} completed`));
     await goto(page, '/msp/settings/import-export?view=exports');
-    for (const label of ['Clients list', 'Contacts list', 'Tickets list', 'Project tasks', 'Co-managed tickets']) {
+    for (const label of ['Clients list', 'Contacts list', 'Tickets list', 'Project tasks – Export project', 'Co-managed tickets']) {
       await expect(page.getByRole('row').filter({ hasText: label }).filter({ visible: true })).toHaveCount(1, { timeout: 120_000 });
     }
   });

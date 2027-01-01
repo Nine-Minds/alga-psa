@@ -3,7 +3,7 @@ import type { MigrationRecordType } from '@alga-psa/migration-connectors/recordT
 import type { MigrationFailureCode } from './migrationFailure';
 import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
-import type { RecordsExportFormat, RecordsExportOrigin } from '@alga-psa/shared/lib/recordsExport/definition';
+import type { RecordsExportFormat, RecordsExportOrigin, RecordsExportSubject } from '@alga-psa/shared/lib/recordsExport/definition';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
 export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
@@ -1253,6 +1253,8 @@ export interface RecordsExportRequest {
   params: Record<string, unknown>;
   format: RecordsExportFormat;
   origin: RecordsExportOrigin;
+  /** The record the list belongs to, such as the project of its tasks. */
+  subject?: RecordsExportSubject;
   /** The key a REST export was started with; the export runs and is downloaded with its access only. */
   apiKeyId?: string;
   /** The service principal that holds the key, when it asked on behalf of the requester: both must be permitted. */
@@ -1296,6 +1298,8 @@ export type TenantExportJobView = Omit<TenantExportJobRecord, 'artifacts' | 'job
   artifacts: Array<Omit<TenantExportArtifact, 'fileId'>>;
   /** Where a records export was started. One started over the API is downloaded over the API. */
   origin: RecordsExportOrigin | null;
+  /** The record a list belongs to, such as the project of its tasks. */
+  subjectName: string | null;
 };
 
 /**

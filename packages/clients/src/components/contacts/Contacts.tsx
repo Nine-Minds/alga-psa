@@ -489,9 +489,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     setLastUsagePhoneTypes([]);
   };
 
-  const exportRun = useRecordsExport('contacts');
+  const exportRun = useRecordsExport('contacts', clientId);
   const handleExportToCSV = () => exportRun.start({
-    filters: { ...currentFilters, ...(clientId ? { clientIds: [clientId] } : {}) },
+    filters: currentFilters, ...(clientId ? { clientId } : {}),
   });
 
   const handleImportComplete = () => {

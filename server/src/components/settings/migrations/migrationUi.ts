@@ -1973,9 +1973,11 @@ const RECORDS_EXPORT_LABELS: Record<string, string> = {
   'api.invoices': 'Invoices (API)',
 };
 
-export function recordsExportLabel(kind: string, translate: MigrationTranslate): string {
+/** `subjectName` is the project or client whose list it is. */
+export function recordsExportLabel(kind: string, translate: MigrationTranslate, subjectName?: string | null): string {
   const defaultValue = Object.hasOwn(RECORDS_EXPORT_LABELS, kind) ? RECORDS_EXPORT_LABELS[kind] : undefined;
-  return defaultValue ? translate(`importExport.export.lists.${kind}`, { defaultValue }) : kind;
+  const label = defaultValue ? translate(`importExport.export.lists.${kind}`, { defaultValue }) : kind;
+  return subjectName ? `${label} – ${subjectName}` : label;
 }
 
 /** Why something was left out, in the tenant's words rather than the spec's code. */

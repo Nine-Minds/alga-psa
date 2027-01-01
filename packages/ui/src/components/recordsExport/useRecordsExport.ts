@@ -31,11 +31,19 @@ const startListeners = new Set<(started: RecordsExportStatus) => void>();
 
 const isFailure = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 
-/** Drives one list's export: start, progress, download, and finding it again when the user comes back. */
-export function useRecordsExport(source: string): RecordsExportRun {
+/**
+ * Drives one list's export: start, progress, download, and finding it again when the user comes back. `subjectId` is
+ * the project or client whose list it is, for a list that each of them has: another one's export is not shown.
+ */
+export function useRecordsExport(source: string, subjectId?: string): RecordsExportRun {
   const { t } = useTranslation('common');
   const client = useRecordsExportClient();
-  const [status, setStatus] = useState<RecordsExportStatus | null>(null);
+  const [held, setStatus] = useState<RecordsExportStatus | null>(null);
+  const isOfThisList = useCallback(
+    (run: RecordsExportStatus) => run.source === source && run.subjectId === (subjectId ?? null), [source, subjectId],
+  );
+  // The page may move to another project or client while this stays mounted.
+  const status = held && isOfThisList(held) ? held : null;
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const translate = useRef(t);
@@ -48,21 +56,23 @@ export function useRecordsExport(source: string): RecordsExportRun {
   useEffect(() => {
     if (!client) return undefined;
     let stale = false;
-    void client.latest(source).then((latest) => {
-      if (!stale && latest && (isRecordsExportActive(latest.state) || !latest.dismissed)) setStatus((current) => current ?? latest);
+    setError(null);
+    void client.latest(source, subjectId).then((latest) => {
+      if (stale || !latest || (latest.dismissed && !isRecordsExportActive(latest.state))) return;
+      setStatus((current) => (current && isOfThisList(current) ? current : latest));
     }).catch(() => {
       // Only the notice is missing. The list works, and a start says it when an export is still running.
     });
     return () => { stale = true; };
-  }, [client, source]);
+  }, [client, source, subjectId, isOfThisList]);
 
   useEffect(() => {
     const onStart = (started: RecordsExportStatus) => {
-      if (started.source === source) setStatus(started);
+      if (isOfThisList(started)) setStatus(started);
     };
     startListeners.add(onStart);
     return () => { startListeners.delete(onStart); };
-  }, [source]);
+  }, [isOfThisList]);
 
   const exportJobId = status && isRecordsExportActive(status.state) ? status.exportJobId : null;
   useEffect(() => {
@@ -113,7 +123,7 @@ export function useRecordsExport(source: string): RecordsExportRun {
       }
       const queued: RecordsExportStatus = {
         exportJobId: (started as { exportJobId: string }).exportJobId,
-        source, state: 'queued', rows: 0, fileName: null, size: null, cancelRequested: false, dismissed: false,
+        source, subjectId: subjectId ?? null, state: 'queued', rows: 0, fileName: null, size: null, cancelRequested: false, dismissed: false,
         failureCode: null, failureValue: null, createdAt: new Date().toISOString(), expiresAt: null,
       };
       startListeners.forEach((listener) => listener(queued));
@@ -125,7 +135,7 @@ export function useRecordsExport(source: string): RecordsExportRun {
     } finally {
       setStarting(false);
     }
-  }, [client, source]);
+  }, [client, source, subjectId]);
 
   const cancel = useCallback(async () => {
     if (!client || !exportJobId) return;
@@ -133,7 +143,7 @@ export function useRecordsExport(source: string): RecordsExportRun {
     try {
       const next = await client.cancel(exportJobId);
       if (isFailure(next)) setError(getErrorMessage(next));
-      else setStatus(next as RecordsExportStatus);
+      else setStatus((current) => (current?.exportJobId === exportJobId ? next as RecordsExportStatus : current));
     } catch {
       setError(translate.current('recordsExport.stopFailed', { defaultValue: 'The export could not be stopped. Please try again.' }));
     }

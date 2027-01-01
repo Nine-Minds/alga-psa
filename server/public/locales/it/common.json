@@ -2750,6 +2750,7 @@
       "permission": "Non hai l'autorizzazione per esportare questi record.",
       "not_found": "Questa esportazione non esiste più.",
       "already_running": "Hai già un'esportazione di questo elenco in corso. Attendi che finisca o interrompila.",
+      "already_running_elsewhere": "Hai già un'esportazione per {{name}} in corso. Avvia questa quando è finita.",
       "tenant_import_active": "Un'importazione completa in questo spazio di lavoro non è terminata, quindi non è ancora possibile esportare nulla.",
       "invalid": "Questi record non possono essere esportati così. Modifica la selezione o i filtri e riprova."
     }

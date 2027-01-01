@@ -8,6 +8,7 @@ import {
   RecordsExportRefusedError,
   parseRecordsExportIds,
   recordsExportBatches,
+  recordsExportFileNamePart,
   type RecordsExportDefinition,
 } from '@alga-psa/shared/lib/recordsExport/definition';
 import { createTagTextReader } from '@alga-psa/tags/lib/tagTexts';
@@ -44,7 +45,8 @@ const paramsSchema = z.object({
   z.object({ mode: z.literal('selected'), taskIds: z.unknown().transform(parseRecordsExportIds) }),
   z.object({ mode: z.literal('phases'), phaseIds: z.unknown().transform(parseRecordsExportIds) }),
 ]));
-type Params = z.infer<typeof paramsSchema>;
+/** The names are added when the export is started, as far as the person may see them. */
+type Params = z.infer<typeof paramsSchema> & { projectName?: string; projectNumber?: string };
 
 interface TaskRow {
   task_id: string;
@@ -159,10 +161,15 @@ export const projectTaskExport: RecordsExportDefinition = {
     if (fields.length === 0) throw new RecordsExportRefusedError('INVALID', 'Select at least one field to export.');
     return { ...params.data, fields };
   },
-  fileName: () => `project-tasks-export-${new Date().toISOString().slice(0, 10)}`,
+  fileName(params) {
+    const { projectName, projectNumber } = params as Params;
+    const project = [projectNumber, projectName].map((name) => recordsExportFileNamePart(name ?? '')).filter(Boolean);
+    return ['project-tasks-export', ...project, new Date().toISOString().slice(0, 10)].join('-');
+  },
+  subject: (params) => ({ id: (params as Params).projectId, name: (params as Params).projectName ?? null }),
   async prepare(knex, tenant, user, params) {
-    await readableProject(knex, tenant, user, (params as Params).projectId);
-    return params;
+    const { project } = await readableProject(knex, tenant, user, (params as Params).projectId);
+    return { ...params, projectName: project.project_name, projectNumber: project.project_number };
   },
   async open({ trx, tenant, user, params }) {
     const request = params as Params;

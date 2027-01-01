@@ -185,7 +185,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       <TableCell>{list?.userNames[record.requestedBy] ?? '—'}</TableCell>
                       <TableCell>
                         {[
-                          ...(record.exportKind ? [recordsExportLabel(record.exportKind, t)] : []),
+                          ...(record.exportKind ? [recordsExportLabel(record.exportKind, t, record.subjectName)] : []),
                           ...record.formats.map(format => exportArtifactLabel(format, t)),
                         ].join(', ')}
                       </TableCell>

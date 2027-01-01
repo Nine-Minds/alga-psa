@@ -96,7 +96,7 @@ export default function ProjectInfo({
   useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
-  const exportRun = useRecordsExport('project_tasks');
+  const exportRun = useRecordsExport('project_tasks', project.project_id);
   const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);
   const [projectMetrics, setProjectMetrics] = useState<{
     taskCompletionPercentage: number;

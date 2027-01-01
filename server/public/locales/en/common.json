@@ -2749,6 +2749,7 @@
       "permission": "You do not have permission to export these records.",
       "not_found": "This export no longer exists.",
       "already_running": "You already have an export of this list running. Wait until it has finished, or stop it.",
+      "already_running_elsewhere": "You already have an export for {{name}} running. Start this one when it has finished.",
       "tenant_import_active": "A full import into this workspace is not finished, so nothing can be exported yet.",
       "invalid": "These records cannot be exported like this. Change the selection or the filters and try again."
     }

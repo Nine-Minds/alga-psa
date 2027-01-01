@@ -1,10 +1,13 @@
 import type { Knex } from 'knex';
 import { z } from 'zod';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import { tenantDb } from '@alga-psa/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import {
   RecordsExportRefusedError,
   recordsExportBatches,
+  recordsExportFileNamePart,
   type RecordsExportDefinition,
 } from '@alga-psa/shared/lib/recordsExport/definition';
 import { createTagTextReader } from '@alga-psa/tags/lib/tagTexts';
@@ -35,6 +38,20 @@ const filtersSchema = z.object({
   tags: z.array(z.string()).max(1000).optional(),
   clientIds: z.array(z.string()).max(100).optional(),
 });
+
+interface Params {
+  filters: ContactListFilters;
+  /** Set for the contact list of one client. */
+  clientId?: string;
+  clientName?: string;
+}
+
+/** Undefined when the person may not see the client. */
+async function readableClientName(knex: Knex, tenant: string, user: IUserWithRoles, clientId: string): Promise<string | undefined> {
+  if (!await hasPermission(user, 'client', 'read', knex)
+    || !await (await createClientScopeContext(knex, tenant, user)).permits('client', clientId)) return undefined;
+  return (await tenantDb(knex, tenant).table('clients').where({ client_id: clientId }).first('client_name'))?.client_name;
+}
 
 /** One line of the file, in the columns the contact import reads back. */
 export function contactExportRow(contact: IContact, tags = ''): Record<(typeof COLUMNS)[number], string> {
@@ -96,18 +113,27 @@ async function orderedContactIds(
   return keys.sort((left, right) => left.key.localeCompare(right.key) * direction).map(({ id }) => id);
 }
 
-/** The contacts the filters of the list show; a client's own contact list names that client in `clientIds`. */
+/** The contacts the filters of the list show, of one client when its own contact list asks. */
 export const contactListExport: RecordsExportDefinition = {
   source: 'contacts',
   origin: 'list',
   resource: 'contact',
   formats: ['csv'],
   parseParams(raw) {
-    const filters = filtersSchema.safeParse((raw as { filters?: unknown } | null)?.filters);
-    if (!filters.success) throw new RecordsExportRefusedError('INVALID', 'The contact filters are not valid.');
-    return { filters: filters.data };
+    const params = z.object({ filters: filtersSchema, clientId: z.guid().optional() }).safeParse(raw);
+    if (!params.success) throw new RecordsExportRefusedError('INVALID', 'The contact filters are not valid.');
+    const { filters, clientId } = params.data;
+    return clientId ? { clientId, filters: { ...filters, clientIds: [clientId] } } : { filters };
   },
-  fileName: () => 'contacts',
+  fileName: (params) => ['contacts', recordsExportFileNamePart((params as unknown as Params).clientName ?? '')].filter(Boolean).join('-'),
+  subject(params) {
+    const { clientId, clientName } = params as unknown as Params;
+    return clientId ? { id: clientId, name: clientName ?? null } : null;
+  },
+  async prepare(knex, tenant, user, params) {
+    const { clientId } = params as unknown as Params;
+    return clientId ? { ...params, clientName: await readableClientName(knex, tenant, user, clientId) } : params;
+  },
   async open({ trx, tenant, user, params }) {
     const ids = await orderedContactIds(trx, tenant, user, params.filters as ContactListFilters);
     const readTags = await createTagTextReader(trx, tenant, user, 'contact');

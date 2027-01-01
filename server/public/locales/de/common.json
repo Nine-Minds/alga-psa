@@ -2747,6 +2747,7 @@
       "permission": "Sie haben keine Berechtigung, diese Datensätze zu exportieren.",
       "not_found": "Dieser Export ist nicht mehr vorhanden.",
       "already_running": "Für diese Liste läuft bereits ein Export von Ihnen. Warten Sie, bis er fertig ist, oder halten Sie ihn an.",
+      "already_running_elsewhere": "Für {{name}} läuft bereits ein Export von Ihnen. Starten Sie diesen, wenn er fertig ist.",
       "tenant_import_active": "Ein vollständiger Import in diesen Workspace ist nicht abgeschlossen, daher kann noch nichts exportiert werden.",
       "invalid": "Diese Datensätze können so nicht exportiert werden. Ändern Sie die Auswahl oder die Filter und versuchen Sie es erneut."
     }

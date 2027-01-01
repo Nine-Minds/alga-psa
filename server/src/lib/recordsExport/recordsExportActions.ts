@@ -27,6 +27,7 @@ async function answer<T>(work: () => Promise<T>): Promise<T | Failure> {
     return await work();
   } catch (error) {
     if (!(error instanceof RecordsExportRequestError)) throw error;
+    if (error.subjectName) return actionError(error.message, 'common:recordsExport.errors.already_running_elsewhere', { name: error.subjectName });
     const refusal = error.code === 'permission' ? permissionError : actionError;
     return refusal(error.message, `common:recordsExport.errors.${error.code}`);
   }
@@ -52,10 +53,10 @@ export const getRecordsExportStatusAction = withAuth(async (
 
 /** The caller's newest export of this list, running or ended. Null without one, or without the permission. */
 export const getLatestRecordsExportAction = withAuth(async (
-  user, { tenant }, source: string,
+  user, { tenant }, source: string, subjectId?: string,
 ): Promise<RecordsExportStatus | null> => {
   const { knex } = await createTenantKnex();
-  return getLatestRecordsExport(knex, tenant, user, source);
+  return getLatestRecordsExport(knex, tenant, user, source, subjectId);
 });
 
 export const cancelRecordsExportAction = withAuth(async (

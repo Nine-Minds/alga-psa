@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
-import { captureExports, openExport, runExport, startExport, temporaryStorage } from '../../../../test-utils/recordsExportHarness';
+import { captureExports, deliverExport, openExport, runExport, startExport, temporaryStorage } from '../../../../test-utils/recordsExportHarness';
 import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
@@ -25,6 +25,7 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async (importOriginal) => ({
 import {
   createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
+import { getLatestRecordsExport } from '@alga-psa/jobs/lib/migrations/recordsExport/service';
 import { projectTaskExport } from '@alga-psa/projects/lib/recordsExport/projectTaskExport';
 
 const HEADERS = ['Task Name', 'Description', 'Phase', 'Status', 'Is Closed', 'Task Type', 'Priority', 'Assigned To', 'Assigned Team', 'Start Date', 'Due Date',
@@ -119,7 +120,7 @@ describe('project task export', () => {
       tenant, userId, source: 'project_tasks', params: { projectId: project.id, mode: 'phases', phaseIds: [project.planning, project.build] },
     });
     expect(record).toMatchObject({ state: 'completed', rowCounts: { project_tasks: 2 } });
-    expect(record.artifacts[0].fileName).toMatch(/^project-tasks-export-\d{4}-\d\d-\d\d\.csv$/);
+    expect(record.artifacts[0].fileName).toMatch(/^project-tasks-export-PRJ-\d+-Project-\d+-\d{4}-\d\d-\d\d\.csv$/);
     expect(headers).toEqual(HEADERS);
     expect(rows.map((row) => row['Task Name'])).toEqual(['First', 'Gather "requirements"']);
     expect(rows[0]).toMatchObject({ Status: 'To Do', 'Is Closed': 'No', 'Estimated Hours': '', 'Checklist Progress': '', Tags: '', Priority: '' });
@@ -129,6 +130,28 @@ describe('project task export', () => {
       'Estimated Hours': '16', 'Actual Hours': '1.5', 'Checklist Progress': '2/3', Tags: 'urgent',
       'Created At': '2026-09-22T00:00:00.000Z', 'Updated At': '2026-09-23T00:00:00.000Z',
     });
+  });
+
+  it('belongs to its project: the page of another one does not show it, and a refusal names it', async () => {
+    const [first, second] = [await createProject(), await createProject()];
+    const input = (project: typeof first) => ({ tenant, userId, source: 'project_tasks', params: { projectId: project.id, mode: 'phases', phaseIds: [project.build] } });
+    const latest = (subjectId?: string) => getLatestRecordsExport(db, tenant, { user_id: userId, tenant, user_type: 'internal', roles: [] } as any, 'project_tasks', subjectId);
+    const { project_name: name, project_number: number } = await db('projects').where({ tenant, project_id: first.id }).first();
+
+    const exportJobId = await startExport(db, input(first));
+    expect(await latest(first.id)).toMatchObject({ exportJobId, subjectId: first.id, state: 'queued' });
+    expect([await latest(second.id), await latest()]).toEqual([null, null]);
+    await expect(startExport(db, input(second))).rejects.toMatchObject({ code: 'already_running', exportJobId, subjectName: name });
+    await expect(startExport(db, input(first))).rejects.toMatchObject({ code: 'already_running', subjectName: undefined });
+    await deliverExport(exportJobId);
+    await runExport(db, storage.basePath, input(second));
+    expect((await latest(first.id))?.fileName).toContain(`-${number}-${name.replace(' ', '-')}-`);
+
+    // A name the reader may not see is in neither the file name nor the row.
+    const reader = await restrict({ redactedFields: ['project_name'] });
+    const hidden = await runExport(db, storage.basePath, { ...input(first), userId: reader });
+    expect(hidden.record).toMatchObject({ state: 'completed', request: { subject: { id: first.id, name: null } } });
+    expect(hidden.record.artifacts[0].fileName).not.toContain(name.replace(' ', '-'));
   });
 
   it('keeps images of a description with their captions, from rich and from legacy text', async () => {

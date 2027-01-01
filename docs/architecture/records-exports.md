@@ -61,6 +61,7 @@ The engine, the service and the server actions know no list by name.
 | `parseParams` | Checks the filters or the ticked ids. The browser sends what it shows, never rows |
 | `prepare` | Optional: what only the process with the caller's session can answer. It runs once, at the start |
 | `open` | Returns the columns and the batches |
+| `subject` | Optional: for a list that every project or client has for itself, whose list it is. Pass the same id to `useRecordsExport`. That page then shows only its own export, and the file, the Exports screen and a refusal name the project or client |
 | `maxRows` | Optional: for a reader that cannot work in batches. It reads one row more than this, and the job refuses the file |
 | `needsSession` | Optional: the export stops with `SESSION_ENDED` once the session that started it is gone |
 

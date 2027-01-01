@@ -2750,6 +2750,7 @@
       "permission": "Você não tem permissão para exportar estes registros.",
       "not_found": "Esta exportação não existe mais.",
       "already_running": "Você já tem uma exportação desta lista em andamento. Aguarde a conclusão ou pare-a.",
+      "already_running_elsewhere": "Você já tem uma exportação de {{name}} em andamento. Inicie esta quando ela terminar.",
       "tenant_import_active": "Uma importação completa para este espaço de trabalho não terminou, portanto ainda não é possível exportar nada.",
       "invalid": "Estes registros não podem ser exportados assim. Altere a seleção ou os filtros e tente novamente."
     }

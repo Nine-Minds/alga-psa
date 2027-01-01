@@ -2749,6 +2749,7 @@
       "permission": "U hebt geen rechten om deze records te exporteren.",
       "not_found": "Deze export bestaat niet meer.",
       "already_running": "Er loopt al een export van deze lijst van u. Wacht tot deze klaar is of stop de export.",
+      "already_running_elsewhere": "Er loopt al een export voor {{name}} van u. Start deze wanneer die klaar is.",
       "tenant_import_active": "Een volledige import in deze werkruimte is niet voltooid, dus er kan nog niets worden geëxporteerd.",
       "invalid": "Deze records kunnen zo niet worden geëxporteerd. Wijzig de selectie of de filters en probeer het opnieuw."
     }

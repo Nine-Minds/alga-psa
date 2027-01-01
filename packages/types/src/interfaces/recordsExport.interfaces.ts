@@ -19,6 +19,8 @@ export interface RecordsExportStatus {
   exportJobId: string;
   /** The list it came from, such as `tickets`. */
   source: string;
+  /** The project or client whose list it is. Null for a list there is only one of. */
+  subjectId: string | null;
   state: RecordsExportState;
   /** Rows written so far, and all of them once the export is completed. */
   rows: number;

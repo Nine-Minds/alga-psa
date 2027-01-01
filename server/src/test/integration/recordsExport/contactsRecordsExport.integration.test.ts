@@ -19,6 +19,7 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async (importOriginal) => ({
 }));
 
 import { contactListExport } from '@alga-psa/clients/lib/recordsExport/contactListExport';
+import { getLatestRecordsExport } from '@alga-psa/jobs/lib/migrations/recordsExport/service';
 
 describe('contact list export', () => {
   let db: Knex;
@@ -44,7 +45,7 @@ describe('contact list export', () => {
     captureExports();
     userId = await createUser(db, tenant);
     withoutTags = await createUser(db, tenant);
-    await grantUserPermissions(db, tenant, userId, [{ resource: 'contact', action: 'read' }, { resource: 'tag', action: 'read' }]);
+    await grantUserPermissions(db, tenant, userId, ['contact', 'tag', 'client'].map((resource) => ({ resource, action: 'read' })));
     await grantUserPermissions(db, tenant, withoutTags, [{ resource: 'contact', action: 'read' }]);
 
     const client = { tenant, billing_cycle: 'monthly', is_tax_exempt: false };
@@ -122,6 +123,20 @@ describe('contact list export', () => {
   it('shows no tags to a reader who may not read them, and finds nothing by them', async () => {
     expect((await read({ clientIds: [id.globex] }, withoutTags)).rows[0].tags).toBe('');
     expect(await names({ tags: ['vip'] }, withoutTags)).toEqual([]);
+  });
+
+  it('keeps the contact list of one client apart from the list of all', async () => {
+    const run = (params: object) => runExport(db, storage.basePath, { tenant, userId, source: 'contacts', params: { filters: { status: 'all' }, ...params } });
+    const latest = async (subjectId?: string) => (await getLatestRecordsExport(
+      db, tenant, { user_id: userId, tenant, user_type: 'internal', roles: [] } as any, 'contacts', subjectId))?.exportJobId;
+    const whole = await run({ filters: { status: 'all', clientIds: [id.globex, id.acme] } });
+    const acme = await run({ clientId: id.acme, filters: { status: 'all', clientIds: [id.globex] } });
+    expect(acme.rows.map((row) => row.full_name)).toEqual(['Bob', 'Cy']);
+    expect([whole.record, acme.record].map((record) => record.artifacts[0].fileName)).toEqual(['contacts.csv', 'contacts-Acme.csv']);
+    // A reader who may not open clients is not told the name of one.
+    const nameless = await runExport(db, storage.basePath, { tenant, userId: withoutTags, source: 'contacts', params: { clientId: id.acme, filters: { status: 'all' } } });
+    expect([nameless.record.artifacts[0].fileName, nameless.record.request?.subject]).toEqual(['contacts.csv', { id: id.acme, name: null }]);
+    expect([await latest(), await latest(id.acme), await latest(id.globex)]).toEqual([whole.exportJobId, acme.exportJobId, undefined]);
   });
 
   it('refuses a request without filters', async () => {

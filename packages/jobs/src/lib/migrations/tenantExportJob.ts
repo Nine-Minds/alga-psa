@@ -89,7 +89,10 @@ export function toTenantExportRecord(row: Record<string, unknown>): TenantExport
 /** What the Exports screen receives. File-store ids stay on the server: the download route takes the export and a format. */
 export function toTenantExportView(record: TenantExportJobRecord): TenantExportJobView {
   const { artifacts, jobId: _jobId, attempt: _attempt, request, dismissedAt: _dismissedAt, ...rest } = record;
-  return { ...rest, origin: request?.origin ?? null, artifacts: artifacts.map(({ fileId: _fileId, ...artifact }) => artifact) };
+  return {
+    ...rest, origin: request?.origin ?? null, subjectName: request?.subject?.name ?? null,
+    artifacts: artifacts.map(({ fileId: _fileId, ...artifact }) => artifact),
+  };
 }
 
 /** Whether the attempt asking still owns a live export. */
@@ -357,10 +360,11 @@ export class TenantExportJobRepository {
     return row ? toTenantExportRecord(row) : null;
   }
 
-  /** This person's newest export of one kind, running or ended. */
-  async latestRecordsExport(requestedBy: string, exportKind: string): Promise<TenantExportJobRecord | null> {
-    const row = await this.db.table('tenant_export_jobs')
-      .where({ requested_by: requestedBy, export_kind: exportKind })
+  /** This person's newest export of one kind, running or ended: of any subject, of this one, or (null) of none. */
+  async latestRecordsExport(requestedBy: string, exportKind: string, subjectId?: string | null): Promise<TenantExportJobRecord | null> {
+    const query = this.db.table('tenant_export_jobs').where({ requested_by: requestedBy, export_kind: exportKind });
+    if (subjectId !== undefined) query.whereRaw("request #>> '{subject,id}' IS NOT DISTINCT FROM ?::text", [subjectId]);
+    const row = await query
       .orderBy('created_at', 'desc')
       .first();
     return row ? toTenantExportRecord(row) : null;
