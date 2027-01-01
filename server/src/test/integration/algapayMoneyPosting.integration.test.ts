@@ -4836,6 +4836,235 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(refundRequests).toHaveLength(3);
     }, 30_000);
 
+  /** A $100 Alga refund, and a separate refund on the same payment made outside Alga. */
+  async function outsideRefundFixture(lost: boolean, amount = 10000, routing: 'routed' | 'unrouted' = 'routed') {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, lost);
+    const { snapshot } = failedRefundSnapshot(f, refund);
+    const own = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'own_reversal' };
+    const outside = {
+      ...own, reversal_id: 'external_reversal', transaction_id: 'external_transaction',
+      allocation_id: 'external_allocation', amount,
+      ...(routing === 'unrouted' ? { request_id: null, external_reference: null } : {}),
+    };
+    let page: unknown;
+    const engine = makeMoneyEngine({ clientFactory: accessToken => new AlgaPayClient({
+      environment: 'sandbox', baseUrl: apiBaseUrl, accessToken, clock: () => host.clock.now(),
+      fetch: async () => Response.json(page),
+    }) });
+    const repair = async (reversals: unknown[], sequence?: number, generatedAt?: string) => {
+      host.clock.advance(1000);
+      page = {
+        snapshot_id: randomUUID(), generated_at: generatedAt ?? host.clock.now().toISOString(),
+        high_water_cursor: 'outside_refund_cursor', high_water_sequence: sequence ?? ++syntheticSequence,
+        open_payment_requests: [], transactions: [], reversals, next_page_token: null, has_more: false,
+      };
+      await engine.repairFromSnapshot(f.tenant, f.connectionId);
+    };
+    const event = { event_id: randomUUID(), sequence: 0 };
+    const deliverOutside = async () => {
+      event.sequence = ++syntheticSequence;
+      const occurredAt = host.clock.now().toISOString();
+      await f.deliver({
+        ...refund, refund_id: 'external_refund', transaction_id: outside.transaction_id,
+        allocation_id: outside.allocation_id, amount,
+      }, 'succeeded', undefined, false, occurredAt, event);
+      return occurredAt;
+    };
+    const acknowledge = async () => {
+      await f.commandQuery().update({ next_attempt_at: host.clock.now() });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+    };
+    return { f, own, outside, repair, deliverOutside, acknowledge, event };
+  }
+
+  async function expectOutsideRefundRecorded(
+    { f, outside }: Awaited<ReturnType<typeof outsideRefundFixture>>, lost: boolean,
+  ) {
+    expect(await paymentAmounts(f)).toEqual([-10000, -outside.amount, 50000].sort((a, b) => a - b));
+    expect((await f.effects()).filter(effect => effect.effect_kind === 'consumed_adjustment')).toMatchObject([
+      { amount_minor: '10000' },
+    ]);
+    expect(await f.credits()).toEqual(f.originalCredit);
+    await expectBalances(f, 40000 - outside.amount, 10000, 0, outside.amount);
+    expect(await refundIdentityReviews(f)().where({ status: 'open' })).toEqual([]);
+    expect(await db('algapay_transaction_identities')
+      .where({ tenant: f.tenant, transaction_kind: 'refund_awaiting_identity' })
+      .whereRaw("metadata->'deferred_refund' IS NOT NULL")).toEqual([]);
+    // The dispatch, the fixture's same-key provider read and, after a lost response, the replay.
+    expect(refundRequests).toEqual(Array(lost ? 3 : 2).fill(refundRequests[0]));
+    await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+      .rejects.toThrow('Classify the unmatched external refund before quoting a new adjustment.');
+  }
+
+  async function expectOutsideRefundUnchanged(
+    fixture: Awaited<ReturnType<typeof outsideRefundFixture>>, lost: boolean,
+  ) {
+    const { f, own, outside, repair } = fixture;
+    const reviews = await refundIdentityReviews(f)();
+    const payments = await f.payments();
+    await repair([own, outside]);
+    await repair([outside, own]);
+    expect(await refundIdentityReviews(f)()).toEqual(reviews);
+    expect(await f.payments()).toEqual(payments);
+    await expectOutsideRefundRecorded(fixture, lost);
+  }
+
+  it.each([
+    ['acknowledged', 10000, 'routed'], ['lost', 10000, 'routed'], ['lost', 7000, 'routed'],
+    ['lost', 10000, 'event'], ['lost', 7000, 'event'], ['acknowledged', 10000, 'event'],
+    ['lost', 10000, 'unrouted'], ['lost', 7000, 'unrouted'], ['acknowledged', 7000, 'unrouted'],
+  ] as const)('T019 outside refund posts once: %s response, %s minor, %s', async (response, amount, routing) => {
+    const lost = response === 'lost';
+    const fixture = await outsideRefundFixture(lost, amount, routing === 'unrouted' ? 'unrouted' : 'routed');
+    const { f, own, outside, repair, deliverOutside, acknowledge, event } = fixture;
+    if (routing === 'event') await deliverOutside();
+    else await repair([own, outside]);
+    const held = await refundIdentityReviews(f)();
+    if (lost) {
+      expect(await paymentAmounts(f)).toEqual([50000]);
+      await expectRefundRecoveryHeld(f);
+      await acknowledge();
+      // Replaying our own command never posts the other refund.
+      expect((await f.payments()).length).toBeLessThanOrEqual(2);
+    }
+    await repair([own, outside]);
+    await expectOutsideRefundRecorded(fixture, lost);
+    for (const review of held) {
+      expect((await refundIdentityReviews(f)().where({ discrepancy_id: review.discrepancy_id }).first()))
+        .toMatchObject({ status: 'resolved', history: expect.arrayContaining(review.history) });
+    }
+    if (routing === 'event') {
+      expect(await db('algapay_event_inbox').where({ tenant: f.tenant, event_id: event.event_id }).first('status'))
+        .toEqual({ status: 'applied' });
+    }
+    await expectOutsideRefundUnchanged(fixture, lost);
+  }, 40_000);
+
+  it.each([
+    ['acknowledged', 'own first'], ['acknowledged', 'outside first'],
+    ['lost', 'own first'], ['lost', 'outside first'],
+  ] as const)('T019 outside refund posts once whatever the row order: %s response, %s', async (response, order) => {
+    const lost = response === 'lost';
+    const fixture = await outsideRefundFixture(lost, 7000);
+    const { f, own, outside, repair, acknowledge } = fixture;
+    const rows = order === 'own first' ? [own, outside] : [outside, own];
+    await repair(rows);
+    if (lost) {
+      await acknowledge();
+      await repair(rows);
+    } else {
+      // Nothing was ever uncertain about this row, so no review opens in either order.
+      expect(await refundIdentityReviews(f)()).toEqual([]);
+    }
+    await expectOutsideRefundRecorded(fixture, lost);
+    await expectOutsideRefundUnchanged(fixture, lost);
+  }, 40_000);
+
+  it.each([
+    ['routed', 7000], ['unrouted', 10000], ['event', 7000],
+  ] as const)('T019 outside refund releases after Finance closed the %s hold', async (routing, amount) => {
+    const fixture = await outsideRefundFixture(true, amount, routing === 'unrouted' ? 'unrouted' : 'routed');
+    const { f, own, outside, repair, deliverOutside, acknowledge } = fixture;
+    if (routing === 'event') await deliverOutside();
+    else await repair([own, outside]);
+    await acknowledge();
+    const held = await refundIdentityReviews(f)().where({ status: 'open' });
+    expect(held).toHaveLength(1);
+    await closeRefundReview(f, held[0].dedupe_key);
+    await repair([own, outside]);
+    await expectOutsideRefundRecorded(fixture, true);
+    const [resolved] = await refundIdentityReviews(f)().where({ discrepancy_id: held[0].discrepancy_id });
+    expect(resolved.history.slice(0, held[0].history.length)).toEqual(held[0].history);
+    expect(resolved.history.map((entry: { action: string }) => entry.action))
+      .toEqual(expect.arrayContaining(['staff_resolved', 'refund_identity_verified']));
+    await expectOutsideRefundUnchanged(fixture, true);
+  }, 40_000);
+
+  it.each(['changed row', 'reused reversal ID', 'older snapshot', 'equal snapshot', 'omitted refund']
+    .flatMap(cause => [['snapshot', cause], ['event', cause]]))(
+    'T019 outside refund held by a %s stays held after a %s', async (source, cause) => {
+      const fixture = await outsideRefundFixture(true, 7000);
+      const { f, own, outside, repair, deliverOutside, acknowledge, event } = fixture;
+      let heldSequence: number;
+      let heldAt: string;
+      if (source === 'event') {
+        heldAt = await deliverOutside();
+        heldSequence = event.sequence;
+      } else {
+        await repair([own, outside]);
+        const [review] = await refundIdentityReviews(f)();
+        heldSequence = syntheticSequence;
+        heldAt = review.history[0].metadata.snapshot_generated_at;
+      }
+      await acknowledge();
+      // Our own refund posts from its row, whether or not the replay already had it.
+      if (cause === 'changed row') await repair([own, { ...outside, amount: 6000 }]);
+      else if (cause === 'reused reversal ID') {
+        await repair([own, outside, {
+          ...outside, transaction_id: 'third_transaction', allocation_id: 'third_allocation',
+        }]);
+      } else if (cause === 'older snapshot') await repair([own, outside], heldSequence - 1);
+      else if (cause === 'equal snapshot') await repair([own, outside], heldSequence, heldAt);
+      else await repair([outside]);
+      expect((await f.payments()).map(row => Number(row.amount))).not.toContain(-7000);
+      expect((await f.payments()).map(row => Number(row.amount))).not.toContain(-6000);
+      expect(await refundIdentityReviews(f)().where({ status: 'open' })).not.toEqual([]);
+      for (const recover of [retry, convert, release]) {
+        expect(await recover(f)).toMatchObject({ code: 'source_unavailable' });
+      }
+      expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
+      expect(await f.credits()).toEqual(f.originalCredit);
+      expect(refundRequests).toEqual(Array(3).fill(refundRequests[0]));
+
+      // Changed and reused rows stay with Finance; a late or partial snapshot only delays release.
+      await repair([own, outside]);
+      if (cause === 'changed row' || cause === 'reused reversal ID') {
+        expect((await f.payments()).map(row => Number(row.amount))).not.toContain(-7000);
+        expect(await refundIdentityReviews(f)().where({ status: 'open' })).not.toEqual([]);
+      } else {
+        await expectOutsideRefundRecorded(fixture, true);
+      }
+    }, 40_000);
+
+  it.each(['both rows', 'distinct row only'] as const)(
+    'T019 outside refund waits for a lost sibling refund to be acknowledged and paid (%s first)', async first => {
+      const { f, refund, corrected, wrong, repair, repeat } = await eventPostedRefund();
+      const sibling = await f.submitAdjustment();
+      await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+      await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+      const distinct = { ...wrong, reversal_id: 'external_reversal' };
+      await repair([distinct]);
+      if (first === 'both rows') await repair([corrected, distinct]);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+
+      await f.cashCommands().where({ command_id: sibling.attempt.command_id }).update({ next_attempt_at: host.clock.now() });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      const { payload } = await f.cashCommands().where({ command_id: sibling.attempt.command_id }).first();
+      await f.deliver({
+        ...refund, refund_id: payload.remote_refund_id, transaction_id: payload.remote_transaction_id,
+        allocation_id: payload.remote_allocation_id,
+      }, 'succeeded');
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+      const second = {
+        ...corrected, reversal_id: 'second_reversal',
+        transaction_id: payload.remote_transaction_id, allocation_id: payload.remote_allocation_id,
+      };
+      await repair([corrected, second, distinct]);
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, -10000, 50000]);
+      expect(await refundIdentityReviews(f)().where({ status: 'open' })).toEqual([]);
+      const resolved = await refundIdentityReviews(f)();
+      await repeat();
+      await repair([corrected, second, distinct]);
+      expect(await refundIdentityReviews(f)()).toEqual(resolved);
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, -10000, 50000]);
+      expect((await f.effects()).filter(effect => effect.effect_kind === 'consumed_adjustment')).toHaveLength(1);
+      expect(await f.credits()).toEqual(f.originalCredit);
+      // Each Alga refund sent its original POST and one same-key replay.
+      expect(new Set(refundRequests.map(request => JSON.stringify(request))).size).toBe(2);
+      expect(refundRequests).toHaveLength(4);
+    }, 40_000);
+
   async function beginRefundRecovery(f: AdjustmentFixture, lost: boolean) {
     if (lost) await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
     expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject(lost ? { retried: 1 } : { succeeded: 1 });

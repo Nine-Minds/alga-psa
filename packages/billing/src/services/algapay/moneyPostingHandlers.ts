@@ -104,6 +104,8 @@ export const ALGAPAY_MONEY_SNAPSHOT_RECONCILER_NAME = 'algapay_money_posting';
 
 const REVERSAL_TRANSACTION_KINDS = ['payment_return', 'refund', 'dispute_lost'] as const;
 const UNACCOUNTED_REFUND_HOLD = 'unaccounted_refund_posting';
+/** A row held while its reversal ID named two rows is never released automatically. */
+const REUSED_REVERSAL_HOLD = 'reused_reversal_id';
 
 interface TargetInvoiceRow {
   invoice_id: string;
@@ -161,8 +163,10 @@ interface MoneyExecutionContext {
   refundSnapshot?: RefundSnapshotPosition & {
     /** Every row of the complete snapshot being applied; absent on replayed observations. */
     reversals?: readonly SnapshotReversal[];
-    /** Releasable reviews as they stood before this snapshot recorded anything. */
+    /** Unverified reviews as they stood before this snapshot recorded anything. */
     priorHolds?: ReadonlyMap<string, AlgapayReconciliationDiscrepancyRow>;
+    /** Judge a refund with no command of its own only after this snapshot's other refunds have posted. */
+    deferLegacy?: (apply: () => Promise<void>) => void;
     conflictingRefunds: Set<string>;
     matchedFailures: Map<string, string>;
     deferVerification?: (resolve: () => Promise<void>) => void;
@@ -2821,6 +2825,8 @@ function refundObservationIdentity(ctx: MoneyExecutionContext, incoming: RefundE
   return { snapshotObservation, observationId };
 }
 
+type RefundHoldReason = typeof UNACCOUNTED_REFUND_HOLD | typeof REUSED_REVERSAL_HOLD;
+
 async function recordRefundConflict(
   ctx: MoneyExecutionContext, incoming: RefundEvidence,
   options: {
@@ -2830,7 +2836,7 @@ async function recordRefundConflict(
     deferredRefund?: boolean;
     reconcileBySnapshotReversal?: boolean;
     posting?: AlgapayTransactionIdentityRow;
-    holdReason?: typeof UNACCOUNTED_REFUND_HOLD;
+    holdReason?: RefundHoldReason;
   } = {},
 ) {
   const { trx, tenant, connectionId, eventId: incomingEventId, eventSequence, occurredAt } = ctx;
@@ -3049,49 +3055,115 @@ function reusesReversalId(rows: readonly SnapshotReversal[], evidence: RefundEvi
   ));
 }
 
+/** The movement a held observation reported, which a later snapshot row must repeat exactly. */
+function sameHeldMovement(held: RefundEvidence, row: RefundEvidence) {
+  return held.status === row.status && held.transactionId === row.transactionId &&
+    held.allocationId === row.allocationId && held.originalTransactionId === row.originalTransactionId &&
+    held.paymentId === row.paymentId && held.amount === row.amount && held.currency === row.currency;
+}
+
+/** Whether any command that could have owned the movement was still unresolved when it was held. */
+async function wasHeldWhileUnresolved(
+  ctx: MoneyExecutionContext, { at, metadata }: AlgapayDiscrepancyHistoryEntry,
+) {
+  const replay = metadata?.acknowledgment_replay_commands;
+  if (Array.isArray(replay) && replay.length) return true;
+  const commands = metadata?.refund_scope_commands;
+  if (!Array.isArray(commands)) return false;
+  for (const commandId of commands) {
+    const attempt = await algapayAdjustmentTables(ctx.trx, ctx.tenant).attempts()
+      .findOne({ connection_id: ctx.connectionId, command_id: commandId });
+    if (attempt && (!attempt.resolved_at || new Date(attempt.resolved_at).getTime() >= Date.parse(at))) return true;
+  }
+  return false;
+}
+
 /**
- * Reviews holding this row only because a posted refund was unaccounted for. Any other
- * active detection of the reversal, or a changed row, keeps it held.
+ * Everything holding this snapshot row: unverified detections of its reversal, earlier detections of its
+ * transaction or allocation (event holds name no reversal, and a held row may return under another),
+ * and observations deferred for its transaction. It is releasable only when all of them report this same
+ * movement and the row was held for want of proof: a command was unresolved, the row awaited identity,
+ * or a posted refund was unaccounted for.
  */
-async function findUnaccountedRefundHold(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
-  const { trx, tenant, connectionId } = ctx;
-  const deferred = await algapayTables(trx, tenant).transactionIdentities()
-    .where({ connection_id: connectionId, transaction_kind: DEFERRED_REFUND_KIND })
-    .whereRaw("jsonb_path_exists(metadata, ?::jsonpath, jsonb_build_object('reversal', ?::text))",
-      ['$.deferred_refund.**.evidence.snapshotReversalId ? (@ == $reversal)', evidence.snapshotReversalId])
-    .first('transaction_id');
-  if (deferred) return;
+async function findRefundHold(
+  ctx: MoneyExecutionContext, evidence: RefundEvidence, existing: AlgapayTransactionIdentityRow | null | undefined,
+) {
+  const { trx, tenant, connectionId, occurredAt, refundSnapshot: snapshot } = ctx;
+  const [transactionAnchor, allocationAnchor] = refundFinancialAnchors(evidence);
   const reviews = await refundIdentityDiscrepancies(trx, tenant, connectionId)
-    .whereRaw('history @> ?::jsonb', [JSON.stringify([
-      { metadata: { refund_snapshot_reversal_identity: refundSnapshotReversalIdentity(evidence) } },
-    ])])
+    .andWhere(query => {
+      for (const metadata of [
+        { refund_snapshot_reversal_identity: refundSnapshotReversalIdentity(evidence) },
+        { refund_financial_anchors: [transactionAnchor] },
+        { refund_financial_anchors: [allocationAnchor] },
+      ]) query.orWhereRaw('history @> ?::jsonb', [JSON.stringify([{ metadata }])]);
+    })
     .orderBy('discrepancy_id').forUpdate();
-  const anchors = JSON.stringify(refundFinancialAnchors(evidence));
+  const anchorsOf = (metadata: Record<string, unknown> = {}): unknown[] =>
+    Array.isArray(metadata.refund_financial_anchors) ? metadata.refund_financial_anchors : [];
   const held: Array<{
     review: AlgapayReconciliationDiscrepancyRow;
     detections: ReturnType<typeof activeRefundIdentityDetections>;
   }> = [];
   for (const review of reviews) {
-    const detections = activeRefundIdentityDetections(normalizeHistory(review.history)).filter(({ entry }) =>
-      matchesRefundSnapshotReversal(entry.metadata?.refund_snapshot_reversal_identity, evidence));
-    if (detections.some(({ entry: { metadata } }) => metadata?.refund_hold_reason !== UNACCOUNTED_REFUND_HOLD ||
-      JSON.stringify(metadata.refund_financial_anchors) !== anchors ||
-      metadata.observed_status !== evidence.status || metadata.observed_amount_minor !== evidence.amount ||
-      metadata.observed_currency !== sanitizeSyncDetail(evidence.currency, 3) ||
-      metadata.observed_payment_id !== sanitizeSyncDetail(evidence.paymentId, 128) ||
-      metadata.observed_original_transaction_id !== sanitizeSyncDetail(evidence.originalTransactionId, 128))) return;
+    const prior = snapshot?.priorHolds?.get(review.discrepancy_id);
+    const earlier = new Set(prior
+      ? activeRefundIdentityDetections(normalizeHistory(prior.history)).map(({ index }) => index) : []);
+    const detections = activeRefundIdentityDetections(normalizeHistory(review.history)).filter(({ entry, index }) =>
+      matchesRefundSnapshotReversal(entry.metadata?.refund_snapshot_reversal_identity, evidence) ||
+      (earlier.has(index) && (anchorsOf(entry.metadata).includes(transactionAnchor) ||
+        anchorsOf(entry.metadata).includes(allocationAnchor))));
     if (detections.length) held.push({ review, detections });
   }
-  return held.length ? held : undefined;
+  const pending = existing?.transaction_kind === DEFERRED_REFUND_KIND ? existing.metadata : undefined;
+  const active = pending?.deferred_refund
+    ? deferredRefundObservations(pending.deferred_refund as DeferredRefundEvidence) : [];
+  const observations = [
+    ...(Array.isArray(pending?.archived_deferred_refunds)
+      ? pending.archived_deferred_refunds as DeferredRefundSuccessObservation[] : []),
+    ...active,
+  ];
+  const detections = held.flatMap(item => item.detections.map(detection => detection.entry));
+  if (!detections.length && !observations.length) return;
+
+  const fingerprint = refundSnapshotObservation(evidence, occurredAt.toISOString(), snapshot)?.fingerprint;
+  const unchanged = observations.every(observation => sameHeldMovement(observation.evidence, evidence) &&
+    (!observation.snapshotPosition || refundSnapshotObservation(
+      observation.evidence, observation.occurredAt, observation.snapshotPosition,
+    )?.fingerprint === fingerprint)) &&
+    detections.every(({ metadata }) => metadata && !metadata.bound_to_failed_refund &&
+      (!metadata.refund_hold_reason || metadata.refund_hold_reason === UNACCOUNTED_REFUND_HOLD) &&
+      anchorsOf(metadata)[0] === transactionAnchor && anchorsOf(metadata)[1] === allocationAnchor &&
+      (!metadata.snapshot_observation || metadata.snapshot_observation === fingerprint) &&
+      metadata.observed_status === evidence.status && metadata.observed_amount_minor === evidence.amount &&
+      metadata.observed_currency === sanitizeSyncDetail(evidence.currency, 3) &&
+      metadata.observed_payment_id === sanitizeSyncDetail(evidence.paymentId, 128) &&
+      metadata.observed_original_transaction_id === sanitizeSyncDetail(evidence.originalTransactionId, 128));
+  const reason: RefundHoldReason | undefined = detections
+    .some(({ metadata }) => metadata?.refund_hold_reason === UNACCOUNTED_REFUND_HOLD)
+    ? UNACCOUNTED_REFUND_HOLD : undefined;
+  let forWantOfProof = Boolean(reason || observations.length);
+  for (const detection of detections) {
+    forWantOfProof ||= await wasHeldWhileUnresolved(ctx, detection);
+  }
+  const reusedElsewhere = await algapayTables(trx, tenant).transactionIdentities()
+    .where({ connection_id: connectionId }).whereNot('transaction_id', evidence.transactionId)
+    .whereRaw("jsonb_path_exists(metadata, ?::jsonpath, jsonb_build_object('reversal', ?::text))",
+      ['$.**.evidence.snapshotReversalId ? (@ == $reversal)', evidence.snapshotReversalId])
+    .first('transaction_id');
+  const releasable = unchanged && forWantOfProof && !reusedElsewhere;
+  // Only a row that could still release carries its hold reason onto a repeated detection.
+  return { reviews: held, observations, active, releasable, reason: releasable ? reason : undefined };
 }
 
 /**
  * A newer snapshot listing every posted refund beside the held row proves it is separate money.
- * Returns the review resolution to run once that row is posted.
+ * Returns the release to run once that row is posted. The caller has already established that no
+ * command which could own the row is unresolved.
  */
 async function prepareRefundHoldRelease(
   ctx: MoneyExecutionContext, evidence: RefundEvidence,
-  held: NonNullable<Awaited<ReturnType<typeof findUnaccountedRefundHold>>>,
+  hold: NonNullable<Awaited<ReturnType<typeof findRefundHold>>>,
   existing: AlgapayTransactionIdentityRow | null | undefined,
 ) {
   const { trx, tenant, connectionId, refundSnapshot: snapshot } = ctx;
@@ -3107,48 +3179,71 @@ async function prepareRefundHoldRelease(
     if (existing.transaction_kind !== 'refund' || existing.metadata?.payment_id !== evidence.paymentId ||
       !allocation?.applied_at || allocation.transaction_id !== evidence.transactionId) return;
   }
+  const listedReversals = new Set([evidence.snapshotReversalId]);
   for (const posting of await adjustmentRefundPostings(ctx, evidence.originalTransactionId)) {
     const allocation = await allocations()
       .where({ connection_id: connectionId, transaction_id: posting.transaction_id }).first('allocation_id');
-    if (!rows.some(row => row.kind === 'refund' && row.status.trim().toLowerCase() === 'succeeded' &&
-      row.reversal_id !== evidence.snapshotReversalId && row.transaction_id === posting.transaction_id &&
+    const listed = rows.find(row => row.kind === 'refund' && row.status.trim().toLowerCase() === 'succeeded' &&
+      !listedReversals.has(row.reversal_id) && row.transaction_id === posting.transaction_id &&
       row.allocation_id === allocation?.allocation_id &&
       row.original_transaction_id === posting.original_transaction_id &&
       row.payment_id === posting.metadata?.payment_id && row.amount === Number(posting.amount_minor) &&
-      row.currency === posting.currency_code)) return;
+      row.currency === posting.currency_code);
+    if (!listed) return;
+    listedReversals.add(listed.reversal_id);
   }
   const cut = snapshotCut(snapshot);
   // Judge freshness on what preceded this snapshot, so rows it records itself cannot depend on row order.
-  for (const { review } of held) {
+  for (const { review, detections } of hold.reviews) {
     const prior = snapshot.priorHolds?.get(review.discrepancy_id);
     if (!prior) return;
-    for (const detection of activeRefundIdentityDetections(normalizeHistory(prior.history))) {
-      if (!await refundEvidenceCoversDetection(ctx, prior, detection)) return;
+    const priorDetections = activeRefundIdentityDetections(normalizeHistory(prior.history));
+    for (const { index } of detections) {
+      const detection = priorDetections.find(item => item.index === index);
+      if (!detection || !await refundEvidenceCoversDetection(ctx, prior, detection)) return;
     }
   }
-  // Resolve after every row, so a later detection on the shared review is not mistaken for history.
+  for (const observation of hold.observations) {
+    const sequence = await deferredSuccessEventSequence(ctx, observation);
+    if (!snapshotCoversDeferredSuccess(snapshot, observation, sequence)) return;
+  }
   const defer = snapshot.deferVerification;
-  return () => defer(async () => {
-    for (const { review, detections } of held) {
-      const current = await refundIdentityDiscrepancies(trx, tenant, connectionId)
-        .where({ discrepancy_id: review.discrepancy_id }).forUpdate().first();
-      if (!current) continue;
-      const indexes = detections.map(({ index }) => index);
-      await recordRefundVerification(ctx, current, {
-        complete: activeRefundIdentityDetections(normalizeHistory(current.history))
-          .every(({ index }) => indexes.includes(index)),
-        note: 'A newer snapshot listed every posted refund separately from this held refund.',
-        proof: {
-          transaction_id: sanitizeSyncDetail(evidence.transactionId, 128),
-          allocation_id: sanitizeSyncDetail(evidence.allocationId, 128),
-          status: evidence.status, event_id: null, snapshot_reversal_id: evidence.snapshotReversalId,
-          snapshot_generated_at: cut, snapshot_high_water_sequence: snapshot.highWaterSequence,
-          refund_observations: detections.flatMap(({ entry }) => entry.metadata?.refund_observation_id ?? []),
-        },
-        indexes,
-      });
+  return async () => {
+    // Keep the deferred evidence, out of reach of everything that reads it as pending.
+    if (hold.active.length) {
+      const row = await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.transactionId);
+      await archiveRefundObservations(ctx, row!, [], hold.active);
     }
-  });
+    const eventIds = new Set([
+      ...hold.observations.map(observation => observation.eventId),
+      ...hold.reviews.flatMap(item => item.detections.map(({ entry }) => entry.metadata?.event_id)),
+    ].filter((id): id is string => typeof id === 'string'));
+    for (const eventId of eventIds) {
+      await ctx.tx.updateEventInboxStatus(tenant, connectionId, eventId, 'applied', ctx.clock());
+    }
+    // Resolve after every row, so a later detection on the shared review is not mistaken for history.
+    defer(async () => {
+      for (const { review, detections } of hold.reviews) {
+        const current = await refundIdentityDiscrepancies(trx, tenant, connectionId)
+          .where({ discrepancy_id: review.discrepancy_id }).forUpdate().first();
+        if (!current) continue;
+        const indexes = detections.map(({ index }) => index);
+        await recordRefundVerification(ctx, current, {
+          complete: activeRefundIdentityDetections(normalizeHistory(current.history))
+            .every(({ index }) => indexes.includes(index)),
+          note: 'A newer snapshot listed every posted refund separately from this held refund.',
+          proof: {
+            transaction_id: sanitizeSyncDetail(evidence.transactionId, 128),
+            allocation_id: sanitizeSyncDetail(evidence.allocationId, 128),
+            status: evidence.status, event_id: null, snapshot_reversal_id: evidence.snapshotReversalId,
+            snapshot_generated_at: cut, snapshot_high_water_sequence: snapshot.highWaterSequence,
+            refund_observations: detections.flatMap(({ entry }) => entry.metadata?.refund_observation_id ?? []),
+          },
+          indexes,
+        });
+      }
+    });
+  };
 }
 
 /**
@@ -3212,7 +3307,7 @@ async function applyRefundEvidence(
   }
   const conflict = (
     defer = false, scopes?: Awaited<ReturnType<typeof findConflictingRefundScopes>>,
-    holdReason?: typeof UNACCOUNTED_REFUND_HOLD,
+    holdReason?: RefundHoldReason,
   ) =>
     recordRefundConflict(incomingContext, incoming, {
       deferred: defer || revisitsArchivedSnapshot, scopes, holdReason, fallbackEventId: deferred?.eventId,
@@ -3277,24 +3372,43 @@ async function applyRefundEvidence(
   const others = deferred && correlation.kind === 'matched' ? observations.filter(item => item !== observation) : [];
   const pending = existing?.transaction_kind === DEFERRED_REFUND_KIND ||
     (incoming.status === 'succeeded' && pendingSuccess);
-  if (correlation.kind === 'conflict' || (pending && correlation.kind === 'legacy')) return conflict();
+  // Only a complete snapshot can release a held row.
+  const inSnapshot = Boolean(ctx.refundSnapshot?.reversals) && incoming.status === 'succeeded';
+  if (correlation.kind === 'conflict' || (pending && correlation.kind === 'legacy' && (!inSnapshot || pendingSuccess))) {
+    return conflict();
+  }
   const reused = Boolean(ctx.refundSnapshot?.reversals && reusesReversalId(ctx.refundSnapshot.reversals, incoming));
-  let releaseHold: (() => void) | undefined;
+  let releaseHold: (() => Promise<void>) | undefined;
   if (correlation.kind === 'legacy') {
-    if (!posting && snapshotReversal && await hasSnapshotRefundObservation(ctx, incoming, snapshotReversal)) {
-      const held = reused ? undefined : await findUnaccountedRefundHold(ctx, incoming);
-      if (!held) return conflict();
-      releaseHold = await prepareRefundHoldRelease(ctx, incoming, held, existing);
-      if (!releaseHold) return conflict(false, undefined, UNACCOUNTED_REFUND_HOLD);
+    const scopes = incoming.status === 'succeeded'
+      ? await findConflictingRefundScopes(trx, tenant, connectionId, incoming) : [];
+    const deferLegacy = inSnapshot ? ctx.refundSnapshot!.deferLegacy : undefined;
+    if (deferLegacy && scopes.length) {
+      // An acknowledged refund stays unresolved until its own row posts, wherever that row is listed.
+      deferLegacy(async () => {
+        await applyRefundEvidence({
+          ...incomingContext, refundSnapshot: { ...incomingContext.refundSnapshot!, deferLegacy: undefined },
+        }, incoming);
+      });
+      return { status: 'ignored' };
+    }
+    const unresolved = !correlation.verifiedCommand && scopes.some(scope => scope.hasUnresolvedAttempt);
+    const hold = inSnapshot ? await findRefundHold(ctx, incoming, existing) : undefined;
+    if (hold?.releasable && !reused && !unresolved) {
+      releaseHold = await prepareRefundHoldRelease(ctx, incoming, hold, existing);
+    }
+    const observed = !posting && snapshotReversal &&
+      await hasSnapshotRefundObservation(ctx, incoming, snapshotReversal);
+    if (!posting && !releaseHold && (hold || observed || pending)) {
+      return conflict(false, undefined, reused ? REUSED_REVERSAL_HOLD : hold?.reason);
     }
     if (!correlation.verifiedCommand && incoming.status === 'succeeded') {
-      const scopes = await findConflictingRefundScopes(trx, tenant, connectionId, incoming);
-      if (scopes.some(scope => scope.hasUnresolvedAttempt)) return conflict(false, scopes);
+      if (unresolved) return conflict(false, scopes, reused ? REUSED_REVERSAL_HOLD : undefined);
       const unaccounted = !posting && !existing?.applied_at && await findUnaccountedRefundPosting(ctx, incoming);
       if (unaccounted) {
         return recordRefundConflict(ctx, incoming, {
           posting: unaccounted, scopes, deferred: true, reconcileBySnapshotReversal: true,
-          holdReason: reused ? undefined : UNACCOUNTED_REFUND_HOLD,
+          holdReason: reused ? REUSED_REVERSAL_HOLD : UNACCOUNTED_REFUND_HOLD,
         });
       }
     }
@@ -3667,7 +3781,7 @@ async function applyRefundEvidence(
   }
   if (!match && outcome.status === 'applied') {
     await rememberSnapshotRefundPosting(ctx, evidence);
-    releaseHold?.();
+    await releaseHold?.();
   }
   return outcome;
 }
@@ -4567,6 +4681,7 @@ export async function reconcileMoneyFromSnapshot(
   }
   const failureResolutions: Array<() => Promise<void>> = [];
   const verifications: Array<() => Promise<void>> = [];
+  const legacyRefunds: Array<() => Promise<void>> = [];
   const baseCtx: Omit<MoneyExecutionContext, 'occurredAt'> = {
     tenant: ctx.tenant,
     connectionId: ctx.connectionId,
@@ -4587,14 +4702,13 @@ export async function reconcileMoneyFromSnapshot(
       matchedFailures: new Map(),
       deferFailureResolution: resolve => { failureResolutions.push(resolve); },
       deferVerification: verify => { verifications.push(verify); },
+      deferLegacy: apply => { legacyRefunds.push(apply); },
     },
     eventId: null,
   };
 
   const priorHolds = await refundIdentityDiscrepancies(ctx.tx.knexTx, ctx.tenant, ctx.connectionId)
-    .whereRaw('history @> ?::jsonb', [JSON.stringify([
-      { metadata: { refund_hold_reason: UNACCOUNTED_REFUND_HOLD } },
-    ])]);
+    .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED]);
   baseCtx.refundSnapshot!.priorHolds = new Map(priorHolds.map(review => [review.discrepancy_id, review]));
 
   // Phase 1: Reconcile transactions (payments) first so `original_transaction_id` rows
@@ -4606,6 +4720,10 @@ export async function reconcileMoneyFromSnapshot(
   // Phase 2: Reconcile reversals (returns, refunds, disputes) referencing original transactions.
   for (const reversal of ctx.snapshot.reversals) {
     await reconcileSnapshotReversal(baseCtx, reversal);
+  }
+  // Before failure resolutions: a row still held here must be able to keep a failure unresolved.
+  for (const apply of legacyRefunds) {
+    await apply();
   }
   for (const resolve of failureResolutions) {
     await resolve();
