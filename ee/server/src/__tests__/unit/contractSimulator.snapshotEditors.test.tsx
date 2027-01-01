@@ -195,7 +195,7 @@ const hourlyRate = () => screen.getByRole("button", { name: "Hourly rate" });
 
 function openHourlyRate() {
   fireEvent.click(hourlyRate());
-  return screen.getByRole("spinbutton", { name: "Hourly rate" });
+  return screen.getByRole("textbox", { name: "Hourly rate" });
 }
 
 async function simulate(button: string | RegExp = "Simulate") {
@@ -210,7 +210,7 @@ function selectInvoice(number: number) {
 
 function editRate(button: HTMLElement, rate: string) {
   fireEvent.click(button);
-  const input = screen.getByRole("spinbutton", { name: button.getAttribute("aria-label")! });
+  const input = screen.getByRole("textbox", { name: button.getAttribute("aria-label")! });
   fireEvent.change(input, { target: { value: rate } });
   fireEvent.keyDown(input, { key: "Enter" });
 }
@@ -256,7 +256,7 @@ describe("contract simulator saved snapshot rate editors", () => {
 
       selectInvoice(2);
       const openInput = openHourlyRate();
-      expect(openInput).toHaveValue(125);
+      expect(openInput).toHaveValue("125.00");
       selectInvoice(3);
       fireEvent.blur(openInput);
       await simulate("Simulate");
@@ -309,7 +309,7 @@ describe("contract simulator saved snapshot rate editors", () => {
 
       expectDisplayedPrices("N/A", "N/A");
       const input = openHourlyRate();
-      expect(input).toHaveValue(null);
+      expect(input).toHaveValue("");
       fireEvent.keyDown(input, { key: "Enter" });
       await simulate("Simulate");
       expect(lastProjectedService().configuration).toMatchObject({ hourly_rate: null });
@@ -347,8 +347,8 @@ describe("contract simulator saved snapshot rate editors", () => {
     selectInvoice(3);
     expect(usageRate()).toHaveTextContent("¥125");
     fireEvent.click(usageRate());
-    const usageInput = screen.getByRole("spinbutton", { name: "Usage rate" });
-    expect(usageInput).toHaveValue(125);
+    const usageInput = screen.getByRole("textbox", { name: "Usage rate" });
+    expect(usageInput).toHaveValue("125");
     fireEvent.keyDown(usageInput, { key: "Escape" });
     expect(periods[2].lines.find(({ service_id }) => service_id === "Metered"))
       .toMatchObject({ unit_price: 125, total: 125 });
@@ -390,8 +390,8 @@ describe("contract simulator saved snapshot rate editors", () => {
 
     selectInvoice(2);
     fireEvent.click(rate());
-    const input = screen.getByRole("spinbutton", { name: "Usage rate" });
-    expect(input).toHaveValue(125);
+    const input = screen.getByRole("textbox", { name: "Usage rate" });
+    expect(input).toHaveValue("125");
     fireEvent.blur(input);
     await simulate("Simulate");
     assertInheritance();
@@ -419,8 +419,8 @@ describe("contract simulator saved snapshot rate editors", () => {
 
     const rate = () => screen.getByRole("button", { name: "Unit rate" });
     fireEvent.click(rate());
-    const fixedInput = screen.getByRole("spinbutton", { name: "Unit rate" });
-    expect(fixedInput).toHaveValue(125);
+    const fixedInput = screen.getByRole("textbox", { name: "Unit rate" });
+    expect(fixedInput).toHaveValue("125");
     fireEvent.blur(fixedInput);
     selectInvoice(1);
     expect(rate()).toHaveTextContent("¥40");

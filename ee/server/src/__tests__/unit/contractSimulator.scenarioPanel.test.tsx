@@ -248,7 +248,7 @@ async function priceEditedLine(line: ScenarioLine, currencyCode: string, start =
 
 function editServiceRate(label: string, value: string, initialValue?: string) {
   fireEvent.click(screen.getByRole("button", { name: label }));
-  const input = screen.getByRole<HTMLInputElement>("spinbutton", { name: label });
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: label });
   if (initialValue !== undefined) expect(input.value).toBe(initialValue);
   fireEvent.change(input, { target: { value } });
   fireEvent.blur(input);

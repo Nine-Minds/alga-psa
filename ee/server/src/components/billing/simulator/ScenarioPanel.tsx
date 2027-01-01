@@ -17,7 +17,6 @@ import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import {
   currencyFractionDigits,
   fromMinorUnits,
-  minorUnitsToPlainDecimalText,
   toCalendarDateString,
   toMinorUnits,
 } from "@alga-psa/core";
@@ -132,18 +131,16 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
 }) => {
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency } = useFormatters();
-  const [edit, setEdit] = useState<{ initialText: string; text: string } | null>(null);
+  const { symbol } = useCurrencyFormat();
+  const [edit, setEdit] = useState<{ initialCents: number | null; amount: number | undefined } | null>(null);
 
   const commit = () => {
     if (!edit) return;
     setEdit(null);
-    const parseRate = (value: string) =>
-      value.trim() === "" ? null : toMinorUnits(Number(value), undefined, currencyCode);
-    const rate = parseRate(edit.text);
+    const rate = edit.amount === undefined ? null : toMinorUnits(edit.amount, undefined, currencyCode);
     // Compare against what opened in the input, even if invoice selection or
     // scenario pricing changed while it was open.
-    if (rate !== null && !Number.isFinite(rate)) return;
-    if (rate !== parseRate(edit.initialText)) onCommit(rate);
+    if (rate !== edit.initialCents) onCommit(rate);
   };
 
   if (!edit) {
@@ -153,8 +150,10 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
         type="button"
         aria-label={label}
         onClick={() => {
-          const text = cents !== null ? minorUnitsToPlainDecimalText(cents, undefined, currencyCode) : "";
-          setEdit({ initialText: text, text });
+          setEdit({
+            initialCents: cents,
+            amount: cents !== null ? fromMinorUnits(cents, undefined, currencyCode) : undefined,
+          });
         }}
         className="ml-auto rounded border border-dashed border-transparent px-1 py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
@@ -172,15 +171,18 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   }
 
   return (
-    <span className="ml-auto inline-flex overflow-hidden rounded border border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-card))]">
-      <input
+    <span className="ml-auto inline-flex items-center gap-1">
+      <NumericInput
         id={`${id}-input`}
         aria-label={label}
-        type="number"
-        step={fromMinorUnits(1, undefined, currencyCode)}
         autoFocus
-        value={edit.text}
-        onChange={(event) => setEdit({ ...edit, text: event.target.value })}
+        size="sm"
+        containerClassName="w-28"
+        min={0}
+        precision={currencyFractionDigits(currencyCode)}
+        leadingAdornment={symbol(currencyCode)}
+        value={edit.amount}
+        onChange={(amount) => setEdit({ ...edit, amount })}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -189,10 +191,9 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
           }
           if (event.key === "Escape") setEdit(null);
         }}
-        className="w-20 border-0 bg-transparent px-1 py-px text-right tabular-nums text-xs text-[rgb(var(--color-text-900))] outline-none"
       />
       {suffix && (
-        <span className="border-l border-[rgb(var(--color-border-200))] px-1 py-px text-[10px] text-[rgb(var(--color-text-400))]">
+        <span className="text-[10px] text-[rgb(var(--color-text-400))]">
           {suffix.replace("/", "")}
         </span>
       )}
