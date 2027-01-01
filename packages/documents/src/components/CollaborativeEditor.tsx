@@ -100,6 +100,8 @@ export interface CollaborativeFallbackCapture {
   unsaved: boolean;
   /** Whether a stored body is one this editor had synced with the server. */
   matchesSynced: (storedBody: unknown) => boolean;
+  /** Where the user was typing; null when this editor did not have focus. */
+  selection: { from: number; to: number } | null;
 }
 
 interface CollaborativeEditorProps {
@@ -396,6 +398,9 @@ export function CollaborativeEditor({
               content: editor.getJSON(),
               unsaved: tracker.hasUnsavedEdits(),
               matchesSynced: tracker.captureSyncedMatcher(),
+              selection: editor.isFocused
+                ? { from: editor.state.selection.from, to: editor.state.selection.to }
+                : null,
             };
           },
         }

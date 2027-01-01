@@ -96,6 +96,9 @@ const editorMocks = vi.hoisted(() => ({
   fallbackLoadedCleanly: true,
   // What the fallback editor was mounted with, and what the user then typed in it.
   fallbackInitial: undefined as unknown,
+  fallbackInitialSelection: undefined as unknown,
+  // Where the cursor is in the live editor; null when the user is elsewhere.
+  liveSelection: null as null | { from: number; to: number },
   // getJSON() returns null (editor not ready / destroyed).
   noLiveJson: false,
   // The stored body could not be loaded into the collaborative editor.
@@ -137,8 +140,9 @@ vi.mock('../DocumentEditor', async () => {
     // Stands in for DocumentEditor's controller: saves the editor JSON and
     // rejects on an action error (the real one is covered in
     // DocumentEditor.controller.test.tsx).
-    DocumentEditor: ({ documentId, userId, controllerRef, hideSaveButton, initialContent }: any) => {
+    DocumentEditor: ({ documentId, userId, controllerRef, hideSaveButton, initialContent, initialSelection }: any) => {
       editorMocks.fallbackInitial = initialContent;
+      editorMocks.fallbackInitialSelection = initialSelection;
       React.useEffect(() => {
         editorMocks.mounts += 1;
         if (controllerRef) {
@@ -198,6 +202,7 @@ vi.mock('../CollaborativeEditor', async () => {
               return {
                 content: editorMocks.collabJson,
                 unsaved: editorMocks.unsaved,
+                selection: editorMocks.liveSelection,
                 matchesSynced: (stored: unknown) => JSON.stringify(stored) === synced,
               };
             },
@@ -274,6 +279,8 @@ describe('KBArticleEditor', () => {
     editorMocks.fallbackLoadedCleanly = true;
     editorMocks.emitCollabStatus = null;
     editorMocks.fallbackInitial = undefined;
+    editorMocks.fallbackInitialSelection = undefined;
+    editorMocks.liveSelection = null;
     editorMocks.fallbackTyped = [];
     editorMocks.noLiveJson = false;
     editorMocks.collabLoadedCleanly = true;
@@ -1095,6 +1102,15 @@ describe('KBArticleEditor', () => {
           clickSave();
           await waitFor(() => expect(toast.error).toHaveBeenCalledWith(conflictMessage));
           expect(updateBlockContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('hands the cursor to the fallback editor', async () => {
+          editorMocks.collabJson = liveBody;
+          editorMocks.liveSelection = { from: 7, to: 7 };
+          await mountLive();
+          drop();
+          await screen.findByTestId('document-editor');
+          expect(editorMocks.fallbackInitialSelection).toEqual({ from: 7, to: 7 });
         });
 
         it('carried text asks before leaving, and no longer does once saved', async () => {

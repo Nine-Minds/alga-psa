@@ -67,6 +67,11 @@ interface DocumentEditorProps {
   hideSaveButton?: boolean;
   /** Pre-loaded block_data. When provided (even as null), skips the getBlockContent fetch. */
   initialContent?: unknown;
+  /**
+   * Set when this editor replaces one the user was typing in: takes focus at
+   * this place once the content is shown. Read on mount only.
+   */
+  initialSelection?: { from: number; to: number } | null;
   /** Names inline image uploads after the article they were pasted into. */
   imageNamePrefix?: string;
 }
@@ -84,6 +89,7 @@ export function DocumentEditor({
   onUnsavedChangesChange,
   hideSaveButton = false,
   initialContent,
+  initialSelection,
   imageNamePrefix,
 }: DocumentEditorProps) {
   const { t } = useTranslation('features/documents');
@@ -255,6 +261,19 @@ export function DocumentEditor({
       loadContent();
     }
   }, [documentId, editor]);
+
+  // Without this, keys typed after the swap go nowhere. Synchronous, because
+  // TipTap's focus command waits for an animation frame. Skipped when the user
+  // has moved to another field in the meantime.
+  const pendingSelectionRef = useRef(initialSelection);
+  useEffect(() => {
+    const selection = pendingSelectionRef.current;
+    if (!selection || isLoading || !editorReady || !editor || editor.isDestroyed) return;
+    pendingSelectionRef.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    editor.commands.setTextSelection(selection);
+    editor.view.focus();
+  }, [editor, editorReady, isLoading]);
 
   // Persist the current content. Throws on failure; clears the unsaved state on
   // success. Shared by the built-in Save button and DocumentEditorController.

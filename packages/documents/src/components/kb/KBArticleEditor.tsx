@@ -32,7 +32,7 @@ import {
   Check,
 } from 'lucide-react';
 import { CollaborativeEditor } from '../CollaborativeEditor';
-import type { CollaborativeEditorHandle } from '../CollaborativeEditor';
+import type { CollaborativeEditorHandle, CollaborativeFallbackCapture } from '../CollaborativeEditor';
 import { DocumentEditor, type DocumentEditorController } from '../DocumentEditor';
 import { syncCollabSnapshot } from '../../actions/collaborativeEditingActions';
 import { getBlockContent, updateBlockContent } from '../../actions/documentBlockContentActions';
@@ -168,7 +168,10 @@ export default function KBArticleEditor({
   // Body the fallback editor starts from after a real collab drop: the live
   // editor's content (or, when that is unavailable, the stored body fetched at
   // that moment). Never the page-load body, which autosave has since outdated.
-  const [fallbackSeed, setFallbackSeed] = useState<{ content: unknown } | null>(null);
+  const [fallbackSeed, setFallbackSeed] = useState<{
+    content: unknown;
+    selection: CollaborativeFallbackCapture['selection'];
+  } | null>(null);
   // Edits carried over from the live editor that the server never acknowledged,
   // so the next Save must write them even if the user types nothing more.
   const [hasCarriedText, setHasCarriedText] = useState(false);
@@ -334,17 +337,22 @@ export default function KBArticleEditor({
   const enterFallbackFromCollab = async (docId: string) => {
     if (enteringFallbackRef.current) return;
 
-    const seed = (content: unknown, carried: boolean, baseline: FallbackBaseline) => {
+    const seed = (
+      content: unknown,
+      carried: boolean,
+      baseline: FallbackBaseline,
+      selection: CollaborativeFallbackCapture['selection'] = null
+    ) => {
       setCarriedText(carried);
       fallbackBaselineRef.current = baseline;
-      setFallbackSeed({ content });
+      setFallbackSeed({ content, selection });
       setIsFallbackMode(true);
     };
     // Synchronous, so nothing typed can fall between the capture and the switch.
     const seedFromLive = (): boolean => {
       const handle = collabEditorRef.current;
       const live = handle?.hasSynced() ? handle.captureForFallback() : null;
-      if (live) seed(live.content, live.unsaved, live.matchesSynced);
+      if (live) seed(live.content, live.unsaved, live.matchesSynced, live.selection);
       return Boolean(live);
     };
 
@@ -621,6 +629,7 @@ export default function KBArticleEditor({
               documentId={article.document_id}
               userId={userId}
               initialContent={fallbackSeed ? fallbackSeed.content : article.block_data ?? null}
+              initialSelection={fallbackSeed?.selection}
               imageNamePrefix={article.slug}
               controllerRef={fallbackEditorControllerRef}
               hideSaveButton

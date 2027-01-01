@@ -29,7 +29,7 @@ const mockProvider = {
 const mockYdoc = { getXmlFragment: vi.fn(() => ({ length: 1 })), destroy: vi.fn() };
 const liveJson = { type: 'doc', content: [] };
 
-const editorState = vi.hoisted(() => ({ created: false }));
+const editorState = vi.hoisted(() => ({ created: false, isFocused: false }));
 // Covered with a real editor in lib/syncedBodyTracker.test.ts; the editor here is a stub.
 const tracker = vi.hoisted(() => ({
   hasUnsavedEdits: vi.fn(() => false),
@@ -44,7 +44,14 @@ vi.mock('@tiptap/react', () => ({
       editorState.created = true;
       options?.onCreate?.();
     }
-    return { schema: {}, isDestroyed: false, commands: {}, getJSON: () => liveJson };
+    return {
+      schema: {},
+      isDestroyed: false,
+      commands: {},
+      getJSON: () => liveJson,
+      get isFocused() { return editorState.isFocused; },
+      state: { selection: { from: 3, to: 5 } },
+    };
   }),
   EditorContent: () => null,
 }));
@@ -78,6 +85,7 @@ describe('CollaborativeEditor handle', () => {
   beforeEach(() => {
     listeners.clear();
     editorState.created = false;
+    editorState.isFocused = false;
     mockProvider.status = 'disconnected';
     mockProvider.synced = false;
     mockProvider.hasUnsyncedChanges = false;
@@ -136,8 +144,14 @@ describe('CollaborativeEditor handle', () => {
       const { editorRef, unmount } = mount();
       const captured = editorRef.current!.captureForFallback()!;
       unmount();
-      expect(captured).toEqual({ content: liveJson, unsaved: false, matchesSynced: tracker.matcher });
+      expect(captured).toEqual({ content: liveJson, unsaved: false, matchesSynced: tracker.matcher, selection: null });
       expect(tracker.destroy).toHaveBeenCalled();
+    });
+
+    it('captures the selection only while the user is in the editor', () => {
+      const { editorRef } = mount();
+      editorState.isFocused = true;
+      expect(editorRef.current!.captureForFallback()!.selection).toEqual({ from: 3, to: 5 });
     });
   });
 
