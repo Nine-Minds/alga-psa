@@ -339,7 +339,9 @@
         "pending": "Pendiente",
         "succeeded": "Completado",
         "failed": "Fallido",
-        "cancelled": "Cancelado"
+        "cancelled": "Cancelado",
+        "awaiting_payment": "Esperando el pago",
+        "unpaid": "No pagado"
       },
       "requesterUser": "Usuario solicitante",
       "client": "Cliente",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Envío cancelado",
         "service_request_submission_mapping_applied": "Asignación de respuestas aplicada",
         "service_request_submission_mapping_field_applied": "Campo asignado actualizado",
-        "service_request_submission_mapping_field_failed": "Campo asignado con error"
+        "service_request_submission_mapping_field_failed": "Campo asignado con error",
+        "service_request_submission_awaiting_payment": "Esperando el pago",
+        "service_request_submission_payment_not_completed": "El pago no se completó"
       },
       "mapping": {
         "title": "Asignación de respuestas",
@@ -1024,6 +1028,11 @@
     "failedTitle": "Solicitud guardada, pero falló el procesamiento",
     "failedBody": "La solicitud se guardó, pero falló su procesamiento. Consulte los detalles del envío de la solicitud para ver el motivo.",
     "pendingTitle": "Solicitud guardada",
-    "pendingBody": "La solicitud se guardó y todavía se está procesando."
+    "pendingBody": "La solicitud se guardó y todavía se está procesando.",
+    "awaitingPaymentTitle": "Solicitud guardada, esperando el pago",
+    "awaitingPaymentBody": "El pedido no estará completo hasta que el cliente pague y se emita la licencia.",
+    "unpaidTitle": "Solicitud guardada, no pagada",
+    "unpaidBody": "El proceso de pago terminó sin que se realizara el pago. La solicitud puede enviarse de nuevo.",
+    "cancelledTitle": "Esta solicitud fue cancelada"
   }
 }

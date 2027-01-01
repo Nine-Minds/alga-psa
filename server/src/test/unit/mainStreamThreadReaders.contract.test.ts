@@ -333,7 +333,7 @@ const EXEMPT_READERS: Allowance[] = [
     ONE_QUERY),
   allow('packages/search/src/acl.ts', 'commentVisibleToReader', 3, 1,
     ONE_QUERY),
-  allow('packages/search/src/acl.ts', 'prepareSearchVisibility', 3, 1,
+  allow('packages/search/src/acl.ts', 'ticketCommentAdmissionSql', 3, 1,
     ONE_QUERY),
   allow('packages/search/src/indexers/ticket_comment.ts', 'baseTicketCommentQuery', 3, 1,
     ONE_QUERY),

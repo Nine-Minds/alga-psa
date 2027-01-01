@@ -339,7 +339,9 @@
         "pending": "Pendente",
         "succeeded": "Concluído",
         "failed": "Com falha",
-        "cancelled": "Cancelado"
+        "cancelled": "Cancelado",
+        "awaiting_payment": "Aguardando pagamento",
+        "unpaid": "Não pago"
       },
       "requesterUser": "Usuário solicitante",
       "client": "Cliente",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Envio cancelado",
         "service_request_submission_mapping_applied": "Mapeamento de respostas aplicado",
         "service_request_submission_mapping_field_applied": "Campo mapeado atualizado",
-        "service_request_submission_mapping_field_failed": "Falha no campo mapeado"
+        "service_request_submission_mapping_field_failed": "Falha no campo mapeado",
+        "service_request_submission_awaiting_payment": "Aguardando pagamento",
+        "service_request_submission_payment_not_completed": "O pagamento não foi concluído"
       },
       "mapping": {
         "title": "Mapeamento de respostas",
@@ -1024,6 +1028,11 @@
     "failedTitle": "Solicitação salva, mas o processamento falhou",
     "failedBody": "A solicitação foi salva, mas o processamento falhou. Consulte os detalhes do envio da solicitação para ver o motivo.",
     "pendingTitle": "Solicitação salva",
-    "pendingBody": "A solicitação foi salva e ainda está sendo processada."
+    "pendingBody": "A solicitação foi salva e ainda está sendo processada.",
+    "awaitingPaymentTitle": "Solicitação salva, aguardando pagamento",
+    "awaitingPaymentBody": "O pedido só estará concluído quando o cliente pagar e a licença for emitida.",
+    "unpaidTitle": "Solicitação salva, não paga",
+    "unpaidBody": "O checkout foi encerrado sem pagamento. A solicitação pode ser enviada novamente.",
+    "cancelledTitle": "Esta solicitação foi cancelada"
   }
 }

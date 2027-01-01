@@ -8,6 +8,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  toastReturnedActionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatStopwatchDuration } from '@alga-psa/ui/context';
@@ -27,7 +28,6 @@ import {
   ITimeEntry, 
   ITimeEntryWithWorkItem,
   ITimePeriodView,
-  TimeSheetStatus, 
   ITimeEntryWithWorkItemString 
 } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -57,12 +57,12 @@ interface TimeEntryDialogProps {
   id?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (timeEntry: Omit<ITimeEntry, 'tenant'>) => Promise<void>;
+  onSave: (timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'>) => Promise<void>;
   /**
    * Saves every entry of a multi-day stopwatch plan in one atomic call. Required whenever
    * `defaultEntries` holds more than one item.
    */
-  onSaveAll?: (timeEntries: Array<Omit<ITimeEntry, 'tenant'>>) => Promise<void>;
+  onSaveAll?: (timeEntries: Array<Omit<ITimeEntry, 'tenant' | 'approval_status'>>) => Promise<void>;
   workItem: Omit<IExtendedWorkItem, 'tenant'>;
   date: Date;
   existingEntries?: ITimeEntryWithWorkItem[];
@@ -281,7 +281,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   const buildSavePayload = useCallback((entry: (typeof entries)[number]) => {
     const isAdHoc = workItem.type === 'ad_hoc';
     const isOperational = operationalMode || (serviceOptional && !entry.service_id?.trim());
-    const { isNew, isDirty, tempId, ...cleanedEntry } = entry;
+    const { isNew, isDirty, tempId, approval_status: _approvalStatus, ...cleanedEntry } = entry;
+    void _approvalStatus;
     const durationToSend = isAdHoc || isOperational ? 0 : entry.billable_duration;
 
     return {
@@ -295,7 +296,6 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       created_at: entry.created_at || formatISO(new Date()),
       updated_at: formatISO(new Date()),
       notes: entry.notes || '',
-      approval_status: 'DRAFT' as TimeSheetStatus,
       // Operational mode never sends a commercial field; the server would reject one.
       ...(operationalMode
         ? { service_id: undefined, tax_region: undefined, tax_rate_id: undefined, contract_line_id: undefined, contract_line_source: undefined }
@@ -372,8 +372,9 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       const entry = entries[index];
       if (entry?.entry_id) {
         const result = await deleteTimeEntry(entry.entry_id);
-        if (isReturnedActionError(result)) {
-          throw new Error(getErrorMessage(result));
+        // A refusal the server wrote for the user is shown as-is; the dialog stays open.
+        if (toastReturnedActionError(result)) {
+          return;
         }
       }
 
