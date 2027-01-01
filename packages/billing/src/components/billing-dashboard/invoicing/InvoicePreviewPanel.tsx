@@ -368,6 +368,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         if (cancelled) return;
 
         if (isAuthenticationFailure(viewModel)) throw Object.assign(new Error('AuthenticationError'), { name: 'AuthenticationError' });
+        if (!viewModel || isActionPermissionError(viewModel)) setDetailedInvoiceData(null);
         if (isReturnedActionError(viewModel)) {
           throw new Error(getErrorMessage(viewModel));
         }
@@ -1000,6 +1001,30 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <InvoiceHistorySection invoiceId={invoiceId} refreshKey={previewRefreshCounter} />
         ) : null}
 
+        {!isLoading && detailedInvoiceData && selectedTemplate && (
+          <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
+        )}
+
+        {algaPayEnabled && isFinalized && detailedInvoiceData && selectedTemplate
+          && previewInvoiceIdentityRef.current === invoiceId && !previewAuthenticationExpired && (
+          <>
+            <AlgaPayDelegationStatusBanner
+              invoiceId={invoiceId}
+              isFinalized={isFinalized}
+              readOnly={readOnly}
+              refreshKey={previewRefreshCounter}
+              onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+            />
+            <AlgaPayInvoiceTimelinePanel
+              invoiceId={invoiceId}
+              isFinalized={isFinalized}
+              readOnly={readOnly}
+              refreshKey={previewRefreshCounter}
+              onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+            />
+          </>
+        )}
+
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
@@ -1011,27 +1036,6 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           </div>
         ) : detailedInvoiceData && selectedTemplate ? (
           <>
-            <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
-
-            {algaPayEnabled && isFinalized && invoiceId ? (
-              <>
-                <AlgaPayDelegationStatusBanner
-                  invoiceId={invoiceId}
-                  isFinalized={isFinalized}
-                  readOnly={readOnly}
-                  refreshKey={previewRefreshCounter}
-                  onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
-                />
-                <AlgaPayInvoiceTimelinePanel
-                  invoiceId={invoiceId}
-                  isFinalized={isFinalized}
-                  readOnly={readOnly}
-                  refreshKey={previewRefreshCounter}
-                  onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
-                />
-              </>
-            ) : null}
-
             {paymentLinkRefusal ? (
               <Alert variant="info" className="mb-block" id="invoice-payment-link-refusal">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
