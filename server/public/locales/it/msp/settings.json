@@ -5802,6 +5802,117 @@
     "unsetHint": "Per rimuovere la sovrascrittura del portale cliente, modifica l'impostazione predefinita dell'organizzazione in Impostazioni → Lingua.",
     "updated": "Lingua predefinita del portale cliente aggiornata a {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Avvisi",
+    "description": "Mostra finestre di manutenzione, interruzioni e altri annunci in una barra nella parte superiore del portale clienti.",
+    "severity": {
+      "info": "Informazione",
+      "warning": "Avviso",
+      "critical": "Critico"
+    },
+    "status": {
+      "live": "Attivo",
+      "scheduled": "Pianificato",
+      "expired": "Scaduto"
+    },
+    "table": {
+      "message": "Messaggio",
+      "severity": "Gravità",
+      "audience": "Pubblico",
+      "schedule": "Pianificazione",
+      "status": "Stato",
+      "actions": "Azioni",
+      "loading": "Caricamento degli avvisi...",
+      "empty": "Nessun avviso per ora. Aggiungine uno per mostrare un messaggio ai tuoi clienti nel portale.",
+      "noAudience": "Nessuna destinazione corrispondente",
+      "audienceMore": "{{names}} +{{more}} altri",
+      "audienceTags": "Con tag: {{names}}",
+      "startsImmediately": "Immediatamente",
+      "noEnd": "Nessuna data di fine"
+    },
+    "actions": {
+      "add": "Aggiungi avviso",
+      "edit": "Modifica",
+      "delete": "Elimina",
+      "retry": "Riprova"
+    },
+    "delete": {
+      "title": "Elimina avviso",
+      "message": "Questo avviso smetterà subito di essere mostrato nel portale clienti. L'operazione non può essere annullata.",
+      "success": "Avviso eliminato."
+    },
+    "dialog": {
+      "addTitle": "Aggiungi avviso",
+      "editTitle": "Modifica avviso",
+      "loading": "Caricamento dell'avviso..."
+    },
+    "fields": {
+      "severity": "Gravità",
+      "linkUrl": "URL del link (facoltativo)",
+      "linkUrlHelp": "Un indirizzo https:// o un percorso di questo sito, ad esempio /client-portal/billing.",
+      "startsAt": "Inizio",
+      "startsAtPlaceholder": "Immediatamente",
+      "endsAt": "Fine",
+      "endsAtPlaceholder": "Nessuna data di fine",
+      "dismissible": "I clienti possono chiudere questo avviso",
+      "dismissibleHelp": "La chiusura lo nasconde per quell'utente finché l'avviso non viene modificato.",
+      "dismissibleCriticalHelp": "Gli avvisi critici non possono essere chiusi."
+    },
+    "content": {
+      "defaultHeading": "Messaggio predefinito",
+      "locale": "Lingua",
+      "removeTranslation": "Rimuovi traduzione",
+      "message": "Messaggio",
+      "translatedMessage": "Messaggio tradotto",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Etichetta del link (facoltativa)",
+      "linkLabelPlaceholder": "Scopri di più",
+      "addTranslation": "Aggiungi traduzione"
+    },
+    "audience": {
+      "label": "Pubblico",
+      "all": "Tutti i clienti",
+      "clients": "Clienti specifici",
+      "tags": "Clienti con tag",
+      "clientsPlaceholder": "Seleziona clienti",
+      "tagsPlaceholder": "Scegli i tag dei clienti",
+      "tagsSearch": "Cerca tag...",
+      "tagsLoadError": "Impossibile caricare i tag dei clienti.",
+      "reach": "Raggiunge {{total}} clienti: {{names}}",
+      "reachMore": "Raggiunge {{total}} clienti: {{names}} e altri {{more}}",
+      "reachNone": "Nessun cliente corrisponde ancora."
+    },
+    "preview": {
+      "heading": "Anteprima",
+      "locale": "Anteprima nella lingua",
+      "defaultLocale": "Predefinito (nessuna traduzione)",
+      "dismissed": "Chiuso. Modifica l'avviso per mostrarlo di nuovo.",
+      "empty": "Inserisci un messaggio predefinito per vedere l'anteprima dell'avviso."
+    },
+    "errors": {
+      "permissionDenied": "Non hai l'autorizzazione per gestire gli avvisi del portale clienti.",
+      "listPermissionDenied": "Non hai l'autorizzazione per visualizzare gli avvisi del portale clienti.",
+      "listFailed": "Impossibile caricare gli avvisi.",
+      "notFound": "Questo avviso non esiste più.",
+      "loadFailed": "Impossibile caricare questo avviso.",
+      "invalidTargets": "Alcuni clienti o tag selezionati non esistono più. Controlla il pubblico e riprova.",
+      "invalidAudienceType": "Scegli un pubblico valido.",
+      "saveFailed": "Impossibile salvare l'avviso. Riprova.",
+      "deleteFailed": "Impossibile eliminare l'avviso. Riprova.",
+      "validation": {
+        "required": "Questo campo è obbligatorio.",
+        "invalid_type": "Questo valore è del tipo sbagliato.",
+        "invalid_value": "Questo valore non è valido.",
+        "too_long": "Questo testo è troppo lungo.",
+        "invalid_url": "Inserisci un indirizzo https:// o un percorso che inizi con una sola /.",
+        "link_label_requires_url": "Un'etichetta del link richiede un URL del link.",
+        "unsupported_locale": "Questa lingua non è supportata.",
+        "invalid_date": "Inserisci una data e un'ora valide.",
+        "ends_before_start": "La fine deve essere successiva all'inizio.",
+        "audience_empty": "Scegli almeno una destinazione per questo pubblico."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Seleziona una lingua",
     "languagesUpdated": "Lingue disponibili aggiornate"

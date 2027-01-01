@@ -5802,6 +5802,117 @@
     "unsetHint": "To remove the client portal override, change the organization default under Settings → Language.",
     "updated": "Client portal default language updated to {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Notices",
+    "description": "Show maintenance windows, outages and other announcements in a bar at the top of the client portal.",
+    "severity": {
+      "info": "Info",
+      "warning": "Warning",
+      "critical": "Critical"
+    },
+    "status": {
+      "live": "Live",
+      "scheduled": "Scheduled",
+      "expired": "Expired"
+    },
+    "table": {
+      "message": "Message",
+      "severity": "Severity",
+      "audience": "Audience",
+      "schedule": "Schedule",
+      "status": "Status",
+      "actions": "Actions",
+      "loading": "Loading notices...",
+      "empty": "No notices yet. Add one to show a message to your clients in the portal.",
+      "noAudience": "No matching targets",
+      "audienceMore": "{{names}} +{{more}} more",
+      "audienceTags": "Tagged: {{names}}",
+      "startsImmediately": "Immediately",
+      "noEnd": "No end date"
+    },
+    "actions": {
+      "add": "Add notice",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Try again"
+    },
+    "delete": {
+      "title": "Delete notice",
+      "message": "This notice will stop showing in the client portal immediately. This cannot be undone.",
+      "success": "Notice deleted."
+    },
+    "dialog": {
+      "addTitle": "Add notice",
+      "editTitle": "Edit notice",
+      "loading": "Loading notice..."
+    },
+    "fields": {
+      "severity": "Severity",
+      "linkUrl": "Link URL (optional)",
+      "linkUrlHelp": "An https:// address or a path on this site such as /client-portal/billing.",
+      "startsAt": "Starts",
+      "startsAtPlaceholder": "Immediately",
+      "endsAt": "Ends",
+      "endsAtPlaceholder": "No end date",
+      "dismissible": "Clients can dismiss this notice",
+      "dismissibleHelp": "Dismissing hides it for that user until the notice is edited.",
+      "dismissibleCriticalHelp": "Critical notices cannot be dismissed."
+    },
+    "content": {
+      "defaultHeading": "Default message",
+      "locale": "Language",
+      "removeTranslation": "Remove translation",
+      "message": "Message",
+      "translatedMessage": "Translated message",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Link label (optional)",
+      "linkLabelPlaceholder": "Learn more",
+      "addTranslation": "Add translation"
+    },
+    "audience": {
+      "label": "Audience",
+      "all": "All clients",
+      "clients": "Specific clients",
+      "tags": "Clients with tags",
+      "clientsPlaceholder": "Select clients",
+      "tagsPlaceholder": "Choose client tags",
+      "tagsSearch": "Search tags...",
+      "tagsLoadError": "Could not load client tags.",
+      "reach": "Reaches {{total}} clients: {{names}}",
+      "reachMore": "Reaches {{total}} clients: {{names}} and {{more}} more",
+      "reachNone": "No clients match yet."
+    },
+    "preview": {
+      "heading": "Preview",
+      "locale": "Preview as language",
+      "defaultLocale": "Default (no translation)",
+      "dismissed": "Dismissed. Change the notice to show it again.",
+      "empty": "Enter a default message to preview the notice."
+    },
+    "errors": {
+      "permissionDenied": "You do not have permission to manage client portal notices.",
+      "listPermissionDenied": "You do not have permission to view client portal notices.",
+      "listFailed": "Could not load notices.",
+      "notFound": "This notice no longer exists.",
+      "loadFailed": "Could not load this notice.",
+      "invalidTargets": "Some selected clients or tags no longer exist. Review the audience and try again.",
+      "invalidAudienceType": "Choose a valid audience.",
+      "saveFailed": "Could not save the notice. Try again.",
+      "deleteFailed": "Could not delete the notice. Try again.",
+      "validation": {
+        "required": "This field is required.",
+        "invalid_type": "This value has the wrong type.",
+        "invalid_value": "This value is not valid.",
+        "too_long": "This text is too long.",
+        "invalid_url": "Enter an https:// address or a path starting with a single /.",
+        "link_label_requires_url": "A link label needs a link URL.",
+        "unsupported_locale": "This language is not supported.",
+        "invalid_date": "Enter a valid date and time.",
+        "ends_before_start": "The end must be after the start.",
+        "audience_empty": "Choose at least one target for this audience."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Select a language",
     "languagesUpdated": "Available languages updated"

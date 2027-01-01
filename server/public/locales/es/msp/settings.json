@@ -5802,6 +5802,117 @@
     "unsetHint": "Para eliminar la anulación del portal del cliente, cambie el predeterminado de la organización en Configuración → Idioma.",
     "updated": "Idioma predeterminado del portal del cliente actualizado a {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Avisos",
+    "description": "Muestre ventanas de mantenimiento, interrupciones y otros anuncios en una barra en la parte superior del portal del cliente.",
+    "severity": {
+      "info": "Información",
+      "warning": "Advertencia",
+      "critical": "Crítico"
+    },
+    "status": {
+      "live": "Activo",
+      "scheduled": "Programado",
+      "expired": "Caducado"
+    },
+    "table": {
+      "message": "Mensaje",
+      "severity": "Gravedad",
+      "audience": "Audiencia",
+      "schedule": "Programación",
+      "status": "Estado",
+      "actions": "Acciones",
+      "loading": "Cargando avisos...",
+      "empty": "Aún no hay avisos. Añada uno para mostrar un mensaje a sus clientes en el portal.",
+      "noAudience": "Ningún destino coincide",
+      "audienceMore": "{{names}} +{{more}} más",
+      "audienceTags": "Con etiqueta: {{names}}",
+      "startsImmediately": "Inmediatamente",
+      "noEnd": "Sin fecha de fin"
+    },
+    "actions": {
+      "add": "Añadir aviso",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Reintentar"
+    },
+    "delete": {
+      "title": "Eliminar aviso",
+      "message": "Este aviso dejará de mostrarse en el portal del cliente de inmediato. Esta acción no se puede deshacer.",
+      "success": "Aviso eliminado."
+    },
+    "dialog": {
+      "addTitle": "Añadir aviso",
+      "editTitle": "Editar aviso",
+      "loading": "Cargando aviso..."
+    },
+    "fields": {
+      "severity": "Gravedad",
+      "linkUrl": "URL del enlace (opcional)",
+      "linkUrlHelp": "Una dirección https:// o una ruta de este sitio, como /client-portal/billing.",
+      "startsAt": "Inicio",
+      "startsAtPlaceholder": "Inmediatamente",
+      "endsAt": "Fin",
+      "endsAtPlaceholder": "Sin fecha de fin",
+      "dismissible": "Los clientes pueden descartar este aviso",
+      "dismissibleHelp": "Al descartarlo se oculta para ese usuario hasta que se edite el aviso.",
+      "dismissibleCriticalHelp": "Los avisos críticos no se pueden descartar."
+    },
+    "content": {
+      "defaultHeading": "Mensaje predeterminado",
+      "locale": "Idioma",
+      "removeTranslation": "Quitar traducción",
+      "message": "Mensaje",
+      "translatedMessage": "Mensaje traducido",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Texto del enlace (opcional)",
+      "linkLabelPlaceholder": "Más información",
+      "addTranslation": "Añadir traducción"
+    },
+    "audience": {
+      "label": "Audiencia",
+      "all": "Todos los clientes",
+      "clients": "Clientes específicos",
+      "tags": "Clientes con etiquetas",
+      "clientsPlaceholder": "Seleccionar clientes",
+      "tagsPlaceholder": "Elegir etiquetas de cliente",
+      "tagsSearch": "Buscar etiquetas...",
+      "tagsLoadError": "No se pudieron cargar las etiquetas de cliente.",
+      "reach": "Llega a {{total}} clientes: {{names}}",
+      "reachMore": "Llega a {{total}} clientes: {{names}} y {{more}} más",
+      "reachNone": "Todavía no coincide ningún cliente."
+    },
+    "preview": {
+      "heading": "Vista previa",
+      "locale": "Vista previa en el idioma",
+      "defaultLocale": "Predeterminado (sin traducción)",
+      "dismissed": "Descartado. Modifique el aviso para mostrarlo de nuevo.",
+      "empty": "Introduzca un mensaje predeterminado para ver la vista previa del aviso."
+    },
+    "errors": {
+      "permissionDenied": "No tiene permiso para administrar los avisos del portal del cliente.",
+      "listPermissionDenied": "No tiene permiso para ver los avisos del portal del cliente.",
+      "listFailed": "No se pudieron cargar los avisos.",
+      "notFound": "Este aviso ya no existe.",
+      "loadFailed": "No se pudo cargar este aviso.",
+      "invalidTargets": "Algunos clientes o etiquetas seleccionados ya no existen. Revise la audiencia e inténtelo de nuevo.",
+      "invalidAudienceType": "Elija una audiencia válida.",
+      "saveFailed": "No se pudo guardar el aviso. Inténtelo de nuevo.",
+      "deleteFailed": "No se pudo eliminar el aviso. Inténtelo de nuevo.",
+      "validation": {
+        "required": "Este campo es obligatorio.",
+        "invalid_type": "Este valor no es del tipo correcto.",
+        "invalid_value": "Este valor no es válido.",
+        "too_long": "Este texto es demasiado largo.",
+        "invalid_url": "Introduzca una dirección https:// o una ruta que empiece por una sola /.",
+        "link_label_requires_url": "Un texto de enlace requiere una URL de enlace.",
+        "unsupported_locale": "Este idioma no es compatible.",
+        "invalid_date": "Introduzca una fecha y hora válidas.",
+        "ends_before_start": "El fin debe ser posterior al inicio.",
+        "audience_empty": "Elija al menos un destino para esta audiencia."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Seleccionar un idioma",
     "languagesUpdated": "Idiomas disponibles actualizados"

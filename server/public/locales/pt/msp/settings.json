@@ -5802,6 +5802,117 @@
     "unsetHint": "Para remover a substituição do portal do cliente, altere o padrão da organização em Configurações → Idioma.",
     "updated": "Idioma padrão do portal do cliente atualizado para {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Avisos",
+    "description": "Mostre janelas de manutenção, indisponibilidades e outros anúncios numa barra no topo do portal do cliente.",
+    "severity": {
+      "info": "Informação",
+      "warning": "Aviso",
+      "critical": "Crítico"
+    },
+    "status": {
+      "live": "Ativo",
+      "scheduled": "Agendado",
+      "expired": "Expirado"
+    },
+    "table": {
+      "message": "Mensagem",
+      "severity": "Gravidade",
+      "audience": "Público",
+      "schedule": "Agendamento",
+      "status": "Estado",
+      "actions": "Ações",
+      "loading": "A carregar avisos...",
+      "empty": "Ainda não há avisos. Adicione um para mostrar uma mensagem aos seus clientes no portal.",
+      "noAudience": "Nenhum destino correspondente",
+      "audienceMore": "{{names}} +{{more}} mais",
+      "audienceTags": "Com etiqueta: {{names}}",
+      "startsImmediately": "Imediatamente",
+      "noEnd": "Sem data de fim"
+    },
+    "actions": {
+      "add": "Adicionar aviso",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "retry": "Tentar novamente"
+    },
+    "delete": {
+      "title": "Eliminar aviso",
+      "message": "Este aviso deixará de ser apresentado no portal do cliente de imediato. Esta ação não pode ser anulada.",
+      "success": "Aviso eliminado."
+    },
+    "dialog": {
+      "addTitle": "Adicionar aviso",
+      "editTitle": "Editar aviso",
+      "loading": "A carregar aviso..."
+    },
+    "fields": {
+      "severity": "Gravidade",
+      "linkUrl": "URL da ligação (opcional)",
+      "linkUrlHelp": "Um endereço https:// ou um caminho deste site, como /client-portal/billing.",
+      "startsAt": "Início",
+      "startsAtPlaceholder": "Imediatamente",
+      "endsAt": "Fim",
+      "endsAtPlaceholder": "Sem data de fim",
+      "dismissible": "Os clientes podem dispensar este aviso",
+      "dismissibleHelp": "Ao dispensar, o aviso fica oculto para esse usuário até ser editado.",
+      "dismissibleCriticalHelp": "Os avisos críticos não podem ser dispensados."
+    },
+    "content": {
+      "defaultHeading": "Mensagem predefinida",
+      "locale": "Idioma",
+      "removeTranslation": "Remover tradução",
+      "message": "Mensagem",
+      "translatedMessage": "Mensagem traduzida",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Texto da ligação (opcional)",
+      "linkLabelPlaceholder": "Saber mais",
+      "addTranslation": "Adicionar tradução"
+    },
+    "audience": {
+      "label": "Público",
+      "all": "Todos os clientes",
+      "clients": "Clientes específicos",
+      "tags": "Clientes com etiquetas",
+      "clientsPlaceholder": "Selecionar clientes",
+      "tagsPlaceholder": "Escolher etiquetas de cliente",
+      "tagsSearch": "Pesquisar etiquetas...",
+      "tagsLoadError": "Não foi possível carregar as etiquetas de cliente.",
+      "reach": "Chega a {{total}} clientes: {{names}}",
+      "reachMore": "Chega a {{total}} clientes: {{names}} e mais {{more}}",
+      "reachNone": "Ainda nenhum cliente corresponde."
+    },
+    "preview": {
+      "heading": "Pré-visualização",
+      "locale": "Pré-visualizar no idioma",
+      "defaultLocale": "Predefinido (sem tradução)",
+      "dismissed": "Dispensado. Altere o aviso para o mostrar novamente.",
+      "empty": "Introduza uma mensagem predefinida para pré-visualizar o aviso."
+    },
+    "errors": {
+      "permissionDenied": "Não tem permissão para gerir os avisos do portal do cliente.",
+      "listPermissionDenied": "Não tem permissão para ver os avisos do portal do cliente.",
+      "listFailed": "Não foi possível carregar os avisos.",
+      "notFound": "Este aviso já não existe.",
+      "loadFailed": "Não foi possível carregar este aviso.",
+      "invalidTargets": "Alguns clientes ou etiquetas selecionados já não existem. Reveja o público e tente novamente.",
+      "invalidAudienceType": "Escolha um público válido.",
+      "saveFailed": "Não foi possível guardar o aviso. Tente novamente.",
+      "deleteFailed": "Não foi possível eliminar o aviso. Tente novamente.",
+      "validation": {
+        "required": "Este campo é obrigatório.",
+        "invalid_type": "Este valor tem o tipo errado.",
+        "invalid_value": "Este valor não é válido.",
+        "too_long": "Este texto é demasiado longo.",
+        "invalid_url": "Introduza um endereço https:// ou um caminho que comece por uma única /.",
+        "link_label_requires_url": "Um texto de ligação requer um URL de ligação.",
+        "unsupported_locale": "Este idioma não é suportado.",
+        "invalid_date": "Introduza uma data e hora válidas.",
+        "ends_before_start": "O fim tem de ser posterior ao início.",
+        "audience_empty": "Escolha pelo menos um destino para este público."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Selecione um idioma",
     "languagesUpdated": "Idiomas disponíveis atualizados"

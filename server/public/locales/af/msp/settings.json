@@ -5802,6 +5802,117 @@
     "unsetHint": "Verander die organisasie se verstektaal onder Instellings → Taal om die afsonderlike taalinstelling vir die kliënteportaal te verwyder.",
     "updated": "Die verstektaal vir die kliënteportaal is na {{language}} verander."
   },
+  "clientPortalNotices": {
+    "title": "Kennisgewings",
+    "description": "Wys instandhoudingsvensters, onderbrekings en ander aankondigings in 'n balk bo-aan die kliëntportaal.",
+    "severity": {
+      "info": "Inligting",
+      "warning": "Waarskuwing",
+      "critical": "Krities"
+    },
+    "status": {
+      "live": "Aktief",
+      "scheduled": "Geskeduleer",
+      "expired": "Verval"
+    },
+    "table": {
+      "message": "Boodskap",
+      "severity": "Erns",
+      "audience": "Teikengroep",
+      "schedule": "Skedule",
+      "status": "Status",
+      "actions": "Aksies",
+      "loading": "Laai tans kennisgewings...",
+      "empty": "Nog geen kennisgewings nie. Voeg een by om 'n boodskap aan u kliënte in die portaal te wys.",
+      "noAudience": "Geen passende teikens nie",
+      "audienceMore": "{{names}} +{{more}} meer",
+      "audienceTags": "Gemerk: {{names}}",
+      "startsImmediately": "Onmiddellik",
+      "noEnd": "Geen einddatum"
+    },
+    "actions": {
+      "add": "Voeg kennisgewing by",
+      "edit": "Wysig",
+      "delete": "Vee uit",
+      "retry": "Probeer weer"
+    },
+    "delete": {
+      "title": "Vee kennisgewing uit",
+      "message": "Hierdie kennisgewing sal onmiddellik ophou om in die kliëntportaal te verskyn. Dit kan nie ongedaan gemaak word nie.",
+      "success": "Kennisgewing uitgevee."
+    },
+    "dialog": {
+      "addTitle": "Voeg kennisgewing by",
+      "editTitle": "Wysig kennisgewing",
+      "loading": "Laai tans kennisgewing..."
+    },
+    "fields": {
+      "severity": "Erns",
+      "linkUrl": "Skakel-URL (opsioneel)",
+      "linkUrlHelp": "'n https://-adres of 'n pad op hierdie werf, soos /client-portal/billing.",
+      "startsAt": "Begin",
+      "startsAtPlaceholder": "Onmiddellik",
+      "endsAt": "Eindig",
+      "endsAtPlaceholder": "Geen einddatum",
+      "dismissible": "Kliënte kan hierdie kennisgewing toemaak",
+      "dismissibleHelp": "Toemaak versteek dit vir daardie gebruiker totdat die kennisgewing gewysig word.",
+      "dismissibleCriticalHelp": "Kritiese kennisgewings kan nie toegemaak word nie."
+    },
+    "content": {
+      "defaultHeading": "Verstekboodskap",
+      "locale": "Taal",
+      "removeTranslation": "Verwyder vertaling",
+      "message": "Boodskap",
+      "translatedMessage": "Vertaalde boodskap",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Skakeletiket (opsioneel)",
+      "linkLabelPlaceholder": "Lees meer",
+      "addTranslation": "Voeg vertaling by"
+    },
+    "audience": {
+      "label": "Teikengroep",
+      "all": "Alle kliënte",
+      "clients": "Spesifieke kliënte",
+      "tags": "Kliënte met etikette",
+      "clientsPlaceholder": "Kies kliënte",
+      "tagsPlaceholder": "Kies kliëntetikette",
+      "tagsSearch": "Soek etikette...",
+      "tagsLoadError": "Kon nie kliëntetikette laai nie.",
+      "reach": "Bereik {{total}} kliënte: {{names}}",
+      "reachMore": "Bereik {{total}} kliënte: {{names}} en {{more}} meer",
+      "reachNone": "Nog geen kliënte stem ooreen nie."
+    },
+    "preview": {
+      "heading": "Voorskou",
+      "locale": "Voorskou in taal",
+      "defaultLocale": "Verstek (geen vertaling)",
+      "dismissed": "Toegemaak. Wysig die kennisgewing om dit weer te wys.",
+      "empty": "Voer 'n verstekboodskap in om die kennisgewing vooraf te sien."
+    },
+    "errors": {
+      "permissionDenied": "U het nie toestemming om kliëntportaal-kennisgewings te bestuur nie.",
+      "listPermissionDenied": "U het nie toestemming om kliëntportaal-kennisgewings te sien nie.",
+      "listFailed": "Kon nie kennisgewings laai nie.",
+      "notFound": "Hierdie kennisgewing bestaan nie meer nie.",
+      "loadFailed": "Kon nie hierdie kennisgewing laai nie.",
+      "invalidTargets": "Sommige gekose kliënte of etikette bestaan nie meer nie. Hersien die teikengroep en probeer weer.",
+      "invalidAudienceType": "Kies 'n geldige teikengroep.",
+      "saveFailed": "Kon nie die kennisgewing stoor nie. Probeer weer.",
+      "deleteFailed": "Kon nie die kennisgewing uitvee nie. Probeer weer.",
+      "validation": {
+        "required": "Hierdie veld is verpligtend.",
+        "invalid_type": "Hierdie waarde het die verkeerde tipe.",
+        "invalid_value": "Hierdie waarde is ongeldig.",
+        "too_long": "Hierdie teks is te lank.",
+        "invalid_url": "Voer 'n https://-adres in of 'n pad wat met 'n enkele / begin.",
+        "link_label_requires_url": "'n Skakeletiket benodig 'n skakel-URL.",
+        "unsupported_locale": "Hierdie taal word nie ondersteun nie.",
+        "invalid_date": "Voer 'n geldige datum en tyd in.",
+        "ends_before_start": "Die einde moet na die begin wees.",
+        "audience_empty": "Kies ten minste een teiken vir hierdie teikengroep."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Kies ’n taal",
     "languagesUpdated": "Beskikbare tale bygewerk."

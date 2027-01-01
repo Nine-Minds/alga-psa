@@ -5802,6 +5802,117 @@
     "unsetHint": "Ändra organisationens standard under Inställningar → Språk för att ta bort kundportalens åsidosättning.",
     "updated": "Kundportalens standardspråk har uppdaterats till {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Meddelanden",
+    "description": "Visa underhållsfönster, driftstörningar och andra meddelanden i ett fält högst upp i kundportalen.",
+    "severity": {
+      "info": "Information",
+      "warning": "Varning",
+      "critical": "Kritisk"
+    },
+    "status": {
+      "live": "Aktiv",
+      "scheduled": "Schemalagd",
+      "expired": "Utgången"
+    },
+    "table": {
+      "message": "Meddelande",
+      "severity": "Allvarlighetsgrad",
+      "audience": "Målgrupp",
+      "schedule": "Schema",
+      "status": "Status",
+      "actions": "Åtgärder",
+      "loading": "Läser in meddelanden...",
+      "empty": "Inga meddelanden än. Lägg till ett för att visa ett meddelande för dina kunder i portalen.",
+      "noAudience": "Inga matchande mål",
+      "audienceMore": "{{names}} +{{more}} till",
+      "audienceTags": "Taggade: {{names}}",
+      "startsImmediately": "Omedelbart",
+      "noEnd": "Inget slutdatum"
+    },
+    "actions": {
+      "add": "Lägg till meddelande",
+      "edit": "Redigera",
+      "delete": "Ta bort",
+      "retry": "Försök igen"
+    },
+    "delete": {
+      "title": "Ta bort meddelande",
+      "message": "Meddelandet slutar visas i kundportalen direkt. Detta kan inte ångras.",
+      "success": "Meddelandet har tagits bort."
+    },
+    "dialog": {
+      "addTitle": "Lägg till meddelande",
+      "editTitle": "Redigera meddelande",
+      "loading": "Läser in meddelande..."
+    },
+    "fields": {
+      "severity": "Allvarlighetsgrad",
+      "linkUrl": "Länk-URL (valfritt)",
+      "linkUrlHelp": "En https://-adress eller en sökväg på den här webbplatsen, till exempel /client-portal/billing.",
+      "startsAt": "Börjar",
+      "startsAtPlaceholder": "Omedelbart",
+      "endsAt": "Slutar",
+      "endsAtPlaceholder": "Inget slutdatum",
+      "dismissible": "Kunder kan avfärda det här meddelandet",
+      "dismissibleHelp": "När det avfärdas döljs det för den användaren tills meddelandet redigeras.",
+      "dismissibleCriticalHelp": "Kritiska meddelanden kan inte avfärdas."
+    },
+    "content": {
+      "defaultHeading": "Standardmeddelande",
+      "locale": "Språk",
+      "removeTranslation": "Ta bort översättning",
+      "message": "Meddelande",
+      "translatedMessage": "Översatt meddelande",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Länketikett (valfritt)",
+      "linkLabelPlaceholder": "Läs mer",
+      "addTranslation": "Lägg till översättning"
+    },
+    "audience": {
+      "label": "Målgrupp",
+      "all": "Alla kunder",
+      "clients": "Specifika kunder",
+      "tags": "Kunder med taggar",
+      "clientsPlaceholder": "Välj kunder",
+      "tagsPlaceholder": "Välj kundtaggar",
+      "tagsSearch": "Sök taggar...",
+      "tagsLoadError": "Det gick inte att läsa in kundtaggar.",
+      "reach": "Når {{total}} kunder: {{names}}",
+      "reachMore": "Når {{total}} kunder: {{names}} och {{more}} till",
+      "reachNone": "Inga kunder matchar ännu."
+    },
+    "preview": {
+      "heading": "Förhandsgranskning",
+      "locale": "Förhandsgranska på språk",
+      "defaultLocale": "Standard (ingen översättning)",
+      "dismissed": "Avfärdat. Ändra meddelandet för att visa det igen.",
+      "empty": "Ange ett standardmeddelande för att förhandsgranska meddelandet."
+    },
+    "errors": {
+      "permissionDenied": "Du har inte behörighet att hantera meddelanden i kundportalen.",
+      "listPermissionDenied": "Du har inte behörighet att visa meddelanden i kundportalen.",
+      "listFailed": "Det gick inte att läsa in meddelanden.",
+      "notFound": "Meddelandet finns inte längre.",
+      "loadFailed": "Det gick inte att läsa in meddelandet.",
+      "invalidTargets": "Vissa valda kunder eller taggar finns inte längre. Granska målgruppen och försök igen.",
+      "invalidAudienceType": "Välj en giltig målgrupp.",
+      "saveFailed": "Det gick inte att spara meddelandet. Försök igen.",
+      "deleteFailed": "Det gick inte att ta bort meddelandet. Försök igen.",
+      "validation": {
+        "required": "Det här fältet är obligatoriskt.",
+        "invalid_type": "Värdet har fel typ.",
+        "invalid_value": "Värdet är ogiltigt.",
+        "too_long": "Texten är för lång.",
+        "invalid_url": "Ange en https://-adress eller en sökväg som börjar med ett enda /.",
+        "link_label_requires_url": "En länketikett kräver en länk-URL.",
+        "unsupported_locale": "Det här språket stöds inte.",
+        "invalid_date": "Ange ett giltigt datum och en giltig tid.",
+        "ends_before_start": "Slutet måste ligga efter början.",
+        "audience_empty": "Välj minst ett mål för den här målgruppen."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Välj ett språk",
     "languagesUpdated": "Tillgängliga språk har uppdaterats"

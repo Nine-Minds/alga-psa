@@ -237,7 +237,7 @@
     "id": "F027",
     "description": "Client Portal settings: Notices section with DataTable (message preview, severity, audience names, schedule, status chip)",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -246,7 +246,7 @@
     "id": "F028",
     "description": "Add/Edit notice dialog: severity, default message, link, schedule, dismissible toggle, audience selector",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -255,7 +255,7 @@
     "id": "F029",
     "description": "Audience selector: All clients / Specific clients (client picker) / Clients with tags (tag picker)",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -264,7 +264,7 @@
     "id": "F030",
     "description": "Per-locale message repeater with default first",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -273,7 +273,7 @@
     "id": "F031",
     "description": "Dismissible toggle disabled and off when severity is critical",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -282,7 +282,7 @@
     "id": "F032",
     "description": "Preview of the bar in a chosen locale before saving",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -291,7 +291,7 @@
     "id": "F033",
     "description": "Delete confirmation dialog",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -300,7 +300,7 @@
     "id": "F034",
     "description": "Stable element ids on all new interactive controls per UI standards",
     "group": "Settings UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]

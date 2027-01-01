@@ -5802,6 +5802,117 @@
     "unsetHint": "Pour supprimer le remplacement du portail client, modifiez la valeur par défaut de l'organisation dans Paramètres → Langue.",
     "updated": "Langue par défaut du portail client mise à jour sur {{language}}"
   },
+  "clientPortalNotices": {
+    "title": "Avis",
+    "description": "Affichez les fenêtres de maintenance, les pannes et autres annonces dans un bandeau en haut du portail client.",
+    "severity": {
+      "info": "Information",
+      "warning": "Avertissement",
+      "critical": "Critique"
+    },
+    "status": {
+      "live": "En cours",
+      "scheduled": "Planifié",
+      "expired": "Expiré"
+    },
+    "table": {
+      "message": "Message",
+      "severity": "Gravité",
+      "audience": "Public cible",
+      "schedule": "Planification",
+      "status": "Statut",
+      "actions": "Actions",
+      "loading": "Chargement des avis...",
+      "empty": "Aucun avis pour le moment. Ajoutez-en un pour afficher un message à vos clients dans le portail.",
+      "noAudience": "Aucune cible correspondante",
+      "audienceMore": "{{names}} +{{more}} de plus",
+      "audienceTags": "Étiquetés : {{names}}",
+      "startsImmediately": "Immédiatement",
+      "noEnd": "Sans date de fin"
+    },
+    "actions": {
+      "add": "Ajouter un avis",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "retry": "Réessayer"
+    },
+    "delete": {
+      "title": "Supprimer l'avis",
+      "message": "Cet avis cessera immédiatement de s'afficher dans le portail client. Cette action est irréversible.",
+      "success": "Avis supprimé."
+    },
+    "dialog": {
+      "addTitle": "Ajouter un avis",
+      "editTitle": "Modifier l'avis",
+      "loading": "Chargement de l'avis..."
+    },
+    "fields": {
+      "severity": "Gravité",
+      "linkUrl": "URL du lien (facultatif)",
+      "linkUrlHelp": "Une adresse https:// ou un chemin de ce site, par exemple /client-portal/billing.",
+      "startsAt": "Début",
+      "startsAtPlaceholder": "Immédiatement",
+      "endsAt": "Fin",
+      "endsAtPlaceholder": "Sans date de fin",
+      "dismissible": "Les clients peuvent fermer cet avis",
+      "dismissibleHelp": "La fermeture le masque pour cet utilisateur jusqu'à ce que l'avis soit modifié.",
+      "dismissibleCriticalHelp": "Les avis critiques ne peuvent pas être fermés."
+    },
+    "content": {
+      "defaultHeading": "Message par défaut",
+      "locale": "Langue",
+      "removeTranslation": "Supprimer la traduction",
+      "message": "Message",
+      "translatedMessage": "Message traduit",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Libellé du lien (facultatif)",
+      "linkLabelPlaceholder": "En savoir plus",
+      "addTranslation": "Ajouter une traduction"
+    },
+    "audience": {
+      "label": "Public cible",
+      "all": "Tous les clients",
+      "clients": "Clients spécifiques",
+      "tags": "Clients avec étiquettes",
+      "clientsPlaceholder": "Sélectionner des clients",
+      "tagsPlaceholder": "Choisir des étiquettes de client",
+      "tagsSearch": "Rechercher des étiquettes...",
+      "tagsLoadError": "Impossible de charger les étiquettes de client.",
+      "reach": "Touche {{total}} clients : {{names}}",
+      "reachMore": "Touche {{total}} clients : {{names}} et {{more}} de plus",
+      "reachNone": "Aucun client ne correspond pour l'instant."
+    },
+    "preview": {
+      "heading": "Aperçu",
+      "locale": "Aperçu dans la langue",
+      "defaultLocale": "Par défaut (sans traduction)",
+      "dismissed": "Fermé. Modifiez l'avis pour l'afficher de nouveau.",
+      "empty": "Saisissez un message par défaut pour afficher l'aperçu de l'avis."
+    },
+    "errors": {
+      "permissionDenied": "Vous n'avez pas l'autorisation de gérer les avis du portail client.",
+      "listPermissionDenied": "Vous n'avez pas l'autorisation de consulter les avis du portail client.",
+      "listFailed": "Impossible de charger les avis.",
+      "notFound": "Cet avis n'existe plus.",
+      "loadFailed": "Impossible de charger cet avis.",
+      "invalidTargets": "Certains clients ou étiquettes sélectionnés n'existent plus. Vérifiez l'audience et réessayez.",
+      "invalidAudienceType": "Choisissez une audience valide.",
+      "saveFailed": "Impossible d'enregistrer l'avis. Réessayez.",
+      "deleteFailed": "Impossible de supprimer l'avis. Réessayez.",
+      "validation": {
+        "required": "Ce champ est obligatoire.",
+        "invalid_type": "Cette valeur n'est pas du bon type.",
+        "invalid_value": "Cette valeur n'est pas valide.",
+        "too_long": "Ce texte est trop long.",
+        "invalid_url": "Saisissez une adresse https:// ou un chemin commençant par un seul /.",
+        "link_label_requires_url": "Un libellé de lien nécessite une URL de lien.",
+        "unsupported_locale": "Cette langue n'est pas prise en charge.",
+        "invalid_date": "Saisissez une date et une heure valides.",
+        "ends_before_start": "La fin doit être postérieure au début.",
+        "audience_empty": "Choisissez au moins une cible pour cette audience."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Sélectionner une langue",
     "languagesUpdated": "Langues disponibles mises à jour"

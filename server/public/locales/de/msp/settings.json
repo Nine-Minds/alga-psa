@@ -5802,6 +5802,117 @@
     "unsetHint": "Um die Client-Portal-Überschreibung zu entfernen, ändern Sie den Organisationsstandard unter Einstellungen → Sprache.",
     "updated": "Client-Portal-Standardsprache auf {{language}} aktualisiert"
   },
+  "clientPortalNotices": {
+    "title": "Hinweise",
+    "description": "Zeigen Sie Wartungsfenster, Störungen und andere Ankündigungen in einer Leiste am oberen Rand des Kundenportals an.",
+    "severity": {
+      "info": "Information",
+      "warning": "Warnung",
+      "critical": "Kritisch"
+    },
+    "status": {
+      "live": "Aktiv",
+      "scheduled": "Geplant",
+      "expired": "Abgelaufen"
+    },
+    "table": {
+      "message": "Nachricht",
+      "severity": "Schweregrad",
+      "audience": "Zielgruppe",
+      "schedule": "Zeitplan",
+      "status": "Status",
+      "actions": "Aktionen",
+      "loading": "Hinweise werden geladen...",
+      "empty": "Noch keine Hinweise. Fügen Sie einen hinzu, um Ihren Kunden eine Nachricht im Portal anzuzeigen.",
+      "noAudience": "Keine passenden Ziele",
+      "audienceMore": "{{names}} +{{more}} weitere",
+      "audienceTags": "Mit Tag: {{names}}",
+      "startsImmediately": "Sofort",
+      "noEnd": "Kein Enddatum"
+    },
+    "actions": {
+      "add": "Hinweis hinzufügen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "retry": "Erneut versuchen"
+    },
+    "delete": {
+      "title": "Hinweis löschen",
+      "message": "Dieser Hinweis wird im Kundenportal sofort nicht mehr angezeigt. Das kann nicht rückgängig gemacht werden.",
+      "success": "Hinweis gelöscht."
+    },
+    "dialog": {
+      "addTitle": "Hinweis hinzufügen",
+      "editTitle": "Hinweis bearbeiten",
+      "loading": "Hinweis wird geladen..."
+    },
+    "fields": {
+      "severity": "Schweregrad",
+      "linkUrl": "Link-URL (optional)",
+      "linkUrlHelp": "Eine https://-Adresse oder ein Pfad auf dieser Website, z. B. /client-portal/billing.",
+      "startsAt": "Beginn",
+      "startsAtPlaceholder": "Sofort",
+      "endsAt": "Ende",
+      "endsAtPlaceholder": "Kein Enddatum",
+      "dismissible": "Kunden können diesen Hinweis schließen",
+      "dismissibleHelp": "Durch das Schließen wird er für diesen Benutzer ausgeblendet, bis der Hinweis bearbeitet wird.",
+      "dismissibleCriticalHelp": "Kritische Hinweise können nicht geschlossen werden."
+    },
+    "content": {
+      "defaultHeading": "Standardnachricht",
+      "locale": "Sprache",
+      "removeTranslation": "Übersetzung entfernen",
+      "message": "Nachricht",
+      "translatedMessage": "Übersetzte Nachricht",
+      "characterCount": "{{length}} / {{max}}",
+      "linkLabel": "Link-Beschriftung (optional)",
+      "linkLabelPlaceholder": "Mehr erfahren",
+      "addTranslation": "Übersetzung hinzufügen"
+    },
+    "audience": {
+      "label": "Zielgruppe",
+      "all": "Alle Kunden",
+      "clients": "Bestimmte Kunden",
+      "tags": "Kunden mit Tags",
+      "clientsPlaceholder": "Kunden auswählen",
+      "tagsPlaceholder": "Kunden-Tags auswählen",
+      "tagsSearch": "Tags suchen...",
+      "tagsLoadError": "Kunden-Tags konnten nicht geladen werden.",
+      "reach": "Erreicht {{total}} Kunden: {{names}}",
+      "reachMore": "Erreicht {{total}} Kunden: {{names}} und {{more}} weitere",
+      "reachNone": "Noch keine passenden Kunden."
+    },
+    "preview": {
+      "heading": "Vorschau",
+      "locale": "Vorschau in Sprache",
+      "defaultLocale": "Standard (keine Übersetzung)",
+      "dismissed": "Geschlossen. Ändern Sie den Hinweis, um ihn erneut anzuzeigen.",
+      "empty": "Geben Sie eine Standardnachricht ein, um den Hinweis in der Vorschau zu sehen."
+    },
+    "errors": {
+      "permissionDenied": "Sie haben keine Berechtigung, Kundenportal-Hinweise zu verwalten.",
+      "listPermissionDenied": "Sie haben keine Berechtigung, Kundenportal-Hinweise anzuzeigen.",
+      "listFailed": "Hinweise konnten nicht geladen werden.",
+      "notFound": "Dieser Hinweis existiert nicht mehr.",
+      "loadFailed": "Dieser Hinweis konnte nicht geladen werden.",
+      "invalidTargets": "Einige ausgewählte Kunden oder Tags existieren nicht mehr. Prüfen Sie die Zielgruppe und versuchen Sie es erneut.",
+      "invalidAudienceType": "Wählen Sie eine gültige Zielgruppe.",
+      "saveFailed": "Der Hinweis konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "deleteFailed": "Der Hinweis konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+      "validation": {
+        "required": "Dieses Feld ist erforderlich.",
+        "invalid_type": "Dieser Wert hat den falschen Typ.",
+        "invalid_value": "Dieser Wert ist ungültig.",
+        "too_long": "Dieser Text ist zu lang.",
+        "invalid_url": "Geben Sie eine https://-Adresse oder einen Pfad ein, der mit einem einzelnen / beginnt.",
+        "link_label_requires_url": "Eine Link-Beschriftung benötigt eine Link-URL.",
+        "unsupported_locale": "Diese Sprache wird nicht unterstützt.",
+        "invalid_date": "Geben Sie ein gültiges Datum mit Uhrzeit ein.",
+        "ends_before_start": "Das Ende muss nach dem Beginn liegen.",
+        "audience_empty": "Wählen Sie mindestens ein Ziel für diese Zielgruppe."
+      }
+    }
+  },
   "language": {
     "selectLanguage": "Sprache auswählen",
     "languagesUpdated": "Verfügbare Sprachen aktualisiert"
