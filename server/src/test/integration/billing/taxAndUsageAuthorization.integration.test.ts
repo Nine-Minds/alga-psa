@@ -203,6 +203,7 @@ describe('billing mutation authorization', () => {
       () => updateClient(clientId, { tax_exemption_certificate: certificate, notes: 'changed' }),
       () => updateClient(clientId, { billing_cycle: billingCycle, notes: 'changed' }),
       () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle, anchor: { dayOfMonth: 1, monthOfYear: 1 } }),
+      () => saveClientBillingConfiguration(clientId, { default_currency_code: 'EUR', region_code: 'FOLLOWUP' }),
       () => saveClientBillingConfiguration(clientId, { billing_email: 'billing@example.com', invoice_template_id: null }, copies),
     ]) {
       await expect(write()).resolves.toHaveProperty('permissionError');

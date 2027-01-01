@@ -13,7 +13,7 @@ import {
   replaceInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
-import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
+import { requireBillingClient, scopedBillingClientQuery } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { changedClientTaxExemption, updateClientTaxExemptStatus } from '@alga-psa/shared/billingClients/taxSettings';
 import { CLIENT_BILLING_CONFIGURATION_FIELDS, type ClientBillingConfigurationPatch } from '../lib/clientBillingConfigurationFields';
 import { setClientTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
@@ -22,6 +22,7 @@ import { CLIENT_BILLING_PERMISSION, billingColumnsPresent, canReadClientBilling,
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { unparseCSV, isEnterprise } from '@alga-psa/core';
@@ -346,6 +347,9 @@ export const saveClientBillingConfiguration = withAuth(async (
   patch: ClientBillingConfigurationPatch,
   options?: ClientUpdateOptions,
 ): Promise<ClientBillingConfigurationPatch | ClientUpdateActionError> => {
+  if (user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: Cannot update client billing settings.');
+  }
   const fields = CLIENT_BILLING_CONFIGURATION_FIELDS.filter((key) => patch[key] !== undefined);
   const allowedPatch = Object.fromEntries(fields.map((key) => [key, patch[key]]));
   const result = await persistClientUpdate(user, tenant, clientId, allowedPatch, options, true);
@@ -359,7 +363,7 @@ async function persistClientUpdate(
   clientId: string,
   updateData: ClientUpdatePatch,
   options?: ClientUpdateOptions,
-  billingOnly = false,
+  billingFormSave = false,
 ): Promise<IClient | ClientUpdateActionError> {
   const isClientPortalUpdate = isClientPortalUser(user);
   const sanitizedUpdateData = isClientPortalUpdate
@@ -383,17 +387,19 @@ async function persistClientUpdate(
       };
 
       // Schedule writers take the tenant billing lock before the client row.
-      if (billingOnly || invoiceCopyRecipients !== undefined ||
+      if (billingFormSave || invoiceCopyRecipients !== undefined ||
           billingColumnsPresent(sanitizedUpdateData).length > 0 ||
           sanitizedUpdateData.default_currency_code !== undefined) {
         await lockTenantBilling(trx, tenant);
       }
       // Compare submitted values under the same row lock as the write.
-      const currentClient = billingOnly
-        ? await requireBillingClient(trx, tenant, user, clientId, 'billing', 'update', false)
-        : await tenantScopedTable(trx, 'clients', tenant).where({ client_id: clientId }).forUpdate().first();
+      const clientQuery = billingFormSave
+        ? (await scopedBillingClientQuery(trx, tenant, user, clientId, 'update')).row
+        : tenantScopedTable(trx, 'clients', tenant).where({ client_id: clientId });
+      const currentClient = await clientQuery.forUpdate().first();
 
       if (!currentClient) {
+        if (billingFormSave) throw new Error('Permission denied: you do not have access to this client’s billing.');
         throw new Error('Client not found');
       }
 
@@ -411,7 +417,24 @@ async function persistClientUpdate(
         permittedUpdateData as Record<string, unknown>,
         currentClient
       );
-      if (!billingOnly && (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined)) {
+      if (billingFormSave) {
+        const region = permittedUpdateData.region_code;
+        if (region === undefined || (region || null) === (currentClient.region_code || null)) {
+          delete nonBillingUpdate.region_code;
+        }
+        const currency = permittedUpdateData.default_currency_code;
+        if (typeof currency !== 'string' || !currency.trim() || normalizeBillingCurrencyCode(currency) === normalizeBillingCurrencyCode(currentClient.default_currency_code)) {
+          delete nonBillingUpdate.default_currency_code;
+        }
+        const changesClientFields = Object.keys(nonBillingUpdate).length > 0;
+        if (!changesClientFields && changedBillingFields.length === 0 && invoiceCopyRecipients === undefined) {
+          return { before: currentClient, after: currentClient, updatedFieldKeys: [], occurredAt: updateObject.updated_at };
+        }
+        if (changesClientFields) {
+          await requireBillingClient(trx, tenant, user, clientId, 'client', 'update', false);
+        }
+      }
+      if (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) {
         await requireBillingClient(trx, tenant, user, clientId, 'billing', 'update', false);
       }
       if (changedBillingFields.includes('billing_cycle')) {
@@ -517,13 +540,13 @@ async function persistClientUpdate(
         updatedFieldKeys: [...Object.keys(updateObject), ...Object.keys(exemptionUpdate)],
         occurredAt: updateObject.updated_at,
       };
-      if (billingOnly) {
+      if (billingFormSave) {
         registerAfterCommit(trx, () => publishClientUpdateEvents(user, tenant, clientId, result), 'client billing configuration');
       }
       return result;
     });
 
-    if (billingOnly) return updateResult.after;
+    if (billingFormSave) return updateResult.after;
 
     const [logoUrl, logoWideUrl] = await Promise.all([
       getClientLogoUrlAsync(clientId, tenant),

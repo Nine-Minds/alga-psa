@@ -25,6 +25,7 @@ import { getClientPaymentTerms, getTenantDefaultPaymentTerms } from '../../actio
 
 interface BillingConfigFormProps {
     canUpdateInvoiceTemplate?: boolean;
+    canUpdateClientFields?: boolean;
     billingConfig: {
         payment_terms: string;
         preferred_payment_method: string;
@@ -48,12 +49,13 @@ interface BillingConfigFormProps {
     /** Contact groups that list can be filled from. */
     copyGroups?: InvoiceCopyGroup[];
     onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
-    /** Without billing:update the billing fields are shown but not editable. Currency and tax region stay editable. */
+    /** Disable editing billing fields and copy recipients. */
     readOnly?: boolean;
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     canUpdateInvoiceTemplate = false,
+    canUpdateClientFields = true,
     billingConfig,
     handleSelectChange,
     clientId,
@@ -301,6 +303,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     containerClassName="mb-0"
                     value={billingConfig.default_currency_code || 'USD'}
                     onValueChange={handleSelectChange('default_currency_code')}
+                    disabled={!canUpdateClientFields}
                 />
             </div>
 
@@ -348,7 +351,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                    placeholder={isLoadingTaxRegions ? t('billingConfigForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('billingConfigForm.selectTaxRegion', { defaultValue: 'Select tax region (optional)' })}
                    onValueChange={handleSelectChange('region_code')}
                    options={taxRegionOptions}
-                   disabled={isLoadingTaxRegions}
+                   disabled={isLoadingTaxRegions || !canUpdateClientFields}
                    allowClear={true} // Allow clearing the selection
                />
                {errorTaxRegions && <p className="text-red-500 text-sm mt-help">{errorTaxRegions}</p>}

@@ -90,7 +90,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
     const selectedTemplateId = templateDraftId === undefined ? savedTemplateId : templateDraftId;
     const [billingConfig, setBillingConfig] = useState(savedGeneralFields);
 
-    const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
+    const { canUpdateBilling, canUpdateClient } = useClientBillingWritePermissions(client.client_id);
     const readOnly = !canUpdateBilling;
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [isSavingBillingConfig, setIsSavingBillingConfig] = useState(false);
@@ -405,7 +405,8 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
                             readOnly={readOnly || isSavingBillingConfig}
-                            canUpdateInvoiceTemplate={canUpdateBilling}
+                            canUpdateInvoiceTemplate={canUpdateBilling && !isSavingBillingConfig}
+                            canUpdateClientFields={canUpdateClient && !isSavingBillingConfig}
                             billingConfig={{ ...billingConfig, invoice_template_id: selectedTemplateId ?? '' }}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
@@ -480,7 +481,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                                 id="save-billing-config-btn"
                                 type="submit"
                                 variant="default"
-                                disabled={isSavingBillingConfig}
+                                disabled={isSavingBillingConfig || (!canUpdateBilling && !canUpdateClient)}
                             >
                                 {isSavingBillingConfig
                                     ? t('common:actions.saving')

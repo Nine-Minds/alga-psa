@@ -8,11 +8,13 @@
  */
 
 import React from 'react';
+import type { ClientBillingConfigurationPatch } from '../../lib/clientBillingConfigurationFields';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   canUpdateBilling: true,
+  canUpdateClient: true,
   copyRecipients: null as any,
   sectionReadOnly: {} as Record<string, boolean | undefined>,
 }));
@@ -32,9 +34,9 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 vi.mock('./loadInvoiceCopyGroups', () => ({ loadInvoiceCopyGroups: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../lib/billingHelpers', () => ({
-  getClientBillingWritePermissions: vi.fn(async () => ({ canUpdateBilling: mocks.canUpdateBilling, canUpdateClient: true })),
+  getClientBillingWritePermissions: vi.fn(async () => ({ canUpdateBilling: mocks.canUpdateBilling, canUpdateClient: mocks.canUpdateClient })),
   getTaxRatesAsync: vi.fn().mockResolvedValue([]),
-  getInvoiceTemplatesAsync: vi.fn().mockResolvedValue([]),
+  getInvoiceTemplatesAsync: vi.fn().mockResolvedValue([{ template_id: 'template-1', name: 'Template 1' }]),
   getDefaultTemplateAsync: vi.fn().mockResolvedValue(null),
   getActiveTaxRegionsAsync: vi.fn().mockResolvedValue([{ region_code: 'US-NY', region_name: 'New York' }]),
 }));
@@ -43,11 +45,10 @@ vi.mock('../../actions/clientBillingProfileActions', () => ({
   getTenantDefaultPaymentTerms: vi.fn().mockResolvedValue('net_30'),
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
-  }),
-}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
+  return { useTranslation: () => ({ t }) };
+});
 vi.mock('@alga-psa/ui/components/Tabs', () => ({
   Tabs: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   TabsContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -70,7 +71,9 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     </select>
   ),
 }));
-vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({
+  default: ({ disabled }: { disabled?: boolean }) => <button id="test-currency-picker" type="button" disabled={disabled}>Currency</button>,
+}));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
   ContactPicker: ({ id, value, disabled, onValueChange }: any) => (
     <button type="button" id={id} disabled={disabled} data-value={value} onClick={() => onValueChange('')}>
@@ -111,8 +114,7 @@ const client = {
   region_code: null,
 };
 
-async function renderTab(overrides: Record<string, unknown> = {}) {
-  const onSave = vi.fn(async (patch) => patch);
+async function renderTab(overrides: Record<string, unknown> = {}, onSave = vi.fn(async (patch: ClientBillingConfigurationPatch) => patch)) {
   render(<BillingConfiguration client={{ ...client, ...overrides } as any} onSave={onSave} />);
   await waitFor(() => expect(email()).toBeTruthy());
   await waitFor(() => expect(mocks.sectionReadOnly.schedule).toBe(!mocks.canUpdateBilling));
@@ -123,7 +125,8 @@ const save = () => fireEvent.click(element('save-billing-config-btn'));
 describe('BillingConfiguration save', () => {
   beforeEach(() => {
     mocks.canUpdateBilling = true;
-    mocks.copyRecipients = null;
+    mocks.canUpdateClient = true;
+    mocks.copyRecipients = { recipients: [], candidates: [], hasOtherMainRecipient: false };
     mocks.sectionReadOnly = {};
   });
   afterEach(cleanup);
@@ -164,6 +167,32 @@ describe('BillingConfiguration save', () => {
     save();
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0]).toEqual([{ billing_email: 'new@acme.example' }, { invoiceCopyRecipients: [] }]);
+  });
+
+  it('locks editable fields while a save is in flight and unlocks them after commit', async () => {
+    let finishSave!: (patch: ClientBillingConfigurationPatch) => void;
+    const pending = new Promise<ClientBillingConfigurationPatch>((resolve) => { finishSave = resolve; });
+    const onSave = await renderTab({}, vi.fn((_patch: ClientBillingConfigurationPatch) => pending));
+    const controls = ['client-invoice-template-select', 'test-currency-picker', 'client-tax-region-select'];
+    await waitFor(() => {
+      for (const id of controls) expect(element(id).disabled, id).toBe(false);
+    });
+    fireEvent.change(email(), { target: { value: 'new@acme.example' } });
+    save();
+    expect(onSave).toHaveBeenCalledOnce();
+    for (const id of controls) expect(element(id).disabled, id).toBe(true);
+
+    await act(async () => { finishSave({ billing_email: 'new@acme.example' }); });
+    for (const id of controls) expect(element(id).disabled, id).toBe(false);
+    expect(email().value).toBe('new@acme.example');
+  });
+
+  it('keeps tax region and currency read-only for a billing-only editor', async () => {
+    mocks.canUpdateClient = false;
+    await renderTab();
+    expect(element('client-tax-region-select').disabled).toBe(true);
+    expect(element('test-currency-picker').disabled).toBe(true);
+    expect(email().disabled).toBe(false);
   });
 
   it('shows billing fields read-only without billing:update, and still saves the tax region', async () => {

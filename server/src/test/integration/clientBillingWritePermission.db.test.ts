@@ -274,6 +274,19 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
       .resolves.toMatchObject({ actionError: expect.stringMatching(/schedule/i) });
     expect(await schedule()).toEqual(before);
 
+    const { ClientService } = await import('../../lib/api/services/ClientService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    const service = new ClientService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
+    const update = (data: Parameters<typeof service.update>[1]) => runWithTenant(tenant, () =>
+      service.update(c.id, data, { tenant, userId: billingEditor.user_id, user: billingEditor }));
+    await expect(update({ billing_cycle: 'quarterly', notes: 'do not save' }))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/Billing schedule/i) });
+    expect(await schedule()).toEqual(before);
+    await expect(update({ billing_cycle: 'monthly', notes: 'valid REST edit' }))
+      .resolves.toMatchObject({ billing_cycle: 'monthly', notes: 'valid REST edit' });
+    expect(await schedule()).toMatchObject({ anchor: before.anchor, windows: before.windows, recurringPeriods: before.recurringPeriods });
+
     await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual({ success: true });
     const after = await schedule();
     expect(after.client.billing_cycle).toBe('quarterly');
@@ -575,6 +588,49 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     await expect(saveClientBillingConfiguration(c.id, { invoice_template_id: first })).resolves.toEqual({ invoice_template_id: first });
     await expect(saveClientBillingConfiguration(c.id, { invoice_template_id: null })).resolves.toEqual({ invoice_template_id: null });
     expect(await row(c.id)).toMatchObject({ invoice_template_id: null });
+  });
+
+  it('requires the field-specific grants for a Billing tab save and rolls back mixed changes', async () => {
+    const { saveClientBillingConfiguration } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('billing-field-grants');
+    const billingOnly = await makeBillingOnlyEditor();
+    const templateId = await seedTemplate();
+    const region = 'FOLLOWUP';
+    await db('tax_regions').insert({ tenant, region_code: region, region_name: 'Billing follow-up' });
+    const clientFields = { region_code: region, default_currency_code: 'EUR' };
+    const billingFields = { billing_email: 'new@bw.example', invoice_template_id: templateId };
+    const copies = { invoiceCopyRecipients: [{ email: 'copy@bw.example' }] };
+    const mixed = { ...clientFields, ...billingFields };
+
+    const before = await row(c.id);
+    for (const user of [editor, billingOnly]) {
+      actor.user = user;
+      await expect(saveClientBillingConfiguration(c.id, mixed, copies)).resolves.toHaveProperty('permissionError');
+      expect(await row(c.id)).toEqual(before);
+      expect(await copyList(c.id)).toEqual([]);
+    }
+    for (const field of ['region_code', 'default_currency_code'] as const) {
+      await expect(saveClientBillingConfiguration(c.id, { [field]: clientFields[field] }))
+        .resolves.toHaveProperty('permissionError');
+      expect(await row(c.id)).toEqual(before);
+    }
+
+    actor.user = editor;
+    await expect(saveClientBillingConfiguration(c.id, clientFields)).resolves.toEqual(clientFields);
+    expect(await row(c.id)).toMatchObject(clientFields);
+    const afterClientEdit = await row(c.id);
+
+    actor.user = billingEditor;
+    const finalPatch = { ...billingFields, region_code: null, default_currency_code: 'GBP' };
+    await expect(saveClientBillingConfiguration(c.id, finalPatch, {
+      invoiceCopyRecipients: [{ email: 'invalid' }],
+    })).resolves.toHaveProperty('actionError');
+    expect(await row(c.id)).toEqual(afterClientEdit);
+    expect(await copyList(c.id)).toEqual([]);
+
+    await expect(saveClientBillingConfiguration(c.id, finalPatch, copies)).resolves.toEqual(finalPatch);
+    expect(await row(c.id)).toMatchObject(finalPatch);
+    expect(await copyList(c.id)).toEqual([{ email: 'copy@bw.example', billing_profile_id: null }]);
   });
 
   it('workflow clients.update needs billing:update from the publisher only when a billing value changes', async () => {

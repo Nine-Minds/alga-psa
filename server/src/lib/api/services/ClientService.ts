@@ -830,11 +830,13 @@ export class ClientService extends BaseService<IClient> {
       const db = tenantDb(trx, context.tenant);
       await this.assertClientInScope(trx, id, context);
       const editsExemption = data.is_tax_exempt !== undefined || data.tax_exemption_certificate !== undefined;
-      if (editsExemption && data.default_currency_code !== undefined) {
+      const submitsCadence = data.billing_cycle !== undefined;
+      const lockClient = editsExemption || submitsCadence;
+      if (lockClient && data.default_currency_code !== undefined) {
         await lockTenantBilling(trx, context.tenant);
       }
       const current = db.table('clients').where('client_id', id);
-      const before = await (editsExemption ? current.forUpdate() : current).first();
+      const before = await (lockClient ? current.forUpdate() : current).first();
 
       if (!before) {
         throw new NotFoundError('Client not found');
@@ -846,18 +848,22 @@ export class ClientService extends BaseService<IClient> {
       // This list must stay aligned with clientBodySchema and the clients migrations.
       const clientColumns = [
         'client_name', 'url', 'client_type', 'tax_id_number', 'notes', 'properties',
-        'payment_terms', 'billing_cycle', 'credit_limit', 'default_currency_code',
+        'payment_terms', 'credit_limit', 'default_currency_code',
         'preferred_payment_method', 'auto_invoice', 'invoice_delivery_method', 'region_code',
         'timezone', 'invoice_template_id', 'client_since',
         'billing_contact_id', 'billing_email', 'account_manager_id', 'is_inactive', 'lifecycle_status',
       ] as const;
 
-      // Presence, not diff: resubmitting the stored value is still a billing write. Only columns the
-      // update allowlist can persist count, so derived `credit_balance` and non-persisted columns do not.
+      // Preserve the REST billing grant on submitted fields, including unchanged cadence.
+      // The update allowlist excludes read-only fields and cadence has a separate check.
       const writableBillingColumns = billingColumnsPresent(normalized as Record<string, unknown>)
-        .filter((column) => (clientColumns as readonly string[]).includes(column));
+        .filter((column) => column === 'billing_cycle' || (clientColumns as readonly string[]).includes(column));
       if (writableBillingColumns.length > 0 && !(await this.clientBillingWritable(context, trx))) {
         throw new ForbiddenError('Permission denied: Cannot update client billing fields without billing:update');
+      }
+
+      if (submitsCadence && data.billing_cycle !== before.billing_cycle) {
+        throw new ValidationError('Change the billing cycle in the Billing schedule.');
       }
 
       const updateData: Record<string, unknown> = { updated_at: knex.raw('now()') };
