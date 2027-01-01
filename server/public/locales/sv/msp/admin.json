@@ -670,6 +670,7 @@
       "create": "Skapa",
       "update": "Uppdatera",
       "delete": "Ta bort",
+      "create_task": "Skapa uppgift",
       "approve": "Godkänn"
     },
     "portfolio": {

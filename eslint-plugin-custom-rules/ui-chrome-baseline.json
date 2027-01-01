@@ -2336,7 +2336,7 @@
   },
   "packages/clients/src/components/clients/ClientBillingSchedule.tsx": {
     "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 6
+    "ui-overlay-spacing": 5
   },
   "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
     "ui-create-button": 1,

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getOperatorStripeSecretKey } from '../payments/operatorStripeConfig';
 import type { HostedPsaUpgradeCandidate } from '@alga-psa/licensing';
 import { CoManagedIndependentUpgradeError } from '@alga-psa/co-managed';
 import { stripeApiOverride } from './stripeApiOverride';
@@ -11,8 +11,7 @@ export function createIndependentPsaStripeClient(secret: string, env: NodeJS.Pro
 }
 
 export async function createIndependentPsaStripeReader(): Promise<Stripe> {
-  const secrets = await getSecretProviderInstance();
-  const key = await secrets.getAppSecret('stripe_secret_key') || process.env.STRIPE_SECRET_KEY?.trim();
+  const key = (await getOperatorStripeSecretKey())?.trim();
   if (!key) throw new Error('STRIPE_SECRET_KEY is required for independent PSA verification');
   return createIndependentPsaStripeClient(key);
 }

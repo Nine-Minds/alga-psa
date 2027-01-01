@@ -409,7 +409,7 @@
       "resendCount_other": "wysłano ponownie {{count}} razy",
       "unusable": {
         "contactInactive": "Ten kontakt jest nieaktywny, więc linku nie można użyć. Aktywuj kontakt ponownie, a potem wyślij nowe zaproszenie.",
-        "emailChanged": "To zaproszenie zostało wysłane na adres, którego kontakt już nie ma, więc link już nie działa. Wyślij je ponownie, aby nowy link trafił na aktualny adres kontaktu."
+        "emailChanged": "Ten link wygasł, ponieważ został wysłany na poprzedni główny adres e-mail. Wyślij zaproszenie ponownie, aby przesłać nowy link na obecny główny adres e-mail."
       }
     },
     "actions": {

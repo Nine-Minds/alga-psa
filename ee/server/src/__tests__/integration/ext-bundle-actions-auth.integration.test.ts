@@ -20,6 +20,7 @@ import {
   type ExtensionAuthHarness,
 } from './helpers/extensionAuthHarness';
 import { makeBundle } from '../helpers/extensionBundleFixtures';
+import { bundle, tarFiller } from '../unit/helpers/bundleFixtures';
 
 let h: ExtensionAuthHarness;
 
@@ -154,6 +155,17 @@ describe('in-app installer as an authorized user', () => {
       .toEqual({ success: true, message: 'Updated' });
     expect(await h.db('tenant_extension_install').where({ registry_id: first.extension.id }).first())
       .toMatchObject({ tenant_id: h.tenant, version_id: second.version.id });
+  });
+
+  it('is refused a bundle that expands past the limit, and nothing is published', async () => {
+    signIn(h.publisher);
+    const { upload } = await extUploadProxy(form(bundle(tarFiller('ui/bomb.bin', 600 * 1024 * 1024))));
+    const before = await registryCounts(h.db);
+
+    expect(await extFinalizeUpload({ key: upload.key, manifestJson: manifest(), responseMode: 'result' }))
+      .toMatchObject({ success: false, error: { code: 'BUNDLE_LIMIT_EXCEEDED', details: { limit: 'expandedBytes' } } });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()]).toEqual([upload.key]);
   });
 
   it('aborts a staged upload', async () => {

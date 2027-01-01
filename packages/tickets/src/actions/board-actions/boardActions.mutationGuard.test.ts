@@ -5,7 +5,18 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const conversationField = 'inbound_reply_reopen_email_conversations_enabled';
+const proConfiguration = vi.hoisted(() => vi.fn<() => boolean>(() => false));
+
+vi.mock('@enterprise/lib/conversations/boardReopenAvailability', async (loadCommunity) => {
+  const community = await loadCommunity<typeof import('@enterprise/lib/conversations/boardReopenAvailability')>();
+  return {
+    canConfigureEmailConversationReopen: (tenant: string) =>
+      proConfiguration() ? Promise.resolve(true) : community.canConfigureEmailConversationReopen(tenant),
+  };
+});
 
 let currentUser: any;
 const granted = new Set<string>();
@@ -125,6 +136,7 @@ const denied = { permissionError: expect.stringContaining('Permission denied') }
 
 describe('board mutation guard', () => {
   beforeEach(() => {
+    proConfiguration.mockReturnValue(false);
     vi.clearAllMocks();
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     granted.clear();
@@ -136,6 +148,52 @@ describe('board mutation guard', () => {
       cb(createTrx())
     );
     publishEventMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ignores the Community field before strict validation with capability forced on', async () => {
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:on');
+    granted.add('ticket_settings:create');
+    granted.add('ticket_settings:update');
+    const { createBoard, updateBoard } = await import('./boardActions');
+
+    await expect(createBoard({ board_name: 'New board', [conversationField]: true } as any))
+      .resolves.toMatchObject({ board_id: 'board-a' });
+    await expect(updateBoard('board-a', { description: 'Changed', [conversationField]: 'ignore me' } as any))
+      .resolves.toMatchObject({ board_id: 'board-a' });
+    expect(writes.filter(({ table }) => table === 'boards')).toEqual([
+      expect.objectContaining({ op: 'insert', payload: expect.objectContaining({ board_name: 'New board' }) }),
+      expect.objectContaining({ op: 'update', payload: { description: 'Changed' } }),
+    ]);
+    for (const write of writes) expect(write.payload).not.toHaveProperty(conversationField);
+    const count = writes.length;
+    await expect(updateBoard('board-a', { [conversationField]: false })).resolves.toMatchObject({ board_id: 'board-a' });
+    expect(writes).toHaveLength(count);
+    await expect(updateBoard('board-a', { [conversationField]: true, made_up_column: true } as any))
+      .resolves.toMatchObject({ actionError: expect.stringContaining('made_up_column') });
+  });
+
+  it('carries admitted boolean values into SQL and leaves omitted updates alone', async () => {
+    proConfiguration.mockReturnValue(true);
+    granted.add('ticket_settings:create');
+    granted.add('ticket_settings:update');
+    const { createBoard, updateBoard } = await import('./boardActions');
+
+    await createBoard({ board_name: 'New board', [conversationField]: true } as any);
+    await updateBoard('board-a', { [conversationField]: false });
+    await updateBoard('board-a', { description: 'Changed' });
+    expect(writes.filter(({ table }) => table === 'boards').map(({ payload }) => payload)).toEqual([
+      expect.objectContaining({ board_name: 'New board', [conversationField]: true }),
+      { [conversationField]: false },
+      { description: 'Changed' },
+    ]);
+
+    await expect(createBoard({ board_name: 'Invalid', [conversationField]: 'true' } as any))
+      .resolves.toMatchObject({ actionError: expect.stringContaining(conversationField) });
+    await expect(updateBoard('board-a', { [conversationField]: null } as any))
+      .resolves.toMatchObject({ actionError: expect.stringContaining(conversationField) });
+    expect(writes.filter(({ table }) => table === 'boards')).toHaveLength(3);
   });
 
   it('T205: the switch refusal carries a key through the action localization boundary', async () => {

@@ -96,7 +96,7 @@
       "Problem 3"
     ],
     "implemented": true,
-    "description": "ITIL priority seeding finds existing rows by family and level; it never flags an existing unflagged priority by name, and a name collision with a tenant priority is reported with the priority's name"
+    "description": "ITIL priority seeding finds existing rows by family and level. An unflagged tenant priority with the same name and item type is adopted (flagged, level set) only if nothing in the tenant refers to it (tickets, other boards' default priority, ticket templates, recurring definitions and overrides, inbound defaults, SLA policy targets, co-managed SLA mappings, checklist rules, board notification filters; the board being set up does not count itself). An in-use priority is reported with its name (itilPriorityNameCollision). Every name is checked before any row is written"
   },
   {
     "id": "F012",

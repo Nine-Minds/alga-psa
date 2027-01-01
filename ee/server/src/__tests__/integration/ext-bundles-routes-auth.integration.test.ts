@@ -26,6 +26,7 @@ import {
   type ExtensionAuthHarness, type TestUser,
 } from './helpers/extensionAuthHarness';
 import { makeBundle } from '../helpers/extensionBundleFixtures';
+import { bundle, MANIFEST, tarEntry } from '../unit/helpers/bundleFixtures';
 
 type RequestHeaders = Record<string, string>;
 
@@ -139,7 +140,7 @@ describe('ext-bundles with an authorized key', () => {
     expect(uploaded.headers.get('x-request-id')).toBeTruthy();
     const { upload: staged } = await uploaded.json();
     expect(staged.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
-    expect(bucket.objects.get(staged.key)!.equals(Buffer.from(bytes))).toBe(true);
+    expect(bucket.objects.get(staged.key)!.equals(bytes)).toBe(true);
 
     const finalized = await finalizeBundle(headers, staged.key, manifestJson);
     expect(finalized.status).toBe(200);
@@ -191,6 +192,23 @@ describe('ext-bundles with an authorized key', () => {
       status: 409,
       body: { code: 'EXTENSION_ENTRY_UNASSIGNED', error: expect.stringContaining('Contact support') },
     });
+  });
+
+  it('answers 413 with the limit for an over-limit bundle and publishes nothing', async () => {
+    const headers = { 'x-api-key': publisherKey };
+    const oversized = bundle(tarEntry('manifest.json', MANIFEST.padEnd(1024 * 1024 + 1)));
+    const { upload: staged } = await (await uploadBundle(headers, oversized)).json();
+    const before = await registryCounts(h.db);
+
+    const response = await postJson(finalize, 'finalize', headers, { key: staged.key });
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      code: 'BUNDLE_LIMIT_EXCEEDED',
+      details: { limit: 'manifestBytes', max: 1024 * 1024 },
+    });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()]).toEqual([staged.key]);
   });
 
   it('aborts its own staged upload and leaves its own published bundle alone', async () => {

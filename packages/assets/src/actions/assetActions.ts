@@ -1571,7 +1571,7 @@ export const deleteAsset = withAuth(async (
         throw new Error('Permission denied: Cannot delete assets');
     }
 
-    return deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
+    return await deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
         authorize: async (trx, tenantId) => {
             await createAuthorizedAssetContextForUser(trx as Knex.Transaction, tenantId, user as AssetAuthUser, asset_id, 'delete');
         },
@@ -3512,6 +3512,12 @@ export const linkAssetToTicket = withAuth(async (
     }
 });
 
+/**
+ * Removes one asset association. `asset:delete` removes any, decided on the asset. Without it, an internal user may
+ * still unlink an asset from a ticket they work: `ticket:update`, the record-level update decision on that ticket and
+ * the record-level read of the asset, as `linkAssetToTicket` decides the link. Ticket staff need this to move a
+ * ticket to another client, which is refused while the old client's assets are linked.
+ */
 export const removeAssetAssociation = withAuth(async (
     user,
     { tenant },
@@ -3521,23 +3527,35 @@ export const removeAssetAssociation = withAuth(async (
 ): Promise<void | AssetActionError> => {
     const { knex } = await createTenantKnex();
 
-    // Check permission for asset deletion
-    if (!await hasPermission(user, 'asset', 'delete')) {
-        return expectedAssetActionError(new Error('Permission denied: Cannot remove asset associations'))!;
-    }
-
     try {
-        await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'delete');
+        const announce = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            const mayDeleteAssets = await hasPermission(user, 'asset', 'delete', trx);
+            if (mayDeleteAssets) {
+                await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'delete');
+            } else {
+                if (entity_type !== 'ticket' || user.user_type !== 'internal'
+                    || !await hasPermission(user, 'asset', 'read', trx)
+                    || !await hasPermission(user, 'ticket', 'update', trx)) {
+                    throw new Error('Permission denied: Cannot remove asset associations');
+                }
+                // Asset first, so an asset the subject cannot see answers 'Asset not found' whatever the ticket is.
+                await assertAssetReadAllowedById(trx, tenant, await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser), asset_id);
+                await authorizeTicketRecordAccessConcealed({
+                    trx, tenant, user: user as any, ticketId: entity_id, action: 'update', conceal: 'all',
+                });
+            }
 
-            await tenantScopedTable(trx, 'asset_associations', tenant)
+            const removed = await tenantScopedTable(trx, 'asset_associations', tenant)
                 .where({
                     asset_id,
                     entity_id,
                     entity_type
                 })
                 .delete();
+            // Without `asset:delete`, a link that was not there announces nothing.
+            return mayDeleteAssets || removed > 0;
         });
+        if (!announce) return;
 
         const occurredAt = new Date().toISOString();
         await publishWorkflowEvent({
