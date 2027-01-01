@@ -276,7 +276,7 @@
       "removePortalNote": "Jeśli nie ogranicza tej osoby żadna inna grupa, będzie ona widzieć w portalu klienta wszystkie zgłoszenia, urządzenia i projekty tego klienta.",
       "removeSharedRequestsNote": "{{name}} i pozostali członkowie przestaną widzieć nawzajem swoje wnioski o usługi, chyba że udostępnia je inna grupa.",
       "removeAllRequestsNote": "{{name}} będzie widzieć tylko własne wnioski o usługi i wnioski swoich podwładnych, chyba że inna grupa udostępnia więcej.",
-      "createTitle": "Utwórz grupę kontaktów",
+      "createTitle": "Nowa grupa kontaktów",
       "editTitle": "Edytuj grupę kontaktów",
       "portalSection": "Widoczność w portalu",
       "limitPortalLabel": "Ogranicz, co członkowie widzą w portalu klienta",
@@ -1333,7 +1333,7 @@
     "cancel": "Anuluj",
     "change": "Zmiana",
     "createDrawerDescription": "Wprowadź szczegóły nowej stawki podatku.",
-    "createDrawerTitle": "Utwórz nową stawkę podatku",
+    "createDrawerTitle": "Nowa stawka podatku",
     "loadingTaxDetails": "Ładowanie szczegółów podatku...",
     "loadTaxRegionsError": "Nie udało się wczytać regionów podatkowych.",
     "na": "N/D",
@@ -1649,7 +1649,7 @@
         "equipment": "Sprzęt"
       },
       "dialog": {
-        "addTitle": "Dodaj nową lokalizację",
+        "addTitle": "Nowa lokalizacja",
         "deleteMessage": "Czy na pewno chcesz usunąć lokalizację „{{name}}”? Tej akcji nie można cofnąć.",
         "deleteTitle": "Usuń lokalizację",
         "editTitle": "Edytuj lokalizację"

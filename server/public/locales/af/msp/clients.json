@@ -250,7 +250,7 @@
       "removePortalNote": "As geen ander groep hierdie persoon beperk nie, sien hulle al hierdie kliënt se ondersteuningskaartjies, toestelle en projekte op die kliënteportaal.",
       "removeSharedRequestsNote": "{{name}} en die ander lede sien nie meer mekaar se diensversoeke nie, tensy ’n ander groep dit deel.",
       "removeAllRequestsNote": "{{name}} sien dan slegs hul eie diensversoeke en dié van hul ondergeskiktes, tensy ’n ander groep meer deel.",
-      "createTitle": "Skep kontakgroep",
+      "createTitle": "Nuwe kontakgroep",
       "editTitle": "Wysig kontakgroep",
       "portalSection": "Sigbaarheid op die portaal",
       "limitPortalLabel": "Beperk wat lede op die kliënteportaal sien",
@@ -1273,7 +1273,7 @@
     "cancel": "Kanselleer",
     "change": "Verander",
     "createDrawerDescription": "Voer die besonderhede van die nuwe belastingtarief in.",
-    "createDrawerTitle": "Skep nuwe belastingtarief",
+    "createDrawerTitle": "Nuwe belastingkoers",
     "loadingTaxDetails": "Laai tans belastingbesonderhede...",
     "loadTaxRegionsError": "Die belastingstreke kon nie gelaai word nie.",
     "na": "N.v.t.",
@@ -1639,7 +1639,7 @@
         "contactPrimary": "Primêr"
       },
       "dialog": {
-        "addTitle": "Voeg nuwe ligging by",
+        "addTitle": "Nuwe ligging",
         "deleteMessage": "Is u seker u wil die ligging “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
         "deleteTitle": "Skrap ligging",
         "editTitle": "Wysig ligging"

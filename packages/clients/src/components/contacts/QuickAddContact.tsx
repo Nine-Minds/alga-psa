@@ -7,7 +7,6 @@ import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -345,6 +344,11 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     return nextError;
   };
 
+  const reportEmailError = (message: string) => {
+    flushSync(() => setFieldErrors(previous => ({ ...previous, contact_email: message })));
+    form.current?.check();
+  };
+
   const handleSubmit = async (e: React.FormEvent | React.MouseEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -461,7 +465,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
           errorDescription = genericEmailInUse;
           toast({ title: errorTitle, description: errorDescription, variant: 'destructive' });
-          setError(errorDescription);
+          reportEmailError(errorDescription);
           setIsSubmitting(false);
           return;
         }
@@ -497,7 +501,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           variant: 'destructive'
         });
 
-        setError(errorDescription);
+        if (code === 'EMAIL_EXISTS') reportEmailError(errorDescription);
+        else setError(errorDescription);
         setIsSubmitting(false);
         return;
       }
@@ -576,7 +581,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           variant: 'destructive'
         });
 
-        setError(errorDescription);
+        if (code === 'EMAIL_EXISTS') reportEmailError(errorDescription);
+        else setError(errorDescription);
       } else {
         const fallbackError = t('quickAddContact.errors.unexpected', {
           defaultValue: 'An unexpected error occurred. Please try again.'
@@ -645,39 +651,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
             </AlertDescription>
           </Alert>
         )}
-        {error && (
-          <Alert variant="destructive" className="mb-block relative" role="alert">
-            <button
-              type="button"
-              onClick={() => setError(null)}
-              className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
-              aria-label={t('quickAddContact.errors.closeMessage', { defaultValue: 'Close error message' })}
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <AlertDescription>
-              <p className="font-semibold mb-head">
-                {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}
-              </p>
-              <div className="text-sm">
-                {error.split('\n').map((line, index) => {
-                  const { code, detail } = parseContactActionError(line);
-                  const prefix = code === 'VALIDATION_ERROR'
-                    ? t('quickAddContact.errors.validationPrefix', { defaultValue: 'Please fix the following:' })
-                    : code === 'EMAIL_EXISTS'
-                      ? t('quickAddContact.errors.emailExistsPrefix', { defaultValue: 'Email already exists:' })
-                      : code === 'FOREIGN_KEY_ERROR'
-                        ? t('quickAddContact.errors.invalidReferencePrefix', { defaultValue: 'Invalid reference:' })
-                        : code === 'SYSTEM_ERROR'
-                          ? t('quickAddContact.errors.systemPrefix', { defaultValue: 'System error:' })
-                          : null;
-                  return <p key={index} className="mb-1">{prefix ? `${prefix} ${detail}` : detail}</p>;
-                })}
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
-        <Form id="quick-add-contact-form" ref={form} onSubmit={handleSubmit}>
+        <Form id="quick-add-contact-form" ref={form} onSubmit={handleSubmit} error={error}>
           <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.contactHelp')}>
             <div>
               <FormField label={t('quickAddContact.fields.fullName', { defaultValue: 'Full name' })} required error={fullName.trim() ? fieldErrors.contact_name : t('quickAddContact.validation.fullNameRequired')} warnings={fieldWarnings.contact_name ?? []}>

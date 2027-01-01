@@ -947,7 +947,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
         className="max-h-[90vh]"
         title={editingLocation
           ? t('clients.locations.dialog.editTitle', 'Edit location')
-          : t('clients.locations.dialog.addTitle', 'Add new location')}
+          : t('clients.locations.dialog.addTitle', 'New location')}
         footer={
           <FormActions
             id="client-locations"

@@ -250,7 +250,7 @@
       "removePortalNote": "Si aucun autre groupe ne limite cette personne, elle voit tous les tickets, appareils et projets de ce client dans le portail client.",
       "removeSharedRequestsNote": "{{name}} et les autres membres ne voient plus leurs demandes de service respectives, sauf si un autre groupe les partage.",
       "removeAllRequestsNote": "{{name}} ne voit alors que ses propres demandes de service et celles des personnes sous sa responsabilité, sauf si un autre groupe en partage davantage.",
-      "createTitle": "Créer un groupe de contacts",
+      "createTitle": "Nouveau groupe de contacts",
       "editTitle": "Modifier le groupe de contacts",
       "portalSection": "Visibilité du portail",
       "limitPortalLabel": "Limiter ce que les membres voient dans le portail client",
@@ -1273,7 +1273,7 @@
     "cancel": "Annuler",
     "change": "Changement",
     "createDrawerDescription": "Saisissez les détails du nouveau taux de taxe.",
-    "createDrawerTitle": "Créer un nouveau taux de taxe",
+    "createDrawerTitle": "Nouveau taux de taxe",
     "loadingTaxDetails": "Chargement des détails fiscaux...",
     "loadTaxRegionsError": "Échec du chargement des régions fiscales.",
     "na": "S/O",
@@ -1587,7 +1587,7 @@
         "equipment": "Équipement"
       },
       "dialog": {
-        "addTitle": "Ajouter un nouvel emplacement",
+        "addTitle": "Nouvel emplacement",
         "deleteMessage": "Êtes-vous sûr de vouloir supprimer l'emplacement \"{{name}}\" ? Cette action ne peut pas être annulée.",
         "deleteTitle": "Supprimer l'emplacement",
         "editTitle": "Modifier l'emplacement"

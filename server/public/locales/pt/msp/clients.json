@@ -250,7 +250,7 @@
       "removePortalNote": "Se nenhum outro grupo limitar essa pessoa, ela vê todos os tickets, dispositivos e projetos deste cliente no portal do cliente.",
       "removeSharedRequestsNote": "{{name}} e os outros membros deixam de ver as solicitações de serviço uns dos outros, a menos que outro grupo as compartilhe.",
       "removeAllRequestsNote": "{{name}} passa a ver somente as próprias solicitações de serviço e as de seus subordinados, a menos que outro grupo compartilhe mais.",
-      "createTitle": "Criar grupo de contatos",
+      "createTitle": "Novo grupo de contatos",
       "editTitle": "Editar grupo de contatos",
       "portalSection": "Visibilidade no portal",
       "limitPortalLabel": "Limitar o que os membros veem no portal do cliente",
@@ -1273,7 +1273,7 @@
     "cancel": "Cancelar",
     "change": "Mudar",
     "createDrawerDescription": "Insira os detalhes da nova taxa de imposto.",
-    "createDrawerTitle": "Criar nova taxa de imposto",
+    "createDrawerTitle": "Nova alíquota",
     "loadingTaxDetails": "Carregando detalhes fiscais...",
     "loadTaxRegionsError": "Falha ao carregar regiões fiscais.",
     "na": "N / D",
@@ -1587,7 +1587,7 @@
         "equipment": "Equipamento"
       },
       "dialog": {
-        "addTitle": "Adicionar novo local",
+        "addTitle": "Novo local",
         "deleteMessage": "Tem certeza de que deseja excluir o local \"{{name}}\"? Esta ação não pode ser desfeita.",
         "deleteTitle": "Excluir local",
         "editTitle": "Editar local"

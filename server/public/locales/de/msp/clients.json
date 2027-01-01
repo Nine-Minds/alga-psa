@@ -250,7 +250,7 @@
       "removePortalNote": "Schränkt keine andere Gruppe die Person ein, sieht sie im Kundenportal alle Tickets, Geräte und Projekte dieses Kunden.",
       "removeSharedRequestsNote": "{{name}} und die übrigen Mitglieder sehen die Serviceanfragen der jeweils anderen nicht mehr, sofern keine andere Gruppe sie teilt.",
       "removeAllRequestsNote": "{{name}} sieht dann nur noch eigene Serviceanfragen und die unterstellter Personen, sofern keine andere Gruppe mehr teilt.",
-      "createTitle": "Kontaktgruppe erstellen",
+      "createTitle": "Neue Kontaktgruppe",
       "editTitle": "Kontaktgruppe bearbeiten",
       "portalSection": "Portal-Sichtbarkeit",
       "limitPortalLabel": "Einschränken, was Mitglieder im Kundenportal sehen",
@@ -1273,7 +1273,7 @@
     "cancel": "Abbrechen",
     "change": "Ändern",
     "createDrawerDescription": "Geben Sie die Details für den neuen Steuersatz ein.",
-    "createDrawerTitle": "Neuen Steuersatz erstellen",
+    "createDrawerTitle": "Neuer Steuersatz",
     "loadingTaxDetails": "Steuerdetails werden geladen...",
     "loadTaxRegionsError": "Steuerregionen konnten nicht geladen werden.",
     "na": "n. z.",
@@ -1639,7 +1639,7 @@
         "equipment": "Ausstattung"
       },
       "dialog": {
-        "addTitle": "Neuen Standort hinzufügen",
+        "addTitle": "Neuer Standort",
         "deleteMessage": "Sind Sie sicher, dass Sie den Standort „{{name}}“ löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
         "deleteTitle": "Standort löschen",
         "editTitle": "Standort bearbeiten"

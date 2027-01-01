@@ -250,7 +250,7 @@
       "removePortalNote": "Om ingen annan grupp begränsar personen ser hen alla ärenden, enheter och projekt för den här kunden i kundportalen.",
       "removeSharedRequestsNote": "{{name}} och de andra medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
       "removeAllRequestsNote": "{{name}} ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till personen, om ingen annan grupp delar fler.",
-      "createTitle": "Skapa kontaktgrupp",
+      "createTitle": "Ny kontaktgrupp",
       "editTitle": "Redigera kontaktgrupp",
       "portalSection": "Synlighet i portalen",
       "limitPortalLabel": "Begränsa vad medlemmarna ser i kundportalen",
@@ -1273,7 +1273,7 @@
     "cancel": "Avbryt",
     "change": "Ändra",
     "createDrawerDescription": "Ange uppgifterna för den nya skattesatsen.",
-    "createDrawerTitle": "Skapa ny skattesats",
+    "createDrawerTitle": "Ny skattesats",
     "loadingTaxDetails": "Läser in skatteuppgifter…",
     "loadTaxRegionsError": "Det gick inte att läsa in skatteregioner.",
     "na": "Ej tillämpligt",
@@ -1630,7 +1630,7 @@
         "equipment": "Utrustning"
       },
       "dialog": {
-        "addTitle": "Lägg till ny plats",
+        "addTitle": "Ny plats",
         "deleteMessage": "Vill du verkligen radera platsen ”{{name}}”? Åtgärden kan inte ångras.",
         "deleteTitle": "Radera plats",
         "editTitle": "Redigera plats"

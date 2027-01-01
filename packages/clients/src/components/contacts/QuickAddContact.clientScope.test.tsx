@@ -153,8 +153,8 @@ describe('QuickAddContact client scope', () => {
 
     fillAndSubmit();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('This email address is already in use.');
+    expect(await screen.findByText('This email address is already in use.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Email addresses' })).toHaveAttribute('data-field-link');
     expect(hoisted.findContactByEmailAddress).not.toHaveBeenCalled();
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
   });
@@ -198,7 +198,8 @@ describe('QuickAddContact client scope', () => {
 
     fillAndSubmit();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This email address is already in use.');
+    expect(await screen.findByText('This email address is already in use.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Email addresses' })).toHaveAttribute('data-field-link');
     expect(document.getElementById('quick-add-contact-use-existing')).toBeNull();
   });
 });

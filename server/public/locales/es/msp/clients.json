@@ -250,7 +250,7 @@
       "removePortalNote": "Si ningún otro grupo le pone límites, ve todos los tickets, dispositivos y proyectos de este cliente en el portal del cliente.",
       "removeSharedRequestsNote": "{{name}} y los demás miembros dejan de ver las solicitudes de servicio de los otros, salvo que otro grupo las comparta.",
       "removeAllRequestsNote": "{{name}} pasa a ver solo sus propias solicitudes de servicio y las de las personas a su cargo, salvo que otro grupo comparta más.",
-      "createTitle": "Crear grupo de contactos",
+      "createTitle": "Nuevo grupo de contactos",
       "editTitle": "Editar grupo de contactos",
       "portalSection": "Visibilidad del portal",
       "limitPortalLabel": "Limitar lo que los miembros ven en el portal del cliente",
@@ -1273,7 +1273,7 @@
     "cancel": "Cancelar",
     "change": "Cambiar",
     "createDrawerDescription": "Ingrese los detalles de la nueva tasa impositiva.",
-    "createDrawerTitle": "Crear nueva tasa impositiva",
+    "createDrawerTitle": "Nueva tasa de impuesto",
     "loadingTaxDetails": "Cargando detalles de impuestos...",
     "loadTaxRegionsError": "No se pudieron cargar las regiones fiscales.",
     "na": "N/D",
@@ -1587,7 +1587,7 @@
         "equipment": "Equipamiento"
       },
       "dialog": {
-        "addTitle": "Agregar nueva ubicación",
+        "addTitle": "Nueva ubicación",
         "deleteMessage": "¿Está seguro de que desea eliminar la ubicación \"{{name}}\"? Esta acción no se puede deshacer.",
         "deleteTitle": "Eliminar ubicación",
         "editTitle": "Editar ubicación"

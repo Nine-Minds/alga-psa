@@ -229,7 +229,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                 isOpen={isCreateDrawerOpen}
                 onClose={() => setIsCreateDrawerOpen(false)}
                 id="create-tax-rate-drawer"
-                title={t('clientTaxRates.createDrawerTitle', { defaultValue: 'Create new tax rate' })}
+                title={t('clientTaxRates.createDrawerTitle', { defaultValue: 'New tax rate' })}
             >
                 <p className="mb-block text-sm text-muted-foreground">{t('clientTaxRates.createDrawerDescription', { defaultValue: 'Enter the details for the new tax rate.' })}</p>
                 <TaxRateCreateForm onSuccess={handleCreateSuccess} onError={handleCreateError} onCancel={() => setIsCreateDrawerOpen(false)} />

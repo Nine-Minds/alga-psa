@@ -250,7 +250,7 @@
       "removePortalNote": "If no other group limits them, they see all of this client’s tickets, devices and projects in the client portal.",
       "removeSharedRequestsNote": "{{name}} and the other members no longer see each other’s service requests, unless another group shares them.",
       "removeAllRequestsNote": "{{name}} then sees only their own service requests and those of their reports, unless another group shares more.",
-      "createTitle": "Create contact group",
+      "createTitle": "New contact group",
       "editTitle": "Edit contact group",
       "portalSection": "Portal visibility",
       "limitPortalLabel": "Limit what members see in the client portal",
@@ -1273,7 +1273,7 @@
     "cancel": "Cancel",
     "change": "Change",
     "createDrawerDescription": "Enter the details for the new tax rate.",
-    "createDrawerTitle": "Create new tax rate",
+    "createDrawerTitle": "New tax rate",
     "loadingTaxDetails": "Loading tax details...",
     "loadTaxRegionsError": "Failed to load tax regions.",
     "na": "N/A",
@@ -1639,7 +1639,7 @@
         "equipment": "Equipment"
       },
       "dialog": {
-        "addTitle": "Add new location",
+        "addTitle": "New location",
         "deleteMessage": "Are you sure you want to delete the location \"{{name}}\"? This action cannot be undone.",
         "deleteTitle": "Delete location",
         "editTitle": "Edit location"

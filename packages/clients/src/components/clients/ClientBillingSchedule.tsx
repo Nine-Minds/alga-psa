@@ -602,8 +602,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-label">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
+          <FormField label={t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}>
             <CustomSelect
               id="client-billing-cycle-type"
               options={billingCycleOptions}
@@ -611,11 +610,10 @@ export function ClientBillingSchedule(props: {
               onValueChange={(v) => onBillingCycleChange(v as BillingCycleType)}
               placeholder={t('clientBillingSchedule.selectBillingCycle', { defaultValue: 'Select billing cycle...' })}
             />
-          </div>
+          </FormField>
 
           {(billingCycle === 'monthly') && (
-            <div className="space-y-label">
-              <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
+            <FormField label={t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}>
               <CustomSelect
                 id="client-billing-anchor-day-of-month"
                 options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
@@ -623,12 +621,11 @@ export function ClientBillingSchedule(props: {
                 onValueChange={(v) => setAnchorDraft(d => ({ ...d, dayOfMonth: Number(v) }))}
                 placeholder={t('clientBillingSchedule.selectDay', { defaultValue: 'Select day...' })}
               />
-            </div>
+            </FormField>
           )}
 
           {(billingCycle === 'weekly') && (
-            <div className="space-y-label">
-              <div className="text-sm font-medium">{t('clientBillingSchedule.weekday', { defaultValue: 'Weekday' })}</div>
+            <FormField label={t('clientBillingSchedule.weekday', { defaultValue: 'Weekday' })}>
               <CustomSelect
                 id="client-billing-anchor-weekday"
                 options={[{ value: '', label: t('clientBillingSchedule.rollingNoAnchor', { defaultValue: 'Rolling (no anchor)' }) }, ...weekdayOptions]}
@@ -636,12 +633,11 @@ export function ClientBillingSchedule(props: {
                 onValueChange={(v) => setAnchorDraft(d => ({ ...d, dayOfWeek: v ? Number(v) : null }))}
                 placeholder={t('clientBillingSchedule.selectWeekday', { defaultValue: 'Select weekday...' })}
               />
-            </div>
+            </FormField>
           )}
 
           {(billingCycle === 'bi-weekly') && (
             <div className="space-y-2">
-              <div className="text-sm font-medium">{t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}</div>
               <FormField label={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}>
                 <DatePicker
                 id="client-billing-anchor-reference-date"
@@ -658,8 +654,7 @@ export function ClientBillingSchedule(props: {
 
           {(billingCycle === 'quarterly' || billingCycle === 'semi-annually' || billingCycle === 'annually') && (
             <div className="space-y-block">
-              <div className="space-y-label">
-                <div className="text-sm font-medium">{t('clientBillingSchedule.startMonth', { defaultValue: 'Start month' })}</div>
+              <FormField label={t('clientBillingSchedule.startMonth', { defaultValue: 'Start month' })}>
                 <CustomSelect
                   id="client-billing-anchor-start-month"
                   options={monthOptions}
@@ -667,9 +662,8 @@ export function ClientBillingSchedule(props: {
                   onValueChange={(v) => setAnchorDraft(d => ({ ...d, monthOfYear: Number(v) }))}
                   placeholder={t('clientBillingSchedule.selectMonth', { defaultValue: 'Select month...' })}
                 />
-              </div>
-              <div className="space-y-label">
-                <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
+              </FormField>
+              <FormField label={t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}>
                 <CustomSelect
                   id="client-billing-anchor-day-of-month"
                   options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
@@ -677,12 +671,11 @@ export function ClientBillingSchedule(props: {
                   onValueChange={(v) => setAnchorDraft(d => ({ ...d, dayOfMonth: Number(v) }))}
                   placeholder={t('clientBillingSchedule.selectDay', { defaultValue: 'Select day...' })}
                 />
-              </div>
+              </FormField>
             </div>
           )}
 
           <div className="space-y-2 border-t pt-field">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <FormField label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}>
               <DatePicker
               id="client-billing-history-start-date"

@@ -250,7 +250,7 @@
       "removePortalNote": "Als geen andere groep deze persoon beperkt, ziet die alle tickets, apparaten en projecten van deze klant in het klantenportaal.",
       "removeSharedRequestsNote": "{{name}} en de andere leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
       "removeAllRequestsNote": "{{name}} ziet dan alleen nog eigen serviceaanvragen en die van medewerkers die aan deze persoon rapporteren, tenzij een andere groep meer deelt.",
-      "createTitle": "Contactgroep maken",
+      "createTitle": "Nieuwe contactgroep",
       "editTitle": "Contactgroep bewerken",
       "portalSection": "Portaalzichtbaarheid",
       "limitPortalLabel": "Beperken wat leden in het klantenportaal zien",
@@ -1273,7 +1273,7 @@
     "cancel": "Annuleren",
     "change": "Wijziging",
     "createDrawerDescription": "Voer de gegevens voor het nieuwe belastingtarief in.",
-    "createDrawerTitle": "Nieuw belastingtarief maken",
+    "createDrawerTitle": "Nieuw belastingtarief",
     "loadingTaxDetails": "Belastinggegevens laden...",
     "loadTaxRegionsError": "Kan belastingregio's niet laden.",
     "na": "N.v.t.",
@@ -1639,7 +1639,7 @@
         "equipment": "Uitrusting"
       },
       "dialog": {
-        "addTitle": "Nieuwe locatie toevoegen",
+        "addTitle": "Nieuwe locatie",
         "deleteMessage": "Weet u zeker dat u de locatie \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
         "deleteTitle": "Locatie verwijderen",
         "editTitle": "Locatie bewerken"

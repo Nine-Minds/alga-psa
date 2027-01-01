@@ -250,7 +250,7 @@
       "removePortalNote": "Se nessun altro gruppo pone limiti, vede tutti i ticket, i dispositivi e i progetti di questo cliente nel portale clienti.",
       "removeSharedRequestsNote": "{{name}} e gli altri membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
       "removeAllRequestsNote": "{{name}} vede quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
-      "createTitle": "Crea gruppo di contatti",
+      "createTitle": "Nuovo gruppo di contatti",
       "editTitle": "Modifica gruppo di contatti",
       "portalSection": "Visibilità nel portale",
       "limitPortalLabel": "Limita ciò che i membri vedono nel portale clienti",
@@ -1273,7 +1273,7 @@
     "cancel": "Annulla",
     "change": "Modifica",
     "createDrawerDescription": "Inserisci i dettagli per la nuova aliquota fiscale.",
-    "createDrawerTitle": "Crea nuova aliquota fiscale",
+    "createDrawerTitle": "Nuova aliquota fiscale",
     "loadingTaxDetails": "Caricamento dettagli fiscali...",
     "loadTaxRegionsError": "Impossibile caricare le regioni fiscali.",
     "na": "N/D",
@@ -1587,7 +1587,7 @@
         "equipment": "Dotazione"
       },
       "dialog": {
-        "addTitle": "Aggiungi nuova posizione",
+        "addTitle": "Nuova sede",
         "deleteMessage": "Sei sicuro di voler eliminare la posizione \"{{name}}\"? Questa azione non può essere annullata.",
         "deleteTitle": "Elimina posizione",
         "editTitle": "Modifica posizione"
