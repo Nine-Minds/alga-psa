@@ -7,7 +7,7 @@ import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 // client_payment_customers is a plain table on CE installs, and may be Citus-local or distributed
 // on EE. The Citus cases are registered only in the Citus runtime lane: the Postgres lane rejects skipped tests.
 const require = createRequire(import.meta.url);
-const migration = require('../../../ee/server/migrations/20261231120000_unique_payment_customer_link.cjs');
+const migration = require('../../../ee/server/migrations/20261231170000_unique_payment_customer_link.cjs');
 const TABLE = 'client_payment_customers';
 const INDEX = 'client_payment_customers_external_unique';
 const DB_NAME = 'test_db_payment_customer_link_unique';
