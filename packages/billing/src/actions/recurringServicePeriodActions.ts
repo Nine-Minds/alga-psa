@@ -1328,6 +1328,12 @@ export const skipRecurringServicePeriod = withAuth(async (
         'msp/invoicing:automaticInvoices.skip.errors.usageAlreadyInvoiced',
       );
     }
+    if (outcome !== 'no_billable_activity') {
+      return actionError(
+        'Billable activity for this service period could not be verified, so it cannot be skipped. Refresh and try again.',
+        'msp/invoicing:automaticInvoices.skip.errors.failed',
+      );
+    }
 
     const editedAt = new Date().toISOString();
     const { supersededRecord, editedRecord } = skipOrDeferRecurringServicePeriod({

@@ -264,6 +264,6 @@ describe('permission catalog contract', () => {
     expect(manageFuture.client).toBe(false);
     expect(manageFuture.products).toEqual(expect.arrayContaining(['algadesk', 'psa']));
     expect(manageFuture.defaultGrants.algadesk).toEqual(['msp:Admin']);
-    expect(manageFuture.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Finance', 'msp:Manager']);
+    expect(manageFuture.defaultGrants.psa).toEqual(['msp:Admin', 'msp:Manager']);
   });
 });

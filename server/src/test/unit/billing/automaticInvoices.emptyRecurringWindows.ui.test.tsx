@@ -745,4 +745,37 @@ describe('AutomaticInvoices empty recurring windows UI (T007)', () => {
     ]);
     expect(onGenerateSuccess).toHaveBeenCalledTimes(1);
   });
+
+  it('renders a clear permission refusal inside SkipServicePeriodDialog and keeps the period unskipped when the caller lacks manage_future permission', async () => {
+    const onRefreshNeeded = vi.fn();
+    mocks.skipRecurringServicePeriod.mockResolvedValueOnce({
+      permissionError: 'Permission denied: Cannot manage recurring service periods',
+    });
+
+    render(
+      <AutomaticInvoices
+        onGenerateSuccess={vi.fn()}
+        onRefreshNeeded={onRefreshNeeded}
+      />,
+    );
+
+    const table = await screen.findByTestId('automatic-invoices-table');
+    const emptyRow = within(table).getAllByTestId('automatic-invoices-table-row')[0];
+
+    fireEvent.click(within(emptyRow).getByRole('button', { name: 'Skip period' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Skip service period' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skip period' }));
+
+    await waitFor(() => {
+      expect(mocks.skipRecurringServicePeriod).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+      );
+    });
+    expect(await within(dialog).findByTestId('skip-period-error')).toHaveTextContent(
+      'Permission denied: Cannot manage recurring service periods',
+    );
+    expect(onRefreshNeeded).not.toHaveBeenCalled();
+    expect(within(table).getByText('Quiet Systems LLC')).toBeInTheDocument();
+  });
 });

@@ -10,7 +10,7 @@
  *
  * Declared in server/migrations/utils/permissions/catalog.cjs with default-role grants:
  *   AlgaDesk: msp:Admin
- *   PSA:      msp:Admin, msp:Finance, msp:Manager
+ *   PSA:      msp:Admin, msp:Manager
  *
  * Additive only: inserts missing permissions and default-role grants and never deletes. A tenant
  * whose own shape blocks reconciliation is reported and skipped, never fatal. See
