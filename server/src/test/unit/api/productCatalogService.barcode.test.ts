@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
+  advanceCatalogRateRevision: vi.fn(async () => undefined),
   publishServiceCatalogSearchEvent: vi.fn(),
 }));
 
@@ -10,6 +11,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   return {
     ...actual,
     tenantDb: mocks.tenantDb,
+    advanceCatalogRateRevision: mocks.advanceCatalogRateRevision,
     withTransaction: vi.fn(async (knex: any, callback: (trx: any) => unknown) => callback(knex)),
   };
 });
@@ -157,6 +159,7 @@ describe('ProductCatalogService barcode behavior', () => {
       item_kind: 'product',
     });
     expect(result.barcode).toBe('0036000291452');
+    expect(mocks.advanceCatalogRateRevision).toHaveBeenCalledTimes(1);
   });
 
   it('defaults product units to Each/C62 when omitted', async () => {
@@ -182,9 +185,9 @@ describe('ProductCatalogService barcode behavior', () => {
       where: vi.fn(),
       select: vi.fn(),
       first: vi.fn(async () => ({ item_kind: 'product' })),
-      update: vi.fn(async (data: Record<string, unknown>) => {
+      update: vi.fn((data: Record<string, unknown>) => {
         updated = data;
-        return 1;
+        return { returning: vi.fn(async () => [{ ...data, service_id: 'product-1' }]) };
       }),
     };
     query.where.mockReturnValue(query);
@@ -219,6 +222,7 @@ describe('ProductCatalogService barcode behavior', () => {
 
     expect(updated?.barcode).toBeNull();
     expect(cleared.barcode).toBeNull();
+    expect(mocks.advanceCatalogRateRevision).not.toHaveBeenCalled();
   });
 
   it('searches barcode with normalized scanner input and includes it in list results', async () => {
