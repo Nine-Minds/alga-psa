@@ -814,6 +814,29 @@ describe('ticket external system links', () => {
     }
   });
 
+  it('T327: whoever may change tickets or projects manages the custom systems; a user who may change neither does not', async () => {
+    const may = (...resources: string[]) => hasPermissionMock.mockImplementation((async (_user: unknown, resource: string, action: string) =>
+      action === 'read' || resources.includes(resource)) as any);
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    const keys = async () => expectActionSuccess(await listExternalSystems()).map((system) => system.key);
+    for (const resource of ['ticket', 'project']) {
+      may(resource);
+      expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal' }));
+      expect(await keys()).toContain(key);
+      expect(await deleteTenantExternalSystem(key)).toEqual({ key });
+      expect(await keys()).not.toContain(key);
+    }
+
+    expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal' }));
+    may();
+    for (const refused of [
+      await listExternalSystems(), await upsertTenantExternalSystem({ key, label: 'Renamed' }), await deleteTenantExternalSystem(key),
+    ]) expect(refused).toMatchObject({ permissionError: expect.stringMatching(/Permission denied/) });
+    may('project');
+    expect(expectActionSuccess(await listExternalSystems()).find((system) => system.key === key)?.label).toBe('Vendor Portal');
+    expectActionSuccess(await deleteTenantExternalSystem(key));
+  });
+
   it('T326: a sync can stamp a link whose system lost its address pattern, and its time alone is not announced', async () => {
     const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
     expectActionSuccess(await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' }));

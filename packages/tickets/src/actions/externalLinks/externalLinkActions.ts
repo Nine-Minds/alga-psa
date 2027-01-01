@@ -82,6 +82,13 @@ function assertInternalUser(user: { user_type?: string }): void {
   }
 }
 
+/** Tickets and projects share the tenant's systems, so whoever may change either of them manages the list. */
+async function assertCanManageSystems(user: IUserWithRoles): Promise<void> {
+  if (!(await hasPermission(user, 'ticket', 'update')) && !(await hasPermission(user, 'project', 'update'))) {
+    throw new Error('Permission denied: Cannot manage external systems');
+  }
+}
+
 /**
  * Enforce the same per-record ticket authorization `getTicketById` applies.
  * Client-portal visibility and relationship/bundle narrowing are evaluated for
@@ -383,9 +390,7 @@ export const listExternalSystems = withAuth(
   async (user, { tenant }): Promise<ExternalSystemOption[] | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot read external systems');
-      }
+      await assertCanManageSystems(user);
       const { knex } = await createTenantKnex();
       const rows = await loadTenantExternalSystems(knex, tenant);
       return toExternalSystemOptions(rows);
@@ -407,9 +412,7 @@ export const upsertTenantExternalSystem = withAuth(
   ): Promise<{ key: string; label: string; url_template: string | null } | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot manage external systems');
-      }
+      await assertCanManageSystems(user);
       const key = input.key?.trim() ?? '';
       if (!CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN.test(key)) {
         throw new ExternalLinkValidationError('invalid_system_key', 'Custom system keys must match custom:<slug>');
@@ -446,9 +449,7 @@ export const deleteTenantExternalSystem = withAuth(
   async (user, { tenant }, key: string): Promise<{ key: string } | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
-      if (!(await hasPermission(user, 'ticket', 'update'))) {
-        throw new Error('Permission denied: Cannot manage external systems');
-      }
+      await assertCanManageSystems(user);
       const { knex } = await createTenantKnex();
       const inUse = await tenantTable(knex, tenant, 'external_entity_links')
         .where({ system: key })
