@@ -13,6 +13,7 @@ const ENTITY_PATHS: Record<string, string> = {
   creditmemo: 'CreditMemo',
   payment: 'Payment',
   refundreceipt: 'RefundReceipt',
+  journalentry: 'JournalEntry',
   account: 'Account',
 };
 
@@ -161,6 +162,10 @@ export function wire(router: Router, core: QboEmulatorCore, _env: HostEnv): void
     }
     if (operation === 'void' && entityType === 'Invoice') {
       res.json({ [entityType]: await simOf(res).client.voidInvoice(String(body.Id), String(body.SyncToken)) });
+      return;
+    }
+    if (operation === 'delete' && entityType === 'JournalEntry') {
+      res.json({ [entityType]: await simOf(res).client.deleteJournalEntry(String(body.Id), String(body.SyncToken)) });
       return;
     }
     if (operation === 'delete' && entityType === 'CreditMemo') {

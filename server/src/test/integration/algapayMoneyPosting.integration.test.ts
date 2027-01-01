@@ -754,7 +754,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       return { adjustment, leg, creditLeg, command, attempt, payload: command.payload };
     }
 
-    async function seedAdjustment(cashAmount = amount, futureCredit = credit) {
+    async function seedAdjustment(cashAmount = amount, futureCredit = credit, adjustmentMode = mode) {
       const total = cashAmount + futureCredit;
       const amounts = (value: number) => {
         // The stored cash residual owns one cent of tax and discount.
@@ -777,10 +777,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       });
       const [adjustment] = await ledger.adjustments().insert({
         ...amounts(total),
-        ...(mode === 'repayment' ? { discounted_base_minor: 0, tax_minor: 0, discount_minor: 0 } : {}),
+        ...(adjustmentMode === 'repayment' ? { discounted_base_minor: 0, tax_minor: 0, discount_minor: 0 } : {}),
         connection_id: connectionId, source_invoice_id: invoiceId, source_payment_id: source.payment_id,
         source_transaction_id: payment.transaction_id, source_allocation_id: payment.allocation_id,
-        client_id: clientId, billing_profile_id: profileId, currency_code: 'USD', mode,
+        client_id: clientId, billing_profile_id: profileId, currency_code: 'USD', mode: adjustmentMode,
         actor_user_id: actor, reason: 'Synthetic adjustment', cash_minor: cashAmount, credit_minor: futureCredit,
         submission_key: randomUUID(), payload_fingerprint: 'test', quote_version: 'test',
       });
@@ -788,7 +788,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const legData = { adjustment_id, connection_id: connectionId, billing_profile_id: profileId };
       const [leg] = await ledger.legs().insert({ ...legData, kind: 'cash', reserved_minor: cashAmount });
       const creditLeg = futureCredit ? (await ledger.legs().insert({ ...legData, kind: 'credit', reserved_minor: futureCredit }))[0] : null;
-      if (mode !== 'repayment') {
+      if (adjustmentMode !== 'repayment') {
         const [component] = await ledger.components().insert({
           ...componentMoney(total),
           adjustment_id, source_invoice_id: invoiceId, source_item_id: itemId, quantity: 1,
@@ -3699,12 +3699,15 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
    * stateful simulator as the company file.
    */
   async function qboAdjustmentFixture(
-    options: { mode?: 'split' | 'repayment'; clearing?: 'setting' | 'payment' | 'none'; mapItem?: boolean; mapTax?: boolean } = {},
+    options: {
+      mode?: 'split' | 'repayment'; clearing?: 'setting' | 'payment' | 'none'; mapItem?: boolean; mapTax?: boolean;
+      repaidMinor?: number;
+    } = {},
   ) {
-    const { mode = 'split', clearing = 'setting', mapItem = true, mapTax = true } = options;
+    const { mode = 'split', clearing = 'setting', mapItem = true, mapTax = true, repaidMinor = 7500 } = options;
     const serviceId = randomUUID();
     const f = await adjustmentFixture(
-      50000, mode === 'split' ? 10000 : 7500, mode, false, 'qbo', 5000, undefined, undefined, serviceId);
+      50000, mode === 'split' ? 10000 : repaidMinor, mode, false, 'qbo', 5000, undefined, undefined, serviceId);
     await f.ack(await f.providerRefund());
     await f.engine.pollEvents(f.tenant, f.connectionId);
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
@@ -3714,6 +3717,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     restoreQboClient.push(() => createClient_.mockRestore());
     const customer = sim.seedCustomer({ name: 'Adjustment customer' });
     const account = sim.seedAccount({ name: 'AlgaPay clearing', accountType: 'Other Current Asset' });
+    const receivable = sim.seedAccount({ name: 'Accounts Receivable', accountType: 'Accounts Receivable' });
     const sale = await sim.client.create('Invoice', {
       CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' },
       Line: [{ DetailType: 'SalesItemLineDetail', Amount: 500, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
@@ -3729,7 +3733,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       ledger.insert({ algaEntityType, algaEntityId, externalEntityId, targetRealm: scope.targetRealm, metadata });
     await map('client', f.clientId, customer.Id);
     await map('invoice', f.invoiceId, sale.Id);
-    await map('invoice_payment', f.source.payment_id, settlement.Id, { sync_token: settlement.SyncToken });
+    // The mapping an outbound payment push writes.
+    await map('invoice_payment', f.source.payment_id, settlement.Id, {
+      sync_token: settlement.SyncToken, pushed: true, origin: 'algapay',
+      allocations: [{
+        invoiceId: f.invoiceId, externalInvoiceId: sale.Id, amountCents: 50000, algaPaymentId: f.source.payment_id,
+      }],
+    });
     const mapItemCode = () => map('service', serviceId, 'item-1');
     const mapTaxCode = () => map('tax_code', 'TEST', 'TAX-CODE-1');
     if (mapItem) await mapItemCode();
@@ -3770,7 +3780,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
     const cycle = () => runAccountingSyncCycle({ ...scope, adapter, force: true });
 
-    return { ...f, scope, sim, customer, account, sale, settlement, map, mapItemCode, mapTaxCode, setClearingSetting,
+    return { ...f, scope, sim, customer, account, receivable, sale, settlement, map, mapItemCode, mapTaxCode, setClearingSetting,
       adapter, provider, operations, cash, credit, run, state, creates, voids, written, balance, drawNext, reverse,
       localBooks, cycle };
   }
@@ -4058,13 +4068,347 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
   }, 60_000);
 
-  it('S23 blocks repayment correction without writing to QuickBooks', async () => {
+  type QboFixture = Awaited<ReturnType<typeof qboAdjustmentFixture>>;
+
+  /** What a QuickBooks payment applies to each record, in dollars. */
+  const appliedTo = (payment: Record<string, any>) => Object.fromEntries(
+    (payment.Line as any[]).map(line => [`${line.LinkedTxn[0].TxnType}:${line.LinkedTxn[0].TxnId}`, Number(line.Amount)]));
+  const writeIntentsOf = (tenant: string) =>
+    db('algapay_accounting_evidence').where({ tenant, kind: 'write_started' });
+  const pendingTasks = (tenant: string) => db('workflow_tasks').where({ tenant, status: 'pending' });
+
+  function expectOneCorrection(f: QboFixture, dollars: number) {
+    const [entry, ...others] = f.sim.entities('JournalEntry');
+    expect(others).toEqual([]);
+    expect(appliedTo(f.settlement)).toMatchObject({ [`JournalEntry:${entry.Id}`]: dollars });
+    expect(f.settlement.TotalAmt).toBe(500);
+    expect(f.balance('Invoice', f.sale.Id)).toBe(dollars);
+    return entry;
+  }
+
+  /** Another confirmed refund against the fixture's original payment. */
+  async function confirmAnotherRefund(f: QboFixture, amountMinor: number, mode: 'repayment' | 'refund' = 'repayment') {
+    const next = await f.seedAdjustment(amountMinor, 0, mode);
+    const refund = await f.providerRefund({ refundAmount: amountMinor, idempotencyKey: next.leg.leg_id });
+    await db('algapay_command_outbox').where({ tenant: f.tenant, command_id: next.command.command_id }).update({
+      status: 'succeeded', payload: { ...next.payload, remote_refund_id: refund.refund_id,
+        remote_transaction_id: refund.transaction_id, remote_allocation_id: refund.allocation_id,
+        remote_external_reference: refund.external_reference, remote_request_id: refund.request_id },
+    });
+    await f.engine.pollEvents(f.tenant, f.connectionId);
+    const operations = await adjustmentAccounting(f.tenant) as AccountingSyncOperation[];
+    return operations.find(op => op.payload!.legId === next.leg.leg_id)!;
+  }
+
+  it.each([
+    ['part of', 7500, 75], ['all of', 50000, 500],
+  ])('S24 reopens %s the original invoice with one linked correction and no sale, income or tax change',
+    async (_label, repaidMinor, dollars) => {
+      const f = await qboAdjustmentFixture({ mode: 'repayment', repaidMinor });
+      const saleBefore = structuredClone({ ...f.sale, Balance: 0, SyncToken: '' });
+      await f.run();
+      expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+        sourceInvoiceMinor: 50000, sourcePaymentMinor: 50000, effectMinor: repaidMinor,
+        cashMovementMinor: -repaidMinor, taxReductionMinor: 0, revenueReductionMinor: 0, remainingCreditMinor: 0,
+        openReceivablesMinor: { [f.sale.Id]: repaidMinor },
+      } } } });
+      const entry = expectOneCorrection(f, dollars);
+      expect(appliedTo(f.settlement)).toEqual({
+        [`JournalEntry:${entry.Id}`]: dollars, ...(dollars < 500 ? { [`Invoice:${f.sale.Id}`]: 500 - dollars } : {}),
+      });
+      expect(entry).toMatchObject({ Line: [
+        { Amount: dollars, JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: f.receivable.Id },
+          Entity: { Type: 'Customer', EntityRef: { value: f.customer.Id } } } },
+        { Amount: dollars, JournalEntryLineDetail: { PostingType: 'Credit', AccountRef: { value: f.account.Id } } },
+      ] });
+      expect({ ...f.sale, Balance: 0, SyncToken: '' }).toEqual(saleBefore);
+      expect([f.sim.entities('CreditMemo'), f.sim.entities('RefundReceipt')]).toEqual([[], []]);
+
+      // Two full cycles import the echo of the relink without touching the books.
+      await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+      const before = await f.localBooks();
+      for (let poll = 0; poll < 2; poll++) {
+        expect(await f.cycle()).toMatchObject({
+          status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0, exceptionsCreated: 0 },
+        });
+      }
+      expect(await f.localBooks()).toEqual(before);
+      expect(await pendingTasks(f.tenant)).toEqual([]);
+      expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+      expectOneCorrection(f, dollars);
+      expect(f.written('JournalEntry')).toHaveLength(1);
+    }, 60_000);
+
+  it.each([
+    ['moves more of the invoice amount off it', (f: QboFixture) => [
+      { Amount: 400, LinkedTxn: [{ TxnId: f.sale.Id, TxnType: 'Invoice' }] }, f.settlement.Line[1],
+    ]],
+    ['removes the correction link', (f: QboFixture) => [f.settlement.Line[0]]],
+  ])('S24 still flags a person who %s after our relink', async (_label, edit) => {
     const f = await qboAdjustmentFixture({ mode: 'repayment' });
     await f.run();
-    expect(await f.state(f.cash)).toMatchObject({ state: 'blocked', reason: 'unsupported_accounting_step' });
-    expect(f.creates).not.toHaveBeenCalled();
-    expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, kind: 'write_started' })).toEqual([]);
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    expect(await f.cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsReversed: 0 } });
+    const before = await f.localBooks();
+    await f.sim.client.update('Payment', { Id: f.settlement.Id, SyncToken: f.settlement.SyncToken, Line: edit(f) });
+
+    expect(await f.cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+    expect(await f.localBooks()).toEqual(before);
+    const reasons = (await pendingTasks(f.tenant)).map(task => task.context_data.reason);
+    expect(reasons).toContain('linked_adjustment_payment');
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review' });
+    expect(f.written('JournalEntry')).toHaveLength(1);
+  }, 60_000);
+
+  it('S24 keeps another invoice on the same payment untouched', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const other = await f.sim.client.create('Invoice', {
+      CustomerRef: { value: f.customer.Id }, CurrencyRef: { value: 'USD' },
+      Line: [{ DetailType: 'SalesItemLineDetail', Amount: 100, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
+    });
+    await f.sim.client.update('Payment', {
+      Id: f.settlement.Id, SyncToken: f.settlement.SyncToken, TotalAmt: 600,
+      Line: [...f.settlement.Line, { Amount: 100, LinkedTxn: [{ TxnId: other.Id, TxnType: 'Invoice' }] }],
+    });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    const [entry] = f.sim.entities('JournalEntry');
+    expect(appliedTo(f.settlement)).toEqual({
+      [`Invoice:${f.sale.Id}`]: 425, [`Invoice:${other.Id}`]: 100, [`JournalEntry:${entry.Id}`]: 75,
+    });
+    expect([f.settlement.TotalAmt, f.balance('Invoice', other.Id)]).toEqual([600, 0]);
   }, 30_000);
+
+  it('S24 reconciles two repayments queued on one payment, then an ordinary refund of it', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const second = await confirmAnotherRefund(f, 5000);
+    await f.run();
+    await f.run();
+    for (const op of [f.cash, second]) {
+      expect(await f.state(op)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+        sourcePaymentMinor: 50000, openReceivablesMinor: { [f.sale.Id]: 12500 },
+      } } } });
+    }
+    expect(Object.values(appliedTo(f.settlement)).sort((a, b) => a - b)).toEqual([50, 75, 375]);
+    expect([f.settlement.TotalAmt, f.balance('Invoice', f.sale.Id)]).toEqual([500, 125]);
+    expect(await pendingTasks(f.tenant)).toEqual([]);
+
+    const ordinary = await confirmAnotherRefund(f, 5000, 'refund');
+    await f.run();
+    expect(await f.state(ordinary)).toMatchObject({ state: 'synced', evidence: { differences: [], observed: { economics: {
+      sourcePaymentMinor: 50000, effectMinor: 5000, openReceivablesMinor: { [f.sale.Id]: 12500 },
+    } } } });
+    await f.run();
+    for (const op of [f.cash, second, ordinary]) expect(await f.state(op)).toMatchObject({ state: 'synced' });
+    expect(f.written('JournalEntry')).toHaveLength(2);
+    expect(f.written('RefundReceipt')).toHaveLength(1);
+  }, 90_000);
+
+  it.each([
+    ['the entry is accepted but its response is lost', 'createEntity', true],
+    ['the worker dies between the entry and the relink', 'updateEntity', false],
+    ['the relink is accepted but its response is lost', 'updateEntity', true],
+  ] as const)('S24 converges on one correction when %s', async (_label, method, accepted) => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const sim = f.sim as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const real = sim[method].bind(f.sim);
+    let lost = false;
+    vi.spyOn(sim, method).mockImplementation((...args: unknown[]) => {
+      if (lost || !['JournalEntry', 'Payment'].includes(args[0] as string)) return real(...args);
+      lost = true;
+      if (accepted) real(...args);
+      // The read-back fails too, so recovery happens on a later cycle.
+      vi.spyOn(f.sim.client, 'read').mockRejectedValueOnce(new Error('timeout'));
+      throw new Error('timeout');
+    });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_unavailable' });
+    expect(f.sim.entities('JournalEntry')).toHaveLength(method === 'createEntity' || lost ? 1 : 0);
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    const before = await f.localBooks();
+    expect(await f.cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsReversed: 0, exceptionsCreated: 0 } });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expectOneCorrection(f, 75);
+    expect(f.written('JournalEntry')).toHaveLength(1);
+    expect(await f.localBooks()).toEqual(before);
+  }, 60_000);
+
+  it('S24 produces one correction from overlapping cycles and overlapping writes', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const write = f.provider.write.bind(f.provider);
+    vi.spyOn(f.provider, 'write').mockImplementation(async request => {
+      // The loser of the payment's SyncToken fails; the winner's relink stands.
+      await Promise.allSettled([write(request), write(request)]);
+    });
+    await Promise.all([f.run(), f.run()]);
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    expectOneCorrection(f, 75);
+
+    // A worker that lost its lease can still deliver the same request.
+    const [{ evidence }] = await writeIntentsOf(f.tenant);
+    const request = {
+      binding: evidence.binding, step: evidence.step, reference: evidence.reference, effectId: evidence.effectId,
+      prerequisiteIds: evidence.prerequisiteIds, source: f.cash.payload!,
+    };
+    const token = f.settlement.SyncToken;
+    // It finds the linked entry and moves nothing, although 425 would still cover the amount.
+    await write(request);
+    expect(f.settlement.SyncToken).toBe(token);
+    expectOneCorrection(f, 75);
+  }, 60_000);
+
+  it('S24 refuses before writing for each unsupported condition, then delivers once it is fixed', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment', clearing: 'none' });
+    const updates = vi.spyOn(f.sim.client, 'update');
+    const refusedWith = async (reason: string) => {
+      await f.run();
+      expect(await f.state(f.cash), reason).toMatchObject({ state: 'blocked', reason });
+      expect([f.creates.mock.calls, updates.mock.calls, await writeIntentsOf(f.tenant)]).toEqual([[], [], []]);
+    };
+    /** Change one QuickBooks record, expect the refusal, and put it back. */
+    const refusedWhile = async (record: Record<string, any>, change: Record<string, unknown>, reason: string) => {
+      const original = structuredClone(record);
+      Object.assign(record, change);
+      await refusedWith(reason);
+      for (const key of Object.keys(change)) {
+        if (key in original) record[key] = original[key];
+        else delete record[key];
+      }
+    };
+
+    await refusedWith('missing_clearing_account');
+    const income = f.sim.seedAccount({ name: 'Sales', accountType: 'Income' });
+    await updateAccountingSyncSettings(db, f.tenant, { depositAccountRef: { value: income.Id, name: income.Name } });
+    await refusedWith('invalid_clearing_account');
+    await f.setClearingSetting();
+
+    await refusedWhile(f.receivable, { Active: false }, 'missing_receivable_account');
+    const second = f.sim.seedAccount({ name: 'A/R 2', accountType: 'Accounts Receivable' });
+    await refusedWith('ambiguous_receivable_account');
+    second.Active = false;
+
+    const stranger = { CustomerRef: { value: f.sim.seedCustomer({ name: 'Someone else' }).Id } };
+    const voided = { TotalAmt: 0, PrivateNote: 'Voided' };
+    await refusedWhile(f.settlement, { ...voided, Line: [] }, 'original_payment_voided');
+    await refusedWhile(f.sale, voided, 'original_invoice_voided');
+    await refusedWhile(f.settlement, stranger, 'original_payment_customer_mismatch');
+    await refusedWhile(f.sale, stranger, 'original_invoice_customer_mismatch');
+    await refusedWhile(f.settlement, { Line: [{ ...f.settlement.Line[0], Amount: 50 }] },
+      'original_payment_insufficient_application');
+    await refusedWhile(f.settlement, { Line: [{ Amount: 500, LinkedTxn: [
+      ...f.settlement.Line[0].LinkedTxn, { TxnId: 'other', TxnType: 'Expense' },
+    ] }] }, 'unsupported_payment_allocation');
+    await refusedWhile(f.settlement, { CurrencyRef: { value: 'EUR' } }, 'currency_mismatch');
+    await refusedWhile(f.sale, { CurrencyRef: { value: 'EUR' } }, 'currency_mismatch');
+    f.sim.options.homeCurrency = 'EUR';
+    await refusedWith('unsupported_multicurrency');
+    f.sim.options.homeCurrency = undefined;
+
+    // The refund date is closed, then only the original payment's date is.
+    f.sim.options.bookCloseDate = '2999-12-31';
+    await refusedWith('closed_accounting_period');
+    f.sim.options.bookCloseDate = '2020-06-30';
+    await refusedWhile(f.settlement, { TxnDate: '2020-06-30' }, 'closed_accounting_period');
+    f.sim.options.bookCloseDate = undefined;
+
+    const preferences = vi.spyOn(f.sim.client, 'getPreferences').mockRejectedValueOnce(new Error('timeout'));
+    await refusedWith('accounting_prerequisite_unavailable');
+    preferences.mockResolvedValueOnce({ CurrencyPrefs: { HomeCurrency: { value: 'USD' } } });
+    await refusedWith('accounting_prerequisite_unavailable');
+
+    for (const [type, reason] of [
+      ['invoice', 'original_invoice_not_found'], ['invoice_payment', 'original_payment_not_found'],
+    ]) {
+      const mapping = db('tenant_external_entity_mappings').where({ tenant: f.tenant, alga_entity_type: type });
+      const [{ external_entity_id: remoteId }] = await mapping.clone();
+      await mapping.clone().update({ external_entity_id: 'missing' });
+      await refusedWith(reason);
+      await mapping.clone().update({ external_entity_id: remoteId });
+    }
+
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    expectOneCorrection(f, 75);
+  }, 90_000);
+
+  it('S24 closes a closed-period repayment only with a verifiable manual correction, and reopens on drift', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    f.sim.options.bookCloseDate = '2999-12-31';
+    await f.run();
+    const blocked = await f.state(f.cash) as { revision: string };
+    expect(blocked).toMatchObject({ state: 'blocked', reason: 'closed_accounting_period' });
+    expect((await pendingTasks(f.tenant)).map(task => task.context_data.entity_id ?? task.context_data.op_id))
+      .toHaveLength(1);
+
+    const close = async (reference: string, authorized = true) => closeAdjustmentReconciliation({
+      scope: f.scope, operation: f.cash, provider: f.provider, reader: readAdjustmentAccountingConnections,
+      revision: (await f.state(f.cash) as { revision: string }).revision,
+      reason: 'Entered by finance', reference, operator: f.user.user_id,
+      authorize: async () => authorized, admission: async () => true,
+    });
+    const effectId = f.cash.payload!.effectId as string;
+    /** Finance enters the entry and applies the payment to it, with the books briefly reopened. */
+    async function enterByHand(dollars: number, memo: string, options: { apply?: boolean; credit?: string } = {}) {
+      f.sim.options.bookCloseDate = undefined;
+      const side = (PostingType: string, value: string, detail = {}) => ({
+        Amount: dollars, DetailType: 'JournalEntryLineDetail',
+        JournalEntryLineDetail: { PostingType, AccountRef: { value }, ...detail },
+      });
+      const entry = await f.sim.client.create('JournalEntry', {
+        CurrencyRef: { value: 'USD' }, PrivateNote: memo,
+        Line: [
+          side('Debit', f.receivable.Id, { Entity: { Type: 'Customer', EntityRef: { value: f.customer.Id } } }),
+          side('Credit', options.credit ?? f.account.Id),
+        ],
+      });
+      if (options.apply !== false) {
+        await f.sim.client.update('Payment', { Id: f.settlement.Id, SyncToken: f.settlement.SyncToken, Line: [
+          { Amount: 500 - dollars, LinkedTxn: [{ TxnId: f.sale.Id, TxnType: 'Invoice' }] },
+          { Amount: dollars, LinkedTxn: [{ TxnId: entry.Id, TxnType: 'JournalEntry' }] },
+        ] });
+      }
+      f.sim.options.bookCloseDate = '2999-12-31';
+      return entry;
+    }
+    async function remove(entry: { Id: string; SyncToken: string }) {
+      f.sim.options.bookCloseDate = undefined;
+      await f.sim.client.deleteJournalEntry(entry.Id, entry.SyncToken);
+      // The person also puts the payment back on the invoice.
+      await f.sim.client.update('Payment', { Id: f.settlement.Id, SyncToken: f.settlement.SyncToken, Line: [
+        { Amount: 500, LinkedTxn: [{ TxnId: f.sale.Id, TxnType: 'Invoice' }] },
+      ] });
+      f.sim.options.bookCloseDate = '2999-12-31';
+    }
+    const marker = `[alga-ref:${effectId}]`;
+    const income = f.sim.seedAccount({ name: 'Sales', accountType: 'Income' });
+
+    expect(await close('missing')).toBe(false);
+    for (const [dollars, memo, options] of [
+      [75, marker, { apply: false }],
+      [50, marker, {}],
+      [75, 'Unrelated adjustment', {}],
+      [75, marker, { credit: income.Id }],
+    ] as const) {
+      const entry = await enterByHand(dollars, memo, options);
+      expect(await close(entry.Id), `${dollars} ${memo}`).toBe(false);
+      await remove(entry);
+    }
+
+    const entry = await enterByHand(75, marker);
+    expect(await close(entry.Id, false)).toBe(false);
+    expect(await close(entry.Id)).toBe(true);
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'manually_reconciled', evidence: { differences: [] } });
+    expect(await pendingTasks(f.tenant)).toEqual([]);
+
+    await remove(entry);
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review' });
+    expect(await pendingTasks(f.tenant)).toHaveLength(1);
+    expect(f.written('JournalEntry')).toHaveLength(5);
+  }, 90_000);
 
   it('S23 blocks a missing clearing account, item or tax mapping without a write, then delivers once it exists', async () => {
     const f = await qboAdjustmentFixture({ clearing: 'none', mapItem: false, mapTax: false });

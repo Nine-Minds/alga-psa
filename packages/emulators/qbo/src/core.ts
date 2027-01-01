@@ -45,6 +45,8 @@ export interface QboEmulatorConfig {
    * created invoices carry no TxnTaxDetail — the non-AST company file.
    */
   automatedSalesTaxDefaultTaxCodeId: string | null;
+  /** The books' closing date; transaction writes on or before it are refused. */
+  bookCloseDate: string | null;
 }
 
 /**
@@ -120,6 +122,9 @@ export class QboEmulatorCore implements EmulatorCore {
         ? { defaultTaxCodeId: config.automatedSalesTaxDefaultTaxCodeId }
         : undefined;
     }
+    if (config.bookCloseDate !== undefined) {
+      sim.options.bookCloseDate = config.bookCloseDate ?? undefined;
+    }
     return this.config(realmId);
   }
 
@@ -129,6 +134,7 @@ export class QboEmulatorCore implements EmulatorCore {
       autoApplyCredits: Boolean(sim.options.autoApplyCredits),
       taxAdjustmentCents: sim.options.taxAdjustmentCents ?? 0,
       automatedSalesTaxDefaultTaxCodeId: sim.options.automatedSalesTax?.defaultTaxCodeId ?? null,
+      bookCloseDate: sim.options.bookCloseDate ?? null,
     };
   }
 

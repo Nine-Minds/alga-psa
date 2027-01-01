@@ -59,7 +59,7 @@ The test creates a disposable database and runs the billing migrations before in
 - "Void in AlgaPSA only" is refused while a draw on the invoice is, or may be, in QuickBooks or Xero and has no saved restoration there (`hasCreditDrawInAccounting`, which shares its walk over the draws with the sync void hold). It runs under the invoice row lock, and a failed check aborts the void. Draws that never reached a provider do not block. The normal void and the external void applier are unaffected.
 - The worker locks the drawing invoice before it records intent to apply a draw, so a void in flight either commits first and stops the write, or waits and then sees the intent.
 - A voided invoice still identifies itself to a draw that is, or may be, recorded against it (`drawReachedProvider`).
-- Repayment correction is `blocked / unsupported_accounting_step` (S24).
+- Repayment correction is delivered by S24, below.
 - QBO cannot condition a Payment on memo or invoice SyncTokens. The provider re-reads both immediately before writing, uses `requestid` and relies on read-back. The window between the read and the write remains.
 - Inbound polling decides whether a self-applied zero-total Payment spends an AlgaPay credit from local records (the memo's marker in the change set, else the tenant and realm `algapay_adjustment_effect` mapping). It reads the CreditMemo from QuickBooks only while a spendable-credit operation for that realm has no mapping.
 
@@ -72,3 +72,38 @@ Confirm in a sandbox before setting F075 or T026:
 - the chosen clearing account types are accepted on a RefundReceipt
 - `requestid` replay behavior, including after a rejected request
 - with `AutoApplyCredit` on, whether creating the CreditMemo applies it to an open invoice
+
+## S24 QuickBooks Online repayment correction
+
+F078 and T027 stay false: no QBO sandbox credentials or connected company were available. Everything below is proven only against `qboSimulator` through the S22 engine.
+
+**Representation.** One JournalEntry dated on the refund date (debit Accounts Receivable for the customer, credit the clearing account), then a SyncToken-conditional full update of the original Payment that moves the repaid amount from the invoice line to a `JournalEntry` line. The payment total, the invoice's lines, total and tax are unchanged; no CreditMemo, RefundReceipt or income account is used. JournalEntry was chosen over an Expense because it accepts both allowed clearing account types and states the receivable line and its customer directly. Intuit's documentation lists `JournalEntry` as a Payment `LinkedTxn` type.
+
+- Both writes are one `correction` step, recorded as the JournalEntry. An entry without its relink reads as absent, so the next write finds it (by `[alga-ref:…]` in `PrivateNote`) and only relinks. JournalEntry has no `CustomerRef` filter: entries are queried from 31 days before the refund date, plus those the payment links.
+- The entry uses a deterministic `requestid`; the relink's SyncToken stops an overlapping worker.
+- Verified corrections (marker of a repayment operation for this payment, the two-line shape, the confirmed amount) count toward `sourcePaymentMinor`, and let the payment importer absorb AlgaPay's own relink. Any other edit is imported as before, which for a linked payment raises `linked_adjustment_payment`.
+- Repayments queued together on one invoice can sit in review until the last one is delivered, then converge.
+- JournalEntry is not in the change-data-capture list. Edits to the entry are found by re-verification each cycle.
+
+**Refusals** (blocked before the first write): `missing_clearing_account`, `invalid_clearing_account`, `missing_receivable_account`, `ambiguous_receivable_account`, `original_invoice_not_found`, `original_invoice_voided`, `original_invoice_customer_mismatch`, `original_payment_not_found`, `original_payment_voided`, `original_payment_customer_mismatch`, `original_payment_insufficient_application`, `unsupported_payment_allocation` (one payment line with several links), `currency_mismatch`, `unsupported_multicurrency` (any non-home currency), `closed_accounting_period` (refund date or original payment date), `missing_refund_date`, `missing_original_customer_mapping`, `missing_accounting_components`, and `accounting_prerequisite_unavailable` when QuickBooks cannot be read.
+
+**Manual procedure** (finance, from a blocked or review state):
+
+1. Take the `effectId`, operation ID and revision from the review task.
+2. In QuickBooks, reopening or overriding a closed period only under finance's own policy, enter a JournalEntry with exactly two lines: debit Accounts Receivable naming the customer, and credit the Bank or Other Current Asset clearing account, both for the repaid amount. Put `[alga-ref:<effectId>]` in the memo.
+3. Apply the original payment to that entry for the same amount, reducing what it applies to the original invoice by that amount.
+4. Close through `manuallyReconcileAlgaPayAccountingAction` with the JournalEntry ID as the reference. A later cycle also recognizes a correctly entered correction by itself.
+
+An entry that is missing, unapplied, of another amount or shape, or without the marker is rejected. Deleting or unapplying it later reopens the item.
+
+If a refusal or a rejected relink leaves an automatically written JournalEntry unapplied, the customer's receivable and the clearing account already show it: finance must apply it (step 3) or delete it. The review reason after a rejected relink is `accounting_lookup_absent`, and each cycle retries.
+
+Confirm in a sandbox before setting F078 or T027:
+
+- a Payment accepts `LinkedTxn` type `JournalEntry` without `TxnLineId`, in a full update of an existing payment, and reopens the invoice by that amount
+- the update keeps the other lines and fields, including deposited payments and payments made through QuickBooks Payments
+- whether the relink is refused, or needs the closing password, when the payment is in a closed period; that `AccountingInfoPrefs.BookCloseDate` is returned at the minor version in use
+- JournalEntry accepts the clearing account types, needs no tax fields on non-US companies, and `TxnDate` is queryable
+- deleting or voiding an applied JournalEntry releases the payment
+- `ARAccountRef` on Payment reads, and `requestid` replay on JournalEntry
+- whether `AutoApplyCredit` moves any credit when the invoice reopens
