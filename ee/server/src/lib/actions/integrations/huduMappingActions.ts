@@ -74,13 +74,13 @@ export interface SetHuduCompanyMappingActionInput {
   clientId: string;
   huduCompanyId: string | number;
   metadata?: HuduMappingMetadata;
-  connectedAt?: string | null;
+  instanceId: string;
 }
 
 export interface ClearHuduCompanyMappingActionInput {
   mappingId?: string;
   huduCompanyId?: string | number;
-  connectedAt?: string | null;
+  instanceId: string;
 }
 
 type HuduActionPermission = 'read' | 'update';
@@ -229,29 +229,27 @@ export const setHuduCompanyMapping = withHuduSettingsAccess(
 
       const { knex } = await createTenantKnex(tenant);
 
-      let metadata = input.metadata;
-      if (!metadata?.hudu_company_name) {
-        const row = await getHuduIntegration(knex, tenant);
-        await resolveHuduCredentials(tenant, knex, row);
-        const cached = parseCompaniesCache(row?.settings)?.companies.find(
-          (c) => String(c.id) === String(input.huduCompanyId)
-        );
-        if (cached) {
-          metadata = {
-            hudu_company_name: metadata?.hudu_company_name ?? cached.name,
-            id_in_integration: metadata?.id_in_integration ?? cached.id_in_integration,
-            url: metadata?.url ?? cached.url,
-          };
+      const result = await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (trx, row) => {
+        let metadata = input.metadata;
+        if (!metadata?.hudu_company_name) {
+          await resolveHuduCredentials(tenant, trx, row);
+          const cached = parseCompaniesCache(row.settings)?.companies.find(
+            (c) => String(c.id) === String(input.huduCompanyId)
+          );
+          if (cached) {
+            metadata = {
+              hudu_company_name: metadata?.hudu_company_name ?? cached.name,
+              id_in_integration: metadata?.id_in_integration ?? cached.id_in_integration,
+              url: metadata?.url ?? cached.url,
+            };
+          }
         }
-      }
-
-      const result = await writeHuduConnectionSettings(knex, tenant, input.connectedAt, (connection) =>
-        setHuduCompanyMappingRow(connection, tenant, {
+        return setHuduCompanyMappingRow(trx, tenant, {
           clientId: input.clientId,
           huduCompanyId: input.huduCompanyId,
           metadata,
-        })
-      );
+        });
+      });
 
       if (!result.ok) {
         const failure = result as Extract<HuduMappingWriteResult, { ok: false }>;
@@ -286,7 +284,7 @@ export const clearHuduCompanyMapping = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const cleared = await writeHuduConnectionSettings(knex, tenant, input.connectedAt, (connection) =>
+      const cleared = await writeHuduConnectionSettings(knex, tenant, input.instanceId, (connection) =>
         clearHuduCompanyMappingRow(connection, tenant, input)
       );
 

@@ -16,7 +16,7 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
-import { getHuduIntegration, setHuduSyncRunState, type HuduSyncRunState } from './huduIntegrationRepository';
+import { getHuduIntegration, huduConnectionVersion, setHuduSyncRunState, type HuduSyncRunState } from './huduIntegrationRepository';
 import { HuduCredentialsError, resolveHuduCredentials } from './secrets';
 
 export { listHuduAutoSyncTenants } from './huduIntegrationRepository';
@@ -76,6 +76,7 @@ export interface HuduTenantSyncSummary {
   /** ASSET mappings flagged stale. The contact/KB phases keep their own count. */
   stale: number;
   errors: string[];
+  asset_redirect_blocked?: true;
   /** Phase 3: present only when the contact phase ran (settings.contact_sync.enabled). */
   contacts?: HuduContactSyncCounts;
   /** Phase 3: present only when the KB phase ran (settings.kb_sync.enabled). */
@@ -185,6 +186,7 @@ function carryForwardSkippedPhases(
     summary.items_failed = previous.items_failed ?? 0;
     // `stale` belongs to the asset phase like the counters above it.
     summary.stale = previous.stale ?? 0;
+    if (previous.asset_redirect_blocked) summary.asset_redirect_blocked = true;
   }
   if (!phases.contacts && previous.contacts) {
     summary.contacts = previous.contacts;
@@ -316,11 +318,12 @@ export async function runHuduTenantSync(
       }
 
       if (assetsPhase) {
-        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId);
+        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId, huduConnectionVersion(connection));
         if (syn.state === 'ok') {
           summary.items_updated += syn.updated;
           summary.stale += syn.stale;
         } else if (syn.state === 'error') {
+          if (syn.errorKind === 'redirect-blocked') summary.asset_redirect_blocked = true;
           summary.errors.push(`${clientId}: ${syn.error}`);
         }
       }

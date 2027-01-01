@@ -243,6 +243,7 @@ export default function HuduSyncAutomationManager() {
 
   const phaseLines = lastPhaseText();
   const assetLine = lastRunText(Boolean(phaseLines));
+  const showRedirectGuidance = status?.syncStatus === 'completed' && status.lastSync?.asset_redirect_blocked;
 
   return (
     <SettingsSection
@@ -261,6 +262,16 @@ export default function HuduSyncAutomationManager() {
       {status?.syncStatus === 'error' && status.syncError && (
         <Alert id="hudu-sync-error" variant="destructive">
           <AlertDescription>{status.syncError}</AlertDescription>
+        </Alert>
+      )}
+
+      {showRedirectGuidance && (
+        <Alert id="hudu-sync-redirect-blocked" variant="destructive">
+          <AlertDescription>
+            {t('integrations.hudu.settings.sync.redirectBlocked', {
+              defaultValue: 'The endpoint redirected the request. Configure the final endpoint URL.',
+            })}
+          </AlertDescription>
         </Alert>
       )}
 

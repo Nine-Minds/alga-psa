@@ -49,7 +49,8 @@ export type HuduAssetMappingErrorCode =
   | 'asset_already_mapped'
   | 'hudu_asset_already_mapped'
   | 'mapping_conflict'
-  | 'not_found';
+  | 'not_found'
+  | 'connection_changed';
 
 export type HuduAssetMappingWriteResult =
   | { ok: true; mapping: HuduAssetMappingRow }
@@ -57,6 +58,7 @@ export type HuduAssetMappingWriteResult =
 
 export interface SetHuduAssetMappingInput {
   assetId: string;
+  clientId?: string;
   huduAssetId: string | number;
   huduCompanyId: string | number;
   metadata?: HuduAssetMappingMetadata;
@@ -78,6 +80,13 @@ export async function setHuduAssetMappingRow(
 ): Promise<HuduAssetMappingWriteResult> {
   const externalId = String(input.huduAssetId);
   const db = tenantDb(knex, tenant);
+
+  if (input.clientId && !(await db.table('assets')
+    .where({ asset_id: input.assetId, client_id: input.clientId })
+    .forUpdate()
+    .first('asset_id'))) {
+    return { ok: false, code: 'not_found', message: 'Asset not found for this client.' };
+  }
 
   const assetTaken = await db.table(HUDU_MAPPING_TABLE)
     .where({ ...huduAssetMappingScope, alga_entity_id: input.assetId })
@@ -135,6 +144,7 @@ export async function setHuduAssetMappingRow(
 }
 
 export interface ClearHuduAssetMappingRef {
+  huduCompanyId?: string;
   mappingId?: string;
   huduAssetId?: string | number;
 }
@@ -154,6 +164,9 @@ export async function clearHuduAssetMappingRow(
     query.andWhere({ id: ref.mappingId });
   } else {
     query.andWhere({ external_entity_id: String(ref.huduAssetId) });
+  }
+  if (ref.huduCompanyId !== undefined) {
+    query.andWhere({ external_realm_id: ref.huduCompanyId });
   }
   return query.del();
 }

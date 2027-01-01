@@ -12,8 +12,9 @@ import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { createHuduClient, HuduRequestError } from './huduClient';
 import type { HuduClient, HuduErrorKind } from './huduClient';
-import { getHuduIntegration, type HuduIntegrationRecord } from './huduIntegrationRepository';
-import { resolveHuduCredentials } from './secrets';
+import { getHuduIntegration, huduConnectionVersion, huduInstanceId, type HuduIntegrationRecord } from './huduIntegrationRepository';
+import { withCredentialLock } from '../credentialPersistence';
+import { HuduConnectionChangedError, resolveHuduCredentials } from './secrets';
 import { parseCompaniesCache, resolveHuduCompanyIdForClient } from './companyMapping';
 import {
   buildHuduCompanyUrl,
@@ -37,10 +38,11 @@ export function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function toErrorResult(error: unknown): { state: 'error'; error: string; errorKind?: HuduErrorKind } {
+export function toErrorResult(error: unknown): { state: 'error'; error: string; errorKind?: HuduErrorKind; connectionChanged?: true } {
   return {
     state: 'error',
     error: toErrorMessage(error),
+    ...(error instanceof HuduConnectionChangedError ? { connectionChanged: true as const } : {}),
     ...(error instanceof HuduRequestError ? { errorKind: error.hudu.kind } : {}),
   };
 }
@@ -72,17 +74,28 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
   resource: HuduReferenceResource,
   refresh: boolean,
   fetcher: (client: HuduClient, companyId: number) => Promise<TRaw[]>,
-  project: (raw: TRaw) => TItem
+  project: (raw: TRaw) => TItem,
+  expectedVersion?: string | null,
 ): Promise<HuduCompanyDataResult<TItem>> {
   try {
     const { knex } = await createTenantKnex(tenant);
 
-    const connection = await getHuduIntegration(knex, tenant);
-    const huduCompanyId = await resolveHuduCompanyIdForClient(knex, tenant, clientId);
+    const readScope = async (db: Knex) => {
+      const connection = await getHuduIntegration(db, tenant);
+      if (expectedVersion !== undefined && huduConnectionVersion(connection) !== expectedVersion) {
+        throw new HuduConnectionChangedError();
+      }
+      const huduCompanyId = await resolveHuduCompanyIdForClient(db, tenant, clientId);
+      return { connection, huduCompanyId };
+    };
+    const { connection, huduCompanyId } = resource === 'assets'
+      ? await withCredentialLock(knex, tenant, readScope)
+      : await readScope(knex);
     if (!huduCompanyId) {
       return { state: 'unmapped' };
     }
 
+    const binding = { connectionVersion: huduConnectionVersion(connection), huduCompanyId };
     const scope = huduReferenceCacheScope(connection);
     const cached = refresh ? null : getCachedHuduList<TItem>(tenant, huduCompanyId, resource, scope);
     let items: TItem[];
@@ -96,7 +109,12 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
       const client = await createHuduClient(tenant, { knex, connection });
       items = (await fetcher(client, Number(huduCompanyId))).map(project);
       fetchedAt = new Date().toISOString();
-      setCachedHuduList(tenant, huduCompanyId, resource, items, fetchedAt, scope);
+      const cache = async () => setCachedHuduList(tenant, huduCompanyId, resource, items, fetchedAt, scope);
+      if (resource === 'assets') {
+        await withHuduCompanyAssetsConnection(knex, tenant, clientId, binding, cache);
+      } else {
+        await cache();
+      }
       fromCache = false;
     }
 
@@ -106,7 +124,8 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
       state: 'ok',
       items: items.map((item) => ({ ...item, hudu_url: buildHuduRecordUrl(item, baseUrl) ?? companyUrl })),
       count: items.length,
-      huduCompanyId,
+      ...binding,
+      instanceId: huduInstanceId(connection),
       companyUrl,
       fetchedAt,
       fromCache,
@@ -115,6 +134,7 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
     if (error instanceof HuduRequestError && error.hudu.kind === 'no_password_access') {
       return { state: 'no_password_access' };
     }
+    if (error instanceof HuduConnectionChangedError) return toErrorResult(error);
     logger.error('[HuduDataCore] fetch failed', { tenant, clientId, resource, error: toErrorMessage(error) });
     return toErrorResult(error);
   }
@@ -124,7 +144,8 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
 export async function fetchHuduCompanyAssets(
   tenant: string,
   clientId: string,
-  options?: HuduCompanyFetchOptions
+  options?: HuduCompanyFetchOptions,
+  expectedVersion?: string | null,
 ): Promise<HuduCompanyDataResult<import('./contracts').HuduAsset>> {
   return fetchCompanyList(
     tenant,
@@ -132,6 +153,25 @@ export async function fetchHuduCompanyAssets(
     'assets',
     options?.refresh === true,
     (client, companyId) => client.getAssets(companyId),
-    (asset) => asset
+    (asset) => asset,
+    expectedVersion,
   );
+}
+
+/** Validate the fetched generation and company binding in the transaction using the data. */
+export function withHuduCompanyAssetsConnection<T>(
+  knex: Knex,
+  tenant: string,
+  clientId: string,
+  origin: { connectionVersion: string | null; huduCompanyId: string },
+  operation: (trx: Knex) => Promise<T>,
+): Promise<T> {
+  return withCredentialLock(knex, tenant, async (trx) => {
+    const current = await getHuduIntegration(trx, tenant);
+    if (huduConnectionVersion(current) !== origin.connectionVersion ||
+        await resolveHuduCompanyIdForClient(trx, tenant, clientId) !== origin.huduCompanyId) {
+      throw new HuduConnectionChangedError();
+    }
+    return operation(trx);
+  });
 }

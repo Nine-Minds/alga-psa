@@ -91,7 +91,13 @@ vi.mock('@alga-psa/core/logger', () => ({
   },
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/credentialPersistence', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/credentialPersistence')),
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
   setHuduIntegrationActive: setHuduIntegrationActiveMock,

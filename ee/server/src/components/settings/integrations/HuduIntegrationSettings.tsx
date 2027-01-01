@@ -51,7 +51,6 @@ export default function HuduIntegrationSettings() {
   const { toast } = useToast();
 
   const [status, setStatus] = useState<HuduConnectionStatusData | null>(null);
-  const [instanceVersion, setInstanceVersion] = useState(0);
   const [statusLoading, setStatusLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -250,9 +249,6 @@ export default function HuduIntegrationSettings() {
       }
 
       setHasError(false);
-      if (result.data.instanceChanged) {
-        setInstanceVersion((version) => version + 1);
-      }
       setStatus(result.data);
       setBaseUrl(result.data.baseUrl || payload.baseUrl);
       setApiKey('');
@@ -412,13 +408,17 @@ export default function HuduIntegrationSettings() {
 
       {isConnected && (
         <div
-          key={JSON.stringify([status?.baseUrl, instanceVersion])}
+          key={status?.instanceId ?? undefined}
           className="space-y-block"
           inert={isConnecting || isDisconnecting}
         >
-          <HuduCompanyMappingManager connectedAt={status?.connectedAt} />
-          <HuduAssetLayoutMapManager connectedAt={status?.connectedAt} />
-          <HuduContactSyncManager connectedAt={status?.connectedAt} />
+          {status?.instanceId && (
+            <>
+              <HuduCompanyMappingManager instanceId={status.instanceId} />
+              <HuduAssetLayoutMapManager instanceId={status.instanceId} />
+              <HuduContactSyncManager instanceId={status.instanceId} />
+            </>
+          )}
           <HuduKbSyncManager />
           <HuduSyncAutomationManager />
         </div>

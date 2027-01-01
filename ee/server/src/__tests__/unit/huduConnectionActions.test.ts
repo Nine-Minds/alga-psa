@@ -66,7 +66,8 @@ vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...(await importOriginal() as typeof import('@ee/lib/integrations/hudu/huduIntegrationRepository')),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
   connectHuduIntegration: connectHuduIntegrationMock,
@@ -212,6 +213,7 @@ describe('T023: connectHudu', () => {
         baseUrl: BASE_URL,
         connectedAt: expect.any(String),
         passwordAccess: true,
+        previousInstanceId: null,
         resetInstanceScopedSettings: false,
       }
     );
@@ -441,6 +443,7 @@ describe('T025: getHuduConnectionStatus', () => {
         isActive: true,
         baseUrl: BASE_URL,
         connectedAt: '2026-06-09T00:00:00.000Z',
+        instanceId: '2026-06-09T00:00:00.000Z',
         lastSyncedAt: null,
         passwordAccess: true,
         syncStatus: 'idle',
@@ -470,6 +473,7 @@ describe('T025: getHuduConnectionStatus', () => {
         isActive: false,
         baseUrl: null,
         connectedAt: null,
+        instanceId: null,
         lastSyncedAt: null,
         passwordAccess: false,
         syncStatus: 'idle',

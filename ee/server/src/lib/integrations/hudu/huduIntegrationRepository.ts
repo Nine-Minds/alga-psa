@@ -46,6 +46,23 @@ export interface UpsertHuduIntegrationInput {
 }
 
 const TABLE = 'hudu_integrations';
+const INSTANCE_ID_KEY = 'instance_connected_at';
+
+export function huduConnectionGeneration(row: HuduIntegrationRecord): string | null {
+  return row.connected_at ? new Date(row.connected_at).toISOString() : null;
+}
+
+/** Identifies the committed credential generation without exposing the endpoint. */
+export function huduConnectionVersion(row: HuduIntegrationRecord | null): string | null {
+  return row && JSON.stringify([row.integration_id, row.is_active, huduConnectionGeneration(row)]);
+}
+
+/** The first generation of this instance, carried across key rotations. */
+export function huduInstanceId(row: HuduIntegrationRecord | null): string | null {
+  if (!row?.is_active) return null;
+  const saved = row.settings?.[INSTANCE_ID_KEY];
+  return typeof saved === 'string' ? saved : huduConnectionGeneration(row) ?? row.integration_id;
+}
 
 /**
  * Top-level settings keys whose contents name records in ONE Hudu instance:
@@ -63,6 +80,7 @@ export const HUDU_INSTANCE_SCOPED_SETTINGS_KEYS = [
   'companies_cache',
   'asset_layout_type_map',
   'last_sync',
+  INSTANCE_ID_KEY,
 ] as const;
 
 const INSTANCE_SCOPED_KEYS_SQL = `ARRAY[${HUDU_INSTANCE_SCOPED_SETTINGS_KEYS.map((key) => `'${key}'`).join(', ')}]::text[]`;
@@ -71,6 +89,8 @@ export interface ConnectHuduIntegrationInput {
   baseUrl: string;
   connectedAt: Date | string;
   passwordAccess: boolean;
+  /** Preserved only when reconnecting to the same instance. */
+  previousInstanceId?: string | null;
   /**
    * The base URL now names a different Hudu instance, so the instance-scoped
    * settings above must not be reused for it.
@@ -96,7 +116,12 @@ export async function connectHuduIntegration(
   // rejects STABLE functions (jsonb_build_object) in ON CONFLICT DO UPDATE SET
   // on this distributed table.
   const passwordAccessPatch = `?::jsonb`;
-  const passwordAccessJson = JSON.stringify({ password_access: input.passwordAccess });
+  const passwordAccessJson = JSON.stringify({
+    password_access: input.passwordAccess,
+    ...(!input.resetInstanceScopedSettings && input.previousInstanceId
+      ? { [INSTANCE_ID_KEY]: input.previousInstanceId }
+      : {}),
+  });
   const existing = `coalesce(${TABLE}.settings, '{}'::jsonb)`;
   const kept = input.resetInstanceScopedSettings
     ? `((${existing} - ${INSTANCE_SCOPED_KEYS_SQL}) #- '{contact_sync,layout_ids}')`

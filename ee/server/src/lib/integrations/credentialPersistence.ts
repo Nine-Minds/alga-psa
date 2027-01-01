@@ -1,3 +1,4 @@
+import { withSavepoint, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { ISecretProvider } from '@alga-psa/core/secrets';
 
@@ -19,10 +20,13 @@ export function readLegacySecrets(provider: ISecretProvider, tenant: string, nam
  * The transaction holds the lock only for persistence, never for endpoint I/O.
  */
 export function withCredentialLock<T>(knex: Knex, tenant: string, operation: (trx: Knex) => Promise<T>): Promise<T> {
-  return knex.transaction(async (trx) => {
+  const locked = async (trx: Knex.Transaction) => {
     await trx.raw('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', ['integration-credential-envelope', tenant]);
     return operation(trx);
-  });
+  };
+  return knex.isTransaction
+    ? withSavepoint(knex as Knex.Transaction, locked)
+    : withTransaction(knex, locked);
 }
 
 export function parseCredentialEnvelope(raw: string): unknown {

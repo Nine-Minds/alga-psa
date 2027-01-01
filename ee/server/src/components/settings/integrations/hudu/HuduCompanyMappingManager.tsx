@@ -40,7 +40,7 @@ function rowStatus(row: HuduCompanyMappingView): RowStatus {
   return 'unmapped';
 }
 
-const HuduCompanyMappingManager: React.FC<{ connectedAt?: string | null }> = ({ connectedAt }) => {
+const HuduCompanyMappingManager: React.FC<{ instanceId: string }> = ({ instanceId }) => {
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
 
@@ -238,7 +238,7 @@ const HuduCompanyMappingManager: React.FC<{ connectedAt?: string | null }> = ({ 
         try {
           if (row.mapping) {
             // Replace is explicit clear+set: the server rejects overwrites.
-            const cleared = await clearHuduCompanyMapping({ mappingId: row.mapping.mapping_id, connectedAt });
+            const cleared = await clearHuduCompanyMapping({ mappingId: row.mapping.mapping_id, instanceId });
             if (!mounted.current) return;
             if (isMappingFailure(cleared)) {
               firstFailure = firstFailure ?? cleared;
@@ -255,7 +255,7 @@ const HuduCompanyMappingManager: React.FC<{ connectedAt?: string | null }> = ({ 
           const result = await setHuduCompanyMapping({
             clientId: target as string,
             huduCompanyId: row.hudu_company_id,
-            connectedAt,
+            instanceId,
             metadata: {
               hudu_company_name: row.hudu_company_name,
               id_in_integration: row.id_in_integration,

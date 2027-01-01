@@ -17,13 +17,15 @@ export type HuduCompanyDataResult<TItem> =
       items: Array<HuduLinkedItem<TItem>>;
       count: number;
       huduCompanyId: string;
+      connectionVersion: string | null;
+      instanceId: string | null;
       companyUrl: string | null;
       fetchedAt: string;
       fromCache: boolean;
     }
   | { state: 'unmapped' }
   | { state: 'no_password_access' }
-  | { state: 'error'; error: string; errorKind?: HuduErrorKind };
+  | { state: 'error'; error: string; errorKind?: HuduErrorKind; connectionChanged?: true };
 
 export interface HuduCompanyFetchOptions {
   /** Bypass the short-lived server cache and repopulate it. */

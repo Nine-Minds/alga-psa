@@ -177,7 +177,7 @@ describe('runHuduTenantSync', () => {
     expect(importUnmatchedCoreMock).toHaveBeenCalledTimes(2);
     expect(importUnmatchedCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_A);
     expect(syncCoreMock).toHaveBeenCalledTimes(2);
-    expect(syncCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_B);
+    expect(syncCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_B, expect.any(String));
 
     expect(summary).toMatchObject({
       sync_type: 'import',

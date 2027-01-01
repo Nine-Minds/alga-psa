@@ -142,6 +142,7 @@ const notConnectedStatus = {
   isActive: false,
   baseUrl: null,
   connectedAt: null,
+  instanceId: null,
   lastSyncedAt: null,
   passwordAccess: false,
 };
@@ -151,6 +152,7 @@ const connectedStatus = {
   isActive: true,
   baseUrl: 'https://docs.example.com',
   connectedAt: '2026-06-09T00:00:00.000Z',
+  instanceId: 'fixture-a',
   lastSyncedAt: null,
   passwordAccess: true,
 };
@@ -414,7 +416,7 @@ describe('HuduIntegrationSettings', () => {
       })
       .mockResolvedValueOnce({
         success: true,
-        data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', instanceChanged: true },
+        data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', instanceId: 'fixture-b', instanceChanged: true },
       });
 
     render(<HuduIntegrationSettings />);
@@ -428,20 +430,25 @@ describe('HuduIntegrationSettings', () => {
     const panels = await Promise.all(testIds.map((id) => screen.findByTestId(id)));
     const url = screen.getByLabelText('Base URL');
     const key = screen.getByLabelText('API key');
+    const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect' });
+    const testConnection = screen.getByRole<HTMLButtonElement>('button', { name: 'Test connection' });
 
     fireEvent.change(url, { target: { value: connectedStatus.baseUrl + '/api/v1' } });
     fireEvent.change(key, { target: { value: 'rotated-key' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
     await screen.findByText('Connected to Hudu.');
     testIds.forEach((id, i) => expect(screen.getByTestId(id)).toBe(panels[i]));
 
     fireEvent.change(url, { target: { value: 'https://replacement.example.test' } });
     fireEvent.change(key, { target: { value: 'replacement-key' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() => expect(testConnection.disabled).toBe(false));
+    fireEvent.click(testConnection);
     await screen.findByText(/Hudu connection test succeeded/);
     testIds.forEach((id, i) => expect(screen.getByTestId(id)).toBe(panels[i]));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
     await screen.findByText(/saved mappings.*were cleared/i);
     testIds.forEach((id, i) => expect(screen.getByTestId(id)).not.toBe(panels[i]));
   });
@@ -450,7 +457,7 @@ describe('HuduIntegrationSettings', () => {
     getHuduConnectionStatusMock.mockResolvedValueOnce({ success: true, data: connectedStatus });
     getHuduConnectionStatusMock.mockResolvedValueOnce({
       success: true,
-      data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', connectedAt: '2026-06-10T00:00:00.000Z' },
+      data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', instanceId: 'fixture-b', connectedAt: '2026-06-10T00:00:00.000Z' },
     });
     disconnectHuduMock.mockResolvedValue({ success: true, data: { disconnected: true } });
 

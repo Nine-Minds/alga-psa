@@ -187,14 +187,14 @@ export const setHuduContactSync = withHuduSettingsAccess(
     _user,
     { tenant },
     input: Partial<HuduContactSyncSettings>,
-    connectedAt?: string | null,
+    instanceId: string,
   ): Promise<HuduContactSyncActionResult<{ settings: HuduContactSyncSettings }>> => {
     try {
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { success: false, error: 'Contact sync settings are required.' };
       }
       const { knex } = await createTenantKnex(tenant);
-      const settings = await writeHuduConnectionSettings(knex, tenant, connectedAt, (connection) =>
+      const settings = await writeHuduConnectionSettings(knex, tenant, instanceId, (connection) =>
         setHuduContactSyncSettings(connection, tenant, input)
       );
       logger.info('[HuduContactSyncActions] contact sync saved', {

@@ -31,6 +31,7 @@ import { clearHuduReferenceCacheForTenant } from '../../integrations/hudu/refere
 import {
   connectHuduIntegration,
   getHuduIntegration,
+  huduInstanceId,
   setHuduIntegrationActive,
 } from '../../integrations/hudu/huduIntegrationRepository';
 import { huduActionErrorMessage } from './huduActionErrors';
@@ -47,6 +48,7 @@ export interface HuduConnectionStatusData {
   isActive: boolean;
   baseUrl: string | null;
   connectedAt: string | null;
+  instanceId: string | null;
   lastSyncedAt: string | null;
   passwordAccess: boolean;
   /** Tenant-wide import/sync run state (RMM-style). */
@@ -234,6 +236,7 @@ export const connectHudu = withHuduSettingsAccess(
           baseUrl: credentials.baseUrl,
           connectedAt,
           passwordAccess: validation.passwordAccess,
+          previousInstanceId: huduInstanceId(previous),
           resetInstanceScopedSettings: instanceChanged,
         });
         return { row, instanceChanged };
@@ -257,6 +260,7 @@ export const connectHudu = withHuduSettingsAccess(
           isActive: true,
           baseUrl: row.base_url,
           connectedAt: toIso(row.connected_at),
+          instanceId: huduInstanceId(row),
           lastSyncedAt: toIso(row.last_synced_at),
           passwordAccess: validation.passwordAccess,
           syncStatus: row.sync_status ?? 'idle',
@@ -336,6 +340,7 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
             isActive: false,
             baseUrl: null,
             connectedAt: null,
+            instanceId: null,
             lastSyncedAt: null,
             passwordAccess: false,
             syncStatus: 'idle',
@@ -356,6 +361,7 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
           isActive: row.is_active,
           baseUrl: row.base_url ? credentials?.baseUrl ?? row.base_url : null,
           connectedAt: toIso(row.connected_at),
+          instanceId: huduInstanceId(row),
           lastSyncedAt: toIso(row.last_synced_at),
           passwordAccess: settingsPasswordAccess(row.settings),
           syncStatus: row.sync_status ?? 'idle',

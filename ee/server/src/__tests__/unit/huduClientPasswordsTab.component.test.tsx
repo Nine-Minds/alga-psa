@@ -92,6 +92,8 @@ function okPasswords(): HuduCompanyDataResult<HuduAssetPasswordSummary> {
     ],
     count: 2,
     huduCompanyId: '101',
+    instanceId: 'fixture-instance',
+    connectionVersion: 'fixture-generation',
     companyUrl: COMPANY_URL,
     fetchedAt: '2026-06-09T00:00:00.000Z',
     fromCache: false,

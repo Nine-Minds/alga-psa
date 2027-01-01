@@ -21,6 +21,7 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { getHuduCompanyAssets } from './huduDataActions';
+import { withHuduCompanyAssetsConnection } from '../../integrations/hudu/huduDataCore';
 import type { HuduCompanyFetchOptions, HuduLinkedItem } from '../../integrations/hudu/huduDataCore';
 import type { HuduErrorKind } from '../../integrations/hudu/huduClient';
 import type { HuduAsset } from '../../integrations/hudu/contracts';
@@ -31,8 +32,7 @@ import {
   isLayoutExcluded,
 } from '../../integrations/hudu/assetLayoutMap';
 import { getCachedHuduList, huduReferenceCacheScope } from '../../integrations/hudu/referenceData';
-import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
-import { resolveHuduCredentials } from '../../integrations/hudu/secrets';
+import { HuduConnectionChangedError, writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
 import { suggestHuduAssetMappings } from '../../integrations/hudu/assetMatching';
 import type { AlgaMatcherAsset, HuduAssetMappingSuggestion } from '../../integrations/hudu/assetMatching';
 import {
@@ -77,20 +77,26 @@ export type HuduAssetMappingsResult =
       state: 'ok';
       assets: HuduAssetMappingView[];
       huduCompanyId: string;
+      instanceId: string | null;
       fetchedAt: string;
       fromCache: boolean;
     }
   | { state: 'unmapped' }
   | { state: 'error'; error: string; errorKind?: HuduErrorKind };
 
-export interface SetHuduAssetMappingActionInput {
+interface HuduAssetMappingOrigin {
   clientId: string;
+  huduCompanyId: string;
+  instanceId: string;
+}
+
+export interface SetHuduAssetMappingActionInput extends HuduAssetMappingOrigin {
   assetId: string;
   huduAssetId: string | number;
   metadata?: HuduAssetMappingMetadata;
 }
 
-export interface ClearHuduAssetMappingActionInput {
+export interface ClearHuduAssetMappingActionInput extends HuduAssetMappingOrigin {
   mappingId?: string;
   huduAssetId?: string | number;
 }
@@ -127,6 +133,13 @@ async function listMatchableAssets(knex: Knex, tenant: string, clientId: string)
     .select('asset_id', 'name as asset_name', 'serial_number');
 }
 
+async function assertMappedCompany(knex: Knex, tenant: string, input: HuduAssetMappingOrigin): Promise<void> {
+  const company = await resolveHuduCompanyIdForClientRow(knex, tenant, input.clientId);
+  if (!company || company !== input.huduCompanyId) {
+    throw new HuduConnectionChangedError();
+  }
+}
+
 /**
  * F212: the mapped company's Hudu assets (Phase 1 fetch+cache) joined with the
  * client's Alga assets, current mapping rows, and a computed suggestion for
@@ -154,56 +167,58 @@ export const getHuduAssetMappings = withHuduAssetAccess(
       }
 
       const huduAssets = assetsResult.items as Array<HuduLinkedItem<HuduAsset>>;
-      const { knex } = await createTenantKnex(tenant);
+      const { knex: db } = await createTenantKnex(tenant);
+      return await withHuduCompanyAssetsConnection(db, tenant, clientId, assetsResult, async (knex): Promise<HuduAssetMappingsResult> => {
+        const mappingRows = await getHuduAssetMappingRows(knex, tenant, {
+          huduCompanyId: assetsResult.huduCompanyId,
+        });
+        const mappingByHuduAssetId = new Map(mappingRows.map((m) => [m.external_entity_id, m]));
 
-      const mappingRows = await getHuduAssetMappingRows(knex, tenant, {
-        huduCompanyId: assetsResult.huduCompanyId,
-      });
-      const mappingByHuduAssetId = new Map(mappingRows.map((m) => [m.external_entity_id, m]));
+        const algaAssets = await listMatchableAssets(knex, tenant, clientId);
+        const suggestions = suggestHuduAssetMappings(
+          huduAssets,
+          algaAssets,
+          mappingRows.map((m) => ({ asset_id: m.alga_entity_id, hudu_asset_id: m.external_entity_id }))
+        );
 
-      const algaAssets = await listMatchableAssets(knex, tenant, clientId);
-      const suggestions = suggestHuduAssetMappings(
-        huduAssets,
-        algaAssets,
-        mappingRows.map((m) => ({ asset_id: m.alga_entity_id, hudu_asset_id: m.external_entity_id }))
-      );
+        // F259: exclusion is exposed on the view rows (this action is asset-read
+        // gated; the layout-map action's system_settings gate would block techs).
+        const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+        const layoutMap = layoutScope.map;
 
-      // F259: exclusion is exposed on the view rows (this action is asset-read
-      // gated; the layout-map action's system_settings gate would block techs).
-      const layoutScope = await getHuduLayoutImportScope(knex, tenant);
-      const layoutMap = layoutScope.map;
+        const assets: HuduAssetMappingView[] = huduAssets.map((asset) => {
+          const mapping = mappingByHuduAssetId.get(String(asset.id));
+          return {
+            hudu_asset_id: asset.id,
+            hudu_asset_name: asset.name,
+            asset_layout_id: asset.asset_layout_id ?? null,
+            asset_layout_name: asset.asset_type ?? null,
+            primary_serial: asset.primary_serial ?? null,
+            url: asset.hudu_url ?? asset.url ?? null,
+            archived: asset.archived === true,
+            layout_excluded: asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id),
+            layout_contacts: isContactOwnedLayout(layoutScope, asset.asset_layout_id),
+            mapping: mapping
+              ? {
+                  mapping_id: mapping.id,
+                  asset_id: mapping.alga_entity_id,
+                  asset_name: mapping.asset_name,
+                  stale: mapping.metadata?.stale === true,
+                }
+              : null,
+            suggestion: suggestions.get(asset.id) ?? null,
+          };
+        });
 
-      const assets: HuduAssetMappingView[] = huduAssets.map((asset) => {
-        const mapping = mappingByHuduAssetId.get(String(asset.id));
         return {
-          hudu_asset_id: asset.id,
-          hudu_asset_name: asset.name,
-          asset_layout_id: asset.asset_layout_id ?? null,
-          asset_layout_name: asset.asset_type ?? null,
-          primary_serial: asset.primary_serial ?? null,
-          url: asset.hudu_url ?? asset.url ?? null,
-          archived: asset.archived === true,
-          layout_excluded: asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id),
-          layout_contacts: isContactOwnedLayout(layoutScope, asset.asset_layout_id),
-          mapping: mapping
-            ? {
-                mapping_id: mapping.id,
-                asset_id: mapping.alga_entity_id,
-                asset_name: mapping.asset_name,
-                stale: mapping.metadata?.stale === true,
-              }
-            : null,
-          suggestion: suggestions.get(asset.id) ?? null,
+          state: 'ok',
+          assets,
+          huduCompanyId: assetsResult.huduCompanyId,
+          instanceId: assetsResult.instanceId,
+          fetchedAt: assetsResult.fetchedAt,
+          fromCache: assetsResult.fromCache,
         };
       });
-
-      return {
-        state: 'ok',
-        assets,
-        huduCompanyId: assetsResult.huduCompanyId,
-        fetchedAt: assetsResult.fetchedAt,
-        fromCache: assetsResult.fromCache,
-      };
     } catch (error) {
       logger.error('[HuduAssetMappingActions] getHuduAssetMappings failed', {
         tenant,
@@ -234,36 +249,33 @@ export const setHuduAssetMapping = withHuduAssetAccess(
 
       const { knex } = await createTenantKnex(tenant);
 
-      const huduCompanyId = await resolveHuduCompanyIdForClientRow(knex, tenant, input.clientId);
-      if (!huduCompanyId) {
-        return { success: false, error: 'Client is not mapped to a Hudu company.' };
-      }
-
-      let metadata = input.metadata;
-      if (!metadata?.hudu_asset_name) {
-        const connection = await getHuduIntegration(knex, tenant);
-        await resolveHuduCredentials(tenant, knex, connection);
-        const cached = getCachedHuduList<HuduAsset>(
-          tenant, huduCompanyId, 'assets', huduReferenceCacheScope(connection)
-        )?.items.find(
-          (a) => String(a.id) === String(input.huduAssetId)
-        );
-        if (cached) {
-          metadata = {
-            hudu_asset_name: metadata?.hudu_asset_name ?? cached.name,
-            asset_layout_id: metadata?.asset_layout_id ?? cached.asset_layout_id ?? null,
-            asset_layout_name: metadata?.asset_layout_name ?? cached.asset_type ?? null,
-            primary_serial: metadata?.primary_serial ?? cached.primary_serial ?? null,
-            url: metadata?.url ?? cached.url ?? null,
-          };
+      const result = await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (trx, connection) => {
+        await assertMappedCompany(trx, tenant, input);
+        let metadata = input.metadata;
+        if (!metadata?.hudu_asset_name) {
+          const cached = getCachedHuduList<HuduAsset>(
+            tenant, input.huduCompanyId, 'assets', huduReferenceCacheScope(connection)
+          )?.items.find(
+            (a) => String(a.id) === String(input.huduAssetId)
+          );
+          if (cached) {
+            metadata = {
+              hudu_asset_name: metadata?.hudu_asset_name ?? cached.name,
+              asset_layout_id: metadata?.asset_layout_id ?? cached.asset_layout_id ?? null,
+              asset_layout_name: metadata?.asset_layout_name ?? cached.asset_type ?? null,
+              primary_serial: metadata?.primary_serial ?? cached.primary_serial ?? null,
+              url: metadata?.url ?? cached.url ?? null,
+            };
+          }
         }
-      }
 
-      const result = await setHuduAssetMappingRow(knex, tenant, {
-        assetId: input.assetId,
-        huduAssetId: input.huduAssetId,
-        huduCompanyId,
-        metadata,
+        return setHuduAssetMappingRow(trx, tenant, {
+          assetId: input.assetId,
+          huduAssetId: input.huduAssetId,
+          huduCompanyId: input.huduCompanyId,
+          clientId: input.clientId,
+          metadata,
+        });
       });
 
       if (!result.ok) {
@@ -280,6 +292,9 @@ export const setHuduAssetMapping = withHuduAssetAccess(
 
       return { success: true, data: { mapping_id: result.mapping.id } };
     } catch (error) {
+      if (error instanceof HuduConnectionChangedError) {
+        return { success: false, code: 'connection_changed', error: error.message };
+      }
       logger.error('[HuduAssetMappingActions] setHuduAssetMapping failed', { tenant, error: toErrorMessage(error) });
       return { success: false, error: huduActionErrorMessage(error, 'Unable to save Hudu asset mapping. Please try again.') };
     }
@@ -300,7 +315,12 @@ export const clearHuduAssetMapping = withHuduAssetAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const cleared = await clearHuduAssetMappingRow(knex, tenant, input);
+      const cleared = await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (trx) => {
+        await assertMappedCompany(trx, tenant, input);
+        return clearHuduAssetMappingRow(trx, tenant, {
+          mappingId: input.mappingId, huduAssetId: input.huduAssetId, huduCompanyId: input.huduCompanyId,
+        });
+      });
 
       if (cleared === 0) {
         return { success: false, error: 'Mapping not found.', code: 'not_found' };
@@ -310,6 +330,9 @@ export const clearHuduAssetMapping = withHuduAssetAccess(
 
       return { success: true, data: { cleared } };
     } catch (error) {
+      if (error instanceof HuduConnectionChangedError) {
+        return { success: false, code: 'connection_changed', error: error.message };
+      }
       logger.error('[HuduAssetMappingActions] clearHuduAssetMapping failed', { tenant, error: toErrorMessage(error) });
       return { success: false, error: huduActionErrorMessage(error, 'Unable to clear Hudu asset mapping. Please try again.') };
     }

@@ -650,11 +650,12 @@ describe('T114: actions re-resolve the mapping per call — a cleared mapping is
       expect(getHuduReferenceCacheSize()).toBe(1); // cache is warm
 
       mappingCleared = true; // the mapping row is gone
+      resolveCompanyIdMock.mockClear();
 
       const after = await action(CLIENT_1);
       expect(after).toEqual({ state: 'unmapped' });
-      // The resolver was consulted again — no memoized resolution.
-      expect(resolveCompanyIdMock).toHaveBeenCalledTimes(2);
+      // The next request resolved the mapping again.
+      expect(resolveCompanyIdMock).toHaveBeenCalledOnce();
     }
   );
 

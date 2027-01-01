@@ -197,7 +197,7 @@ describe('HuduContactSyncManager', () => {
   });
 
   it('prefills the direction, layout and field map from the saved settings', async () => {
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
 
     await screen.findByTestId('hudu-contact-sync-direction');
     expect((screen.getByTestId('hudu-contact-sync-direction') as HTMLSelectElement).value).toBe('push');
@@ -207,7 +207,7 @@ describe('HuduContactSyncManager', () => {
   });
 
   it('offers every live layout plus the "use designated layouts" default', async () => {
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     const select = (await screen.findByTestId('hudu-contact-sync-layout')) as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.value)).toEqual(['', '21', '7']);
   });
@@ -217,7 +217,7 @@ describe('HuduContactSyncManager', () => {
    * card says so, instead of a setting silently overwriting one side.
    */
   it('explains the conflict rule only when the direction is two-way', async () => {
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
     expect(document.getElementById('hudu-contact-sync-conflict-hint')).toBeNull();
     expect(document.getElementById('hudu-contact-sync-winner')).toBeNull();
@@ -231,7 +231,7 @@ describe('HuduContactSyncManager', () => {
   });
 
   it('warns when the picked layout is not marked "Import as contacts"', async () => {
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-layout');
     expect(document.getElementById('hudu-contact-sync-layout-warning')).toBeNull();
 
@@ -259,7 +259,7 @@ describe('HuduContactSyncManager', () => {
       data: { resolved: 1, winner: 'hudu' },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     const keepHudu = await screen.findByText('Keep Hudu');
     fireEvent.click(keepHudu);
 
@@ -277,7 +277,7 @@ describe('HuduContactSyncManager', () => {
   });
 
   it('shows no resolve buttons for a link with no conflict', async () => {
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
     expect(screen.queryByText('Keep Hudu')).toBeNull();
     expect(screen.queryByText('Keep AlgaPSA')).toBeNull();
@@ -289,7 +289,7 @@ describe('HuduContactSyncManager', () => {
       data: { mappings: [mapping], total: 120, hasMore: true },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     expect((await screen.findByText('Showing 1 of 120 links')).textContent).toBeTruthy();
 
     fireEvent.click(screen.getByText('Show more'));
@@ -315,7 +315,7 @@ describe('HuduContactSyncManager', () => {
       },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
 
     await screen.findByText('Showing 500 of 512 links');
     expect(document.getElementById('hudu-contact-mappings-more-btn')).toBeNull();
@@ -330,7 +330,7 @@ describe('HuduContactSyncManager', () => {
       data: { settings: { ...settingsData.settings, direction: 'two_way' } },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
 
     fireEvent.change(screen.getByTestId('hudu-contact-sync-direction'), { target: { value: 'two_way' } });
@@ -346,7 +346,7 @@ describe('HuduContactSyncManager', () => {
         layout_ids: [21],
         field_map: { email: 'Email Address', role: 'Title' },
       }),
-      undefined,
+      'fixture-instance',
     );
     await screen.findByText('Contact sync settings saved.');
   });
@@ -360,7 +360,7 @@ describe('HuduContactSyncManager', () => {
       },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-field-email');
 
     fireEvent.click(screen.getByRole('button', { name: 'Suggest from layout' }));
@@ -383,7 +383,7 @@ describe('HuduContactSyncManager', () => {
       data: { ...settingsData, settings: { ...settingsData.settings, layout_ids: [] }, designatedLayoutIds: [] },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-field-email');
 
     fireEvent.click(screen.getByRole('button', { name: 'Suggest from layout' }));
@@ -411,7 +411,7 @@ describe('HuduContactSyncManager', () => {
       },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sync contacts now' }));
@@ -443,7 +443,7 @@ describe('HuduContactSyncManager', () => {
       },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sync contacts now' }));
@@ -455,7 +455,7 @@ describe('HuduContactSyncManager', () => {
   it('tells the admin nothing ran when the phase was disabled', async () => {
     syncAllHuduContactsMock.mockResolvedValue({ success: true, data: { clients: 0 } });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await screen.findByTestId('hudu-contact-sync-direction');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sync contacts now' }));
@@ -476,7 +476,7 @@ describe('HuduContactSyncManager', () => {
       },
     });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
 
     await waitFor(() => {
       expect(document.getElementById('hudu-contact-mapping-map-2')).not.toBeNull();
@@ -489,7 +489,7 @@ describe('HuduContactSyncManager', () => {
   it('unlinks a mapping and drops the row', async () => {
     clearHuduContactMappingMock.mockResolvedValue({ success: true, data: { cleared: 1 } });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await waitFor(() => {
       expect(document.getElementById('hudu-contact-mapping-map-1')).not.toBeNull();
     });
@@ -513,7 +513,7 @@ describe('HuduContactSyncManager', () => {
     });
     confirmHuduContactMappingMock.mockResolvedValue({ success: true, data: { confirmed: 1 } });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
     await waitFor(() => {
       expect(document.getElementById('hudu-contact-review-map-3')?.textContent).toBe('Needs review');
     });
@@ -534,7 +534,7 @@ describe('HuduContactSyncManager', () => {
   it('surfaces a load failure as an error alert', async () => {
     getHuduContactSyncMock.mockResolvedValue({ success: false, error: 'boom' });
 
-    render(<HuduContactSyncManager />);
+    render(<HuduContactSyncManager instanceId="fixture-instance" />);
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('boom');

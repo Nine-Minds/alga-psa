@@ -178,7 +178,7 @@ function mockMappings(companies: HuduCompanyMappingView[]) {
 }
 
 async function renderManager() {
-  render(<HuduCompanyMappingManager />);
+  render(<HuduCompanyMappingManager instanceId="fixture-instance" />);
   await screen.findByText('Umbrella');
 }
 
@@ -200,10 +200,10 @@ describe('HuduCompanyMappingManager', () => {
 
   it.each([true, false])('discards pending mappings on a replacement with overlapping IDs (server instanceChanged=%s)', async (instanceChanged) => {
     const instanceA = {
-      connected: true, isActive: true, baseUrl: 'https://a.example.test', connectedAt: '2026-06-09T00:00:00Z',
+      connected: true, isActive: true, baseUrl: 'https://a.example.test', instanceId: 'fixture-a', connectedAt: '2026-06-09T00:00:00Z',
     };
     const instanceB = {
-      ...instanceA, baseUrl: 'https://b.example.test', connectedAt: '2026-06-10T00:00:00Z', instanceChanged,
+      ...instanceA, baseUrl: 'https://b.example.test', instanceId: 'fixture-b', connectedAt: '2026-06-10T00:00:00Z', instanceChanged,
     };
     getConnectionStatusMock.mockResolvedValue({ success: true, data: { connected: false } });
     connectHuduMock.mockResolvedValueOnce({ success: true, data: instanceA });
@@ -243,13 +243,13 @@ describe('HuduCompanyMappingManager', () => {
 
   it('ignores a delayed company load from the previous instance', async () => {
     getConnectionStatusMock.mockResolvedValue({
-      success: true, data: { connected: true, baseUrl: 'https://a.example.test' },
+      success: true, data: { connected: true, baseUrl: 'https://a.example.test', instanceId: 'fixture-a' },
     });
     const oldLoad = Promise.withResolvers<unknown>();
     getHuduCompanyMappingsMock.mockReturnValueOnce(oldLoad.promise);
     const replacement = 'https://b.example.test';
     connectHuduMock.mockResolvedValueOnce({
-      success: true, data: { connected: true, baseUrl: replacement, instanceChanged: true },
+      success: true, data: { connected: true, baseUrl: replacement, instanceId: 'fixture-b', instanceChanged: true },
     });
     mockMappings([{ ...buildCompanies()[0], hudu_company_name: 'Replacement company', mapping: null }]);
     const { container } = render(<HuduIntegrationSettings />);
@@ -287,7 +287,7 @@ describe('HuduCompanyMappingManager', () => {
   it('T050: shows the empty state when no companies are cached', async () => {
     mockMappings([]);
 
-    render(<HuduCompanyMappingManager />);
+    render(<HuduCompanyMappingManager instanceId="fixture-instance" />);
 
     await screen.findByText('No Hudu companies loaded yet.');
     expect(document.getElementById('hudu-mapping-count-total')?.textContent).toBe('0 total');
@@ -331,6 +331,7 @@ describe('HuduCompanyMappingManager', () => {
     });
     expect(setHuduCompanyMappingMock).toHaveBeenCalledWith({
       clientId: 'client-3',
+      instanceId: 'fixture-instance',
       huduCompanyId: 103,
       metadata: { hudu_company_name: 'Umbrella', id_in_integration: null, url: null },
     });
@@ -354,6 +355,7 @@ describe('HuduCompanyMappingManager', () => {
     await waitFor(() => {
       expect(setHuduCompanyMappingMock).toHaveBeenCalledWith({
         clientId: 'client-2',
+        instanceId: 'fixture-instance',
         huduCompanyId: 102,
         metadata: { hudu_company_name: 'Globex', id_in_integration: null, url: null },
       });
@@ -395,7 +397,7 @@ describe('HuduCompanyMappingManager', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save mappings/ }));
 
     await waitFor(() => {
-      expect(clearHuduCompanyMappingMock).toHaveBeenCalledWith({ mappingId: 'map-1' });
+      expect(clearHuduCompanyMappingMock).toHaveBeenCalledWith({ mappingId: 'map-1', instanceId: 'fixture-instance' });
     });
     await waitFor(() => {
       expect(document.getElementById('hudu-mapping-status-101')?.textContent).toBe('Unmapped');

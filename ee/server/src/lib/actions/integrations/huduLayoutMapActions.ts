@@ -32,8 +32,9 @@ import type {
   HuduAssetLayoutTypeMap,
   HuduLayoutAssignment,
 } from '../../integrations/hudu/assetLayoutMap';
+import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
 import { buildFieldsSchemaFromHuduLayout } from '../../integrations/hudu/layoutFieldSchema';
-import { writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
+import { assertHuduInstance, writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
 import { huduActionErrorMessage } from './huduActionErrors';
 
 export type HuduLayoutMapActionResult<T> =
@@ -140,7 +141,7 @@ export type HuduCreateTypeFromLayoutResult =
 
 export interface CreateAssetTypeFromHuduLayoutInput {
   layoutId: number | string;
-  connectedAt?: string | null;
+  instanceId: string;
 }
 
 /**
@@ -161,12 +162,14 @@ export const createAssetTypeFromHuduLayout = withHuduSettingsAccess(
         return { success: false, error: 'layoutId is required.' };
       }
 
-      const client = await createHuduClient(tenant);
+      const { knex } = await createTenantKnex(tenant);
+      const origin = await getHuduIntegration(knex, tenant);
+      assertHuduInstance(origin, input.instanceId);
+      const client = await createHuduClient(tenant, { knex, connection: origin });
       const layout = await client.getAssetLayout(Number(layoutId));
       const fieldsSchema = buildFieldsSchemaFromHuduLayout(layout?.fields);
 
-      const { knex } = await createTenantKnex(tenant);
-      return await writeHuduConnectionSettings(knex, tenant, input.connectedAt, async (connection): Promise<HuduCreateTypeFromLayoutResult> => {
+      return await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (connection): Promise<HuduCreateTypeFromLayoutResult> => {
         const created = await createAssetType(connection, tenant, {
           name: layout.name,
           fields_schema: fieldsSchema,
@@ -239,7 +242,7 @@ export const setHuduAssetLayoutMap = withHuduSettingsAccess(
     _user,
     { tenant },
     map: HuduAssetLayoutTypeMap,
-    connectedAt?: string | null,
+    instanceId: string,
   ): Promise<HuduLayoutMapActionResult<{ map: HuduAssetLayoutTypeMap }>> => {
     try {
       if (!map || typeof map !== 'object' || Array.isArray(map)) {
@@ -247,7 +250,7 @@ export const setHuduAssetLayoutMap = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const persisted = await writeHuduConnectionSettings(knex, tenant, connectedAt, async (connection) => {
+      const persisted = await writeHuduConnectionSettings(knex, tenant, instanceId, async (connection) => {
         const current = await getHuduAssetLayoutTypeMap(connection, tenant);
         return setHuduAssetLayoutTypeMap(connection, tenant, { ...current, ...map });
       });

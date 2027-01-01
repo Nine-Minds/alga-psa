@@ -256,7 +256,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
               own mapping view); fetch-level errors keep the Phase 1 alert. */}
           <div id="hudu-client-tab-assets">
             {assets?.state === 'ok' ? (
-              <HuduAssetMappingManager clientId={clientId} />
+              <HuduAssetMappingManager key={clientId} clientId={clientId} />
             ) : assets?.state === 'error' || assets?.state === 'no_password_access' ? (
               <Alert id="hudu-client-tab-assets-error" variant="destructive">
                 <AlertDescription>

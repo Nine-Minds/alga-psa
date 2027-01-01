@@ -8,6 +8,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Knex } from 'knex';
 import knexFactory from 'knex';
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
 import { buildMergedEeMigrationsDir } from '@main-test-utils/eeMigrations';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,9 +55,11 @@ import { runUniFiFullSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiAlertFetcher } from '../../lib/integrations/unifi/alerts/reconciliationFetcher';
 import { GET as getHuduConnectionRoute } from '../../app/api/integrations/hudu/route';
 import { connectHudu, getHuduConnectionStatus, testHuduConnection } from '../../lib/actions/integrations/huduActions';
-import { getHuduCompanyMappings, setHuduCompanyMapping } from '../../lib/actions/integrations/huduMappingActions';
-import { setHuduAssetLayoutMap } from '../../lib/actions/integrations/huduLayoutMapActions';
+import { clearHuduCompanyMapping, getHuduCompanyMappings, setHuduCompanyMapping } from '../../lib/actions/integrations/huduMappingActions';
+import { createAssetTypeFromHuduLayout, setHuduAssetLayoutMap } from '../../lib/actions/integrations/huduLayoutMapActions';
 import { setHuduContactSync } from '../../lib/actions/integrations/huduContactSyncActions';
+import { clearHuduAssetMapping, getHuduAssetMappings, setHuduAssetMapping } from '../../lib/actions/integrations/huduAssetMappingActions';
+import { getHuduAssetMappingRows, setHuduAssetMappingRow } from '../../lib/integrations/hudu/assetMapping';
 import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
 import { connectHuduIntegration, getHuduIntegration, mergeHuduSettings, setHuduSyncRunState, touchHuduIntegrationLastSynced } from '../../lib/integrations/hudu/huduIntegrationRepository';
 import * as huduIntegrationRepository from '../../lib/integrations/hudu/huduIntegrationRepository';
@@ -519,7 +522,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       expect(persistState).toHaveBeenCalledTimes(1);
       expect(persistState.mock.calls[0][2]).toMatchObject(outcome === 'failure'
         ? { status: 'error', error: failure.message, summary: { errors: [failure.message] } }
-        : { status: 'completed', error: null });
+        : { status: 'completed', error: expect.stringMatching(/connection changed/i) });
       expect(await persistState.mock.results[0].value).toBe(false);
       expect(await getHuduIntegration(db, tenant)).toEqual(replacementState);
       expect(result).toEqual({ error: expect.objectContaining({ message: expect.stringMatching(/connection changed/i) }) });
@@ -541,6 +544,235 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
         server.closeAllConnections();
       });
     }
+  });
+
+  describe('Hudu instance-bound asset and settings operations', () => {
+    let server: ReturnType<typeof httpServer>;
+    let origin: string;
+    let requestCount: number;
+    let respondToAssets: (instance: string, response: import('node:http').ServerResponse) => void | Promise<void>;
+
+    beforeEach(async () => {
+      vi.stubEnv('HUDU_ALLOW_INSECURE_URL', 'true');
+      requestCount = 0;
+      respondToAssets = (instance, response) => {
+        response.end(JSON.stringify({ assets: [
+          { id: 41, name: instance, primary_serial: instance, fields: [{ label: 'Owner', value: instance }] },
+          ...(instance === 'b' ? [{ id: 42, name: 'Second' }] : [{ id: 42, name: 'Archived', archived: true }]),
+        ] }));
+      };
+      server = httpServer(async (request, response) => {
+        requestCount += 1;
+        if (request.url?.includes('/api/v1/assets?')) {
+          await respondToAssets(request.url.split('/')[1], response);
+        } else {
+          response.end(JSON.stringify({
+            companies: [], asset_passwords: [],
+            asset_layout: { id: 7, name: 'Fixture layout type', fields: [] },
+          }));
+        }
+      });
+      await new Promise<void>((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+      origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    });
+
+    afterEach(async () => {
+      clearHuduReferenceCacheForTenant(state.tenant);
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    });
+
+    async function connect(instance: string, apiKey = originalKey) {
+      const result = await connectHudu({ baseUrl: `${origin}/${instance}`, apiKey });
+      if (result.success !== true || !result.data.instanceId) throw new Error('Fixture connection failed');
+      return result.data.instanceId;
+    }
+
+    async function mapCompany(knex: Knex, clientId: string) {
+      expect(await setHuduCompanyMappingRow(knex, state.tenant, { clientId, huduCompanyId: 7 }))
+        .toMatchObject({ ok: true });
+    }
+
+    async function createAssets(knex: Knex, clientId: string) {
+      const tenant = state.tenant;
+      await knex('clients').insert({ tenant, client_id: clientId, client_name: 'Fixture client' });
+      return insertTestAssets(knex, [41, 42, 43].map((id) => ({
+        tenant, client_id: clientId, asset_tag: `fixture-${id}`, asset_type: 'workstation',
+        name: `Original ${id}`, serial_number: `Serial ${id}`, status: 'active',
+        attributes: JSON.stringify({ other: { keep: true }, hudu_fields: [] }),
+      })));
+    }
+
+    it('preserves mapped B when a delayed A response returns conflicting and archived assets', async () => {
+      const tenant = randomUUID();
+      const clientId = randomUUID();
+      const actorUserId = randomUUID();
+      state.tenant = tenant;
+      state.knex.mockResolvedValue(db);
+      const entered = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const respond = respondToAssets;
+      respondToAssets = async (instance, response) => {
+        if (instance === 'a') {
+          entered.resolve();
+          await resume.promise;
+        }
+        await respond(instance, response);
+      };
+      const run = () => runHuduTenantSync(tenant, { importNew: false, actorUserId });
+      let old: ReturnType<typeof run> | undefined;
+      try {
+        await db('tenants').insert({ tenant, client_name: 'Fixture MSP', email: `${tenant}@example.test` });
+        await db('users').insert({ tenant, user_id: actorUserId, username: actorUserId,
+          email: `${actorUserId}@example.test`, hashed_password: 'fixture' });
+        const assets = await createAssets(db, clientId);
+        const mapAssets = async () => {
+          await mapCompany(db, clientId);
+          for (const [index, asset] of assets.slice(0, 2).entries()) {
+            expect(await setHuduAssetMappingRow(db, tenant, {
+              assetId: asset.asset_id, huduAssetId: 41 + index, huduCompanyId: 7, metadata: { stale: index === 0 },
+            })).toMatchObject({ ok: true });
+          }
+        };
+        await connect('a');
+        await mapAssets();
+        old = run();
+        const settled = old.catch((error: Error) => error);
+        await Promise.race([entered.promise, settled.then(() => { throw new Error('A ended before the asset request'); })]);
+        await connect('b');
+        await mapAssets();
+        const snapshot = async () => ({
+          assets: await db('assets').where({ tenant }).orderBy('asset_id'),
+          mappings: (await getHuduAssetMappingRows(db, tenant)).sort((a, b) => a.id.localeCompare(b.id)),
+          connection: await getHuduIntegration(db, tenant),
+        });
+        expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({ state: 'ok', fromCache: false });
+        const before = await snapshot();
+        expect(before.mappings).toHaveLength(2);
+        resume.resolve();
+        expect(await settled).toMatchObject({ message: expect.stringMatching(/connection changed/i) });
+        expect(await snapshot()).toEqual(before);
+        expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({
+          state: 'ok', fromCache: true, items: expect.arrayContaining([expect.objectContaining({ id: 41, name: 'b' })]),
+        });
+        expect(await run()).toMatchObject({ errors: [], items_updated: 2, stale: 0 });
+        expect(await db('assets').where({ tenant, asset_id: assets[0].asset_id }).first())
+          .toMatchObject({ name: 'b', serial_number: 'b', attributes: { other: { keep: true } } });
+        expect((await getHuduAssetMappingRows(db, tenant)).every((row) =>
+          row.metadata?.stale === false && row.last_synced_at instanceof Date)).toBe(true);
+      } finally {
+        resume.resolve();
+        await old?.catch(() => undefined);
+        await db('asset_history').where({ tenant }).delete();
+        await db('assets').where({ tenant }).delete();
+        await db('clients').where({ tenant }).delete();
+        await db('users').where({ tenant }).delete();
+        await db('tenants').where({ tenant }).delete();
+      }
+    });
+
+    it.each(['with metadata', 'without metadata', 'clear'] as const)('rejects a delayed A technician edit (%s)', async (operation) => {
+      const tenant = state.tenant;
+      const clientId = randomUUID();
+      const [first, second] = await createAssets(trx, clientId);
+      const instanceId = await connect('a');
+      await mapCompany(trx, clientId);
+      const oldMapping = await setHuduAssetMappingRow(trx, tenant, {
+        assetId: first.asset_id, huduCompanyId: 7, huduAssetId: 41,
+      });
+      if (oldMapping.ok !== true) throw new Error('Fixture mapping failed');
+      expect(await getHuduAssetMappings(clientId)).toMatchObject({
+        state: 'ok', huduCompanyId: '7', instanceId,
+        assets: expect.arrayContaining([expect.objectContaining({ mapping: { mapping_id: oldMapping.mapping.id,
+          asset_id: first.asset_id, asset_name: first.name, stale: false } })]),
+      });
+
+      const replacement = await connect('b');
+      await mapCompany(trx, clientId);
+      expect(await setHuduAssetMappingRow(trx, tenant, {
+        assetId: first.asset_id, huduCompanyId: 7, huduAssetId: 41,
+      })).toMatchObject({ ok: true });
+      const snapshot = await getHuduAssetMappingRows(trx, tenant);
+      const edit = (identity: string) => {
+        const binding = { clientId, huduCompanyId: '7', instanceId: identity };
+        return operation === 'clear'
+          ? clearHuduAssetMapping({ ...binding, huduAssetId: 41 })
+          : setHuduAssetMapping({
+              ...binding, assetId: second.asset_id, huduAssetId: 42,
+              ...(operation === 'with metadata' ? { metadata: { hudu_asset_name: 'Second' } } : {}),
+            });
+      };
+      expect(await edit(instanceId)).toMatchObject({ success: false, error: expect.stringMatching(/reload.*retry/i) });
+      if (operation === 'clear') {
+        expect(await clearHuduAssetMapping({
+          clientId, huduCompanyId: '7', instanceId, mappingId: oldMapping.mapping.id,
+        })).toMatchObject({ success: false, code: 'connection_changed' });
+      }
+      expect(await getHuduAssetMappingRows(trx, tenant)).toEqual(snapshot);
+      expect(await getHuduAssetMappings(clientId)).toMatchObject({ state: 'ok', huduCompanyId: '7', instanceId: replacement });
+      expect(await edit(replacement)).toMatchObject({ success: true });
+    });
+
+    it.each(['save company', 'clear company', 'save layout', 'create type', 'save contacts'] as const)(
+      'requires the originating settings identity to %s', async (operation) => {
+        const tenant = state.tenant;
+        const clientId = randomUUID();
+        const old = await connect('a');
+        const current = await connect('b');
+        await mapCompany(trx, randomUUID());
+        const edit = (identityValue?: string | null) => {
+          const instanceId = identityValue as string;
+          const identity = identityValue === undefined ? {} as { instanceId: string } : { instanceId };
+          switch (operation) {
+            case 'save company':
+              return setHuduCompanyMapping({ clientId, huduCompanyId: 8, metadata: { hudu_company_name: 'Company' }, ...identity });
+            case 'clear company':
+              return clearHuduCompanyMapping({ huduCompanyId: 7, ...identity });
+            case 'save layout':
+              return setHuduAssetLayoutMap({ '7': 'workstation' }, instanceId);
+            case 'create type':
+              return createAssetTypeFromHuduLayout({ layoutId: 7, ...identity });
+            case 'save contacts':
+              return setHuduContactSync({ layout_ids: [7] }, instanceId);
+          }
+        };
+        const snapshot = () => Promise.all([
+          getHuduIntegration(trx, tenant),
+          trx('tenant_external_entity_mappings').where({ tenant }).orderBy('id'),
+          trx('asset_type_registry').where({ tenant }).orderBy('slug'),
+        ]);
+        const before = await snapshot();
+        for (const identity of [undefined, null, 'invalid', old]) {
+          expect(await edit(identity)).toMatchObject({ success: false, error: expect.stringMatching(/reload.*retry/i) });
+          expect(await snapshot()).toEqual(before);
+        }
+        expect(await connect('b', otherKey)).toBe(current);
+        expect(await edit(current)).toMatchObject({ success: true });
+      }
+    );
+
+    it('keeps redirect guidance in the persisted Sync all report and sends no second request', async () => {
+      const tenant = state.tenant;
+      const clientId = randomUUID();
+      await connect('a');
+      await mapCompany(trx, clientId);
+      const redirectTarget = origin + '/redirect-fixture';
+      respondToAssets = (_instance, response) => {
+        response.writeHead(302, { Location: redirectTarget }).end();
+      };
+      requestCount = 0;
+      const report = await runHuduTenantSync(tenant, { importNew: false, actorUserId: randomUUID() });
+      expect(requestCount).toBe(1);
+      expect(report.asset_redirect_blocked).toBe(true);
+      expect(report.errors).toHaveLength(1);
+      expect(report.errors[0].includes(redirectTarget)).toBe(false);
+      expect(report.errors[0]).toMatch(/endpoint redirected.*final endpoint URL/i);
+      expect(await getHuduIntegration(trx, tenant)).toMatchObject({
+        sync_error: report.errors[0], settings: { last_sync: report },
+      });
+    });
   });
 
   it.each(['mapped', 'unmapped'])('blocks Hudu use after a published instance change fails in Postgres, then recovers (%s)', async (mappingState) => {
@@ -637,7 +869,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       expect(await setHuduCompanyMapping({
         clientId,
         huduCompanyId: 7,
-        connectedAt: originalGeneration,
+        instanceId: originalGeneration,
         metadata: { hudu_company_name: 'Obsolete selection' },
       })).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/i) });
       expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBeNull();

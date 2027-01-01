@@ -2,7 +2,7 @@ import { getSecretProviderInstance, type ISecretProvider } from '@alga-psa/core/
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type { Knex } from 'knex';
 import { parseCredentialEnvelope, readCommittedSecret, readLegacySecrets, withCredentialLock } from '../credentialPersistence';
-import { getHuduIntegration, type HuduIntegrationRecord } from './huduIntegrationRepository';
+import { getHuduIntegration, huduInstanceId, type HuduIntegrationRecord } from './huduIntegrationRepository';
 import { buildHuduApiBaseUrl } from './outboundUrl';
 
 export const HUDU_SECRET_KEYS = {
@@ -161,22 +161,29 @@ export async function resolveHuduCredentials(
   return checkConnection(credentials, await readConnection());
 }
 
+export class HuduConnectionChangedError extends HuduCredentialsError {
+  constructor() {
+    super('The Hudu connection changed. Reload the connection and retry.');
+  }
+}
+
+export function assertHuduInstance(row: HuduIntegrationRecord | null, instanceId: string): asserts row is HuduIntegrationRecord {
+  if (typeof instanceId !== 'string' || !instanceId || instanceId !== huduInstanceId(row)) {
+    throw new HuduConnectionChangedError();
+  }
+}
+
 // Serialize instance-specific settings writes with connection changes.
 // Callers must perform outbound requests before entering this transaction.
 export async function writeHuduConnectionSettings<T>(
   knex: Knex,
   tenant: string,
-  connectedAt: string | null | undefined,
-  write: (connection: Knex) => Promise<T>,
+  instanceId: string,
+  write: (connection: Knex, row: HuduIntegrationRecord) => Promise<T>,
 ): Promise<T> {
-  if (connectedAt === undefined) return write(knex);
-
   return withCredentialLock(knex, tenant, async (trx) => {
     const row = await getHuduIntegration(trx, tenant);
-    const current = row?.connected_at ? new Date(row.connected_at).toISOString() : null;
-    if (!row?.is_active || current !== connectedAt) {
-      throw new HuduCredentialsError('The Hudu connection changed. Reload the connection and retry.');
-    }
-    return write(trx);
+    assertHuduInstance(row, instanceId);
+    return write(trx, row);
   });
 }
