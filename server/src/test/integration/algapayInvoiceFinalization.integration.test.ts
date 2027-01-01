@@ -1447,9 +1447,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       // Attempt rows carry the bank-debit columns on every migrated database.
       await (await import('../../../../ee/server/migrations/20261228031312_stripe_ach_autopay.cjs')).up(db);
       await (await import('../../../../ee/server/migrations/20261228035400_recover_stripe_ach_work.cjs')).up(db);
-      const submissionMigration = await import('../../../../ee/server/migrations/20261221223106_mark_unsubmitted_recovered_autopay.cjs');
+      const submissionMigration = await import('../../../../ee/server/migrations/20270101044055_mark_unsubmitted_recovered_autopay.cjs');
       await submissionMigration.up(db);
-      const reservationMigration = await import('../../../../ee/server/migrations/20261225014000_reserve_recovered_autopay_submission.cjs');
+      const reservationMigration = await import('../../../../ee/server/migrations/20270101044057_reserve_recovered_autopay_submission.cjs');
       await reservationMigration.up(db);
       directPayment.charge.mockReset();
       directPayment.createLink.mockReset().mockResolvedValue({
