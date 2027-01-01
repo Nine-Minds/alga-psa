@@ -117,10 +117,13 @@ describe('billing helper write permissions', () => {
       messageKey: testCase.key,
     });
 
-    expect(hasPermission).toHaveBeenCalledWith(state.user, resource, action);
     expect(writers[testCase.writer]).not.toHaveBeenCalled();
-    // This action reads the tenant's product before it checks.
-    if (testCase.name !== 'createDefaultTaxSettingsAsync') {
+    if (testCase.name === 'createDefaultTaxSettingsAsync') {
+      // This action reads the tenant's product first, so it checks inside the
+      // transaction and must reuse that connection.
+      expect(hasPermission).toHaveBeenCalledWith(state.user, resource, action, 'trx');
+    } else {
+      expect(hasPermission).toHaveBeenCalledWith(state.user, resource, action);
       expect(createTenantKnex).not.toHaveBeenCalled();
     }
   });

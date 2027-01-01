@@ -104,7 +104,7 @@ export const createDefaultTaxSettingsAsync = withAuth(async (
     if (resolveProductCode(tenantRow?.product_code).productCode === 'algadesk') {
       return null;
     }
-    if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update')) {
+    if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update', trx)) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     return createDefaultTaxSettings(trx, tenant, clientId);
