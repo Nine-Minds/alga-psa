@@ -1,33 +1,29 @@
 'use server'
 
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
-import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
-import { buildTicketCommentAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { loadPortalTicketExternalLinks } from '../../lib/portalTicketExternalLinks';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { applyCommentResponseState } from '@alga-psa/shared/lib/tickets/responseState';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
-import { mailboxOwnerReplyAuthorName } from '@alga-psa/shared/lib/tickets/mailboxOwnerReply';
 import { restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket actions intentionally compose ticketing feature APIs for client-facing workflows. */
 
 import { registerAfterCommit } from '@alga-psa/db';
 import Comment from '@alga-psa/tickets/models/comment';
-import { canWriteAttachmentTicket, reconcileCommentAttachments, filterReadableCommentAttachments } from '@shared/lib/ticketCommentAttachments';
+import { canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
+import { writeClientTicketComment } from '../../lib/clientTicketCommentWriter.server';
+import { loadPortalPublicTicketComments, portalConversationUsers, projectPortalTicketConversation } from '../../lib/clientTicketConversation.server';
+import { reconcileCommentAttachments, filterReadableCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import {
   lockPortalCommentForMutation,
-  lockThreadThenRows,
   PortalCommentRefusedError,
-  requesterVisibleCommentQuery,
 } from '@alga-psa/tickets/lib/portalCommentMutationGate';
-import { redactCommentForClient, tombstoneCommentForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { isUuidShaped, validateData } from '@alga-psa/validation';
-import { COMMENT_RESPONSE_SOURCES, IComment, IStatus, ITicket, TICKET_ORIGINS } from '@alga-psa/types';
-import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
+import { IComment, IStatus, ITicket, TICKET_ORIGINS } from '@alga-psa/types';
+import { isClientUserType } from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
 import { z } from 'zod';
 import { Knex } from 'knex';
@@ -37,7 +33,7 @@ import { TicketModel, CreateTicketInput } from '@shared/models/ticketModel';
 import { ServerEventPublisher } from '@alga-psa/event-bus';
 import { ServerAnalyticsTracker } from '@alga-psa/analytics';
 import { createTenantKnex, getConnection, tenantDb, withTransaction } from '@alga-psa/db';
-import { publishWorkflowEvent, publishStoredWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   buildPortalTicketReopenedPayload,
   buildTicketClosedPayload,
@@ -53,7 +49,7 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '@shared/lib/ticketActivity';
-import { maybeReopenBundleMasterFromChildReply, revertBundlePropagationForChild } from '@alga-psa/tickets/actions/ticketBundleUtils';
+import { revertBundlePropagationForChild } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import {
   applyTicketVisibilityFilter,
   getTicketOrigin,
@@ -67,9 +63,9 @@ import {
 } from '@alga-psa/authorization/portal/visibility';
 import { resolveAssetBillingProfileId } from '@shared/models/assetBillingProfileModel';
 import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
-import { getUserAvatarUrlsBatchAction, getContactAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
+import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { coManagedRefusalMessageKey, isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
-import { projectClientTicketDetail, projectClientTicketDocument, projectClientTicketList, type ClientTicketDetailResponse, type ClientTicketDocument, type ClientTicketListResponse } from './clientTicketProjection';
+import { projectClientTicketDetail, projectClientTicketDocument, projectClientTicketList, type ClientTicketDetailResponse, type ClientTicketDocument, type ClientTicketListResponse } from '../../lib/clientTicketProjection';
 
 const clientTicketSchema = z.object({
   title: z.string().min(1),
@@ -100,12 +96,6 @@ async function loadUserAvatarUrls(userIds: Array<string | null | undefined>, ten
 function ticketAvatarUserIds(ticket: Record<string, any>): string[] {
   return [ticket.assigned_to, ...(ticket.additional_agents ?? []).map((agent: any) => agent.user_id)]
     .filter((userId): userId is string => typeof userId === 'string' && userId.length > 0);
-}
-
-function avatarUrlFromJoinedUser(user: Record<string, any>): string | null {
-  if (typeof user.avatar_file_id !== 'string' || !user.avatar_mime_type?.startsWith('image/')) return null;
-  const timestamp = user.avatar_updated_at ? new Date(user.avatar_updated_at).getTime() : 0;
-  return `/api/documents/view/${user.avatar_file_id}?t=${timestamp}`;
 }
 
 export type ClientTicketActionError = ActionMessageError | ActionPermissionError;
@@ -554,26 +544,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
         .select('tr.additional_user_id')
         .where('tr.ticket_id', ticketId);
 
-      const usersQuery = scopedDb.table('users as u')
-        .distinct(
-          'u.user_id',
-          'u.first_name',
-          'u.last_name',
-          'u.contact_id',
-          'u.user_type',
-          'd.file_id as avatar_file_id',
-          'ef.mime_type as avatar_mime_type',
-          'd.updated_at as avatar_updated_at'
-        );
-      scopedDb.tenantJoin(usersQuery, 'document_associations as da', 'da.entity_id', 'u.user_id', {
-        type: 'left',
-        on: (join) => {
-          join.andOn('da.entity_type', '=', trx.raw('?', ['user']));
-          join.andOn('da.is_entity_logo', '=', trx.raw('?', [true]));
-        },
-      });
-      scopedDb.tenantJoin(usersQuery, 'documents as d', 'd.document_id', 'da.document_id', { type: 'left' });
-      scopedDb.tenantJoin(usersQuery, 'external_files as ef', 'd.file_id', 'ef.file_id', { type: 'left' });
+      const usersQuery = portalConversationUsers(trx, tenant);
       usersQuery.where(function(this: Knex.QueryBuilder) {
         this.whereIn('u.user_id', commentUserIdsSubquery)
           .orWhereIn('u.user_id', assignedUserIdSubquery)
@@ -602,40 +573,7 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
           'aa.relationship_type',
         );
 
-      // Portal contacts must never receive MSP-internal notes. A comment is
-      // hidden when its own is_internal flag is set or when it belongs to an
-      // internal thread (comment_threads.is_internal carries the thread root's
-      // flag — the same "internal thread" definition the MSP thread tabs use
-      // in buildTicketThreadTabState).
-      const conversationsQuery = scopedDb.table('comments');
-      scopedDb.tenantJoin(conversationsQuery, 'comment_threads as ct', 'comments.thread_id', 'ct.thread_id', { type: 'left' });
-      scopedDb.tenantJoin(conversationsQuery, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
-      // Read-time bundle provenance. Only the source comment id is selected:
-      // a bundle can span clients, so the portal must never learn (or be able
-      // to follow a link to) the master ticket.
-      scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm', 'comments.comment_id', 'bm.child_comment_id', { type: 'left' });
-      conversationsQuery
-        .select('comments.*',
-          // Keep microseconds when the conversation reorders historical comments;
-          // a distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
-          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
-          'bm.source_comment_id as bundle_mirror_source_comment_id')
-        .where({
-          'comments.ticket_id': ticketId,
-          'comments.is_internal': false,
-          // Scheduled comments are an MSP-only draft state.  Keep this in the
-          // query (rather than the UI) so portal callers cannot infer them.
-          'comments.publish_state': 'published',
-        })
-        .where(function (this: Knex.QueryBuilder) {
-          this.whereNull('ct.is_internal')
-            .orWhere('ct.is_internal', false);
-        })
-        .whereRaw('?', [mainStreamThreadSql(trx, 'ct')])
-        // Audience is an additional restriction (never a grant): thread, root and comment flags must
-        // agree on `requester`, so a damaged or relabelled row can only narrow what the portal sees.
-        .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant }, { thread: 'ct', root: 'rc', comment: 'comments', ownerTenant: 'comments.tenant' })])
-        .orderBy('comments.created_at', 'asc');
+      const conversationsQuery = loadPortalPublicTicketComments(trx, tenant, ticketId, true);
 
       const [ticket, conversations, documents, users, linkedAssets] = await Promise.all([
         ticketQuery,
@@ -694,130 +632,14 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       return ticketNotFoundError();
     }
 
-    // `usersQuery` already joins the avatar document for every commenter,
-    // assignee and additional agent. Use that row rather than issuing another
-    // association lookup for each ticket view.
-    const userAvatarUrls = new Map<string, string | null>(result.users.map((u: any) => [
-      u.user_id,
-      u.user_type === 'internal' ? avatarUrlFromJoinedUser(u) : null,
-    ]));
-    const contactIds: string[] = [...new Set<string>(result.users
-      .filter((u: any) => u.user_type === 'client' && typeof u.contact_id === 'string')
-      .map((u: any) => u.contact_id as string))];
-    let contactAvatarUrls = new Map<string, string | null>();
-    if (contactIds.length > 0) {
-      try {
-        contactAvatarUrls = await getContactAvatarUrlsBatchAction(contactIds, tenant);
-      } catch {
-        contactAvatarUrls = new Map<string, string | null>(contactIds.map((contactId) => [contactId, null]));
-      }
-    }
-
-    // Create user map, including avatar URLs
-    const usersWithAvatars = await Promise.all(result.users.map(async (userRecord: any) => {
-      let avatarUrl: string | null = userAvatarUrls.get(userRecord.user_id) ?? null;
-
-      // For client users, get their contact avatar
-      if (userRecord.user_type === 'client') {
-        avatarUrl = contactAvatarUrls.get(userRecord.contact_id) ?? null;
-      }
-
-      const userData = { ...userRecord };
-      delete userData.avatar_file_id;
-      delete userData.avatar_mime_type;
-      delete userData.avatar_updated_at;
-      delete userData.contact_id;
-      return {
-        ...userData,
-        avatarUrl,
-      };
-    }));
-
-    const userMap = usersWithAvatars.reduce((acc, userRecord) => ({
-      ...acc,
-      [userRecord.user_id]: {
-        first_name: userRecord.first_name,
-        last_name: userRecord.last_name,
-        user_id: userRecord.user_id,
-        user_type: userRecord.user_type,
-        avatarUrl: userRecord.avatarUrl
-      }
-    }), {} as Record<string, { user_id: string; first_name: string; last_name: string; user_type: string; avatarUrl: string | null }>);
-
-    const commentContactIds = Array.from(
-      new Set(
-        (result.conversations as Array<{ contact_id?: string | null }>)
-          .map((comment) => comment.contact_id)
-          .filter((contactId): contactId is string => Boolean(contactId))
-      )
+    const { conversations: conversationsWithProvenance, userAvatarUrls } = await projectPortalTicketConversation(
+      db, tenant, result.conversations, result.users, { viewerUserId: userId, canEditOwn: canUpdateComments && result.canInteract },
     );
-
-    const commentContacts = commentContactIds.length > 0
-      ? await tenantDb(db, tenant).table('contacts')
-        .select('contact_name_id', 'full_name')
-        .whereIn('contact_name_id', commentContactIds)
-      : [];
-
-    const contactMap = commentContacts.reduce((acc, contactRecord) => ({
-      ...acc,
-      [contactRecord.contact_name_id]: {
-        contact_id: contactRecord.contact_name_id,
-        full_name: contactRecord.full_name || '',
-        avatarUrl: null as string | null,
-      }
-    }), {} as Record<string, { contact_id: string; full_name: string; avatarUrl: string | null }>);
 
     const ticketRow = result.ticket as any;
     const agentsWithAvatars = (ticketRow.additional_agents ?? []).map((agent: any) => ({ name: agent.name, role: 'staff' as const, avatar_url: userAvatarUrls.get(agent.user_id) ?? null }));
     const assignedAvatar = ticketRow.assigned_to ? userAvatarUrls.get(ticketRow.assigned_to) ?? null : null;
     const safeTicket = projectClientTicketDetail({ ...ticketRow, additional_agents: agentsWithAvatars, assigned_to_avatar_url: assignedAvatar, ticket_origin: getTicketOrigin(ticketRow), has_original_email: Boolean(ticketRow.email_metadata?.messageId || ticketRow.email_metadata?.originalEmailId) });
-
-    // Every portal comment goes through the shared client projection: deleted rows become an
-    // allowlisted tombstone, all others are redacted (scheduling columns, Bcc, metadata.email).
-    // Parent masking runs on the projected objects: a reply never points at a parent the portal
-    // was not served.
-    const rawConversations = result.conversations as Array<Record<string, any>>;
-    const servedIds = new Set(rawConversations.map((c) => c.comment_id));
-    const conversationsWithProvenance = rawConversations.map((comment) => {
-      const { bundle_mirror_source_comment_id, created_at_iso, ...commentRow } = comment;
-      if (created_at_iso !== undefined) {
-        commentRow.created_at = created_at_iso;
-      }
-      const projected: Record<string, any> = commentRow.deleted_at
-        ? tombstoneCommentForClient(commentRow as any)
-        : redactCommentForClient(commentRow as any);
-      if (projected.parent_comment_id && !servedIds.has(projected.parent_comment_id)) {
-        projected.parent_comment_id = null;
-      }
-      const authorUser = commentRow.user_id ? userMap[commentRow.user_id] : undefined;
-      const authorContact = commentRow.contact_id ? contactMap[commentRow.contact_id] : undefined;
-      // A shared mailbox's reply has no user; it is named after the mailbox the client got it from.
-      const mailboxAuthorName = !commentRow.user_id && !commentRow.contact_id ? mailboxOwnerReplyAuthorName(commentRow.metadata) : null;
-      const safeAuthor = projected.actor_display_name && projected.actor_organization_name
-        ? { name: `${projected.actor_display_name} (${projected.actor_organization_name})`, role: 'collaborator' as const, avatarUrl: null }
-        : authorUser
-        ? { name: `${authorUser.first_name} ${authorUser.last_name}`.trim(), role: authorUser.user_type === 'internal' ? 'staff' as const : isInteractiveUserType(authorUser.user_type) ? 'client' as const : 'service' as const, avatarUrl: authorUser.avatarUrl }
-        : authorContact
-          ? { name: authorContact.full_name, role: 'contact' as const, avatarUrl: authorContact.avatarUrl }
-          : mailboxAuthorName
-          ? { name: mailboxAuthorName, role: 'staff' as const, avatarUrl: null }
-          : projected.is_system_generated ? { name: 'System', role: 'system' as const, avatarUrl: null } : null;
-      const commentWithoutPrivateIdentity = { ...projected };
-      delete commentWithoutPrivateIdentity.user_id;
-      delete commentWithoutPrivateIdentity.contact_id;
-      delete commentWithoutPrivateIdentity.actor_reference_id;
-      return {
-        ...commentWithoutPrivateIdentity,
-        ...(safeAuthor ? { portal_author: safeAuthor } : {}),
-        ...(!projected.deleted_at ? {
-          portal_can_edit: Boolean(canUpdateComments && result.canInteract && !projected.is_system_generated && !projected.actor_display_name && commentRow.user_id === userId),
-          portal_can_delete: Boolean(canUpdateComments && result.canInteract && !projected.is_system_generated && !projected.actor_display_name && commentRow.user_id === userId),
-        } : {}),
-        bundle_mirror_source: bundle_mirror_source_comment_id
-          ? { source_comment_id: bundle_mirror_source_comment_id }
-          : null,
-      } as IComment & { portal_author?: { name: string; role: 'staff' | 'client' | 'contact' | 'service' | 'collaborator' | 'system'; avatarUrl?: string | null }; portal_can_edit?: boolean; portal_can_delete?: boolean; bundle_mirror_source: { source_comment_id: string } | null };
-    });
 
     return {
       ...safeTicket,
@@ -844,16 +666,10 @@ export const addClientTicketComment = withAuth(async (
   { tenant },
   ticketId: string,
   content: string,
-  isInternal: boolean = false,
-  isResolution: boolean = false,
+  _isInternal: boolean = false,
+  _isResolution: boolean = false,
   parentCommentId?: string
 ): Promise<ClientTicketActionResult<boolean>> => {
-  // Client portal contacts can never create internal notes/threads. Force the
-  // flag server-side — the portal UI always passes false, but server actions
-  // are directly invocable and the caller-supplied value must not be trusted.
-  isInternal = false;
-  // Marking a resolution is MSP-only; portal callers can never set it.
-  isResolution = false;
   try {
     const userId = clientPortalUserIdOrError(user);
     if (typeof userId !== 'string') {
@@ -894,97 +710,10 @@ export const addClientTicketComment = withAuth(async (
 
       await resolveVisibleTicket(trx, tenant, userRecord.contact_id, ticketId);
 
-      let markdownContent = "";
-      try {
-        markdownContent = await convertBlockNoteToMarkdown(content);
-        console.log("Converted markdown content for client comment:", markdownContent);
-      } catch (e) {
-        console.error("Error converting client comment to markdown:", e);
-        markdownContent = "[Error converting content to markdown]";
+      const author = { ...userRecord, user_id: userId, email: user.email };
+      if (!await writeClientTicketComment(trx, tenant, author, ticketId, content, parentCommentId)) {
+        throw expectedClientTicketActionError('Parent comment not found');
       }
-
-      if (parentCommentId) {
-        const located = await tenantDb(trx, tenant).table('comments')
-          .where({ comment_id: parentCommentId, ticket_id: ticketId })
-          .first('thread_id');
-        if (!located) throw expectedClientTicketActionError('Parent comment not found');
-        // Ticket key, thread, then parent: the order the audience commands use. Then
-        // decide in a fresh read. Refusing here also keeps Comment.insert from moving a reply to a
-        // thread just made internal into a new public one.
-        await lockThreadThenRows(trx, tenant, { ticketId, threadId: located.thread_id }, 'update', async (savepoint) => {
-          await tenantDb(savepoint, tenant).table('comments')
-            .where({ comment_id: parentCommentId }).forUpdate().noWait().first('comment_id');
-        });
-        const parent = await requesterVisibleCommentQuery(trx, tenant, parentCommentId)
-          .where({ 'c.ticket_id': ticketId, 'c.thread_id': located.thread_id })
-          .first('c.comment_id');
-        if (!parent) throw expectedClientTicketActionError('Parent comment not found');
-      }
-      const commentId = await Comment.insert(trx, tenant, {
-        ticket_id: ticketId,
-        parent_comment_id: parentCommentId,
-        author_type: 'client',
-        note: content,
-        is_internal: false,
-        is_resolution: isResolution,
-        metadata: { responseSource: COMMENT_RESPONSE_SOURCES.CLIENT_PORTAL },
-        user_id: userId,
-        markdown_content: markdownContent,
-      });
-      const newComment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId }).first();
-
-      let responseStateChanged = false;
-      if (!isInternal) {
-        // Independent of the response-state tracking setting. Run before
-        // applyCommentResponseState so a freshly reopened master receives
-        // awaiting_internal in sync_updates mode.
-        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
-
-        const { previousState, newState } = await applyCommentResponseState(trx, {
-          tenant,
-          ticketId,
-          authorType: 'client',
-          isInternal: false,
-          userId,
-        });
-        responseStateChanged = newState !== previousState;
-      }
-
-      // Publish comment added event
-      await publishCommentEvent(trx, 'ticket', {
-        tenantId: tenant,
-        ticketId,
-        commentId: newComment.comment_id,
-        userId,
-        eventType: 'TICKET_COMMENT_ADDED',
-      }, async () => {
-        await persistCommentPublication(trx, {
-          eventType: 'TICKET_COMMENT_ADDED',
-          payload: buildTicketCommentAddedPayload({
-            tenantId: tenant,
-            occurredAt: newComment.created_at ?? new Date().toISOString(),
-            ticketId: ticketId,
-            commentId: newComment.comment_id,
-            userId,
-            comment: {
-              content: content,
-              author: `${userRecord.first_name} ${userRecord.last_name}`,
-              isInternal
-            }
-          })
-        }, publishStoredWorkflowEvent);
-      });
-
-      await publishTicketUpdate({
-        tenantId: tenant,
-        ticketId,
-        updatedFields: responseStateChanged ? ['comments', 'response_state'] : ['comments'],
-        updatedBy: {
-          userId,
-          displayName: `${userRecord.first_name || ''} ${userRecord.last_name || ''}`.trim() || user.email || 'Client User',
-        },
-        updatedAt: newComment.created_at instanceof Date ? newComment.created_at.toISOString() : new Date().toISOString(),
-      });
     });
 
     return true; // Return true to indicate success
@@ -1858,7 +1587,7 @@ export const finalizeClientTicketDescription = withAuth(async (
       if (
         !ticket ||
         ticket.entered_by !== userId ||
-        !await canWriteAttachmentTicket(trx, tenant, userId, ticketId)
+        !await canWriteTicket(trx, tenant, userId, ticketId)
       ) {
         throw expectedClientTicketActionError(
           'Ticket not found or access denied',

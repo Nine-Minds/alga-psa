@@ -844,8 +844,8 @@ describe('client portal ticket visibility enforcement', () => {
     // internal threads are excluded too. Scheduled (unpublished) comments are an
     // MSP-only draft state, so the query also restricts to published comments and
     // portal callers cannot infer a pending one.
+    expect(conversationsBuilder.whereIn).toHaveBeenCalledWith('comments.ticket_id', [TICKET_1]);
     expect(conversationsBuilder.where).toHaveBeenCalledWith({
-      'comments.ticket_id': TICKET_1,
       'comments.is_internal': false,
       'comments.publish_state': 'published',
     });

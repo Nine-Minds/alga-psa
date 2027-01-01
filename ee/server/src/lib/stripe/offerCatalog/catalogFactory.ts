@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import type Stripe from 'stripe';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getOperatorStripeSecretKey } from '../../payments/operatorStripeConfig';
 import { createOfferCatalog, type OfferCatalog } from './catalog';
 import { createScopeResolver, stripeLivemodeFromSecretKey } from './scope';
 
@@ -41,6 +41,5 @@ export function createBillingOfferCatalog(input: {
 
 /** Platform Stripe secret key: the secret provider first, then STRIPE_SECRET_KEY. Undefined when neither is set. */
 export async function resolveStripeSecretKey(): Promise<string | undefined> {
-  const provider = await getSecretProviderInstance();
-  return (await provider.getAppSecret('stripe_secret_key')) || process.env.STRIPE_SECRET_KEY || undefined;
+  return (await getOperatorStripeSecretKey()) ?? undefined;
 }
