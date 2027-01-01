@@ -508,11 +508,11 @@ export function GhostUsageReport({
               <>
                 <div>
                   <Label className="block mb-label" htmlFor="ghost-usage-from">{t('common.from', 'From')}</Label>
-                  <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+                  <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
                 </div>
                 <div>
                   <Label className="block mb-label" htmlFor="ghost-usage-to">{t('common.to', 'To')}</Label>
-                  <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+                  <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
                 </div>
               </>
             )}

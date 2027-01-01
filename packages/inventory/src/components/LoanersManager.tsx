@@ -651,7 +651,6 @@ export function LoanersManager({
             <DatePicker
               id="loaner-loan-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(loanDueAt)}
@@ -710,7 +709,6 @@ export function LoanersManager({
             <DatePicker
               id="loaner-extend-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(extendDueAt)}
