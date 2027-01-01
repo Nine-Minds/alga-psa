@@ -201,3 +201,20 @@ Already-finalized invoices without a UUID use their persisted invoice ID until t
 From `server/`, run `TEST_DB_NAME=invoice_repair_identity_final_fe09 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --maxWorkers=1 --coverage.enabled=false financialBulkInvoiceLifecycle.integration finalizeInvoice.authorization invoiceGeneration.zeroDollarFinalization invoiceCreditReversalLifecycle invoiceCreditReversalConcurrency`. Set `INVOICE_REAL_PDF_TEST=1` and `PUPPETEER_EXECUTABLE_PATH` for real PDF rendering. Email transport is simulated. The earlier evidence matrix still covers the other findings. Logs for this follow-up are under `/home/alga/reviews/fe09e6be-5d22-496a-b024-d071f63a5301/finalization-identity/`. Review the three same-day scenarios first, including the version stored on the original and fresh delivery rows.
 
 The repaired run passed 47 tests across the five suites (`verified.log`). The final rerun uses `TEST_DB_NAME=invoice_repair_identity_publish_fe09` and records its results in `publish.log`. The delivery cases compare the unchanged calendar dates and the distinct finalization UUIDs on the old and fresh recipient rows. The migration passed rollout lint. On the isolated baseline database, rollback and two successive upgrades preserved all six prior recipient outcomes and left their version fields null. The billing build and the server typecheck with `NODE_OPTIONS=--max-old-space-size=12288` passed (`billing-build.log` and `typecheck-final.log`). The application server was outside this verification.
+
+## January 1 repair round: merge main
+
+Starts at `d67e89bf23`; merges `main` at `c03d825596`. `main` moved to `487cb6821c` during the round. The newer commits touch no file this branch changes and use no retired export, so there is one merge commit.
+
+### Merge decisions
+
+- **Recurring profile and cycle.** The profile is resolved before billing, the cycle is derived from it, and a wrong asserted cycle is refused. A selection made up only of source records or prepaid blocks resolves the profile again from the computed charges, as the preview path does. Such a selection derives a null cycle, so the scope, persisted profile and persisted cycle agree. A client-cadence period selector always contributes a profile or throws, so charges cannot move the profile of a selection that has a cycle.
+- **Refund correction notes in the manual editor.** `updateManualInvoice` stays removed. `main` refused refund notes there; `updateInvoiceManualItems` and `addManualItemsToInvoice` now refuse them under the invoice lock with the same message (`findLinkedRefundNoteRefusal`, in `assertInvoiceEditableUnderLock`). Source invoices of an adjustment are finalized and cannot be reopened, so the editability check already covers them.
+- **`voidInvoiceLocally`** takes the locked row as `invoice`. Draft refusal reads `finalized_at`, so an outside `draft` status write keeps its draw until the following `cancelled`.
+- **Migrations** are `20270101001200`, `20270101001300` and `20270101001400`. A database that ran them under the old names needs those three `knex_migrations` rows renamed; the `up` steps are safe to run again.
+- **Send refusal.** An unfinalized invoice is told to finalize. A finalized invoice in another status is told that only status `sent` can be sent.
+- **Test adaptations.** `manualInvoiceTax.db.test.ts` gives its fake user a tenant and MSP type. `invoiceService.tenantLocalDates.test.ts` stubs `loadInvoice`, which hydrates a command response without requiring read permission.
+
+### Commands
+
+Database suites need disposable databases: `DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432`, `TEST_DB_NAME` and `DB_NAME_SERVER` set to the same name. `manualInvoiceTax.db.test.ts` requires a name starting with `test_`. The full server unit run with the billing and client-portal packages exceeds an hour in one process; run it with `--shard`. Logs are in `/home/alga/reviews/fe09e6be-5d22-496a-b024-d071f63a5301/merge-repair/`.

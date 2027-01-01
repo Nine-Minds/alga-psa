@@ -17,7 +17,7 @@ vi.mock('@alga-psa/auth', async () => {
   return {
     withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) =>
       runWithTenant(context.tenant, async () =>
-        fn({ user_id: context.userId }, { tenant: context.tenant }, ...args)),
+        fn({ user_id: context.userId, tenant: context.tenant, user_type: 'internal' }, { tenant: context.tenant }, ...args)),
     getSession: async () => ({ user: { id: context.userId } }),
   };
 });
