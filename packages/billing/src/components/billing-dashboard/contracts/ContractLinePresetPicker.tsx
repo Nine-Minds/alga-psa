@@ -47,8 +47,8 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
   labels,
   typeFilterId,
   resetFiltersId,
-  filtersClassName = 'flex flex-wrap items-center gap-2',
-  listClassName = 'overflow-y-auto border rounded-md p-2 space-y-1',
+  filtersClassName = 'flex flex-wrap items-center gap-toolbar',
+  listClassName = 'overflow-y-auto border rounded-md space-y-fact',
   currencyCode,
 }) => {
   const { t } = useTranslation('msp/contracts');

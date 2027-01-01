@@ -31,8 +31,9 @@ const buttonVariants = cva(
       },
       // The step is a minimum: a label that wraps makes the button taller instead of being cut.
       // `h-fit` and not `h-auto`, which a flex row would stretch to its tallest item.
+      // A collapsed CreateButton shows its plus alone, as wide as the step is tall.
       size: {
-        default: 'h-fit min-h-control py-1 px-control-x',
+        default: 'h-fit min-h-control py-1 px-control-x data-[create-collapsed]:w-control data-[create-collapsed]:px-0',
         /** An icon alone: a square as tall as a control, the small square, or the bare 16px icon. */
         icon: 'h-control w-control shrink-0 p-0',
         'icon-xs': 'h-control-xs w-control-xs shrink-0 p-0',
@@ -41,9 +42,9 @@ const buttonVariants = cva(
         inline: 'h-auto min-h-0 p-0 text-[length:inherit]',
         /** A button that is a whole row: as tall as its content, text at the left. */
         row: 'w-full h-fit justify-start text-left px-tile-x py-list-row',
-        xs: 'h-fit min-h-control-xs py-0.5 px-2 text-xs',
-        sm: 'h-fit min-h-control-sm py-1 px-control-x-sm rounded-md',
-        lg: 'h-fit min-h-control-lg py-1 px-[calc(var(--ui-space-control-x)*2)] rounded-md',
+        xs: 'h-fit min-h-control-xs py-0.5 px-2 text-xs data-[create-collapsed]:w-control-xs data-[create-collapsed]:px-0',
+        sm: 'h-fit min-h-control-sm py-1 px-control-x-sm rounded-md data-[create-collapsed]:w-control-sm data-[create-collapsed]:px-0',
+        lg: 'h-fit min-h-control-lg py-1 px-[calc(var(--ui-space-control-x)*2)] rounded-md data-[create-collapsed]:w-control-lg data-[create-collapsed]:px-0',
       },
       tooltip: {
         true: 'group',

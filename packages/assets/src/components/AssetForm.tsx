@@ -602,7 +602,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   }, [formData.client_id, savedContactId, t]);
 
   const getAssetTypeIcon = () => {
-    const iconClass = "h-16 w-16 text-primary-500 mb-4";
+    const iconClass = "h-16 w-16 text-primary-500 mb-block";
     
     if (asset?.workstation) return <Monitor className={iconClass} />;
     if (asset?.network_device) {

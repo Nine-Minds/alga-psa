@@ -81,7 +81,7 @@ const ClientGridCard = ({
     // Without tags the plus sign stands at the end of the card's last line instead of on a row of its
     // own, so that line leaves it room.
     const hasTags = tags.length > 0;
-    const lastLineClass = onTagsChange && !hasTags ? 'pr-6' : '';
+    const lastLineClass = onTagsChange && !hasTags ? 'max-w-[calc(100%-var(--ui-control-height-xs))]' : '';
 
     return (
         <div

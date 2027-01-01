@@ -81,7 +81,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
             <Button 
               id="dismiss-notification" 
               variant="ghost" 
-              size="icon" 
+              size="icon"
               onClick={() => onDismiss(notificationId)}
             >
               <span className="sr-only">{t('actions.dismiss', { defaultValue: 'Dismiss' })}</span>

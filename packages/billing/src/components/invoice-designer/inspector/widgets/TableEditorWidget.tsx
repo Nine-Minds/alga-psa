@@ -488,7 +488,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
       ? tableHeaderFontWeight
       : 'semibold';
 
-  const panelClass = 'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-2';
+  const panelClass = 'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset shadow-sm space-y-head';
 
   return (
     <div className="space-y-field">

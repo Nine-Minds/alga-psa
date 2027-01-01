@@ -3353,7 +3353,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     </Label>
                     <div className="flex items-center gap-toolbar mt-label">
                       <div 
-                        className="w-control-lg h-control-lg rounded border border-gray-300" 
+                        className="w-control-lg h-control-lg rounded border border-gray-300"
                         style={{ backgroundColor: priorityForm.color }}
                       />
                       <ColorPicker

@@ -266,8 +266,8 @@ export default function ClientKBArticleView({
           const renderCell = (cell: any, ci: number, isHeader: boolean) => {
             const Tag = isHeader ? 'th' : 'td';
             const className = isHeader
-              ? 'border border-border px-3 py-2 bg-muted text-left font-semibold'
-              : 'border border-border px-3 py-2 align-top';
+              ? 'border border-border px-cell-x py-list-row bg-muted text-left font-semibold'
+              : 'border border-border px-cell-x py-list-row align-top';
             // ProseMirror cell: object with content array of paragraphs
             if (cell && typeof cell === 'object' && !Array.isArray(cell) && Array.isArray(cell.content)) {
               return (

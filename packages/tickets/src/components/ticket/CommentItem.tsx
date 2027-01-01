@@ -200,9 +200,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
   onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
-  // The hidden buttons share the name's line; at full height they pushed the text away from it.
-  const iconActionClass = isCompact ? 'h-5 w-7 p-0 [@media(pointer:coarse)]:h-control-xs' : undefined;
-  const textActionClass = isCompact ? 'h-5 px-2 [@media(pointer:coarse)]:h-control-xs' : undefined;
+  const iconActionSize = isCompact ? 'icon-xs' : 'icon';
+  const textActionSize = isCompact ? 'xs' : 'sm';
   // The client portal's read never carries these; hideInternalTab is the second lock.
   const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
@@ -764,11 +763,6 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 )}
                 {timeEntries.map((entry, index) => {
                   const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
-                  const chipProps = {
-                    ...withDataAutomationId({ id: chipId }),
-                    className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
-                    title: t('conversation.timeLog.chip', 'Time logged with this comment'),
-                  };
                   const label = (
                     <>
                       <Clock className="h-3 w-3" aria-hidden="true" />
@@ -779,19 +773,26 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       })}
                     </>
                   );
-                  return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
-                    <Button
+                  const opens = onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId;
+                  return (
+                    <Badge
                       key={entry.entry_id}
-                      id={chipId}
-                      variant="link"
-                      title={chipProps.title}
-                      size="inline" className={`${chipProps.className} `}
-                      onClick={() => onOpenTimeEntry(entry.entry_id)}
+                      {...(opens ? {} : withDataAutomationId({ id: chipId }))}
+                      className="shrink-0 border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] font-medium text-[rgb(var(--color-text-600))]"
+                      title={t('conversation.timeLog.chip', 'Time logged with this comment')}
                     >
-                      {label}
-                    </Button>
-                  ) : (
-                    <span key={entry.entry_id} {...chipProps}>{label}</span>
+                      {opens ? (
+                        <Button
+                          id={chipId}
+                          variant="link"
+                          size="inline"
+                          className="gap-fact text-inherit"
+                          onClick={() => onOpenTimeEntry(entry.entry_id)}
+                        >
+                          {label}
+                        </Button>
+                      ) : label}
+                    </Badge>
                   );
                 })}
                 {isOpenerComment && (
@@ -915,7 +916,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
               )}
             </div>
             {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
-              <div className={`c-actions ${isCompact ? 'flex space-x-toolbar' : 'space-x-toolbar'}`}>
+              // The buttons share the name's line, which stays as tall as its text. Only the larger buttons of
+              // a touch screen get the room they take.
+              <div className={`c-actions space-x-toolbar ${isCompact ? 'flex h-5 items-center [@media(pointer:coarse)]:h-auto' : ''}`}>
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
                   <EmojiPickerPopover
@@ -925,8 +928,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`${commentId}-add-reaction-button`}
                       variant="ghost"
-                      size="icon"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       aria-label={tCommon('reactions.add', 'React')}
                     >
                       <SmilePlus className="w-4 h-4" />
@@ -938,8 +940,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`copy-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="icon"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => void handleCopyComment()}
                       aria-label={copyCommentLabel}
                     >
@@ -955,8 +956,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <Button
                     id={`reply-comment-${conversation.comment_id}-button`}
                     variant="ghost"
-                    size="icon"
-                    className={iconActionClass}
+                    size={iconActionSize}
                     onClick={() => onReply(conversation)}
                     aria-label={t('conversation.replyCommentAriaLabel', 'Reply to comment')}
                   >
@@ -967,10 +967,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <>
                     {conversation.publish_state === 'scheduled' && (
                       <>
-                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
+                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size={textActionSize} disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
                           {t('conversation.reschedule', 'Reschedule')}
                         </Button>
-                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
+                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size={textActionSize} disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
                           {t('conversation.cancel', 'Cancel')}
                         </Button>
                         {scheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{scheduleError}</p>}
@@ -979,8 +979,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canEdit && <Button
                       id={`edit-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="icon"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => onEdit?.(conversation)}
                       aria-label={t('conversation.editCommentAriaLabel')}
                     >
@@ -989,8 +988,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canDelete && <Button
                       id={`delete-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="icon"
-                      className={iconActionClass}
+                      size={iconActionSize}
                       onClick={() => onDelete?.(conversation)}
                       aria-label={t('conversation.deleteCommentAriaLabel')}
                     >

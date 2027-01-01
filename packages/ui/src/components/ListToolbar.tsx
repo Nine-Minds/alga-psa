@@ -72,6 +72,24 @@ export const LIST_FILTER_DENSITY_PRESETS: ReadonlyArray<ListFilterDensity> = [
   { filterPadding: LIST_PADDING_PLUS_12, filterGap: FILTER_GAP_PLUS_8, filterControlClass: FILTER_CONTROL_PLUS_4 },
 ];
 
+/**
+ * The list's rows for each density step, same index. `[&>td_*]:!text-[Xpx]` makes what stands inside a
+ * cell follow the row's text size.
+ */
+export const LIST_ROW_DENSITY_CLASSES: ReadonlyArray<string> = [
+  '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]',
+  '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]',
+  '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]',
+  '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]',
+  '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]',
+];
+
 /** The preset index for a 0-100 density level on a step-10 slider. */
 export function listDensityIndex(level: number, step = 10): number {
   return Math.min(LIST_FILTER_DENSITY_PRESETS.length - 1, Math.max(0, Math.round(level / step)));

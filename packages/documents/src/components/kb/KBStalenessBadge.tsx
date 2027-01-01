@@ -39,12 +39,12 @@ export default function KBStalenessBadge({
   }
 
   const iconClass = size === 'sm' ? 'w-3 h-3' : 'w-4 h-4';
-  const badgeClass = size === 'sm' ? 'text-xs px-1.5 py-0.5' : '';
 
   if (isOverdue) {
     return (
       <Badge
-        className={`bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 ${badgeClass} ${className}`}
+        size={size}
+        className={`bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 ${className}`}
         title={t('staleness.tooltips.reviewOverdue', {
           defaultValue: 'Review was due {{date}}',
           date: formatDate(dueDate),
@@ -66,7 +66,8 @@ export default function KBStalenessBadge({
   // Due soon (within 7 days)
   return (
     <Badge
-      className={`bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300 ${badgeClass} ${className}`}
+      size={size}
+      className={`bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300 ${className}`}
       title={t('staleness.tooltips.reviewDue', {
         defaultValue: 'Review due {{date}}',
         date: formatDate(dueDate),

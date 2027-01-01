@@ -127,7 +127,7 @@ const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{6})$/;
 const toPickerHexColor = (value: string): string | null => (HEX_COLOR_RE.test(value) ? value : null);
 
 const panelClass =
-  'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-2';
+  'rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset shadow-sm space-y-head';
 
 type ColorControlProps = {
   domBaseId: string;

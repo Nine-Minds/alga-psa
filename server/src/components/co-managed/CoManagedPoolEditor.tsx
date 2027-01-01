@@ -14,7 +14,7 @@ import { announceCoManagedAccessChanged } from './accessRefresh';
 import CoManagedPoolQuantity from './CoManagedPoolQuantity';
 import { useCoManagedUnitPrice } from './useCoManagedUnitPrice';
 
-const GHOST_ACTION = 'inline-flex items-center gap-0.5 text-xs font-semibold text-primary-600 hover:text-primary-800 whitespace-nowrap';
+const GHOST_ACTION = 'inline-flex items-center gap-fact text-xs font-semibold text-primary-600 hover:text-primary-800 whitespace-nowrap';
 
 /**
  * Hosted sponsor pool editor. Increases the absolute purchased pool, permits reductions and

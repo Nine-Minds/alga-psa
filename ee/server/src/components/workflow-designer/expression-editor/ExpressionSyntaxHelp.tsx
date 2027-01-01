@@ -110,7 +110,7 @@ export const getExpressionSyntaxFunctions = (): ExpressionSyntaxFunction[] =>
 // Expressions stay on one line and scroll sideways in the narrow config panel, so a sample never
 // breaks mid-token.
 const CODE_SAMPLE_CLASS =
-  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] px-1 py-0.5 text-[11px] text-[rgb(var(--color-text-800))]';
+  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] p-inset text-[11px] text-[rgb(var(--color-text-800))]';
 
 export interface ExpressionSyntaxHelpProps {
   /** Prefix for element ids; the toggle gets `${idPrefix}-syntax-help-toggle`. */

@@ -21,7 +21,7 @@ import {
 } from './textTemplate';
 
 const TEXT_INPUT_CLASSES =
-  'w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60';
+  'w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x py-fact text-sm text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60';
 
 const OPEN_PLACEHOLDER_BEFORE_CARET = /\{\{\s*([A-Za-z_$][A-Za-z0-9_$.[\]-]*)?$/;
 

@@ -315,7 +315,7 @@ export const EmptyPipeline: React.FC<{
     : compact
       ? t('pipeline.emptyBranchPrompt', { defaultValue: 'Add a step to this branch' })
       : t('pipeline.emptySelectPrompt', { defaultValue: 'Select a step from the panel to get started.' });
-  const className = `flex w-full flex-col items-center justify-center ${compact ? 'py-3 px-3' : 'py-8 px-4'} border-2 border-dashed rounded-lg transition-colors ${
+  const className = `flex w-full flex-col items-center justify-center ${compact ? 'p-inset' : 'p-empty'} border-2 border-dashed rounded-lg transition-colors ${
     isActive
       ? 'border-primary-400 bg-primary-50 dark:bg-primary-500/15'
       : 'border-gray-300 bg-gray-50 dark:border-[rgb(var(--color-border-300))] dark:bg-[rgb(var(--color-background))]'

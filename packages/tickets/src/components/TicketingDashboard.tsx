@@ -64,6 +64,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
   LIST_FILTER_DENSITY_PRESETS,
+  LIST_ROW_DENSITY_CLASSES,
   ListCard,
   ListPage,
   ListPageActions,
@@ -289,29 +290,10 @@ const normalizeTicketListDensityLevel = (value: number): number => {
   return Math.round(clamped / TICKET_LIST_DENSITY_STEP) * TICKET_LIST_DENSITY_STEP;
 };
 
-// Indexed by zoom/10; `[&>td_*]:!text-[Xpx]` forces descendant elements to follow the row font-size.
-// `tagSize` scales tag padding/gap/icons (font already tracks the row override); sm for the compact
-// half, md for the spacious half — md matches the look tags have at the spacious end today.
-// These MUST be literal strings so Tailwind's scanner generates the arbitrary utilities — do not
-// build them via interpolation.
-// The filter band's padding, gap and control size per density step live with the shared list toolbar
-// (LIST_FILTER_DENSITY_PRESETS); this table keeps the ticket-specific body and row sizing, same index.
-const TICKET_LIST_DENSITY_PRESETS: ReadonlyArray<{
-  tableRowDensity: string;
-  tagSize: TagSize;
-}> = [
-  { tableRowDensity: '[&>td]:!py-[max(1px,calc(var(--ui-space-list-row)-10px))] [&>td]:!text-[11px] [&>td_*]:!text-[11px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(2px,calc(var(--ui-space-list-row)-8px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[max(3px,calc(var(--ui-space-list-row)-6px))] [&>td]:!text-[12px] [&>td_*]:!text-[12px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-4px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)-2px)] [&>td]:!text-[13px] [&>td_*]:!text-[13px]', tagSize: 'sm' },
-  { tableRowDensity: '[&>td]:!py-list-row [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+2px)] [&>td]:!text-[14px] [&>td_*]:!text-[14px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+4px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+8px)] [&>td]:!text-[15px] [&>td_*]:!text-[15px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+12px)] [&>td]:!text-[16px] [&>td_*]:!text-[16px]', tagSize: 'md' },
-  { tableRowDensity: '[&>td]:!py-[calc(var(--ui-space-list-row)+16px)] [&>td]:!text-[17px] [&>td_*]:!text-[17px]', tagSize: 'md' },
-];
+// Indexed by zoom/10. `tagSize` scales tag padding/gap/icons (the font already tracks the row's); sm for
+// the compact half, md for the spacious half — md matches the look tags have at the spacious end today.
+// The row's own sizes, and the filter band's, live with the shared list toolbar, same index.
+const TICKET_LIST_TAG_SIZES: ReadonlyArray<TagSize> = ['sm', 'sm', 'sm', 'sm', 'sm', 'md', 'md', 'md', 'md', 'md', 'md'];
 
 // Module scope has no hook to read the app locale from, so the printing helpers
 // take it as an argument rather than defaulting to the browser's.
@@ -847,10 +829,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const densityClasses = useMemo(() => {
     const index = Math.min(
-      TICKET_LIST_DENSITY_PRESETS.length - 1,
+      TICKET_LIST_TAG_SIZES.length - 1,
       Math.max(0, Math.round(ticketListDensityLevel / TICKET_LIST_DENSITY_STEP))
     );
-    return { ...LIST_FILTER_DENSITY_PRESETS[index], ...TICKET_LIST_DENSITY_PRESETS[index] };
+    return {
+      ...LIST_FILTER_DENSITY_PRESETS[index],
+      tableRowDensity: LIST_ROW_DENSITY_CLASSES[index],
+      tagSize: TICKET_LIST_TAG_SIZES[index],
+    };
   }, [ticketListDensityLevel]);
 
 

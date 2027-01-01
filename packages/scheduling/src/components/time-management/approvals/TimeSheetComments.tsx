@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ITimeSheetComment, TimeSheetStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -44,19 +45,19 @@ export function TimeSheetComments({
     const getCommentTypeDisplay = (isApprover: boolean): {
         className: string;
         text: string;
-        wrapperClassName: string;
+        variant: BadgeVariant;
     } => {
         if (isApprover) {
             return {
                 className: 'text-orange-600',
                 text: t('approval.labels.approver', { defaultValue: 'Approver' }),
-                wrapperClassName: 'text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded'
+                variant: 'warning'
             };
         }
         return {
             className: '',
             text: t('approval.labels.employee', { defaultValue: 'Employee' }),
-            wrapperClassName: 'text-xs bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 px-2 py-1 rounded'
+            variant: 'default-muted'
         };
     };
 
@@ -76,9 +77,9 @@ export function TimeSheetComments({
                                         {comment.user_name}
                                     </span>
                                 </p>
-                                <span className={commentType.wrapperClassName}>
+                                <Badge variant={commentType.variant}>
                                     {commentType.text}
-                                </span>
+                                </Badge>
                             </div>
                             <p className="text-sm text-gray-500">
                                 {formatDate(new Date(comment.created_at), {

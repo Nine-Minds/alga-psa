@@ -434,12 +434,10 @@ export const TagManager: React.FC<TagManagerProps> = ({
     && !showEmptyChoices
     && (!existingOnly || (choicesLoaded && hasUnappliedChoice));
 
-  const gapClass = size === 'sm' ? 'gap-0.5' : size === 'lg' ? 'gap-1.5' : 'gap-1';
-
   return (
     <>
-      <div className={`flex flex-wrap items-center ${gapClass} overflow-visible ${className}`}>
-        <div className={`flex flex-wrap ${gapClass}`}>
+      <div className={`flex flex-wrap items-center gap-fact overflow-visible ${className}`}>
+        <div className="flex flex-wrap gap-fact">
           <TagList
             tags={tags}
             readOnly={readOnly}

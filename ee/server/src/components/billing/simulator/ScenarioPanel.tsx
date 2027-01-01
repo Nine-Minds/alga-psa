@@ -321,9 +321,9 @@ function defaultConfiguration(
 }
 
 const fieldClass =
-  "min-w-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-800))]";
+  "min-w-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] h-control px-control-x text-xs text-[rgb(var(--color-text-800))]";
 const fieldLabelClass =
-  "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[rgb(var(--color-text-500))]";
+  "flex min-w-0 flex-col gap-label text-[11px] font-medium text-[rgb(var(--color-text-500))]";
 
 const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   lines,

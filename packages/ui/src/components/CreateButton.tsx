@@ -10,19 +10,6 @@ import { Button, type ButtonProps } from './Button';
 import Spinner from './Spinner';
 import { Tooltip } from './Tooltip';
 
-// Literal strings, so Tailwind generates them. A collapsed button is as wide as its size step is tall.
-const COLLAPSED = {
-  default: 'data-[create-collapsed]:w-control data-[create-collapsed]:px-0',
-  xs: 'data-[create-collapsed]:w-control-xs data-[create-collapsed]:px-0',
-  sm: 'data-[create-collapsed]:w-control-sm data-[create-collapsed]:px-0',
-  lg: 'data-[create-collapsed]:w-control-lg data-[create-collapsed]:px-0',
-  icon: '',
-  'icon-xs': '',
-  'icon-bare': '',
-  inline: '',
-  row: '',
-} as const;
-
 /** The variants with white text on a solid fill, which need the white spinner. */
 const SOLID = ['default', 'destructive', 'accent', 'secondary'];
 
@@ -93,7 +80,7 @@ export function CreateButton({
           onFocus?.(event);
           if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
         }}
-        className={cn(COLLAPSED[size], variant === 'link' && LINK, className)}
+        className={cn(variant === 'link' && LINK, className)}
         {...(collapse === 'always' ? { 'data-create-collapsed': '' } : null)}
       >
         {href ? <Link href={href}>{content}</Link> : content}

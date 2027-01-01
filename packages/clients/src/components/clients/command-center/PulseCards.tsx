@@ -68,7 +68,7 @@ export function CardShell({ id, title, action, footerLinks, className = '', chil
   );
 }
 
-const CONTACT_ICON_CLASS = 'inline w-3 h-3 -mt-0.5 mr-1';
+const CONTACT_ICON_CLASS = 'inline w-3 h-3 -mt-title mr-fact';
 
 const timeAgoDays = (iso: string): number =>
   Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));

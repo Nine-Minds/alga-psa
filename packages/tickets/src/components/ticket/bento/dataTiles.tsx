@@ -168,7 +168,7 @@ function ScheduleRow({
       </div>
     </>
   );
-  const rowClass = `flex items-center gap-3 ${entry.isUpcoming ? '' : 'opacity-60'}`;
+  const rowClass = `flex items-center gap-toolbar ${entry.isUpcoming ? '' : 'opacity-60'}`;
 
   if (!onOpen) {
     return <div id={id} className={rowClass}>{body}</div>;
