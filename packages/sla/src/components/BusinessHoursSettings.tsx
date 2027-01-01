@@ -721,7 +721,7 @@ export function BusinessHoursSettings() {
       <Dialog
         isOpen={isScheduleDialogOpen}
         onClose={handleCloseScheduleDialog}
-        title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'Create schedule' })}
+        title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'New schedule' })}
         id="schedule"
         footer={
           <FormActions
@@ -829,7 +829,7 @@ export function BusinessHoursSettings() {
       <Dialog
         isOpen={isHolidayDialogOpen}
         onClose={handleCloseHolidayDialog}
-        title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
+        title={t('sla.businessHours.dialog.newHoliday', { defaultValue: 'New holiday' })}
         id="holiday"
         footer={
           <FormActions
