@@ -218,3 +218,5 @@ Starts at `d67e89bf23`; merges `main` at `c03d825596`. `main` moved to `487cb682
 ### Commands
 
 Database suites need disposable databases: `DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432`, `TEST_DB_NAME` and `DB_NAME_SERVER` set to the same name. `manualInvoiceTax.db.test.ts` requires a name starting with `test_`. The full server unit run with the billing and client-portal packages exceeds an hour in one process; run it with `--shard`. Logs are in `/home/alga/reviews/fe09e6be-5d22-496a-b024-d071f63a5301/merge-repair/`.
+
+`main` then moved to `5e461ac1fc` with exported-draft voiding, which conflicted in three invoice files, so there is a second merge. Operator voids (`voidInvoice`, `InvoiceService.voidInvoice`) pass `allowExportedDraft` to `voidInvoiceLocally`, which then applies main's `findInvoiceVoidStateRefusal` to a draft that was never finalized. External, inbound and Alga-only voids keep refusing such drafts. `exportedInvoiceDeletion.integration.test.ts` needed a tenant on its fake user, because the invoice permission checks require one.
