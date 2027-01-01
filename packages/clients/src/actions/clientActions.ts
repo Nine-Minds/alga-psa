@@ -2,6 +2,7 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertAssignableInvoiceTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import {
   normalizeBillingCurrencyCode,
   syncSystemManagedDefaultContractCurrency,
@@ -102,6 +103,8 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+const TEMPLATE_NOT_FOUND_MESSAGE = 'Invoice template not found. It may have been updated or deleted. Please refresh and try again.';
+
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
@@ -119,6 +122,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
     }
     if (error.message === 'Client not found') {
       return actionError('Client not found', 'msp/clients:errors.client.notFound');
+    }
+    if (error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError(TEMPLATE_NOT_FOUND_MESSAGE, 'msp/invoicing:errors.template.notFoundRefresh');
     }
   }
 
@@ -430,6 +436,17 @@ export const updateClient = withAuth(async (
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
+
+      // A changed layout needs the client in the caller's scope and a layout the tenant can use.
+      if (changedBillingFields.includes('invoice_template_id')) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new Error('Client not found');
+        }
+        if (updateObject.invoice_template_id) {
+          await assertAssignableInvoiceTemplate(trx, tenant, updateObject.invoice_template_id);
+        }
+      }
 
       const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
       const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
