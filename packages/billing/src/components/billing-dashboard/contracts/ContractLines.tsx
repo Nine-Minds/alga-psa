@@ -2413,7 +2413,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                   const type = serviceConfig.configuration.configuration_type;
                                   if (!['Fixed', 'Hourly', 'Usage'].includes(type)) {
                                     return (
-                                      <div key={configId} className="rounded-lg border border-warning p-4 space-y-2">
+                                      <div key={configId} className="rounded-lg border border-warning p-card space-y-field">
                                         <p className="font-semibold">{serviceConfig.service.service_name}</p>
                                         <p className="text-sm">
                                           {t('contractLines.services.unsupportedConfiguration', {
