@@ -244,7 +244,8 @@ export default function DocumentFilters({
               }}
               className="flex-1"
             />
-            <button
+            <Button
+              id="document-filters-sort-order"
               onClick={() => {
                 const newOrder = filters.sortOrder === 'asc' ? 'desc' : 'asc';
                 onFiltersChange({
@@ -252,7 +253,8 @@ export default function DocumentFilters({
                   sortOrder: newOrder
                 });
               }}
-              className="p-inset border border-gray-300 rounded-md hover:bg-gray-50"
+              variant="outline"
+              size="icon"
               title={sortTooltip(filters.sortBy, filters.sortOrder)}
             >
               {filters.sortOrder === 'asc' ? (
@@ -260,7 +262,7 @@ export default function DocumentFilters({
               ) : (
                 <ArrowDown className="h-4 w-4" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
 

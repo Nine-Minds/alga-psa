@@ -417,9 +417,9 @@ function Calendar({ occurrences, selectedId, onSelect }: { occurrences: AssetMai
     <div className="mb-head flex items-center justify-between">
       <div className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{formatDate(month, { month: 'long', year: 'numeric' })}<Badge variant="default-muted" className="ml-toolbar">{t('maintenanceCommandCenter.calendar.dueCount', { defaultValue: '{{count}} due', count: monthCount })}</Badge></div>
       <div className="flex items-center gap-toolbar">
-        <button id="maintenance-calendar-prev" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-md border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-sm text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]">‹</button>
-        <button id="maintenance-calendar-today" onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))} className="rounded-md border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-xs font-medium text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]">{t('maintenanceCommandCenter.calendar.today', { defaultValue: 'Today' })}</button>
-        <button id="maintenance-calendar-next" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-md border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-sm text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]">›</button>
+        <Button id="maintenance-calendar-prev" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} variant="outline" size="xs">‹</Button>
+        <Button id="maintenance-calendar-today" onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))} variant="outline" size="xs">{t('maintenanceCommandCenter.calendar.today', { defaultValue: 'Today' })}</Button>
+        <Button id="maintenance-calendar-next" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} variant="outline" size="xs">›</Button>
       </div>
     </div>
     <div className="grid grid-cols-7 border-b border-[rgb(var(--color-border-200))] pb-line">{WEEKDAY_LABEL_DEFAULTS.map((fallback, day) => <div key={fallback} className="px-fact text-center text-[11px] font-medium uppercase tracking-wide text-[rgb(var(--color-text-400))]">{weekdayName(day, t)}</div>)}</div>

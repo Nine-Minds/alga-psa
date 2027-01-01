@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { createPortal } from 'react-dom';
 import { Paperclip, Plus, Link, FileText, File, Download, X, ChevronRight, ChevronDown } from 'lucide-react';
 import type { IDocument } from '@alga-psa/types';
@@ -608,7 +609,7 @@ export default function TaskDocumentsSimple({
         {/* Document list */}
         {loading ? (
           <div className="flex justify-center py-empty">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
+            <Spinner size="xs" />
           </div>
         ) : (isPendingMode ? (pendingDocuments || []).length === 0 : documents.length === 0) ? (
           <div className="text-center py-empty text-gray-500 text-sm">
@@ -799,7 +800,7 @@ export default function TaskDocumentsSimple({
               </div>
             ) : isLoadingContent ? (
               <div className="flex justify-center items-center h-full">
-                <div className="animate-spin rounded-full h-control w-control border-b-2 border-gray-900"></div>
+                <Spinner size="sm" />
               </div>
             ) : (isCreatingNew || isEditMode) && !isClosing ? (
               <TextEditor

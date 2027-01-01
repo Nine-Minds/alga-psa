@@ -315,13 +315,14 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                     </div>
                   </div>
                   <div className="flex items-center gap-toolbar">
-                    <button
-                      type="button"
+                    <Button
+                      id={`compose-text-output-up-${output.id}`}
                       aria-label={t('composeText.moveUpAria', {
                         defaultValue: 'Move {{label}} up',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === 0}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -329,14 +330,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-down-${output.id}`}
                       aria-label={t('composeText.moveDownAria', {
                         defaultValue: 'Move {{label}} down',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || index === outputs.length - 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -344,14 +346,15 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      id={`compose-text-output-remove-${output.id}`}
                       aria-label={t('composeText.deleteAria', {
                         defaultValue: 'Delete {{label}}',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
+                      variant="ghost"
+                      size="icon-xs"
                       disabled={disabled || outputs.length === 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -359,7 +362,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {(outputErrors.label.length > 0 || outputErrors.stableKey.length > 0) && (

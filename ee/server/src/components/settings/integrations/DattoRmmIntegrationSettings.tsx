@@ -648,40 +648,42 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             className="w-full"
           />
           {/* A suggestion is never applied on its own; the admin confirms it. */}
-          {!m.client_id && m.suggested_client_id && (
-            <Button
-              id={`datto-rmm-site-suggestion-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
-            >
-              <Lightbulb className="h-3 w-3" />
-              {t('integrations.rmm.datto.client.suggested', {
-                defaultValue: 'Suggested: {{client}}',
-                client: m.suggested_client_name || m.suggested_client_id,
-              })}
-            </Button>
-          )}
-          {/* Or make one named after the site (links instead if that name exists). */}
-          {!m.client_id && (
-            <Button
-              id={`datto-rmm-site-create-client-${m.mapping_id}`}
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={creatingClientsFor !== null || busy}
-              onClick={() => void handleCreateClients([m.mapping_id])}
-            >
-              <Plus className="h-3 w-3" />
-              {creatingClientsFor === m.mapping_id
-                ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
-                : t('integrations.rmm.datto.client.create', {
-                    defaultValue: 'Create client "{{name}}"',
-                    name: m.external_organization_name || m.external_organization_id,
-                  })}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {!m.client_id && m.suggested_client_id && (
+              <Button
+                id={`datto-rmm-site-suggestion-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
+              >
+                <Lightbulb className="h-3 w-3" />
+                {t('integrations.rmm.datto.client.suggested', {
+                  defaultValue: 'Suggested: {{client}}',
+                  client: m.suggested_client_name || m.suggested_client_id,
+                })}
+              </Button>
+            )}
+            {/* Or make one named after the site (links instead if that name exists). */}
+            {!m.client_id && (
+              <Button
+                id={`datto-rmm-site-create-client-${m.mapping_id}`}
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={creatingClientsFor !== null || busy}
+                onClick={() => void handleCreateClients([m.mapping_id])}
+              >
+                <Plus className="h-3 w-3" />
+                {creatingClientsFor === m.mapping_id
+                  ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
+                  : t('integrations.rmm.datto.client.create', {
+                      defaultValue: 'Create client "{{name}}"',
+                      name: m.external_organization_name || m.external_organization_id,
+                    })}
+              </Button>
+            )}
+          </div>
         </div>
       ),
     },

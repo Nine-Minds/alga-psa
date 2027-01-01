@@ -1174,9 +1174,9 @@ const ClientPortalSettings = () => {
                 currentBackgroundColor={portalSidebarColor || '#0C111D'}
                 onSave={(color) => setPortalSidebarColor(color || '')}
                 trigger={
-                  <button
-                    type="button"
-                    className="flex h-control items-center gap-toolbar px-inset-x border border-[rgb(var(--color-border-400))] rounded-md transition-colors w-fit"
+                  <Button
+                    id="portal-theme-pair-trigger"
+                    variant="outline"
                     disabled={brandingLoading || brandingSaving}
                     data-automation-id="client-portal-sidebar-color-picker"
                   >
@@ -1185,7 +1185,7 @@ const ClientPortalSettings = () => {
                       style={{ backgroundColor: portalSidebarColor || '#0C111D' }}
                     />
                     <span className="text-sm">{portalSidebarColor || '#0C111D'}</span>
-                  </button>
+                  </Button>
                 }
                 showTextColor={false}
                 previewType="circle"

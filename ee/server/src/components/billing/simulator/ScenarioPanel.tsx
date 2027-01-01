@@ -623,11 +623,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               )}
             >
               {!expanded && (
-                <button
-                  type="button"
+                <Button
+                  id={`simulator-line-expand-${line.key}`}
                   aria-expanded={false}
                   onClick={() => toggleLine(line.key)}
-                  className="flex w-full items-start gap-toolbar rounded-md bg-[rgb(var(--color-background))] px-inset-x py-list-row text-left hover:bg-[rgb(var(--color-primary-50))]"
+                  variant="ghost"
+                  size="row"
+                  className="items-start bg-[rgb(var(--color-background))] font-normal"
                 >
                   <ChevronRight className="mt-title h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
                   <span className="min-w-0 flex-1">
@@ -680,14 +682,14 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       defaultValue: "Edit rules",
                     })}
                   </span>
-                </button>
+                </Button>
               )}
 
               {expanded && (
                 <>
                   <div className="flex items-center gap-toolbar">
-                    <button
-                      type="button"
+                    <Button
+                      id={`simulator-line-collapse-${line.key}`}
                       aria-expanded={true}
                       aria-label={t(
                         "contractSimulator.scenario.collapseDetailsFor",
@@ -697,10 +699,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         },
                       )}
                       onClick={() => toggleLine(line.key)}
-                      className="rounded p-fact text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-100))]"
+                      variant="ghost"
+                      size="icon-xs"
                     >
                       <ChevronRight className="h-4 w-4 rotate-90" />
-                    </button>
+                    </Button>
                     <input
                       aria-label={t(
                         "contractSimulator.scenario.fields.lineName",

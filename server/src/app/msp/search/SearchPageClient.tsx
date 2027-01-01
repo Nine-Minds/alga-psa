@@ -372,7 +372,7 @@ export default function SearchPageClient({
         )}
 
         {!isUpdatingQuery && !showEmptyState && (initialCursor || initialResult.nextCursor) && (
-          <nav className="flex items-center justify-between border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
+          <nav className="flex items-center justify-between gap-toolbar border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
             {initialCursor ? (
               <Button id="app-search-pagination-prev" variant="outline" asChild>
                 <a href={buildPageUrl(previousCursor, previousCursorStack)}>{t('search.pagination.previous')}</a>

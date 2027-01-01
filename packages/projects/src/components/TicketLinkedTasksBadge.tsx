@@ -184,10 +184,12 @@ export default function TicketLinkedTasksBadge({
               );
             }
             return (
-              <button
+              <Button
+                id={`linked-task-${task.link_id}`}
                 key={task.link_id}
-                type="button"
-                className="w-full text-left px-inset-x py-list-row hover:bg-[rgb(var(--color-border-100))] flex items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+                variant="ghost"
+                size="row"
+                className="justify-between border-b border-[rgb(var(--color-border-100))] last:border-b-0 font-normal"
                 onClick={() => handleOpenTask(task)}
                 disabled={openingTaskId === task.task_id}
               >
@@ -216,7 +218,7 @@ export default function TicketLinkedTasksBadge({
                     <ExternalLink className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
                   )}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>

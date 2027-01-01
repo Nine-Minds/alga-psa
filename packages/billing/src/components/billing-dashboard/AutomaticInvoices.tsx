@@ -2431,13 +2431,16 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           {Object.keys(errors).length > 0 && (
             <Alert variant="destructive" className="relative mb-block">
               <AlertDescription>
-                <button
+                <Button
+                  id="automatic-invoices-dismiss-errors"
                   onClick={() => setErrors({})}
-                  className="absolute top-2 right-2 p-fact hover:bg-destructive/20 rounded-full transition-colors"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute top-2 right-2"
                   aria-label={t('common.actions.close', { defaultValue: 'Close' })}
                 >
                   <X className="h-5 w-5" />
-                </button>
+                </Button>
                 <h4 className="font-semibold mb-head">
                   {t(AUTOMATIC_INVOICE_ERROR_TITLE_KEYS[errorOperation], {
                     defaultValue:
@@ -3557,12 +3560,14 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 />
                               ))}
                             </ul>
+                            <div className="mt-head flex flex-wrap gap-toolbar">
                             {actionableStatuses.map((status, index) => (
                               <Button key={`${status.client_contract_line_id}:${status.service_id}`} id={`preview-record-usage-${previewIndex}-${index}-button`}
-                                variant="outline" className="mt-head" onClick={() => navigateToUsage(previewClientId, status)}>
+                                variant="outline" onClick={() => navigateToUsage(previewClientId, status)}>
                                 {t('automaticInvoices.dialogs.preview.recordScopedUsage', {service: status.service_name ?? status.service_id, line: status.contract_line_name ?? status.client_contract_line_id, defaultValue: `Record usage: ${status.service_name ?? status.service_id} — ${status.contract_line_name ?? status.client_contract_line_id}`})}
                               </Button>
                             ))}
+                            </div>
                           </div>
                         )}
                         {reportedPeriodTotalStatuses.length > 0 && (

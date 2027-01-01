@@ -830,17 +830,16 @@ export default function Header({
         <PaymentFailedBanner />
         <TrialBanner />
         {showWorkflowQuickAsk ? (
-          <button
+          <Button
             id="workflow-designer-ask-ai"
-            type="button"
-            className="inline-flex items-center gap-toolbar rounded-md px-inset-x py-list-row text-sm font-medium text-[rgb(var(--color-primary-600))] transition-colors hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2"
+            variant="ghost"
             aria-label={t('header.quickAsk.ariaLabel', { defaultValue: 'Ask AI about this workflow' })}
             title={t('header.quickAsk.shortcutHint', { defaultValue: 'Open Quick ask for workflow guidance' })}
             onClick={handleWorkflowQuickAskOpen}
           >
             <Sparkles className="h-5 w-5" />
             <span className="hidden lg:inline">{t('header.quickAsk.title', { defaultValue: 'Ask AI' })}</span>
-          </button>
+          </Button>
         ) : null}
         <QuickCreateMenu t={t} initialPermissions={directoryShell?.permissions} />
         <ResourcesMenu t={t} userEmail={userData?.email} />

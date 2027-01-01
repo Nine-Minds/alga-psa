@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useRouter } from 'next/navigation';
 import { Button, FieldWarnings, Input, Label, Alert, AlertDescription } from '@alga-psa/ui/components';
 import { Eye, EyeOff } from 'lucide-react';
@@ -224,12 +225,8 @@ export default function RegisterForm() {
             }`}
             placeholder={t('auth.emailPlaceholder')}
             aria-describedby="email-status"
+            trailingAdornment={isCheckingEmail && <Spinner size="button" />}
           />
-          {isCheckingEmail && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-              <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
-            </div>
-          )}
         </div>
         <FieldWarnings warnings={fieldWarnings.email ?? []} />
         <div id="email-status" className="text-sm mt-fact">
@@ -334,7 +331,7 @@ export default function RegisterForm() {
       >
         {isLoading ? (
           <>
-            <span className="animate-spin">⚬</span>
+            <Spinner size="button" />
             {t('auth.register.creatingAccount')}
           </>
         ) : t('auth.register.createAccount')}

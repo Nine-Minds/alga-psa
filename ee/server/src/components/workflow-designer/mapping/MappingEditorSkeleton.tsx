@@ -10,6 +10,8 @@
  */
 
 import React from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -121,7 +123,7 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
       {message && (
         <div className="flex items-center justify-center py-empty">
           <div className="flex items-center gap-toolbar text-gray-500">
-            <div className="w-4 h-4 border-2 border-[rgb(var(--color-border-300))] border-t-primary-500 rounded-full animate-spin" />
+            <Spinner size="button" />
             <span className="text-sm">{message}</span>
           </div>
         </div>
@@ -217,9 +219,9 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
 
       {canRetry && (
         <div className="space-y-head">
-          <button
+          <Button
+            id="mapping-editor-retry"
             onClick={onRetry}
-            className="px-tile-x py-list-row bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
           >
             {retryCount > 0
               ? t('mappingEditor.error.retryWithCount', {
@@ -228,7 +230,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
                   defaultValue: 'Retry ({{retryCount}}/{{maxRetries}})',
                 })
               : t('mappingEditor.error.retry', { defaultValue: 'Retry' })}
-          </button>
+          </Button>
 
           {retryCount > 0 && (
             <p className="text-xs text-gray-400">

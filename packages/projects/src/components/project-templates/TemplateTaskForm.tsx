@@ -1209,14 +1209,16 @@ export function TemplateTaskForm({
                               </Badge>
                             )}
                           </div>
-                          <button
-                            type="button"
+                          <Button
+                            id={`template-task-dependency-remove-${dep.id}`}
                             onClick={() => removeDependency(dep)}
-                            className="text-destructive hover:text-destructive p-fact"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-destructive"
                             title={t('templates.taskForm.removeDependency', 'Remove dependency')}
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </Button>
                         </div>
                       );
                     })}

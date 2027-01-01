@@ -11,6 +11,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo, forwardRef, useImperativeHandle } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import Editor, { loader, useMonaco } from '@monaco-editor/react';
 import type * as monaco from 'monaco-editor';
@@ -581,15 +582,16 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
             style={{ whiteSpace: singleLine ? 'pre' : 'pre-wrap' }}
           />
           {!disabled && !readOnly && value ? (
-            <button
-              type="button"
+            <Button
               id={idPrefix ? `${idPrefix}-expr-clear` : undefined}
               aria-label={t('expressionEditor.clearAriaLabel', { defaultValue: 'Clear expression' })}
               onClick={() => { handleChange(''); plainTextAreaRef.current?.focus(); }}
-              className="m-fact shrink-0 rounded px-fact py-title text-[10px] font-medium text-gray-500 hover:bg-[rgb(var(--color-border-100))] hover:text-gray-800"
+              variant="ghost"
+              size="xs"
+              className="m-fact shrink-0"
             >
               {t('expressionEditor.clear', { defaultValue: 'Clear' })}
-            </button>
+            </Button>
           ) : null}
         </div>
       );

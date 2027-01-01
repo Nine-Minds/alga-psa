@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -204,7 +205,7 @@ export default function ShareLinkDialog({
           {/* Existing Links */}
           {isLoading ? (
             <div className="flex items-center justify-center py-empty">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              <Spinner size="xs" />
             </div>
           ) : (
             <>

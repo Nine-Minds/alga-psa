@@ -412,30 +412,32 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               </button>
             </div>
             <div ref={actionsRef} className={styles.phaseEditActions}>
-              <Button
-                id={`cancel-edit-phase-${phase.phase_id}`}
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCancel();
-                }}
-                title={t('phases.cancelEditing')}
-              >
-                {t('phases.cancel')}
-              </Button>
-              <Button
-                id={`save-edit-phase-${phase.phase_id}`}
-                variant="default"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSave(phase);
-                }}
-                title={t('common:actions.saveChanges')}
-              >
-                {t('common:actions.save')}
-              </Button>
+              <div className="flex flex-wrap items-center gap-toolbar">
+                <Button
+                  id={`cancel-edit-phase-${phase.phase_id}`}
+                  variant="outline"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCancel();
+                  }}
+                  title={t('phases.cancelEditing')}
+                >
+                  {t('phases.cancel')}
+                </Button>
+                <Button
+                  id={`save-edit-phase-${phase.phase_id}`}
+                  variant="default"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSave(phase);
+                  }}
+                  title={t('common:actions.saveChanges')}
+                >
+                  {t('common:actions.save')}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -532,44 +534,52 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           {!isBillingView && !phaseStructureLocked && (
             <div className="absolute right-2 bottom-2 flex gap-toolbar opacity-0 group-hover:opacity-100 bg-inherit rounded">
               {canCompletePhase && (isCompleted ? (
-                <button
+                <Button
                   id={`reopen-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onReopen?.(phase); }}
-                  className="p-fact rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('phases.reopenPhase', 'Reopen phase')}
                 >
                   <RotateCcw className="w-3 h-3" />
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   id={`complete-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
-                  className="p-fact rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-green-600"
                   title={t('phases.markComplete', 'Mark complete')}
                 >
                   <CheckCircle2 className="w-3 h-3" />
-                </button>
+                </Button>
               ))}
-              <button
+              <Button
+                id={`edit-phase-${phase.phase_id}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onEdit(phase);
                 }}
-                className="p-fact rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
+                variant="ghost"
+                size="icon-xs"
                 title={t('phases.editPhase')}
               >
                 <Pencil className="w-3 h-3" />
-              </button>
-              <button
+              </Button>
+              <Button
+                id={`delete-phase-${phase.phase_id}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(phase);
                 }}
-                className="p-fact rounded hover:bg-destructive/15 text-destructive"
+                variant="ghost"
+                size="icon-xs"
+                className="text-destructive"
                 title={t('phases.deletePhase')}
               >
                 <Trash2 className="w-3 h-3" />
-              </button>
+              </Button>
             </div>
           )}
         </>

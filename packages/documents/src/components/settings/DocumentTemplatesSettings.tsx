@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -252,7 +253,7 @@ export default function DocumentTemplatesSettings() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-32">
-        <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary"></div>
+        <Spinner size="sm" />
       </div>
     );
   }
@@ -313,8 +314,11 @@ export default function DocumentTemplatesSettings() {
           {sections.map((section) => (
             <div key={section.entityType} className="border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg">
               {/* Section header */}
-              <button
-                className="w-full flex items-center justify-between p-inset hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-50))] transition-colors rounded-t-lg"
+              <Button
+                id={`document-templates-toggle-${section.entityType}`}
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
                 onClick={() => handleToggleExpand(section.entityType)}
               >
                 <div className="flex items-center gap-toolbar">
@@ -335,7 +339,7 @@ export default function DocumentTemplatesSettings() {
                     </span>
                   )}
                 </div>
-              </button>
+              </Button>
 
               {/* Section body */}
               {section.isExpanded && (
@@ -373,12 +377,14 @@ export default function DocumentTemplatesSettings() {
                                 {folder.isClientVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                               </button>
                             )}
-                            <button
+                            <Button
+                              id={`document-templates-remove-${section.entityType}-${folder.folderPath}`}
                               onClick={() => handleRemoveFolder(section.entityType, folder.folderPath)}
-                              className="p-fact rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500"
+                              variant="ghost"
+                              size="icon-xs"
                             >
                               <Trash2 className="w-4 h-4" />
-                            </button>
+                            </Button>
                           </div>
                         );
                       })}

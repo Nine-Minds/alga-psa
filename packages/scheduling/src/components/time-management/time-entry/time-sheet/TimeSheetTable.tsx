@@ -648,11 +648,12 @@ export function TimeSheetTable({
                                                                         }}
                                                                         autoFocus
                                                                     />
-                                                                    <button
+                                                                    <Button
                                                                         id={quickAddSaveId}
-                                                                        type="button"
                                                                         data-automation-id={quickAddSaveId}
-                                                                        className="flex h-6 w-6 items-center justify-center rounded text-green-600 hover:bg-green-50"
+                                                                        variant="ghost"
+                                                                        size="icon-xs"
+                                                                        className="text-green-600"
                                                                         onClick={async (e) => {
                                                                             e.preventDefault();
                                                                             e.stopPropagation();
@@ -661,12 +662,12 @@ export function TimeSheetTable({
                                                                         title={t('timeSheetTable.saveTimeEntry', { defaultValue: 'Save time entry' })}
                                                                     >
                                                                         <Check className="h-3 w-3" />
-                                                                    </button>
-                                                                    <button
+                                                                    </Button>
+                                                                    <Button
                                                                         id={quickAddCancelId}
-                                                                        type="button"
                                                                         data-automation-id={quickAddCancelId}
-                                                                        className="flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100"
+                                                                        variant="ghost"
+                                                                        size="icon-xs"
                                                                         onClick={(e) => {
                                                                             e.preventDefault();
                                                                             e.stopPropagation();
@@ -675,7 +676,7 @@ export function TimeSheetTable({
                                                                         title={t('common.actions.cancel', { defaultValue: 'Cancel' })}
                                                                     >
                                                                         <X className="h-3 w-3" />
-                                                                    </button>
+                                                                    </Button>
                                                                 </div>
                                                             )}
                                                         </div>

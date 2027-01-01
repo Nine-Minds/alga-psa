@@ -749,10 +749,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
       ) : isAdmin && (
         <Card className="mt-block">
           <div className="p-tile">
-            <button
-              type="button"
+            <Button
+              id="user-admin-password-toggle"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-              className="w-full flex items-center justify-between text-left hover:bg-[rgb(var(--color-border-50))] p-inset rounded-md transition-colors"
+              variant="ghost"
+              size="row"
+              className="justify-between font-normal"
             >
               <span className="text-base font-medium">{t('userDetails.dialog.setPassword.title')}</span>
               {isAdminPasswordExpanded ? (
@@ -760,7 +762,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               ) : (
                 <ChevronDown className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               )}
-            </button>
+            </Button>
           </div>
           {isAdminPasswordExpanded && (
             <div className="px-tile-x pb-block">

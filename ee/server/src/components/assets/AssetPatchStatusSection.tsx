@@ -154,8 +154,11 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
   return (
     <div className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] ${className}`}>
       {/* Header */}
-      <button
-        className="w-full flex items-center justify-between p-tile text-left hover:bg-[rgb(var(--color-border-100))]"
+      <Button
+        id="asset-patch-status-toggle"
+        variant="ghost"
+        size="row"
+        className="justify-between font-normal"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-toolbar">
@@ -173,7 +176,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
         ) : (
           <ChevronDown className="h-4 w-4 text-gray-400" />
         )}
-      </button>
+      </Button>
 
       {/* Content */}
       {isExpanded && (

@@ -1906,7 +1906,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (
             <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-inset space-y-toolbar bg-slate-50 dark:bg-[rgb(var(--color-background))]">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-toolbar">
                 <Input
                   id={`attachment-label-${item.id}`}
                   value={item.label ?? ''}

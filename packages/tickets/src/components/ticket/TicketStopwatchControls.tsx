@@ -38,9 +38,6 @@ export interface TicketStopwatchControlsProps {
   onTimeEntryLogged?: () => void;
 }
 
-// Buttons stand inside the chip's own frame.
-const CHIP_BUTTON = 'h-[calc(var(--ui-control-height)-4px)] px-2';
-
 /**
  * The stopwatch on a ticket: presentational, driven by the server session in StopwatchContext
  * (plan D9). Used by BOTH the Grid layout time tile and the classic Time Entry card.
@@ -194,8 +191,8 @@ export function TicketStopwatchControls({
           <Button
             {...withDataAutomationId({ id: `${id}-stopwatch-switch` })}
             variant="soft"
-            size="sm"
-            className={`${CHIP_BUTTON} flex-shrink-0`}
+            size="xs"
+            className="flex-shrink-0"
             disabled={busy}
             onClick={handleStart}
           >
@@ -241,8 +238,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
               variant="ghost"
-              size="icon"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={handleStart}
               aria-label={t('stopwatch.start', 'Start stopwatch')}
@@ -254,8 +250,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
               variant="ghost"
-              size="icon"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={() => run(() => stopwatch.resume())}
               aria-label={t('stopwatch.resume', 'Resume stopwatch')}
@@ -267,8 +262,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
               variant="ghost"
-              size="icon"
-              className={CHIP_BUTTON}
+              size="icon-xs"
               disabled={busy}
               onClick={() => run(() => stopwatch.pause())}
               aria-label={t('stopwatch.pause', 'Pause stopwatch')}
@@ -282,8 +276,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                 variant="ghost"
-                size="icon"
-                className={CHIP_BUTTON}
+                size="icon-xs"
                 disabled={busy}
                 onClick={handleStop}
                 aria-label={t('stopwatch.stop', 'Stop and log time')}
@@ -294,8 +287,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                 variant="ghost"
-                size="icon"
-                className={CHIP_BUTTON}
+                size="icon-xs"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.requestDiscard())}
                 aria-label={t('stopwatch.discard', 'Discard stopwatch')}

@@ -699,26 +699,28 @@ export function SalesOrderDetail({
                             />
                           )
                         )}
-                        {line.track_stock && (
-                          <Button
-                            id={`so-line-print-label-${line.so_line_id}`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setLabelLine(line)}
-                          >
-                            {t('salesOrders.actions.printLabel', 'Print label')}
-                          </Button>
-                        )}
-                        {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && (
-                          <Button
-                            id={`so-line-fulfill-${line.so_line_id}`}
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() => openFulfill(line)}
-                          >
-                            {t('salesOrders.actions.fulfill', 'Fulfill')}
-                          </Button>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                          {line.track_stock && (
+                            <Button
+                              id={`so-line-print-label-${line.so_line_id}`}
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setLabelLine(line)}
+                            >
+                              {t('salesOrders.actions.printLabel', 'Print label')}
+                            </Button>
+                          )}
+                          {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && (
+                            <Button
+                              id={`so-line-fulfill-${line.so_line_id}`}
+                              size="sm"
+                              disabled={busy !== null}
+                              onClick={() => openFulfill(line)}
+                            >
+                              {t('salesOrders.actions.fulfill', 'Fulfill')}
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -1084,15 +1084,15 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
           {/* Appointment Requests Indicator */}
           {appointmentRequests.length > 0 && (
             <div className="relative">
-              <button
-                type="button"
+              <Button
+                id="ticket-appointment-requests-toggle"
                 onClick={() => setShowAppointmentTooltip(prev => !prev)}
-                className="flex items-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 p-fact rounded hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                variant="ghost"
                 title={t('properties.appointmentRequests', 'Appointment requests')}
               >
                 <CalendarCheck className="h-4 w-4 mr-toolbar" />
                 <span>{appointmentRequests.length}</span>
-              </button>
+              </Button>
 
               {showAppointmentTooltip && (
                 <>

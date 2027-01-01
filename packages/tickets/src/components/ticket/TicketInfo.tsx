@@ -1328,14 +1328,16 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   >
                     {ticket.title}
                   </h1>
-                  <button
+                  <Button
+                    id="ticket-info-edit-title"
                     onClick={() => setIsEditingTitle(true)}
-                    className="p-fact hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200 flex-shrink-0"
+                    variant="ghost"
+                    size="icon-xs"
                     title={t('info.editTitle', 'Edit title')}
                     disabled={isFieldFrozen('title')}
                   >
                     <Pencil className="w-4 h-4 text-gray-500" />
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -2022,18 +2024,20 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
             <div className="flex items-center gap-toolbar mb-head">
               <h2 className="text-lg font-semibold">{t('fields.description', 'Description')}</h2>
               {!isEditingDescription && !isFieldFrozen('description') && (
-                <button
+                <Button
+                  id="ticket-info-edit-description"
                   onClick={() => {
                     // Store original content before entering edit mode
                     originalDescriptionRef.current = descriptionContent;
                     setHasDescriptionContentChanged(false);
                     setIsEditingDescription(true);
                   }}
-                  className="p-fact hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('info.editDescription', 'Edit description')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               )}
               {emailView.switcher}
             </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface PaymentRedirectProps {
@@ -21,7 +22,7 @@ export function PaymentRedirect({ url }: PaymentRedirectProps) {
   return (
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
-        <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500 mx-auto mb-block"></div>
+        <Spinner size="sm" className="mb-block" />
         <p className="text-gray-600">{t('billing.payment.redirecting', { defaultValue: 'Redirecting to payment...' })}</p>
       </div>
     </div>

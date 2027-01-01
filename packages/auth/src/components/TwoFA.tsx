@@ -107,7 +107,7 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-block">
               {t('auth.twoFactor.instructions')}
             </p>
-            <div className="flex justify-between mb-head">
+            <div className="flex justify-between gap-toolbar mb-head">
               {code.map((digit, index): React.JSX.Element => (
                 <Input
                   key={index}

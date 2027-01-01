@@ -68,20 +68,21 @@ function CategoryTreeNode({
         onClick={() => onSelect(category.id)}
       >
         {hasChildren && (
-          <button
+          <Button
             id={`kb-category-toggle-${category.id}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-title hover:bg-muted rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
               <ChevronRight className="w-3 h-3" />
             )}
-          </button>
+          </Button>
         )}
         {!hasChildren && <span className="w-4" />}
         {isExpanded && hasChildren ? (

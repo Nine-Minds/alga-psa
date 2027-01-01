@@ -319,14 +319,16 @@ export function QuoteSendRecipientsField({
           </div>
         ) : (
           filteredRows.map((row) => (
-            <button
+            <Button
+              id={`quote-recipient-option-${row.kind}-${row.key}`}
               key={`${row.kind}:${row.key}`}
-              type="button"
               onClick={() => {
                 addRecipient(row);
                 setSearch('');
               }}
-              className="flex w-full items-center gap-toolbar rounded-sm px-inset-x py-list-row text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
+              variant="ghost"
+              size="row"
+              className="dark:focus:bg-[rgb(var(--color-border-200))] font-normal"
             >
               {row.kind === 'internal' ? (
                 <UserAvatar
@@ -352,7 +354,7 @@ export function QuoteSendRecipientsField({
                   ? t('quoteRecipients.kind.internal', { defaultValue: 'Internal' })
                   : t('quoteRecipients.kind.contact', { defaultValue: 'Contact' })}
               </Badge>
-            </button>
+            </Button>
           ))
         )}
       </div>

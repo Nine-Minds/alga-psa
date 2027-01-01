@@ -2,6 +2,7 @@
 
 // ee/server/src/components/layout/RightSidebarContent.tsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Chat } from '../chat/Chat';
 import { ChatCreditsIndicator } from '../chat/ChatCreditsIndicator';
 import * as Collapsible from '@radix-ui/react-collapsible';
@@ -487,22 +488,26 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                   >
                     <History className="h-4 w-4" />
                   </button>
-                  <button
-                    className="rounded p-fact text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                  <Button
+                    id="chat-sidebar-new-chat"
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={handleNewChat}
                     aria-label={t('sidebar.startNewChat')}
                     title={t('sidebar.startNewChat')}
                   >
                     <Plus className="h-4 w-4" />
-                  </button>
-                  <button
-                    className="rounded p-fact text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                  </Button>
+                  <Button
+                    id="chat-sidebar-hide"
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={handleHideSidebar}
                     aria-label={t('sidebar.hideSidebar')}
                     title={t('sidebar.hideSidebarTooltip')}
                   >
                     <X className="h-4 w-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -589,12 +594,15 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                           </button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <button
-                                className="mt-title rounded p-fact text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-700"
+                              <Button
+                                id={`chat-sidebar-actions-${chat.id}`}
+                                variant="ghost"
+                                size="icon-xs"
+                                className="mt-title"
                                 aria-label={t('sidebar.history.chatActionsFor', { title: getChatTitle(t, chat) })}
                               >
                                 <MoreHorizontal className="h-4 w-4" />
-                              </button>
+                              </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="min-w-[140px]">
                               <DropdownMenuItem

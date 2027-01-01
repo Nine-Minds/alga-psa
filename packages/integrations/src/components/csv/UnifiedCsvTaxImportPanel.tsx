@@ -4,6 +4,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import { StringDateRangePicker } from '@alga-psa/ui/components/DateRangePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -318,10 +319,12 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
         {/* Help Section */}
         <div className="border rounded-lg">
-          <button
-            type="button"
+          <Button
+            id="unified-csv-tax-import-help-toggle"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
+            variant="ghost"
+            size="row"
+            className="justify-between font-normal"
           >
             <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
@@ -336,7 +339,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
             ) : (
               <ChevronDown className="h-5 w-5 text-muted-foreground" />
             )}
-          </button>
+          </Button>
           {showHelp && (
             <div className="px-tile-x pb-tile-y space-y-block text-sm text-muted-foreground">
               {source === 'xero' ? (
@@ -613,7 +616,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isValidating ? (
               <>
-                <span className="animate-spin">⏳</span>
+                <Spinner size="button" />
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -627,7 +630,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isImporting ? (
               <>
-                <span className="animate-spin">⏳</span>
+                <Spinner size="button" />
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (

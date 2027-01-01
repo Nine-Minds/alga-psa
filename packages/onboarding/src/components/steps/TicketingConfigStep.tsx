@@ -1393,10 +1393,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Ticket Numbering Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-numbering"
           onClick={() => toggleSection('numbering')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Settings className="w-5 h-5 text-gray-500" />
@@ -1411,7 +1413,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.numbering && (
           <div className="p-tile border-t space-y-field">
@@ -1495,10 +1497,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Boards Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-boards"
           onClick={() => toggleSection('boards')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -1520,7 +1524,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.boards && (
           <div className="p-tile border-t space-y-field">
@@ -2065,10 +2069,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Categories Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-categories"
           onClick={() => toggleSection('categories')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
           disabled={!hasBoard()}
         >
           <div className="flex items-center gap-toolbar">
@@ -2091,7 +2097,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.categories && hasBoard() && (
           <div className="p-tile border-t space-y-field">
@@ -2628,10 +2634,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Statuses Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-statuses"
           onClick={() => toggleSection('statuses')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -2653,7 +2661,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.statuses && (
           <div className="p-tile border-t space-y-field">
@@ -3222,10 +3230,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
 
       {/* Priorities Section */}
       <div className="border rounded-lg">
-        <button
-          type="button"
+        <Button
+          id="ticketing-config-toggle-priorities"
           onClick={() => toggleSection('priorities')}
-          className="w-full px-tile-x py-tile-y flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <div className="flex items-center gap-toolbar">
             <Package className="w-5 h-5 text-gray-500" />
@@ -3247,7 +3257,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
           ) : (
             <ChevronDown className="w-4 h-4 text-gray-500" />
           )}
-        </button>
+        </Button>
 
         {expandedSections.priorities && (
           <div className="p-tile border-t space-y-field">

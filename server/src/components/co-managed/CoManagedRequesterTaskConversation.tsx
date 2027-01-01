@@ -96,14 +96,16 @@ function Messages({ tenant, userId, ...target }: RequesterTaskConversationProps 
       <p className="text-sm font-medium">{parent ? t('coManaged.conversation.reply', { defaultValue: 'Reply' }) : t('coManaged.conversation.new', { defaultValue: 'New comment' })}</p>
       <TextArea id={`${id}-message`} value={text} maxLength={100000} disabled={busy || Boolean(pending.current)} onChange={event => setText(event.target.value)} />
       {sendError && <p role="alert">{t('coManaged.conversation.unknownOutcome', { defaultValue: 'We could not confirm the save. Try again; it will not be applied twice.' })}</p>}
-      <Button id={`${id}-send`} type="submit" disabled={busy || !text.trim()}>{t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
-      {parent && !pending.current && <CreateButton
-        id={`${id}-new`}
-        variant="ghost"
-        disabled={busy}
-        onClick={() => setParent(undefined)}
-        label={t('coManaged.conversation.new', { defaultValue: 'New comment' })}
-      />}
+      <div className="flex flex-wrap items-center gap-toolbar">
+        <Button id={`${id}-send`} type="submit" disabled={busy || !text.trim()}>{t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
+        {parent && !pending.current && <CreateButton
+          id={`${id}-new`}
+          variant="ghost"
+          disabled={busy}
+          onClick={() => setParent(undefined)}
+          label={t('coManaged.conversation.new', { defaultValue: 'New comment' })}
+        />}
+      </div>
     </form>}
   </section>;
 }

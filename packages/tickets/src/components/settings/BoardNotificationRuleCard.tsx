@@ -676,18 +676,19 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
 
       {/* Collapsible Filters */}
       <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
-        <button
+        <Button
           id={`board-notification-rule-${index}-filters-toggle`}
-          type="button"
           aria-expanded={filtersExpanded}
           onClick={() => setFiltersExpanded((prev) => !prev)}
-          className="flex w-full items-center justify-between gap-toolbar px-inset-x py-list-row text-left"
+          variant="ghost"
+          size="row"
+          className="justify-between font-normal"
         >
           <span className="flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-text-700))]">
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${filtersExpanded ? '' : '-rotate-90'}`} />
             {t('ticketing.boards.editor.sections.notificationsFiltersLabel', 'Filters')}
           </span>
-        </button>
+        </Button>
 
         {filterSummaryPills.length > 0 && (
           <div

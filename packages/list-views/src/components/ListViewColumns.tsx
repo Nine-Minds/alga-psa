@@ -71,7 +71,7 @@ function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: Column
           type="button"
           variant="icon"
           size="icon-xs"
-          className="w-7 shrink-0 cursor-grab touch-none"
+          className="cursor-grab touch-none"
           title={moveLabel}
           aria-label={moveLabel}
           {...listeners}
@@ -115,7 +115,7 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
 
   const canMove = !catalog.fixedOrder;
   // Without a handle the checkboxes stand under the heading.
-  const listClass = canMove ? 'px-1' : 'px-2';
+  const listClass = canMove ? 'px-fact' : 'px-toolbar';
   const labelOf = ({ labelKey, label }: ListColumn) => (labelKey ? String(translateColumn(labelKey, { defaultValue: label })) : label);
   const idOf = (column: ListColumn) => `${id}-column-${column.id.replaceAll('_', '-').toLowerCase()}`;
 

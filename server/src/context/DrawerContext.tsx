@@ -1,6 +1,7 @@
 'use client';
 
 import Drawer from "@alga-psa/ui/components/Drawer";
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { guardActiveDismiss } from "@alga-psa/ui/components/DismissGuard";
 import React, { createContext, useContext, useEffect, useState, ReactNode, useCallback, useReducer } from 'react';
 import { Activity, ActivityType } from "server/src/interfaces/activity.interfaces";
@@ -435,7 +436,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({ content, onMount }) => {
 
   if (isLoading) {
     return <div className="flex justify-center items-center">
-      <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500"></div>
+      <Spinner size="sm" />
     </div>;
   }
 

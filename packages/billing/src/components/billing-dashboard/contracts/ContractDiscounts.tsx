@@ -238,28 +238,30 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
                     </td>
                     {!isReadOnly && (
                       <td className="py-list-row text-right whitespace-nowrap">
-                        <Button
-                          id={`edit-contract-discount-${discount.discount_id}`}
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => { setEditing(discount); setDialogOpen(true); }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          id={`toggle-contract-discount-${discount.discount_id}`}
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
-                          aria-label={discount.assignment_id
-                            ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
-                            : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
-                          onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
-                        >
-                          {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                          <Button
+                            id={`edit-contract-discount-${discount.discount_id}`}
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setEditing(discount); setDialogOpen(true); }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            id={`toggle-contract-discount-${discount.discount_id}`}
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
+                            aria-label={discount.assignment_id
+                              ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
+                              : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
+                            onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
+                          >
+                            {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                          </Button>
+                        </div>
                       </td>
                     )}
                   </tr>

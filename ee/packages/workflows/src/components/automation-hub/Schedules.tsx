@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -400,15 +401,17 @@ export default function Schedules({
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-              <button
-                className="rounded-md p-fact transition-colors hover:bg-[rgb(var(--color-border-100))]"
+              <Button
+                id={`schedule-actions-${record.id}`}
+                variant="ghost"
+                size="icon-xs"
                 aria-label={t('schedules.actions.rowMenu', {
                   defaultValue: 'Schedule actions for {{name}}',
                   name: record.name,
                 })}
               >
                 <MoreVertical className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-              </button>
+              </Button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content

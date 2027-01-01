@@ -3,6 +3,7 @@
 // Auth-owned permissions matrix UI.
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
@@ -872,7 +873,7 @@ export default function PermissionsMatrix() {
             >
               {isSaving ? (
                 <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  <Spinner size="button" />
                   {t('common:actions.saving')}
                 </>
               ) : (

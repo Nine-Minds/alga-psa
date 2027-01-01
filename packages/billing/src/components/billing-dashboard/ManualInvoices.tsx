@@ -1,6 +1,7 @@
 'use client'
 
 import { getInvoiceAdjustmentExportWarnings } from '../../actions/invoiceExportWarnings';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import {
@@ -1625,7 +1626,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       <div className="p-card">
         {loading && !isDraftAdjustments ? (
           <div className="flex items-center justify-center py-empty">
-            <div className="animate-spin rounded-full h-control w-control border-b-2 border-[rgb(var(--color-border-900))]"></div>
+            <Spinner size="sm" />
           </div>
         ) : (
           <>

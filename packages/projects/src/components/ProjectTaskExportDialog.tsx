@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -328,7 +329,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
         {/* Step 2: Exporting */}
         {step === 'exporting' && (
           <div className="text-center py-empty">
-            <div className="animate-spin rounded-full h-control-lg w-control-lg border-b-2 border-primary-500 mx-auto mb-block" />
+            <Spinner size="md" className="mb-block" />
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{exportT('exporting', 'Exporting tasks...')}</p>
           </div>
         )}

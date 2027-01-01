@@ -105,19 +105,21 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
         onClick={() => onSelect(node.path)}
       >
         {hasChildren && (
-          <button
+          <Button
+            id={`client-document-folder-toggle-${node.path}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-title hover:bg-muted rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
               <ChevronRight className="w-3 h-3" />
             )}
-          </button>
+          </Button>
         )}
         {!hasChildren && <span className="w-4" />}
         <FolderOpen className="w-4 h-4 text-muted-foreground" />

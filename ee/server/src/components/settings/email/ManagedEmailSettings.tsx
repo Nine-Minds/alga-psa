@@ -692,14 +692,15 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                         value={smtpConfig?.config.password === '***' ? '' : smtpConfig?.config.password || ''}
                         placeholder={t('managed.outbound.smtp.passwordPlaceholder')}
                         onChange={(e) => updateSmtpField('password', e.target.value)}
+                        trailingAdornment={
+                          <button
+                            type="button"
+                            onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                          >
+                            {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        }
                       />
-                      <button
-                        type="button"
-                        className="absolute inset-y-0 right-3 flex items-center"
-                        onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                      >
-                        {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
                     </div>
                   </SettingsField>
                 </div>

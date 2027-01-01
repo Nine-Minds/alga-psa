@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getTenantSettings } from '@alga-psa/tenancy/actions';
@@ -66,7 +67,7 @@ export function OnboardingProvider({ children }: OnboardingProviderProps) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-control-lg w-control-lg border-b-2 border-gray-900 mx-auto"></div>
+          <Spinner size="md" />
           <p className="mt-block text-gray-600">
             {t('common.states.loading', {
               defaultValue: 'Loading...'

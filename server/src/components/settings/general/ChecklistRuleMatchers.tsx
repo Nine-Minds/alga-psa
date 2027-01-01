@@ -224,21 +224,23 @@ export default function ChecklistRuleMatchers({
                     );
                   }}
                 />
-                {values.filter(Boolean).map((clientId) => (
-                  <Button
-                    id={`${rowId}-client-${values.indexOf(clientId)}`}
-                    key={clientId}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setValue(
-                        operatorTakesList(clause.operator) ? values.filter((value) => value !== clientId) : ''
-                      )
-                    }
-                  >
-                    {clientNames[clientId] ?? clientId} ×
-                  </Button>
-                ))}
+                <div className="flex flex-wrap gap-toolbar">
+                  {values.filter(Boolean).map((clientId) => (
+                    <Button
+                      id={`${rowId}-client-${values.indexOf(clientId)}`}
+                      key={clientId}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setValue(
+                          operatorTakesList(clause.operator) ? values.filter((value) => value !== clientId) : ''
+                        )
+                      }
+                    >
+                      {clientNames[clientId] ?? clientId} ×
+                    </Button>
+                  ))}
+                </div>
               </div>
             ) : descriptor.control === 'text' ? (
               <Input

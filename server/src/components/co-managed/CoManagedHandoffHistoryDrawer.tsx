@@ -64,9 +64,11 @@ export default function CoManagedHandoffHistoryDrawer({ resource, isOpen, onClos
       </li>)}</ol>
       {busy && <div role="status" aria-label={t('coManaged.ticket.loading')} className="h-16 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />}
       {failed && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-inset text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{t('coManaged.ticket.historyError')}</p>}
-      {(history.nextBeforeRevision !== null || failed) && loaded && <Button id="co-ticket-history-older" variant="outline" disabled={busy} onClick={() => void older()}>
-        {t(`coManaged.ticket.${failed ? 'retry' : 'older'}`)}</Button>}
-      {failed && !loaded && <Button id="co-ticket-history-retry" variant="outline" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('coManaged.ticket.retry')}</Button>}
+      <div className="flex flex-wrap items-center gap-toolbar">
+        {(history.nextBeforeRevision !== null || failed) && loaded && <Button id="co-ticket-history-older" variant="outline" disabled={busy} onClick={() => void older()}>
+          {t(`coManaged.ticket.${failed ? 'retry' : 'older'}`)}</Button>}
+        {failed && !loaded && <Button id="co-ticket-history-retry" variant="outline" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('coManaged.ticket.retry')}</Button>}
+      </div>
     </section>
   </Drawer>;
 }

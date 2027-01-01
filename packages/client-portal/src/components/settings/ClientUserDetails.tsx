@@ -484,10 +484,12 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         {canResetPassword && !isOwnProfile && (
           <Card className="mt-block">
             <div className="p-tile">
-              <button
-                type="button"
+              <Button
+                id="client-user-admin-password-toggle"
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-                className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-inset rounded-md transition-colors"
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
               >
                 <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
@@ -495,7 +497,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                 ) : (
                   <ChevronDown className="h-5 w-5 text-gray-500" />
                 )}
-              </button>
+              </Button>
             </div>
             {isAdminPasswordExpanded && (
               <CardContent>

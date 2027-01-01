@@ -424,29 +424,31 @@ export function MicrosoftCalendarProviderForm({
                             defaultValue: 'A Microsoft 365 administrator still has to approve the app registration bound to Calendar. Ask them to grant admin consent for the permissions listed below, then return here to connect Outlook Calendar.',
                           })}
                     </div>
-                    {canManageProviderSettings && providerSetupSource === 'platform' && setupProfileId && getAdminConsentUrl && (
-                      <Button
-                        id="microsoft-calendar-admin-consent-approve"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void openPlatformAdminConsent()}
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                        {t('calendar.providers.microsoft.adminConsentPending.approve', { defaultValue: 'Approve calendar access' })}
-                      </Button>
-                    )}
-                    {canManageProviderSettings && providerSetupSource !== 'platform' && (
-                      <Button
-                        id="microsoft-calendar-admin-consent-providers-link"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
-                      >
-                        {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft provider settings' })}
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-toolbar">
+                      {canManageProviderSettings && providerSetupSource === 'platform' && setupProfileId && getAdminConsentUrl && (
+                        <Button
+                          id="microsoft-calendar-admin-consent-approve"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void openPlatformAdminConsent()}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          {t('calendar.providers.microsoft.adminConsentPending.approve', { defaultValue: 'Approve calendar access' })}
+                        </Button>
+                      )}
+                      {canManageProviderSettings && providerSetupSource !== 'platform' && (
+                        <Button
+                          id="microsoft-calendar-admin-consent-providers-link"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
+                        >
+                          {t('calendar.providers.microsoft.adminConsentPending.openSettings', { defaultValue: 'Open Microsoft provider settings' })}
+                        </Button>
+                      )}
+                    </div>
                     {consentLinkError && (
                       <Alert variant="destructive" id="microsoft-calendar-admin-consent-link-error">
                         <AlertDescription>{consentLinkError}</AlertDescription>

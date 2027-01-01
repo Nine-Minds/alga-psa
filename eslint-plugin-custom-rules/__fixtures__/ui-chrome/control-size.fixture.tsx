@@ -34,3 +34,9 @@ export function ControlSizeVariants({ open }) {
     </>
   );
 }
+
+const ROW_BUTTON = 'h-8 w-full';
+
+export function ControlSizeFromConstant() {
+  return <Button className={`${ROW_BUTTON} font-normal`} />;
+}

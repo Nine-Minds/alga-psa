@@ -9,7 +9,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ListViewSummary } from '@alga-psa/types';
 import type { ListViewsController } from '../hooks/useListViews';
 import { splitListColumns } from '../lib/listColumns';
-import { MENU_LINE, MENU_MUTED, MENU_ROW_BUTTON } from './listViewMenuClasses';
+import { MENU_LINE, MENU_MUTED } from './listViewMenuClasses';
 import { ListViewMenuLook, type ListViewLook } from './ListViewMenuLook';
 import { ListViewMenuViews, type ListViewDefaults } from './ListViewMenuViews';
 import { ListViewSaveDialog } from './ListViewSaveDialog';
@@ -148,8 +148,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                   id={`${id}-save-changes-button`}
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={MENU_ROW_BUTTON}
+                  size="row"
+                  className="font-normal"
                   disabled={isSaving}
                   onClick={async () => {
                     if (await controller.saveChanges()) setOpen(false);
@@ -162,8 +162,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 id={`${id}-save-as-new-button`}
                 type="button"
                 variant="ghost"
-                size="sm"
-                className={MENU_ROW_BUTTON}
+                size="row"
+                className="font-normal"
                 disabled={isSaving}
                 onClick={() => closeAndAsk({ kind: 'create' })}
               >
@@ -174,8 +174,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                   id={`${id}-discard-changes-button`}
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={MENU_ROW_BUTTON}
+                  size="row"
+                  className="font-normal"
                   disabled={isSaving}
                   onClick={closeAnd(controller.discardChanges)}
                 >

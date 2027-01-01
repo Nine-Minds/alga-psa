@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import Link from 'next/link';
 import { listClientPortalMenuItemsForTenant, type ClientPortalMenuItem } from '../lib/actions/clientPortalExtActions';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -33,13 +34,13 @@ export function ClientExtensionsMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button
+        <Button
           id="client-extensions-menu-trigger"
-          className="px-inset-x py-list-row text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))] flex items-center gap-toolbar outline-none"
+          variant="ghost"
         >
           <span>{t('nav.sections.apps', { defaultValue: 'Apps' })}</span>
           <ChevronDown className="h-4 w-4 opacity-50" />
-        </button>
+        </Button>
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>

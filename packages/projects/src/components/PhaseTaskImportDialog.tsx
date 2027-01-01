@@ -1110,10 +1110,12 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   const unlisted = phase.tasks.length - MAX_LISTED_TASKS_PER_PHASE;
                   return (
                   <div key={phase.phase_name} className="border-b last:border-b-0">
-                    <button
-                      type="button"
+                    <Button
+                      id={`phase-import-toggle-${phase.phase_name}`}
                       onClick={() => togglePhaseExpanded(phase.phase_name)}
-                      className="w-full flex items-center gap-toolbar px-inset-x py-list-row hover:bg-[rgb(var(--color-border-50))] text-left"
+                      variant="ghost"
+                      size="row"
+                      className="font-normal"
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -1122,7 +1124,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       )}
                       <span className="font-medium">{phase.phase_name}</span>
                       <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('phaseTaskCount', '({{count}} tasks)', { count: phase.tasks.length })}</span>
-                    </button>
+                    </Button>
                     {isExpanded && (
                       <div className="px-inset-x pb-head">
                         {phase.tasks.slice(0, MAX_LISTED_TASKS_PER_PHASE).map((task, index) => (

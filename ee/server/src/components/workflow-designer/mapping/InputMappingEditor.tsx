@@ -676,10 +676,11 @@ export const MappingFieldEditor: React.FC<{
           </div>
         </button>
         {showJsonataAskAi || showRegexAskAi ? (
-          <button
+          <Button
             id={`${idPrefix}-ask-ai`}
-            type="button"
-            className="inline-flex shrink-0 items-center gap-toolbar rounded-md px-fact py-fact text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
             title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: 'Open Quick ask for transform guidance' })}
             aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: 'Ask AI for transform help' })}
             onClick={openQuickAsk}
@@ -687,7 +688,7 @@ export const MappingFieldEditor: React.FC<{
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>{t('inputMappingEditor.askAi.title', { defaultValue: 'Ask AI' })}</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -2435,10 +2436,10 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     (actionId === 'transform.query_json' && field.name === 'expression')
                     || (isRegexTransformActionId(actionId) && (field.name === 'pattern' || field.name === 'replacement'))
                   ) ? (
-                    <button
+                    <Button
                       id={`mapping-${stepId}-${field.name}-ask-ai`}
-                      type="button"
-                      className="inline-flex items-center gap-toolbar rounded-md px-fact py-fact text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
+                      variant="ghost"
+                      size="xs"
                       title={t('inputMappingEditor.askAi.shortcutHint', {
                         defaultValue: 'Open Quick ask for transform guidance'
                       })}
@@ -2450,7 +2451,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>{t('inputMappingEditor.askAi.title', { defaultValue: 'Ask AI' })}</span>
-                    </button>
+                    </Button>
                   ) : null}
                   {/* A choice the author must make is answered with the option buttons, not Fill. */}
                   {!(field.explicitChoice && field.enum?.length) && (

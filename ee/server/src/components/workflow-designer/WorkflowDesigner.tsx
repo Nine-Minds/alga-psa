@@ -8737,16 +8737,18 @@ const SchemaFieldRow: React.FC<{
         style={{ paddingLeft: depth > 0 ? `${depth * 12}px` : undefined }}
       >
         {hasChildren ? (
-          <button
+          <Button
+            id={`data-context-field-toggle-${fullPath}`}
             onClick={() => setExpanded(!expanded)}
-            className="p-title hover:bg-gray-200 rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {expanded ? (
               <ChevronDown className="w-3 h-3 text-gray-500" />
             ) : (
               <ChevronRight className="w-3 h-3 text-gray-500" />
             )}
-          </button>
+          </Button>
         ) : (
           <span className="w-4" />
         )}
@@ -8771,9 +8773,12 @@ const SchemaFieldRow: React.FC<{
         </span>
         {field.nullable && <span className="text-gray-400">| null</span>}
 
-        <button
+        <Button
+          id={`data-context-field-copy-${fullPath}`}
           onClick={handleCopy}
-          className="ml-auto opacity-0 group-hover:opacity-100 p-title hover:bg-gray-200 rounded transition-opacity"
+          variant="ghost"
+          size="icon-xs"
+          className="ml-auto opacity-0 group-hover:opacity-100"
           title={t('designer.dataContext.copyPath', { defaultValue: 'Copy {{path}}', path: fullPath })}
         >
           {copied ? (
@@ -8781,7 +8786,7 @@ const SchemaFieldRow: React.FC<{
           ) : (
             <Copy className="w-3 h-3 text-gray-500" />
           )}
-        </button>
+        </Button>
       </div>
 
       {field.description && (
@@ -8852,9 +8857,12 @@ const SchemaReferenceSection: React.FC<{
 
   return (
     <div className="border border-gray-200 rounded-md overflow-hidden">
-      <button
+      <Button
+        id={`data-context-section-toggle-${pathPrefix}`}
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-toolbar px-inset-x py-list-row bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+        variant="ghost"
+        size="row"
+        className="bg-gray-50 font-normal"
       >
         {expanded ? (
           <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -8867,7 +8875,7 @@ const SchemaReferenceSection: React.FC<{
           {fields.length}
         </Badge>
         {headerExtra}
-      </button>
+      </Button>
 
       {expanded && (
         <div className="p-inset bg-white dark:bg-[rgb(var(--color-card))] max-h-64 overflow-y-auto">

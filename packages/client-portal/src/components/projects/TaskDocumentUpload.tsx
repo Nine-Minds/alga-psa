@@ -274,28 +274,30 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         <div className="flex items-center gap-toolbar flex-shrink-0">
           {/* View button for viewable types */}
           {canView && (
-            <button
-              type="button"
+            <Button
+              id={`task-document-view-${doc.document_id}`}
               onClick={(e) => {
                 e.stopPropagation();
                 handleDocumentClick(doc);
               }}
-              className="chip-primary p-inset text-gray-400 hover: hover: rounded-lg transition-colors"
+              variant="ghost"
+              size="icon-xs"
               title={t('view', 'View')}
             >
               <Eye className="w-4 h-4" />
-            </button>
+            </Button>
           )}
 
           {/* Download button */}
-          <button
-            type="button"
+          <Button
+            id={`task-document-download-${doc.document_id}`}
             onClick={(e) => handleDownload(doc, e)}
-            className="chip-primary p-inset text-gray-400 hover: hover: rounded-lg transition-colors"
+            variant="ghost"
+            size="icon-xs"
             title={t('download', 'Download')}
           >
             <Download className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -372,11 +374,11 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         <div className="space-y-head">
           {/* Header row with upload and toggle */}
           <div className="flex items-center gap-toolbar">
-            <button
-              type="button"
+            <Button
+              id="task-documents-toggle"
               onClick={() => documents.length > 0 && setExpanded(!expanded)}
               disabled={loading || documents.length === 0}
-              className="text-gray-500 hover:text-gray-700 flex items-center gap-toolbar disabled:cursor-default disabled:hover:text-gray-500 p-fact rounded hover:bg-gray-100 transition-colors"
+              variant="ghost"
               title={loading ? '' : `${documents.length} ${documents.length === 1 ? t('file', 'file') : t('files', 'files')}`}
             >
               <Paperclip className="w-4 h-4" />
@@ -386,7 +388,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               {!loading && documents.length > 0 && (
                 expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />
               )}
-            </button>
+            </Button>
 
             <input
               ref={fileInputRef}
@@ -396,11 +398,12 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               id={`file-upload-${taskId}`}
               disabled={uploading}
             />
-            <button
-              type="button"
+            <Button
+              id="task-documents-upload"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="chip-primary hover: p-fact rounded hover: transition-colors"
+              variant="ghost"
+              size="icon-xs"
               title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload document')}
             >
               {uploading ? (
@@ -408,7 +411,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               ) : (
                 <Upload className="w-4 h-4" />
               )}
-            </button>
+            </Button>
           </div>
 
           {/* Error message */}
@@ -465,14 +468,15 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                     </div>
 
                     {/* Download button only */}
-                    <button
-                      type="button"
+                    <Button
+                      id={`task-document-row-download-${doc.document_id}`}
                       onClick={(e) => handleDownload(doc, e)}
-                      className="chip-primary p-fact text-gray-400 hover: hover: rounded transition-colors flex-shrink-0"
+                      variant="ghost"
+                      size="icon-xs"
                       title={t('download', 'Download')}
                     >
                       <Download className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 );
               })}

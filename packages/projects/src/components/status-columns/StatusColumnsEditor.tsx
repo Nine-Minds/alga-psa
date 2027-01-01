@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Circle, GripVertical, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -159,28 +160,28 @@ export function StatusColumnsEditor({
 
               {/* Arrow buttons stay as the keyboard / assistive-tech path for reordering. */}
               <div className="flex shrink-0 flex-col gap-title">
-                <button
-                  type="button"
+                <Button
                   onClick={() => void handleArrowMove(index, index - 1)}
                   disabled={index === 0 || !editable}
-                  className="rounded p-title hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('settings.statuses.move_up', 'Move up')}
                   aria-label={t('settings.statuses.move_up', 'Move up')}
                   id={`${idPrefix}-move-up-${item.id}`}
                 >
                   <ChevronUp className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   onClick={() => void handleArrowMove(index, index + 1)}
                   disabled={index === items.length - 1 || !editable}
-                  className="rounded p-title hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('settings.statuses.move_down', 'Move down')}
                   aria-label={t('settings.statuses.move_down', 'Move down')}
                   id={`${idPrefix}-move-down-${item.id}`}
                 >
                   <ChevronDown className="h-3 w-3" />
-                </button>
+                </Button>
               </div>
 
               <span className="w-6 shrink-0 text-xs font-medium text-gray-500">{index + 1}.</span>
@@ -201,16 +202,17 @@ export function StatusColumnsEditor({
               </div>
 
               {deletable && (
-                <button
-                  type="button"
+                <Button
                   onClick={() => onRequestDelete?.(item, index)}
-                  className="shrink-0 rounded p-fact text-destructive hover:bg-destructive/15"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-destructive"
                   title={t('settings.statuses.remove', 'Remove status')}
                   aria-label={t('settings.statuses.remove', 'Remove status')}
                   id={`${idPrefix}-delete-${item.id}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               )}
             </div>
             {renderRowExtra?.(item, index)}

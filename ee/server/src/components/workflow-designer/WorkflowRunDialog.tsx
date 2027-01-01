@@ -536,14 +536,16 @@ const CollapsibleSection: React.FC<{
   const [isOpen, setIsOpen] = useState(!defaultCollapsed);
   return (
     <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-      <button
-        type="button"
-        className="flex items-center justify-between w-full px-inset-x py-list-row text-sm font-medium text-gray-700 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))] transition-colors"
+      <Button
+        id={`workflow-run-section-toggle-${title}`}
+        variant="ghost"
+        size="row"
+        className="justify-between"
         onClick={() => setIsOpen((prev) => !prev)}
       >
         <span>{title}</span>
         <ChevronRight className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-      </button>
+      </Button>
       {isOpen && <div className="px-inset-x pb-block space-y-block">{children}</div>}
     </div>
   );

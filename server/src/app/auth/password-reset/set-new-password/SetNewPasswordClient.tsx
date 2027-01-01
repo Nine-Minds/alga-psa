@@ -253,20 +253,21 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                       className="w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
                       value={formData.password}
                       onChange={handleInputChange}
+                      trailingAdornment={
+                        <button
+                          id="toggle-new-password-visibility-button"
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      }
                     />
                   </Form.Control>
-                  <button
-                    id="toggle-new-password-visibility-button"
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-inset-x flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
                 </div>
               </div>
             </Form.Field>
@@ -289,20 +290,21 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                       className="w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
                       value={formData.confirmPassword}
                       onChange={handleInputChange}
+                      trailingAdornment={
+                        <button
+                          id="toggle-confirm-password-visibility-button"
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      }
                     />
                   </Form.Control>
-                  <button
-                    id="toggle-confirm-password-visibility-button"
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-inset-x flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
-                  >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
                 </div>
               </div>
             </Form.Field>

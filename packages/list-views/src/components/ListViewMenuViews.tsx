@@ -8,7 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ListViewSummary } from '@alga-psa/types';
 import type { ListViewsController } from '../hooks/useListViews';
-import { MENU_SURFACE, MENU_MUTED, MENU_ROW_BUTTON } from './listViewMenuClasses';
+import { MENU_SURFACE, MENU_MUTED } from './listViewMenuClasses';
 import { ListViewMenuHeading } from './ListViewMenuHeading';
 
 /** Sections get a search box once they hold more than this many views. */
@@ -88,8 +88,8 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           data-view-id={view.view_id}
           type="button"
           variant="ghost"
-          size="sm"
-          className={`${MENU_ROW_BUTTON} min-w-0 flex-1 hover:bg-transparent`}
+          size="row"
+          className="min-w-0 flex-1 hover:bg-transparent font-normal"
           onClick={closeAnd(() => controller.applyView(view.view_id))}
         >
           <Check className={`h-4 w-4 shrink-0 ${activeView?.view_id === view.view_id ? '' : 'opacity-0'}`} aria-hidden />
@@ -174,8 +174,8 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         id={`${id}-apply-default-view-button`}
         type="button"
         variant="ghost"
-        size="sm"
-        className={MENU_ROW_BUTTON}
+        size="row"
+        className="font-normal"
         onClick={closeAnd(() => controller.applyView(null))}
       >
         <Check className={`h-4 w-4 shrink-0 ${activeView ? 'opacity-0' : ''}`} aria-hidden />
@@ -192,7 +192,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
       </Button>
       {manage && (
         <div className="pl-indent">
-          <Button id={`${id}-save-default`} type="button" variant="ghost" size="sm" className={MENU_ROW_BUTTON} disabled={manage.isSaving} onClick={manage.onSave}>
+          <Button id={`${id}-save-default`} type="button" variant="ghost" size="row" className="font-normal" disabled={manage.isSaving} onClick={manage.onSave}>
             <Save className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {manage.scope === 'board'
               ? t('listViews.defaults.saveBoard', "Save as this board's default")
@@ -200,7 +200,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           </Button>
           {/* The default for everyone is the last layer, so it has nothing to go back to. */}
           {manage.scope === 'board' && (
-            <Button id={`${id}-reset-default`} type="button" variant="ghost" size="sm" className={MENU_ROW_BUTTON} disabled={manage.isSaving || !manage.canReset} onClick={manage.onReset}>
+            <Button id={`${id}-reset-default`} type="button" variant="ghost" size="row" className="font-normal" disabled={manage.isSaving || !manage.canReset} onClick={manage.onReset}>
               <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {t('listViews.defaults.resetBoard', 'Reset this board to the default for everyone')}
             </Button>

@@ -9,6 +9,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -231,7 +232,7 @@ export const EscalationManagerSettings: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-empty">
-        <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500" />
+        <Spinner size="sm" />
       </div>
     );
   }

@@ -502,38 +502,42 @@ export default function WorkflowList({
   const columns: ColumnDefinition<WorkflowDefinitionListItem>[] = [
     {
       title: (
-        <button
+        <Button
+          id="workflow-list-select-all"
           onClick={(e) => {
             e.stopPropagation();
             toggleSelectAll();
           }}
-          className="p-title hover:bg-[rgb(var(--color-border-100))] rounded"
+          variant="ghost"
+          size="icon-xs"
         >
           {allSelectedOnPage ? (
             <CheckSquare className="w-4 h-4 text-[rgb(var(--color-primary-500))]" />
           ) : (
             <Square className="w-4 h-4 text-[rgb(var(--color-text-400))]" />
           )}
-        </button>
+        </Button>
       ) as unknown as string,
       dataIndex: 'workflow_id',
       keep: 'always',
       sortable: false,
       kind: 'selection',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
-        <button
+        <Button
+          id={`workflow-list-select-${record.workflow_id}`}
           onClick={(e) => {
             e.stopPropagation();
             toggleWorkflowSelection(record.workflow_id);
           }}
-          className="p-title hover:bg-[rgb(var(--color-border-100))] rounded"
+          variant="ghost"
+          size="icon-xs"
         >
           {selectedWorkflows.has(record.workflow_id) ? (
             <CheckSquare className="w-4 h-4 text-[rgb(var(--color-primary-500))]" />
           ) : (
             <Square className="w-4 h-4 text-[rgb(var(--color-text-400))]" />
           )}
-        </button>
+        </Button>
       )
     },
     {
@@ -664,10 +668,10 @@ export default function WorkflowList({
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-              <button
+              <Button
                 id={`workflow-list-row-menu-${record.workflow_id}`}
-                type="button"
-                className="p-fact rounded-md hover:bg-[rgb(var(--color-border-100))] transition-colors"
+                variant="ghost"
+                size="icon-xs"
                 aria-label={t('automation.workflowList.rowMenu.ariaLabelNamed', {
                   defaultValue: 'Actions for {{name}}',
                   name: record.name,
@@ -675,7 +679,7 @@ export default function WorkflowList({
                 title={t('automation.workflowList.rowMenu.title', { defaultValue: 'Workflow actions' })}
               >
                 <MoreVertical className="w-4 h-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-              </button>
+              </Button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content

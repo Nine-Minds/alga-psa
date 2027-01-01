@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Package, ChevronDown, ChevronUp } from 'lucide-react';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -91,8 +92,11 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
   return (
     <div className={`bg-white rounded-lg border border-gray-200 ${className}`}>
       {/* Header */}
-      <button
-        className="w-full flex items-center justify-between p-tile text-left hover:bg-gray-50"
+      <Button
+        id="asset-software-inventory-toggle"
+        variant="ghost"
+        size="row"
+        className="justify-between font-normal"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-toolbar">
@@ -107,7 +111,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         ) : (
           <ChevronDown className="h-4 w-4 text-gray-400" />
         )}
-      </button>
+      </Button>
 
       {/* Content */}
       {isExpanded && (

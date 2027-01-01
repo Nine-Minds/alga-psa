@@ -953,7 +953,7 @@ export function AssetBentoLayout({
                     );
                   })}
                 </nav>
-                <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-indent sm:pr-fact pt-block">{activeView.content}</div>
+                <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-block sm:pr-fact pt-block">{activeView.content}</div>
               </div>
             </div>
           ) : null}

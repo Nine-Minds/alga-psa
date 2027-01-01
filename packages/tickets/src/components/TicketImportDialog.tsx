@@ -1375,14 +1375,14 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Clients Section --- */}
               {unmatchedClients.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('clients')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-clients" onClick={() => toggleSection('clients')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.clients', { defaultValue: 'Clients ({{count}} unmatched)', count: unmatchedClients.length })}</span>
                     <span className="flex items-center gap-toolbar">
                       {!canCreate?.clients && createNotPermittedBadge}
                       <Badge variant="error" size="sm">{t('importDialog.resolve.required', { defaultValue: 'Required' })}</Badge>
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('clients') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('clients') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedClientInfo.map(info => {
@@ -1424,14 +1424,14 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Priorities Section --- */}
               {unmatchedPriorities.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('priorities')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-priorities" onClick={() => toggleSection('priorities')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.priorities', { defaultValue: 'Priorities ({{count}} unmatched)', count: unmatchedPriorities.length })}</span>
                     <span className="flex items-center gap-toolbar">
                       {isItilBoard && <Badge variant="warning" size="sm">{t('importDialog.resolve.itilCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
                       {!isItilBoard && !canCreate?.priorities && createNotPermittedBadge}
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('priorities') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('priorities') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedPriorityInfo.map(info => {
@@ -1467,13 +1467,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Statuses Section --- */}
               {unmatchedStatuses.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('statuses')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-statuses" onClick={() => toggleSection('statuses')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.statuses', { defaultValue: 'Statuses ({{count}} unmatched)', count: unmatchedStatuses.length })}</span>
                     <span className="flex items-center gap-toolbar">
                       {!canCreate?.ticketSettings && createNotPermittedBadge}
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('statuses') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('statuses') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedStatusInfo.map(info => {
@@ -1508,7 +1508,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Categories Section --- */}
               {unmatchedCategories.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('categories')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-categories" onClick={() => toggleSection('categories')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
                       {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
                       {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-toolbar">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
@@ -1517,7 +1517,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {!isItilCategoryBoard && !canCreate?.ticketSettings && createNotPermittedBadge}
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('categories') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedCategoryInfo.map(info => {
@@ -1552,10 +1552,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Agents Section --- */}
               {unmatchedAgents.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('agents')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-agents" onClick={() => toggleSection('agents')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.agents', { defaultValue: 'Agents ({{count}} unmatched)', count: unmatchedAgents.length })}</span>
                     <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('agents') ? '' : '-rotate-90'}`} />
-                  </button>
+                  </Button>
                   {expandedSections.has('agents') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedAgentInfo.map(info => {
@@ -1591,10 +1591,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Teams Section --- */}
               {unmatchedTeams.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('teams')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-teams" onClick={() => toggleSection('teams')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.teams', { defaultValue: 'Teams ({{count}} unmatched)', count: unmatchedTeams.length })}</span>
                     <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('teams') ? '' : '-rotate-90'}`} />
-                  </button>
+                  </Button>
                   {expandedSections.has('teams') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {unmatchedTeamInfo.map(info => {
@@ -1628,13 +1628,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Contacts Section --- */}
               {effectiveUnmatchedContacts.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('contacts')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-contacts" onClick={() => toggleSection('contacts')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.contacts', { defaultValue: 'Contacts ({{count}} unmatched)', count: effectiveUnmatchedContacts.length })}</span>
                     <span className="flex items-center gap-toolbar">
                       {!canCreate?.contacts && createNotPermittedBadge}
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('contacts') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('contacts') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       {effectiveUnmatchedContactInfo.map(info => {
@@ -1698,13 +1698,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {/* --- Dates Section --- */}
               {unparsableDateGroups.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('dates')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <Button id="ticket-import-toggle-dates" onClick={() => toggleSection('dates')} variant="ghost" size="row" className="justify-between font-normal">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.dateFormats', { defaultValue: 'Date formats ({{count}} unrecognized)', count: unparsableDateGroups.length })}</span>
                     <span className="flex items-center gap-toolbar">
                       <Badge variant="warning" size="sm">{t('importDialog.resolve.needsInterpretation', { defaultValue: 'Needs interpretation' })}</Badge>
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('dates') ? '' : '-rotate-90'}`} />
                     </span>
-                  </button>
+                  </Button>
                   {expandedSections.has('dates') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
                       <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] pt-head">

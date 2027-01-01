@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { ChevronRight, ChevronDown, Package, Variable, Hash, ToggleLeft, List, Braces, FileText, AlertTriangle, Tag } from 'lucide-react';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -206,9 +207,11 @@ const TreeNode: React.FC<{
       >
         {/* Expand/collapse toggle */}
         {hasChildren ? (
-          <button
+          <Button
+            id={`source-field-toggle-${field.path}`}
             onClick={handleToggle}
-            className="p-title hover:bg-gray-200 rounded"
+            variant="ghost"
+            size="icon-xs"
             disabled={disabled}
           >
             {expanded ? (
@@ -216,7 +219,7 @@ const TreeNode: React.FC<{
             ) : (
               <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
             )}
-          </button>
+          </Button>
         ) : (
           <span className="w-4" />
         )}
@@ -289,15 +292,18 @@ const SectionHeader: React.FC<{
   expanded: boolean;
   onToggle: () => void;
 }> = ({ title, icon, count, expanded, onToggle }) => (
-  <button
+  <Button
+    id={`source-section-toggle-${title}`}
     onClick={onToggle}
-    className="flex items-center gap-toolbar w-full py-list-row px-inset-x bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
+    variant="ghost"
+    size="row"
+    className="bg-gray-50 font-normal"
   >
     {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
     {icon}
     <span className="text-sm font-semibold text-gray-700 flex-1">{title}</span>
     <Badge className="text-xs bg-gray-200 text-gray-600">{count}</Badge>
-  </button>
+  </Button>
 );
 
 /**

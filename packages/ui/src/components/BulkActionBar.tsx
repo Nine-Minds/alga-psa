@@ -48,10 +48,10 @@ export function BulkActionBar({
   if (count === 0) return null;
 
   const wrapperClass = [
-    'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3',
+    'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-toolbar',
     'bg-white dark:bg-[rgb(var(--color-card))]',
     'border border-gray-200 dark:border-[rgb(var(--color-border-200))]',
-    'rounded-lg shadow-lg px-4 py-2.5',
+    'rounded-lg shadow-lg p-tile',
     className ?? '',
   ].filter(Boolean).join(' ');
 

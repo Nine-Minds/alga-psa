@@ -1,3 +1,4 @@
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -6,14 +7,6 @@ import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workfl
 import type { TaskHistoryEntry } from '@alga-psa/workflows/persistence';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CodeBlock } from '@alga-psa/ui/components/Code';
-
-// Simple Spinner component
-function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizeClass = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-8 w-8" : "h-6 w-6";
-  return (
-    <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-primary-500 ${sizeClass}`}></div>
-  );
-}
 
 interface TaskHistoryProps {
   taskId: string;
@@ -166,7 +159,7 @@ export function TaskHistory({
   if (loading) {
     return (
       <div className={`flex justify-center items-center p-empty ${className}`}>
-        <Spinner size="md" />
+        <Spinner size="xs" />
       </div>
     );
   }

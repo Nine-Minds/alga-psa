@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import type { IDocument } from '@alga-psa/types';
 import { formatBytes, formatDate } from '@alga-psa/core/formatters';
 import { FileIcon, Download, Trash2, Share2, Link2 } from 'lucide-react';
@@ -171,32 +172,35 @@ export default function DocumentListView({
               )}
               <TableCell onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-toolbar">
-                  <button
+                  <Button
                     id={`document-download-${doc.document_id}`}
-                    className="p-fact hover:bg-gray-100 rounded transition-colors"
+                    variant="ghost"
+                    size="icon-xs"
                     title={t('documents.download', 'Download')}
                   >
                     <Download className="w-4 h-4 text-gray-500" />
-                  </button>
+                  </Button>
                   {showShareControls && onShare && (
-                    <button
+                    <Button
                       id={`document-share-${doc.document_id}`}
-                      className="p-fact hover:bg-blue-100 rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       onClick={() => onShare(doc)}
                       title={t('documents.share', 'Share')}
                     >
                       <Share2 className="w-4 h-4 text-blue-500" />
-                    </button>
+                    </Button>
                   )}
                   {onDelete && (
-                    <button
+                    <Button
                       id={`document-delete-${doc.document_id}`}
-                      className="p-fact hover:bg-red-100 rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       onClick={() => onDelete(doc)}
                       title={t('documents.delete', 'Delete')}
                     >
                       <Trash2 className="w-4 h-4 text-red-600" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </TableCell>

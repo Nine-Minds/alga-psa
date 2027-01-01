@@ -966,9 +966,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
 
         return (
           <div key={sectionKey} className="overflow-hidden rounded-md border border-border">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-toolbar bg-muted/40 px-tile-x py-list-row text-left"
+            <Button
+              id={`quote-section-toggle-${sectionKey}`}
+              variant="ghost"
+              size="row"
+              className="justify-between bg-muted/40 font-normal"
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
@@ -988,7 +990,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               }) : t('quoteLineItems.actions.collapse', {
                 defaultValue: 'Collapse',
               })}</span>
-            </button>
+            </Button>
 
             {!isCollapsed ? (
               <div className="overflow-x-auto">

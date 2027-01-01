@@ -318,14 +318,15 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
           </Badge>
         </div>
         <div className="flex items-center gap-toolbar">
-          <button
+          <Button
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}
-            className="flex items-center gap-toolbar text-sm font-medium text-gray-500 hover:text-gray-700 px-inset-x py-fact rounded hover:bg-gray-100"
+            variant="ghost"
+            size="xs"
           >
             <ArrowUpDown className="w-4 h-4" />
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
-          </button>
+          </Button>
           {!showEditor && !threadUnknown && (
             <CreateButton
               id="task-comments-add-button"

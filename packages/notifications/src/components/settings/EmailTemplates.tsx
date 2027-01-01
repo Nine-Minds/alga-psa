@@ -894,17 +894,18 @@ function EditTemplateDialog({
       aria-label={t('notifications.emailTemplatesUi.edit.variableSuggestions', 'Template variable suggestions')}
     >
       {autocompleteChoices.map((variable) => (
-        <button
+        <Button
           id={`autocomplete-${field}-${variable.path.replace(/[^a-zA-Z0-9]+/g, '-')}`}
           key={variable.path}
-          type="button"
-          className="flex w-full items-center justify-between rounded px-inset-x py-list-row text-left text-xs hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.2)]"
+          variant="ghost"
+          size="row"
+          className="justify-between text-xs font-normal"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => completeVariable(field, variable)}
         >
           <Code>{variable.path}</Code>
           <span className="text-[rgb(var(--color-text-500))]">{variable.type}</span>
-        </button>
+        </Button>
       ))}
     </div>,
     document.body,

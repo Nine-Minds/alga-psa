@@ -1,6 +1,7 @@
 'use client';
 
 import React, { startTransition, useEffect, useMemo, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import {
   getRecurringServicePeriodManagementView,
@@ -367,9 +368,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               })}
             />
           </label>
-          <button
-            type="button"
-            className="min-h-control rounded-md bg-primary px-control-x py-fact text-sm font-medium text-primary-foreground disabled:opacity-50"
+          <Button
+            id="recurring-periods-load"
             onClick={() => {
               startTransition(() => {
                 void loadView(scheduleKeyInput);
@@ -384,7 +384,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               : t('recurringServicePeriods.actions.openSchedule', {
                 defaultValue: 'Open schedule',
               })}
-          </button>
+          </Button>
         </div>
         {error ? (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 p-tile text-sm text-destructive">
@@ -489,9 +489,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   })}
                 </p>
               </div>
-              <button
-                type="button"
-                className="min-h-control rounded-md bg-primary px-control-x py-fact text-sm font-medium text-primary-foreground disabled:opacity-50"
+              <Button
+                id="recurring-periods-repair-missing"
                 onClick={() => {
                   startTransition(() => {
                     void handleRepairMissingRows();
@@ -506,7 +505,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                   : t('recurringServicePeriods.actions.repairMissing', {
                     defaultValue: 'Repair missing service periods',
                   })}
-              </button>
+              </Button>
             </div>
           ) : (
             <>
@@ -644,9 +643,9 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     onChange={(event) => setCandidateRecordsJson(event.target.value)}
                   />
                 </label>
-                <button
-                  type="button"
-                  className="min-h-control rounded-md border px-control-x py-fact text-sm font-medium disabled:opacity-50"
+                <Button
+                  id="recurring-periods-preview-regeneration"
+                  variant="outline"
                   onClick={() => {
                     startTransition(() => {
                       void handlePreviewRegeneration();
@@ -661,7 +660,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     : t('recurringServicePeriods.actions.previewRegeneration', {
                       defaultValue: 'Preview regeneration',
                     })}
-                </button>
+                </Button>
 
                 {regenerationPreview && !isPermissionError(regenerationPreview) ? (
                   <div className="space-y-label" data-testid="regeneration-preview">

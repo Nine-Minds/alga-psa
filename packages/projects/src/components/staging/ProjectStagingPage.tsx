@@ -416,30 +416,32 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                 <Badge variant={STATUS_VARIANT[line.status]}>{statusLabel(line.status)}</Badge>
                               </td>
                               <td className="px-cell-x py-list-row text-right whitespace-nowrap">
-                                {canUpdate && isActiveLine(line) && !isSingletonLine(line) && (
-                                  <Button
-                                    id={`staging-edit-qty-${line.staging_line_id}`}
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    onClick={() => setEditLine({ line, quantity: line.quantity })}
-                                    aria-label={st('changeQuantity', 'Change quantity')}
-                                  >
-                                    <Pencil className="w-4 h-4" />
-                                  </Button>
-                                )}
-                                {canUpdate && line.status === 'installed' && (
-                                  <Button
-                                    id={`staging-undo-${line.staging_line_id}`}
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    disabled={busy !== null}
-                                    onClick={() => run('undo', () => undoProjectStagingInstall(projectId, line.staging_line_id), st('undoneToast', 'Install undone. The item is staged again.'))}
-                                    aria-label={st('undoInstall', 'Undo install')}
-                                    title={st('undoInstall', 'Undo install')}
-                                  >
-                                    <Undo2 className="w-4 h-4" />
-                                  </Button>
-                                )}
+                                <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                                  {canUpdate && isActiveLine(line) && !isSingletonLine(line) && (
+                                    <Button
+                                      id={`staging-edit-qty-${line.staging_line_id}`}
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() => setEditLine({ line, quantity: line.quantity })}
+                                      aria-label={st('changeQuantity', 'Change quantity')}
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                  {canUpdate && line.status === 'installed' && (
+                                    <Button
+                                      id={`staging-undo-${line.staging_line_id}`}
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      disabled={busy !== null}
+                                      onClick={() => run('undo', () => undoProjectStagingInstall(projectId, line.staging_line_id), st('undoneToast', 'Install undone. The item is staged again.'))}
+                                      aria-label={st('undoInstall', 'Undo install')}
+                                      title={st('undoInstall', 'Undo install')}
+                                    >
+                                      <Undo2 className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );

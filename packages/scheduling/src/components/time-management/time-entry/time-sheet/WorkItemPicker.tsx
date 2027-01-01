@@ -7,7 +7,6 @@ import { toast } from 'react-hot-toast';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import Spinner from '@alga-psa/ui/components/Spinner';
 import { IWorkItem, IExtendedWorkItem, WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
 import { ITimePeriodView } from '@alga-psa/types';
 import { searchPickerWorkItems, createWorkItem, getWorkItemPickerOptions } from '@alga-psa/scheduling/actions';
@@ -430,26 +429,8 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
               onClear={() => setSearchTerm('')}
               placeholder={t('workItemPicker.placeholders.search', { defaultValue: 'Search work items...' })}
               className="bg-white border-[rgb(var(--color-border-200))] w-full text-sm"
+              loading={isSearching}
             />
-            <svg
-              className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[rgb(var(--color-text-400))]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-            {isSearching && (
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                <Spinner size="sm" className="scale-75" />
-              </div>
-            )}
           </div>
           <SwitchWithLabel
             label={t('workItemPicker.filters.includeInactive', { defaultValue: 'Include inactive' })}

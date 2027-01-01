@@ -379,34 +379,34 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
         </span>
         <div className="flex items-center gap-toolbar">
           {canEdit && (
-            <button
+            <Button
               {...withDataAutomationId({ id: `${id}-edit` })}
-              type="button"
               onClick={(event) => {
                 event.stopPropagation();
                 onEdit?.(entry);
               }}
-              className="p-fact rounded hover:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+              variant="ghost"
+              size="icon-xs"
               aria-label={t('timeEntries.edit', 'Edit time entry')}
               title={t('timeEntries.edit', 'Edit time entry')}
             >
               <Pencil className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
           {canDelete && (
-            <button
+            <Button
               {...withDataAutomationId({ id: `${id}-delete` })}
-              type="button"
               onClick={(event) => {
                 event.stopPropagation();
                 onDelete?.(entry);
               }}
-              className="p-fact rounded hover:bg-red-50 text-[rgb(var(--color-text-600))] hover:text-red-600"
+              variant="ghost"
+              size="icon-xs"
               aria-label={t('timeEntries.delete', 'Delete time entry')}
               title={t('timeEntries.delete', 'Delete time entry')}
             >
               <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
           <Badge variant={isBillable ? 'success' : 'default-muted'} size="sm">
             {isBillable

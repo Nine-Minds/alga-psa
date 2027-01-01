@@ -305,19 +305,18 @@ export default function ScheduleTable({
         )}
         {entry.status === 'pending' && (
           <>
-            <button
+            <Button
               id={`billing-edit-${entry.schedule_entry_id}`}
-              type="button"
               disabled={busy}
               onClick={() => openEdit(entry)}
-              className="rounded p-fact text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-100))]"
+              variant="ghost"
+              size="icon-xs"
               title={t('common:actions.edit', 'Edit')}
             >
               <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
               id={`billing-delete-${entry.schedule_entry_id}`}
-              type="button"
               disabled={busy}
               onClick={() => run(
                 entry.schedule_entry_id,
@@ -332,11 +331,13 @@ export default function ScheduleTable({
                   }
                 },
               )}
-              className="rounded p-fact text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+              variant="ghost"
+              size="icon-xs"
+              className="text-red-500"
               title={t('common:actions.delete', 'Delete')}
             >
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -487,21 +488,23 @@ export default function ScheduleTable({
               {money(allocation.total, currency ?? undefined)}
             </td>
             <td colSpan={3} className="px-cell-x py-list-row text-right">
-              {canManage && allocation.delta > 0 && (
-                <Button
-                  id="billing-recalculate-project-total"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setRecalculateOpen(true)}
-                >
-                  {t('billing.schedule.setProjectTotal', 'Set project total to {{amount}}', {
-                    amount: money(allocation.sum, currency ?? undefined),
-                  })}
-                </Button>
-              )}
-              {canManage && (
-                <CreateButton id="billing-add-entry" variant="ghost" size="xs" onClick={openAdd} label={t('billing.schedule.addEntry', 'Add milestone or deposit')} />
-              )}
+              <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                {canManage && allocation.delta > 0 && (
+                  <Button
+                    id="billing-recalculate-project-total"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setRecalculateOpen(true)}
+                  >
+                    {t('billing.schedule.setProjectTotal', 'Set project total to {{amount}}', {
+                      amount: money(allocation.sum, currency ?? undefined),
+                    })}
+                  </Button>
+                )}
+                {canManage && (
+                  <CreateButton id="billing-add-entry" variant="ghost" size="xs" onClick={openAdd} label={t('billing.schedule.addEntry', 'Add milestone or deposit')} />
+                )}
+              </div>
             </td>
           </tr>
         </tfoot>

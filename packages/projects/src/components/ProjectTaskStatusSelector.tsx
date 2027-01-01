@@ -288,26 +288,26 @@ export function ProjectTaskStatusSelector({
                   >
                     {/* Reorder buttons */}
                     <div className="flex flex-col gap-title">
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => moveUp(index)}
                         disabled={index === 0}
-                        className="p-title hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                        variant="ghost"
+                        size="icon-xs"
                         title={t('settings.statuses.move_up', 'Move up')}
                         id={`move-up-${status.status_id}`}
                       >
                         <ChevronUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
                         onClick={() => moveDown(index)}
                         disabled={index === selectedStatuses.length - 1}
-                        className="p-title hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                        variant="ghost"
+                        size="icon-xs"
                         title={t('settings.statuses.move_down', 'Move down')}
                         id={`move-down-${status.status_id}`}
                       >
                         <ChevronDown className="w-3 h-3" />
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Status color indicator */}
@@ -335,15 +335,16 @@ export function ProjectTaskStatusSelector({
                     </div>
 
                     {/* Remove button */}
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => removeStatus(selected.status_id)}
-                      className="p-fact hover:bg-destructive/15 rounded text-destructive"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-destructive"
                       title={t('settings.statuses.remove', 'Remove status')}
                       id={`remove-status-${status.status_id}`}
                     >
                       <X className="w-4 h-4" />
-                    </button>
+                    </Button>
                   </div>
                 );
               })}

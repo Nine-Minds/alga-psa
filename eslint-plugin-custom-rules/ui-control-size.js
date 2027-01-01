@@ -36,8 +36,19 @@ function fixFor(node, name, kind, classes) {
   return "delete it: `size` gives the height";
 }
 
-const classNames = (attributeNode, visitorKeys) =>
-  nodesIn(attributeNode.value, visitorKeys).flatMap((node) => {
+/** The strings under a node, those of a constant of the same file included. */
+const stringNodes = (root, sourceCode) =>
+  nodesIn(root, sourceCode.visitorKeys).flatMap((node) => {
+    if (node.type !== "Identifier") return [node];
+    let scope = sourceCode.getScope(node);
+    while (scope && !scope.set.has(node.name)) scope = scope.upper;
+    const definition = scope?.set.get(node.name).defs[0]?.node;
+    const isText = /^(?:Literal|TemplateLiteral)$/.test(definition?.init?.type);
+    return isText ? nodesIn(definition.init, sourceCode.visitorKeys) : [];
+  });
+
+const classNames = (attributeNode, sourceCode) =>
+  stringNodes(attributeNode.value, sourceCode).flatMap((node) => {
     const text = node.type === "Literal" ? node.value : node.type === "TemplateElement" ? node.value.raw : "";
     return typeof text === "string" ? text.split(/\s+/).filter(Boolean).map((className) => ({ node, className })) : [];
   });
@@ -54,8 +65,6 @@ export default {
   },
 
   create(context) {
-    const { visitorKeys } = context.sourceCode;
-
     return {
       JSXElement(element) {
         const name = elementName(element);
@@ -66,7 +75,7 @@ export default {
         for (const item of element.openingElement.attributes) {
           if (item.type !== "JSXAttribute" || !item.value) continue;
           if (/[cC]lassName$/.test(item.name.name)) {
-            const found = classNames(item, visitorKeys);
+            const found = classNames(item, context.sourceCode);
             const classes = found.map(({ className }) => className);
             for (const { node, className } of found) {
               const kind = className.match(SIZE)?.[1];

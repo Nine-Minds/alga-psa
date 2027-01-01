@@ -671,13 +671,16 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         )}
         {error && (
           <Alert variant="destructive" className="mb-block relative" role="alert">
-            <button
+            <Button
+              id="quick-add-contact-dismiss-error"
               onClick={() => setError(null)}
-              className="absolute top-2 right-2 p-fact hover:bg-destructive/20 rounded-full transition-colors"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute top-2 right-2"
               aria-label={t('quickAddContact.errors.closeMessage', { defaultValue: 'Close error message' })}
             >
               <X className="h-5 w-5" />
-            </button>
+            </Button>
             <AlertDescription>
               <h4 className="font-semibold mb-head">
                 {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}

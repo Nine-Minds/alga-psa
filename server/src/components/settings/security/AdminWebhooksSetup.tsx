@@ -1815,17 +1815,17 @@ function InboundWebhooksListView() {
                       ) : (
                         <div className="mt-block max-h-80 space-y-fact overflow-y-auto pr-fact">
                           {samplePathOptions.map((option) => (
-                            <button
+                            <Button
                               key={option.path}
                               id={`inbound-webhook-sample-path-${option.path.replace(/[^a-zA-Z0-9_-]+/g, '-')}`}
-                              type="button"
-                              className="block w-full rounded px-inset-x py-fact text-left font-code text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
-                              style={{ paddingLeft: `${Math.max(0, option.path.split('.').length - 1) * 12 + 8}px` }}
+                              variant="ghost"
+                              size="row"
+                              className="font-code text-xs font-normal"
                               disabled={!focusedMappingField}
                               onClick={() => handleInsertSamplePath(option.path)}
                             >
-                              {option.path}
-                            </button>
+                              <span style={{ marginLeft: `${(option.path.split('.').length - 1) * 12}px` }}>{option.path}</span>
+                            </Button>
                           ))}
                         </div>
                       )}

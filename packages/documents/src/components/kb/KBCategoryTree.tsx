@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Tag } from 'lucide-react';
 
@@ -48,19 +49,21 @@ function CategoryNode({
         onClick={() => onSelectCategory?.(category.id)}
       >
         {hasChildren ? (
-          <button
+          <Button
+            id={`kb-category-toggle-${category.id}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-title hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] rounded"
+            variant="ghost"
+            size="icon-xs"
           >
             {isExpanded ? (
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
             ) : (
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
             )}
-          </button>
+          </Button>
         ) : (
           <span className="w-4" />
         )}

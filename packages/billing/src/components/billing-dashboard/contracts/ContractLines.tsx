@@ -1648,10 +1648,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                 >
                   {/* Header */}
                   <div className="flex items-center gap-block p-card bg-muted border-b">
-                    <button
-                      type="button"
+                    <Button
+                      id={`contract-line-toggle-${line.contract_line_id}`}
                       onClick={() => toggleExpand(line.contract_line_id)}
-                      className="p-fact hover:bg-muted rounded transition-colors"
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={isExpanded
                         ? t('contractLines.actions.collapseLine', { defaultValue: 'Collapse contract line' })
                         : t('contractLines.actions.expandLine', { defaultValue: 'Expand contract line' })}
@@ -1661,7 +1662,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                       ) : (
                         <ChevronDown className="h-5 w-5 text-muted-foreground" />
                       )}
-                    </button>
+                    </Button>
 
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-[rgb(var(--color-text-900))]">

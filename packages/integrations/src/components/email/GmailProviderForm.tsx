@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -465,7 +466,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <Spinner size="button" variant="inverted" />
               {t('forms.gmail.messages.settingUp', { defaultValue: 'Setting up Gmail notifications...' })}
             </>
           ) : (

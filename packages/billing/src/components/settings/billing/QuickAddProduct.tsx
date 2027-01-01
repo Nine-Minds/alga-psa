@@ -1103,15 +1103,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           {(formProduct.item_kind ?? 'product') === 'product' && (
             <div className="border rounded-lg">
-              <button
+              <Button
                 id="quick-add-product-inventory-toggle-section"
-                type="button"
-                className="w-full flex justify-between items-center px-tile-x py-tile-y text-sm font-medium text-[rgb(var(--color-text-700))]"
+                variant="ghost"
+                size="row"
+                className="justify-between"
                 onClick={() => setInvSectionOpen((o) => !o)}
               >
                 <span>{t('quickAddProduct.fields.inventory.label', { defaultValue: 'Inventory' })}</span>
                 <span className="text-muted-foreground">{invSectionOpen ? '▾' : '▸'}</span>
-              </button>
+              </Button>
               {invSectionOpen && (
                 <div className="px-tile-x pb-field pt-field space-y-field border-t">
                   <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">

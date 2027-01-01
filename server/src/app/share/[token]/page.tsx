@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { useParams } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -159,7 +160,7 @@ function ShareLandingContent() {
     return (
       <PublicPage className="bg-gray-50">
         <Card className="p-empty text-center">
-          <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary mx-auto"></div>
+          <Spinner size="sm" />
           <p className="mt-block text-muted-foreground">{t('status.loading', 'Loading...')}</p>
         </Card>
       </PublicPage>
@@ -271,7 +272,7 @@ function ShareLandingContent() {
           >
             {isDownloading ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                <Spinner size="button" variant="inverted" />
                 {t('share.downloading', { defaultValue: 'Downloading...' })}
               </>
             ) : (

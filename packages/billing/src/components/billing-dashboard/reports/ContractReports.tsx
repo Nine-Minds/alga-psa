@@ -1040,15 +1040,16 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                     </div>
                     {hasColumnOverrides && (
                       <div className="border-t border-gray-100 dark:border-[rgb(var(--color-border-200))] py-fact">
-                        <button
-                          type="button"
+                        <Button
                           id="bucket-usage-columns-reset"
                           onClick={() => setUserColumnVisibility({})}
-                          className="flex w-full items-center gap-toolbar px-inset-x py-list-row text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
+                          variant="ghost"
+                          size="row"
+                          className="font-normal"
                         >
                           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                           {t('contractReports.columnsMenu.reset', { defaultValue: 'Reset to default columns' })}
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </DropdownMenuContent>

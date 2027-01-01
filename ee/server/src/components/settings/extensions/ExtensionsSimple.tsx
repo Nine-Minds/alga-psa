@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import Link from 'next/link';
 import { fetchInstalledExtensionsV2, toggleExtensionV2, uninstallExtensionV2 } from '../../../lib/actions/extRegistryV2Actions';
 import { Extension } from '../../../lib/extensions/types';
@@ -131,7 +132,7 @@ export default function Extensions() {
 
       {loading && (
         <div className="flex justify-center items-center py-empty">
-          <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500"></div>
+          <Spinner size="sm" />
           <span className="ml-toolbar text-muted-foreground">{t('simple.loading')}</span>
         </div>
       )}

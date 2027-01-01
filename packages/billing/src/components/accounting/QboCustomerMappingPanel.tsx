@@ -323,15 +323,17 @@ function PickerInline({
           <p className="p-inset text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.noCustomers', { defaultValue: 'No customers found.' })}</p>
         ) : (
           filtered.map((c) => (
-            <button
+            <Button
+              id={`qbo-customer-option-${c.id}`}
               key={c.id}
-              type="button"
               disabled={working}
-              className="w-full px-inset-x py-list-row text-left text-sm hover:bg-muted/50"
+              variant="ghost"
+              size="row"
+              className="font-normal"
               onClick={() => onSelect(c)}
             >
               {c.name}
-            </button>
+            </Button>
           ))
         )}
       </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import type { DocumentFilters, IFolderNode } from '@alga-psa/types';
 import { getFolderTree, deleteFolder, toggleFolderVisibilityByPath } from '../actions/documentActions';
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Trash2 } from 'lucide-react';
@@ -187,20 +188,21 @@ export default function FolderTreeView({
           onClick={() => onFolderSelect(node.path)}
         >
           {hasChildren && (
-            <button
+            <Button
               id={`folder-toggle-${node.path.replace(/\//g, '-')}`}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleFolder(node.path);
               }}
-              className="p-title hover:bg-gray-200 rounded"
+              variant="ghost"
+              size="icon-xs"
             >
               {isExpanded ? (
                 <ChevronDown className="w-4 h-4" />
               ) : (
                 <ChevronRight className="w-4 h-4" />
               )}
-            </button>
+            </Button>
           )}
           {!hasChildren && <div className="w-5" />}
 
@@ -229,14 +231,16 @@ export default function FolderTreeView({
           <span className="text-xs text-gray-500">
             {node.documentCount}
           </span>
-          <button
+          <Button
             id={`folder-delete-${node.path.replace(/\//g, '-')}`}
             onClick={(e) => handleDeleteFolder(node.path, e)}
-            className="p-fact opacity-0 group-hover:opacity-100 hover:bg-red-100 rounded transition-opacity"
+            variant="ghost"
+            size="icon-xs"
+            className="opacity-0 group-hover:opacity-100"
             title={t('documents.folders.deleteAction', 'Delete folder')}
           >
             <Trash2 className="w-3.5 h-3.5 text-red-600" />
-          </button>
+          </Button>
         </div>
 
         {isExpanded && hasChildren && (

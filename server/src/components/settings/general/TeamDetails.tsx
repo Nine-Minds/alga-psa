@@ -461,13 +461,15 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <h2 className="text-xl font-bold text-text-800 truncate flex-1">
                   {team.team_name}
                 </h2>
-                <button
+                <Button
+                  id="team-edit-name"
                   onClick={() => setIsEditingName(true)}
-                  className="p-fact hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('teams.details.actions.editName')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -521,13 +523,15 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 >
                   {team.description || t('teams.details.noDescription')}
                 </p>
-                <button
+                <Button
+                  id="team-edit-description"
                   onClick={() => setIsEditingDescription(true)}
-                  className="p-fact hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  variant="ghost"
+                  size="icon-xs"
                   title={t('teams.details.actions.editDescription')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
-                </button>
+                </Button>
               </>
             )}
           </div>

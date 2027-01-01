@@ -575,7 +575,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             })}
           </p>
           <p>{error}</p>
-          <button
+          <Button
+            id="client-contacts-retry"
             onClick={() => {
               setLoading(true);
               setError(null);
@@ -589,10 +590,11 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
                 })
                 .finally(() => setLoading(false));
             }}
-            className="mt-head px-tile-x py-list-row bg-destructive/20 hover:bg-destructive/30 rounded-md"
+            variant="ghost"
+            className="mt-head"
           >
             {t('common.actions.retry', { defaultValue: 'Retry' })}
-          </button>
+          </Button>
         </AlertDescription>
       </Alert>
     );

@@ -670,7 +670,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           </CardContent>
         </Card>
 
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-toolbar">
           <Button
             id="reset-tax-settings-button"
             type="button"

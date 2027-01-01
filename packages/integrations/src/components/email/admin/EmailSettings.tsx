@@ -350,14 +350,15 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                 value={config.config.password === '***' ? '' : config.config.password || ''}
                 placeholder={t('email.smtp.password.placeholder', { defaultValue: 'Enter password' })}
                 onChange={(e) => updateProviderConfig(config.providerId, { password: e.target.value })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
               />
-              <button
-                type="button"
-                className="absolute inset-y-0 right-0 pr-control-x flex items-center"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
             </div>
           </SettingsField>
         </div>
@@ -420,14 +421,15 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               value={config.config.apiKey === '***' ? '' : config.config.apiKey || ''}
               placeholder={t('email.resend.apiKey.placeholder', { defaultValue: 're_xxxxxxxxxxxxxxxxxx' })}
               onChange={(e) => updateProviderConfig(config.providerId, { apiKey: e.target.value })}
+              trailingAdornment={
+                <button
+                  type="button"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                >
+                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              }
             />
-            <button
-              type="button"
-              className="absolute inset-y-0 right-0 pr-control-x flex items-center"
-              onClick={() => setShowApiKey(!showApiKey)}
-            >
-              {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
           </div>
         </SettingsField>
       </>

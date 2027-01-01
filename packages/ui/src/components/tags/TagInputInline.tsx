@@ -121,7 +121,7 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
             setIsEditing(true);
             onOpen?.();
           }}
-        className={`text-gray-500 hover:text-gray-700 ${sizeConfig.buttonClass}`}
+        className="text-gray-500 hover:text-gray-700"
         variant="icon"
         size="icon-bare"
       >
@@ -132,7 +132,7 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
 
   return (
     <div className={`inline-flex flex-col ${className}`}>
-      <div className={`flex shadow-sm rounded-md bg-white border border-gray-200 ${size === 'sm' ? 'shadow-sm' : ''}`}>
+      <div className="flex items-center gap-toolbar">
         <Input
           ref={inputRef}
           id={`${id}-input`}
@@ -141,7 +141,8 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyPress}
           onBlur={handleBlur}
-          className={`rounded-l-md border-0 ${sizeConfig.inputClass}`}
+          size={size}
+          className={sizeConfig.inputClass}
           placeholder={placeholder ?? t(allowCreate ? 'tags.fields.tags.placeholder' : 'tags.fields.existingTag.placeholder')}
           autoComplete="off"
           containerClassName="m-0"
@@ -151,9 +152,8 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
           type="button"
           onClick={() => handleSave()}
           disabled={isSaving || !inputValue.trim() || !canSubmit}
-          className={`rounded-r-md font-medium border-0 ${sizeConfig.saveClass}`}
           variant={isSaving || !inputValue.trim() || !canSubmit ? "outline" : "default"}
-          size={size === 'sm' ? "xs" : "sm"}
+          size={sizeConfig.buttonSize}
         >
           {isSaving ? t('tags.actions.saving') : t('actions.save')}
         </Button>

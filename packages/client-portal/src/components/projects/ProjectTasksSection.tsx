@@ -3,6 +3,7 @@
 import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
 
 import React, { useEffect, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientProjectTasks } from '@alga-psa/client-portal/actions';
 import { format } from 'date-fns';
@@ -140,9 +141,12 @@ export default function ProjectTasksSection({
           return (
             <div key={phase.phase_id} className="bg-white rounded-lg border border-gray-200">
               {/* Phase Header */}
-              <button
+              <Button
+                id={`client-project-phase-toggle-${phase.phase_id}`}
                 onClick={() => togglePhase(phase.phase_id)}
-                className="w-full flex items-center justify-between p-tile hover:bg-gray-50 transition-colors"
+                variant="ghost"
+                size="row"
+                className="justify-between font-normal"
               >
                 <div className="flex items-center gap-toolbar">
                   <svg
@@ -156,7 +160,7 @@ export default function ProjectTasksSection({
                   <span className="font-medium text-gray-900">{phase.phase_name}</span>
                   <span className="text-sm text-gray-500">({phaseTasks.length})</span>
                 </div>
-              </button>
+              </Button>
 
               {/* Tasks List */}
               {isExpanded && (

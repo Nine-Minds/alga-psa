@@ -192,6 +192,7 @@ ruleTester.run('ui-control-size has no baseline', uiControlSize, {
         fix(31, 'p-6', 'DialogContent', PADDING),
         fix(32, 'style.paddingTop', 'Drawer', PADDING),
         fix(33, 'size-6', 'Button', ICON),
+        fix(38, 'h-8', 'Button', 'use size="row"'),
       ],
     },
   ],

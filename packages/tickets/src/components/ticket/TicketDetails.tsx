@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getUserTimeZone } from '@alga-psa/core';
@@ -4132,12 +4133,8 @@ const handleClose = () => {
                                                     placeholder={t('details.bundle.searchPlaceholder', 'Search ticket number or title…')}
                                                     containerClassName="mb-0"
                                                     autoComplete="off"
+                                                  trailingAdornment={isSearching && <Spinner size="button" />}
                                                 />
-                                                {isSearching && (
-                                                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                                                        <div className="w-4 h-4 border-2 border-gray-300 border-t-transparent rounded-full animate-spin" />
-                                                    </div>
-                                                )}
                                                 {showSearchResults && (
                                                     <div className="absolute z-50 w-full mt-fact bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
                                                         {searchResults.length > 0 ? (

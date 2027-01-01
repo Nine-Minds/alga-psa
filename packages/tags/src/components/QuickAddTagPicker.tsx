@@ -231,7 +231,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
           />
         ) : (
           <div className="inline-flex flex-col">
-            <div className="flex shadow-sm rounded-md bg-white border border-gray-200">
+            <div className="flex items-center gap-toolbar">
               <Input
                 ref={inputRef}
                 id={`${id}-input`}
@@ -240,7 +240,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyPress}
                 onBlur={handleBlur}
-                className="rounded-l-md text-sm w-32 border-0"
+                className="w-32"
                 placeholder={placeholder === undefined ? t('tags.fields.tags.placeholder') : placeholder}
                 autoComplete="off"
                 containerClassName="m-0"
@@ -251,9 +251,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 type="button"
                 onClick={() => handleAddTag()}
                 disabled={disabled || !inputValue.trim()}
-                className="rounded-r-md text-sm font-medium border-0"
                 variant={!inputValue.trim() ? "outline" : "default"}
-                size="sm"
               >
                 {t('actions.add')}
               </Button>

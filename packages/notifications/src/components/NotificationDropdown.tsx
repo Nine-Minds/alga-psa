@@ -2,6 +2,7 @@
 
 
 import React, { useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { CheckCheck, RefreshCw, WifiOff, AlertCircle, Bell as BellIcon, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -109,19 +110,23 @@ export function NotificationDropdown({
           )}
         </div>
         <div className="flex items-center gap-toolbar">
-          <button
+          <Button
+            id="notifications-refresh"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="p-fact text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))] disabled:opacity-50"
+            variant="ghost"
+            size="icon-xs"
             title={t('notifications.refresh', { defaultValue: 'Refresh' })}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          </button>
+          </Button>
           {unreadCount > 0 && (
-            <button
+            <Button
+              id="notifications-mark-all-read"
               onClick={handleMarkAllAsRead}
               disabled={isMarkingAllAsRead}
-              className="flex items-center gap-toolbar px-inset-x py-fact text-xs text-main-600 hover:text-main-700 disabled:opacity-50"
+              variant="ghost"
+              size="xs"
               title={t('notifications.markAllAsRead', { defaultValue: 'Mark all as read' })}
             >
               {isMarkingAllAsRead ? (
@@ -130,7 +135,7 @@ export function NotificationDropdown({
                 <CheckCheck className="w-3 h-3" />
               )}
               <span>{t('notifications.markAllRead', { defaultValue: 'Mark all read' })}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>

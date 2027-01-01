@@ -151,11 +151,11 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
               : t('clientAutopay.notCollectingCard', { method: methodLabel(enrolledMethod), defaultValue: "Auto-pay is not collecting: {{method}} can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay." })}</AlertDescription></Alert>
           : <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {enrolledMethod ? methodLabel(enrolledMethod) : cardLabel}</p>}
         <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: overview.enrollment?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: authorizedAt ? formatDate(authorizedAt, { dateStyle: 'medium', timeStyle: 'short' }) : '', defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
-        {canChangeCard && <>
-          {cardAuthorization}
-          <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{selectedMethod?.type === 'bank_account' ? t('clientAutopay.changeBankAccount', { defaultValue: 'Use this bank account for auto-pay' }) : t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
-        </>}
-        <Button id={`msp-disable-autopay-${billingProfileId}`} variant="outline" disabled={busy} onClick={() => void changeEnrollment(false)}>{t('clientAutopay.disable', { defaultValue: 'Disable auto-pay' })}</Button>
+        {canChangeCard && cardAuthorization}
+        <div className="flex flex-wrap gap-toolbar">
+          {canChangeCard && <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{selectedMethod?.type === 'bank_account' ? t('clientAutopay.changeBankAccount', { defaultValue: 'Use this bank account for auto-pay' }) : t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>}
+          <Button id={`msp-disable-autopay-${billingProfileId}`} variant="outline" disabled={busy} onClick={() => void changeEnrollment(false)}>{t('clientAutopay.disable', { defaultValue: 'Disable auto-pay' })}</Button>
+        </div>
       </> : <>
         <Button id={`msp-copy-card-setup-${billingProfileId}`} variant="outline" disabled={busy} onClick={() => void copySetupLink()}>{t('clientAutopay.copySetupLink', { defaultValue: 'Copy setup link' })}</Button>
         {overview.chargeableMethods.length > 0 && <>

@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react';
+import Spinner from '@alga-psa/ui/components/Spinner';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
@@ -468,7 +469,7 @@ export function WorkItemDetailsDrawer({
         <div className="min-w-auto h-full bg-white">
             {isLoading ? (
                 <div className="flex items-center justify-center h-full">
-                    <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500"></div>
+                    <Spinner size="sm" />
                 </div>
             ) : content}
         </div>

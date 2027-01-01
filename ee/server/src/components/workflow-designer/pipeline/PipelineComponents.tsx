@@ -504,10 +504,12 @@ export const CollapsibleBlock: React.FC<{
 
   return (
     <div className="mt-head">
-      <button
-        type="button"
+      <Button
+        id={`pipeline-block-toggle-${title}-${variant}`}
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-toolbar mb-head hover:bg-gray-50 rounded px-fact py-title -ml-fact"
+        variant="ghost"
+        size="xs"
+        className="mb-head -ml-fact"
       >
         {isExpanded ? (
           <ChevronDown className="h-3 w-3 text-gray-400" />
@@ -520,7 +522,7 @@ export const CollapsibleBlock: React.FC<{
             {t('pipeline.stepCount', { defaultValue: '({{count}} steps)', count: stepCount })}
           </span>
         )}
-      </button>
+      </Button>
 
       {isExpanded && (
         <div className="ml-indent pl-inset-x border-l-2 border-dashed border-gray-200">

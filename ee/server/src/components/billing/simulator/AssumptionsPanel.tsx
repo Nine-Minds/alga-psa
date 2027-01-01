@@ -332,11 +332,12 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   </p>
                 )}
 
-                <button
+                <Button
                   id={`vary-by-period-${row.lineKey}-${row.serviceId}`}
-                  type="button"
                   onClick={() => toggleRow(row.key)}
-                  className="mt-fact inline-flex items-center gap-toolbar rounded px-fact py-title text-[11px] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+                  variant="ghost"
+                  size="xs"
+                  className="mt-fact"
                 >
                   <ChevronRight
                     className={cn(
@@ -347,7 +348,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   {t("contractSimulator.assumptions.varyByPeriod", {
                     defaultValue: "Set activity for each invoice",
                   })}
-                </button>
+                </Button>
 
                 {open && (
                   <div className="mt-head grid grid-cols-3 gap-fact">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -448,24 +449,26 @@ export default function ExtensionDebugPage({
               ? t('debug.connecting', { defaultValue: 'Connecting…' })
               : t('debug.startStream', { defaultValue: 'Start stream' })}
           </button>
-          <button
-            type="button"
+          <Button
+            id="extension-debug-stop"
             onClick={stopStream}
             disabled={!connected && !connecting}
-            className="px-inset-x py-list-row rounded text-xs font-medium text-slate-600 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/30 transition-colors"
+            variant="outline"
+            size="xs"
           >
             {t('debug.stop', { defaultValue: 'Stop' })}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            id="extension-debug-clear"
             onClick={() => {
               setEvents([]);
               setError(null);
             }}
-            className="px-inset-x py-list-row rounded text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 transition-colors"
+            variant="outline"
+            size="xs"
           >
             {t('debug.clear', { defaultValue: 'Clear' })}
-          </button>
+          </Button>
         </div>
 
         <div className="flex items-center gap-field ml-auto text-xs text-slate-600">

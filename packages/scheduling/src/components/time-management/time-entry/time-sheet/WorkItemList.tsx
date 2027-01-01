@@ -1,5 +1,6 @@
 'use client'
 import React, { useMemo } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -337,14 +338,14 @@ export function WorkItemList({
               {items.length > 0 && (
                 <div className="px-tile-x py-tile-y border-t border-gray-100 bg-white">
                   <div className="flex items-center justify-between">
-                    <button
+                    <Button
                       onClick={() => onPageChange(currentPage - 1)}
                       disabled={currentPage === 1 || isSearching}
-                      className="px-tile-x py-list-row border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      variant="outline"
                       id="previous-page-btn"
                     >
                       {t('workItemList.pagination.previous', { defaultValue: 'Previous' })}
-                    </button>
+                    </Button>
                     <span className="text-sm text-[rgb(var(--color-text-700))]">
                       {t('workItemList.pagination.pageInfo', {
                         defaultValue: 'Page {{current}} of {{total}} ({{records}} total records)',
@@ -353,14 +354,14 @@ export function WorkItemList({
                         records: total
                       })}
                     </span>
-                    <button
+                    <Button
                       onClick={() => onPageChange(currentPage + 1)}
                       disabled={!hasMore || isSearching || currentPage >= totalPages}
-                      className="px-tile-x py-list-row border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      variant="outline"
                       id="next-page-btn"
                     >
                       {t('workItemList.pagination.next', { defaultValue: 'Next' })}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}

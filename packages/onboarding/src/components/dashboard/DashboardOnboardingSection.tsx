@@ -282,9 +282,10 @@ const QuickStartCard = ({
     : t('onboarding.cta.hide', { defaultValue: 'Hide' });
 
   const dismissButton = (
-    <button
-      type="button"
-      className="absolute right-4 top-4 z-10 inline-flex items-center gap-toolbar rounded-md border border-slate-200 bg-white px-inset-x py-fact text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+    <Button
+      variant="outline"
+      size="xs"
+      className="absolute right-4 top-4 z-10"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -299,7 +300,7 @@ const QuickStartCard = ({
     >
       <EyeOff className="h-3.5 w-3.5" />
       {hideLabel}
-    </button>
+    </Button>
   );
 
   if (isDisabled) {
@@ -612,10 +613,10 @@ function HiddenStepsPanel({
       </div>
       <div className="mt-block flex flex-wrap gap-toolbar">
         {steps.map((step) => (
-          <button
+          <Button
             key={step.id}
-            type="button"
-            className="inline-flex items-center gap-toolbar rounded-md border border-slate-200 bg-white px-inset-x py-list-row text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+            variant="outline"
+            size="xs"
             onClick={() => onRestore(step)}
             disabled={isPending}
             id={`restore-dashboard-onboarding-step-${step.id}`}
@@ -624,7 +625,7 @@ function HiddenStepsPanel({
             {isPending && activeStepId === step.id
               ? t('onboarding.cta.restoring', { defaultValue: 'Restoring...' })
               : step.title}
-          </button>
+          </Button>
         ))}
         {extras.map((extra) => (
           <Button
