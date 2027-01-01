@@ -12,7 +12,7 @@ import type {
   AdjustmentAccountingRemoteRecord,
   AdjustmentAccountingStepRequest,
 } from '@alga-psa/types';
-import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
+import { getDefaultQboRealmId, QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import {
   getQboCompanyCountry,
   isUnitedStatesQboCountry,
@@ -554,6 +554,65 @@ export function createQboAdjustmentAccounting(tenantId: string, targetRealm: str
 }
 
 /**
+ * The subset of memo IDs that AlgaPay wrote, decided from local records for
+ * this tenant and realm. QuickBooks is read only while a spendable-credit
+ * operation has no saved mapping (its memo may exist before the mapping does),
+ * so a tenant without AlgaPay adjustments adds no remote call to its poll.
+ */
+async function algaPayMemoIds(
+  ids: string[],
+  memosInChangeSet: Map<string, Record<string, any> | undefined>,
+  { tenantId, targetRealm, readCreditMemo }: AttributionContext,
+): Promise<Set<string>> {
+  const found = new Set(ids.filter(id => qboAdjustmentReference(memosInChangeSet.get(id))));
+  const unresolved = () => ids.filter(id => !found.has(id));
+  if (!unresolved().length) return found;
+
+  const realm = targetRealm || await getDefaultQboRealmId(tenantId);
+  if (!realm) return found;
+  const db = tenantDb((await createTenantKnex(tenantId)).knex, tenantId);
+  // Operations are read before mappings, so a mapping saved in between is seen.
+  const operations: { alga_entity_id: string }[] = await db.table('accounting_sync_operations')
+    .where({ adapter_type: 'quickbooks_online', target_realm: realm, operation: 'algapay_spendable_credit' })
+    .select('alga_entity_id');
+  if (!operations.length) return found;
+  const mappings: { alga_entity_id: string; external_entity_id: string }[] = await db
+    .table('tenant_external_entity_mappings')
+    .where({
+      integration_type: 'quickbooks_online', external_realm_id: realm, alga_entity_type: 'algapay_adjustment_effect',
+    })
+    .whereIn('alga_entity_id', operations.map(operation => operation.alga_entity_id))
+    .select('alga_entity_id', 'external_entity_id');
+  for (const id of unresolved()) {
+    if (mappings.some(mapping => mapping.external_entity_id === id)) found.add(id);
+  }
+
+  const mapped = new Set(mappings.map(mapping => mapping.alga_entity_id));
+  if (operations.every(operation => mapped.has(operation.alga_entity_id))) return found;
+  // A memo already in the change set has been judged by its own note above.
+  for (const id of unresolved().filter(id => !memosInChangeSet.has(id))) {
+    // A failed read fails the poll: the payment must not be imported unjudged.
+    if (qboAdjustmentReference(await readCreditMemo(id) ?? undefined)) found.add(id);
+  }
+  return found;
+}
+
+/** Credit memos consumed by a zero-total Payment, the shape of an application. */
+function appliedMemoIds(change: AccountingExternalChange): string[] {
+  const payload = change.payload as Record<string, any> | undefined;
+  if (change.entityType !== 'Payment' || change.deleted || !change.normalized || Number(payload?.TotalAmt) !== 0) return [];
+  return (Array.isArray(payload?.Line) ? payload.Line : [])
+    .flatMap((line: any) => line?.LinkedTxn ?? [])
+    .filter((txn: any) => txn?.TxnType === 'CreditMemo').map((txn: any) => String(txn.TxnId));
+}
+
+interface AttributionContext {
+  tenantId: string;
+  targetRealm?: string | null;
+  readCreditMemo: (id: string) => Promise<Record<string, any> | null | undefined>;
+}
+
+/**
  * Attribute polled records to the AlgaPay step that wrote them.
  *
  * QuickBooks can also apply a customer's open credit by itself. Importing that
@@ -563,30 +622,19 @@ export function createQboAdjustmentAccounting(tenantId: string, targetRealm: str
  */
 export async function attributeQboAdjustmentChanges(
   changes: AccountingExternalChange[],
-  readCreditMemo: (id: string) => Promise<Record<string, any> | null | undefined>,
+  context: AttributionContext,
 ): Promise<AccountingExternalChange[]> {
   const memos = new Map(changes.filter(change => change.entityType === 'CreditMemo' && !change.deleted)
     .map(change => [change.externalId, change.payload as Record<string, any> | undefined]));
-  const result: AccountingExternalChange[] = [];
-  for (const change of changes) {
-    const payload = change.payload as Record<string, any> | undefined;
-    const reference = ['Payment', 'CreditMemo', 'RefundReceipt'].includes(change.entityType)
-      ? qboAdjustmentReference(payload) : undefined;
-    if (reference) {
-      result.push({ ...change, adjustmentReference: reference });
-      continue;
-    }
-    let selfApplied = false;
-    if (change.entityType === 'Payment' && !change.deleted && change.normalized && Number(payload?.TotalAmt) === 0) {
-      const linked: string[] = (Array.isArray(payload?.Line) ? payload.Line : [])
-        .flatMap((line: any) => line?.LinkedTxn ?? [])
-        .filter((txn: any) => txn?.TxnType === 'CreditMemo').map((txn: any) => String(txn.TxnId));
-      for (const id of linked) {
-        const memo = memos.get(id) ?? await readCreditMemo(id);
-        if (qboAdjustmentReference(memo ?? undefined)) selfApplied = true;
-      }
-    }
-    result.push(selfApplied ? { ...change, normalized: { ...change.normalized as object, allocations: [] } as any } : change);
-  }
-  return result;
+  const referenceOf = (change: AccountingExternalChange) =>
+    ['Payment', 'CreditMemo', 'RefundReceipt'].includes(change.entityType)
+      ? qboAdjustmentReference(change.payload as Record<string, any> | undefined) : undefined;
+  const candidates = [...new Set(changes.filter(change => !referenceOf(change)).flatMap(appliedMemoIds))];
+  const ours = candidates.length ? await algaPayMemoIds(candidates, memos, context) : new Set<string>();
+  return changes.map(change => {
+    const reference = referenceOf(change);
+    if (reference) return { ...change, adjustmentReference: reference };
+    return appliedMemoIds(change).some(id => ours.has(id))
+      ? { ...change, normalized: { ...change.normalized as object, allocations: [] } as any } : change;
+  });
 }

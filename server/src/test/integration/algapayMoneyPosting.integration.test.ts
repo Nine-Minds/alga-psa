@@ -78,7 +78,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { QboSimulator } from '@alga-psa/billing/testing/qboSimulator';
-import { QuickBooksOnlineAdapter } from '@alga-psa/billing/adapters/accounting/quickBooksOnlineAdapter';
+import { normalizeQboChange, QuickBooksOnlineAdapter } from '@alga-psa/billing/adapters/accounting/quickBooksOnlineAdapter';
 import { QboClientService } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
@@ -2559,6 +2559,116 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(f.voids).not.toHaveBeenCalled();
     expect(f.written('Payment')).toHaveLength(1);
     expect(f.balance('Invoice', next.remoteId)).toBe(500);
+  }, 60_000);
+
+  it('S23 leaves ordinary QuickBooks polling unchanged and adds no memo reads to it', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const since = new Date(Date.now() - 60_000).toISOString();
+
+    const customer = f.sim.seedCustomer({ name: 'Ordinary customer' });
+    const invoice = f.sim.seedInvoice({ customerId: customer.Id, amountCents: 10000 });
+    const memo = f.sim.seedCreditMemo({ customerId: customer.Id, amountCents: 3000 });
+    const documents = { CustomerRef: { value: customer.Id }, CurrencyRef: { value: 'USD' } };
+    const application = await f.sim.client.create('Payment', {
+      ...documents, TotalAmt: 0, PrivateNote: 'Credit application from Alga',
+      Line: [
+        { Amount: 30, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] },
+        { Amount: 30, LinkedTxn: [{ TxnId: memo.Id, TxnType: 'CreditMemo' }] },
+      ],
+    });
+    const cash = await f.sim.client.create('Payment', {
+      ...documents, TotalAmt: 20, Line: [{ Amount: 20, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] }],
+    });
+    const refund = await f.sim.client.create('RefundReceipt', {
+      ...documents, DepositToAccountRef: { value: f.account.Id },
+      Line: [{ DetailType: 'SalesItemLineDetail', Amount: 5, SalesItemLineDetail: { ItemRef: { value: 'item-1' } } }],
+    });
+    const { changes } = await f.sim.client.fetchChanges(since);
+    const pick = (...ids: [string, string][]) => changes.filter(change =>
+      ids.some(([type, id]) => change.entityType === type && change.externalId === id));
+
+    const polled = vi.spyOn(f.sim.client, 'fetchChanges');
+    const reads = vi.spyOn(f.sim.client, 'read').mockRejectedValue(new Error('429 Too Many Requests'));
+    const poll = async (set: typeof changes, tenant = f.tenant, realm = f.scope.targetRealm) => {
+      polled.mockResolvedValueOnce({ changes: set, truncated: false, fetchedAt: since });
+      return (await f.adapter.fetchChanges(tenant, since, realm)).changes;
+    };
+
+    // The memo is absent from the change set. This tenant's AlgaPay records are
+    // all mapped; another tenant and another realm have none at all.
+    const absentMemo = pick(['Payment', application.Id]);
+    for (const [tenant, realm] of [[f.tenant, f.scope.targetRealm], [randomUUID(), f.scope.targetRealm], [f.tenant, 'company-b']]) {
+      const result = await poll(absentMemo, tenant, realm);
+      expect(result).toStrictEqual(absentMemo.map(change => normalizeQboChange(change)));
+      expect((result[0].normalized as { allocations: unknown[] }).allocations)
+        .toEqual([{ externalInvoiceId: invoice.Id, amountCents: 3000 }]);
+    }
+
+    const ordinary = pick(['Payment', cash.Id], ['CreditMemo', memo.Id], ['RefundReceipt', refund.Id]);
+    expect(ordinary).toHaveLength(3);
+    const passed = await poll(ordinary);
+    expect(passed).toStrictEqual(ordinary.map(change => normalizeQboChange(change)));
+    expect(passed.filter(change => 'adjustmentReference' in change)).toEqual([]);
+    expect(reads).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('S23 withholds a self-applied AlgaPay credit whose memo is not in the change set', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const [memo] = f.sim.entities('CreditMemo');
+    const since = new Date(Date.now() - 60_000).toISOString();
+    f.sim.options.autoApplyCredits = true;
+    await f.drawNext(false);
+    f.sim.options.autoApplyCredits = false;
+    const selfApplied = (await f.sim.client.fetchChanges(since)).changes.filter(change =>
+      change.entityType === 'Payment' && Number(change.payload.TotalAmt) === 0);
+    expect(selfApplied).toHaveLength(1);
+
+    const polled = vi.spyOn(f.sim.client, 'fetchChanges');
+    const reads = vi.spyOn(f.sim.client, 'read');
+    const poll = async () => {
+      polled.mockResolvedValueOnce({ changes: selfApplied, truncated: false, fetchedAt: since });
+      return (await f.adapter.fetchChanges(f.tenant, since, f.scope.targetRealm)).changes;
+    };
+    expect((await poll())[0].normalized).toMatchObject({ allocations: [] });
+    expect(reads).not.toHaveBeenCalled();
+
+    // The memo exists in QuickBooks but its mapping is not saved yet.
+    expect(await db('tenant_external_entity_mappings').where({
+      tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', external_entity_id: memo.Id,
+    }).del()).toBe(1);
+    expect((await poll())[0].normalized).toMatchObject({ allocations: [] });
+    expect(reads.mock.calls).toEqual([['CreditMemo', memo.Id]]);
+    reads.mockRejectedValueOnce(new Error('429 Too Many Requests'));
+    await expect(poll()).rejects.toThrow('429');
+  }, 60_000);
+
+  it('S23 applies a credit once when two workers write the same application together', async () => {
+    const f = await qboAdjustmentFixture();
+    await f.run();
+    const [memo] = f.sim.entities('CreditMemo');
+    const next = await f.drawNext();
+    const write = f.provider.write.bind(f.provider);
+    let replay: (() => Promise<void>) | undefined;
+    vi.spyOn(f.provider, 'write').mockImplementation(async (request, evidence) => {
+      if (request.step !== 'credit_application') return write(request, evidence);
+      replay = () => write(request, evidence);
+      await Promise.all([replay(), replay()]);
+    });
+    await f.run();
+
+    // Both workers passed the precondition and sent the write.
+    expect(f.written('Payment')).toHaveLength(2);
+    const applications = () => f.sim.entities('Payment').filter(row => row.TotalAmt === 0);
+    const balances = () => [f.balance('CreditMemo', memo.Id), f.balance('Invoice', next.remoteId)];
+    expect(applications()).toHaveLength(1);
+    expect(balances()).toEqual([0, 450]);
+    await expect(replay!()).rejects.toMatchObject({ code: 'QBO_CREDIT_APPLICATION_PRECONDITION' });
+    expect(f.written('Payment')).toHaveLength(2);
+    expect(applications()).toHaveLength(1);
+    expect(balances()).toEqual([0, 450]);
+    expect(await f.state(f.credit)).toMatchObject({ state: 'synced' });
   }, 60_000);
 
   it('S23 blocks repayment correction without writing to QuickBooks', async () => {

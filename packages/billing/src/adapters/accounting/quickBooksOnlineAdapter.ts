@@ -304,7 +304,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const changeSet = await qboClient.fetchChanges(since);
     const changes = await attributeQboAdjustmentChanges(
       changeSet.changes.map((change) => normalizeQboChange(change)),
-      (id) => qboClient.read<Record<string, any>>('CreditMemo', id)
+      { tenantId, targetRealm, readCreditMemo: (id) => qboClient.read<Record<string, any>>('CreditMemo', id) }
     );
 
     // No nextCursor: QBO's CDC cap is per-entity and the shared timestamp
@@ -1971,7 +1971,7 @@ function mappingFromResolution(
   };
 }
 
-function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
+export function normalizeQboChange(change: AccountingExternalChange): AccountingExternalChange {
   const payload = change.payload as Record<string, any> | undefined;
 
   if (change.entityType === 'Payment') {

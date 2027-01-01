@@ -57,6 +57,7 @@ The test creates a disposable database and runs the billing migrations before in
 - Lookups query by `CustomerRef` and match `[alga-ref:<reference>]` in `PrivateNote`.
 - Repayment correction is `blocked / unsupported_accounting_step` (S24).
 - QBO cannot condition a Payment on memo or invoice SyncTokens. The provider re-reads both immediately before writing, uses `requestid` and relies on read-back. The window between the read and the write remains.
+- Inbound polling decides whether a self-applied zero-total Payment spends an AlgaPay credit from local records (the memo's marker in the change set, else the tenant and realm `algapay_adjustment_effect` mapping). It reads the CreditMemo from QuickBooks only while a spendable-credit operation for that realm has no mapping.
 
 Confirm in a sandbox before setting F075 or T026:
 
