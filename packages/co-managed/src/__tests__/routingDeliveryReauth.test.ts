@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   data: {} as Record<string, any[]>,
   queries: [] as string[],
-  authorize: vi.fn(async (_: any) => ({})),
+  authorize: vi.fn(async (_: any): Promise<{ decision: { redactedFields?: string[] } }> => ({ decision: { redactedFields: [] } })),
   sponsor: vi.fn(async (_db: any, _user: any, _resource: any, deliver: any) => deliver({ redactedFields: ['tickets.title', 'comments.content'] })),
   rbac: vi.fn(async (..._a: any[]) => true),
 }));
@@ -31,7 +31,7 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 vi.mock('../sharedWork', () => ({ withCoManagedNotificationRecipient: (...a: any[]) => (h.sponsor as any)(...a) }));
-vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: (i: any) => h.authorize(i) }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccessDecision: (i: any) => h.authorize(i) }));
 vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: (...a: any[]) => h.rbac(...a) }));
 vi.mock('@alga-psa/shared/lib/deliveryLedger', () => ({ claimDelivery: vi.fn(), finishDelivery: vi.fn(), CO_MANAGED_LEDGER: {} }));
 
@@ -55,7 +55,7 @@ function seed(over: { user?: any; assignedTo?: string | null } = {}) {
 const run = () => createCoManagedDeliveryProvider().pendingRouting(tenant);
 
 describe('pendingRouting re-authorizes customer recipients', () => {
-  beforeEach(() => { h.queries.length = 0; h.authorize.mockReset(); h.authorize.mockResolvedValue({}); h.sponsor.mockReset(); h.sponsor.mockImplementation(async (_db: any, _user: any, _resource: any, deliver: any) => deliver({ redactedFields: ['tickets.title', 'comments.content'] })); h.rbac.mockReset(); h.rbac.mockResolvedValue(true); });
+  beforeEach(() => { h.queries.length = 0; h.authorize.mockReset(); h.authorize.mockResolvedValue({ decision: { redactedFields: [] } }); h.sponsor.mockReset(); h.sponsor.mockImplementation(async (_db: any, _user: any, _resource: any, deliver: any) => deliver({ redactedFields: ['tickets.title', 'comments.content'] })); h.rbac.mockReset(); h.rbac.mockResolvedValue(true); });
 
   it('still-authorized assignee: both allowed, email goes to the CURRENT address, ledger key stays the stored recipient', async () => {
     seed();
@@ -98,6 +98,15 @@ describe('pendingRouting re-authorizes customer recipients', () => {
     expect((await run()).map((d) => d.allowed)).toEqual([false, false]);
     expect(h.rbac).toHaveBeenCalled();
     expect(h.authorize).toHaveBeenCalled();
+  });
+
+  it('does not admit either channel when the customer projection is unavailable', async () => {
+    seed();
+    h.authorize.mockResolvedValue({ decision: {} });
+    expect(await run()).toMatchObject([
+      { allowed: false, recipient: { redactedFields: null } },
+      { allowed: false, recipient: { redactedFields: null } },
+    ]);
   });
 
   it('no current email: only the email row is skipped (in-app/email outcomes are independent)', async () => {

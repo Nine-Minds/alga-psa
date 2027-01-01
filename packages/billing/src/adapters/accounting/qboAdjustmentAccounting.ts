@@ -529,7 +529,7 @@ export function createQboAdjustmentAccounting(tenantId: string, targetRealm: str
       (step === 'correction' && Boolean(request) && operationKind(request!.source) !== 'repayment'),
     lookup,
     inspectCreditApplication,
-    async writeBlocker(request) {
+    async writeRefusal(request) {
       assertScope(request.binding);
       if (request.step !== 'correction') return;
       try {

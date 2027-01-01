@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { reverseCreditApplicationsForInvoice } from './creditReversal';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
+import { findLinkedVoidRefusal } from './algapayLinkedRecords';
 import { suppressPrepaidReplenishmentForVoidedInvoice } from './prepaidAutoReplenishment';
 import { voidHourBlocksForVoidedInvoice } from '../services/prepaidBlockLifecycleService';
 import {
@@ -52,7 +53,9 @@ export type LocalVoidBlockerCode =
   | 'payments_recorded'
   | 'credit_note_credit_applied'
   | 'active_attempt_reservation'
-  | 'remote_already_settled';
+  | 'remote_already_settled'
+  | 'linked_refund_note'
+  | 'linked_adjustment_source';
 
 export interface LocalVoidBlocker {
   code: LocalVoidBlockerCode;
@@ -135,8 +138,8 @@ function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBloc
 }
 
 /**
- * Unlocked fast-fail guards: recorded payments and consumed credit-note credit
- * both block a void. Returns a structured reason, or null when clear: the code
+ * Unlocked fast-fail guards: linked AlgaPay corrections, recorded payments and
+ * consumed credit-note credit all block a void. Returns a structured reason, or null when clear: the code
  * is stable for the sync callers, the message names where the payments came
  * from for the operator. The authoritative re-check for consumed credit runs
  * under lock inside voidInvoiceLocally (TOCTOU).
@@ -147,6 +150,10 @@ export async function findLocalVoidBlocker(
   invoice: VoidableInvoiceRow
 ): Promise<LocalVoidBlocker | null> {
   const invoiceId = invoice.invoice_id;
+
+  // First: refunding the remaining payments would not make this void possible.
+  const linkedRefusal = await findLinkedVoidRefusal(knex, tenant, invoiceId);
+  if (linkedRefusal) return linkedRefusal;
 
   let paymentSum = 0;
   try {
@@ -221,6 +228,13 @@ export async function voidInvoiceLocally(
 ): Promise<LocalVoidOutcome> {
   const { invoice, lockedInvoice, reason, actorUserId, now } = params;
   const invoiceId = invoice.invoice_id;
+
+  // Authoritative linked-correction check, under the caller's invoice lock and
+  // before any write.
+  const linkedRefusal = await findLinkedVoidRefusal(trx, tenant, invoiceId);
+  if (linkedRefusal) {
+    return { ok: false, error: linkedRefusal.message, code: linkedRefusal.code };
+  }
 
   // Authoritative read-only AlgaPay delegation blocker check under lock before
   // touching hour blocks, credits, or invoices (no writes when blocked).

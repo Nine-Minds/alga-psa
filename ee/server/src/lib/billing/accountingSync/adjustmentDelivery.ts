@@ -136,8 +136,8 @@ function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms:
       (STEP_MAPPING_TYPES.includes(entityType)
         ? row.metadata?.organisationId === organisation
         : !row.metadata?.organisationId || row.metadata.organisationId === organisation) &&
-      !['unlinked', 'drift', 'reversed'].includes(row.sync_status ?? '') &&
-      (includeVoided || !['voided', 'external_voided'].includes(row.sync_status ?? '')));
+      !['unlinked', 'drift', 'reversed', ...(includeVoided ? [] : ['voided', 'external_voided'])]
+        .includes(row.sync_status ?? ''));
     const remoteIds = new Set(compatible.map(row => row.external_entity_id));
     return {
       id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
@@ -370,8 +370,13 @@ async function creditWork(
       (parent.netted ??= []).push({ effectId: effect.effect_id, restorationId: restorations[0].transaction_id as string });
       continue;
     }
-    let target = targetInvoiceId ? await findMapping?.('invoice', targetInvoiceId) : undefined;
-    if (targetInvoiceId && reached && !target?.id) target = await findMapping?.('invoice', targetInvoiceId, true);
+    const [applied, restored] = await Promise.all([
+      findMapping?.('algapay_credit_application', effect.effect_id),
+      findMapping?.('algapay_credit_restoration', effect.effect_id),
+    ]);
+    // A voided invoice still identifies itself to a draw that is, or may be,
+    // recorded against it: that draw has yet to be restored and verified.
+    const target = targetInvoiceId ? await findMapping?.('invoice', targetInvoiceId, reached) : undefined;
     const amountMinor = Number(effect.amount_minor);
     const hasEvidence = invoice && invoice.client_id === operation.payload?.clientId &&
       invoice.currency_code === operation.payload?.currency &&
@@ -386,10 +391,6 @@ async function creditWork(
         : !target?.id ? (target?.conflict ? blocked('destination_invoice_mapping_requires_resolution') : waiting('awaiting_destination_invoice_mapping'))
         : ready({ creditNote: note.id, invoice: target.id })
     ) : { state: parent.state, reason: parent.reason };
-    const [applied, restored] = await Promise.all([
-      findMapping?.('algapay_credit_application', effect.effect_id),
-      findMapping?.('algapay_credit_restoration', effect.effect_id),
-    ]);
     const identity = {
       operationId: operation.op_id, effectId: effect.effect_id,
       allocationId: effect.credit_allocation_id ?? undefined, targetInvoiceId,
@@ -748,5 +749,37 @@ export async function filterEchoes(
       handled.add(change);
     }
   }
+  await reviewUnsolicitedAllocations(
+    scope, candidates.filter(change => !handled.has(change)), organisation, inDestination, handled, review);
   return changes.filter(change => !handled.has(change));
+}
+
+/**
+ * Xero synthesizes one payment per allocation of a credit note. One that no
+ * step owns, on a note this workflow created, was made in Xero: it needs a
+ * person, never an ordinary payment import.
+ */
+async function reviewUnsolicitedAllocations(
+  scope: AdjustmentSyncScope, changes: AccountingExternalChange[], organisation: string,
+  inDestination: (operation: AccountingSyncOperation) => boolean, handled: Set<AccountingExternalChange>,
+  review: (change: AccountingExternalChange, review: InboundAdjustmentReview) => Promise<void>,
+) {
+  if (scope.adapterType !== 'xero') return;
+  const noteOf = (change: AccountingExternalChange) =>
+    change.entityType === 'Payment' ? /^creditnote:([^:]+):/.exec(change.externalId)?.[1] : undefined;
+  const noteIds = [...new Set(changes.flatMap(change => noteOf(change) ?? []))];
+  if (!noteIds.length) return;
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const notes = await db.table('algapay_accounting_steps').where({
+    adapter_type: scope.adapterType, organisation_id: organisation, entity_type: 'CreditMemo', step: 'correction',
+  }).whereIn('remote_id', noteIds).select('remote_id', 'op_id');
+  for (const change of changes) {
+    const note = notes.find(row => row.remote_id === noteOf(change));
+    if (!note) continue;
+    const operation = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+      .where({ op_id: note.op_id }).first();
+    if (!operation || !inDestination(operation)) continue;
+    handled.add(change);
+    await review(change, { organisation, operation, reason: 'inbound_adjustment_unsolicited_allocation' });
+  }
 }
