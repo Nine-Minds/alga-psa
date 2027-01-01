@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock(import('@alga-psa/core/rateLimit'), async (importOriginal) => ({
+  ...await importOriginal(),
+  limitPublicIngress: vi.fn(async () => null),
+}));
+
 const finalize = vi.fn();
 const scheduleJob = vi.fn();
 const submit = vi.fn();

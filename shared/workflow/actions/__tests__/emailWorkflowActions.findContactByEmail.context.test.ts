@@ -180,6 +180,7 @@ describe('findContactByEmail context-aware resolution', () => {
       first_name: 'Robert',
       last_name: 'Isaacs',
       email: 'robert@nineminds.com',
+      is_inactive: false,
     };
     scenario.contactRows = [
       {

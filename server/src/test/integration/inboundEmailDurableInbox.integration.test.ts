@@ -179,6 +179,7 @@ function buildMime(params: {
   html?: string;
   inReplyTo?: string;
   references?: string[];
+  receiverAuthenticated?: boolean;
 }): Buffer {
   const lines: string[] = [
     `From: Sender <${params.from}>`,
@@ -186,6 +187,9 @@ function buildMime(params: {
     `Subject: ${params.subject}`,
     `Message-ID: <${params.messageId}>`,
   ];
+  if (params.receiverAuthenticated) {
+    lines.push(`Authentication-Results: mx.google.com; dkim=pass header.d=${params.from.split('@')[1]}`);
+  }
   if (params.inReplyTo) lines.push(`In-Reply-To: <${params.inReplyTo}>`);
   if (params.references?.length) lines.push(`References: ${params.references.map((r) => `<${r}>`).join(' ')}`);
   lines.push('MIME-Version: 1.0');
@@ -503,7 +507,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const messageId = params.messageId ?? `s24-${randomUUID()}@example.com`;
       const rawMime = buildMime({
         from: 'vendor@example.com', to: mailbox, subject: 'Re: Ticket #123',
-        text: 'Vendor reply', ...params, messageId,
+        text: 'Vendor reply', receiverAuthenticated: true, ...params, messageId,
       });
       if (path === 'durable') {
         const { inboxId } = await stageAndUpsertInbox({ providerId, providerType: 'google', rawMime, messageId });
@@ -1045,6 +1049,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'inbox6@example.com',
       subject: 'Re: Original',
       messageId: replyMessageId,
@@ -1095,6 +1100,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyAMessageId = `reply-a-bracket-${randomUUID()}@example.com`;
     const replyAMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'thread-bracket@example.com',
       subject: 'Re: Bracket root',
       messageId: replyAMessageId,
@@ -1111,6 +1117,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyBMessageId = `reply-b-bracket-${randomUUID()}@example.com`;
     const replyBMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'thread-bracket@example.com',
       subject: 'Re: Bracket root',
       messageId: replyBMessageId,
@@ -1153,6 +1160,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-replay-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'replay-bracket@example.com',
       subject: 'Re: Replay root',
       messageId: replyMessageId,
@@ -1193,6 +1201,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-event-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'event-bracket@example.com',
       subject: 'Re: Event root',
       messageId: replyMessageId,
@@ -1266,6 +1275,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-legacy-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'legacy-bracket@example.com',
       subject: 'Re: Legacy root',
       messageId: replyMessageId,

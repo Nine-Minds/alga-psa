@@ -1,3 +1,4 @@
+import { describeProviderConfigForLog } from '../emailLogRedaction';
 import { buildProviderHeaderBag } from '../../../lib/email/inboundHeaderBag';
 import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter, type AdapterConnectionTestResult } from './base/BaseEmailAdapter';
@@ -226,6 +227,8 @@ export class GmailAdapter extends BaseEmailAdapter {
       if (!projectId) {
         throw new Error('Google Cloud project ID not configured');
       }
+
+      this.log('info', 'Registering Gmail watch', describeProviderConfigForLog(vendorConfig));
 
       // Check if user has completed OAuth authorization
       if (!vendorConfig.access_token || !vendorConfig.refresh_token) {

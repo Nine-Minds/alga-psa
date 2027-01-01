@@ -1,3 +1,5 @@
+import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
+import { grantUserPermissions, revokeTestRole } from '../../../test-utils/rbacTestHelpers';
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -398,6 +400,7 @@ async function setupMicrosoftProvider(params: {
   mailbox: string;
   subscriptionId: string;
 }) {
+  vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', params.providerId);
   const defaultsId = uuidv4();
   await tenantTable('inbound_ticket_defaults').insert({
     id: defaultsId,
@@ -637,11 +640,25 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     return { 'authentication-results': `mx.example.com; dkim=pass header.d=${email.split('@')[1]}` };
   }
 
-  function dmarcPassHeaders(email: string) {
-    return { 'authentication-results': `mx.example.com; dmarc=pass header.from=${email.split('@')[1]}` };
+  function microsoftMailboxAuthHeaders(email: string) {
+    return {
+      'authentication-results': `mx.microsoft.com; dkim=pass header.d=${email.split('@')[1]}; auth=pass smtp.auth=${email} policy.auth-mechanism=mailbox`,
+    };
+  }
+
+  async function grantTicketReplyPermissions(userId: string) {
+    const roleId = await grantUserPermissions(db, tenantId, userId, [
+      { resource: 'ticket', action: 'read' },
+      { resource: 'ticket', action: 'update' },
+    ]);
+    cleanup.push(() => revokeTestRole(db, tenantId, roleId));
   }
 
   beforeAll(async () => {
+    // These webhook tests cover downstream processing. Rate limiter behavior has dedicated ingress tests.
+    vi.spyOn(TokenBucketRateLimiter, 'getInstance').mockReturnValue({
+      tryConsumeAtomic: async () => ({ allowed: true, remaining: 1 }),
+    } as unknown as TokenBucketRateLimiter);
     process.env.NEXTAUTH_URL = 'http://localhost:3000';
     wireLocalTestDbEnv();
     db = await createTestDbConnection();
@@ -695,6 +712,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
   }, 180_000);
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     while (cleanup.length) {
       const fn = cleanup.pop();
       if (fn) await fn();
@@ -721,6 +739,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
   });
 
   afterAll(async () => {
+    vi.restoreAllMocks();
     if (db) await db.destroy();
   });
 
@@ -1261,6 +1280,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       emailData: {
         id: messageId,
         provider: 'imap',
+        headers: dkimPassHeaders('sender@example.com'),
         providerId,
         tenant: tenantId,
         receivedAt: new Date().toISOString(),
@@ -1346,6 +1366,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     const emailData = {
       id: messageId,
       provider: 'imap',
+      headers: dkimPassHeaders('sender@example.com'),
       providerId,
       tenant: tenantId,
       receivedAt: new Date().toISOString(),
@@ -1436,6 +1457,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       emailData: {
         id: messageId,
         provider: 'imap',
+        headers: dkimPassHeaders('sender@example.com'),
         providerId,
         tenant: tenantId,
         receivedAt: new Date().toISOString(),
@@ -1527,6 +1549,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       await deleteTicketRows(ticketId);
     });
 
+    await seedClientContactSender('sender@example.com');
     const replyToken = `token-${uuidv4()}`;
     await tenantTable('email_reply_tokens').insert({
       tenant: tenantId,
@@ -1551,6 +1574,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         tenant: tenantId,
         receivedAt: new Date().toISOString(),
         from: { email: 'sender@example.com', name: 'Sender' },
+        headers: dkimPassHeaders('sender@example.com'),
         to: [{ email: mailbox, name: 'Support' }],
         subject: 'Re: Token threaded ticket',
         body: {
@@ -1715,6 +1739,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     cleanup.push(async () => {
       await tenantTable('users').where({ user_id: internalReplyUserId }).delete();
     });
+    await grantTicketReplyPermissions(internalReplyUserId);
 
     const ticketId = uuidv4();
     const originalMessageId = `orig-internal-${uuidv4()}@mail`;
@@ -1760,7 +1785,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [],
-        headers: dmarcPassHeaders(internalReplyEmail),
+        headers: microsoftMailboxAuthHeaders(internalReplyEmail),
       } as any,
     });
 
@@ -1844,6 +1869,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     cleanup.push(async () => {
       await tenantTable('users').where({ user_id: internalReplyUserId }).delete();
     });
+    await grantTicketReplyPermissions(internalReplyUserId);
 
     const ticketId = uuidv4();
     const originalMessageId = `orig-default-${uuidv4()}@mail`;
@@ -1885,7 +1911,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Follow-up requiring reopen', html: undefined },
         attachments: [],
-        headers: dmarcPassHeaders(internalReplyEmail),
+        headers: microsoftMailboxAuthHeaders(internalReplyEmail),
       } as any,
     });
 
@@ -3012,7 +3038,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     });
   });
 
-  it('Contact match (Microsoft intra-org): same-tenant sender with no Authentication-Results is attributed via the Exchange internal-auth stamp', async () => {
+  it('Contact match (Microsoft intra-org): same-tenant contact is attributed using the trusted receiver mailbox evidence', async () => {
     const providerId = uuidv4();
     const mailbox = `support-ms-intraorg-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -3069,8 +3095,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: 'Hello from the same M365 tenant', html: undefined },
         attachments: [],
-        // Intra-tenant Exchange delivery: no Authentication-Results, only the org stamp.
-        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+        headers: microsoftMailboxAuthHeaders(contactEmail),
       } as any,
     });
 
@@ -3188,7 +3213,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: fx.forwardText, html: undefined },
         attachments: [],
-        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+        headers: microsoftMailboxAuthHeaders(technicianEmail),
       } as any,
     });
     expect(result.outcome).toBe('created');
@@ -3345,8 +3370,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
 
   // alga-2026-0003119: an MSP technician forwarding a customer chain onto an existing
   // ticket from the same Microsoft 365 organization as the helpdesk mailbox. Intra-tenant
-  // Exchange delivery carries no Authentication-Results, so before the fix the internal
-  // identity was dropped and the thread-header gate quarantined the message silently.
   async function seedIntraOrgThreadFixture(params: {
     internalEmail: string;
   }): Promise<{ internalUserId: string; ticketId: string; originalMessageId: string }> {
@@ -3366,6 +3389,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     cleanup.push(async () => {
       await tenantTable('users').where({ user_id: internalUserId }).delete();
     });
+    await grantTicketReplyPermissions(internalUserId);
 
     const ticketId = uuidv4();
     const originalMessageId = `orig-intraorg-${uuidv4()}@mail`;
@@ -3391,7 +3415,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     return { internalUserId, ticketId, originalMessageId };
   }
 
-  it('Internal reply (Microsoft intra-org): same-org technician with no Authentication-Results comments on the threaded ticket', async () => {
+  it('Internal reply (Microsoft intra-org): mailbox-authenticated technician comments on the threaded ticket', async () => {
     const providerId = uuidv4();
     const mailbox = `helpdesk-intraorg-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -3424,8 +3448,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Forwarding the rest of the customer chain.', html: undefined },
         attachments: [],
-        // Intra-tenant Exchange delivery: no Authentication-Results, only the org stamp.
-        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+        headers: microsoftMailboxAuthHeaders(internalEmail),
       } as any,
     });
 
@@ -4914,6 +4937,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       await deleteTicketRows(ticketId);
     });
 
+    await seedClientContactSender('sender@example.com');
     const replyToken = `token-${uuidv4()}`;
     await tenantTable('email_reply_tokens').insert({
       tenant: tenantId,
@@ -4938,6 +4962,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         tenant: tenantId,
         receivedAt: new Date().toISOString(),
         from: { email: 'sender@example.com', name: 'Sender' },
+        headers: dkimPassHeaders('sender@example.com'),
         to: [{ email: mailbox, name: 'Support' }],
         subject: 'Re: Reply attach ticket',
         body: {
@@ -4994,6 +5019,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       await deleteTicketRows(ticketId);
     });
 
+    await seedClientContactSender('sender@example.com');
     const replyToken = `token-${uuidv4()}`;
     await tenantTable('email_reply_tokens').insert({
       tenant: tenantId,
@@ -5016,6 +5042,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       tenant: tenantId,
       receivedAt: new Date().toISOString(),
       from: { email: 'sender@example.com', name: 'Sender' },
+        headers: dkimPassHeaders('sender@example.com'),
       to: [{ email: mailbox, name: 'Support' }],
       subject: 'Re: Idem reply ticket',
       body: {

@@ -62,7 +62,7 @@ import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { coManagedDeliverySeam, coManagedInboundCommentSeam, mintCm2Token } from '@alga-psa/shared/lib/coManagedDelivery';
 import { buildSenderAuthEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
-import { createCoManagedDeliveryProvider } from '@alga-psa/co-managed/deliveryProvider';
+import { createCoManagedDeliveryProvider } from '../../../../../packages/co-managed/src/deliveryProvider';
 import { setTicketWatchListOnAttributes } from '@alga-psa/shared/lib/tickets/watchList';
 
 let db: Knex;

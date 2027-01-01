@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createClient } from 'redis';
 import { simpleParser } from 'mailparser';
@@ -9,8 +12,36 @@ import { createProductionBrowserActors } from '../../server/test-utils/productio
 test.use({ emulatorProviders: ['msgraph'] });
 type CapturedMail = { payload: string; contentType: string };
 
+const runCompose = promisify(execFile);
+const repoRoot = resolve(__dirname, '../..');
+
+async function configureMailboxStack(providerId: string, durableMode?: 'enforce' | 'off') {
+  const options = {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      E2E_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_ID: providerId,
+      E2E_MICROSOFT_MAILBOX_DURABLE_MODE: durableMode ?? 'off',
+    },
+    timeout: 60_000,
+  };
+  const compose = ['-p', 'alga-e2e-test'];
+  if (!process.env.COMPOSE_FILE?.split(':').includes('docker-compose.e2e-emulators.yaml')) {
+    throw new Error('Microsoft receiver configuration requires the isolated emulator Compose overlay');
+  }
+  const services = durableMode ? ['server', 'email-service'] : ['email-service'];
+  await runCompose('docker-compose', [
+    ...compose, 'up', '-d', '--force-recreate', '--no-deps', '--no-build', '--pull', 'never', ...services,
+  ], options);
+  const { stdout } = await runCompose('docker-compose', [
+    ...compose, 'exec', '-T', 'email-service', 'printenv', 'INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS',
+  ], options);
+  expect(stdout.trim()).toBe(providerId);
+}
+
+
 test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph and deduplicates callbacks', async ({ page, credentials, database, emulators }, testInfo) => {
-  test.setTimeout(300000);
+  test.setTimeout(480000);
   if (process.env.E2E_EMAIL_TRANSPORT_ISOLATED !== 'true') {
     throw new Error('Microsoft mailbox journeys require an owned email-service and Redis stack');
   }
@@ -31,7 +62,16 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     status_id: tenant.ticketing.openStatusId, priority_id: tenant.ticketing.priorityId,
     client_id: tenant.clients.primary.id, entered_by: tenant.admin.userId,
   });
+  const waitForServer = () => expect.poll(async () => {
+    try {
+      return (await page.request.get('/api/readyz', { timeout: 3000 })).status();
+    } catch {
+      return 0;
+    }
+  }, { timeout: 90000, intervals: [1000] }).toBe(200);
   await emulators.seed('msgraph', 'client', { clientId, clientSecret });
+  let restoreWorker = false;
+  let restoreDurableMode = false;
   try {
     await signIn(page, { email: tenant.admin.email, password: credentials.password });
     await createMicrosoftProfile(page, { name, clientId, clientSecret, capability: 'email' });
@@ -89,22 +129,50 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     await expect.poll(async () => database('email_sender_addresses').where({ ...scope, email_address: mailbox }).first())
       .toMatchObject({ verification_status: 'verified', microsoft_provider_id: provider.id });
 
-    // Fetching the message and processing the durable pointer happen in the
-    // shipped email worker; no direct ticket creation or adapter interception.
-    const message = await emulators.seed<{ id: string }>('msgraph', 'message', {
-      subject: title, body, from: tenant.portal.email, to: mailbox,
-      // Only the receiving Microsoft MTA's authserv-id is trusted for Microsoft mailboxes.
-      authenticationResults: `mx.microsoft.com; spf=pass smtp.mailfrom=${tenant.portal.email.split('@')[1]}; dkim=pass header.d=${tenant.portal.email.split('@')[1]}`,
-    });
-    await expect.poll(async () => (await database('tickets').where({ ...scope, title })).length,
-      { timeout: 120000, intervals: [1000, 2000] }).toBe(1);
-    const ticket = await database('tickets').where({ ...scope, title }).first();
+    // Exercise the same receiver assertion before and after opting in the exact
+    // provider. The emulator supplies wire headers and the shipped worker fetches
+    // the payload via the webhook's queued pointer.
+    const processed = (messageId: string) => database('email_processed_messages')
+      .where({ ...scope, provider_id: provider.id, provider_message_id: `provider:microsoft:${messageId}` });
+    const deliver = async (subject: string, from: string, durable = false) => {
+      const domain = from.split('@')[1];
+      const message = await emulators.seed<{ id: string }>('msgraph', 'message', {
+        subject, body, from, to: mailbox,
+        authenticationResults: `mx.microsoft.com; spf=pass smtp.mailfrom=${domain}; dkim=pass header.d=${domain}; auth=pass smtp.auth=${from} policy.auth-mechanism=mailbox`,
+      });
+      const polling = { timeout: 120000, intervals: [1000, 2000] };
+      if (durable) {
+        await expect.poll(async () => database('inbound_email_inbox')
+          .where({ ...scope, provider_id: provider.id, normalized_message_id: `rfc822:${message.id}@graph-emulator` }), polling)
+          .toMatchObject([expect.objectContaining({ status: 'succeeded', outcome_kind: 'created' })]);
+      } else {
+        await expect.poll(async () => processed(message.id), polling)
+          .toMatchObject([expect.objectContaining({ processing_status: 'success' })]);
+      }
+      const tickets = await database('tickets').where({ ...scope, title: subject });
+      expect(tickets).toHaveLength(1);
+      const [ticket] = tickets;
+      const comments = await database('comments').where({ ...scope, ticket_id: ticket.ticket_id });
+      expect(comments).toHaveLength(1);
+      return { message, ticket, openingComment: comments[0] };
+    };
+
+    const unconfiguredContact = await deliver(`${title} without receiver trust`, tenant.portal.email);
+    expect(unconfiguredContact.ticket.contact_name_id).toBeNull();
+    expect(unconfiguredContact.openingComment).toMatchObject({ contact_id: null, author_type: 'contact' });
+
+    const unconfiguredInternal = await deliver(`${title} without principal trust`, tenant.admin.email);
+    expect(unconfiguredInternal.ticket.contact_name_id).toBeNull();
+    expect(unconfiguredInternal.openingComment).toMatchObject({ contact_id: null, user_id: null, author_type: 'contact' });
+
+    restoreWorker = true;
+    await configureMailboxStack(provider.id);
+    const { message, ticket, openingComment } = await deliver(title, tenant.portal.email);
     expect(ticket).toMatchObject({ client_id: tenant.clients.primary.id, contact_name_id: tenant.portal.contactId,
       board_id: tenant.ticketing.boardId, status_id: tenant.ticketing.openStatusId });
+    expect(openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'contact' });
     await page.goto(`/msp/tickets/${ticket.ticket_id}`);
     await expect(page.locator('#ticket-details-bento-hero-description-section').getByText(body, { exact: true })).toBeVisible();
-    await expect.poll(async () => (await database('email_processed_messages')
-      .where({ ...scope, provider_id: provider.id, processing_status: 'success' })).length).toBe(1);
 
     // Expire both the stored deadline and the provider-side token so cached
     // adapters must also recover through a real token exchange.
@@ -165,9 +233,27 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     const history = await emulators.requests('msgraph');
     expect(history.complete).toBe(true);
     expect(history.requests).toContainEqual(expect.objectContaining({ method: 'POST', path: '/v1.0/me/sendMail', status: 202 }));
+    // Run the deployed durable inbox worker with the same provider and receiver
+    // trust. The callback producer and worker both need enforce mode in their
+    // own environments. Restore the shared browser stack for subsequent specs.
+    restoreDurableMode = true;
+    await configureMailboxStack(provider.id, 'enforce');
+    await waitForServer();
+    const durable = await deliver(`${title} through the durable inbox`, tenant.portal.email, true);
+    expect(durable.ticket).toMatchObject({
+      client_id: tenant.clients.primary.id, contact_name_id: tenant.portal.contactId,
+      board_id: tenant.ticketing.boardId, status_id: tenant.ticketing.openStatusId,
+    });
+    expect(durable.openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'contact' });
     await testInfo.attach('microsoft-mailbox-identities', { body: JSON.stringify({ tenantId: tenant.tenantId,
-      providerId: provider.id, messageId: message.id, ticketId: ticket.ticket_id }), contentType: 'application/json' });
+      providerId: provider.id, messageId: message.id, ticketId: ticket.ticket_id, durableMessageId: durable.message.id,
+      durableTicketId: durable.ticket.ticket_id }), contentType: 'application/json' });
   } finally {
-    await database('email_providers').where({ ...scope, provider_name: name }).update({ is_active: false });
+    try {
+      await database('email_providers').where({ ...scope, provider_name: name }).update({ is_active: false });
+    } finally {
+      if (restoreWorker) await configureMailboxStack('', restoreDurableMode ? 'off' : undefined);
+      if (restoreDurableMode) await waitForServer();
+    }
   }
 });

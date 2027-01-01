@@ -126,6 +126,7 @@ services:
     ports: !reset []
     environment:
       <<: *provider-environment
+      UNIFIED_INBOUND_EMAIL_DURABLE_MODE: ${E2E_MICROSOFT_MAILBOX_DURABLE_MODE:-off}
       HOCUSPOCUS_JWT_SECRET: *hocuspocus-jwt-secret
       TEMPORAL_ADDRESS: temporal-dev:7233
       TEMPORAL_NAMESPACE: default
@@ -140,6 +141,8 @@ services:
     user: '1000:1000'
     environment:
       <<: *provider-environment
+      UNIFIED_INBOUND_EMAIL_DURABLE_MODE: ${E2E_MICROSOFT_MAILBOX_DURABLE_MODE:-off}
+      INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS: ${E2E_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_ID:-}
       IMAP_WEBHOOK_SECRET: regression-imap-only
       IMAP_WEBHOOK_URL: http://server:3000/api/email/webhooks/imap
       IMAP_PROVIDER_REFRESH_MS: '1000'
