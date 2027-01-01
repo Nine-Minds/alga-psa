@@ -2,8 +2,9 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { validateVault, developmentSetup, logError } = vi.hoisted(() => ({
+const { validateVault, developmentSetup, logError, registerAuthEmailProvider, isSystemEmailConfigured } = vi.hoisted(() => ({
   validateVault: vi.fn(), developmentSetup: vi.fn(), logError: vi.fn(),
+  registerAuthEmailProvider: vi.fn(), isSystemEmailConfigured: vi.fn(() => false),
 }));
 
 vi.mock('@main-server/lib/features', () => ({ isEnterprise: true }));
@@ -40,11 +41,12 @@ vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ 
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
   sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
+  isSystemEmailConfigured, resolveSystemEmailState: () => ({ state: 'disabled' }),
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({ buildTenantPortalUrl: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({}));
 vi.mock('@main-server/lib/notifications/EventEmailRetryQueue', () => ({}));
-vi.mock('@alga-psa/auth', () => ({ registerAuthEmailProvider: vi.fn() }));
+vi.mock('@alga-psa/auth', () => ({ registerAuthEmailProvider }));
 vi.mock('@alga-psa/notifications', () => ({}));
 vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', () => ({ onQuoteSent: vi.fn() }));
 vi.mock('@alga-psa/shared/workflow/runtime', () => ({
@@ -91,6 +93,9 @@ describe('initializeApp credential vault validation', () => {
     await expect(initializeApp()).resolves.toBeNull();
     expect(validateVault).toHaveBeenCalledOnce();
     expect(developmentSetup).toHaveBeenCalledOnce();
+    expect(registerAuthEmailProvider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      isSystemEmailConfigured,
+    }));
     expect(validateVault.mock.invocationCallOrder[0]).toBeLessThan(developmentSetup.mock.invocationCallOrder[0]);
 
     const vaultLogs = logError.mock.calls.filter(([message]) => String(message).includes('Credential vault encryption'));
