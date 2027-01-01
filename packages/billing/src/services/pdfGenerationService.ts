@@ -315,6 +315,13 @@ export class GeneratedPdfVerificationUnavailableError extends GeneratedPdfIntegr
   }
 }
 
+function isMissingPdfStorageObject(error: unknown): boolean {
+  const failure = error as (NodeJS.ErrnoException & { cause?: Error }) | undefined;
+  return failure?.code === 'ENOENT' || failure?.code === 'NOT_FOUND' ||
+    failure?.code === 'NoSuchKey' || failure?.name === 'NoSuchKey' ||
+    failure?.cause?.name === 'NoSuchKey';
+}
+
 function verifyPdfDigest(bytes: Buffer, digest: string | null | undefined): void {
   if (!digest || !PDF_DIGEST.test(digest) || createHash('sha256').update(bytes).digest('hex') !== digest) {
     throw new GeneratedPdfIntegrityError();
@@ -325,11 +332,14 @@ function verifyPdfDigest(bytes: Buffer, digest: string | null | undefined): void
 export async function readGeneratedPdfForDelivery(
   stored: Pick<StoredPdfResult, 'document_id' | 'file_id' | 'mime_type' | 'generation_sha256'>,
 ): Promise<Buffer> {
-  if (!stored.document_id || stored.mime_type !== PDF_MIME_TYPE || !stored.generation_sha256) {
+  if (!stored.document_id || !stored.file_id || stored.mime_type !== PDF_MIME_TYPE || !stored.generation_sha256) {
     throw new GeneratedPdfIntegrityError();
   }
   const { buffer, metadata } = await StorageService.downloadFile(stored.file_id).catch((error: unknown) => {
-    throw new GeneratedPdfIntegrityError(error);
+    if (isMissingPdfStorageObject(error) || (error as { code?: string } | null)?.code === 'EXPORT_ARTIFACT') {
+      throw new GeneratedPdfIntegrityError(error);
+    }
+    throw new GeneratedPdfVerificationUnavailableError(error);
   });
   if (metadata.mime_type !== PDF_MIME_TYPE) throw new GeneratedPdfIntegrityError();
   verifyPdfDigest(buffer, stored.generation_sha256);
@@ -396,17 +406,21 @@ export function releaseInvoicePdfAttempt(identity: InvoiceDeliveryAttachmentIden
   return releasePdfAttempt(identity, attemptId);
 }
 
-export async function releasePdfAttempt(identity: PdfAttachmentIdentity, attemptId: string): Promise<void> {
+export async function releasePdfAttempt(
+  identity: PdfAttachmentIdentity,
+  attemptId: string,
+  transaction?: Knex.Transaction,
+): Promise<void> {
   if (identity.generationKey !== attachmentGenerationKey(identity.tenant, identity)) {
     throw new GeneratedPdfIntegrityError();
   }
   await runWithTenant(identity.tenant, async () => {
-    const { knex } = await createTenantKnex();
+    const knex = transaction ?? (await createTenantKnex()).knex;
     await withTransaction(knex, async (trx) => {
       await lockGeneratedDocumentFiling(trx, identity.generationKey);
-      await attachmentDocument(trx, identity)
-        .where((document) => document.where({ generation_key: identity.generationKey })
-          .orWhere({ generation_key: null, is_client_visible: true }))
+      // The reservation token identifies this pin even when the file or its
+      // provenance metadata has been damaged since filing.
+      await tenantDb(trx, identity.tenant).table('documents').where({ document_id: identity.documentId })
         .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
         .update({ invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) });
       await pdfAttempts(trx, identity.tenant).where({ attempt_id: attemptId, state: 'prepared' }).delete();
@@ -1014,10 +1028,7 @@ export class PDFGenerationService {
         return null;
       }
     } catch (error) {
-      const failure = error as (NodeJS.ErrnoException & { cause?: Error }) | undefined;
-      const missing = failure?.code === 'ENOENT' || failure?.code === 'NOT_FOUND' ||
-        failure?.code === 'NoSuchKey' || failure?.name === 'NoSuchKey' ||
-        failure?.cause?.name === 'NoSuchKey';
+      const missing = isMissingPdfStorageObject(error);
       if (error instanceof GeneratedPdfIntegrityError) throw error;
       if ((clientVisible || reservedOnly) && !missing) throw new GeneratedPdfVerificationUnavailableError(error);
       if (reservedOnly) throw new GeneratedPdfIntegrityError(error);

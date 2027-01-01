@@ -490,7 +490,7 @@ describe('InvoiceEmailHandler', () => {
         if (failure === 'filing failure') {
           mocks.generateAndStore.mockRejectedValueOnce(new Error('fixture: PDF rendered, document filing refused'));
         } else if (failure === 'missing file') {
-          mocks.downloadFile.mockRejectedValueOnce(new Error('File not found'));
+          mocks.downloadFile.mockRejectedValueOnce(Object.assign(new Error('File not found'), { code: 'NOT_FOUND' }));
         } else {
           mocks.downloadFile.mockResolvedValueOnce({
             buffer: Buffer.from(failure === 'changed bytes' ? '%PDF-replaced' : '%PDF-1.4 test'),

@@ -187,14 +187,11 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     async download(storagePath: string): Promise<Buffer> {
         try {
-            const fullPath = path.join(this.basePath, storagePath);
-            
-            if (!await this.exists(storagePath)) {
-                throw new Error('File not found');
-            }
-
-            return await fs.readFile(fullPath);
+            return await fs.readFile(path.join(this.basePath, storagePath));
         } catch (error) {
+            if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+                throw new StorageError('File not found', 'NOT_FOUND', 'local', 'download');
+            }
             this.handleError('download', error);
         }
     }

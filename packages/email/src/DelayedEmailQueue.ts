@@ -667,6 +667,14 @@ export class DelayedEmailQueue {
     return { retain, finish, retry };
   }
 
+  advanceReservedPreflight(entry: DelayedEmailEntry) {
+    const retryCount = Math.min(entry.retryCount + 1, this.config.maxRetries);
+    return {
+      retryCount,
+      preflightExhausted: retryCount >= this.config.maxRetries,
+    };
+  }
+
   /** Repair a queued entry while its PostgreSQL attempt is locked in queued state. */
   async restoreQueuedPdf(entry: DelayedEmailEntry) {
     const reservation = entry.params.invoicePdfReservation;
@@ -848,16 +856,14 @@ export class DelayedEmailQueue {
 
       // A preflight or reconciliation lease can be rescheduled only while
       // this worker still owns it. A dispatch claim resumes without a payload.
-      const retryCount = Math.min(entry.retryCount + 1, this.config.maxRetries);
       const next = {
-        ...recoveryEntry, retryCount, failureSettlementPending, accepted,
-        preflightExhausted: retryCount >= this.config.maxRetries,
+        ...recoveryEntry, ...this.advanceReservedPreflight(entry), failureSettlementPending, accepted,
       };
       await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
-        currentValue, '', String(Date.now() + this.calculateDelayInternal(retryCount)), JSON.stringify(next),
+        currentValue, '', String(Date.now() + this.calculateDelayInternal(next.retryCount)), JSON.stringify(next),
       ]);
       logger.warn('[DelayedEmailQueue] Reserved email preflight or settlement will retry', {
-        id: entry.id, tenantId: entry.tenantId, retryCount,
+        id: entry.id, tenantId: entry.tenantId, retryCount: next.retryCount,
         preflightExhausted: next.preflightExhausted, error,
       });
       return false;

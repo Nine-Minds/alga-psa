@@ -113,7 +113,7 @@ export function retainPdfOutcome(
   return withPdfJournal(tenant, async (knex) => {
     const next = nextPdfRecovery();
     const updated = await pdfAttempts(knex, tenant).where({ attempt_id: attemptId })
-      .whereIn('state', ['dispatching', 'queued', 'uncertain']).update({
+      .whereIn('state', outcome === 'failed' && exhausted ? ['queued'] : ['dispatching', 'queued', 'uncertain']).update({
         state: outcome === 'failed' ? 'refusing' : 'accepting',
         receipt: outcome === 'failed' ? null : outcome,
         queued_entry: null,
@@ -214,11 +214,11 @@ export async function claimPdfRecovery(attempt: PdfDeliveryAttempt) {
     // This transition fences off a concurrent sender before releasing its pin.
     const expiredPreparation = attempt.state === 'prepared';
     if (expiredPreparation) recovery.where('lease_until', '<=', new Date());
-    const recovered = await recovery.update({
+    const [recovered] = await recovery.update({
       next_recovery_at: nextPdfRecovery(),
       ...(expiredPreparation ? { state: 'refusing', cleanup_only: true, failure_reason: 'preflight', lease_until: null } : {}),
-    }).returning('attempt_id');
-    return recovered.length > 0;
+    }).returning('*');
+    return recovered;
   });
 }
 

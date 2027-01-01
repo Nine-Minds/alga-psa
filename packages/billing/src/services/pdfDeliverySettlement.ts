@@ -1,10 +1,10 @@
 import logger from '@alga-psa/core/logger';
 import { algapayTables, createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import {
-  DelayedEmailQueue, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult, type PdfDeliveryRecovery,
+  DelayedEmailQueue, type DelayedEmailEntry, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult, type PdfDeliveryRecovery,
 } from '@alga-psa/email';
 import {
-  GeneratedPdfIntegrityError, isDefinitivelyUnsent, isInvoicePdfAttemptPending, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
+  GeneratedPdfIntegrityError, GeneratedPdfVerificationUnavailableError, isDefinitivelyUnsent, isInvoicePdfAttemptPending, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt, type PdfAttachmentIdentity,
 } from './pdfGenerationService';
 import { mapInvoiceDeliveryOutcome } from './invoiceDeliveryOutcome';
 import { recordInvoiceDeliverySettlement } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
@@ -17,24 +17,22 @@ import {
   withPdfJournal, type PdfDeliveryAttempt, type PdfDeliveryJob,
 } from './pdfDeliveryJournal';
 
+function reservationAttachment(reservation: PdfDeliveryIdentity): PdfAttachmentIdentity {
+  const { tenant, documentId, generationKey, fileId, sha256 } = reservation;
+  return 'invoiceId' in reservation
+    ? { tenant, documentId, generationKey, fileId, sha256, invoiceId: reservation.invoiceId }
+    : { tenant, documentId, generationKey, fileId, sha256, salesOrderId: reservation.salesOrderId, variant: reservation.variant };
+}
+
 async function settlePdfReservation(
   reservation: PdfDeliveryIdentity,
   outcome: 'failed' | PdfDeliveryReceipt,
   immediate: boolean,
 ): Promise<void> {
-  const { attemptId, ...source } = reservation;
-  const { tenant } = source;
-  const identity = 'invoiceId' in reservation
-    ? {
-        tenant, invoiceId: reservation.invoiceId, documentId: source.documentId,
-        generationKey: source.generationKey, fileId: source.fileId, sha256: source.sha256,
-      }
-    : source as Extract<PdfDeliveryIdentity, { salesOrderId: string }>;
+  const { tenant, attemptId } = reservation;
+  const identity = reservationAttachment(reservation);
   const localDelivery = 'invoiceId' in reservation ? reservation.localDelivery : undefined;
-  if (outcome === 'failed' && (!localDelivery || immediate)) {
-    await releasePdfAttempt(identity, attemptId);
-    return;
-  }
+  if (outcome === 'failed' && (!localDelivery || immediate)) return;
 
   await runWithTenant(tenant, async () => {
     const { knex } = await createTenantKnex();
@@ -72,8 +70,7 @@ async function settlePdfReservation(
         }
       }
     }
-    if (outcome === 'failed') await releasePdfAttempt(identity, attemptId);
-    else await publishPdfAttachment(identity, attemptId);
+    if (outcome !== 'failed') await publishPdfAttachment(identity, attemptId);
   });
 }
 
@@ -149,7 +146,7 @@ export async function settlePdfDelivery(
   await retainPdfOutcome(identity, outcome, immediate, exhausted);
   const current = await getPdfAttempt(identity.tenant, identity.attemptId);
   if (current && terminalPdfAttempt(current.state)) return;
-  if (current && ((current.state === 'accepting' && outcome === 'failed') ||
+  if (current && ((outcome === 'failed' && current.state !== 'refusing') ||
       (current.state === 'refusing' && outcome !== 'failed'))) throw new GeneratedPdfIntegrityError();
   // Use the original reservation throughout recovery, even if the queue entry
   // was rewritten or no longer carries the message payload.
@@ -159,7 +156,12 @@ export async function settlePdfDelivery(
   await withPdfJournal(identity.tenant, (knex) => knex.transaction(async (trx) => {
     const attempt = pdfAttempts(trx, identity.tenant).where({ attempt_id: identity.attemptId });
     const row = await attempt.clone().forUpdate().first();
-    if (!row || terminalPdfAttempt(row.state)) return;
+    if (row && terminalPdfAttempt(row.state)) return;
+    if (outcome === 'failed') {
+      // Keep the pin until the terminal job outcome and journal state commit.
+      await releasePdfAttempt(reservationAttachment(row?.reservation ?? identity), identity.attemptId, trx);
+    }
+    if (!row) return;
     const settled = outcome === 'failed' ? (exhausted ? 'exhausted' : 'refused') : 'accepted';
     await attempt.update({
       state: outcome === 'failed' ? 'refused' : 'accepted',
@@ -217,6 +219,56 @@ export async function observePreparedPdfDelivery(
   }));
 }
 
+async function settleAndClearPdfClaim(queue: DelayedEmailQueue, attempt: PdfDeliveryAttempt) {
+  await settlePdfDelivery(attempt.reservation, attempt.receipt ?? 'failed', attempt.immediate,
+    attempt.failure_reason === 'preflight');
+  const settled = await getPdfAttempt(attempt.tenant, attempt.attempt_id);
+  if (settled && terminalPdfAttempt(settled.state)) await clearSettledPdfClaim(queue, settled);
+}
+
+async function recoverQueuedPdf(queue: DelayedEmailQueue, attempt: PdfDeliveryAttempt, entry: DelayedEmailEntry) {
+  const [attachment] = entry.params.attachments ?? [];
+  let restored: DelayedEmailEntry | undefined;
+  try {
+    if (!attachment || entry.params.attachments?.length !== 1 || attachment.contentType !== 'application/pdf') {
+      throw new GeneratedPdfIntegrityError();
+    }
+    const content = await runWithTenant(attempt.tenant, () => readGeneratedPdfForDelivery({
+      document_id: attempt.reservation.documentId, file_id: attempt.reservation.fileId,
+      mime_type: 'application/pdf', generation_sha256: attempt.reservation.sha256,
+    }));
+    restored = { ...entry, params: { ...entry.params, attachments: [{ ...attachment, content }] } };
+  } catch (error) {
+    // The journal claim already moved eligibility forward. A storage outage
+    // leaves the original envelope and its preflight budget intact.
+    if (!(error instanceof GeneratedPdfIntegrityError) || error instanceof GeneratedPdfVerificationUnavailableError) throw error;
+  }
+
+  const refusing = await withPdfJournal(attempt.tenant, (knex) => knex.transaction(async (trx) => {
+    // The dispatch transition takes the same lock. The recovery deadline
+    // fences a stale verifier if the lease expired or the entry was requeued.
+    const claim = pdfAttempts(trx, attempt.tenant).where({
+      attempt_id: attempt.attempt_id, state: 'queued', next_recovery_at: attempt.next_recovery_at,
+    });
+    const current = await claim.clone().forUpdate().first('queued_entry');
+    if (current?.queued_entry?.id !== entry.id) return;
+    if (restored) {
+      await queue.restoreQueuedPdf(restored);
+      return;
+    }
+    const preflight = queue.advanceReservedPreflight(current.queued_entry);
+    if (!preflight.preflightExhausted) {
+      await claim.update({ queued_entry: { ...current.queued_entry, ...preflight } });
+      return;
+    }
+    const [failed] = await claim.update({
+      state: 'refusing', failure_reason: 'preflight', queued_entry: null, lease_until: null,
+    }).returning('*');
+    return failed;
+  }));
+  if (refusing) await settleAndClearPdfClaim(queue, refusing);
+}
+
 export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
   recordQueued: retainQueuedPdf,
   async adoptQueued(entry) {
@@ -228,34 +280,16 @@ export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
     }
   },
   async reconcile(queue) {
-    for (const attempt of await duePdfAttempts()) {
+    for (const due of await duePdfAttempts()) {
       try {
-        if (!await claimPdfRecovery(attempt)) continue;
+        const attempt = await claimPdfRecovery(due);
+        if (!attempt) continue;
         if (terminalPdfAttempt(attempt.state)) {
           await clearSettledPdfClaim(queue, attempt);
         } else if (attempt.state === 'queued' && attempt.queued_entry) {
-          const entry = attempt.queued_entry;
-          const [attachment] = entry.params.attachments ?? [];
-          if (!attachment) throw new GeneratedPdfIntegrityError();
-          const content = await runWithTenant(attempt.tenant, () => readGeneratedPdfForDelivery({
-            document_id: attempt.reservation.documentId, file_id: attempt.reservation.fileId,
-            mime_type: 'application/pdf', generation_sha256: attempt.reservation.sha256,
-          }));
-          await withPdfJournal(attempt.tenant, (knex) => knex.transaction(async (trx) => {
-            const current = await pdfAttempts(trx, attempt.tenant)
-              .where({ attempt_id: attempt.attempt_id, state: 'queued' }).forUpdate().first('queued_entry');
-            if (current?.queued_entry?.id === entry.id) {
-              await queue.restoreQueuedPdf({
-                ...entry,
-                params: { ...entry.params, attachments: [{ ...attachment, content }] },
-              });
-            }
-          }));
-        } else if (attempt.state === 'prepared' || attempt.state === 'accepting' || attempt.state === 'refusing') {
-          await settlePdfDelivery(attempt.reservation, attempt.receipt ?? 'failed', attempt.immediate,
-            attempt.failure_reason === 'preflight');
-          const settled = await getPdfAttempt(attempt.tenant, attempt.attempt_id);
-          if (settled) await clearSettledPdfClaim(queue, settled);
+          await recoverQueuedPdf(queue, attempt, attempt.queued_entry);
+        } else if (attempt.state === 'accepting' || attempt.state === 'refusing') {
+          await settleAndClearPdfClaim(queue, attempt);
         } else {
           const transitioned = await withPdfJournal(attempt.tenant, async (knex) =>
             pdfAttempts(knex, attempt.tenant).where({ attempt_id: attempt.attempt_id, state: attempt.state })

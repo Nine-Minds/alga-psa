@@ -577,9 +577,11 @@ export class StorageService {
             const { knex } = await createTenantKnex();
             const fileRecord = await FileStoreModel.findById(knex, file_id);
             if (!fileRecord) {
-                throw new Error('File not found');
+                throw new StorageError('File not found', 'NOT_FOUND', 'database', 'download');
             }
-            assertOrdinaryFile(fileRecord);
+            if (fileRecord.metadata?.[EXPORT_ARTIFACT_METADATA_KEY] === 'tenant-export') {
+                throw new StorageError('Tenant export artifacts require the export download route', 'EXPORT_ARTIFACT', 'database', 'download');
+            }
 
             // Get storage provider
             const provider = await StorageProviderFactory.createProvider();

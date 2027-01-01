@@ -30,6 +30,7 @@ import { renderTemplateOnServer } from '../src/actions/invoiceTemplates';
 import { mapDbInvoiceToWasmViewModel } from '../src/lib/adapters/invoiceAdapters';
 import { DocumentAssociation } from '@alga-psa/documents/models';
 import { sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';
+import * as deliveryProgress from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { getJobProgressAction } from '../../jobs/src/actions/job-actions/getJobProgressAction';
 import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { DelayedEmailQueue, type BaseEmailParams } from '@alga-psa/email';
@@ -1683,6 +1684,128 @@ describe.skipIf(!url)('generated document DB provenance', () => {
           deliverySummary: { successCount: 1, pendingCount: 0, results: [{ status: 'sent', deliveryAttemptId: reservation.attemptId }] },
         });
       }
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl)).each(['corrupt', 'missing', 'unavailable'] as const)(
+    'recovers a lost Redis entry when the filed PDF is %s',
+    async (fault) => {
+      const { options, jobId, doc, deliver } = await invoiceDeliveryFixture(`LOST-QUEUE-${fault}`);
+      await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice_email', status: 'pending' });
+      let text = 'Original queued attachment';
+      mockInvoiceDeliveryRender(() => text);
+      const worker = await freshDeliveryWorker();
+      const provider = vi.fn(async (_params, begin, observe) => {
+        expect(await begin()).toBe(true);
+        const result = { success: true, providerMessageId: 'verified-after-restart' };
+        await observe(result);
+        return result;
+      });
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        await worker.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      }).mockImplementation(provider);
+      await expect(deliver('background')).resolves.toMatchObject({ pendingCount: 1 });
+      const original = await doc();
+      const originalBytes = await storage.download(original.storage_path);
+      const reservation = sendEmail.mock.calls[0][0].invoicePdfReservation;
+      const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: reservation.attemptId });
+      const envelope = (await attempt().first()).queued_entry;
+      const queueKey = 'alga-psa:email-ratelimit:queue';
+      const dataKey = `alga-psa:email-ratelimit:data:${envelope.id}`;
+      const dispatchKey = `alga-psa:email-ratelimit:dispatch:${reservation.generationKey}`;
+      await redis.multi().zRem(queueKey, envelope.id).del(dataKey).exec();
+      const overlap = fault === 'corrupt' ? await prepareInvoicePdfAttachment(TENANT, options.invoiceId,
+        await createPDFGenerationService(TENANT).generateAndStore(options)) : undefined;
+      const overlapClaim = overlap && `${TENANT}:pdf-attempt:${overlap.attemptId}|${overlap.attemptId}`;
+      if (overlapClaim) await redis.set(dispatchKey, overlapClaim);
+      if (fault === 'corrupt') await writeFile(join(root, original.storage_path), 'corrupt PDF');
+      if (fault === 'missing') await rm(join(root, original.storage_path));
+
+      const outage = fault === 'unavailable'
+        ? vi.spyOn(storage, 'download').mockRejectedValue(new Error('ECONNRESET: fixture storage outage'))
+        : undefined;
+      onTestFinished(async () => {
+        outage?.mockRestore();
+        if (overlap) {
+          await redis.del(dispatchKey);
+          await overlap.release();
+        }
+      });
+
+      const recover = async () => {
+        await attempt().update({ next_recovery_at: new Date(0) });
+        const restarted = await freshDeliveryWorker();
+        await Promise.all([restarted.processReady(), pdfDeliveryRecovery.reconcile(restarted)]);
+        return restarted;
+      };
+      const rounds = DelayedEmailQueue.MAX_RETRIES;
+      const failSettlement = fault === 'corrupt' ? vi.spyOn(deliveryProgress, 'recordInvoiceDeliverySettlement')
+        .mockRejectedValueOnce(new Error('Fixture settlement update outage')) : undefined;
+      onTestFinished(() => failSettlement?.mockRestore());
+      for (let pass = 0; pass < rounds; pass++) {
+        await recover();
+        expect(provider).not.toHaveBeenCalled();
+        expect(await redis.get(dataKey)).toBeNull();
+        expect(await redis.zScore(queueKey, envelope.id)).toBeNull();
+        if (outage || pass < rounds - 1) {
+          expect(await attempt().first()).toMatchObject({
+            state: 'queued', reservation, queued_entry: {
+              id: envelope.id, params: envelope.params, retryCount: outage ? envelope.retryCount : envelope.retryCount + pass + 1,
+            },
+          });
+          expect((await doc()).invoice_delivery_attempts).toContain(reservation.attemptId);
+        }
+      }
+
+      if (outage) {
+        expect(outage).toHaveBeenCalledTimes(rounds);
+        outage.mockRestore();
+        await (await recover()).processReady();
+        expect(provider).toHaveBeenCalledOnce();
+        expect(provider.mock.calls[0][0]).toMatchObject({ invoicePdfReservation: reservation });
+        expect(provider.mock.calls[0][0].attachments[0].content).toEqual(originalBytes);
+        expect(await attempt().first()).toMatchObject({ state: 'accepted', reservation, next_recovery_at: null });
+        expect(await doc()).toMatchObject({ invoice_delivery_attempts: [], is_client_visible: true });
+        await expect(getJobProgressAction(jobId)).resolves.toMatchObject({
+          deliverySummary: { successCount: 1, pendingCount: 0, results: [{ status: 'sent', deliveryAttemptId: reservation.attemptId }] },
+        });
+        return;
+      }
+
+      if (failSettlement) {
+        expect(failSettlement).toHaveBeenCalledOnce();
+        expect(await attempt().first()).toMatchObject({ state: 'refusing', failure_reason: 'preflight' });
+        expect(await doc()).toMatchObject({ invoice_delivery_attempts: [reservation.attemptId, overlap!.attemptId] });
+        await recover();
+      }
+      expect(await attempt().first()).toMatchObject({
+        state: 'refused', failure_reason: 'preflight', queued_entry: null, reservation, next_recovery_at: null,
+      });
+      expect(await doc()).toMatchObject({
+        invoice_delivery_attempts: overlap ? [overlap.attemptId] : [], is_client_visible: false,
+      });
+      expect(await redis.get(dispatchKey)).toBe(overlapClaim ?? null);
+      await expect(getJobProgressAction(jobId)).resolves.toMatchObject({
+        deliverySummary: { failureCount: 1, pendingCount: 0, results: [{
+          status: 'failed', guidance: 'preflightExhausted', deliveryAttemptId: reservation.attemptId,
+        }] },
+      });
+
+      if (overlap) {
+        await redis.del(dispatchKey);
+        await overlap.release();
+      }
+      text = 'Corrected verified attachment';
+      sendEmail.mockResolvedValueOnce({ success: true });
+      await expect(deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      const corrected = await doc();
+      const sent = sendEmail.mock.calls[1][0].attachments[0].content;
+      expect(sent).toEqual(await storage.download(corrected.storage_path));
+      expect(sha256(sent)).toBe(corrected.generation_sha256);
+      expect(await pdfText(sent)).toContain(text);
+      expect(sent).not.toEqual(originalBytes);
     }, 45_000,
   );
 
