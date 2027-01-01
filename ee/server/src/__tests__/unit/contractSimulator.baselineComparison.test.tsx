@@ -51,7 +51,7 @@ vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
       const lines = [];
       for (const line of scenario.lines) {
         const overage = await poolMinutes(scenario, line);
-        const total = (overage.over / 60) * (line.pools?.[0]?.overage_rate ?? 0);
+        const total = (Number(overage.over) / 60) * (line.pools?.[0]?.overage_rate ?? 0);
         if (total) {
           lines.push({ line_key: line.key, service_id: "support", charge_type: "bucket", service_name: "Support", total });
         }
