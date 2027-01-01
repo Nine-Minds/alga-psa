@@ -8,17 +8,24 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { previewNextAssetTag, reserveAssetNumber, normalizeAssetTag, effectiveAssetTagSql } from '../lib/assetNumbering';
 import { createAssetInTransaction } from './assetActions';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { isAuthorizationThrow, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { buildAssetCreatedPayload } from '@alga-psa/workflow-streams';
 import { authorizeAssetCreate, createAssetReadContext, filterReadableAssets } from '../lib/assetReadAuthorization';
 import { activateAssetTagUniquenessForTenant } from '@alga-psa/shared/services/assetTagActivation';
 
+// Refusals are returned, not thrown: production Next.js hides thrown messages.
 export const previewAssetNumber = withAuth(async (user, { tenant }, clientId: string | null) => {
-  if (!await hasPermission(user, 'asset', 'create')) throw new Error('Permission denied: Cannot create assets');
+  if (!await hasPermission(user, 'asset', 'create')) return permissionError('Permission denied: Cannot create assets');
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, async (trx) => {
-    await assertAssetCreateAllowed(trx, tenant, user, clientId);
-    return previewNextAssetTag(trx, tenant, clientId);
-  });
+  try {
+    return await withTransaction(knex, async (trx) => {
+      await assertAssetCreateAllowed(trx, tenant, user, clientId);
+      return previewNextAssetTag(trx, tenant, clientId);
+    });
+  } catch (error) {
+    if (error instanceof Error && isAuthorizationThrow(error)) return permissionError(error.message);
+    throw error;
+  }
 });
 
 export const reserveAssetNumberForIntake = withAuth(async (user, { tenant }, clientId: string | null) => {

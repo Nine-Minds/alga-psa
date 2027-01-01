@@ -307,3 +307,27 @@ These ran on the same file content just before it was committed:
 | `TicketAssociatedAssets.unlink.test.tsx` | 1 passed |
 
 The full Enterprise webpack build was not run locally. CI runs it.
+
+## Repair round after human review (2027-01-01)
+
+Merged `origin/main` at `ee635a7751`. One conflict, `shared/rmm/sharedAssetIngestionService.ts`. Both sides are kept: main's ordered connectivity handling for native integrations, and this branch's webhook namespace for inbound feeds. Ordering is native only (a webhook sender can set `connectivityObservedAt`), and `exactAssetMapping` takes the namespace for inbound lookups. The other four files changed on both sides merged cleanly. No lockfile change.
+
+### Where review instructions override the plan
+
+- **Archived schedules (item 3).** The plan derives the queue and every aggregate from one occurrence set. `compliance_90d` and `open_maintenance_tickets` now also count archived schedules. The queue, `overdue`, `due_today` and `upcoming_7d` do not. All counted rows pass the same asset and ticket decisions.
+- **Restricted tickets (item 5).** The plan redacts ticket fields and says nothing more. `AssetMaintenanceOccurrence.ticket_restricted` now tells the viewer that a ticket exists, with no ticket field. The panel offers neither a new ticket nor assignment.
+
+### Legacy webhook mappings (replaces the "no automatic legacy lookup" decision)
+
+The delivery log supplies the trusted source the mapping rows lack. `shared/inboundWebhooks/adoptLegacyAssetMapping.ts` moves an old row into the webhook's namespace, inside the delivery's transaction, only when no new-namespace mapping exists and:
+
+- the current delivery names a sender (`inbound_webhook_id`);
+- a verified, dispatched delivery from that sender created the asset with this external ID (plain: the delivery named in the mapping's `metadata.delivery_id`; snapshot: an outcome with `rmm = true`, `action = created`);
+- no delivery outcome for the asset comes from another or a deleted webhook;
+- for snapshots: exact realm, and no `rmm_integrations` row for the provider.
+
+Otherwise the row and asset are untouched and one warning is logged (`[inboundWebhooks] Legacy asset mapping not adopted`, reasons `sender_unknown`, `asset_missing`, `creation_evidence_missing`, `other_webhook_delivery`, `native_integration_present`). The proof rests on delivery rows. Nothing in the repository purges them outside tenant deletion; a tenant whose rows were removed by hand gets a new asset and a warning. No migration or backfill.
+
+### Messages
+
+A reader refused a ticket or project update is told the permission is missing; anyone else keeps the concealed answer. Asset-link removal shows the returned reason. `previewAssetNumber` returns refusals as action errors.

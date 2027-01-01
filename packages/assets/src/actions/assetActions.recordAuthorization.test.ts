@@ -212,7 +212,10 @@ const h = vi.hoisted(() => {
   // Per-action kernel decisions: every authorizeResource request is recorded, and actions in `denied` are refused.
   const kernel = { requests: [] as Array<{ type: string; action: string; id: string }>, denied: new Set<string>() };
 
-  return { TENANT, dbState, knexMock, mockUser, resetDb, kernel };
+  // The read decision a refused ticket update consults before naming the missing permission.
+  const ticketRead = { allowed: true };
+
+  return { TENANT, dbState, knexMock, mockUser, resetDb, kernel, ticketRead };
 });
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -295,6 +298,9 @@ vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () =
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => ({
   ...await importOriginal<any>(),
   authorizeTicketRecordAccessConcealed: vi.fn(async () => ({})),
+  createTicketAuthorizationContext: vi.fn(async () => ({
+    authorizationKernel: { authorizeResource: async () => ({ allowed: h.ticketRead.allowed }) },
+  })),
 }));
 vi.mock('@alga-psa/shared/services/assets/maintenanceLifecycle', async importOriginal => ({
   ...await importOriginal<any>(),
@@ -342,6 +348,7 @@ beforeEach(() => {
   h.resetDb();
   h.kernel.requests.length = 0;
   h.kernel.denied.clear();
+  h.ticketRead.allowed = true;
   vi.clearAllMocks();
   vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
   vi.mocked(hasTicketPermission).mockReset().mockResolvedValue(true);
@@ -455,19 +462,25 @@ describe('maintenance actions authorize the ticket (alga-2026-0003784)', () => {
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
   };
 
-  it.each(actions)('%s: refuses a subject without ticket:update before any record decision', async (_name, run) => {
+  const updateDenied = { messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' };
+
+  it.each(actions)('%s: refuses a subject without ticket:update before any update decision', async (_name, run) => {
     seedLinkedOccurrence();
     const before = structuredClone(h.dbState);
     vi.mocked(hasTicketPermission).mockResolvedValue(false);
+    expect(await run()).toMatchObject(updateDenied);
+    h.ticketRead.allowed = false;
     expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update tickets' });
     expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
     expectNothingWritten(before);
   });
 
-  it.each(actions)('%s: conceals a ticket the record policy refuses', async (_name, run) => {
+  it.each(actions)('%s: conceals a refused ticket only from someone who cannot read it', async (_name, run) => {
     seedLinkedOccurrence();
     const before = structuredClone(h.dbState);
     vi.mocked(authorizeTicketRecordAccessConcealed).mockRejectedValue(new Error('Ticket not found'));
+    expect(await run()).toMatchObject(updateDenied);
+    h.ticketRead.allowed = false;
     expect(await run()).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketNotFound' });
     expectNothingWritten(before);
   });

@@ -88,7 +88,7 @@ import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, se
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { setPrimaryTicketAssignee } from '@alga-psa/shared/services/tickets/primaryTicketAssignment';
-import { authorizeAssetLinkedRecord, createAssetLinkedTicketReader } from '../lib/assetLinkedAuthorization';
+import { authorizeAssetLinkedRecord, createAssetLinkedTicketReader, explainTicketUpdateRefusal, removeLinkDenied } from '../lib/assetLinkedAuthorization';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { registerAfterCommit, withTransaction } from '@alga-psa/db';
@@ -2346,7 +2346,23 @@ function asOccurrence(row: any): AssetMaintenanceOccurrence {
         skip_reason: row.skip_reason || undefined,
         closed_by: row.closed_by || undefined,
         maintenance_data: row.maintenance_data || undefined,
+        ticket_restricted: row.ticket_restricted === true,
     } as AssetMaintenanceOccurrence;
+}
+
+/** A mutation returns the stored row, so its ticket link is decided like the queue's. */
+async function asAuthorizedOccurrence(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    row: { ticket_id?: string | null },
+): Promise<AssetMaintenanceOccurrence> {
+    if (!row.ticket_id) return asOccurrence(row);
+    const ticket = await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: row.ticket_id }).first();
+    const authorizeTicket = await createAssetLinkedTicketReader(trx, tenant, user);
+    const decision = ticket ? await authorizeTicket(ticket) : null;
+    const readable = decision && projectReadableRecord('ticket', { ticket_id: row.ticket_id }, decision.redactedFields)?.ticket_id;
+    return asOccurrence(readable ? row : { ...row, ticket_id: undefined, ticket_restricted: true });
 }
 
 async function getOccurrenceForMutation(
@@ -2411,6 +2427,7 @@ interface MaintenanceOccurrenceQueryRow {
     performed_by_last_name: string | null;
     closed_by_first_name: string | null;
     closed_by_last_name: string | null;
+    schedule_archived_at: Date | null;
 }
 
 /** The queue and aggregates are computed over the same authorized occurrences. */
@@ -2418,8 +2435,10 @@ async function loadVisibleMaintenanceOccurrences(
     trx: Knex.Transaction,
     tenant: string,
     user: IUserWithRoles,
-    filters: MaintenanceOccurrenceFilters = {}
-): Promise<AssetMaintenanceOccurrence[]> {
+    filters: MaintenanceOccurrenceFilters = {},
+    // Archived plans keep their history: totals over past work count it, the queue does not.
+    { includeArchived = false }: { includeArchived?: boolean } = {}
+): Promise<Array<AssetMaintenanceOccurrence & { schedule_archived: boolean }>> {
     const db = tenantDb(trx, tenant);
     const query = tenantScopedTable(trx, 'asset_maintenance_occurrences as o', tenant)
         .select<MaintenanceOccurrenceQueryRow[]>(
@@ -2461,8 +2480,9 @@ async function loadVisibleMaintenanceOccurrences(
             'performed_by_user.last_name as performed_by_last_name',
             'closed_by_user.first_name as closed_by_first_name',
             'closed_by_user.last_name as closed_by_last_name',
-        )
-        .whereNull('s.archived_at');
+            's.archived_at as schedule_archived_at',
+        );
+    if (!includeArchived) query.whereNull('s.archived_at');
     db.tenantJoin(query, 'asset_maintenance_schedules as s', 'o.schedule_id', 's.schedule_id');
     db.tenantJoin(query, 'assets as a', 'o.asset_id', 'a.asset_id');
     db.tenantJoin(query, 'clients as c', 'a.client_id', 'c.client_id', { type: 'left' });
@@ -2490,14 +2510,14 @@ async function loadVisibleMaintenanceOccurrences(
     const authorizeTicket = await createAssetLinkedTicketReader(trx, tenant, user);
 
     const decisions = new Map<string, Awaited<ReturnType<typeof authorizeTicket>>>();
-    const result: AssetMaintenanceOccurrence[] = [];
+    const result: Array<AssetMaintenanceOccurrence & { schedule_archived: boolean }> = [];
     for (const row of rows) {
         if (!allowedAssets.has(row.asset_id)) continue;
         const {
             linked_ticket_id, ticket_id: _ticketId, ticket_title, ticket_number, ticket_closed, ticket_assigned_to,
             ticket_assignee_first_name, ticket_assignee_last_name, ticket_assigned_team_id, ticket_entered_by,
             ticket_client_id, ticket_board_id, ticket_contact_name_id, ticket_contact_group_id, ticket_billing_profile_id,
-            ticket_attributes, ...occurrence
+            ticket_attributes, schedule_archived_at, ...occurrence
         } = row;
         if (linked_ticket_id && !decisions.has(linked_ticket_id)) {
             decisions.set(linked_ticket_id, await authorizeTicket({
@@ -2513,16 +2533,18 @@ async function loadVisibleMaintenanceOccurrences(
             ticket_id: linked_ticket_id, title: ticket_title, ticket_number,
             is_closed: ticket_closed, assigned_to: ticket_assigned_to,
         }, decision.redactedFields);
-        result.push(asOccurrence(ticket ? {
+        const visible = ticket && ticket.ticket_id ? ticket : null;
+        const projected = asOccurrence(visible ? {
             ...occurrence,
-            ticket_id: ticket.ticket_id,
-            ticket_title: ticket.title,
-            ticket_number: ticket.ticket_number,
-            ticket_closed: ticket.is_closed,
-            ticket_assigned_to: ticket.assigned_to,
-            ticket_assignee_first_name: ticket.assigned_to ? ticket_assignee_first_name : undefined,
-            ticket_assignee_last_name: ticket.assigned_to ? ticket_assignee_last_name : undefined,
-        } : occurrence));
+            ticket_id: visible.ticket_id,
+            ticket_title: visible.title,
+            ticket_number: visible.ticket_number,
+            ticket_closed: visible.is_closed,
+            ticket_assigned_to: visible.assigned_to,
+            ticket_assignee_first_name: visible.assigned_to ? ticket_assignee_first_name : undefined,
+            ticket_assignee_last_name: visible.assigned_to ? ticket_assignee_last_name : undefined,
+        } : { ...occurrence, ticket_restricted: Boolean(linked_ticket_id) });
+        result.push({ ...projected, schedule_archived: Boolean(schedule_archived_at) });
     }
     return result;
 }
@@ -2536,7 +2558,9 @@ export const listMaintenanceOccurrences = withAuth(async (
         const rows = await withTransaction(knex, trx => loadVisibleMaintenanceOccurrences(trx, tenant, user, filters));
         const page = Math.max(1, filters.page || 1);
         const limit = Math.min(10000, Math.max(1, filters.limit || 50));
-        return { occurrences: rows.slice((page - 1) * limit, page * limit), total: rows.length };
+        const occurrences = rows.slice((page - 1) * limit, page * limit)
+            .map(({ schedule_archived: _, ...occurrence }) => occurrence);
+        return { occurrences, total: rows.length };
     } catch (error) {
         const expected = expectedAssetActionError(error); if (expected) return expected; throw error;
     }
@@ -2552,8 +2576,8 @@ export const getMaintenanceAggregates = withAuth(async (user, { tenant }): Promi
     const sevenDays = new Date(today); sevenDays.setUTCDate(sevenDays.getUTCDate() + 8);
     const since = new Date(now); since.setUTCDate(since.getUTCDate() - 90);
 
-    const rows = await withTransaction(knex, trx => loadVisibleMaintenanceOccurrences(trx, tenant, user));
-    const open = rows.filter(row => row.status === 'open');
+    const rows = await withTransaction(knex, trx => loadVisibleMaintenanceOccurrences(trx, tenant, user, {}, { includeArchived: true }));
+    const open = rows.filter(row => row.status === 'open' && !row.schedule_archived);
     const completed = rows.filter(row => row.status === 'completed' && new Date(row.due_date) >= since);
     const onTime = completed.filter(row => row.closed_at && new Date(row.closed_at) <= new Date(row.due_date));
     return {
@@ -2570,7 +2594,7 @@ export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurren
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex) || !await hasPermission(user, 'ticket', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
     try {
-        const occurrence = await withTransaction(knex, async (trx) => {
+        return await withTransaction(knex, async (trx) => {
             const current = await lockMaintenanceOccurrence(trx, tenant, occurrence_id);
             // The link operation is session-free: authorizing the supplied ticket is this caller's job.
             await authorizeAssetLinkedRecord(trx, tenant, user, {
@@ -2578,9 +2602,9 @@ export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurren
                 entityId: ticket_id, entityAction: 'update',
             });
             if (current.ticket_id && current.ticket_id !== ticket_id) throw new Error('Occurrence already has a linked ticket');
-            return linkMaintenanceOccurrenceTicket(trx, tenant, user.user_id, current.occurrence_id, ticket_id);
+            return asAuthorizedOccurrence(trx, tenant, user,
+                await linkMaintenanceOccurrenceTicket(trx, tenant, user.user_id, current.occurrence_id, ticket_id));
         });
-        return asOccurrence(occurrence);
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
 });
 
@@ -2590,10 +2614,11 @@ export const completeOccurrence = withAuth(async (user, { tenant }, input: { occ
     try {
         const next = await withTransaction(knex, async (trx) => {
             await getOccurrenceForMutation(trx, tenant, user as AssetAuthUser, input.occurrence_id);
-            return completeMaintenanceOccurrence(trx, tenant, user.user_id, input);
+            return asAuthorizedOccurrence(trx, tenant, user,
+                await completeMaintenanceOccurrence(trx, tenant, user.user_id, input));
         });
         revalidatePath('/msp/assets/maintenance');
-        return asOccurrence(next);
+        return next;
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
 });
 
@@ -2604,9 +2629,10 @@ export const skipOccurrence = withAuth(async (user, { tenant }, occurrence_id: s
     try {
         const next = await withTransaction(knex, async (trx) => {
             await getOccurrenceForMutation(trx, tenant, user as AssetAuthUser, occurrence_id);
-            return skipMaintenanceOccurrence(trx, tenant, user.user_id, occurrence_id, reason);
+            return asAuthorizedOccurrence(trx, tenant, user,
+                await skipMaintenanceOccurrence(trx, tenant, user.user_id, occurrence_id, reason));
         });
-        revalidatePath('/msp/assets/maintenance'); return asOccurrence(next);
+        revalidatePath('/msp/assets/maintenance'); return next;
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
 });
 
@@ -2649,7 +2675,11 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
                 assetId: occurrence.asset_id, assetAction: 'update', entityType: 'ticket',
                 entityId: occurrence.ticket_id, entityAction: 'update', ticketCheckedByWrite: true,
             });
-            await setPrimaryTicketAssignee(trx, tenant, user, occurrence.ticket_id, assignee_user_id);
+            try {
+                await setPrimaryTicketAssignee(trx, tenant, user, occurrence.ticket_id, assignee_user_id);
+            } catch (error) {
+                throw await explainTicketUpdateRefusal(trx, tenant, user, occurrence.ticket_id, error);
+            }
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3620,7 +3650,7 @@ export const removeAssetAssociation = withAuth(async (
             if (!mayDeleteAssets && (entity_type !== 'ticket' || user.user_type !== 'internal'
                 || !await hasPermission(user, 'asset', 'read', trx)
                 || !await hasPermission(user, 'ticket', 'update', trx))) {
-                throw new Error('Permission denied: Cannot remove asset associations');
+                throw removeLinkDenied('Permission denied: Cannot remove asset associations');
             }
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: asset_id, assetAction: mayDeleteAssets ? 'delete' : 'read', entityType: entity_type,

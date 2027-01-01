@@ -22,6 +22,11 @@ vi.mock('@alga-psa/shared/inboundWebhooks/externalEntityMappings', () => ({
   writeEntityMapping: mocks.writeEntityMapping,
 }));
 
+// Legacy adoption needs real delivery rows; the PostgreSQL suite covers it.
+vi.mock('@alga-psa/shared/inboundWebhooks/adoptLegacyAssetMapping', () => ({
+  adoptLegacyAssetMapping: vi.fn(),
+}));
+
 vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({
   ingestNormalizedRmmDeviceSnapshot: mocks.ingestNormalizedRmmDeviceSnapshot,
 }));
@@ -150,6 +155,7 @@ describe('asset inbound webhook actions', () => {
     expect(mocks.ingestNormalizedRmmDeviceSnapshot).toHaveBeenCalledWith({
       tenant: 'tenant-a',
       webhookSlug: 'rmm-alerts',
+      webhookDeliveryId: 'delivery-1',
       resolvedClientId: 'client-1',
       knex: tenantKnex,
       snapshot: expect.objectContaining({
@@ -215,6 +221,7 @@ describe('asset inbound webhook actions', () => {
     expect(mocks.ingestNormalizedRmmDeviceSnapshot).toHaveBeenCalledWith({
       tenant: 'tenant-a',
       webhookSlug: 'rmm-alerts',
+      webhookDeliveryId: 'delivery-1',
       resolvedClientId: 'client-1',
       knex: tenantKnex,
       snapshot: {

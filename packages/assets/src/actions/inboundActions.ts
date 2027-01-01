@@ -1,3 +1,4 @@
+import { adoptLegacyAssetMapping } from '@alga-psa/shared/inboundWebhooks/adoptLegacyAssetMapping';
 import { inboundAssetMappingNamespace } from '@alga-psa/shared/inboundWebhooks/assetMappingNamespace';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
@@ -93,6 +94,7 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
         tenant: ctx.tenant,
         snapshot,
         webhookSlug: ctx.webhookSlug,
+        webhookDeliveryId: ctx.deliveryId,
         resolvedClientId,
         knex,
       });
@@ -121,6 +123,13 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
 
     const namespace = inboundAssetMappingNamespace(ctx.webhookSlug);
     const asset = await withTransaction(knex, async (trx) => {
+      await adoptLegacyAssetMapping(trx, {
+        tenant: ctx.tenant,
+        webhookSlug: ctx.webhookSlug,
+        deliveryId: ctx.deliveryId,
+        externalId: mappedValues.external_id,
+        feed: { kind: 'plain' },
+      });
       const lookup = await lookupAlgaEntityByExternalId(
         ctx.tenant,
         namespace,

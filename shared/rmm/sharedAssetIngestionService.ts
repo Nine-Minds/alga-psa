@@ -1,3 +1,4 @@
+import { adoptLegacyAssetMapping } from '../inboundWebhooks/adoptLegacyAssetMapping';
 import { inboundAssetMappingNamespace } from '../inboundWebhooks/assetMappingNamespace';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -16,6 +17,8 @@ export interface IngestNormalizedRmmDeviceSnapshotInput {
   snapshot: NormalizedRmmExternalDeviceSnapshot;
   /** Set only by the trusted inbound action, from its resolved webhook configuration. */
   webhookSlug?: string;
+  /** The inbound delivery being processed; lets a proven legacy mapping be adopted. */
+  webhookDeliveryId?: string;
   resolvedClientId?: string | null;
   knex?: Knex;
 }
@@ -459,6 +462,17 @@ export async function ingestNormalizedRmmDeviceSnapshot(
     const ordered = !inbound && snapshot.connectivityObservedAt !== undefined;
     if (ordered && !await lockDeviceIntegration(db, snapshot)) {
       throw new Error('RMM device snapshot does not match a configured integration');
+    }
+
+    // Before any lookup, so update, delete and tombstone deliveries all see it.
+    if (webhookSlug !== undefined && input.webhookDeliveryId) {
+      await adoptLegacyAssetMapping(trx, {
+        tenant,
+        webhookSlug,
+        deliveryId: input.webhookDeliveryId,
+        externalId: snapshot.externalDeviceId,
+        feed: { kind: 'snapshot', provider: snapshot.provider, realm: snapshot.externalScopeId },
+      });
     }
 
     const exactMapping = await exactAssetMapping(db, snapshot, {

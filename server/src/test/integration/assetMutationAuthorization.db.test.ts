@@ -3,6 +3,8 @@ import type { Knex } from 'knex';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { inboundAssetMappingNamespace } from '@alga-psa/shared/inboundWebhooks/assetMappingNamespace';
 import {
   createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
@@ -45,7 +47,7 @@ import {
   bulkDeleteAssets, bulkUpdateAssets, createAsset, createAssetAssociation, createAssetRecord,
   createOccurrenceTicket, deleteAsset, deleteMaintenanceSchedule, getAssetSummaryMetrics,
   getMaintenanceAggregates, listMaintenanceOccurrences, removeAssetAssociation,
-  setOccurrenceTicketAssignee, updateAsset, updateAssetRecord,
+  setOccurrenceTicketAssignee, updateAsset, updateAssetRecord, completeOccurrence, skipOccurrence,
 } from '@alga-psa/assets/actions/assetActions';
 import { assignAssetContact } from '@alga-psa/assets/actions/assetAssignmentActions';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from '@alga-psa/assets/actions/assetDocumentActions';
@@ -155,6 +157,81 @@ async function snapshot(...names: string[]) {
 }
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
+// Webhook feeds as they existed before mappings moved to the webhook namespace.
+const NOT_ADOPTED = '[inboundWebhooks] Legacy asset mapping not adopted';
+const DEVICE = 'legacy-device';
+const REALM = 'branch';
+
+async function seedWebhook(slug: string) {
+  const webhookId = uid();
+  await table('inbound_webhooks').insert({
+    tenant, inbound_webhook_id: webhookId, name: slug, slug, auth_type: 'bearer', handler_type: 'direct_action',
+  });
+  return { slug, webhookId };
+}
+type Webhook = Awaited<ReturnType<typeof seedWebhook>>;
+
+async function seedDelivery(webhook: Webhook, outcome?: { assetId: string; metadata: Record<string, unknown> }) {
+  const deliveryId = uid();
+  await table('inbound_webhook_deliveries').insert({
+    tenant, delivery_id: deliveryId, inbound_webhook_id: webhook.webhookId, request_method: 'POST',
+    request_path: `/api/inbound/${webhook.slug}`, auth_status: 'verified',
+    dispatch_status: outcome ? 'dispatched' : 'pending',
+    handler_outcome: outcome && {
+      action: 'upsertAssetByExternalId', entity_type: 'asset', entity_id: outcome.assetId,
+      external_id: DEVICE, metadata: outcome.metadata,
+    },
+  });
+  return deliveryId;
+}
+
+async function seedLegacyMapping(assetId: string, type: string, realm: string | null, metadata: Record<string, unknown>) {
+  const [row] = await table('tenant_external_entity_mappings').insert({
+    tenant, integration_type: type, alga_entity_type: 'asset', alga_entity_id: assetId,
+    external_entity_id: DEVICE, external_realm_id: realm, sync_status: 'synced', metadata,
+  }).returning('id');
+  return row.id as string;
+}
+
+async function seedLegacyPlain(webhook: Webhook, { proven = true } = {}) {
+  const assetId = await seedAsset(clientA);
+  const deliveryId = await seedDelivery(webhook, { assetId, metadata: { rmm: false } });
+  const mappingId = await seedLegacyMapping(assetId, webhook.slug, null,
+    proven ? { source: 'inbound_webhook', delivery_id: deliveryId } : { source: 'inbound_webhook' });
+  return { assetId, mappingId };
+}
+
+async function seedLegacySnapshot(webhook: Webhook, history: Array<'created' | 'updated'> = ['created', 'updated']) {
+  const assetId = await seedAsset(clientA, {
+    rmm_provider: 'datto', rmm_device_id: DEVICE, rmm_organization_id: REALM,
+  });
+  for (const action of history) await seedDelivery(webhook, { assetId, metadata: { rmm: true, action } });
+  const mappingId = await seedLegacyMapping(assetId, 'datto', REALM, {});
+  return { assetId, mappingId };
+}
+
+async function deliver(webhook: Webhook, snapshotValues?: Record<string, unknown>) {
+  return assetInboundActions[0].handle(
+    {
+      tenant, webhookSlug: webhook.slug, deliveryId: await seedDelivery(webhook),
+      headers: {}, rawBody: null, idempotencyKey: null,
+    },
+    {
+      external_id: DEVICE, client_id: clientA, name: 'Renamed by feed',
+      ...(snapshotValues && {
+        external_scope_id: REALM,
+        rmm_snapshot: {
+          provider: 'datto', assetType: 'unknown', lifecycleState: 'online',
+          displayName: 'Renamed by feed', ...snapshotValues,
+        },
+      }),
+    },
+  );
+}
+const notAdoptedWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+  warn.mock.calls.filter(([message]) => message === NOT_ADOPTED).map(([, fields]) => fields);
+const feedRows = () => snapshot('assets', 'tenant_external_entity_mappings');
+
 describe('asset mutation authorization on migrated PostgreSQL', () => {
   beforeAll(async () => {
     state.db = await createTestDbConnection({ runSeeds: false });
@@ -237,7 +314,7 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     await narrow({ resource: 'asset', action: 'create' });
     const tables = ['assets', 'asset_number_reservations', 'next_number'];
     const before = await snapshot(...tables);
-    await expect(previewAssetNumber(clientB)).rejects.toThrow('Cannot create assets');
+    expect(await previewAssetNumber(clientB)).toEqual({ permissionError: expect.stringContaining('Cannot create assets') });
     await expect(reserveAssetNumberForIntake(clientB)).rejects.toThrow('Cannot create assets');
     await expect(createMinimalAssetForLabelIntake(clientB, 'Denied')).rejects.toThrow('Cannot create assets');
     await expect(completeScannedAssetReservation(reserved.reservationId)).rejects.toThrow('no longer available');
@@ -431,7 +508,7 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     const { occurrenceId } = await seedOccurrence(assetId, { ticket: ticketId });
     const verifyRedacted = async () => {
       const result = await listMaintenanceOccurrences();
-      expect(result).toMatchObject({ total: 1, occurrences: [{ occurrence_id: occurrenceId }] });
+      expect(result).toMatchObject({ total: 1, occurrences: [{ occurrence_id: occurrenceId, ticket_restricted: true }] });
       expect(JSON.stringify(result)).not.toMatch(/ticket_(id|title|number|closed|assigned_to|assignee)/);
     };
     await verifyRedacted();
@@ -441,6 +518,7 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     await allowUnrestricted();
     expect(await listMaintenanceOccurrences()).toMatchObject({ occurrences: [{
       ticket_id: ticketId, ticket_title: 'Maintenance ticket', ticket_closed: false, ticket_assigned_to: operator.user_id,
+      ticket_restricted: false,
     }] });
   });
 
@@ -457,11 +535,13 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     const hiddenLinked = await seedOccurrence(otherAsset, { ticket });
     const assignee = await createUser(state.db, tenant);
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee))
-      .toHaveProperty('permissionError', 'Permission denied: Cannot update tickets');
+      .toHaveProperty('permissionError', 'Permission denied: You do not have permission to update this ticket');
     expect(await createOccurrenceTicket(unlinked.occurrenceId, ticket))
       .toHaveProperty('permissionError', 'Permission denied: Cannot create maintenance ticket');
     await grant(['ticket:update']);
-    await narrow({ resource: 'asset', action: 'read' }, { resource: 'ticket', action: 'update' });
+    await narrow(
+      { resource: 'asset', action: 'read' }, { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+    );
     const hiddenLinkedResult = await setOccurrenceTicketAssignee(hiddenLinked.occurrenceId, assignee);
     expect(hiddenLinkedResult).toHaveProperty(
       'actionError', 'Asset not found. It may have been deleted. Please refresh and try again.',
@@ -683,5 +763,220 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     expect((await controller.create(request('POST', assetInput(clientB)))).status).toBe(404);
     expect((await controller.update(request('PUT', { client_id: clientB }, assetId), { id: assetId })).status).toBe(404);
     expect(await table('assets').where({ asset_id: assetId }).first('client_id')).toEqual({ client_id: clientA });
+  });
+
+  it('T017 adopts a proven plain feed and keeps updating the same asset', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    const webhook = await seedWebhook('plain-feed');
+    const legacy = await seedLegacyPlain(webhook);
+
+    // Concurrent first deliveries must converge on the adopted row.
+    for (const result of await Promise.all([deliver(webhook), deliver(webhook)])) {
+      expect(result).toMatchObject({ success: true, entityId: legacy.assetId });
+    }
+    expect(await deliver(webhook)).toMatchObject({ success: true, entityId: legacy.assetId });
+
+    const [assets, mappings] = await feedRows();
+    expect(assets).toHaveLength(1);
+    expect(assets[0]).toMatchObject({ asset_id: legacy.assetId, name: 'Renamed by feed' });
+    expect(mappings).toHaveLength(1);
+    expect(mappings[0]).toMatchObject({
+      id: legacy.mappingId, integration_type: inboundAssetMappingNamespace(webhook.slug), external_realm_id: null,
+    });
+    expect(notAdoptedWarnings(warn)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('T018 adopts a proven snapshot feed, clears native identity and retires it on delete', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    const webhook = await seedWebhook('snapshot-feed');
+    const legacy = await seedLegacySnapshot(webhook);
+
+    for (let delivery = 0; delivery < 2; delivery += 1) {
+      expect(await deliver(webhook, {})).toMatchObject({
+        success: true, entityId: legacy.assetId, metadata: { action: 'updated' },
+      });
+      const [assets, mappings] = await feedRows();
+      expect(assets).toHaveLength(1);
+      expect(assets[0]).toMatchObject({
+        name: 'Renamed by feed', rmm_provider: 'datto', rmm_device_id: null, rmm_organization_id: null,
+      });
+      expect(mappings).toHaveLength(1);
+      expect(mappings[0]).toMatchObject({
+        id: legacy.mappingId, integration_type: inboundAssetMappingNamespace(webhook.slug), external_realm_id: REALM,
+      });
+    }
+
+    // A first delivery that deletes must adopt too.
+    const other = await seedWebhook('retiring-feed');
+    await table('tenant_external_entity_mappings').del();
+    await table('inbound_webhook_deliveries').del();
+    await table('assets').del();
+    const retiring = await seedLegacySnapshot(other);
+    expect(await deliver(other, { lifecycleState: 'deleted' })).toMatchObject({ success: true, entityId: retiring.assetId });
+    expect(await table('assets').where({ asset_id: retiring.assetId }).first()).toMatchObject({
+      status: 'retired', rmm_device_id: null, rmm_organization_id: null,
+    });
+    expect(notAdoptedWarnings(warn)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it.each([
+    ['another webhook created the asset', 'creation_evidence_missing', true, async () => {
+      const legacy = await seedLegacySnapshot(await seedWebhook('owner-feed'));
+      return { legacy, sender: await seedWebhook('other-feed') };
+    }],
+    ['another webhook also wrote the asset', 'other_webhook_delivery', true, async () => {
+      const sender = await seedWebhook('owner-feed');
+      const legacy = await seedLegacySnapshot(sender);
+      await seedDelivery(await seedWebhook('other-feed'), { assetId: legacy.assetId, metadata: { rmm: true, action: 'updated' } });
+      return { legacy, sender };
+    }],
+    ['the creating webhook was deleted and its slug reused', 'creation_evidence_missing', false, async () => {
+      const deleted = await seedWebhook('reused-feed');
+      const legacy = await seedLegacyPlain(deleted);
+      await table('inbound_webhook_deliveries').update({ inbound_webhook_id: null });
+      await table('inbound_webhooks').where({ inbound_webhook_id: deleted.webhookId }).del();
+      return { legacy, sender: await seedWebhook('reused-feed') };
+    }],
+    ['the mapping names no creating delivery', 'creation_evidence_missing', false, async () => {
+      const sender = await seedWebhook('unproven-feed');
+      return { legacy: await seedLegacyPlain(sender, { proven: false }), sender };
+    }],
+    ['the provider has a native integration', 'native_integration_present', true, async () => {
+      const sender = await seedWebhook('owner-feed');
+      const legacy = await seedLegacySnapshot(sender);
+      await table('rmm_integrations').insert({ tenant, integration_id: uid(), provider: 'datto' });
+      return { legacy, sender };
+    }],
+    ['the snapshot history only updated the asset', 'creation_evidence_missing', true, async () => {
+      const sender = await seedWebhook('owner-feed');
+      return { legacy: await seedLegacySnapshot(sender, ['updated']), sender };
+    }],
+  ])('T019 leaves the legacy row alone when %s', async (_case, reason, isSnapshot, arrange) => {
+    const warn = vi.spyOn(logger, 'warn');
+    const { legacy, sender } = await arrange();
+    const oldAsset = await table('assets').where({ asset_id: legacy.assetId }).first();
+    const oldMapping = await table('tenant_external_entity_mappings').where({ id: legacy.mappingId }).first();
+
+    const first = await deliver(sender, isSnapshot ? {} : undefined);
+    expect(first).toMatchObject({ success: true });
+    expect(first.entityId).not.toBe(legacy.assetId);
+    expect(await deliver(sender, isSnapshot ? {} : undefined)).toMatchObject({ success: true, entityId: first.entityId });
+
+    expect(await table('assets').where({ asset_id: legacy.assetId }).first()).toEqual(oldAsset);
+    expect(await table('tenant_external_entity_mappings').where({ id: legacy.mappingId }).first()).toEqual(oldMapping);
+    expect(notAdoptedWarnings(warn)).toEqual([{
+      tenant, webhookId: sender.webhookId, externalId: DEVICE, mappingId: legacy.mappingId, reason,
+    }]);
+    warn.mockRestore();
+  });
+
+  it('T020 ignores native ordering fields a webhook sender puts in its snapshot', async () => {
+    const webhook = await seedWebhook('ordering-feed');
+    const values = { connectivityObservedAt: new Date().toISOString(), agentStatus: 'online' };
+    const created = await deliver(webhook, values);
+    expect(created).toMatchObject({ success: true, metadata: { action: 'created' } });
+    expect(await deliver(webhook, { ...values, agentStatus: 'offline' }))
+      .toMatchObject({ success: true, entityId: created.entityId, metadata: { action: 'updated' } });
+    expect(await table('assets').where({ asset_id: created.entityId }).first('agent_status'))
+      .toEqual({ agent_status: 'offline' });
+  });
+
+  it('T021 keeps an archived schedule in compliance and open tickets but out of the queue', async () => {
+    await grant(['asset:read', 'asset:delete', 'ticket:read']);
+    const live = await seedAsset();
+    const archivedAsset = await seedAsset(clientB);
+    const day = 86_400_000;
+    const due = new Date(Date.now() - 2 * day);
+    await seedOccurrence(live, { status: 'completed', due, closed: new Date(due.getTime() + day) });
+    const { scheduleId } = await seedOccurrence(archivedAsset, {
+      status: 'completed', due, closed: due, ticket: await seedTicket(clientB),
+    });
+    await table('asset_maintenance_history').insert({
+      tenant, history_id: uid(), schedule_id: scheduleId, asset_id: archivedAsset, maintenance_type: 'inspection',
+      description: 'Inspected', maintenance_data: {}, performed_at: due, performed_by: operator.user_id,
+    });
+    await table('asset_maintenance_occurrences').insert({
+      tenant, occurrence_id: uid(), schedule_id: scheduleId, asset_id: archivedAsset, due_date: due, status: 'open',
+    });
+    const totals = { compliance_90d: 50, open_maintenance_tickets: 1 };
+    expect(await getMaintenanceAggregates()).toMatchObject({ ...totals, overdue: 1 });
+    expect(await listMaintenanceOccurrences()).toMatchObject({ total: 3 });
+
+    await deleteMaintenanceSchedule(scheduleId);
+
+    expect(await table('asset_maintenance_schedules').where({ schedule_id: scheduleId }).first('archived_at'))
+      .toMatchObject({ archived_at: expect.any(Date) });
+    expect(await getMaintenanceAggregates()).toEqual({ ...totals, overdue: 0, due_today: 0, upcoming_7d: 0 });
+    const queue = await listMaintenanceOccurrences();
+    expect(queue).toMatchObject({ total: 1, occurrences: [{ asset_id: live }] });
+    expect(JSON.stringify(queue)).not.toContain('schedule_archived');
+
+    await narrow({ resource: 'asset', action: 'read' });
+    expect(await getMaintenanceAggregates()).toMatchObject({ compliance_90d: 0, open_maintenance_tickets: 0 });
+  });
+
+  it('T022 flags a restricted linked ticket without sending any of its fields', async () => {
+    await grant(['asset:read', 'asset:update', 'ticket:read']);
+    const assetId = await seedAsset();
+    const readable = await seedTicket(clientA);
+    const restricted = await seedTicket(clientB, { assigned_to: operator.user_id, title: 'Restricted title' });
+    const withReadable = await seedOccurrence(assetId, { ticket: readable });
+    const withRestricted = await seedOccurrence(assetId, { ticket: restricted });
+    const withNone = await seedOccurrence(assetId);
+    const alsoRestricted = await seedOccurrence(assetId, { ticket: restricted });
+    await narrow({ resource: 'ticket', action: 'read' });
+
+    const { occurrences } = await listMaintenanceOccurrences() as { occurrences: Array<Record<string, unknown>> };
+    const byId = (id: string) => occurrences.find(row => row.occurrence_id === id)!;
+    expect(byId(withReadable.occurrenceId)).toMatchObject({ ticket_restricted: false, ticket_id: readable });
+    expect(byId(withNone.occurrenceId)).toMatchObject({ ticket_restricted: false });
+    expect(byId(withNone.occurrenceId).ticket_id).toBeUndefined();
+    const hidden = byId(withRestricted.occurrenceId);
+    expect(hidden.ticket_restricted).toBe(true);
+    expect(Object.keys(hidden).filter(key => key.startsWith('ticket_'))
+      .filter(key => hidden[key] !== undefined)).toEqual(['ticket_restricted']);
+    expect(JSON.stringify(hidden)).not.toMatch(new RegExp(`${restricted}|Restricted title`));
+    expect(await getMaintenanceAggregates()).toMatchObject({ open_maintenance_tickets: 1 });
+
+    for (const result of [
+      await completeOccurrence({ occurrence_id: withRestricted.occurrenceId }),
+      await skipOccurrence(alsoRestricted.occurrenceId, 'Not needed'),
+    ]) {
+      expect(result).toMatchObject({ status: 'open', ticket_restricted: false });
+      expect(JSON.stringify(result)).not.toContain(restricted);
+    }
+  });
+
+  it('T023 tells a reader they lack update permission and conceals unreadable records', async () => {
+    await grant(['asset:read', 'asset:update', 'ticket:read', 'ticket:update', 'project:read', 'project:update']);
+    const assetId = await seedAsset();
+    const visibleTicket = await seedTicket(clientA);
+    const hiddenTicket = await seedTicket(clientB);
+    const visibleProject = await seedProject(clientA);
+    const hiddenProject = await seedProject(clientB);
+    const visible = await seedOccurrence(assetId, { ticket: visibleTicket });
+    const hidden = await seedOccurrence(assetId, { ticket: hiddenTicket });
+    await narrow(
+      { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update', ids: [uid()] },
+      { resource: 'project', action: 'read' }, { resource: 'project', action: 'update', ids: [uid()] },
+    );
+    const ticketDenied = { permissionError: expect.stringContaining('permission to update this ticket'), messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' };
+    const projectDenied = { permissionError: expect.stringContaining('permission to update this project'), messageKey: 'msp/assets:errors.asset.projectUpdateDenied' };
+    const concealedTicket = { actionError: expect.stringContaining('Ticket not found') };
+
+    expect(await setOccurrenceTicketAssignee(visible.occurrenceId, operator.user_id)).toMatchObject(ticketDenied);
+    expect(await setOccurrenceTicketAssignee(hidden.occurrenceId, operator.user_id)).toMatchObject(concealedTicket);
+    expect(await removeAssetAssociation(assetId, visibleTicket, 'ticket')).toMatchObject(ticketDenied);
+    expect(await removeAssetAssociation(assetId, hiddenTicket, 'ticket')).toMatchObject(concealedTicket);
+
+    // Without asset:delete only the ticket path is open; projects need it.
+    expect(await removeAssetAssociation(assetId, visibleProject, 'project'))
+      .toMatchObject({ messageKey: 'msp/assets:errors.asset.removeLinkDenied' });
+    await grant(['asset:delete']);
+    expect(await removeAssetAssociation(assetId, visibleProject, 'project')).toMatchObject(projectDenied);
+    expect(await removeAssetAssociation(assetId, hiddenProject, 'project'))
+      .toMatchObject({ actionError: 'Project not found' });
   });
 });
