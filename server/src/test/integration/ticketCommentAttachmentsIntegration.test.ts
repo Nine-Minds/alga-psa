@@ -487,7 +487,9 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect(page.documents[0].file_size).toBe(12);
       expect(JSON.stringify(await getClientDocumentFolders())).not.toContain('secret-folder');
       expect((await downloadClientDocument(normal.document) as any).document_id).toBe(normal.document);
-      await expect(downloadClientDocument(hidden.document)).rejects.toThrow('access denied');
+      await expect(downloadClientDocument(hidden.document)).resolves.toEqual({
+        actionError: 'Document not found or access denied',
+      });
     } finally { connection.mockRestore(); }
   });
   it('rechecks document visibility before email bytes and guest fallback redemption', async () => {

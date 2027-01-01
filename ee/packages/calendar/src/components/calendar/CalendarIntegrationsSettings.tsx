@@ -387,7 +387,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
                 variant="destructive"
                 id={`calendar-provider-${index}-status-error`}
               >
-                <AlertDescription>
+                <AlertDescription className="whitespace-pre-line">
                   {provider.error_message}
                 </AlertDescription>
               </Alert>

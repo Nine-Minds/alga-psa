@@ -2849,7 +2849,7 @@ export const loadTicketListItemsByIds = withAuth(async (
       const ordered = await loadTicketRowsByReadTargets(
         trx, tenant, effectiveBase, displayAudienceForUser(user), targets, requestedIds, bundleChildReadScope(authorizationContext)
       );
-      return enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
+      return await enrichTicketListItems(trx, tenant, readableTicketListItemsForTargets(ordered, targets));
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {
@@ -4854,7 +4854,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
 
       // Same enrichment as the list page: avatars, logos, ticket tags and chip tags, so an expanded
       // bundle child renders exactly like a top-level row.
-      return enrichTicketListItems(trx, tenant, mapped);
+      return await enrichTicketListItems(trx, tenant, mapped);
     } catch (error) {
       const expected = ticketListActionErrorFrom(error);
       if (expected) {

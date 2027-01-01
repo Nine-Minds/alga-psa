@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Zignorowano",
           "mapped": "Zmapowane",
+          "connectionLost": "Połączenie zostało przerwane lub przekroczyło limit czasu, zanim ten wiersz został potwierdzony. Poczekaj minutę i zapisz ponownie. Zapisane już wiersze będą widoczne jako zmapowane.",
           "noResult": "Nie zwrócono wyniku dla tego wiersza.",
           "pending": "Oczekuje",
           "saved": "Zapisano",

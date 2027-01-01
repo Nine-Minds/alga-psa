@@ -29,14 +29,29 @@ const mockProvider = {
 const mockYdoc = { getXmlFragment: vi.fn(() => ({ length: 1 })), destroy: vi.fn() };
 const liveJson = { type: 'doc', content: [] };
 
-const editorState = vi.hoisted(() => ({ created: false }));
+const editorState = vi.hoisted(() => ({ created: false, isFocused: false }));
+// Covered with a real editor in lib/syncedBodyTracker.test.ts; the editor here is a stub.
+const tracker = vi.hoisted(() => ({
+  hasUnsavedEdits: vi.fn(() => false),
+  matcher: () => true,
+  captureSyncedMatcher: vi.fn(),
+  destroy: vi.fn(),
+}));
+vi.mock('../lib/syncedBodyTracker', () => ({ createSyncedBodyTracker: () => tracker }));
 vi.mock('@tiptap/react', () => ({
   useEditor: vi.fn((options: any) => {
     if (!editorState.created) {
       editorState.created = true;
       options?.onCreate?.();
     }
-    return { schema: {}, isDestroyed: false, commands: {}, getJSON: () => liveJson };
+    return {
+      schema: {},
+      isDestroyed: false,
+      commands: {},
+      getJSON: () => liveJson,
+      get isFocused() { return editorState.isFocused; },
+      state: { selection: { from: 3, to: 5 } },
+    };
   }),
   EditorContent: () => null,
 }));
@@ -70,6 +85,7 @@ describe('CollaborativeEditor handle', () => {
   beforeEach(() => {
     listeners.clear();
     editorState.created = false;
+    editorState.isFocused = false;
     mockProvider.status = 'disconnected';
     mockProvider.synced = false;
     mockProvider.hasUnsyncedChanges = false;
@@ -111,6 +127,31 @@ describe('CollaborativeEditor handle', () => {
       // No `unsyncedChanges` event and no re-render in between.
       mockProvider.hasUnsyncedChanges = true;
       expect(editorRef.current!.hasUnsyncedChanges()).toBe(true);
+    });
+  });
+
+  describe('fallback capture', () => {
+    it('reports unsaved edits from the tracker, not the provider counter', () => {
+      const { editorRef } = mount();
+      mockProvider.hasUnsyncedChanges = true;
+      expect(editorRef.current!.hasUnsavedEdits()).toBe(false);
+      tracker.hasUnsavedEdits.mockReturnValueOnce(true);
+      expect(editorRef.current!.hasUnsavedEdits()).toBe(true);
+    });
+
+    it('captures the live content with its synced state, usable after unmount', () => {
+      tracker.captureSyncedMatcher.mockReturnValue(tracker.matcher);
+      const { editorRef, unmount } = mount();
+      const captured = editorRef.current!.captureForFallback()!;
+      unmount();
+      expect(captured).toEqual({ content: liveJson, unsaved: false, matchesSynced: tracker.matcher, selection: null });
+      expect(tracker.destroy).toHaveBeenCalled();
+    });
+
+    it('captures the selection only while the user is in the editor', () => {
+      const { editorRef } = mount();
+      editorState.isFocused = true;
+      expect(editorRef.current!.captureForFallback()!.selection).toEqual({ from: 3, to: 5 });
     });
   });
 

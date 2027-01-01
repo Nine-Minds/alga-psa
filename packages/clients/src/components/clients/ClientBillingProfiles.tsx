@@ -49,12 +49,14 @@ interface ClientBillingProfilesProps {
   initialAutopayByProfileId?: Partial<Record<string, AutopayOverviewResult>>;
   /** A profile, its settings or the choice of default was saved. */
   onChanged?: () => void;
+  /** Without billing:update profiles and their settings are shown but cannot be changed. */
+  readOnly?: boolean;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged, readOnly = false }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
@@ -245,7 +247,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                           size="icon"
                           variant="ghost"
                           title={t('clientBillingProfiles.rename', { defaultValue: 'Rename' })}
-                          disabled={isBusy}
+                          disabled={isBusy || readOnly}
                           onClick={() => {
                             setEditingProfileId(profile.billing_profile_id);
                             setEditingName(profile.name);
@@ -259,7 +261,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                             size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.makeDefault', { defaultValue: 'Make default' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -281,7 +283,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                             size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.archive', { defaultValue: 'Archive' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -303,7 +305,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                             size="icon"
                             variant="ghost"
                             title={t('clientBillingProfiles.delete', { defaultValue: 'Delete' })}
-                            disabled={isBusy}
+                            disabled={isBusy || readOnly}
                             onClick={() =>
                               void run(
                                 profile.billing_profile_id,
@@ -329,6 +331,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
                         onSaved={onChanged}
+                        readOnly={readOnly}
                       />
                     </div>
                   )}
@@ -363,7 +366,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                     size="icon"
                     variant="ghost"
                     title={t('clientBillingProfiles.restore', { defaultValue: 'Restore' })}
-                    disabled={busyProfileId === profile.billing_profile_id}
+                    disabled={readOnly || busyProfileId === profile.billing_profile_id}
                     onClick={() =>
                       void run(
                         profile.billing_profile_id,
@@ -387,6 +390,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
         <div className="flex items-end gap-toolbar">
           <Input
             id="new-billing-profile-name"
+            disabled={readOnly}
             label={t('clientBillingProfiles.addLabel', { defaultValue: 'Add a billing profile' })}
             placeholder={t('clientBillingProfiles.addPlaceholder', { defaultValue: 'e.g. North Plant' })}
             value={newProfileName}
@@ -400,7 +404,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             id="create-billing-profile-btn"
             type="button"
             variant="secondary"
-            disabled={isCreating || !newProfileName.trim()}
+            disabled={readOnly || isCreating || !newProfileName.trim()}
             onClick={() => void handleCreate()}
             label={t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
           />
