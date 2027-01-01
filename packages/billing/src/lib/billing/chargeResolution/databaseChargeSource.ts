@@ -405,8 +405,9 @@ export class DatabaseChargeSource implements ContractChargeSource {
 
   private async runSettleRepairedPoolLedger(start: string, end: string): Promise<void> {
     if (this.input.documentScope || this.input.projectTarget) return;
-    if (this.loadedServices === null) await this.configuredServiceIds();
-    if (this.repairedServiceIds.length === 0) return;
+    // The resolver loads the configured services whenever the line has a pool;
+    // with no pool there is no ledger to settle.
+    if (this.loadedServices === null || this.repairedServiceIds.length === 0) return;
     const { host } = this;
     const tenant = host.tenant;
     const contractLineId = this.input.clientContractLine.contract_line_id;
