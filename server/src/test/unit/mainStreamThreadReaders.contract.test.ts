@@ -210,6 +210,20 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
   },
   {
+    file: 'ee/packages/email-conversations/src/sends.ts',
+    scope: 'retryEmailConversationSend',
+    reads: 1,
+    guards: 0,
+    reason: 'Checks that the named conversation message behind a locked send operation is not deleted, after the sender was authorized for that conversation. Returns no content.',
+  },
+  {
+    file: 'packages/tickets/src/lib/conversations/conversationView.ts',
+    scope: 'viewTicketConversation',
+    reads: 1,
+    guards: 0,
+    reason: 'Reads the sender address of messages in an already authorized conversation detail, by their ids.',
+  },
+  {
     file: 'ee/server/src/lib/conversationAi/context.ts',
     scope: 'readConversationAiSources',
     reads: 3,

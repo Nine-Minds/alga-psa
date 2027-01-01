@@ -56,9 +56,11 @@ async function setUnknown(db: Knex, tenant: string, operationId?: string) {
 
 async function loadAttachments(db: Knex, tenant: string, operation: Operation, storage: ConversationFileStorage) {
   return Promise.all(operation.reviewed_envelope.files.map(async (file) => {
-    const id = publicationCopyId(tenant, file.fileId, operation.operation_id);
+    // A retry sends the files its message was published with, under the first attempt's operation.
+    const publishedBy = operation.published_operation_id ?? operation.operation_id;
+    const id = publicationCopyId(tenant, file.fileId, publishedBy);
     const row = await db.transaction((trx) => resolveReadableFile(trx, { tenant, userId: operation.author_id }, id));
-    if (row.publication_operation_id !== operation.operation_id || row.source_file_id !== file.fileId ||
+    if (row.publication_operation_id !== publishedBy || row.source_file_id !== file.fileId ||
         row.owner_type !== CONVERSATION_FILE_OWNER_TYPE || row.owner_id !== operation.conversation_id ||
         row.conversation_id !== operation.conversation_id || row.file_name !== file.fileName || row.mime_type !== file.mimeType ||
         row.content_hash !== file.contentHash || Number(row.file_size) !== file.size) {

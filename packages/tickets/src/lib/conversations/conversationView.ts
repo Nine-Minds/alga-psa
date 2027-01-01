@@ -120,6 +120,17 @@ export async function viewTicketConversation(
   const kind = conversation.kindRegistered ? getConversationKind(conversation.kind) : undefined;
   const files = await messageFiles(db, conversation.tenant,
     commentIds.map((commentId) => ({ commentId, conversationId: conversation.conversationId })));
+  // A reply from outside has no user: the address it came from names it.
+  const senders = new Map<string, string>();
+  const unnamed = messages.filter((message) => !message.user_id && message.author_type === 'unknown');
+  if (conversation.kind === 'email' && unnamed.length) {
+    const rows: Array<{ comment_id: string; metadata: unknown }> = await scoped.table('comments')
+      .whereIn('comment_id', unnamed.map((message) => message.comment_id)).select('comment_id', 'metadata');
+    for (const { comment_id, metadata } of rows) {
+      const from = (metadata as { email?: { from?: unknown } } | null)?.email?.from;
+      if (typeof from === 'string') senders.set(comment_id, from);
+    }
+  }
   return {
     conversation,
     composer: kind?.composer ?? null,
@@ -128,7 +139,7 @@ export async function viewTicketConversation(
     userNames,
     messages: messages.map((message) => ({
       ...message,
-      authorName: message.user_id ? userNames[message.user_id] ?? null : null,
+      authorName: message.user_id ? userNames[message.user_id] ?? null : senders.get(message.comment_id) ?? null,
       isOwn: message.user_id === actor.userId,
       files: files.get(message.comment_id) ?? [],
       reactions: reactions[message.comment_id] ?? [],

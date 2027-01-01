@@ -13,8 +13,8 @@ import { StorageError } from '@alga-psa/storage/providers/StorageProvider';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import {
-  bindReviewedConversationPublisher, createConversation, getConversation, getConversationDraft, getConversationKind, publishConversationDraft,
-  publishConversationMessage, reconcileConversationMessageEvents, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
+  bindReviewedConversationPublisher, createConversation, getConversation, getConversationDraft, getConversationKind, listConversationShareFiles, publishConversationDraft,
+  prepareConversationMessageFiles, prepareConversationShare, publishConversationMessage, reconcileConversationMessageEvents, setConversationStatus, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
 } from '@alga-psa/conversations/server';
 import {
   CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, publicationCopyId, readConversationFile,
@@ -22,9 +22,11 @@ import {
 } from '@alga-psa/conversations/files';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { viewTicketConversation } from '@alga-psa/tickets/lib/conversations/conversationView';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import {
-  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
+  addEmailConversationCorrespondents, closeEmailConversationSend, confirmEmailConversationSend,
+  readEmailConversationComposer, readEmailConversationCreation, readEmailConversationSendStates, retryEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
   reconcileEmailConversationSends,
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
   type EmailConversationSendReview,
@@ -1291,7 +1293,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
       });
     });
     const { audience, canPost } = await getConversation(app, f.actor, f.owner, f.conversationId);
-    expect({ audience, canPost }).toEqual({ audience: 'shared_it', canPost: true });
+    expect({ audience, canPost }).toEqual({ audience: 'shared_it', canPost: false });
     const prepareRefusal = await f.prepare().then(() => null, (error: { code: string }) => error.code);
     const confirmRefusal = await confirmEmailConversationSend(app, f.actor, { operationId, envelopeHash }, f.storage)
       .then(() => null, (error: { code: string }) => error.code);
@@ -1299,7 +1301,8 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(prepareRefusal).toBe('CONVERSATION_FORBIDDEN');
     expect(confirmRefusal).toBe('CONVERSATION_FORBIDDEN');
     expect(comments).toEqual([]);
-    expect(await f.getDraft()).toEqual({ revision: 1, payload: f.payload });
+    await expect(f.getDraft()).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+    expect(await f.draft().first()).toMatchObject({ revision: 1, content: f.payload.content });
     expect(await f.table(operations).where({ operation_id: operationId }).first())
       .toMatchObject({ state: 'reviewed', comment_id: null });
     reviewEvidence('seat technician refused', { audience, canPost, prepareRefusal, confirmRefusal, comments });
@@ -2287,6 +2290,356 @@ describe('S25 inbound email conversations', () => {
     expect(await f.table('inbound_email_quarantine')).toHaveLength(1);
     expect(await f.table('comments')).toHaveLength(1);
     expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  async function makeSeatTechnician(f: Awaited<ReturnType<typeof sendFixture>>) {
+    await db.transaction(async (trx) => {
+      const scoped = tenantDb(trx, f.tenant);
+      await scoped.table('users').where({ user_id: f.actor.userId }).update({ seat_reader: true });
+      await retainBuiltinResolverSubject(trx, f.actor, CO_MANAGED_SEAT_RESOLVER_ID);
+      await scoped.table('co_managed_seat_assignments').insert({
+        tenant: f.tenant, user_id: f.actor.userId, arrangement_id: f.arrangementId,
+        assignment_id: randomUUID(), state: 'active',
+      });
+    });
+  }
+
+  async function confirmed(f: Awaited<ReturnType<typeof sendFixture>>) {
+    const review = await f.prepare((await f.getDraft()).revision);
+    const result = await f.confirm(review);
+    if (!('commentId' in result)) throw new Error('Expected the review to be accepted');
+    return { ...review, commentId: result.commentId };
+  }
+
+  const deliver = (f: { tenant: string; storage: ConversationFileStorage }, operationId: string) =>
+    deliverEmailConversationSend(app, f.tenant, operationId, f.storage);
+  const states = (f: Awaited<ReturnType<typeof sendFixture>>) =>
+    readEmailConversationSendStates(app, f.actor, f.owner.ownerId, f.conversationId);
+
+  it('S27 offers creation only to a staff member who can create, with mailboxes that can receive replies', async () => {
+    const f = await sendFixture(true);
+    const read = () => readEmailConversationCreation(app, f.actor, f.owner.ownerId);
+    const address = 'support@example.test';
+
+    // No reply matcher, no offer.
+    expect(await read()).toBeNull();
+    removeMatcher = registerEmailConversationMatcherAvailability((id) => id === f.tenant);
+    expect(await read()).toEqual({ mailboxes: [{ mailboxId: f.sender.mailboxId, address, displayName: null }] });
+
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ status: 'disconnected' });
+    expect(await read()).toEqual({ mailboxes: [] });
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ status: 'connected' });
+
+    registerFeatureFlagChecker(async () => false);
+    invalidateCapability('ticket-conversations');
+    expect(await read()).toBeNull();
+    registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations');
+    invalidateCapability('ticket-conversations');
+
+    await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+    expect(await read()).toBeNull();
+    await db('tenants').where({ tenant: f.tenant }).update({ plan: 'pro' });
+
+    await makeSeatTechnician(f);
+    expect(await read()).toBeNull();
+    await expect(f.create({ ...f.input(), audience: 'shared_it' })).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+    expect(await f.table(channels)).toHaveLength(1);
+  });
+
+  it('S27 keeps a seat technician read-only: no composer, draft, retry or status change', async () => {
+    const f = await sendFixture(true);
+    await f.save();
+    const relay = await startSmtpCapture('127.0.0.1', 'reject');
+    try {
+      await f.transport('smtp', true, relay);
+      const sent = await confirmed(f);
+      expect(await deliver(f, sent.operationId)).toMatchObject({ status: 'failed' });
+      await makeSeatTechnician(f);
+
+      expect(await getConversation(app, f.actor, f.owner, f.conversationId)).toMatchObject({ canPost: false });
+      expect(await states(f)).toEqual([expect.objectContaining({
+        commentId: sent.commentId, status: 'failed', canRetry: false, canClose: false,
+      })]);
+      expect((await states(f))[0]).not.toHaveProperty('envelope');
+      for (const refused of [
+        () => readEmailConversationComposer(app, f.actor, f.conversationId),
+        () => f.getDraft(),
+        () => f.save(2),
+        () => retryEmailConversationSend(app, f.actor, { operationId: sent.operationId }),
+        () => closeEmailConversationSend(app, f.actor, { operationId: sent.operationId }),
+        () => setConversationStatus(app, f.actor, f.owner, f.conversationId, 'done'),
+      ]) await expect(refused()).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+      expect(await f.table(operations)).toHaveLength(1);
+    } finally {
+      await relay.close();
+    }
+  });
+
+  it('S27 suggests reply-all from the latest accepted reply and knows which addresses were already mailed', async () => {
+    const f = { ...await sendFixture(), address: 'support@example.test' };
+    removeMatcher = registerEmailConversationInboundRuntime();
+    await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+    await f.mailbox('second@example.test');
+    const read = () => readEmailConversationComposer(app, f.actor, f.conversationId);
+    expect(await read()).toEqual({
+      from: { email: 'support@example.test', name: expect.any(String) }, subject: 'Vendor follow-up',
+      defaults: null, knownAddresses: null,
+    });
+
+    const relay = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, relay);
+      await f.save();
+      const sent = await confirmed(f);
+      expect(await deliver(f, sent.operationId)).toMatchObject({ status: 'sent' });
+      expect(await read()).toMatchObject({
+        defaults: null, knownAddresses: ['vendor@example.test', 'tech@example.test'],
+      });
+      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(relay.messages[0].text)![1];
+      const reply = await message(f, { from: 'vendor@example.test', token });
+      reply.input.emailData.to = [
+        { email: 'Support@Example.Test' }, { email: 'second@example.test' }, { email: 'Vendor@example.test' },
+      ];
+      reply.input.emailData.cc = [{ email: 'new.colleague@example.test' }, { email: 'TECH@example.test' }];
+      expect(await processInboundEmailInApp(reply.input)).toEqual(enabled);
+      expect(await read()).toMatchObject({
+        defaults: { to: ['vendor@example.test'], cc: ['new.colleague@example.test', 'tech@example.test'] },
+        // Accepting the reply added the colleague as a correspondent; they are still new.
+        knownAddresses: ['vendor@example.test', 'tech@example.test'],
+      });
+      // The reply has no user; the screen names it by the address it came from.
+      const conversation = await getConversation(app, f.actor, f.owner, f.conversationId);
+      const messages = await f.table('comments').orderBy('created_at').select('*');
+      const view = await viewTicketConversation(app, f.actor, { conversation, messages });
+      expect(view.messages.map(({ user_id, authorName }) => [user_id, user_id ? null : authorName]))
+        .toEqual([[f.actor.userId, null], [null, 'vendor@example.test']]);
+    } finally {
+      await relay.close();
+    }
+  });
+
+  it('S27 retries a failed send with the reviewed content, once, without a second message', async () => {
+    const f = await sendFixture();
+    const file = await f.upload();
+    await f.save();
+    const rejecting = await startSmtpCapture('127.0.0.1', 'reject');
+    const accepting = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, rejecting);
+      const first = await confirmed(f);
+      expect(await deliver(f, first.operationId)).toEqual({ status: 'failed', code: 'transport_rejected' });
+      expect(await states(f)).toEqual([expect.objectContaining({
+        commentId: first.commentId, operationId: first.operationId, status: 'failed', failureCode: 'transport_rejected',
+        held: false, canRetry: true, canClose: false, envelope: first.envelope,
+      })]);
+      await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      expect(rejecting.messages).toHaveLength(1);
+
+      await f.transport('smtp', true, accepting);
+      const attempts = await Promise.all(Array.from({ length: 4 }, () =>
+        retryEmailConversationSend(app, f.actor, { operationId: first.operationId })));
+      expect(new Set(attempts.map(({ operationId }) => operationId)).size).toBe(1);
+      const next = attempts[0].operationId;
+      expect(next).not.toBe(first.operationId);
+      expect(await f.table(operations)).toHaveLength(2);
+      expect(await deliver(f, next)).toMatchObject({ status: 'sent' });
+      expect(accepting.messages).toHaveLength(1);
+      const [mail] = accepting.messages;
+      expect(mail.to.sort()).toEqual(['tech@example.test', 'vendor@example.test']);
+      expect(mail.text).toContain(first.envelope.bodyText);
+      expect(mail.parsed.attachments.map(({ filename, content }) => [filename, content.toString()]))
+        .toEqual([[file.fileName, 'reviewed bytes']]);
+      expect(await f.table('comments')).toHaveLength(1);
+      expect(await states(f)).toEqual([expect.objectContaining({ operationId: next, status: 'sent', canRetry: false })]);
+      // Asking again about the old attempt names the new one and sends nothing.
+      expect(await retryEmailConversationSend(app, f.actor, { operationId: first.operationId })).toEqual({ operationId: next });
+      await expect(retryEmailConversationSend(app, f.actor, { operationId: next }))
+        .rejects.toMatchObject({ code: 'EMAIL_SEND_NOT_RETRYABLE' });
+    } finally {
+      await rejecting.close();
+      await accepting.close();
+    }
+  });
+
+  it('S27 retries an unknown send after a duplicate warning and still places a reply to the first copy', async () => {
+    const f = { ...await sendFixture(), address: 'support@example.test' };
+    removeMatcher = registerEmailConversationInboundRuntime();
+    await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+    const dropping = await startSmtpCapture('127.0.0.1', 'disconnect');
+    const accepting = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, dropping);
+      await f.save();
+      const first = await confirmed(f);
+      expect(await deliver(f, first.operationId)).toEqual({ status: 'unknown' });
+      await f.save(2, { ...f.payload, content: 'A later email' });
+      const later = await confirmed(f);
+      await f.transport('smtp', true, accepting);
+      expect(await deliver(f, later.operationId)).toEqual({ status: 'pending' });
+      expect(await states(f)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ commentId: first.commentId, status: 'unknown', canRetry: true, canClose: true }),
+        expect.objectContaining({ commentId: later.commentId, status: 'queued', held: true, canRetry: false }),
+      ]));
+      await expect(retryEmailConversationSend(app, f.actor, { operationId: first.operationId }))
+        .rejects.toMatchObject({ code: 'EMAIL_DUPLICATE_WARNING_REQUIRED' });
+      expect(dropping.messages).toHaveLength(1);
+
+      const [one, two] = await Promise.all([1, 2].map(() =>
+        retryEmailConversationSend(app, f.actor, { operationId: first.operationId, acceptDuplicate: true })));
+      expect(one).toEqual(two);
+      expect(await deliver(f, one.operationId)).toMatchObject({ status: 'sent' });
+      expect(await deliver(f, later.operationId)).toMatchObject({ status: 'sent' });
+      expect(accepting.messages).toHaveLength(2);
+      expect(await f.table(operations).where({ operation_id: first.operationId }).first('state', 'outcome_unknown', 'decided_by'))
+        .toEqual({ state: 'failed', outcome_unknown: true, decided_by: f.actor.userId });
+      expect(await f.table(routes).where({ operation_id: first.operationId, issued: true })).toHaveLength(1);
+
+      const copy = dropping.messages[0];
+      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(copy.text)![1];
+      const reply = await message(f, {
+        from: 'vendor@example.test', token, references: [copy.parsed.messageId!.slice(1, -1)],
+      });
+      expect(await processInboundEmailInApp(reply.input)).toEqual(enabled);
+      expect(await f.table('email_conversation_inbound_receipts').first('conversation_id'))
+        .toEqual({ conversation_id: f.conversationId });
+    } finally {
+      await dropping.close();
+      await accepting.close();
+    }
+  });
+
+  it('S27 closes an unknown send without resending, so later emails stop waiting', async () => {
+    const f = await sendFixture();
+    const dropping = await startSmtpCapture('127.0.0.1', 'disconnect');
+    const accepting = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, dropping);
+      await f.save();
+      const first = await confirmed(f);
+      expect(await deliver(f, first.operationId)).toEqual({ status: 'unknown' });
+      await f.save(2, { ...f.payload, content: 'A later email' });
+      const later = await confirmed(f);
+      await f.transport('smtp', true, accepting);
+
+      await closeEmailConversationSend(app, f.actor, { operationId: first.operationId });
+      await closeEmailConversationSend(app, f.actor, { operationId: first.operationId });
+      expect(await deliver(f, later.operationId)).toMatchObject({ status: 'sent' });
+      await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      expect(accepting.messages).toHaveLength(1);
+      expect(await states(f)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ commentId: first.commentId, status: 'unknown', closed: true, canClose: false, canRetry: true }),
+        expect.objectContaining({ commentId: later.commentId, status: 'sent', held: false }),
+      ]));
+    } finally {
+      await dropping.close();
+      await accepting.close();
+    }
+  });
+
+  it('S27 refuses a retry after the mailbox identity changed or the tier was lost', async () => {
+    const f = await sendFixture();
+    const rejecting = await startSmtpCapture('127.0.0.1', 'reject');
+    try {
+      await f.transport('smtp', true, rejecting);
+      await f.save();
+      const first = await confirmed(f);
+      await deliver(f, first.operationId);
+      const retry = () => retryEmailConversationSend(app, f.actor, { operationId: first.operationId });
+      await f.table(channels).where({ conversation_id: f.conversationId }).update({ subject: 'Changed' });
+      await expect(retry()).rejects.toMatchObject({ code: 'EMAIL_MAILBOX_CHANGED' });
+      await f.table(channels).where({ conversation_id: f.conversationId }).update({ subject: first.envelope.subject });
+      await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+      await expect(retry()).rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+      expect(await f.table(operations)).toHaveLength(1);
+      // Still readable after the downgrade, with no decision offered.
+      expect(await states(f)).toEqual([expect.objectContaining({ status: 'failed', canRetry: false })]);
+    } finally {
+      await rejecting.close();
+    }
+  });
+
+  it('S27 works when the server actions load a second copy of the engine', async () => {
+    // Boot (instrumentation) registers the kind and the inbound publisher through this copy.
+    const f = { ...await sendFixture(), address: 'support@example.test' };
+    removeMatcher = registerEmailConversationInboundRuntime();
+    await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+
+    vi.resetModules();
+    const second = await import('@alga-psa/ee-email-conversations');
+    const engine = await import('@alga-psa/conversations/server');
+    expect(second.prepareEmailConversationSend).not.toBe(prepareEmailConversationSend);
+
+    const relay = await startSmtpCapture();
+    try {
+      await f.transport('smtp', true, relay);
+      const run = async (revision: number) => {
+        await engine.saveConversationDraft(app, f.actor, f.owner, f.conversationId,
+          { expectedRevision: revision, payload: f.payload });
+        const review = await second.prepareEmailConversationSend(app, f.actor,
+          { conversationId: f.conversationId, revision: revision + 1 }, f.storage);
+        await second.confirmEmailConversationSend(app, f.actor,
+          { operationId: review.operationId, envelopeHash: review.envelopeHash }, f.storage);
+        return second.deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage);
+      };
+      expect(await run(0)).toMatchObject({ status: 'sent' });
+      second.registerEmailConversationKind();
+      expect(await run(2)).toMatchObject({ status: 'sent' });
+      // The publisher bound at boot still publishes after the second copy registered.
+      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(relay.messages[0].text)![1];
+      expect(await processInboundEmailInApp((await message(f, { from: 'vendor@example.test', token })).input)).toEqual(enabled);
+      expect(await f.table('comments')).toHaveLength(3);
+    } finally {
+      await relay.close();
+    }
+  });
+
+  it('S27 carries a shared message into an email draft as plain text', async () => {
+    const f = await sendFixture();
+    const internal = await createConversation(app, f.actor, f.owner, {
+      kind: 'internal', name: 'Notes', audience: 'organization_private', creationOperationId: randomUUID(),
+    });
+    const source = await publishConversationMessage(app, f.actor, f.owner, internal.conversationId, {
+      operationId: randomUUID(),
+      content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Shared finding', styles: {} }] }]),
+    }, null);
+    await prepareConversationShare(app, f.actor, f.owner, {
+      sourceCommentId: source.commentId, destinationConversationId: f.conversationId, expectedRevision: 0,
+    }, f.storage);
+    const draft = await f.getDraft();
+    expect(draft.payload?.content).toBe('Shared finding');
+    await f.save(draft.revision, {
+      ...draft.payload!, extensionFields: { ...draft.payload!.extensionFields, ...f.payload.extensionFields },
+    });
+    expect((await f.prepare(draft.revision + 1)).envelope.bodyText).toBe('Shared finding');
+  });
+
+  it('S27 refuses to review a shared file copy, keeping the draft (not yet sendable by email)', async () => {
+    const f = await sendFixture();
+    const internal = await createConversation(app, f.actor, f.owner, {
+      kind: 'internal', name: 'Notes', audience: 'organization_private', creationOperationId: randomUUID(),
+    });
+    const file = await uploadConversationFile(app, f.actor, {
+      ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: internal.conversationId, conversationId: internal.conversationId,
+    }, { fileId: randomUUID(), fileName: 'shared.txt', mimeType: 'text/plain', content: Buffer.from('shared') }, f.storage);
+    const post = {
+      operationId: randomUUID(), fileIds: [file.fileId],
+      content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'With a file', styles: {} }] }]),
+    };
+    await prepareConversationMessageFiles(app, f.actor, f.owner, internal.conversationId, post, f.storage);
+    const source = await publishConversationMessage(app, f.actor, f.owner, internal.conversationId, post, null);
+    await prepareConversationShare(app, f.actor, f.owner, {
+      sourceCommentId: source.commentId, destinationConversationId: f.conversationId,
+      expectedRevision: 0,
+      selectedFileIds: (await listConversationShareFiles(app, f.actor, f.owner, source.commentId)).map(({ fileId }) => fileId),
+    }, f.storage);
+    const draft = await f.getDraft();
+    await f.save(draft.revision, { ...draft.payload!, extensionFields: f.payload.extensionFields });
+    await expect(f.prepare(draft.revision + 1)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(await f.draft().first()).toMatchObject({ content: 'With a file', revision: draft.revision + 1 });
+    expect(await f.table(operations)).toEqual([]);
   });
 
   it('settles conflicting concurrent claims even when they name different channels', async () => {

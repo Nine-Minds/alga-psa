@@ -386,6 +386,19 @@ the first tenant; until then the capability stays closed.
   conversations and reload. Without permission to post, or on a read-only screen, there is no
   composer. Files are downloaded from `/api/conversation-files/{fileId}`, which needs an internal
   session (no API keys) and returns the same HTTP 404 for a denied and a missing file.
+- **Email conversations (Pro):** with the flag on, New conversation offers the Email kind when the
+  server reports that this technician can create one: Pro tier, an available reply matcher, a staff
+  user of the ticket's tenant with write access. It asks for a mailbox and a subject, and says why
+  when no mailbox can receive replies. The email composer has To and Cc, suggests reply-all from the
+  latest accepted reply, labels addresses not yet on a sent email as New, takes a plain-text body and
+  files, and autosaves. Review shows the envelope the server will send; Send confirms it. Each sent
+  message shows queued, sending, sent, failed or unknown. A technician decides whether to send a
+  failed or unknown email again (an unknown one first warns of a duplicate), or not to resend an
+  unknown one so that later emails stop waiting. Nothing retries by itself. Seat technicians read
+  Shared IT email conversations with no composer, decisions, Mark done or share destination.
+  Community has none of these screens. With the flag off, stored email conversations are still read,
+  written, sent and retried; creating one is closed. Below the Pro tier they are read-only.
+  `FORCE_CAPABILITIES=ticket-conversations:off` hides them with the other conversation controls.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
   `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal

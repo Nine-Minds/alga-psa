@@ -33,7 +33,11 @@ interface DraftRow {
   updated_at: Date;
 }
 
-const extensionFields = new Map<string, (value: unknown) => boolean>();
+// On globalThis: the edition registers at boot, which may load a different copy of this module than
+// the server action that saves a draft.
+const EXTENSION_FIELDS = Symbol.for('alga-psa.conversations.draftExtensionFields');
+const extensionFields: Map<string, (value: unknown) => boolean> =
+  ((globalThis as unknown as Record<symbol, Map<string, (value: unknown) => boolean> | undefined>)[EXTENSION_FIELDS] ??= new Map());
 
 /** Extensions register their own payload validators on the server. */
 export function registerConversationDraftExtensionField(name: string, validate: (value: unknown) => boolean): void {

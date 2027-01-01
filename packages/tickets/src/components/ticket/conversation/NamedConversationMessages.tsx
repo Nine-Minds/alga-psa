@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -39,6 +39,8 @@ interface MessagesProps {
   /** The message a link opened, which the screen scrolls to and focuses through `anchor`. */
   focusedId?: string | null;
   anchor?: RefObject<HTMLLIElement | null>;
+  /** What the conversation's kind says about a message, such as whether it was sent. */
+  renderStatus?: (commentId: string) => ReactNode;
 }
 
 const EXCERPT_LENGTH = 120;
@@ -90,7 +92,7 @@ function ReplyParent({ elementId, parent, onJump }: {
   );
 }
 
-function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor, renderStatus }:
   Omit<MessagesProps, 'messages'> & {
     message: TicketConversationViewMessage;
     /** Undefined when the message is not a reply. */
@@ -182,6 +184,7 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
       )}
 
       <ConversationFileList id={elementId} files={message.files} />
+      {renderStatus?.(commentId)}
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />
