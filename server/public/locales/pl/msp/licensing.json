@@ -1002,6 +1002,7 @@
       "noTasks": "Ten projekt nie ma zadań, które możesz zobaczyć.",
       "assignment": "Przypisanie",
       "assignedTo": "Przypisano do: {{name}}",
+      "assignmentUnavailable": "Przypisanie niedostępne",
       "assignedHidden": "Przypisano (nazwa ukryta)",
       "assignConflict": "To zadanie zostało przypisane lub zmienione przez kogoś innego. Wczytano je ponownie; spróbuj jeszcze raz, jeśli nadal jest to potrzebne.",
       "assignFailed": "Nie udało się przypisać tego zadania.",
@@ -1090,7 +1091,9 @@
         "capabilityUnavailable": "Ta operacja jest obecnie niedostępna dla Twojej przestrzeni roboczej.",
         "notAvailable": "To zgłoszenie nie jest już udostępniane lub nie jest już dla Ciebie dostępne.",
         "readOnly": "To zgłoszenie jest obecnie tylko do odczytu, więc nie można wprowadzić tej zmiany."
-      }
+      },
+      "sharingLocked": "Niektórych pól nie można zmienić ze względu na ustawienia udostępniania tego obszaru roboczego.",
+      "sharingRefused": "Zmiany nie zostały zapisane ze względu na ustawienia udostępniania tego obszaru roboczego."
     },
     "callout": {
       "title": "Zgłoszenia klientów wymagają Twojej uwagi",

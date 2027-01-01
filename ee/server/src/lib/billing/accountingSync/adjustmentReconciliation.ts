@@ -831,6 +831,8 @@ async function deliverStep(
     const hold = await absentWriteHold(knex, op.op_id, request);
     if (hold) return { state: 'review', reason: hold };
     if (!provider.supportsStep(request.step)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
+    const refusal = await provider.writeRefusal?.(request);
+    if (refusal) return { state: 'blocked', reason: refusal };
     // Stable-reference lookup must come first. A completed application may
     // already have consumed this balance, so recover its mapping directly.
     let creditEvidence: AdjustmentAccountingCreditApplicationEvidence | undefined;
