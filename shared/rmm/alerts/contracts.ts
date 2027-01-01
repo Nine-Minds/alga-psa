@@ -111,14 +111,8 @@ const legacyRmmAlertConditionsSchema = z
     sourceTypes: z.array(z.string().min(1)).optional(),
     /** External organization IDs (provider-side). */
     organizationIds: z.array(z.string().min(1)).optional(),
-    /** Regex tested against the alert message. Validated at save time. */
-    messagePattern: z
-      .string()
-      .min(1)
-      .optional()
-      .superRefine((pattern, ctx) => {
-        if (pattern !== undefined && !isValidRegex(pattern)) addInvalidRegexIssue(ctx);
-      }),
+    /** Regex tested against the alert message. Validated at save time, not on read. */
+    messagePattern: z.string().min(1).optional(),
     /** Case-insensitive substrings matched against the alert message. */
     keywords: z.array(z.string().min(1)).optional(),
   })
@@ -147,10 +141,15 @@ export type RmmAlertRuleConditions = PredicateGroup & { legacyMessagePattern?: s
 const storedRmmAlertConditionsSchema = z.object({
   join: z.enum(['and', 'or']),
   clauses: z.array(z.union([predicateClauseSchema, predicateGroupSchema])),
-  legacyMessagePattern: z.string().min(1).superRefine((pattern, ctx) => {
-    if (!isValidRegex(pattern)) addInvalidRegexIssue(ctx);
-  }).optional(),
+  legacyMessagePattern: z.string().min(1).optional(),
 }).strict();
+
+/** Saving also requires a pattern the matcher accepts. Reading does not: an admin must be able to
+ * open, edit or delete a rule whose saved pattern is no longer supported. */
+const savedRmmAlertConditionsSchema = storedRmmAlertConditionsSchema.superRefine((conditions, ctx) => {
+  const pattern = conditions.legacyMessagePattern;
+  if (pattern !== undefined && !isValidRegex(pattern)) addInvalidRegexIssue(ctx);
+});
 
 export const rmmAlertRuleConditionsSchema = z.preprocess((value, ctx) => {
   if (typeof value === 'string') {
@@ -169,7 +168,7 @@ export const rmmAlertRuleConditionsSchema = z.preprocess((value, ctx) => {
     return z.NEVER;
   }
   return value;
-}, storedRmmAlertConditionsSchema).superRefine((group, ctx) => {
+}, savedRmmAlertConditionsSchema).superRefine((group, ctx) => {
   for (const issue of validatePredicate(rmmAlertQuerySchema, group)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: [issue.path], message: issue.message });
   }

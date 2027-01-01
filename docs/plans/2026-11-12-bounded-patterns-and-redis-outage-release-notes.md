@@ -23,6 +23,10 @@ It accepts less syntax than before. The new rules apply as soon as this release 
 | Workflow text step | The step fails and names the pattern. |
 | Workflow run redaction | All keys are masked. |
 
+An RMM alert rule cannot take a new pattern. To repair one, open it in the alert rule editor, select **Remove** beside
+"Legacy message regex", add conditions that match the same alerts, and save. The rule cannot be saved while the old pattern is
+still there.
+
 ### Before the production release
 
 Run this read-only search on live data as an admin database role. Rewrite the patterns that it lists.
