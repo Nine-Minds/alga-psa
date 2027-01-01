@@ -440,7 +440,7 @@
     "documentsCleanupIntro_many": "Tiene {{count}} documentos que fueron {{cleanupType}}:",
     "ticketCleanupFailure_few": "No se pudieron eliminar {{count}} tickets",
     "ticketCleanupFailure_many": "No se pudieron eliminar {{count}} tickets",
-    "moveMessageWithEdits": "¿Seguro que quieres mover la tarea «{{taskName}}» a la fase «{{phaseName}}»? Tus cambios sin guardar se guardarán primero."
+    "moveMessageWithEdits": "¿Seguro que quiere mover la tarea «{{taskName}}» a la fase «{{phaseName}}»? Sus cambios sin guardar se guardarán primero."
   },
   "taskDependencies": {
     "title": "Dependencias",
