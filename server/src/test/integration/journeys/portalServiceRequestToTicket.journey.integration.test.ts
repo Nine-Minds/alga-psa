@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -54,7 +55,6 @@ vi.mock('server/src/lib/db', async () => {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
     getCurrentTenantId: vi.fn(async () => tenantId ?? null),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn())
   };
 });
 
@@ -67,7 +67,6 @@ vi.mock('@alga-psa/db', async () => {
     // Comment writes claim attachment drafts under row locks, so the real
     // helper (which opens a transaction on a plain connection) is kept.
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -246,6 +245,9 @@ describe('journey: client portal service request → MSP ticket triage → porta
     await makeUser(portalUserAId, 'journey-portal-a', 'client', contactAId, 'Paula', 'Portal');
     await makeUser(portalUserBId, 'journey-portal-b', 'client', contactBId, 'Riley', 'Rival');
     await makeUser(mspUserId, 'journey-msp', 'internal', null, 'Morgan', 'Agent');
+    await grantUserPermissions(db, tenantId, mspUserId, [
+      { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+    ]);
 
     const portalActorA = {
       user_id: portalUserAId,

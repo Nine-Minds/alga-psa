@@ -10,6 +10,10 @@ vi.mock('server/src/lib/authorization/kernel', () => ({
     authorizeMutation: async () => ({ allowed: true, redactedFields: [] }),
   }),
 }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>(),
+  authorizeTicketRecordMutation: async () => ({ ...ticket }),
+}));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(), publishStoredWorkflowEvent: vi.fn(),
   publishNonCatalogWorkflowEvent: vi.fn(), publishNonCatalogEventByName: vi.fn(), publishUnregisteredEventType: vi.fn(), publishBuiltWorkflowPayload: vi.fn(),

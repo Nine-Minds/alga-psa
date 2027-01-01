@@ -249,6 +249,7 @@ export function parseTicketUpdate(data: unknown) {
 // Ticket status update schema
 export const updateTicketStatusSchema = z.object({
   status_id: uuidSchema,
+  reason: z.string().optional(),
   // Honored when the update closes the ticket; must not be in the future.
   closed_at: z.string().datetime().optional(),
   closed_by: uuidSchema.optional(),
@@ -263,6 +264,7 @@ export const updateTicketStatusSchema = z.object({
 // Ticket assignment schema
 export const updateTicketAssignmentSchema = z.object({
   assigned_to: uuidSchema.nullable().optional(),
+  notes: z.string().optional(),
   ...ticketNotificationSuppressionSchema,
 }).strict().superRefine(validateTicketNotificationSuppression);
 

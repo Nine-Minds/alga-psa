@@ -105,9 +105,9 @@ describe('ticket-from-asset requester (FR-E8)', () => {
     // resolved server-side rather than lost.
     const text = source('server/src/lib/api/services/TicketService.ts');
 
-    expect(text).toContain("import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';");
-    expect(text).toMatch(/if \(!contactNameId\) \{[\s\S]{0,260}if \(options\.length === 1\) contactNameId = options\[0\]\.contact_name_id;/);
-    expect(text).toContain('contact_name_id: contactNameId,');
+    expect(text).toContain('TicketModel.createTicketFromAsset(');
+    const model = source('shared/models/ticketModel.ts');
+    expect(model).toMatch(/resolveAssetTicketContactOptions\(trx, tenant, validatedData\.asset_id\)[\s\S]{0,350}if \(contacts\.length === 1\)/);
   });
 
   it('T124: the alert creator prefers the mapping default, then a single workspace user', () => {

@@ -125,10 +125,12 @@ async function resolveSharedWorkspaceTicketIds(
   query = db.tenantJoin(query, 'asset_groups as g', 'g.group_id', 'm.group_id');
   query = db.tenantJoin(query, 'asset_group_contacts as gc', 'gc.group_id', 'g.group_id');
 
-  const rows: Array<{ entity_id: string }> = await retainVisibilityLock(query
+  const matches = query
     .where({ 'aa.entity_type': 'ticket', 'g.kind': 'shared_workspace', 'gc.role': 'user' })
-    .whereIn('gc.contact_name_id', contactIds)
-    .select('aa.entity_id'), lock);
+    .whereIn('gc.contact_name_id', contactIds);
+  const rows: Array<{ entity_id: string }> = lock
+    ? await matches.select('aa.entity_id').forShare()
+    : await matches.distinct('aa.entity_id');
 
   return [...new Set(rows.map((row) => row.entity_id))];
 }
@@ -146,10 +148,12 @@ async function resolveSharedWorkspaceAssetIds(
   query = db.tenantJoin(query, 'asset_groups as g', 'g.group_id', 'm.group_id');
   query = db.tenantJoin(query, 'asset_group_contacts as gc', 'gc.group_id', 'g.group_id');
 
-  const rows: Array<{ asset_id: string }> = await retainVisibilityLock(query
+  const matches = query
     .where({ 'g.kind': 'shared_workspace', 'gc.role': 'user' })
-    .whereIn('gc.contact_name_id', contactIds)
-    .select('m.asset_id'), lock);
+    .whereIn('gc.contact_name_id', contactIds);
+  const rows: Array<{ asset_id: string }> = lock
+    ? await matches.select('m.asset_id').forShare()
+    : await matches.distinct('m.asset_id');
 
   return [...new Set(rows.map((row) => row.asset_id))];
 }
@@ -198,13 +202,14 @@ async function resolveVisibleContactIds(
   clientId: string,
   lock: boolean
 ): Promise<string[]> {
-  const edges = await retainVisibilityLock(tenantScopedTable<{
+  const query = tenantScopedTable<{
     contact_name_id: string;
     manager_contact_id: string | null;
     client_id: string | null;
-  }>(trx, 'contacts', tenant)
-    .where({ client_id: clientId })
-    .select('contact_name_id', 'manager_contact_id'), lock);
+  }>(trx, 'contacts', tenant).where({ client_id: clientId });
+  // Lock contacts without a manager too: assigning one can change this hierarchy.
+  const edgeQuery = lock ? query : query.whereNotNull('manager_contact_id');
+  const edges = await retainVisibilityLock(edgeQuery.select('contact_name_id', 'manager_contact_id'), lock);
 
   return [contactId, ...collectReportContactIds(edges, contactId)];
 }

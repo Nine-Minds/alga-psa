@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ticketUpdateSchema } from '@alga-psa/tickets/schemas/ticket.schema';
 import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 
@@ -94,7 +95,7 @@ describe('ITIL Impact × Urgency wiring', () => {
     // The create payload no longer declares it at all…
     expect(ticketSchemas).not.toContain('itil_priority_level: z.number().int().min(1).max(5).optional()');
     // …and the update schema omits the column the row shape still carries for reads.
-    expect(ticketSchemas).toMatch(/ticketUpdateSchema[\s\S]*?itil_priority_level: true,[\s\S]*?\}\);/);
+    expect(ticketUpdateSchema.safeParse({ itil_priority_level: 3 }).success).toBe(false);
     expect(source('shared/models/ticketModel.ts')).toMatch(
       /ticketUpdateSchema[\s\S]*?itil_priority_level: true,[\s\S]*?\}\);/
     );

@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
 import type { Knex } from 'knex';
@@ -87,6 +88,7 @@ describe('TICKET_STATUS_CHANGED coverage across status write sites (integration)
     scoped = tenantDb(testDb, tenant);
     clientId = await createClient(testDb, tenant, 'Acme');
     actorId = await createUser(testDb, tenant, { email: 'actor@example.com', first_name: 'Ada', last_name: 'Agent' });
+    await grantUserPermissions(testDb, tenant, actorId, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
     currentUser = {
       user_id: actorId,
       tenant,

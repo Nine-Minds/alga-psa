@@ -2386,15 +2386,18 @@ async function performTicketDelete(
     const ticket = await authorizeTicketRecordMutation({
       trx, tenant, ticketId, principal: { user }, action: 'delete',
     });
-    return deleteEntityWithValidation('ticket', ticketId, trx, tenant, async () => {
-      const removeStoredFiles = await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
-      await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: ticketId }).delete();
+    let removeStoredFiles: Awaited<ReturnType<typeof deleteTicketChildRecords>> | undefined;
+    const result = await deleteEntityWithValidation('ticket', ticketId, trx, tenant, async (deleteTrx) => {
+      removeStoredFiles = await deleteTicketChildRecords(deleteTrx, ticketId, tenant, ticket);
+      await tenantScopedTable(deleteTrx, 'tickets', tenant).where({ ticket_id: ticketId }).delete();
+      await publishEvent({
+        eventType: 'TICKET_DELETED',
+        payload: { tenantId: tenant, ticketId, userId: user.user_id },
+      });
+    });
+    if (result.deleted) {
       if (removeStoredFiles) registerAfterCommitWithConnection(trx, removeStoredFiles, `ticket files=${ticketId}`);
-      registerAfterCommit(trx, async () => {
-        await publishEvent({
-          eventType: 'TICKET_DELETED',
-          payload: { tenantId: tenant, ticketId, userId: user.user_id },
-        });
+      registerAfterCommit(trx, () => {
         captureAnalytics('ticket_deleted', {
           was_resolved: !!ticket.closed_at,
           had_comments: false,
@@ -2402,8 +2405,9 @@ async function performTicketDelete(
             ? Math.round((Date.now() - new Date(ticket.entered_at).getTime()) / 86_400_000)
             : 0,
         }, user.user_id);
-      }, `TICKET_DELETED ticket=${ticketId}`);
-    });
+      }, `ticket analytics=${ticketId}`);
+    }
+    return result;
   });
 }
 

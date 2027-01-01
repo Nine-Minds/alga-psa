@@ -233,11 +233,11 @@ describe('ticket location autofill from the contact (integration)', () => {
   }, HOOK_TIMEOUT);
 
   it('T044: a contact at another client is refused, not silently attached', async () => {
-    await expect(createTicket({ contact_id: globexContactId })).rejects.toThrow(/location/i);
+    await expect(createTicket({ contact_id: globexContactId })).rejects.toThrow(/Contact does not belong to the ticket client/i);
 
     // And the mismatch is about the clients, not about the autofill: naming the same foreign
     // location by hand fails identically.
     await expect(createTicket({ contact_id: globexContactId, location_id: globexDepotId }))
-      .rejects.toThrow(/location/i);
+      .rejects.toThrow(/Contact does not belong to the ticket client/i);
   }, HOOK_TIMEOUT);
 });

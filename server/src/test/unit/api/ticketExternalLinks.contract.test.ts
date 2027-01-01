@@ -78,13 +78,14 @@ describe('Ticket external links REST API contract', () => {
     expect(externalLinkLookupQuerySchema.safeParse({ external_id: 'x' }).success).toBe(false);
   });
 
-  it('treats external_links as create-only (rejected/omitted from ticket updates)', () => {
+  it('rejects external_links on generic ticket updates', () => {
     const parsed = updateTicketSchema.safeParse({
       title: 'x',
       external_links: [{ system: 'github', external_id: '1' }],
     });
-    expect(parsed.success).toBe(true);
-    expect((parsed.data as any)?.external_links).toBeUndefined();
+    expect(parsed.error?.issues).toContainEqual(expect.objectContaining({
+      code: 'unrecognized_keys', keys: ['external_links'],
+    }));
     expect(createTicketFieldsSchema.shape.external_links).toBeDefined();
   });
 

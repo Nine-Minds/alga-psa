@@ -81,6 +81,7 @@ vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOrigina
       if (!read.allowed || read.redactedFields.includes('tickets')) {
         throw new actual.TicketRecordNotFoundError();
       }
+      return { ticket_id: ticketId };
     },
   };
 });
@@ -768,12 +769,19 @@ describe('tickets: REST reads serialize the projection', () => {
     state.tickets = [{ ...state.tickets[0], description: 'Sensitive details', priority: 'high' }];
     state.decisions.set(TICKET, { allowed: true, redactedFields: ['tickets.title', 'description'] });
     const controller = new ApiTicketController();
-    (controller as any).validateData = vi.fn(async () => ({ title: 'Updated title' }));
     (controller as any).service.update = vi.fn(async () => ({
       ...state.tickets[0], title: 'Updated title', description: 'Sensitive details', priority: 'high',
     }));
+    const update = () => {
+      const req = new NextRequest(`http://localhost/api/v1/tickets/${TICKET}`, {
+        method: 'PUT',
+        headers: { 'x-api-key': 'k', 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Updated title' }),
+      });
+      return controller.update()(Object.assign(req, { context, params: Promise.resolve({ id: TICKET }) }) as any);
+    };
 
-    const hidden = await controller.update()(request(`/api/v1/tickets/${TICKET}`, { id: TICKET }));
+    const hidden = await update();
     expect(hidden.status).toBe(200);
     const data = (await hidden.json()).data;
     expect(data).not.toHaveProperty('title');
@@ -781,7 +789,7 @@ describe('tickets: REST reads serialize the projection', () => {
     expect(data.priority).toBe('high');
 
     state.decisions.delete(TICKET);
-    const visible = await controller.update()(request(`/api/v1/tickets/${TICKET}`, { id: TICKET }));
+    const visible = await update();
     expect((await visible.json()).data).toMatchObject({ title: 'Updated title', description: 'Sensitive details', priority: 'high' });
   });
 

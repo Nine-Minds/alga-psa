@@ -112,9 +112,14 @@ vi.mock('@alga-psa/shared/services/tickets/ticketSlaStageEvents', () => ({
 vi.mock('../lib/clientPortalVisibility.server', () => ({
   getClientContactVisibilityContext: (...args: any[]) => getClientContactVisibilityContextMock(...args),
 }));
+vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
+  getClientContactVisibilityContext: (...args: any[]) => getClientContactVisibilityContextMock(...args),
+}));
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({ roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [] })),
 }));
 
 // Every credential-ish key that must never appear anywhere in a getTicketById result.

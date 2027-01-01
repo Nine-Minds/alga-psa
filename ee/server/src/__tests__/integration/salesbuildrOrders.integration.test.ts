@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../../../server/test-utils/rbacTestHelpers';
 /**
  * What comes back from Salesbuildr, end to end: the emulator sends a webhook to
  * the real route over HTTP, the job the worker runs reads the record, and the
@@ -187,6 +188,7 @@ beforeAll(async () => {
   await table('users').insert({
     tenant, user_id: chooser.user_id, username: chooser.username, email: chooser.email, hashed_password: 'x', user_type: 'internal', first_name: 'Cheshire', last_name: 'Cat', is_inactive: false,
   });
+  await grantUserPermissions(db, tenant, chooser.user_id, [{ resource: 'ticket', action: 'create' }]);
   await db('tenants').where({ tenant }).update({ plan: 'pro' });
   serviceTypeId = (await table('service_types').first('id')).id;
   boardId = (await table('statuses').where({ status_type: 'ticket', is_default: true }).whereNotNull('board_id').first('board_id')).board_id;

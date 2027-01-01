@@ -1,9 +1,11 @@
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveClientVisibility } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { buildMergedEeMigrationsDir } from '../../../test-utils/eeMigrations';
 
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 /** The signed-in principal of the request being made. */
@@ -115,6 +117,7 @@ import { NextRequest } from 'next/server';
 import * as documentSource from '../../lib/api/services/documents/resolveSource';
 
 let db: Knex;
+let migrationsDir: string | undefined;
 let visible: CloseRulesFixture;
 let hidden: CloseRulesFixture;
 let admin: any;
@@ -168,7 +171,12 @@ const updateScope = (conn: Knex, action: string, clientId: string) => table('aut
   .where({ revision_id: revisionId, action }).update({ config: { selectedClientIds: [clientId] } });
 
 beforeAll(async () => {
-  db = await createTestDbConnection({ recreate: false });
+  if (process.env.TEST_MIGRATIONS_DIR) {
+    db = await createTestDbConnection({ recreate: false });
+  } else {
+    migrationsDir = buildMergedEeMigrationsDir();
+    db = await createTestDbConnection({ databaseName: 'ticket_mutation_authorization_ee_test', migrationsDir });
+  }
   dbRef.knex = db;
   admin = await db('users as u').join('user_roles as ur', function () {
     this.on('ur.tenant', 'u.tenant').andOn('ur.user_id', 'u.user_id');
@@ -204,7 +212,10 @@ beforeAll(async () => {
   ({ bundleId, revisionId, assignmentId } = await createScope(admin.user_id));
 }, 240_000);
 
-afterAll(async () => { await db?.destroy(); });
+afterAll(async () => {
+  await db?.destroy();
+  if (migrationsDir) await rm(migrationsDir, { recursive: true, force: true });
+});
 beforeEach(() => { vi.clearAllMocks(); });
 
 function locked(ticketId: string, trx: Knex.Transaction, options: Partial<Parameters<typeof authorizeTicketRecordMutation>[0]> = {}) {
@@ -380,7 +391,7 @@ it('T004 refuses out-of-scope candidates for the effective principal', async () 
   expect(row.attributes ?? {}).not.toHaveProperty('watch_list');
 });
 
-it.runIf(process.env.EDITION === 'enterprise')('T004 intersects the acting service principal scope', async () => {
+it('T004 intersects the acting service principal scope', async () => {
   const acting = await addPrincipal('service');
   await db('user_roles').insert({ tenant: dbRef.tenant, user_id: acting.user_id, role_id: roleId });
   await createScope(acting.user_id);
@@ -987,6 +998,18 @@ it('T005/T016 REST update, status, assignment and delete enforce the record gate
   const updated = await controller.update()(ticketRequest(`/${id}`, 'PUT', key.api_key, { title: 'Authorized edit' }));
   expect(updated.status).toBe(200);
   expect((await ticketRow(id)).title).toBe('Authorized edit');
+
+  const status = await controller.updateStatus()(ticketRequest(`/${id}/status`, 'PUT', key.api_key, {
+    status_id: visible.waitingStatusId, reason: 'Waiting for a response',
+  }));
+  expect(status.status).toBe(200);
+  const assignment = await controller.updateAssignment()(ticketRequest(`/${id}/assignment`, 'PUT', key.api_key, {
+    assigned_to: admin.user_id, notes: 'Assigned from the queue',
+  }));
+  expect(assignment.status).toBe(200);
+  expect(await ticketRow(id)).toMatchObject({ status_id: visible.waitingStatusId, assigned_to: admin.user_id });
+  expect((await status.json()).data).not.toHaveProperty('reason');
+  expect((await assignment.json()).data).not.toHaveProperty('notes');
 });
 
 it.each([
@@ -1190,7 +1213,7 @@ it.each(['native', 'REST'] as const)('T004/T009 %s asset creation authorizes ser
   }
 });
 
-it.runIf(process.env.EDITION === 'enterprise')('T004 asset creation retains independent acting service principal scope', async () => {
+it('T004 asset creation retains independent acting service principal scope', async () => {
   const acting = await addPrincipal('service');
   await db('user_roles').insert({ tenant: dbRef.tenant, user_id: acting.user_id, role_id: roleId });
   await createScope(acting.user_id);

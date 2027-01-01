@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 /**
  * T011 (alga-2026-0003206, S9): a user under a bundle that narrows clients by `selected_clients` sees only those
  * clients and the contacts that belong to them. Lists, pages, counts, pickers and detail reads all come from the
@@ -109,6 +110,12 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
     adminId = await createUser(db, tenant, { first_name: 'Ada', last_name: 'Admin' });
     restrictedId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Rhea', last_name: 'Restricted' });
     unrestrictedId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Una', last_name: 'Unrestricted' });
+    for (const userId of [restrictedId, unrestrictedId]) {
+      await grantUserPermissions(db, tenant, userId, [
+        { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+        { resource: 'ticket', action: 'create' },
+      ]);
+    }
 
     await insertClient(tenant, clients.a, `Alpha ${mark}`);
     await insertClient(tenant, clients.b, `Bravo ${mark}`);
@@ -331,7 +338,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       await db('statuses').insert({
         tenant, status_id: ids.status, board_id: ids.board, name: 'New', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
       });
-      await db('priorities').insert({ tenant, priority_id: ids.priority, priority_name: 'Medium', item_type: 'ticket', order_number: 1, color: '#ccc', created_by: adminId });
+      await db('priorities').insert({ tenant, priority_id: ids.priority, priority_name: `Group priority ${ids.priority}`, item_type: 'ticket', order_number: 1, color: '#ccc', created_by: adminId });
       await db('client_portal_visibility_groups').insert([
         { tenant, group_id: ids.groupA, client_id: clients.a, name: `Group a ${mark}` },
         { tenant, group_id: ids.groupC, client_id: clients.c, name: `Group c ${mark}` },
@@ -348,7 +355,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         for (const [key, value] of Object.entries(fields)) form.append(key, value);
         return addTicket(form) as Promise<any>;
       };
-      const unavailable = { messageKey: 'features/tickets:errors.action.contactGroupUnavailable' };
+      const unavailable = { permissionError: 'Permission denied: Cannot access ticket' };
       const groupOf = async (ticket_id: string) => (await db('tickets').where({ tenant, ticket_id }).first('contact_group_id')).contact_group_id;
 
       asUser(unrestrictedId);
@@ -362,9 +369,11 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await groupOf(ofC)).toBeNull();
       const ofA = (await create(clients.a, ids.groupA)).ticket_id as string;
       expect(await groupOf(ofA)).toBe(ids.groupA);
+      expect(await updateTicketWithCache(ofA, { contact_group_id: ids.groupC })).toMatchObject(unavailable);
+      expect(await groupOf(ofA)).toBe(ids.groupA);
       expect(await updateTicketWithCache(ofA, { contact_group_id: null })).toBe('success');
 
-      // REST answers the same refusals with a 400 on the field.
+      // REST conceals whether an unavailable group exists outside the caller's client scope.
       const service = new TicketService();
       const context = { tenant, userId: restrictedId, user: ref.user } as any;
       const restCreate = (client_id: string, contact_group_id: string) => service.create({
@@ -375,9 +384,9 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         const response = handleApiError(await run.then(() => { throw new Error('was not refused'); }, (error) => error));
         return { status: response.status, details: (await response.json()).error.details };
       };
-      const badGroup = { status: 400, details: [{ path: ['contact_group_id'] }] };
+      const badGroup = { status: 403 };
       const written = await db('tickets').where({ tenant }).count('* as n').first();
-      expect(await refusal(restCreate(clients.c, ids.groupC))).toMatchObject(badGroup);
+      expect(await refusal(restCreate(clients.c, ids.groupC))).toMatchObject({ status: 403 });
       expect(await refusal(restCreate(clients.a, uuidv4()))).toMatchObject(badGroup);
       expect(await db('tickets').where({ tenant }).count('* as n').first()).toEqual(written);
       const restOfA = (await restCreate(clients.a, ids.groupA)).ticket_id as string;

@@ -8,6 +8,10 @@ import { NextRequest } from 'next/server';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
+import {
+  createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
 
 /**
  * POST /api/v1/documents against a real database and the real local storage
@@ -29,7 +33,6 @@ const state = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   allow: true,
-  kernelAllow: true,
   product: 'psa' as 'psa' | 'algadesk',
   fetchCalls: [] as string[],
   fetchBody: new Uint8Array(),
@@ -49,9 +52,6 @@ vi.mock('@/lib/productAccess', async (importOriginal) => ({
 }));
 vi.mock('../../lib/auth/rbac', () => ({
   hasPermission: vi.fn(async () => state.allow),
-}));
-vi.mock('../../lib/api/controllers/authorizationKernel', () => ({
-  projectApiResourceRead: vi.fn(async (input: { record: object }) => (state.kernelAllow ? input.record : null)),
 }));
 vi.mock('../../lib/api/controllers/ApiBaseController', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api/controllers/ApiBaseController')>();
@@ -135,6 +135,9 @@ beforeAll(async () => {
     hashed_password: 'x', email: `u-${state.tenant.slice(0, 8)}@example.com`, user_type: 'internal',
     is_inactive: false, created_at: db.fn.now(),
   });
+  await grantUserPermissions(db, state.tenant, ids.user, [
+    { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+  ]);
   await t('clients').insert({
     tenant: state.tenant, client_id: ids.client, client_name: 'Acme', billing_cycle: 'monthly',
     is_tax_exempt: false, created_at: db.fn.now(), updated_at: db.fn.now(),
@@ -170,6 +173,7 @@ afterAll(async () => {
     for (const tenant of tenants) {
       const del = async (name: string) => tenantDb(db, tenant).table(name).del().catch(() => undefined);
       for (const name of [
+        'authorization_bundle_assignments', 'role_permissions', 'user_roles', 'roles', 'permissions',
         'ticket_audit_logs', 'document_fetch_hosts', 'document_associations', 'documents', 'external_files', 'tickets', 'statuses',
         'priorities', 'boards', 'contacts', 'clients', 'users',
       ]) {
@@ -191,20 +195,31 @@ async function storedBytes(documentId: string): Promise<Buffer> {
 describe('POST /api/v1/documents', () => {
   afterEach(() => {
     state.allow = true;
-    state.kernelAllow = true;
     state.product = 'psa';
   });
 
   it('returns 404 (parity with GET /tickets/:id) when the read-authorization kernel denies the ticket', async () => {
-    state.kernelAllow = false;
-    const { status, json } = await post({
-      entity_type: 'ticket',
-      entity_id: ids.ticket,
-      source: { type: 'base64', content: Buffer.from('x').toString('base64') },
-      file_name: 'x.txt',
+    const tenant = state.tenant;
+    const actorUserId = ids.user;
+    const bundle = await createAuthorizationBundle(db, { tenant, actorUserId, name: 'Attachment read scope' });
+    await upsertBundleRule(db, {
+      ...bundle, tenant, actorUserId, resourceType: 'ticket', action: 'read',
+      templateKey: 'selected_clients', config: { selectedClientIds: [uuidv4()] },
     });
-    expect(status).toBe(404);
-    expect(json.error.code).toBe('NOT_FOUND');
+    await publishBundleRevision(db, { ...bundle, tenant, actorUserId });
+    await createBundleAssignment(db, { tenant, actorUserId, bundleId: bundle.bundleId, targetType: 'user', targetId: ids.user });
+    try {
+      const { status, json } = await post({
+        entity_type: 'ticket',
+        entity_id: ids.ticket,
+        source: { type: 'base64', content: Buffer.from('x').toString('base64') },
+        file_name: 'x.txt',
+      });
+      expect(status).toBe(404);
+      expect(json.error.code).toBe('NOT_FOUND');
+    } finally {
+      await t('authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).delete();
+    }
   }, HOOK_TIMEOUT);
 
   it('returns 404 for a missing ticket', async () => {

@@ -66,6 +66,16 @@ beforeAll(async () => {
   await knex.transaction(async (trx) => {
     await trx('tenants').insert({ tenant, client_name: `RMA mirror ${tenant}`, email: `mirror-${tenant}@example.invalid`, product_code: 'psa' });
     await trx('users').insert({ tenant, user_id: userId, username: `mirror-${tenant}`, email: `op-${tenant}@example.invalid`, hashed_password: 'x', user_type: 'internal', first_name: 'Mirror', last_name: 'Operator' });
+    const roleId = randomUUID();
+    await trx('roles').insert({ tenant, role_id: roleId, role_name: 'Mirror operator', msp: true, client: false });
+    await trx('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+    const permissions = ['read', 'update'].map(action => ({
+      tenant, permission_id: randomUUID(), resource: 'ticket', action, msp: true, client: false,
+    }));
+    await trx('permissions').insert(permissions);
+    await trx('role_permissions').insert(permissions.map(({ permission_id }) => ({
+      tenant, permission_id, role_id: roleId,
+    })));
     await trx('clients').insert({ tenant, client_id: clientId, client_name: 'Mirror customer', billing_cycle: 'monthly', billing_email: `b-${tenant}@example.invalid` });
     await trx('boards').insert({ tenant, board_id: boardId, board_name: 'Mirror board', is_default: true });
     await trx('statuses').insert({ tenant, board_id: boardId, status_id: statusId, name: 'Open', status_type: 'ticket', order_number: 1, is_closed: false });

@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 /**
  * Integration tests for "who last updated a ticket" (docs/plans/2026-10-07-ticket-last-updated-by.md).
  *
@@ -124,6 +125,7 @@ describe('ticket last-updated-by', () => {
       username: seededUser.username,
     };
     userB = await createExtraUser('Beatrice', 'Second');
+    await grantUserPermissions(db, fixture.tenantId, userB.user_id, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -144,18 +146,19 @@ describe('ticket last-updated-by', () => {
     expect(new Date(row.updated_at).getTime()).toBeGreaterThan(Date.now() - 60_000);
   }, HOOK_TIMEOUT);
 
-  it('ticketActions.updateTicket ignores a forged updated_by/updated_at', async () => {
+  it('ticketActions.updateTicket rejects a forged updated_by/updated_at', async () => {
     const { updateTicket } = await import('../../../../packages/tickets/src/actions/ticketActions');
     const ticketId = await insertTicket(db, fixture, { updated_by: null, updated_at: '2020-01-01T00:00:00Z' });
 
     asUser(userA);
     const forged = { title: 'Forged', updated_by: userB.user_id, updated_at: '1999-01-01T00:00:00.000Z' };
-    const result = await updateTicket(ticketId, forged as any);
-    expect(result).toBe('success');
+    await expect(updateTicket(ticketId, forged as any)).resolves.toMatchObject({ actionError: expect.any(String) });
+    expect(await getTicket(ticketId)).toMatchObject({ updated_by: null, updated_at: new Date('2020-01-01T00:00:00Z') });
 
+    expect(await updateTicket(ticketId, { title: 'Changed by A' })).toBe('success');
     const row = await getTicket(ticketId);
     expect(row.updated_by).toBe(userA.user_id);
-    expect(new Date(row.updated_at).getFullYear()).toBeGreaterThanOrEqual(2026);
+    expect(new Date(row.updated_at).getTime()).toBeGreaterThan(Date.now() - 60_000);
   }, HOOK_TIMEOUT);
 
   it('TicketModel.updateTicket stores the workflow actor, and NULL for an inbound webhook update', async () => {

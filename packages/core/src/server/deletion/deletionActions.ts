@@ -25,7 +25,7 @@ export async function deleteEntityWithValidation(
     return buildUnknownEntity(entityType);
   }
 
-  const run = async (trx: Knex.Transaction) => {
+  return knex.transaction(async (trx) => {
     const validation = await validateDeletion(trx, config, entityId, tenant);
 
     if (!validation.canDelete) {
@@ -49,8 +49,7 @@ export async function deleteEntityWithValidation(
     }
 
     return { ...validation, deleted: true };
-  };
-  return knex.isTransaction ? run(knex as Knex.Transaction) : knex.transaction(run);
+  });
 }
 
 export async function validateBulkDeletion(

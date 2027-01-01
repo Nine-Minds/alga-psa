@@ -688,15 +688,22 @@ export class TicketService extends BaseService<ITicket> {
 
     const result = await withTransaction(knex, async (trx) => {
       const ticket = await this.authorizeLockedTicket(trx, context, id, 'delete');
-      return deleteEntityWithValidation('ticket', id, trx, context.tenant, async () => {
-        const removeStoredFiles = await deleteTicketChildRecords(trx, id, context.tenant, ticket);
-        await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).delete();
-        if (removeStoredFiles) registerAfterCommitWithConnection(trx, removeStoredFiles, `ticket files=${id}`);
-        registerAfterCommit(trx, () => this.safePublishNonCatalogEvent('TICKET_DELETED', context, {
-          ticketId: id,
-          userId: context.userId,
-        }), `TICKET_DELETED ticket=${id}`);
+      let removeStoredFiles: Awaited<ReturnType<typeof deleteTicketChildRecords>> | undefined;
+      const deletion = await deleteEntityWithValidation('ticket', id, trx, context.tenant, async (deleteTrx) => {
+        removeStoredFiles = await deleteTicketChildRecords(deleteTrx, id, context.tenant, ticket);
+        await tenantScopedTable(deleteTrx, 'tickets', context.tenant).where({ ticket_id: id }).delete();
+        if (process.env.E2E_SKIP_APP_INIT !== 'true') {
+          await publishNonCatalogWorkflowEvent({
+            eventType: 'TICKET_DELETED',
+            payload: { ticketId: id, userId: context.userId },
+            ctx: this.publishContext(context),
+          });
+        }
       });
+      if (deletion.deleted && removeStoredFiles) {
+        registerAfterCommitWithConnection(trx, removeStoredFiles, `ticket files=${id}`);
+      }
+      return deletion;
     });
 
     if (!result.deleted) {
@@ -2322,7 +2329,7 @@ export class TicketService extends BaseService<ITicket> {
   ): Promise<ITicket> {
     const validation = updateTicketStatusSchema.safeParse(data);
     if (!validation.success) throw new ValidationError('Validation failed', validation.error.issues);
-    const { closed_at, closed_by, ...patch } = validation.data;
+    const { closed_at, closed_by, reason: _reason, ...patch } = validation.data;
     return this.updateWithAuthorization(id, patch, context, options, { closedAt: closed_at, closedBy: closed_by });
   }
 
@@ -4083,17 +4090,6 @@ export class TicketService extends BaseService<ITicket> {
   ): Promise<void> {
     await this.safePublish(eventType, () =>
       publishWorkflowEvent({ eventType, payload, ctx: this.publishContext(context), idempotencyKey })
-    );
-  }
-
-  /** Events with no workflow catalog entry (TICKET_DELETED). */
-  private async safePublishNonCatalogEvent(
-    eventType: 'TICKET_DELETED',
-    context: ServiceContext,
-    payload: Record<string, unknown>
-  ): Promise<void> {
-    await this.safePublish(eventType, () =>
-      publishNonCatalogWorkflowEvent({ eventType, payload, ctx: this.publishContext(context) })
     );
   }
 

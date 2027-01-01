@@ -132,11 +132,21 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => ({
   getEntityImageUrlsBatch: vi.fn(async () => new Map()),
 }));
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({ roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [] })),
 }));
 
 vi.mock('../lib/clientPortalVisibility.server', () => ({
+  getClientContactVisibilityContext: vi.fn(async () => ({
+    effectiveTicketScope: 'client',
+    contactId: 'contact-own',
+    clientId: 'client-own',
+    visibleBoardIds: null,
+  })),
+}));
+vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: vi.fn(async () => ({
     effectiveTicketScope: 'client',
     contactId: 'contact-own',

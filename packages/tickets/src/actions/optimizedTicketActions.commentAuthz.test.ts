@@ -133,7 +133,8 @@ vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
     return ctx;
   },
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
   resolveBundleNarrowingRulesForEvaluation: (...args: any[]) => resolveBundleRulesMock(...args),
   authorizationEvaluationSnapshotQuery: vi.fn(() => ({ as: () => null })),
   loadAuthorizationEvaluationSnapshot: vi.fn(async (_trx: any, input: any) => ({

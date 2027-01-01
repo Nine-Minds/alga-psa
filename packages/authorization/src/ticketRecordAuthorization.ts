@@ -166,7 +166,10 @@ export async function createTicketAuthorizationContext(
   // board/contact/billing-profile narrowing. `contact_visibility` already requires the
   // ticket to belong to the contact's client and denies when the context is null.
   const relationshipRules: RelationshipRule[] =
-    contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }];
+    contactVisibility === undefined ? [] : [
+      { template: 'contact_visibility' },
+      { template: 'readable_via_service_request_submission' },
+    ];
   const ticketReadBundleNarrowingRules = snapshot.rules.map(bundleNarrowingRuleFromRow);
   const authorizationKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({
@@ -694,6 +697,9 @@ export async function authorizeTicketRecordMutation(input: {
   /** The command clears the team when it unassigns an existing primary assignee. */
   dropTeamOnUnassignment?: boolean;
   requireUpdatePermission?: boolean;
+  /** Resolve the requested portal submission relationship against the locked ticket and snapshot. */
+  resolveSubmissionLink?: (ticket: LockedTicketRow, context: TicketAuthorizationContext) => Promise<boolean>;
+  requireSubmissionLink?: boolean;
 }): Promise<LockedTicketRow> {
   const { trx, tenant, ticketId, action, principal } = input;
   if (!trx.isTransaction) throw new Error('Ticket mutation authorization requires a transaction');
@@ -724,6 +730,12 @@ export async function authorizeTicketRecordMutation(input: {
     const cleared: TicketDestinationClearedFields = {};
     for (const { user, context } of contexts) {
       const evaluation = ticketEvaluation(trx, context, action, ticket);
+      if (action === 'update' && isClientUserType(user.user_type) && input.resolveSubmissionLink && evaluation.record) {
+        evaluation.record.readableViaServiceRequestSubmission = await input.resolveSubmissionLink(ticket, context);
+      }
+      if (input.requireSubmissionLink && !evaluation.record?.readableViaServiceRequestSubmission) {
+        throw new TicketRecordReadDeniedError();
+      }
       if (!(await context.authorizationKernel.authorizeResource({
         ...evaluation, resource: { ...evaluation.resource, action: 'read' },
       })).allowed) throw new TicketRecordReadDeniedError();

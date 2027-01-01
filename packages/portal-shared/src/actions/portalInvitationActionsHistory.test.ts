@@ -24,8 +24,6 @@ type HistoryRow = {
   used_at?: Date;
   metadata?: Record<string, unknown>;
   contact_email: string | null;
-  /** Every address the contact can receive at, its primary one first. */
-  contact_emails: Array<string | null>;
   contact_inactive: boolean | null;
 };
 
@@ -40,7 +38,6 @@ function row(overrides: Partial<HistoryRow> = {}): HistoryRow {
     expires_at: FUTURE,
     metadata: {},
     contact_email: CONTACT_EMAIL,
-    contact_emails: [CONTACT_EMAIL],
     contact_inactive: false,
     ...overrides,
   };
@@ -138,17 +135,16 @@ describe('getPortalInvitations', () => {
     expect(item.unusable_reason).toBe('email_changed');
   });
 
-  it('leaves an invitation sent to an address the contact kept pending', async () => {
-    // The old address is still on the contact, so the link in it still reaches
-    // them and still opens — the same verdict verifyToken reaches.
+  it('shows a main-email revocation as expired and gives staff a reason to resend', async () => {
     getInvitationHistoryMock.mockResolvedValue([
-      row({ email: 'old@acme.test', contact_emails: [CONTACT_EMAIL, 'old@acme.test'] }),
+      row({ email: 'old@acme.test', used_at: PAST, metadata: { revoked: true, revoked_reason: 'email_changed' } }),
     ]);
 
     const [item] = await getPortalInvitations(CONTACT_ID);
 
-    expect(item.status).toBe('pending');
-    expect(item.unusable_reason).toBeUndefined();
+    expect(item.status).toBe('expired');
+    expect(item.unusable_reason).toBe('email_changed');
+    expect(item.used_at).toBeUndefined();
   });
 
   it('matches the stored address case-insensitively, like the verify query', async () => {

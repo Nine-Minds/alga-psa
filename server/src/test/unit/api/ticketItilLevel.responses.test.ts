@@ -25,6 +25,13 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
   getClientLogoUrl: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+// This SQLite fixture exercises response SQL. PostgreSQL suites exercise the authorization snapshot and locks.
+vi.mock('@alga-psa/authorization/bundles/service', async original => ({
+  ...await original<typeof import('@alga-psa/authorization/bundles/service')>(),
+  loadAuthorizationEvaluationSnapshot: async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [],
+  }),
+}));
 vi.mock('@alga-psa/authorization/subject', () => ({ resolveAuthorizationSubject: async () => ({}) }));
 vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/authorization/kernel')>(),

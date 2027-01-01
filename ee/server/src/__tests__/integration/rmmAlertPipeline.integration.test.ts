@@ -1,5 +1,5 @@
 import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -1017,6 +1017,11 @@ describe('runRmmAlertReconciliation (DB integration)', { shuffle: false }, () =>
 });
 
 describe('observation lifecycle through the RMM ticket pipeline (DB integration)', { shuffle: false }, () => {
+  afterEach(async () => {
+    // The adapter resolves a real UniFi integration, which is unique per tenant.
+    await tenantTable('rmm_integrations').where({ provider: 'unifi' }).delete();
+  });
+
   it('creates one outage ticket, recovers it, and creates a distinct second outage without asset sync', async () => {
     const lifecycleIntegrationId = uuidv4();
     const lifecycleRuleId = uuidv4();
@@ -1474,7 +1479,7 @@ describe('observation lifecycle through the RMM ticket pipeline (DB integration)
       const scope = `local:pending-${uuidv4()}`;
       const subject = `pending-device-${uuidv4()}`;
       await tenantTable('rmm_integrations').insert({
-        tenant: tenantId, integration_id: integration, provider: `pending-${integration}`,
+        tenant: tenantId, integration_id: integration, provider: 'unifi',
         is_active: true, settings: JSON.stringify({ offlineGraceMinutes: 0 }),
       });
       const mapSite = () => tenantTable('rmm_organization_mappings').insert({

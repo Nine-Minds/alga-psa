@@ -1,3 +1,4 @@
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 /**
  * T310 — `ee/plans/2026-11-21-itil-remediation`, F150 (`writers-update`).
  *
@@ -97,6 +98,7 @@ describe('REST ticket update — a category without a subcategory (integration)'
     process.env.DB_PORT = process.env.DB_PORT || '5432';
     db = await createTestDbConnection({ runSeeds: false });
     fixture = await createItilSecondBoardFixture(db);
+    await grantUserPermissions(db, fixture.tenantId, fixture.userId, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
     dbRef.knex = db;
     dbRef.tenant = fixture.tenantId;
     userRef.user = {

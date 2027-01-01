@@ -16,8 +16,10 @@ describe('CE migrated flow kernel contracts', () => {
     const assetSource = readSource('packages/assets/src/actions/assetActions.ts');
     const billingSource = readSource('packages/billing/src/actions/quoteActions.ts');
 
-    expect(ticketSource).toContain('BuiltinAuthorizationKernelProvider');
-    expect(ticketSource).toContain('createAuthorizationKernel({');
+    expect(ticketSource).toContain('createTicketAuthorizationContext(');
+    const ticketAuthorizer = readSource('packages/authorization/src/ticketRecordAuthorization.ts');
+    expect(ticketAuthorizer).toContain('BuiltinAuthorizationKernelProvider');
+    expect(ticketAuthorizer).toContain('createAuthorizationKernel({');
 
     // Document authorization is a shared engine (also used by the ticket
     // Documents initial load), so the kernel lives one layer below the action.
