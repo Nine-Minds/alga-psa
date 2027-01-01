@@ -3,14 +3,12 @@ import { countNonInlineAttachments } from './countNonInlineAttachments';
 import { classifyReplyToken, coManagedDeliverySeam, coManagedInboundCommentSeam, coManagedInboundOperationId, parseCm2Metadata } from '../../lib/coManagedDelivery';
 import { resolveCommentAudienceForRead, type CommentAudience } from '../../lib/commentAudience';
 import { readNotificationAudience, resolveInboundReplyAudience } from '../../lib/notificationAudience';
-import type { TenantDb } from '@alga-psa/db';
 import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import type { IEventPublisher } from '@alga-psa/types';
 import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailWorkflowActions';
 import { createHash, randomUUID } from 'node:crypto';
-import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
@@ -22,10 +20,13 @@ import {
 import { isMailboxOriginProven } from '../../lib/email/mailboxOrigin';
 import { classifySubjectPrefix } from '../../lib/email/subjectPrefix';
 import { buildMailboxOwnerReplyMetadata } from '../../lib/tickets/mailboxOwnerReply';
+import type { InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
-  checkInboundReopenRateLimit,
-  type InboundReopenRateLimitResult,
-} from './inboundReopenRateLimiter';
+  applyInboundReplyReopenTransition,
+  decideInboundReplyReopen,
+  loadInboundReplyPolicyContext,
+  type InboundReplyReopenPolicyContext,
+} from './inboundReplyReopen';
 import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
@@ -44,13 +45,8 @@ import {
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
 import { getTicketOneOffRecipients } from '../../lib/tickets/commentEmailRecipients';
-import {
-  resolveInboundReplyAcknowledgementDecider,
-  type InboundReplyAckDeciderResult,
-} from './inboundReplyAcknowledgementDecider';
 import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
-import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
 import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
@@ -294,22 +290,6 @@ function getReplyTokenFingerprint(token?: string): {
   };
 }
 
-type InboundReplyReopenPolicyContext = {
-  ticketId: string;
-  boardId: string;
-  statusId: string | null;
-  statusIsClosed: boolean;
-  ticketIsClosed: boolean;
-  closedAt: string | null;
-  inboundReplyReopenEnabled: boolean;
-  inboundReplyReopenCutoffHours: number;
-  inboundReplyReopenStatusId: string | null;
-  inboundReplyAiAckSuppressionEnabled: boolean;
-  clientId: string | null;
-  contactId: string | null;
-  attributes: unknown;
-};
-
 type InboundReplyDecisionMetadata = {
   policyEnabled: boolean;
   wasClosedTicketMatch: boolean;
@@ -452,39 +432,6 @@ function extractConversationToken(parsedEmail: any): string | undefined {
   return undefined;
 }
 
-function normalizePositiveInteger(value: unknown, fallback: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return fallback;
-  }
-  return Math.max(1, Math.floor(parsed));
-}
-
-function toIsoOrNull(value: unknown): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-function isClosedTicketBeyondReopenCutoff(params: {
-  closedAt: string | null;
-  receivedAt?: string;
-  cutoffHours: number;
-}): boolean {
-  if (!params.closedAt || !params.receivedAt) {
-    return false;
-  }
-
-  const closedAtMs = new Date(params.closedAt).getTime();
-  const receivedAtMs = new Date(params.receivedAt).getTime();
-  if (Number.isNaN(closedAtMs) || Number.isNaN(receivedAtMs)) {
-    return false;
-  }
-
-  const cutoffMs = params.cutoffHours * 60 * 60 * 1000;
-  return (receivedAtMs - closedAtMs) > cutoffMs;
-}
-
 /**
  * The addresses an agent Cc'd or Bcc'd on one of this ticket's comments. They
  * were deliberately looped in for a single reply, so a reply from one of them
@@ -503,185 +450,6 @@ async function loadTicketOneOffRecipients(tenantId: string, ticketId: string): P
     });
     return new Set<string>();
   }
-}
-
-async function loadInboundReplyPolicyContext(params: {
-  tenantId: string;
-  ticketId: string;
-}): Promise<InboundReplyReopenPolicyContext | null> {
-  return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
-    const ticket = await db.table('tickets')
-      .select(
-        'ticket_id',
-        'board_id',
-        'status_id',
-        'is_closed',
-        'closed_at',
-        'client_id',
-        'contact_name_id',
-        'attributes',
-      )
-      .where('ticket_id', params.ticketId)
-      .first();
-
-    if (!ticket?.ticket_id || !ticket?.board_id) {
-      return null;
-    }
-
-    const status = ticket.status_id
-      ? await db.table('statuses')
-          .select('is_closed')
-          .where({
-            status_id: ticket.status_id,
-          })
-          .first()
-      : null;
-
-    const board = await db.table('boards')
-      .select(
-        'inbound_reply_reopen_enabled',
-        'inbound_reply_reopen_cutoff_hours',
-        'inbound_reply_reopen_status_id',
-        'inbound_reply_ai_ack_suppression_enabled',
-      )
-      .where({
-        board_id: ticket.board_id,
-      })
-      .first();
-
-    const statusIsClosed = Boolean(status?.is_closed);
-    const ticketIsClosed = ticket.is_closed === null || ticket.is_closed === undefined
-      ? statusIsClosed
-      : Boolean(ticket.is_closed);
-
-    return {
-      ticketId: ticket.ticket_id,
-      boardId: ticket.board_id,
-      statusId: ticket.status_id ?? null,
-      statusIsClosed,
-      ticketIsClosed,
-      closedAt: toIsoOrNull(ticket.closed_at),
-      inboundReplyReopenEnabled: Boolean(board?.inbound_reply_reopen_enabled),
-      inboundReplyReopenCutoffHours: normalizePositiveInteger(board?.inbound_reply_reopen_cutoff_hours, 168),
-      inboundReplyReopenStatusId: board?.inbound_reply_reopen_status_id ?? null,
-      inboundReplyAiAckSuppressionEnabled: Boolean(board?.inbound_reply_ai_ack_suppression_enabled),
-      clientId: ticket.client_id ?? null,
-      contactId: ticket.contact_name_id ?? null,
-      attributes: ticket.attributes,
-    };
-  });
-}
-
-async function resolveBoardReopenStatusTarget(params: {
-  tenantId: string;
-  boardId: string;
-  explicitStatusId: string | null;
-}): Promise<{ statusId: string; source: 'explicit' | 'board_default' }> {
-  const { TicketModel } = await import('../../models/ticketModel');
-
-  return withTenantAdminTransaction(params.tenantId, async (trx: any, db: any) => {
-    if (params.explicitStatusId) {
-      const explicitStatus = await db.table('statuses')
-        .select('status_id', 'is_closed')
-        .where({
-          board_id: params.boardId,
-          status_id: params.explicitStatusId,
-          status_type: 'ticket',
-        })
-        .first();
-
-      if (explicitStatus?.status_id && !explicitStatus.is_closed) {
-        return {
-          statusId: explicitStatus.status_id,
-          source: 'explicit' as const,
-        };
-      }
-    }
-
-    const defaultStatusId = await TicketModel.getDefaultStatusId(params.tenantId, trx, params.boardId);
-    if (!defaultStatusId) {
-      throw new Error(`No default open ticket status found for board ${params.boardId}`);
-    }
-
-    return {
-      statusId: defaultStatusId,
-      source: 'board_default' as const,
-    };
-  });
-}
-
-async function applyInboundReplyReopenTransition(params: {
-  tenantId: string;
-  ticketId: string;
-  statusId: string;
-  updatedByUserId?: string;
-  existingConnection?: any;
-  /** Durable-path outbox publisher; the status event is enqueued in the same transaction. */
-  eventPublisher?: IEventPublisher;
-}): Promise<void> {
-  const {
-    writeTicketActivity,
-    TICKET_ACTIVITY_EVENT,
-    TICKET_ACTIVITY_ENTITY,
-    TICKET_ACTIVITY_ACTOR,
-    TICKET_ACTIVITY_SOURCE,
-  } = await import('../../lib/ticketActivity/index');
-
-  await withTenantAdminTransaction(
-    params.tenantId,
-    async (trx: any, db: TenantDb) => {
-    const previous = await db.table('tickets')
-      .select('status_id')
-      .where({ ticket_id: params.ticketId })
-      .first();
-    const beforeSnapshot = await captureTicketTransitionSnapshot(trx, params.tenantId, params.ticketId);
-
-    await db.table('tickets')
-      .where({ ticket_id: params.ticketId })
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      .update({
-        status_id: params.statusId,
-        ...ticketStatusClockPatch(trx, params.statusId),
-        is_closed: false,
-        closed_at: null,
-        closed_by: null,
-        updated_at: trx.fn.now(),
-        updated_by: params.updatedByUserId ?? null,
-      });
-
-    // Reopen activity row. Source is inbound_email even though we don't have
-    // an email contact_id here — the reopen was triggered by inbound mail.
-    await writeTicketActivity(trx, {
-      tenant: params.tenantId,
-      ticketId: params.ticketId,
-      eventType: TICKET_ACTIVITY_EVENT.REOPENED,
-      entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-      entityId: params.ticketId,
-      actor: {
-        actorType: TICKET_ACTIVITY_ACTOR.SYSTEM,
-        userId: params.updatedByUserId ?? null,
-      },
-      source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
-      changes: {
-        status_id: { old: previous?.status_id ?? null, new: params.statusId },
-        closed_at: { old: null, new: null },
-      },
-      details: {
-        reopen_trigger: 'inbound_email_reply',
-      },
-    });
-
-    if (beforeSnapshot) {
-      await publishTicketTransitionsAfterCommit(trx, {
-        tenant: params.tenantId,
-        before: beforeSnapshot,
-        actorUserId: params.updatedByUserId,
-        publisher: params.eventPublisher,
-      });
-    }
-  },
-    params.existingConnection
-  );
 }
 
 function buildDedupeKey(input: ProcessInboundEmailInAppInput): string {
@@ -1987,96 +1755,71 @@ async function processInboundEmail(
       aiSuppression: aiSuppressionDefault,
     };
 
-    let shouldReopen = false;
     // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
     // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
     if (policyContext?.ticketIsClosed && !isOwnerReply) {
-      if (!policyContext.inboundReplyReopenEnabled) {
-        decisionMetadata.action = 'comment_only';
-      } else {
-        const cutoffExceeded = isClosedTicketBeyondReopenCutoff({
-          closedAt: policyContext.closedAt,
-          receivedAt: emailData.receivedAt,
-          cutoffHours: policyContext.inboundReplyReopenCutoffHours,
-        });
-        decisionMetadata.cutoffExceeded = cutoffExceeded;
-
-        if (cutoffExceeded) {
-          decisionMetadata.action = 'new_ticket';
-          rerouteToNewTicket = true;
-          rerouteReasonMetadata = decisionMetadata;
-          console.info('processInboundEmailInApp: rerouting closed-ticket reply to new ticket due to cutoff', {
-            tenantId,
-            providerId,
-            emailId: emailData.id,
-            ticketId: params.ticketId,
-            matchedBy: params.matchedBy,
-            metadata: decisionMetadata,
-          });
-          return null;
-        }
-
-        if (automatedSignal.isAutomated) {
-          // RFC 3834/5230: never reopen a closed ticket on an automated message
-          // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
-          // This breaks the notification -> auto-reply -> reopen email loop. The reply
-          // is still recorded as a comment; only the reopen transition is suppressed.
-          decisionMetadata.action = 'comment_only';
-          console.info('processInboundEmailInApp: suppressing reopen for automated inbound message (RFC 3834)', {
-            tenantId,
-            providerId,
-            emailId: emailData.id,
-            ticketId: params.ticketId,
-            matchedBy: params.matchedBy,
-            reason: automatedSignal.reason,
-            detail: automatedSignal.detail,
-          });
-        } else if (matchedSenderIsInternalUser) {
-          shouldReopen = true;
-        } else {
-          const aiSuppressionEnabled = policyContext.inboundReplyAiAckSuppressionEnabled;
-          decisionMetadata.aiSuppression.enabled = aiSuppressionEnabled;
-
-          if (aiSuppressionEnabled) {
-            const decider = await resolveInboundReplyAcknowledgementDecider();
-            const ackResult: InboundReplyAckDeciderResult = await decider.decide({
-              tenantId,
-              boardId: policyContext.boardId,
-              ticketId: params.ticketId,
-              subject: emailData.subject,
-              text: parsedText ?? '',
-            });
-            decisionMetadata.aiSuppression = {
-              enabled: aiSuppressionEnabled,
-              attempted: ackResult.attempted,
-              decision: ackResult.decision,
-              source: ackResult.source,
-              reason: ackResult.reason,
-              model: ackResult.model ?? null,
-              error: ackResult.error ?? null,
-              rawOutput: ackResult.rawOutput ?? null,
-            };
-            shouldReopen = ackResult.decision !== 'ACK';
-          } else {
-            shouldReopen = true;
-          }
-        }
-      }
-    }
-
-    if (shouldReopen && policyContext?.ticketIsClosed) {
-      // RFC 5230 backstop: cap inbound-triggered reopens per ticket per window so that an
-      // auto-responder which slips past the auto-reply header detection cannot drive a
-      // runaway reopen loop. Only consulted on the reopen path so ordinary comment-only
-      // replies are not counted. Fails open (see inboundReopenRateLimiter).
-      const reopenRateLimit = await checkInboundReopenRateLimit({
+      const reopen = await decideInboundReplyReopen({
         tenantId,
         ticketId: params.ticketId,
+        policy: policyContext,
+        // Native replies have no switch of their own: the board's reopen option is enough.
+        sideEnabled: true,
+        receivedAt: emailData.receivedAt,
+        automated: automatedSignal.isAutomated,
+        senderIsInternal: Boolean(matchedSenderIsInternalUser),
+        reply: { subject: emailData.subject, text: parsedText ?? '' },
       });
-      decisionMetadata.reopenRateLimit = reopenRateLimit;
+      decisionMetadata.cutoffExceeded = reopen.result === 'past_cutoff';
 
-      if (!reopenRateLimit.allowed) {
-        decisionMetadata.action = 'comment_only';
+      if (reopen.result === 'past_cutoff') {
+        decisionMetadata.action = 'new_ticket';
+        rerouteToNewTicket = true;
+        rerouteReasonMetadata = decisionMetadata;
+        console.info('processInboundEmailInApp: rerouting closed-ticket reply to new ticket due to cutoff', {
+          tenantId,
+          providerId,
+          emailId: emailData.id,
+          ticketId: params.ticketId,
+          matchedBy: params.matchedBy,
+          metadata: decisionMetadata,
+        });
+        return null;
+      }
+
+      if (reopen.result === 'automated') {
+        // RFC 3834/5230: never reopen a closed ticket on an automated message
+        // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
+        // This breaks the notification -> auto-reply -> reopen email loop. The reply
+        // is still recorded as a comment; only the reopen transition is suppressed.
+        console.info('processInboundEmailInApp: suppressing reopen for automated inbound message (RFC 3834)', {
+          tenantId,
+          providerId,
+          emailId: emailData.id,
+          ticketId: params.ticketId,
+          matchedBy: params.matchedBy,
+          reason: automatedSignal.reason,
+          detail: automatedSignal.detail,
+        });
+      }
+
+      const ackResult = reopen.acknowledgement;
+      if (ackResult) {
+        decisionMetadata.aiSuppression = {
+          enabled: true,
+          attempted: ackResult.attempted,
+          decision: ackResult.decision,
+          source: ackResult.source,
+          reason: ackResult.reason,
+          model: ackResult.model ?? null,
+          error: ackResult.error ?? null,
+          rawOutput: ackResult.rawOutput ?? null,
+        };
+      }
+
+      const reopenRateLimit = reopen.rateLimit;
+      if (reopenRateLimit) decisionMetadata.reopenRateLimit = reopenRateLimit;
+
+      if (reopen.result === 'rate_limited' && reopenRateLimit) {
         console.warn('processInboundEmailInApp: suppressing reopen; inbound reopen rate limit exceeded', {
           tenantId,
           providerId,
@@ -2087,23 +1830,21 @@ async function processInboundEmail(
           limit: reopenRateLimit.limit,
           windowSeconds: reopenRateLimit.windowSeconds,
         });
-      } else {
-        const reopenTarget = await resolveBoardReopenStatusTarget({
-          tenantId,
-          boardId: policyContext.boardId,
-          explicitStatusId: policyContext.inboundReplyReopenStatusId,
-        });
+      } else if (reopen.result === 'no_open_status') {
+        // Thrown so that the message is retried once the board is repaired.
+        throw new Error(`No default open ticket status found for board ${policyContext.boardId}`);
+      } else if (reopen.result === 'reopen' && reopen.target) {
         await applyInboundReplyReopenTransition({
           tenantId,
           ticketId: params.ticketId,
-          statusId: reopenTarget.statusId,
+          statusId: reopen.target.statusId,
           updatedByUserId: matchedSenderIsInternalUser ? senderContact?.user_id : undefined,
           existingConnection: durableExecution?.trx,
           eventPublisher: durableExecution?.eventPublishers?.comment ?? durableExecution?.eventPublishers?.ticket,
         });
         decisionMetadata.action = 'reopen';
-        decisionMetadata.reopenTargetSource = reopenTarget.source;
-        decisionMetadata.reopenTargetStatusId = reopenTarget.statusId;
+        decisionMetadata.reopenTargetSource = reopen.target.source;
+        decisionMetadata.reopenTargetStatusId = reopen.target.statusId;
       }
     }
 
