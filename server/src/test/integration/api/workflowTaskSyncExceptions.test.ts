@@ -295,4 +295,67 @@ describe('accounting sync exception tasks', () => {
     const rows = await allTasks();
     expect(rows.map((row: any) => row.assigned_roles)).toEqual([[mspAdminRole], [mspAdminRole]]);
   });
+
+  /** Accumulates evidence across occurrences, as the accounting reconciliation caller does. */
+  const appendEvidence = (previous: Record<string, unknown>, incoming: Record<string, unknown>) => ({
+    ...previous,
+    ...incoming,
+    evidence: [...(previous.evidence as string[]), ...(incoming.evidence as string[])],
+  });
+  const withEvidence = (...evidence: string[]) => ({ ...exception, context: { realm: 'realm-1', evidence } });
+
+  it('merges the incoming context into an open exception', async () => {
+    await service().createOrUpdate(withEvidence('first'), appendEvidence);
+
+    await expect(service().createOrUpdate(withEvidence('second'), appendEvidence))
+      .resolves.toEqual({ created: false });
+
+    expect((await onlyTask()).context_data.evidence).toEqual(['first', 'second']);
+  });
+
+  it('merges each open row with its own context and repairs its role', async () => {
+    await service().createOrUpdate(withEvidence('pending-row'));
+    const first = await onlyTask();
+    const secondId = uuidv4();
+    await ctx.db('workflow_tasks').insert({
+      ...first,
+      task_id: secondId,
+      status: 'claimed',
+      assigned_roles: JSON.stringify(first.assigned_roles),
+      context_data: JSON.stringify({ ...first.context_data, evidence: ['claimed-row'] }),
+    });
+    await allTasks().update({ assigned_roles: JSON.stringify([portalAdminRole]) });
+
+    await service().createOrUpdate(withEvidence('incoming'), appendEvidence);
+
+    const rows = new Map((await allTasks()).map((row: any) => [row.task_id, row]));
+    expect(rows.size).toBe(2);
+    expect(rows.get(first.task_id)).toMatchObject({
+      status: 'pending',
+      assigned_roles: [mspAdminRole],
+      context_data: { evidence: ['pending-row', 'incoming'] },
+    });
+    expect(rows.get(secondId)).toMatchObject({
+      status: 'claimed',
+      assigned_roles: [mspAdminRole],
+      context_data: { evidence: ['claimed-row', 'incoming'] },
+    });
+  });
+
+  it('resolves the context of a claimed exception', async () => {
+    await service().createOrUpdate(withEvidence('first', 'second'));
+    const claimant = await createActor(ctx.db, tenantId);
+    await allTasks().update({ status: 'claimed', claimed_by: claimant.user_id });
+    const settle = (complete: boolean, evidence: string[]) =>
+      service().resolve(exception.type, exception.entityType, exception.entityId, (current) => ({
+        complete,
+        context: { ...current, evidence },
+      }));
+
+    await settle(false, ['second']);
+    expect(await onlyTask()).toMatchObject({ status: 'claimed', context_data: { evidence: ['second'] } });
+
+    await settle(true, []);
+    expect(await onlyTask()).toMatchObject({ status: 'completed', context_data: { evidence: [] } });
+  });
 });

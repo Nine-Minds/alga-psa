@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * the pure planning module: *which* tables are written, in what order, and
  * whether the invariants hold afterwards — the source keeps exactly one default
  * profile, work items never arrive on the parent unattributed, a moved contact
- * still resolves its visibility group. A fake database makes those assertions
+ * still resolves its contact groups. A fake database makes those assertions
  * about state rather than about SQL strings, which is the only way they stay
  * true when the query shape changes.
  *
@@ -347,7 +347,7 @@ function seed() {
     'usage_tracking', 'bucket_usage', 'ticket_materials', 'ticket_fixed_fee_services', 'project_materials', 'survey_invitations',
     'survey_responses', 'invoices', 'client_billing_cycles', 'payment_methods', 'transactions',
     'credit_tracking', 'client_tax_settings', 'client_contracts', 'contracts',
-    'client_portal_visibility_groups', 'billing_profile_contacts', 'client_merges', 'users',
+    'client_portal_visibility_groups', 'client_portal_visibility_group_contacts', 'billing_profile_contacts', 'client_merges', 'users',
     'client_portal_user_billing_profiles', 'document_associations', 'asset_associations',
     'tag_mappings', 'tenant_external_entity_mappings',
   ]) {
@@ -367,11 +367,16 @@ function seed() {
   );
 
   table('contacts').push(
-    { tenant: TENANT, contact_name_id: 'contact-1', client_id: 'source', full_name: 'Dana', email: 'dana@acme.test', portal_visibility_group_id: 'group-1' },
+    { tenant: TENANT, contact_name_id: 'contact-1', client_id: 'source', full_name: 'Dana', email: 'dana@acme.test' },
   );
   table('client_portal_visibility_groups').push(
     { tenant: TENANT, group_id: 'group-1', client_id: 'source', name: 'Site staff' },
     { tenant: TENANT, group_id: 'group-2', client_id: 'target', name: 'Site staff' },
+    { tenant: TENANT, group_id: 'group-3', client_id: 'source', name: 'Approvers' },
+  );
+  table('client_portal_visibility_group_contacts').push(
+    { tenant: TENANT, group_id: 'group-1', contact_name_id: 'contact-1' },
+    { tenant: TENANT, group_id: 'group-3', contact_name_id: 'contact-1' },
   );
 
   table('tickets').push(
@@ -614,10 +619,15 @@ describe('executeClientMerge', () => {
     });
 
     const moved = table('client_portal_visibility_groups').find((row) => row.group_id === 'group-1');
-    // Dropping it would make getClientContactVisibilityContext throw for the
-    // contact that still points at it.
     expect(moved).toMatchObject({ client_id: 'target', name: 'Site staff (Acme North)' });
-    expect(table('contacts')[0]).toMatchObject({ client_id: 'target', portal_visibility_group_id: 'group-1' });
+    expect(table('contacts')[0]).toMatchObject({ client_id: 'target' });
+    // The members keep every group: a membership names no client, so nothing writes it.
+    expect(table('client_portal_visibility_group_contacts')).toEqual([
+      { tenant: TENANT, group_id: 'group-1', contact_name_id: 'contact-1' },
+      { tenant: TENANT, group_id: 'group-3', contact_name_id: 'contact-1' },
+    ]);
+    expect(table('client_portal_visibility_groups').find((row) => row.group_id === 'group-3'))
+      .toMatchObject({ client_id: 'target', name: 'Approvers' });
   });
 
   it('writes the contact-to-profile assignments the operator chose', async () => {

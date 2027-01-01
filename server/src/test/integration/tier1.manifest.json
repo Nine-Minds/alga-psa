@@ -11,6 +11,8 @@
     "src/test/integration/permissionCatalogSync.integration.test.ts",
     "src/test/integration/remainingBucketUnits.integration.test.ts",
     "src/test/integration/billing",
+    "src/test/integration/algapayAdjustmentAccess.integration.test.ts",
+    "src/test/integration/algapayAdjustmentLedgerMigration.integration.test.ts",
     "src/test/integration/sla",
     "src/test/integration/billingInvoiceTiming.integration.test.ts",
     "src/test/integration/contractWizard.integration.test.ts",

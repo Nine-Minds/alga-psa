@@ -760,6 +760,8 @@ async function executePlannedClientSyncSlice(params: {
     linked: syncResult.counters.linked + (transferContrib?.linked ?? 0),
     updated: syncResult.counters.updated + (transferContrib?.updated ?? 0),
     ambiguous: syncResult.counters.ambiguous + (transferContrib?.ambiguous ?? 0),
+    conflict: syncResult.counters.conflict,
+    dismissed: syncResult.counters.dismissed,
     inactivated:
       syncResult.counters.inactivated + portalDisabledCount + (transferContrib?.inactivated ?? 0),
     warnings,

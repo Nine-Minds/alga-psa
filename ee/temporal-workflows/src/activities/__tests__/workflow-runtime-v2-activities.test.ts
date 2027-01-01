@@ -201,6 +201,21 @@ describe('workflow-runtime-v2 activities', () => {
     expect(mocks.findInvocationByIdempotency).toHaveBeenLastCalledWith(expect.anything(), step.config.actionId, 1, `tenant-1:${key}`, 'tenant-1');
   });
 
+  it('runs an action with its workflow as the origin of what it changes', async () => {
+    const { getWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    const { executeWorkflowRuntimeV2ActionStep } = await import('../workflow-runtime-v2-activities');
+    let seen: unknown;
+    mocks.actionHandler.mockImplementation(async () => { seen = getWriteOrigin(); return {}; });
+    await executeWorkflowRuntimeV2ActionStep({
+      runId: 'origin-run', stepPath: 'root.steps[0]', stepId: 'step', tenantId: 'tenant-1',
+      step: { type: 'action.call', config: { actionId: 'origin-test', version: 1, inputMapping: {} } },
+      scopes: { payload: {}, workflow: {}, lexical: [], meta: {}, error: null,
+        system: { runId: 'origin-run', workflowId: 'workflow-7', workflowVersion: 1, tenantId: 'tenant-1', definitionHash: null, runtimeSemanticsVersion: null } },
+    });
+    expect(seen).toEqual({ kind: 'workflow', id: 'workflow-7' });
+    expect(getWriteOrigin()).toBeUndefined();
+  });
+
   it('redacts resolved nested secrets in stored input while delivering their values to the handler', async () => {
     const { resolveInputMapping } = await import('@alga-psa/shared/workflow/runtime/utils/mappingResolver');
     mocks.resolveInputMapping.mockImplementation((mapping, options) => resolveInputMapping(mapping, {

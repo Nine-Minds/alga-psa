@@ -129,6 +129,39 @@ export interface SalesbuildrCategory {
   listed?: boolean;
 }
 
+export interface SalesbuildrOpportunityDto {
+  id: string;
+  externalIdentifier?: string | null;
+  name?: string | null;
+  companyId?: string | null;
+  contactId?: string | null;
+  statusId?: string | null;
+  pipelineStageId?: string | null;
+  pipelineStage?: { id?: string; name?: string | null } | null;
+  useQuoteTotals?: boolean | null;
+  currency?: string | null;
+  onetimeRevenue?: number | null;
+  monthlyRevenue?: number | null;
+  expectedCloseDate?: string | null;
+  updatedAt?: string | null;
+  deletedAt?: string | null;
+  closedAt?: string | null;
+  lostDate?: string | null;
+  lossReason?: { id?: string; name?: string | null; displayValue?: string | null } | null;
+  lossReasonDetails?: string | null;
+  [key: string]: unknown;
+}
+
+export interface SalesbuildrQuoteDto {
+  id: string;
+  status?: string | null;
+  number?: string | null;
+  title?: string | null;
+  approvedAt?: string | null;
+  deletedAt?: string | null;
+  [key: string]: unknown;
+}
+
 export interface SalesbuildrInventory {
   costPrice: number;
   quantity: number;
@@ -352,11 +385,13 @@ export class SalesbuildrClient {
       if (!items) throw new SalesbuildrError('bad_response', 'Salesbuildr sent a list AlgaPSA could not read.');
       const reported = (body as { total?: unknown })?.total;
       if (typeof reported === 'number' && Number.isFinite(reported)) total = reported;
+      const known = seen.size;
       for (const item of items as T[]) {
         if (item && typeof item.id === 'string' && !seen.has(item.id)) seen.set(item.id, item);
       }
       from += items.length;
-      if (items.length === 0 || (total !== null && from >= total)) break;
+      // Without a total, a page with nothing new means the end, or an ignored `from`.
+      if (items.length === 0 || (total !== null ? from >= total : seen.size === known)) break;
     }
     if (total !== null && seen.size < total) {
       throw new SalesbuildrError('bad_response', 'The Salesbuildr list changed while it was being read; it will be read again on the next run.', { retryable: true });
@@ -392,9 +427,38 @@ export class SalesbuildrClient {
     return this.request<unknown>('PUT', `/product/${this.id(productId)}/inventory`, { body: { inventories } });
   }
 
+  /** One page, newest change first. */
+  async listOpportunityPage(from: number, size = 100): Promise<SalesbuildrOpportunityDto[]> {
+    const body = await this.request<any>('GET', '/opportunity', { query: { sort: '-updatedDate', size, from } });
+    const rows = Array.isArray(body) ? body : body?.results;
+    if (!Array.isArray(rows)) throw new SalesbuildrError('bad_response', 'Salesbuildr sent a list AlgaPSA could not read.');
+    return rows.filter((row) => typeof row?.id === 'string');
+  }
+  listOpportunities(query?: ListQuery) { return this.listAll<SalesbuildrOpportunityDto>('/opportunity', query); }
+  getOpportunity(id: string) { return this.request<SalesbuildrOpportunityDto>('GET', `/opportunity/${this.id(id)}`); }
+  updateOpportunity(id: string, body: unknown) { return this.request<unknown>('PUT', `/opportunity/${this.id(id)}`, { body }); }
+  upsertOpportunityByExt(ext: string, body: unknown) {
+    return this.request<SalesbuildrOpportunityDto | null>('PUT', `/opportunity/ext/${encodeURIComponent(ext)}`, { body });
+  }
+  getOpportunityByExt(ext: string) { return this.request<SalesbuildrOpportunityDto>('GET', `/opportunity/ext/${encodeURIComponent(ext)}`); }
+  /** Win and lose exist by external identifier only. */
+  closeOpportunityByExt(ext: string, outcome: 'won' | 'lost') {
+    return this.request<unknown>('POST', `/opportunity/ext/${encodeURIComponent(ext)}/${outcome === 'won' ? 'win' : 'lose'}`);
+  }
+
+  /** Quotes approved within the range, both ends included, without their lines. */
+  listApprovedQuotes(from: Date, to: Date) {
+    return this.listAll<SalesbuildrQuoteDto>('/quote/approved', { filters: `approvedAt:${from.toISOString()}|${to.toISOString()}` });
+  }
+  getQuote(id: string) { return this.request<SalesbuildrQuoteDto>('GET', `/quote/${this.id(id)}`); }
+  /** Shown on the quote in Salesbuildr. Not counted against the rate limit. */
+  reportQuoteState(id: string, body: { state: 'ok' | 'error'; error?: string; externalIdentifier?: string }) {
+    return this.request<unknown>('PUT', `/sync-state/quote/${this.id(id)}`, { body });
+  }
+
   /** First page of a search, reduced to what a picker shows. */
   async search(entity: SalesbuildrEntity, query: string): Promise<Array<{ id: string; name: string; detail: string | null }>> {
-    const path = entity === 'client' ? '/company' : entity === 'contact' ? '/contact' : '/product';
+    const path = { client: '/company', contact: '/contact', service: '/product', opportunity: '/opportunity' }[entity];
     const body = await this.request<any>('GET', path, { query: { query, size: 20, from: 0 } });
     const rows: any[] = Array.isArray(body) ? body : Array.isArray(body?.results) ? body.results : [];
     return rows.filter((row) => typeof row?.id === 'string').slice(0, 20).map((row) => ({

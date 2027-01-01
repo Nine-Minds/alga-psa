@@ -270,13 +270,13 @@ describe('CippProviderAdapter with an API-client credential', () => {
     await expect(new CippProviderAdapter().listUsersForTenant(INPUT)).resolves.toEqual([]);
   });
 
-  it('keeps legacy 401/403 messaging unchanged', async () => {
+  it('explains how to reconnect after a legacy credential is rejected', async () => {
     hoisted.creds = LEGACY;
     hoisted.get.mockRejectedValue(axiosError(403));
     const error = await new CippProviderAdapter().listUsersForTenant(INPUT).catch((e) => e);
     expect(error.code).toBe('credential-rejected');
     expect(error.reason).toBeUndefined();
-    expect(error.message).toBe('CIPP rejected the stored API credential. Rotate it from the Connection tab to resume syncing.');
+    expect(error.message).toBe('CIPP rejected the stored API credential. Reconnect CIPP in the Entra integration with a valid credential.');
     expect(hoisted.get).toHaveBeenCalledTimes(1);
   });
 

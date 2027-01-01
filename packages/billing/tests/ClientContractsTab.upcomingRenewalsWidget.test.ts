@@ -20,13 +20,10 @@ describe('ClientContractsTab upcoming renewals widget', () => {
     expect(source).toContain("data-testid=\"upcoming-renewals-widget\"");
     expect(source).toContain('Upcoming renewals');
     expect(source).toContain('Contracts with renewal decisions due within the selected window.');
-    expect(source).toContain("import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';");
-    expect(source).toContain('const renewalBucketOptions: SelectOption[] = [');
     expect(source).toContain("{ value: '30', label: t('clientContracts.upcoming.window.next30', { defaultValue: 'Next 30 days' }) }");
     expect(source).toContain("{ value: '60', label: t('clientContracts.upcoming.window.next60', { defaultValue: 'Next 60 days' }) }");
     expect(source).toContain("{ value: '90', label: t('clientContracts.upcoming.window.next90', { defaultValue: 'Next 90 days' }) }");
-    expect(source).toContain('data-testid="upcoming-renewals-bucket-filter-dropdown"');
-    expect(source).toContain('id="upcoming-renewals-bucket-filter-select"');
+    expect(source).toContain('<ListFilterToolbar controller={renewalsList} />');
   });
 
   it('loads renewal queue summary data for the widget', () => {
@@ -43,15 +40,13 @@ describe('ClientContractsTab upcoming renewals widget', () => {
   });
 
   it('filters upcoming renewals list by 30, 60, and 90 day windows with list filtering', () => {
-    expect(source).toContain("const [renewalsWindow, setRenewalsWindow] = useState<UpcomingRenewalWindow>('30');");
-    expect(source).toContain("const [renewalsSearchTerm, setRenewalsSearchTerm] = useState('');");
-    expect(source).toContain("type UpcomingRenewalWindow = '30' | '60' | '90' | 'all';");
+    expect(source).toContain("key: 'window',");
+    expect(source).toContain("defaultValue: '30',");
     // An overdue decision stays visible while the term runs, so an upcoming auto-renewal
     // can still be marked non-renewing in time.
-    expect(source).toContain("if (renewalsWindow !== 'all' && daysUntilDue > Number(renewalsWindow)) {");
+    expect(source).toContain("if (values.window !== 'all' && daysUntilDue > Number(values.window)) {");
     expect(source).toContain('data-testid="upcoming-renewals-overdue-badge"');
     expect(source).toContain("defaultValue: '{{count}} days overdue'");
-    expect(source).toContain('data-testid="upcoming-renewals-list-filter"');
     expect(source).toContain('No upcoming renewals for the selected window.');
   });
 

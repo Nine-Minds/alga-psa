@@ -13,6 +13,7 @@ import {
   ActivityType,
   workflowTaskToActivity,
 } from '@alga-psa/types';
+import { activityClientIds } from '@alga-psa/user-activities/lib/activityClientIds';
 
 // Helper function to convert ISO string to plain date
 function toPlainDate(isoString: string): string {
@@ -53,7 +54,7 @@ export async function fetchWorkflowTaskActivities(
   filters: ActivityFilters
 ): Promise<Activity[]> {
   try {
-    if (filters.clientId) {
+    if (activityClientIds(filters).length > 0) {
       return [];
     }
 

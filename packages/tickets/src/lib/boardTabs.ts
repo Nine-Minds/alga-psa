@@ -173,10 +173,13 @@ export function buildBoardTabs(params: {
   ];
 }
 
-/** True when the URL already expresses a board selection. */
+/**
+ * True when the URL already expresses a board selection. `boardFilterState=all` is one too: it asks for
+ * every board, inactive ones included, so the remembered board must not narrow it.
+ */
 export function hasBoardFilterParam(search: string): boolean {
   const params = new URLSearchParams(search);
-  return BOARD_FILTER_URL_PARAMS.some(param => (params.get(param) ?? '').trim().length > 0);
+  return params.get('boardFilterState') === 'all' || BOARD_FILTER_URL_PARAMS.some(param => (params.get(param) ?? '').trim().length > 0);
 }
 
 /**

@@ -12,6 +12,8 @@ import type { SyncExceptionInput, SyncExceptionService, SyncExceptionType } from
  * of spamming the inbox every cycle.
  */
 
+type TaskContext = Record<string, unknown>;
+
 /** `in_progress` is not a task status today, but rows written with it may exist. */
 const OPEN_EXCEPTION_STATUSES = [...OPEN_STATUSES, 'in_progress'];
 
@@ -84,7 +86,15 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
       .whereRaw("context_data->>'dedupe_key' = ?", [dedupeKey(entityType, entityId)]);
   }
 
-  async createOrUpdate(input: SyncExceptionInput): Promise<{ created: boolean }> {
+  /**
+   * Updates every open task for the entity, or files one. With `mergeContext`, each open task
+   * gets its own stored context merged with the incoming one, so no task's evidence is lost
+   * or copied onto another.
+   */
+  async createOrUpdate(
+    input: SyncExceptionInput,
+    mergeContext?: (previous: TaskContext, incoming: TaskContext) => TaskContext,
+  ): Promise<{ created: boolean }> {
     const contextData = {
       dedupe_key: dedupeKey(input.entityType, input.entityId),
       entity_type: input.entityType,
@@ -96,7 +106,8 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
     };
 
     const openTasks = () => this.openTaskQuery(input.type, input.entityType, input.entityId);
-    const existing = await openTasks().first('task_id');
+    const existing: Array<{ task_id: string; context_data: TaskContext }> =
+      await openTasks().select('task_id', 'context_data');
 
     const adminRole = await this.getAdminRole();
     const assignedRoles = adminRole.roleId ? JSON.stringify([adminRole.roleId]) : SEALED_ROLES;
@@ -110,16 +121,25 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
       });
     }
 
-    if (existing) {
+    if (existing.length) {
       // A failed lookup says nothing about the current assignment, so it is kept.
       const keepRoles = adminRole.lookupFailed === true;
       // Every open row: the same entity may have been filed more than once.
-      await openTasks().update({
-        context_data: JSON.stringify(contextData),
+      const changes = {
         // Repairs tasks that were filed against the wrong "Admin" role.
         ...(keepRoles ? {} : { assigned_roles: assignedRoles }),
         updated_at: new Date().toISOString()
-      });
+      };
+      if (mergeContext) {
+        for (const task of existing) {
+          await openTasks().where({ task_id: task.task_id }).update({
+            ...changes,
+            context_data: JSON.stringify(mergeContext(task.context_data, contextData))
+          });
+        }
+      } else {
+        await openTasks().update({ ...changes, context_data: JSON.stringify(contextData) });
+      }
       if (keepRoles) {
         await openTasks()
           .whereRaw("(assigned_roles IS NULL OR assigned_roles IN ('null'::jsonb, '[]'::jsonb))")
@@ -154,11 +174,28 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
     return { created: true };
   }
 
-  async resolve(type: SyncExceptionType, entityType: string, entityId: string): Promise<void> {
-    await this.openTaskQuery(type, entityType, entityId).update({
-      status: 'completed',
-      updated_at: new Date().toISOString()
-    });
+  async resolve(
+    type: SyncExceptionType, entityType: string, entityId: string,
+    resolveContext?: (current: TaskContext) => { context: TaskContext; complete: boolean } | undefined,
+  ): Promise<void> {
+    const query = this.openTaskQuery(type, entityType, entityId);
+    if (!resolveContext) {
+      await query.update({ status: 'completed', updated_at: new Date().toISOString() });
+      return;
+    }
+
+    // Callers that merge or resolve observation-specific context serialize
+    // both operations on the same entity in their enclosing transaction.
+    const tasks = await query.clone().select('task_id', 'context_data');
+    for (const task of tasks) {
+      const result = resolveContext(task.context_data);
+      if (!result) continue;
+      await query.clone().where({ task_id: task.task_id }).update({
+        ...(result.complete ? { status: 'completed' } : {}),
+        context_data: JSON.stringify(result.context),
+        updated_at: new Date().toISOString(),
+      });
+    }
   }
 
   /** Open exception count for the health panel. */

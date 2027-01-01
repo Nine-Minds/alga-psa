@@ -287,6 +287,7 @@ test.describe('Checkouts ledger filters to overdue and exports CSV with display 
       expect(tableText).not.toMatch(UUID_FRAGMENT);
 
       // 2. Status filter → Overdue: only the overdue row remains.
+      await page.locator('#checkout-ledger-filters-toggle').click();
       await page.locator('#checkout-ledger-filter-status').click();
       await page.getByRole('option', { name: 'Overdue' }).click();
       await expect(page.locator('tr', { hasText: names.open })).toHaveCount(0, { timeout: 30_000 });

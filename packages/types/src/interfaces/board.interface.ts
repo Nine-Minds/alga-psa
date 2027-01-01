@@ -90,4 +90,8 @@ export interface IBoard extends TenantEntity {
   // When false the board is hidden from every client portal surface,
   // regardless of visibility group membership. Defaults to true.
   client_portal_visible?: boolean;
+
+  // When false, new tickets on the board don't take the client's default
+  // contact group. A group picked by hand still applies. Defaults to true.
+  use_client_default_contact_group?: boolean;
 }

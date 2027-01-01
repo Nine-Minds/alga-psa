@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import {
-  Plus,
   Trash2,
   FolderTree,
   Eye,
@@ -300,10 +300,12 @@ export default function DocumentTemplatesSettings() {
                 defaultValue: 'Load suggested defaults',
               })}
             </Button>
-            <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline">
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
-            </Button>
+            <CreateButton
+              id="default-folders-add-type"
+              onClick={handleAddEntityType}
+              variant="outline"
+              label={t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
+            />
           </div>
         </div>
       ) : (
@@ -353,7 +355,7 @@ export default function DocumentTemplatesSettings() {
                             style={{ paddingLeft: `${depth * 16 + 8}px` }}
                           >
                             <FolderTree className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                            <span className="text-sm flex-1 font-mono">{folder.folderPath}</span>
+                            <span className="text-sm flex-1 font-identifier">{folder.folderPath}</span>
                             {!INTERNAL_ONLY_ENTITY_TYPES.has(section.entityType) && (
                               <button
                                 onClick={() => handleToggleVisibility(section.entityType, folder.folderPath)}
@@ -395,21 +397,18 @@ export default function DocumentTemplatesSettings() {
                         nested: '/Parent/Child',
                         defaultValue: '{{folder}} or {{nested}}',
                       })}
-                      className="flex-1 h-8 text-sm font-mono"
+                      className="flex-1 text-sm font-identifier"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleAddFolder(section.entityType);
                       }}
                     />
-                    <Button
+                    <CreateButton
                       id={`default-folders-add-${section.entityType}`}
                       size="sm"
                       variant="outline"
-                      className="h-8"
                       onClick={() => handleAddFolder(section.entityType)}
-                    >
-                      <Plus className="w-3 h-3 mr-1" />
-                      {tCommon('actions.add', { defaultValue: 'Add' })}
-                    </Button>
+                      label={t('templatesSettings.addFolder', { defaultValue: 'Add folder' })}
+                    />
                   </div>
 
                   {/* Save button */}
@@ -431,10 +430,13 @@ export default function DocumentTemplatesSettings() {
 
           {/* Bottom actions */}
           <div className="flex gap-2 pt-2">
-            <Button id="default-folders-add-type" onClick={handleAddEntityType} variant="outline" size="sm">
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
-            </Button>
+            <CreateButton
+              id="default-folders-add-type"
+              onClick={handleAddEntityType}
+              variant="outline"
+              size="sm"
+              label={t('templatesSettings.addEntityType', { defaultValue: 'Add entity type' })}
+            />
             <Button
               id="default-folders-load-suggested"
               variant="outline"

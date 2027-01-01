@@ -18,6 +18,8 @@ interface QuotePreviewPanelProps {
   templates: IQuoteDocumentTemplate[];
   /** The currently-persisted template_id on the quote (if any). */
   selectedTemplateId?: string | null;
+  /** The quote is past draft, so its layout can no longer change. */
+  layoutLocked?: boolean;
   onDownload?: () => Promise<void>;
   onOpen?: () => void;
 }
@@ -26,6 +28,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   quoteId,
   templates,
   selectedTemplateId: initialTemplateId,
+  layoutLocked = false,
   onDownload,
   onOpen,
 }) => {
@@ -138,9 +141,9 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   if (!quoteId) {
     return (
       <Card className="h-full">
-        <div className="p-6 flex items-center justify-center h-64 text-muted-foreground">
+        <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
-            <FileText className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
             <p>{t('quotePreview.empty.selectQuote', { defaultValue: 'Select a quote to preview' })}</p>
           </div>
         </div>
@@ -150,13 +153,14 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
 
   return (
     <Card className="h-full">
-      <div className="p-6" ref={containerRef}>
-        <div className="mb-4">
-          <h3 className="text-lg font-semibold mb-2">
+      <div className="p-card" ref={containerRef}>
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-head">
             {t('quotePreview.title', { defaultValue: 'Quote preview' })}
           </h3>
           <CustomSelect
             id="quote-preview-layout-select"
+            disabled={layoutLocked}
             options={templates.map((template) => ({
               value: template.template_id,
               label: `${template.name}${template.isStandard ? ` (${t('common.badges.standard', { defaultValue: 'Standard' })})` : ''}`,
@@ -168,7 +172,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         </div>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription className="text-sm">{error}</AlertDescription>
           </Alert>
         )}
@@ -182,7 +186,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
           </div>
         ) : previewHtml ? (
           <>
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-toolbar mb-head">
               {onOpen && (
                 <Button
                   id="quote-preview-open"
@@ -212,7 +216,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
               )}
             </div>
 
-            <div className="mb-4 max-h-[80vh] overflow-y-auto overflow-x-auto">
+            <div className="mb-block max-h-[80vh] overflow-y-auto overflow-x-auto">
               {previewHtml.documentHtml ? (
                 <PreviewSheetFrame
                   html={previewHtml.documentHtml}

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Knowledge base",
-    "subtitle": "Create and manage knowledge base articles",
     "actions": {
       "import": "Import",
       "newArticle": "New article"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Knowledge base articles",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "No articles found",
-    "createFirst": "Create your first article",
     "table": {
       "title": "Title",
       "type": "Type",
@@ -70,6 +67,7 @@
       "notHelpful": "Not helpful"
     },
     "actions": {
+      "open": "Open",
       "edit": "Edit",
       "submitForReview": "Submit for review",
       "publish": "Publish",
@@ -142,16 +140,14 @@
       "submitForReview": "Submit for review",
       "publish": "Publish",
       "archive": "Archive",
-      "delete": "Delete permanently",
-      "saveMetadata": "Save metadata"
+      "delete": "Delete permanently"
     },
     "feedback": {
       "permissionDenied": "Permission denied",
       "notFound": "Article not found",
       "loadError": "Failed to load article",
-      "noChanges": "No changes to save",
       "saveError": "Failed to save article",
-      "saveSuccess": "Article metadata saved",
+      "saveSuccess": "Article saved",
       "publishError": "Failed to publish article",
       "publishSuccess": "Article published",
       "statusChangeError": "Failed to change article status",
@@ -161,7 +157,9 @@
       "deleteSuccess": "Article deleted permanently",
       "snapshotSyncFailed": "Snapshot sync failed",
       "contentSaveSuccess": "Article content saved",
-      "contentSaveError": "Failed to save article content"
+      "contentSaveError": "Failed to save article content",
+      "contentConflict": "A newer version of this article was saved by someone else. Your text is kept in the editor and has not been saved.",
+      "contentNotSyncedYet": "Your latest changes are not saved yet. Try again once the connection is restored."
     },
     "dialogs": {
       "delete": {
@@ -205,6 +203,11 @@
     "tags": {
       "title": "Tags"
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} days",
+    "noTags": "No tags"
   },
   "filters": {
     "title": "Filters",

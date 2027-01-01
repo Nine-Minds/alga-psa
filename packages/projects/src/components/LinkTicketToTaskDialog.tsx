@@ -2,7 +2,7 @@
 
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Link } from 'lucide-react';
@@ -168,9 +168,9 @@ export default function LinkTicketToTaskDialog({
         title={t('dialogs.linkTicketToTask.title', 'Link ticket to task')}
         className="max-w-lg"
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.projectLabel', 'Project')}
             </label>
             <SearchableSelect
@@ -188,7 +188,7 @@ export default function LinkTicketToTaskDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.phaseLabel', 'Phase (optional filter)')}
             </label>
             <SearchableSelect
@@ -206,7 +206,7 @@ export default function LinkTicketToTaskDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.taskLabel', 'Task')}
             </label>
             <SearchableSelect
@@ -220,7 +220,7 @@ export default function LinkTicketToTaskDialog({
             />
           </div>
         </div>
-        <div className="mt-6 flex justify-end gap-2">
+        <DialogFooter>
           <Button id="link-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -233,7 +233,7 @@ export default function LinkTicketToTaskDialog({
               ? t('dialogs.linkTicketToTask.linking', 'Linking...')
               : t('dialogs.linkTicketToTask.confirm', 'Link')}
           </Button>
-        </div>
+        </DialogFooter>
       </Dialog>
     </>
   );

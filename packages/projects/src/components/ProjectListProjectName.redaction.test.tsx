@@ -16,14 +16,14 @@ describe('project list name redaction', () => {
     expect(projectNameMatchesSearch(redacted, 'hidden confidential name')).toBe(false);
     expect([named, redacted].sort(compareProjectsByName).map((project) => project.project_id)).toEqual(['p2', 'p1']);
 
-    render(<ProjectListProjectName project={redacted} fallback="Project name hidden" />);
+    render(<ProjectListProjectName project={redacted} fallback="Project name hidden" recordHref={(href) => href} />);
     expect(screen.getByRole('link', { name: 'Project name hidden' }).getAttribute('href')).toBe('/msp/projects/p2');
     expect(document.body.textContent).not.toContain('Project 10');
   });
 
   it('renders no navigation when the projected record has no identity', () => {
     const redacted = { project_number: 'PRJ-3' } as IProject;
-    render(<ProjectListProjectName project={redacted} fallback="Project name hidden" />);
+    render(<ProjectListProjectName project={redacted} fallback="Project name hidden" recordHref={(href) => href} />);
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('Project name hidden')).toBeTruthy();
   });

@@ -66,7 +66,11 @@ vi.mock('@alga-psa/documents/components/CollaborativeEditor', () => ({ Collabora
 vi.mock('@alga-psa/documents/components/DocumentEditor', () => ({ DocumentEditor: () => null }));
 vi.mock('@alga-psa/documents/components/DocumentViewer', () => ({ DocumentViewer: () => null }));
 vi.mock('@alga-psa/documents/components/DocumentCredentialsSection', () => ({ DocumentCredentialsSection: () => null }));
-vi.mock('@alga-psa/ui/components/Drawer', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/Drawer', () => ({
+  default: () => null,
+  DrawerHeader: ({ title, actions }: any) => <div>{title}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
+}));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
