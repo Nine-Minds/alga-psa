@@ -1630,13 +1630,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // board, so an unrelated edit still saves on a legacy ticket whose stored values already
       // mismatch (D3).
       await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
-      await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
       // Destination scope and client ownership of the linked records; values the patch omits that belong to
       // another client are cleared with the change.
       Object.assign(updateData, await assertTicketDestinationAllowed({
         trx, tenant, user, current: currentTicket, proposed: updateData,
       }));
+      // After the destination gate, so a group refusal never comes ahead of the scope decision.
+      await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
       // is knex's "leave this column alone", so it must not count as a change —

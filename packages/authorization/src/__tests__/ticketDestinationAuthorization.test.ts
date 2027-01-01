@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   rows: {} as Record<string, Record<string, unknown> | undefined>,
   assetCount: 0,
   assetFilters: [] as unknown[],
+  /** The records the kernel was asked to judge. */
+  judged: [] as any[],
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -66,6 +68,23 @@ vi.mock('../kernel/builtinRuleResolvers', async (importOriginal) => ({
   builtinResolverSubjectsExistExpression: () => undefined,
 }));
 
+vi.mock('../kernel', async (importOriginal) => {
+  const kernel = await importOriginal<typeof import('../kernel')>();
+  return {
+    ...kernel,
+    createAuthorizationKernel: (...args: Parameters<typeof kernel.createAuthorizationKernel>) => {
+      const real = kernel.createAuthorizationKernel(...args);
+      return {
+        ...real,
+        authorizeMutation: (input: Parameters<typeof real.authorizeMutation>[0]) => {
+          state.judged.push(input.record);
+          return real.authorizeMutation(input);
+        },
+      };
+    },
+  };
+});
+
 import { assertTicketDestinationAllowed, TicketDestinationOwnershipError } from '../ticketRecordAuthorization';
 
 const current = {
@@ -97,6 +116,7 @@ beforeEach(() => {
   state.scopeError = null;
   state.assetCount = 0;
   state.assetFilters = [];
+  state.judged = [];
   state.rows = {
     'contacts:contact-a': { client_id: 'client-a' },
     'contacts:contact-b': { client_id: 'client-b' },
@@ -201,6 +221,18 @@ describe('assertTicketDestinationAllowed', () => {
     state.assetCount = 2;
     expect((await refusal(check({ client_id: 'client-b', location_id: 'location-a' }))).message)
       .toBe('Permission denied: Cannot access ticket');
+  });
+
+  it.each([
+    ['a client change drops it', { client_id: 'client-b' }, null],
+    ['a client change with a supplied group takes that one', { client_id: 'client-b', contact_group_id: 'group-b' }, 'group-b'],
+    ['a supplied empty group is none', { contact_name_id: '', contact_group_id: '' }, null],
+    ['an edit that keeps the client keeps it', { location_id: null }, 'group-a'],
+  ])('judges the contact group as it will be written: %s', async (_name, proposed, expected) => {
+    // The stored group is never in the returned fields: `prepareTicketContactGroupPatch` clears it.
+    expect(await check(proposed, { contact_group_id: 'group-a' })).not.toHaveProperty('contact_group_id');
+    expect(state.judged).toHaveLength(1);
+    expect(state.judged[0].contactGroupId).toBe(expected);
   });
 
   it('rejects when the scope cannot be loaded', async () => {

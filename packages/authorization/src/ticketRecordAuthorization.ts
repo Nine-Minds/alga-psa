@@ -392,7 +392,10 @@ export async function authorizeTicketRecordAccess(input: {
 }
 
 /** The columns of a ticket that name a client, or a record belonging to one. */
-export type TicketDestinationPatch = Pick<Partial<ITicket>, 'client_id' | 'contact_name_id' | 'location_id' | 'billing_profile_id'>;
+export type TicketDestinationPatch = Pick<
+  Partial<ITicket>,
+  'client_id' | 'contact_name_id' | 'contact_group_id' | 'location_id' | 'billing_profile_id'
+>;
 
 /** Records a ticket points at that must belong to its client. Each column is also its table's id column. */
 const TICKET_CLIENT_RECORDS = [
@@ -421,7 +424,8 @@ export class TicketDestinationOwnershipError extends Error {
  * unrelated edits. The board is judged as stored: a board move is not a destination change.
  *
  * Returns the linked columns the write must also set to null: values the patch omits that belong to another client
- * once the client changes.
+ * once the client changes. The contact group is judged as it will be written (dropped by a client change unless one is
+ * supplied), but validating and clearing it stays with `ticketContactGroup.ts`, which every writer also calls.
  *
  * Throws {@link TicketRecordAccessDeniedError} when the destination is outside the actor's scope (checked first, so an
  * ownership or asset message never tells them about a client they cannot see), and
@@ -447,6 +451,9 @@ export async function assertTicketDestinationAllowed(input: {
   if (changed.size === 0) return {};
   const clientChanged = changed.has('client_id');
   const clientId = next.client_id ?? null;
+  // The group follows `prepareTicketContactGroupPatch`: the supplied one, otherwise none once the client changes.
+  if (proposed.contact_group_id !== undefined) next.contact_group_id = proposed.contact_group_id || null;
+  else if (clientChanged) next.contact_group_id = null;
 
   // May the actor choose this destination? The same client and contact scope the pickers apply.
   const requestCache = new RequestLocalAuthorizationCache();
