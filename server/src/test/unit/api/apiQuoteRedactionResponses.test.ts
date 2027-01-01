@@ -3,9 +3,10 @@ import { NextRequest } from 'next/server';
 
 const state = vi.hoisted(() => ({ decision: { allowed: true, redactedFields: [] as string[] }, items: [] as Record<string, any>[], versions: [] as Record<string, any>[] }));
 const authorizeResource = vi.hoisted(() => vi.fn(async () => state.decision));
-vi.mock('server/src/lib/authorization/kernel', () => ({
-  getAuthorizationKernel: vi.fn(async () => ({ authorizeResource, authorizeMutation: vi.fn(async () => ({ allowed: true })) })),
+vi.mock('@alga-psa/authorization/quoteActionAuthorization', () => ({
+  createQuoteActionAuthorizer: () => (action: string) => authorizeResource({ resource: { type: 'billing', action } }),
 }));
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission: async () => true }));
 vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/authorization/subject')>()),
   resolveAuthorizationSubject: vi.fn(async (_knex: unknown, input: any) => ({
@@ -199,6 +200,60 @@ describe('ordered quote import response', () => {
       status: 201,
       data: { outcome: 'imported', complete: true, content_differs: false, options_differ: false, quote: null },
     });
+  });
+});
+
+describe('T006 quote mutation projections', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const quote = {
+    quote_id: id, client_id: 'c1', internal_notes: 'Private quote note',
+    quote_items: [{ quote_item_id: id, description: 'Visible line', cost: 50 }],
+    converted_contract_id: id,
+  };
+  const line = { quote_item_id: id, description: 'Visible line', cost: 50 };
+  const cases = [
+    { route: 'update', service: 'update', method: 'PUT', body: { title: 'Updated' }, result: quote },
+    { route: 'approve', service: 'approve', method: 'POST', result: quote },
+    { route: 'send', service: 'send', method: 'POST', result: quote },
+    { route: 'resend', service: 'resend', method: 'POST', result: quote },
+    { route: 'remind', service: 'sendReminder', method: 'POST', result: quote },
+    { route: 'archive', service: 'archive', method: 'POST', result: quote },
+    { route: 'cancel', service: 'cancel', method: 'POST', result: quote },
+    { route: 'submitForApproval', service: 'submitForApproval', method: 'POST', result: quote },
+    { route: 'requestChanges', service: 'requestChanges', method: 'POST', body: { reason: 'Revise' }, result: quote },
+    { route: 'createRevision', service: 'createRevision', method: 'POST', result: quote },
+    { route: 'addItem', service: 'addItem', method: 'POST', body: { description: 'Added', quantity: 1, unit_price: 50 }, result: line },
+    { route: 'updateItem', service: 'updateItem', method: 'PUT', body: { description: 'Updated' }, result: line },
+    { route: 'reorderItems', service: 'reorderItems', method: 'POST', body: { item_ids: [id] }, result: [line] },
+    { route: 'convert', service: 'convert', method: 'POST', body: { conversion_type: 'contract' }, result: { contract_id: id } },
+  ];
+
+  it.each(cases)('projects the $route response from a fresh read decision', async ({ route, service, method, body, result }) => {
+    const instance = controller();
+    const request = () => new NextRequest(`http://localhost/api/v1/quotes/${id}`, {
+      method,
+      ...(body && { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+    });
+    instance.authenticate = async (req: any) => {
+      req.context = { tenant: 'tenant-1', user: { user_id: 'u1' }, apiKeyId: 'key' };
+      req.params = Promise.resolve({ id, itemId: id });
+      return req;
+    };
+    instance.quoteService.getById = vi.fn(async () => quote);
+    instance.quoteService[service] = vi.fn(async () => result);
+    instance.service[service] = instance.quoteService[service];
+    state.decision = { allowed: true, redactedFields: ['internal_notes', 'internal_cost', 'converted_contract_id'] };
+    const allowed = await instance[route]()(request());
+    expect(allowed.status).toBeLessThan(300);
+    const projected = (await allowed.json()).data;
+    expect(JSON.stringify(projected)).not.toMatch(/Private quote note|"cost":50/);
+    if (route === 'convert') expect(projected).toEqual({ contract_id: null });
+
+    state.decision = { allowed: false, redactedFields: [] };
+    const denied = await instance[route]()(request());
+    expect(denied.status).toBeLessThan(300);
+    expect((await denied.json()).data).toBeNull();
+    expect(instance.quoteService[service]).toHaveBeenCalledTimes(2);
   });
 });
 
