@@ -825,6 +825,7 @@ data on a screen. The rules and values are in
 | Tables 2 | Column widths and how spare space is shared | Implemented |
 | Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
 | Others | Every remaining page, dialog, wizard and drawer on the named steps; one frame for overlays; the 33 record pages left | Implemented. The calendars were left alone on purpose |
+| Last sweep | No hand-set size on a shared control, no raw distance outside the calendars and drawings, no page edge of its own; lint errors for all three; the route sweep | Implemented. The sweep of the running app is still to be done, see [After the last sweep](#after-the-last-sweep) |
 
 ### Chosen values
 
@@ -847,8 +848,7 @@ data on a screen. The rules and values are in
   are the page title and subtitle (operator, 2026-12-26).
 - The ticket title that appeared on scroll is gone (operator, 2026-12-30; before that it stood in
   the top row). The breadcrumb names the ticket at every scroll position, so nothing else has to.
-- Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
-  in the list pages card.
+- Cards of different heights stand in `CardColumns`, 12, 24, 36 or 48 to a page.
 - The side menus of the MSP app and the client portal have identical paddings (operator,
   2026-12-24). Both read `packages/ui/src/components/sideMenu.tsx`.
 - A shared `Card` part has the same padding and title gap on every screen, and a screen
@@ -861,17 +861,9 @@ data on a screen. The rules and values are in
 | What | Where |
 |---|---|
 | The MSP schedule, the dispatch board and the portal's appointment calendar keep every measure they had, outer margins included | Operator, 2026-12-31: the 15 minute steps are on purpose. Dialogs opened from them have the shared frame |
-| Small gaps with a number, 2 to 8 px, inside chips, badges, icon buttons and menu rows | Across the packages, counted by `ui-page-spacing` |
-| The invoice designer and the workflow designer: palettes, canvas, inspector rows | They are tools with a grid of their own. Their outer bars and panels are moved |
-| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
-| About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
-| 300 to 400 shared controls and cards set their own padding | Across the packages |
-| About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
-| Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
-| Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
-| Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
-| Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
 | Own control sizes | Extension iframes |
+| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
+| In `CardColumns` a row of cards is as tall as its tallest card | Firefox only: it can't break a column on demand |
 
 ### Record pages
 
@@ -969,6 +961,71 @@ workflow designer, the full-size document view and the community edition's reduc
 `ProviderSetupWizardDialog` has no `WizardProgress`: its first step is the choice of the mail provider and
 its second the form of that provider, so there are no steps to name. It uses the shared dialog frame.
 `BillingSetupWizard` has no `WizardProgress` either: it is a dialog with a single step, on the shared dialog frame.
+
+### After the last sweep
+
+Every shared control takes its size from a prop ("Shapes of the shared controls" in
+[Sizes and spacing](../ui/design_guidelines.md#sizes-and-spacing)). Screens had set one by hand on 820
+elements in 401 files, and the shared controls themselves on 57.
+
+| Rule | Counts | At the start of the card | Now |
+|---|---|---|---|
+| `ui-control-size` (new) | A height or padding on a shared control | 877 elements | 0, no baseline |
+| `ui-route-page-edge` (new) | A page or layout file with an edge of its own | 4 files, three of them test pages | 0, no baseline |
+| `ui-page-spacing` | Raw distances in every file without a rule of its own | 5,895 | 210, may only fall |
+| `ui-overlay-spacing` | The same in dialogs, wizards and drawers | 988 | 0, may only fall |
+| `ui-settings-spacing` | The same in settings groups | 819 | 0, no baseline |
+| `ui-record-spacing` | The same on record pages | 435 | 0, no baseline |
+| `ui-list-spacing` | The same on list pages | 387 | 0, no baseline |
+| `ui-raw-button` | `<button>` | 573 | 450 |
+
+**Raw distances by package**, all five rules together:
+
+| Package | Before | Left |
+|---|---|---|
+| `ee/server` | 1,742 in 148 files | 8 |
+| `packages/billing` | 1,239 in 181 files | 62 |
+| `packages/tickets` | 864 in 68 files | 0 |
+| `server` | 805 in 141 files | 0 |
+| `packages/projects` | 626 in 52 files | 0 |
+| `packages/client-portal` | 432 in 63 files | 17 |
+| `packages/assets` | 401 in 61 files | 0 |
+| `packages/integrations` | 398 in 44 files | 0 |
+| `packages/scheduling` | 346 in 43 files | 123 |
+| `packages/clients` | 303 in 52 files | 0 |
+| `packages/inventory` | 214 in 23 files | 0 |
+| `packages/documents` | 162 in 24 files | 0 |
+| `packages/onboarding` | 158 in 10 files | 0 |
+| `packages/notifications` | 127 in 16 files | 0 |
+| `ee/packages/workflows` | 99 in 10 files | 0 |
+| `packages/opportunities` | 81 in 17 files | 0 |
+| `packages/user-activities` | 76 in 15 files | 0 |
+| `packages/sla` | 73 in 11 files | 0 |
+| 15 smaller packages | 378 in 98 files | 0 |
+| **Total** | **8,524 in 1,077 files** | **210 in 21 files** |
+
+The files are in the baseline of the card before, commit `97ba3c38c2`:
+
+```sh
+git show 97ba3c38c2:eslint-plugin-custom-rules/ui-chrome-baseline.json |
+  jq -r 'to_entries[] | (.value | with_entries(select(.key | endswith("-spacing"))) | add // 0) as $n | select($n > 0) | "\($n) \(.key)"'
+```
+
+The 210 that are left stand in 21 files: the three calendars, the canvas of the invoice designer and
+the workflow graph. They are drawings; the palettes, panels and bars around them have the named steps.
+
+**What a user sees.** Icon and label of a button stand 8 px apart everywhere, where about 210 had 4. Icon
+buttons are 34, 24 or 16 px, so a table row with a row menu is 40 px high instead of 48. Text areas open
+at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badges of one size. Controls
+that touched stand 8 px apart. Cards of different heights leave no holes. In 25 files the action of a card
+stands at the right end of its heading, where it stood centred under it.
+
+**The sweep.** `tools/ui-sweep/measure-routes.mjs` opens every route and measures it in the browser. It has
+not run on the app yet: this card had no running app or seeded database. Its measures were checked against
+the shared controls of the UI kit samples, drawn in a browser on their own: no defects at 1440 and 390 px,
+and every defect built in on purpose was found. The pairs of touching controls that can be read from the
+source are fixed. Before the series closes, run it once as [its README](../../tools/ui-sweep/README.md)
+says and put the result here.
 
 ### Settings screens and tabs
 

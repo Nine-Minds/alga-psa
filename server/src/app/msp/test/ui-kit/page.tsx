@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useTheme } from 'next-themes';
 import { DateTimeSample } from './DateTimeSample';
 import { FormSample } from './FormSample';
+import { NewPageSample } from './NewPageSample';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
@@ -1709,6 +1710,10 @@ export default function ComponentShowcasePage() {
 
         <Section title="Sizes and spacing">
           <SizesSample />
+        </Section>
+
+        <Section title="Building a new page">
+          <NewPageSample />
         </Section>
 
         <Section title="Contrast Review — clear">

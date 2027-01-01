@@ -35,11 +35,11 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-create-button`, `ui-dialog-footer`, `ui-dialog-heading`, `ui-editor-look`, `ui-error-text`, `ui-list-filter`, `ui-list-spacing`, `ui-list-view-control`, `ui-native-date`, `ui-overlay-spacing`, `ui-page-heading`, `ui-page-spacing`, `ui-raw-button`, `ui-raw-choice`, `ui-raw-label`, `ui-raw-number-field`, `ui-record-spacing`, `ui-required-mark`, `ui-settings-group`, `ui-settings-spacing`, `ui-typeface`, `ui-view-switcher-class`
+### `ui-back-nav`, `ui-control-size`, `ui-create-button`, `ui-dialog-footer`, `ui-dialog-heading`, `ui-editor-look`, `ui-error-text`, `ui-list-filter`, `ui-list-spacing`, `ui-list-view-control`, `ui-native-date`, `ui-overlay-spacing`, `ui-page-heading`, `ui-page-spacing`, `ui-raw-button`, `ui-raw-choice`, `ui-raw-label`, `ui-raw-number-field`, `ui-record-spacing`, `ui-required-mark`, `ui-route-page-edge`, `ui-settings-group`, `ui-settings-spacing`, `ui-typeface`, `ui-view-switcher-class`
 
 Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-list-view-control` counts what `ListViewMenu` replaces: a button in a `DropdownMenuTrigger` or `PopoverTrigger` that speaks of columns or says only "View", and every `ViewDensityControl`; it leaves out `packages/list-views` and does not see a label that comes from a prop or another file. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count. `ui-raw-number-field` reports `<Input>` and `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition (`type={isCount ? 'number' : 'text'}`), and calls that turn `event.target.value` into a number (`Number`, `parseInt`, `parseFloat`), instead of `NumericInput` or `CurrencyInput`. `ui-native-date` reports `<Input>` and `<input>` with a `type` that is, or can be, `date`, `datetime-local`, `time`, `month` or `week`, instead of `DatePicker`, `DateTimePicker`, `TimePicker` or `MonthSelect`. `ui-raw-choice` reports `<Input>` and `<input>` with `type="checkbox"` or `type="radio"`. It checks both branches of a condition and matches strings and static templates regardless of case. `ui-typeface` counts every typeface a screen sets itself; see [below](#ui-typeface). The rules for dialogs and forms are [below](#dialogs-and-forms). `ui-list-spacing` and four more rules count raw spacing classes on every screen; see [below](#the-spacing-rules).
 
-`ui-native-date`, `ui-raw-choice` and `ui-raw-number-field` have no baseline: every occurrence is an error. The other rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
+`ui-control-size`, `ui-list-spacing`, `ui-native-date`, `ui-raw-choice`, `ui-raw-number-field`, `ui-record-spacing`, `ui-route-page-edge` and `ui-settings-spacing` have no baseline: every occurrence is an error. The other rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
 ```bash
 npm run lint:ui-chrome:baseline                   # lower ceilings to match the tree
@@ -47,7 +47,9 @@ npm run lint:ui-chrome:baseline -- --allow-raise  # moved files and reviewed exc
 npm run lint:ui-chrome:check                      # dead entries and comments that switch a rule off
 ```
 
-`ui-chrome-ratchet.js` holds the shared logic of the ratchets. `ui-chrome-scope.js` holds the file scope and says which rules are ratchets.
+`--allow-raise` does not raise `ui-page-spacing` or `ui-overlay-spacing`: their ceilings only fall, for a moved file too.
+
+`ui-chrome-ratchet.js` holds the shared logic of the ratchets. `ui-chrome-scope.js` holds the file scope and says which rules are ratchets and which of those are closed (`UI_CLOSED_RATCHETS`).
 
 **Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`, [List view control](../docs/ui/design_guidelines.md#list-view-control), [Dialogs and forms](../docs/ui/design_guidelines.md#dialogs-and-forms), [Number fields](../docs/ui/design_guidelines.md#number-fields), [Date and time fields](../docs/ui/design_guidelines.md#date-and-time-fields), [Tick boxes, radios and switches](../docs/ui/design_guidelines.md#tick-boxes-radios-and-switches), [Typeface](../docs/ui/design_guidelines.md#typeface), and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
 
@@ -70,7 +72,7 @@ The helpers that read text, names and attributes from the syntax tree are in `ui
 
 #### The spacing rules
 
-Five rules count the same classes: a margin, padding, gap or control height with a number in place of a named step. They differ in where they look:
+Five rules look for the same classes: a margin, padding, gap or control height with a number in place of a named step. The height of an `<img>`, and of an icon that sets the same width, passes. They differ in where they look:
 
 | Rule | Counts classes |
 |---|---|
@@ -82,7 +84,11 @@ Five rules count the same classes: a margin, padding, gap or control height with
 
 `ui-overlay-spacing` and `ui-page-spacing` have no list of files and no way for a screen to opt out. They read one file at a time: a form that a dialog draws from another file is counted by `ui-page-spacing`.
 
-`ui-padding-name` reports `card`, `card-header` and `tile` used with anything but `p-` (`pt-card`, `py-tile`, `gap-card`): each holds the padding of a whole box, so on one side the CSS is invalid and the distance is 0. It has no baseline and checks `packages/ui` too.
+`ui-control-size` reports a size that a screen sets on a shared control: a height or padding class in any `*className` prop, and `height`, `minHeight` or `padding*` in `style`. It covers `Button`, `CreateButton`, every component whose name ends in `Input`, `Select` or `Picker`, `TextArea`, `DateTimeField`, `Card` and its parts, `Dialog` and `Drawer`. The message names the prop to use. `Card` takes `p-card`, `p-tile` and `p-empty` and no other padding. A class behind `[&_svg]:` reaches a child and passes. The rule follows a constant of the same file, but not one from another file. It checks `packages/ui` too.
+
+`ui-route-page-edge` looks at every `page.tsx` and `layout.tsx` under `server/src/app` and `ee/server/src/app`, test pages included. It reports padding with a number, and `container`, on the outermost box of the default export: the shell already gives the page its edge. It does not follow a component from another file.
+
+`ui-padding-name` reports `card`, `card-header`, `tile` and `inset` used with anything but `p-` (`pt-card`, `py-tile`, `gap-card`): each holds the padding of a whole box, so on one side the CSS is invalid and the distance is 0. It has no baseline and checks `packages/ui` too.
 
 #### `ui-typeface`
 
