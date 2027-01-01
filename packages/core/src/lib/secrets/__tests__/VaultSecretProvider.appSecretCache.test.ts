@@ -91,6 +91,7 @@ describe('VaultSecretProvider app secret document', () => {
   });
 
   it('retries a tenant document CAS conflict without discarding another name', async () => {
+    vi.useRealTimers();
     read.mockResolvedValueOnce({ data: { data: { credential: 'old' }, metadata: { version: 3 } } });
     read.mockResolvedValueOnce({ data: { data: { credential: 'old', another: 'concurrent' }, metadata: { version: 4 } } });
     write.mockRejectedValueOnce({
