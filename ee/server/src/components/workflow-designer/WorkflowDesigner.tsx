@@ -80,6 +80,7 @@ import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
+import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -4849,7 +4850,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   </>)}
                                   <div>
                                     <label htmlFor="workflow-date-local-time" className="mb-label block text-sm font-medium">{t('designer.form.localTime', { defaultValue: 'Local time' })}</label>
-                                    <Input id="workflow-date-local-time" type="time" value={dateTrigger.localTime} disabled={!canManage} onChange={(event) => handleDefinitionChange({ trigger: { ...dateTrigger, localTime: event.target.value } })} />
+                                    <TimePicker id="workflow-date-local-time" value={dateTrigger.localTime} disabled={!canManage} onChange={(localTime) => handleDefinitionChange({ trigger: { ...dateTrigger, localTime } })} />
                                   </div>
                                   <div>
                                     <label htmlFor="workflow-date-timezone" className="mb-label block text-sm font-medium">{t('designer.form.timezoneOptional', { defaultValue: 'Timezone (optional)' })}</label>

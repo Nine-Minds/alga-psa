@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
+import { DatePicker } from "@alga-psa/ui/components/DatePicker";
+import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getCurrentDateInUserTimeZone } from "@alga-psa/core";
 import type { AssetMaintenanceOccurrence } from "@alga-psa/types";
@@ -175,11 +176,11 @@ export function MaintenanceCompletionDialog({
             <Label htmlFor={`${idPrefix}-maintenance-performed-date`}>
               {t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}
             </Label>
-            <Input
+            <DatePicker
               id={`${idPrefix}-maintenance-performed-date`}
-              type="date"
-              value={performedDate}
-              onChange={(event) => setPerformedDate(event.target.value)}
+              clearable
+              value={dateFromString(performedDate)}
+              onChange={(date) => setPerformedDate(dateToString(date))}
             />
           </div>
           <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
