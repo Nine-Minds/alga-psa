@@ -230,6 +230,11 @@ spec:
             {{- end }}
             {{- end }}
 
+            {{- if and .Values.stripe .Values.stripe.platformAccountId }}
+            - name: STRIPE_PLATFORM_ACCOUNT_ID
+              value: {{ .Values.stripe.platformAccountId | quote }}
+            {{- end }}
+
             # Encryption Configuration
             - name: SALT_BYTES
               value: "{{ .Values.encryption.saltBytes }}"

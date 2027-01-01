@@ -17,7 +17,7 @@ import {
   isSelfApprovalBlocked,
 } from '@alga-psa/authorization/kernel';
 import { resolveAllowSelfApprovalFlag } from '@alga-psa/authorization/quoteSelfApproval';
-import { createAuthorizationKernelWithDefaultRbac } from '@alga-psa/authorization/adapters/rbac';
+import { createAuthorizationKernelWithDefaultRbac, defaultRbacEvaluator } from '@alga-psa/authorization/adapters/rbac';
 import {
   archiveBundle,
   cloneAuthorizationBundle,
@@ -42,6 +42,7 @@ import {
   AUTHORIZATION_TEMPLATE_CATALOG,
   AUTHORIZATION_CONSTRAINT_CATALOG,
   BUNDLE_RULE_RESOURCE_TYPES,
+  isBundleRuleAction,
 } from '@alga-psa/authorization/bundles/catalog';
 import {
   computeClosedBundleDenialPreview,
@@ -51,6 +52,7 @@ import { explainDenialReasons, type DenialExplanation } from '@alga-psa/authoriz
 import { readUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
 import { listSimulationTicketOptions } from '@alga-psa/authorization/bundles/simulationTickets';
 import { loadSubjectResolverFacts } from '@alga-psa/authorization/subject/resolver';
+import { portfolioForUser } from '@alga-psa/authorization/subject/assemble';
 
 export interface AuthorizationBundleLibraryEntry {
   bundleId: string;
@@ -142,13 +144,12 @@ export type AuthorizationBundleSimulationActionResult =
       error: AuthorizationBundleSimulationValidationError;
     };
 
-const SUPPORTED_SIMULATION_ACTIONS = new Set(['read', 'create', 'update', 'delete', 'approve']);
 /**
  * Every catalog type is accepted here; getSimulationModeValidationError refuses the ones the simulator cannot
  * answer, and only some can load a stored record (see SIMULATION_RECORD_LOADER_TYPES).
  */
 const SUPPORTED_SIMULATION_RESOURCE_TYPES: ReadonlySet<string> = new Set(BUNDLE_RULE_RESOURCE_TYPES);
-const MUTATION_SIMULATION_ACTIONS = new Set(['create', 'update', 'delete']);
+const MUTATION_SIMULATION_ACTIONS = new Set(['create', 'create_task', 'update', 'delete']);
 const SIMULATION_RECORD_LOADER_TYPES: ReadonlySet<string> = new Set([
   'ticket',
   'document',
@@ -538,6 +539,10 @@ export const upsertAuthorizationBundleDraftRuleAction = withAuth(
     await assertTierAccess(TIER_FEATURES.ADVANCED_AUTHORIZATION_BUNDLES);
     await assertSecuritySettingsPermission(user, 'write');
 
+    if (!isBundleRuleAction(input.resourceType, input.action)) {
+      throw new Error('This action is unavailable for the selected policy resource.');
+    }
+
     const { knex } = await createTenantKnex();
     await knex.transaction(async (trx) => {
       const draft = await ensureDraftBundleRevision(trx, {
@@ -918,7 +923,12 @@ async function loadSimulationRecord(
   if (resourceType === 'project') {
     const row = await tenantScopedTable(knex, tenant, 'projects').where('project_id', resourceId).first();
     if (!row) throw new Error('Project not found.');
-    return toAuthorizationRecord(row);
+    return {
+      ...toAuthorizationRecord(row),
+      ownerUserId: row.assigned_to ?? null,
+      assignedUserIds: row.assigned_to ? [row.assigned_to] : [],
+      clientId: row.client_id ?? row.company_id ?? null,
+    };
   }
   if (resourceType === 'asset') {
     const row = await tenantScopedTable(knex, tenant, 'assets').where('asset_id', resourceId).first();
@@ -941,10 +951,10 @@ function getSimulationModeValidationError(input: {
   action: string;
   principalUserType: 'internal' | 'client';
 }): AuthorizationBundleSimulationValidationError | null {
-  if (!SUPPORTED_SIMULATION_ACTIONS.has(input.action)) {
+  if (!isBundleRuleAction(input.resourceType, input.action)) {
     return {
       code: 'unsupported_simulation_action',
-      message: 'The simulator supports only Read, Create, Update, Delete and Approve checks. Choose one of those actions and try again.',
+      message: 'This action is unavailable for the selected simulator resource.',
     };
   }
 
@@ -1048,11 +1058,12 @@ export const runAuthorizationBundleSimulationAction = withAuth(
 
     const principal = await principalQuery
       .where('u.user_id', input.principalUserId)
-      .first<{ user_id: string; user_type: 'internal' | 'client'; client_id: string | null }>(
-        'u.user_id as user_id',
-        'u.user_type as user_type',
-        'c.client_id as client_id'
-      );
+      .first<{
+        user_id: string;
+        user_type: 'internal' | 'client';
+        client_id?: string | null;
+        contact_client_id: string | null;
+      }>('u.*', 'c.client_id as contact_client_id');
 
     if (!principal) {
       throw new Error('Principal user not found in tenant scope.');
@@ -1069,6 +1080,7 @@ export const runAuthorizationBundleSimulationAction = withAuth(
     }
 
     const canWrite = await hasPermission(user as any, 'system_settings', 'update');
+    const principalClientId = principal.client_id ?? principal.contact_client_id;
 
     const [portfolioClientIds, roleRows, teamRows, managedRows, resolverFacts, bundle] = await Promise.all([
       readUserClientPortfolio(knex, { tenant, userId: principal.user_id }),
@@ -1133,11 +1145,16 @@ export const runAuthorizationBundleSimulationAction = withAuth(
 
     const createKernelWithRules = (rules: BundleNarrowingRule[]) =>
       createAuthorizationKernelWithDefaultRbac({
+        rbacEvaluator: (evaluation) => defaultRbacEvaluator(
+          evaluation.resource.type === 'project' && evaluation.resource.action === 'create_task'
+            ? { ...evaluation, resource: { ...evaluation.resource, type: 'project_task', action: 'create' } }
+            : evaluation
+        ),
         builtinProvider: new BuiltinAuthorizationKernelProvider({
           relationshipRules:
             input.resourceType === 'document' && principal.user_type === 'client' && input.action === 'read'
               ? [{ template: 'own' }, { template: 'same_client' }]
-              : [],
+              : input.resourceType === 'project' ? undefined : [],
           mutationGuards:
             input.action === 'approve' && input.resourceType === 'billing'
               ? [
@@ -1186,10 +1203,10 @@ export const runAuthorizationBundleSimulationAction = withAuth(
         userType: principal.user_type,
         roleIds: roleRows.map((row) => row.role_id),
         teamIds: teamRows.map((row) => row.team_id),
-        clientId: principal.client_id,
+        clientId: principalClientId,
         managedUserIds: managedRows.map((row) => row.user_id),
         // The stored portfolio, so a client_portfolio rule decides here as it does in the product.
-        portfolioClientIds,
+        portfolioClientIds: portfolioForUser(portfolioClientIds, principalClientId),
         ...(resolverFacts ? { resolverFacts } : {}),
       },
       resource: {
