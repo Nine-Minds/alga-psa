@@ -12,6 +12,12 @@ vi.mock('server/src/lib/authorization/kernel', () => ({
   })),
 }));
 
+// Quote reads decide through the shared quote authorizer; feed it the same scripted decision.
+vi.mock('@alga-psa/authorization/quoteActionAuthorization', async (original) => ({
+  ...await original<typeof import('@alga-psa/authorization/quoteActionAuthorization')>(),
+  createQuoteActionAuthorizer: () => () => authorizeResourceMock(),
+}));
+
 vi.mock('@alga-psa/authorization/subject', async (original) => ({
   ...await original<typeof import('@alga-psa/authorization/subject')>(),
   resolveAuthorizationSubject: (...args: unknown[]) => resolveSubjectMock(...args),
