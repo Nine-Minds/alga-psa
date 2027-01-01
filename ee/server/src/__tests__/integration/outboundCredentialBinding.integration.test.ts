@@ -790,10 +790,10 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
 
         if (change === 'instance switch') {
           let mappingAtPublication: unknown;
-          vi.mocked(publishWorkflowEvent).mockImplementationOnce(async (event) => {
+          vi.mocked(publishWorkflowEvent).mockImplementationOnce(async () => {
             mappingAtPublication = await db('tenant_external_entity_mappings')
-              .where({ tenant, alga_entity_type: 'asset', alga_entity_id: event.payload.assetId })
-              .first('external_entity_id');
+              .where({ tenant, alga_entity_type: 'asset', external_entity_id: '41' })
+              .first('alga_entity_id');
           });
           expect(await importOne()).toMatchObject({ success: true });
           const fresh = await snapshot();
@@ -806,7 +806,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
             expect.objectContaining({ external_entity_id: '41', external_realm_id: '7',
               alga_entity_id: asset.asset_id, metadata: expect.objectContaining({ hudu_asset_name: 'b-device-41' }) }),
           ]));
-          expect(mappingAtPublication).toEqual({ external_entity_id: '41' });
+          expect(mappingAtPublication).toEqual({ alga_entity_id: asset.asset_id });
           expect(publishWorkflowEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
             eventType: 'ASSET_CREATED', payload: expect.objectContaining({ assetId: asset.asset_id }),
           }));
@@ -833,17 +833,23 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
         expect(publishWorkflowEvent).toHaveBeenCalledOnce();
       });
 
-      it('keeps the tenant sync generation at the start of the import phase', async () => {
+      it.each([
+        { timing: 'before selecting assets', fetchCall: 1, committed: 0 },
+        { timing: 'between items', fetchCall: 3, committed: 1 },
+      ])('keeps the tenant sync generation when the instance changes $timing', async ({ fetchCall, committed }) => {
         let before: Awaited<ReturnType<typeof snapshot>> | undefined;
         const run = () => runHuduTenantSync(tenant, { importNew: true, actorUserId });
-        const result = await pauseFetch(1, 'before', run, async () => {
-          expect(await getHuduIntegration(db, tenant)).toMatchObject({ sync_status: 'syncing' });
+        const result = await pauseFetch(fetchCall, 'before', run, async () => {
+          const current = await snapshot();
+          expect(current.connection).toMatchObject({ sync_status: 'syncing' });
+          expect(current.assets).toHaveLength(3 + committed);
+          expect(current.mappings).toHaveLength(committed);
           await switchToB();
           before = await snapshot();
         });
         expect(await snapshot()).toEqual(before);
         expect(result).toMatchObject({ message: expect.stringMatching(/connection changed/i) });
-        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+        expect(publishWorkflowEvent).toHaveBeenCalledTimes(committed);
       });
 
       it('rolls back the new asset and suppresses creation effects when mapping fails', async () => {
