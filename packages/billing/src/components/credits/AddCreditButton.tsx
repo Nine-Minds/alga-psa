@@ -162,11 +162,13 @@ export default function AddCreditButton() {
             </div>
 
             <div>
-              <div className="mt-1">
+              <Label htmlFor="add-credit-expiration-date" className="text-sm font-medium">
+                {t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
+              </Label>
+              <div className="mt-label">
                 <DatePicker
                   id="add-credit-expiration-date"
                   label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}
                   onChange={setExpirationDate}

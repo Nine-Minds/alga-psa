@@ -5,6 +5,7 @@ import { DateTimeField } from './DateTimeField';
 
 interface DatePickerBaseProps {
   value?: Date;
+  /** Only what an empty field means ("No end date"), or the name of a filter. */
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -14,16 +15,12 @@ interface DatePickerBaseProps {
   label?: string;
   /** Whether the field is required */
   required?: boolean;
-  /** Fixed date-fns display pattern; overrides the locale-derived format */
-  displayFormat?: string;
   /** Earliest selectable date (inclusive). Days before this are disabled and navigation starts here. */
   minDate?: Date;
   /** Latest selectable date (inclusive). Days after this are disabled, including the "Today" shortcut. */
   maxDate?: Date;
   /** Per-day rule for gaps inside the range; a disabled day cannot be clicked, typed, or reached via "Today". */
   isDateDisabled?: (date: Date) => boolean;
-  /** Collapse to an icon-only trigger while the component is narrower than 10rem (makes the wrapper a CSS container) */
-  collapsible?: boolean;
   /** Ref for the component */
   ref?: React.Ref<HTMLDivElement>;
 }
@@ -57,11 +54,9 @@ export function DatePicker({
   label,
   required,
   clearable = false,
-  displayFormat,
   minDate,
   maxDate,
   isDateDisabled,
-  collapsible = false,
   ref
 }: DatePickerProps) {
   return (
@@ -76,11 +71,9 @@ export function DatePicker({
       id={id}
       label={label}
       required={required}
-      displayFormat={displayFormat}
       minDate={minDate}
       maxDate={maxDate}
       isDateDisabled={isDateDisabled}
-      collapsible={collapsible}
       ref={ref}
     />
   );

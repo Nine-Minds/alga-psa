@@ -188,6 +188,7 @@ export function DocumentsTile({
         entityType: 'ticket',
         documentToOpen: viewingDocument,
         drawerOnly: true,
+        readOnly,
         onDocumentClosed: () => setViewingDocument(null),
         onDocumentCreated,
       })}

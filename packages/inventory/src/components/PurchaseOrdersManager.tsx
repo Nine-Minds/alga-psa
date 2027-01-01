@@ -752,7 +752,6 @@ export function PurchaseOrdersManager({
               <DatePicker
                 id="purchase-order-expected-date"
                 label={t('purchaseOrders.fields.expectedDate', 'Expected date')}
-                placeholder={t('purchaseOrders.fields.expectedDate', 'Expected date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_date)}
