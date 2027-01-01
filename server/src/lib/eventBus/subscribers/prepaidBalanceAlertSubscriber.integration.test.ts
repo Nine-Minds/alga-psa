@@ -9,7 +9,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-import { tenantDb } from '@alga-psa/db';
+import { listInvoiceAuditHistory, tenantDb } from '@alga-psa/db';
 import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
@@ -2262,6 +2262,12 @@ describe('prepaid balance alert scan (DB-backed)', () => {
               replenishment_invoice_id: invoice.invoice_id,
               replenishment_error: 'Cannot finalize: tax has not been calculated for this invoice yet.',
             });
+            expect(await listInvoiceAuditHistory(db, tenantId, invoice.invoice_id)).toEqual([
+              expect.objectContaining({
+                operation: 'invoice_auto_finalize_refused',
+                reason: 'Cannot finalize: tax has not been calculated for this invoice yet.',
+              }),
+            ]);
           }
           if (provider === 'timing out') {
             // Let the abandoned attempt finish before the provider goes away.

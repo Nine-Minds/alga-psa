@@ -2,7 +2,7 @@
 'use server'
 
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
-import { tenantDb, withTransaction, resolveTenantToday, writeInvoiceAudit } from '@alga-psa/db';
+import { tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { requireTenantId } from '@alga-psa/db';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
@@ -98,7 +98,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
-import { ExpectedInvoiceActionError } from '../lib/invoiceDeletionErrors';
+import { recordAutoFinalizeRefusal } from '../lib/tax-provider/recordAutoFinalizeRefusal';
 import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
@@ -3184,28 +3184,7 @@ async function finalizeSavedProviderInvoice(
     await finalizeInvoiceWithKnex(invoiceId, knex, tenant, userId, { internalValidation: true });
   } catch (error) {
     console.warn(`[finalizeSavedProviderInvoice] Invoice ${invoiceId} is left as a draft`, error);
-    const reason = error instanceof ExpectedInvoiceActionError
-      ? error.message
-      : 'Automatic finalization failed. Finalize the invoice manually.';
-    try {
-      await withTransaction(knex, async (trx: Knex.Transaction) => {
-        const invoice = await tenantDb(trx, tenant).table('invoices')
-          .where({ invoice_id: invoiceId })
-          .first('invoice_number', 'status', 'finalized_at');
-        if (!invoice || invoice.finalized_at) return;
-        const state = { status: invoice.status, finalized_at: null };
-        await writeInvoiceAudit(trx, tenant, 'invoice_auto_finalize_refused', {
-          invoiceId,
-          userId,
-          invoiceNumber: invoice.invoice_number,
-          before: state,
-          after: state,
-          extraDetails: { reason },
-        });
-      });
-    } catch (auditError) {
-      console.error(`[finalizeSavedProviderInvoice] Could not record why invoice ${invoiceId} is a draft`, auditError);
-    }
+    await recordAutoFinalizeRefusal(knex, tenant, invoiceId, userId, error);
   }
 }
 
