@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 19,
+  supportedMinor: 20,
 } as const;
 
 /**
@@ -33,8 +33,10 @@ export const AMP_TAX_PROVIDER_VERSION = '2.16.0';
 export const AMP_QUOTE_DESCRIPTION_EDITED_VERSION = '2.17.0';
 /** Stamped on a package in which a quote decision holds signed content, and on no other. */
 export const AMP_QUOTE_SNAPSHOT_VERSION = '2.18.0';
+/** Stamped on a package in which a time sheet holds the audit of its reversal, and on no other. */
+export const AMP_TIME_SHEET_REVERSAL_VERSION = '2.19.0';
 /** Stamped on a package in which an installed program names its architecture or last installation time, and on no other. */
-export const AMP_SOFTWARE_INSTALLATION_VERSION = '2.19.0';
+export const AMP_SOFTWARE_INSTALLATION_VERSION = '2.20.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -156,11 +158,15 @@ export const AMP_217_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const AMP_218_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   quote_decisions: ['snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash', 'snapshot_standard_layout_code'],
 };
-/** Columns 2.19 added to tables of an earlier minor: what tells side-by-side software installations apart. */
+/** Columns 2.19 added to tables of an earlier minor: who reversed a time sheet's approval, when, and why. */
 export const AMP_219_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  time_sheets: ['reversal_reason', 'reversed_at', 'reversed_by_package_record_id'],
+};
+/** Columns 2.20 added to tables of an earlier minor: what tells side-by-side software installations apart. */
+export const AMP_220_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   software_installations: ['architecture', 'last_installed_at'],
 };
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS, AMP_216_COLUMNS, AMP_217_COLUMNS, AMP_218_COLUMNS, AMP_219_COLUMNS];
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS, AMP_216_COLUMNS, AMP_217_COLUMNS, AMP_218_COLUMNS, AMP_219_COLUMNS, AMP_220_COLUMNS];
 
 /**
  * Columns added after a table was introduced.
@@ -289,15 +295,21 @@ export function columnsRequiringAmp219(version: string, table: string): readonly
   return parsed?.major === 2 && parsed.minor < 19 ? AMP_219_COLUMNS[table] ?? [] : [];
 }
 
+export function columnsRequiringAmp220(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 20 ? AMP_220_COLUMNS[table] ?? [] : [];
+}
+
 /** The version a producer stamps on these rows. */
 export function packageFormatVersion(rows: { protected_files?: readonly unknown[]; documents?: readonly object[]; document_folders?: readonly object[];
   workspaces?: readonly object[]; services?: readonly object[]; client_tax_settings?: readonly object[]; invoices?: readonly object[]; quote_items?: readonly object[];
-  quote_decisions?: readonly object[]; software_installations?: readonly object[] }): string {
+  quote_decisions?: readonly object[]; time_sheets?: readonly object[]; software_installations?: readonly object[] }): string {
   const tables = rows as Readonly<Record<string, readonly object[] | undefined>>;
   const holdsValue = (additions: Readonly<Record<string, readonly string[]>>) => Object.entries(additions).some(([table, columns]) =>
     tables[table]?.some(row => columns.some(column => (row as Record<string, unknown>)[column] != null)));
-  // The highest minor wins: a 2.19 reader also reads everything below it.
-  if (holdsValue(AMP_219_COLUMNS)) return AMP_SOFTWARE_INSTALLATION_VERSION;
+  // The highest minor wins: a 2.20 reader also reads everything below it.
+  if (holdsValue(AMP_220_COLUMNS)) return AMP_SOFTWARE_INSTALLATION_VERSION;
+  if (holdsValue(AMP_219_COLUMNS)) return AMP_TIME_SHEET_REVERSAL_VERSION;
   if (holdsValue(AMP_218_COLUMNS)) return AMP_QUOTE_SNAPSHOT_VERSION;
   // The flag is NOT NULL, so `false` is the ordinary value and only a line that was edited needs a destination that carries it.
   // The export writes a flag as 1 or 0.

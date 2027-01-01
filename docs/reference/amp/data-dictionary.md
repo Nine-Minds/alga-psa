@@ -335,7 +335,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `asset_printers` | `asset_package_record_id`, `model`, `address`, `networked`, `color`, `duplex`, `paper_size`, `supplies` |
 | `asset_mobile_devices` | `asset_package_record_id`, `os`, `os_version`, `model`, `imei`, `phone`, `carrier`, `supervised`, `applications` |
 | `software` | `name`, `publisher`, `category`, `kind`, `managed`, `security_relevant` |
-| `software_installations` | `asset_package_record_id`, `software_package_record_id`, `version`, `installed_at`, `path`, `size`, `first_seen_at`, `last_seen_at`, `current`, `removed_at`; from 2.19, `architecture`, `last_installed_at` |
+| `software_installations` | `asset_package_record_id`, `software_package_record_id`, `version`, `installed_at`, `path`, `size`, `first_seen_at`, `last_seen_at`, `current`, `removed_at`; from 2.20, `architecture`, `last_installed_at` |
 | `asset_facts` | `asset_package_record_id`, `kind`, `namespace`, `key`, `label`, `text`, `number`, `flag`, `value`, `source` |
 | `asset_changes` | `asset_package_record_id`, `actor_package_record_id`, `kind`, `changes`, `occurred_at` |
 | `asset_relationships` | `parent_package_record_id`, `child_package_record_id`, `kind` |
@@ -808,7 +808,7 @@ Fields 2.10 added to workspace and billing entities:
 | `projects` | `number`, `contact_package_record_id`, `inactive`, `client_view` |
 | `project_phases` | `completed_at` |
 | `work_items` | `starts_at`, `team_package_record_id`, `kind`, `rich_description` |
-| `time_sheets` | `approver_package_record_id` |
+| `time_sheets` | `approver_package_record_id`, `reversal_reason` (2.19), `reversed_at` (2.19), `reversed_by_package_record_id` (2.19) |
 | `calendar_entries` | `all_day` |
 | `interactions` | `duration_minutes`, `state_package_record_id`, `labels` |
 | `appointments` | `approver_package_record_id`, `approved_at`, `decline_reason`, `requester_phone`, `preferred_person_package_record_id`, `company_name` |
@@ -1074,6 +1074,14 @@ an entry that travels.
 
 The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
 rewrites; the hash of the restored content differs from `snapshot_hash`.
+
+### Time sheet reversal audit (AMP 2.19)
+
+| `time_sheets` field | Meaning |
+| --- | --- |
+| `reversal_reason` | Why an approval was reversed |
+| `reversed_at` | When it was reversed |
+| `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
 
 ### Price book, cadence and work item fields
 

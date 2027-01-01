@@ -98,6 +98,6 @@ For the human review walkthrough, show both tables above alongside the `original
 
 ## Export and deletion checks
 
-The server and Temporal JSON exporters select full rows and include the catalog. Workspace AMP carries distinct source installation IDs. Format 2.19 also carries reported architecture and the last installation timestamp. Import assigns new native IDs and regenerates unbound keys from the portable identity fields, with a per-row fallback for older rows or duplicate tuples. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
+The server and Temporal JSON exporters select full rows and include the catalog. Workspace AMP carries distinct source installation IDs. Format 2.20 also carries reported architecture and the last installation timestamp. Import assigns new native IDs and regenerates unbound keys from the portable identity fields, with a per-row fallback for older rows or duplicate tuples. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
 
 The isolated tests exported both current and inactive rows through each JSON entry point, then ran Temporal tenant deletion with an adjacent tenant reusing the same asset, software and installation UUIDs. The neighboring install survived. Separate database tests exercised asset and catalog cascades. The asset delete action already deletes its tenant-scoped install set before deleting the asset.

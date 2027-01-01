@@ -391,7 +391,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const olderPath = join(directory, 'earlier-software.amp');
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.19.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.20.0');
       const portable = reader.allRows('software_installations');
       expect(new Set(portable.map(row => row.source_record_id))).toHaveProperty('size', 3);
       expect(portable).toEqual(expect.arrayContaining(observations.map(({ architecture }, index) =>

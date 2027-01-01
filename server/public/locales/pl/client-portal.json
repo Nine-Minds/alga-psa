@@ -284,7 +284,9 @@
           "pending": "Zgłoszenie serwisowe wysłane: {{name}}",
           "succeeded": "Zgłoszenie serwisowe zrealizowane: {{name}}",
           "failed": "Zgłoszenie serwisowe nieudane: {{name}}",
-          "cancelled": "Zgłoszenie serwisowe anulowane: {{name}}"
+          "cancelled": "Zgłoszenie serwisowe anulowane: {{name}}",
+          "awaiting_payment": "Zgłoszenie serwisowe oczekuje na płatność: {{name}}",
+          "unpaid": "Zgłoszenie serwisowe nieopłacone: {{name}}"
         },
         "appointment": {
           "_default": "Wizyta: {{name}}",
