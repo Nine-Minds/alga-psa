@@ -2618,7 +2618,15 @@
       "title": "Actividad prevista",
       "useRecent": "Usar el promedio de los últimos 3 períodos de facturación",
       "varyByPeriod": "Definir la actividad de cada factura",
-      "zeroActivity": "Este servicio no aporta nada hasta que la actividad prevista sea mayor que cero."
+      "zeroActivity": "Este servicio no aporta nada hasta que la actividad prevista sea mayor que cero.",
+      "advanceTiming": "Por adelantado",
+      "arrearsTiming": "Por período vencido",
+      "entriesPerPeriod": "Registros por período",
+      "afterHoursPercent": "% fuera de horario",
+      "historyLoaded": "Actividad histórica cargada",
+      "invalidEntries": "Introduzca un número entero positivo.",
+      "invalidAfterHours": "Introduzca un porcentaje de 0 a 100.",
+      "shapeHint": "La distribución se aplica a todos los períodos. Los campos vacíos usan un solo registro y la tasa de consumo normal de la bolsa."
     },
     "compare": {
       "added": "Agregado",
@@ -2655,6 +2663,7 @@
       "clientRequired": "Seleccione un cliente antes de simular.",
       "historyRequiresClient": "Los supuestos históricos requieren un escenario vinculado a un cliente real. Elija un cliente para esta simulación e inténtelo de nuevo.",
       "invalidReplayRange": "El rango de reproducción no es válido. Elija un rango que termine después de empezar y que no abarque más de 120 períodos de facturación.",
+      "invalidActivityShape": "El patrón de actividad no es válido. Use un número entero positivo de registros por período y un porcentaje fuera de horario de 0 a 100.",
       "scenarioInvalid": "Este escenario no se puede simular porque su configuración está incompleta. Recargue la página e inténtelo de nuevo.",
       "scenarioReferenceInvalid": "Este escenario hace referencia a algo que ya no está disponible, como una línea de contrato, un servicio, una tasa de impuesto o una ubicación del cliente. Recargue la página para empezar desde el contrato actual.",
       "horizonTooLong": "Una simulación puede abarcar como máximo {{maxPeriods}} períodos de facturación completos. Elija un horizonte más corto.",
@@ -2872,7 +2881,22 @@
         "timing": "Momento",
         "minimum": "Mínimo",
         "maximum": "Máximo"
-      }
+      },
+      "editPool": "Editar bolsa incluida",
+      "sharedPoolHint": "Estas condiciones se aplican a todos los servicios de esta bolsa.",
+      "poolOveragePerHour": "Exceso por hora ({{currency}})",
+      "poolOveragePerUnit": "Exceso por unidad ({{currency}})",
+      "poolRollover": "Acumular el saldo no utilizado",
+      "applyPoolEdit": "Aplicar a la simulación",
+      "poolEditChanged": "La bolsa del servicio seleccionado ha cambiado. Vuelva a abrir el editor de la bolsa.",
+      "poolEditUnavailable": "La bolsa de este servicio no se puede editar aquí. Revise su configuración.",
+      "saveScenario": "Guardar escenario",
+      "reloadScenario": "Cargar escenario guardado",
+      "savedInTab": "Escenario guardado en esta pestaña.",
+      "saveFailed": "Este navegador no pudo guardar el escenario.",
+      "noSavedScenario": "No hay ningún escenario guardado para este contrato en esta pestaña.",
+      "reloaded": "Escenario guardado cargado.",
+      "reloadFailed": "Este navegador no pudo cargar el escenario guardado."
     },
     "timeline": {
       "deltaDown": "−{{amount}} respecto al contrato actual",

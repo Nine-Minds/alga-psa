@@ -26,6 +26,7 @@ import {
   invoicePreviewRequestSchema,
   generateInvoiceSchema
 } from '../schemas/invoiceSchemas';
+import { LinkedRefundNoteError } from '@alga-psa/billing/lib/algapayLinkedRecords';
 import { 
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
@@ -698,8 +699,9 @@ export class ApiInvoiceController extends ApiBaseController {
               };
               const result = await this.invoiceService.applyCredit(creditData, apiRequest.context);
               results.push({ ...result, invoice_id: invoiceId });
-            } catch {
-              errors.push(`Error applying credit to invoice ${invoiceId}: credit application failed.`);
+            } catch (error) {
+              const reason = error instanceof LinkedRefundNoteError ? error.message : 'credit application failed.';
+              errors.push(`Error applying credit to invoice ${invoiceId}: ${reason}`);
             }
           }
           

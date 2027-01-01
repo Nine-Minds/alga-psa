@@ -1605,6 +1605,16 @@ export const AMP_WORKSPACE_FIELDS = {
     ip_address: { kind: 'text' },
     user_agent: { kind: 'text' },
     decided_at: { kind: 'timestamp' },
+    /**
+     * What the signer saw, as signed: all four or none. The content and its hash travel unchanged, so an importer
+     * verifies them before it rewrites the record and file identities inside and hashes the result.
+     */
+    snapshot_id: { kind: 'text' },
+    snapshot_version: { kind: 'integer' },
+    snapshot_content: { kind: 'json' },
+    snapshot_hash: { kind: 'text' },
+    /** Set when the content names a built-in layout by the id only its source installation knows. */
+    snapshot_standard_layout_code: { kind: 'text' },
   },
   hour_blocks: {
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },

@@ -106,6 +106,8 @@ export interface AlgapayAdjustmentEffectRow {
   credit_note_invoice_id: string | null;
   credit_tracking_id: string | null;
   credit_allocation_id: string | null;
+  /** Set only on consumed_adjustment effects; null on rows from older writers. */
+  consumed_credit_note_invoice_id?: string | null;
   amount_minor: MinorUnits;
   posted_at: Date;
 }

@@ -357,17 +357,15 @@ async function evaluateRule(
     return evaluation;
   }
 
-  const permitted = await hasPermission(
-    input.actorUser,
-    targetField.requiredPermission.resource,
-    targetField.requiredPermission.action,
-    knex
-  );
-  if (!permitted) {
-    evaluation.status = 'failed_permission';
-    evaluation.errorCode = 'permission';
-    evaluation.errorDetail = `Missing ${targetField.requiredPermission.resource}:${targetField.requiredPermission.action}`;
-    return evaluation;
+  const requiredPermissions = [targetField.requiredPermission, targetField.additionalPermission];
+  for (const required of requiredPermissions) {
+    if (!required) continue;
+    if (!(await hasPermission(input.actorUser, required.resource, required.action, knex))) {
+      evaluation.status = 'failed_permission';
+      evaluation.errorCode = 'permission';
+      evaluation.errorDetail = `Missing ${required.resource}:${required.action}`;
+      return evaluation;
+    }
   }
 
   // The applier writes through the destination's own validated entrypoint

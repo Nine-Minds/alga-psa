@@ -1563,6 +1563,7 @@
         "duplicate-customer-in-input": "Samma Stripe-kund förekommer på flera rader",
         "duplicate-profile-in-input": "Samma faktureringsprofil förekommer med flera Stripe-kunder",
         "customer-claimed-by-other": "Stripe-kunden är redan kopplad till en annan kund eller faktureringsprofil",
+        "customer-import-in-progress": "Någon annan importerar den här Stripe-kunden just nu. Försök igen om en liten stund.",
         "customer-metadata-owned-by-other": "Stripe-kundens metadata anger en annan tenant, kund eller faktureringsprofil",
         "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund",
         "client-not-found": "Kunden hittades inte",
