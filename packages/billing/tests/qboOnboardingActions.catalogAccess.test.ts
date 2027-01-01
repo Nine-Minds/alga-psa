@@ -1,8 +1,9 @@
 /**
  * Behavioral coverage for the onboarding read boundary: the reads that sweep
  * remote accounting data (customer match candidates, historical invoice
- * matches and connection diagnostics require
- * accounting_integrations:catalog_read. Assertions check behavior and whether
+ * matches and connection diagnostics) require accounting catalog read.
+ * Matching also requires the corresponding client or invoice read grant.
+ * Assertions check behavior and whether
  * the provider was contacted, never source strings.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,9 +25,8 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
-    permissionRef.grants.has(`${resource}:${action}`)
-  ),
+  checkMultiplePermissions: vi.fn(async (_user, checks: Array<{ resource: string; action: string }>) =>
+    checks.map((check) => ({ ...check, granted: permissionRef.grants.has(`${check.resource}:${check.action}`) }))),
 }));
 
 const qboCreateMock = vi.hoisted(() => vi.fn());
@@ -95,7 +95,7 @@ describe('onboarding catalog reads', () => {
   });
 
   it.each(['USD', 'JPY', 'KWD'])('matches historical %s invoices through the TxnDate-windowed simulator query for an authorized user', async (currency) => {
-    grantOnly('accounting_integrations:catalog_read');
+    grantOnly('accounting_integrations:catalog_read', 'invoice:read');
     const sim = new QboSimulator({ realmId: 'realm-100' });
     const customer = sim.seedCustomer({ name: 'Historical Customer' });
     const remoteInvoice = sim.seedInvoice({

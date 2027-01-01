@@ -94,9 +94,17 @@ vi.mock('@alga-psa/auth', async () => {
 // The actions under test check permissions via the '@alga-psa/auth/rbac'
 // subpath — a distinct module id from '@alga-psa/auth', so it needs its own
 // mock. Default allow; tests that need a denied remote-mutate flip it.
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(() => Promise.resolve(true)),
-}));
+vi.mock('@alga-psa/auth/rbac', () => {
+  const hasPermission = vi.fn(async (_user: unknown, _resource: string, _action: string) => true);
+  return {
+    hasPermission,
+    checkMultiplePermissions: async (user: unknown, checks: Array<{ resource: string; action: string }>) =>
+      Promise.all(checks.map(async (check) => ({
+        ...check,
+        granted: await hasPermission(user, check.resource, check.action),
+      }))),
+  };
+});
 
 // resolveDefaultRealm resolves the target realm through the stored QBO
 // connection; the void enqueue and the onboarding link both read it.
