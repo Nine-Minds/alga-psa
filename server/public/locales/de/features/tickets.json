@@ -938,7 +938,10 @@
       "childrenDescription": "Untergeordnete Tickets behalten ihren aktuellen Status. Workflow-Felder sind nur im Modus „Aktualisierungen synchronisieren“ gesperrt. Eingehende Antworten auf untergeordnete Tickets werden unten schreibgeschützt angezeigt.",
       "checkingMasters": "Vorhandene Bündel werden geprüft...",
       "existingMasterSuffix": "(vorhandenes Hauptticket)",
-      "existingMasterLocked": "Ein ausgewähltes Ticket ist bereits ein Hauptticket. Es wird als Hauptticket verwendet; die anderen werden als Untertickets hinzugefügt.",
+      "existingMasterChangeable": "Ein ausgewähltes Ticket ist bereits ein Bündel-Master. Wenn Sie ein anderes Ticket als Master wählen, wird dieses Ticket der Master, die Einstellungen des Bündels (Modus, Wiedereröffnung bei Antwort eines Untertickets) wechseln zu ihm, und der bisherige Master wird zum Unterticket.",
+      "changeMasterSummary": "{{newMaster}} wird der Master des Bündels und {{oldMaster}} wird zum Unterticket. Die Einstellungen des Bündels wechseln zu {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} und {{newMaster}} müssen beide offen oder beide geschlossen sein, bevor {{newMaster}} der Master werden kann. Öffnen oder schließen Sie zuerst eines der beiden Tickets.",
+      "syncUpdatesKeptHelp": "Der Modus des bestehenden Bündels bleibt erhalten und wechselt zum neuen Master.",
       "multipleExistingMasters": "Mehrere ausgewählte Tickets sind bereits Haupttickets ({{count}}). Heben Sie die Bündelung aller bis auf eines auf, bevor Sie die Tickets bündeln.",
       "propagationSummary": "{{masters}} ausgewählte(s) Ticket(s) sind Master im Synchronmodus; diese Änderung schließt/öffnet {{children}} untergeordnete(s) Ticket(s).",
       "masterSummary": "{{children}} untergeordnete(s) Ticket(s)",
@@ -1055,25 +1058,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket schnell hinzufügen",
+    "dialogTitle": "Neues Ticket",
     "dialogLabel": "Dialog zum schnellen Hinzufügen eines Tickets",
     "formLabel": "Formular zum schnellen Hinzufügen eines Tickets",
-    "requiredFieldsTitle": "Bitte fülle die erforderlichen Felder aus:",
     "descriptionLabel": "Beschreibung",
-    "clientPlaceholder": "Kunden auswählen *",
+    "clientPlaceholder": "Unternehmen auswählen",
     "noContactsForSelectedClient": "Keine Kontakte für den ausgewählten Kunden",
     "noLocationsForSelectedClient": "Keine Standorte für den ausgewählten Kunden",
     "locationNone": "Keine",
     "selectLocation": "Standort auswählen",
-    "selectBoard": "Board auswählen *",
     "assignedTo": "Zugewiesen an",
     "assignToPlaceholder": "Zuweisen an",
     "additionalAgents": "Zusätzliche Agents",
     "additionalAgentsPlaceholder": "Zusätzliche Agents...",
     "selectCategory": "Kategorie auswählen",
     "selectItilCategory": "ITIL-Kategorie auswählen",
-    "selectStatus": "Status auswählen *",
-    "selectPriority": "Priorität auswählen *",
+    "selectPriority": "Priorität auswählen",
     "dueDate": "Fälligkeitsdatum",
     "selectDate": "Datum auswählen",
     "timePlaceholder": "Uhrzeit",
@@ -1082,8 +1082,7 @@
     "teamAssignmentFailed": "Ticket wurde erstellt, aber die Teamzuweisung ist fehlgeschlagen",
     "tagCreationFailed_one": "{{count}} Tag konnte nicht erstellt werden",
     "tagCreationFailed_other": "{{count}} Tags konnten nicht erstellt werden",
-    "requiredFieldsHeading": "Bitte fülle die erforderlichen Felder aus:",
-    "titlePlaceholder": "Ticket-Titel *",
+    "titlePlaceholder": "Ticket-Titel",
     "descriptionPlaceholder": "Beschreibung",
     "noContactsForClient": "Keine Kontakte für den ausgewählten Kunden",
     "selectContact": "Kontakt auswählen",
@@ -1091,15 +1090,13 @@
     "defaultSuffix": "(Standard)",
     "noLocationsForClient": "Keine Standorte für den ausgewählten Kunden",
     "unnamedLocation": "Unbenannter Standort",
-    "boardPlaceholder": "Board auswählen *",
+    "boardPlaceholder": "Board auswählen",
     "assignTo": "Zuweisen an",
     "addTeamMembers": "Teammitglieder hinzufügen",
-    "statusPlaceholder": "Status auswählen *",
+    "statusPlaceholder": "Status auswählen",
     "priorityCalculated": "Priorität (berechnet)",
     "showPriorityMatrix": "ITIL-Prioritätsmatrix anzeigen",
-    "submit": "Ticket hinzufügen",
-    "submitting": "Wird hinzugefügt...",
-    "createAndView": "Erstellen + Ticket anzeigen",
+    "saveAndOpen": "Speichern und öffnen",
     "openingTicket": "Ticket wird geöffnet…",
     "continueEditing": "Weiter bearbeiten",
     "clipboardDraftMessage": "Diese Schnellanlage-Beschreibung enthält eingefügte Bilder, die noch keinem gespeicherten Ticket angehängt wurden. Weiter bearbeiten oder die vorgemerkten Bilder löschen und schließen?",
@@ -1371,7 +1368,7 @@
       "copySuccess": "{{created}} Kategorien kopiert; {{skipped}} bereits vorhandene übersprungen.",
       "copyFailed": "Kopieren fehlgeschlagen",
       "editCategory": "Kategorie bearbeiten",
-      "categoryName": "Kategoriename *",
+      "categoryName": "Kategoriename",
       "enterCategoryName": "Kategoriename eingeben",
       "selectBoard": "Ein Board auswählen",
       "displayOrder": "Anzeigereihenfolge",
@@ -1424,11 +1421,10 @@
       "noBoard": "Kein Board",
       "loadingBoards": "Boards werden geladen…",
       "boardRequiredHelp": "Erforderlich für Kategorien der obersten Ebene",
-      "parentCategoryOptional": "Übergeordnete Kategorie (optional)",
+      "parentCategory": "Übergeordnete Kategorie",
       "selectParentCategory": "Übergeordnete Kategorie auswählen",
       "parentHelpWithBoard": "Wählen Sie eine übergeordnete Kategorie aus, um eine Unterkategorie zu erstellen, oder lassen Sie das Feld für die oberste Ebene leer",
       "parentHelpWithoutBoard": "Wählen Sie zuerst ein Board oder eine übergeordnete Kategorie aus, um deren Board zu übernehmen",
-      "creating": "Wird erstellt...",
       "copySourceLabel": "Quellboard auswählen",
       "copyTargetLabel": "Zielboard auswählen",
       "copyEmpty": "Keine Kategorien auf diesem Board.",
@@ -1672,16 +1668,17 @@
     "selectBoardForImport": "Bitte wählen Sie ein Board für die importierten Kategorien aus",
     "importParentCategoriesRequired": "Unterkategorien können nicht ohne ihre übergeordneten Kategorien importiert werden. Bitte wählen Sie auch Folgendes aus: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Bitte wählen Sie einen Kunden aus",
-      "boardRequired": "Bitte wählen Sie ein Board aus",
-      "statusRequired": "Bitte wählen Sie einen Status aus",
-      "priorityRequired": "Bitte wählen Sie eine Priorität aus",
-      "impactRequired": "Bitte wählen Sie eine Auswirkung aus",
-      "urgencyRequired": "Bitte wählen Sie eine Dringlichkeit aus"
+      "clientRequired": "Wählen Sie ein Unternehmen aus.",
+      "boardRequired": "Wählen Sie ein Board aus.",
+      "statusRequired": "Wählen Sie einen Status aus.",
+      "priorityRequired": "Wählen Sie eine Priorität aus.",
+      "impactRequired": "Wählen Sie eine Auswirkung aus.",
+      "urgencyRequired": "Wählen Sie eine Dringlichkeit aus.",
+      "titleRequired": "Geben Sie einen Titel ein."
     },
     "category": {
-      "nameRequired": "Der Kategoriename ist erforderlich",
-      "boardRequiredForTopLevel": "Für Kategorien der obersten Ebene ist ein Board erforderlich"
+      "nameRequired": "Geben Sie einen Kategorienamen ein.",
+      "boardRequiredForTopLevel": "Wählen Sie ein Board oder eine übergeordnete Kategorie aus."
     },
     "materials": {
       "productRequired": "Bitte wählen Sie ein Produkt aus",
@@ -1767,7 +1764,8 @@
       "closedMasterChoiceNotAllowed": "Diese Auswahl ist für dieses Haupt-Ticket nicht zulässig. Wählen Sie eine der folgenden Optionen: {{choices}}.",
       "choiceOnOpenMaster": "Diese Auswahl gilt nur, wenn das Haupt-Ticket des Bündels geschlossen ist.",
       "closeRuleFailed": "Dieses Ticket kann noch nicht geschlossen werden: {{reason}}",
-      "reopenUnavailable": "Das Haupt-Ticket kann nicht wieder geöffnet werden, da kein offener Ticketstatus konfiguriert ist."
+      "reopenUnavailable": "Das Haupt-Ticket kann nicht wieder geöffnet werden, da kein offener Ticketstatus konfiguriert ist.",
+      "masterClosedStateMismatch": "Der bestehende Bündel-Master und das als neuer Master gewählte Ticket müssen beide offen oder beide geschlossen sein. Öffnen oder schließen Sie zuerst eines der beiden Tickets."
     },
     "ticket": {
       "validationDetails": "Bitte korrigieren Sie die Ticketangaben: {{details}}",
@@ -1951,6 +1949,10 @@
       "masterBanner": "Dieses Ticket ist das Hauptticket eines Bündels ({{count}} Untertickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflow-Felder sind gesperrt; arbeiten Sie am Master-Ticket.",
       "childLinkedNotice": "Es ist mit dem Master verknüpft und wird eigenständig verwaltet.",
+      "makeMaster": "Zum Master machen",
+      "promoteConfirmTitle": "Bündel-Master ändern?",
+      "promoteConfirmMessage": "{{newMaster}} zum Master dieses Bündels machen? Die Einstellungen des Bündels (Modus, Wiedereröffnung bei Antwort eines Untertickets) wechseln zu {{newMaster}}, und der bisherige Master {{oldMaster}} wird zum Unterticket.",
+      "promoteConfirmLabel": "Zum Master machen",
       "multipleClients": "Mehrere Kunden",
       "mode": "Modus: {{mode}}",
       "unbundle": "Bündel auflösen",
@@ -3463,7 +3465,8 @@
       "entries": {
         "all": "Alle Einträge",
         "activity": "Nur Aktivitäten",
-        "comments": "Nur Kommentare"
+        "comments": "Nur Kommentare",
+        "sla": "Nur SLA"
       },
       "entryType": "Typ",
       "eventType": "Ereignis",
@@ -3724,6 +3727,42 @@
       "reactFailed": "Die Reaktion konnte nicht aktualisiert werden.",
       "deleteTitle": "Diese Nachricht löschen?",
       "deleteMessage": "Die Nachricht und ihre Dateien werden entfernt."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Antwort-SLA",
+      "resolution": "Lösungs-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Ergebnis",
+      "at": "Abgeschlossen",
+      "dueAt": "Fällig"
+    },
+    "value": {
+      "none": "Nicht festgelegt",
+      "met": "Eingehalten",
+      "breached": "Verletzt"
+    },
+    "actor": {
+      "engine": "SLA-Überwachung",
+      "unknownUser": "Ein Benutzer"
+    },
+    "correction": {
+      "title": "{{actor}} hat {{phase}} korrigiert",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Grund: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: Verletzungswarnung gesendet",
+      "warning": "{{phase}}: Warnung bei {{percent}} % gesendet",
+      "generic": "{{phase}}: Warnung gesendet"
+    },
+    "outcome": {
+      "met": "{{phase}}: als eingehalten erfasst",
+      "breached": "{{phase}}: als verletzt erfasst",
+      "recorded": "{{phase}}: Ergebnis erfasst"
     }
   }
 }

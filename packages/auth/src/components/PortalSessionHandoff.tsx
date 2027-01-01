@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Spinner, Button } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface PortalSessionHandoffProps {
   ott: string | null;
@@ -154,14 +155,14 @@ export default function PortalSessionHandoff({
     })();
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-border-50))] px-6 py-24">
-        <div className="max-w-md rounded-lg bg-card p-8 shadow-lg">
+      <PublicPage className="bg-[rgb(var(--color-border-50))]">
+        <div className="rounded-lg bg-card p-card shadow-lg">
           <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{t('auth.handoff.failedTitle', 'We couldn’t finalize your login')}</h1>
-          <p className="mt-4 text-[rgb(var(--color-text-600))]">
+          <p className="mt-title text-[rgb(var(--color-text-600))]">
             {errorMessage}
           </p>
 
-          <div className="mt-6 space-y-3">
+          <div className="mt-block space-y-field">
             <Button id="return-to-signin-button" className="w-full" onClick={handleReturnToSignin}>
               {t('auth.verify.returnToSignIn', 'Return to sign in')}
             </Button>
@@ -170,19 +171,19 @@ export default function PortalSessionHandoff({
             </p>
           </div>
         </div>
-      </div>
+      </PublicPage>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[rgb(var(--color-border-50))] px-6 py-24">
-      <div className="flex items-center gap-3 rounded-lg bg-card px-6 py-5 shadow-md">
+    <PublicPage className="bg-[rgb(var(--color-border-50))]">
+      <div className="flex items-center gap-toolbar rounded-lg bg-card p-card shadow-md">
         <Spinner size="sm" className="text-[rgb(var(--color-primary-500))]" />
         <div>
           <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('auth.handoff.preparing', 'Preparing your secure session')}</p>
           <p className="text-sm text-[rgb(var(--color-text-500))]">{t('auth.handoff.preparingHint', 'Hold tight—this usually takes just a second.')}</p>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 }

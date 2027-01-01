@@ -312,10 +312,10 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
       headerIcon={<Eye className="w-5 h-5" />}
       count={watchList.length}
     >
-      <div className="space-y-3">
+      <div className="space-y-block">
         {/* Add watcher section */}
         <Tabs value={watcherAddMode} onValueChange={(value) => handleModeChange(value)}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mx-6 px-6">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <TabsList className="gap-0 flex-1 min-w-max">
               <TabsTrigger value="client-contact" className="px-2 py-1 text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.contact', 'Contact')}
@@ -342,7 +342,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 mt-2">
+          <div className="flex items-center gap-toolbar mt-head">
               {watcherAddMode === 'client-contact' ? (
                 <ContactPicker
                   id={contactScope === 'all' ? `${id}-all-contacts-picker` : `${id}-contact-picker`}
@@ -440,11 +440,11 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
             {t('watchList.empty', 'No watchers added.')}
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {watchList.map((entry) => (
               <div
                 key={entry.email}
-                className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
+                className="flex items-center gap-toolbar px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
               >
                 <Checkbox
                   checked={entry.active}

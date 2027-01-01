@@ -6,6 +6,7 @@
       "security": "Segurança",
       "sso": "Login único",
       "apiKeys": "Chaves de API",
+      "apiAndMcp": "API e MCP",
       "notifications": "Notificações",
       "calendar": "Calendário",
       "keyboardShortcuts": "Atalhos de teclado",
@@ -100,6 +101,7 @@
       "userRoles": "Funções de usuário",
       "policies": "Políticas",
       "apiKeys": "Chaves de API",
+      "apiAndMcp": "API e MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Provisionamento de usuários",
       "servicePrincipals": "Principais de serviço"
@@ -901,6 +903,33 @@
         "active": "Ativo na origem",
         "inactive": "Inativo na origem"
       }
+    },
+    "mcpConnections": {
+      "title": "Clientes MCP conectados",
+      "description": "Os aplicativos de IA que os usuários conectaram ao AlgaPSA por meio do MCP. Cada aplicativo funciona com as permissões do seu proprietário. A data da última atividade é aproximada: mostra quando o aplicativo renovou o acesso pela última vez.",
+      "searchPlaceholder": "Pesquisar por proprietário ou aplicativo",
+      "columns": {
+        "owner": "Proprietário",
+        "app": "Aplicativo",
+        "host": "Host",
+        "connected": "Conectado",
+        "lastActive": "Última atividade (aprox.)",
+        "actions": "Ações"
+      },
+      "inactiveOwner": "Inativo",
+      "unknownOwner": "Proprietário desconhecido",
+      "neverActive": "Nunca",
+      "empty": "Não há clientes conectados.",
+      "disconnect": "Desconectar",
+      "subscriptionsLink": "Ver assinaturas MCP",
+      "dialog": {
+        "title": "Desconectar cliente",
+        "message": "Desconectar “{{app}}”? Esta conexão pertence a {{owner}}. O acesso termina imediatamente e as assinaturas de eventos do cliente também serão excluídas. Para reconectar, o proprietário precisará autorizar o aplicativo novamente."
+      },
+      "errors": {
+        "loadFailed": "Falha ao carregar as conexões.",
+        "disconnectFailed": "Falha ao desconectar."
+      }
     }
   },
   "platformUpdates": {
@@ -981,6 +1010,10 @@
       "invalidExpiration": "Escolha uma data de expiração válida para esta chave de API.",
       "notFound": "Chave de API não encontrada.",
       "rateLimitsPositive": "Os limites de taxa da API devem ser números inteiros positivos."
+    },
+    "mcpConnections": {
+      "internalOnly": "Permissão negada: o gerenciamento de conexões MCP é restrito a usuários internos",
+      "notFound": "Conexão não encontrada."
     },
     "webhooks": {
       "invalidInput": "Verifique as configurações do webhook e tente novamente.",

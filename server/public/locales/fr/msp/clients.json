@@ -1701,7 +1701,7 @@
       "transcriptPermissionDenied": "Microsoft a refusé l'accès à la transcription. Demandez à votre administrateur Teams de vérifier les autorisations."
     },
     "quickAdd": {
-      "clientRequired": "Sélectionnez un client pour cette interaction",
+      "clientRequired": "Sélectionnez un client.",
       "contactPlaceholder": "Sélectionner un contact",
       "selectClientFirst": "Sélectionnez d’abord un client",
       "teams": {
@@ -1731,7 +1731,7 @@
         "checkingCapability": "Vérification de la disponibilité des réunions Teams...",
         "createFailed": "Échec de la création de la réunion Teams",
         "createToggle": "Créer une réunion Teams",
-        "endRequired": "L'heure de fin est requise pour créer une réunion Teams",
+        "endRequired": "Saisissez une heure de fin. La réunion Teams en a besoin.",
         "invitesDisabled": "Les invitations par e-mail sont désactivées dans les paramètres de l'intégration Teams : les participants ne seront pas notifiés par Microsoft.",
         "invitesSummary": "Microsoft enverra des invitations de calendrier par e-mail à : {{recipients}}.",
         "invitesSummaryYou": "vous (créateur)",
@@ -1742,7 +1742,7 @@
           "not_configured": "L'intégration Teams n'a pas été configurée."
         },
         "scheduleSummary": "Une entrée de planification sera ajoutée à votre calendrier AlgaPSA.",
-        "startRequired": "L'heure de début est requise pour créer une réunion Teams",
+        "startRequired": "Saisissez une heure de début. La réunion Teams en a besoin.",
         "unavailable": "La création de réunions Teams n'est pas disponible pour ce locataire."
       },
       "loadFailed": "Impossible de charger les options d'interaction. Réessayez.",
@@ -1759,24 +1759,16 @@
         "placeholder": "Sélectionner un utilisateur"
       },
       "endBeforeStart": "L'heure de fin doit être égale ou postérieure à l'heure de début.",
-      "endBeforeStartShort": "L'heure de fin doit être égale ou postérieure à l'heure de début",
       "rangeTooLong": "Les interactions ne peuvent pas durer plus de 24 heures.",
       "reflectionLabel": "Ajout rapide d'une interaction",
-      "validationIntro": "Veuillez corriger les erreurs suivantes :",
-      "typeRequired": "Veuillez sélectionner un type d'interaction",
-      "titleRequired": "Le titre est obligatoire",
+      "typeRequired": "Sélectionnez un type d’interaction.",
+      "titleRequired": "Saisissez un titre.",
       "loadingEditor": "Chargement de l'éditeur...",
       "dialog": {
-        "createTitle": "Ajouter une nouvelle interaction",
+        "createTitle": "Nouvelle interaction",
         "editTitle": "Modifier l'interaction"
       },
       "actions": {
-        "cancel": "Annuler",
-        "cancelHelper": "Annuler la création ou la modification de cette interaction",
-        "save": "Enregistrer l'interaction",
-        "saveHelper": "Créer cette nouvelle interaction",
-        "update": "Mettre à jour l'interaction",
-        "updateHelper": "Enregistrer les modifications de cette interaction",
         "close": "Fermer la boîte de dialogue",
         "closeHelper": "Fermer la boîte de dialogue de l'interaction"
       },
@@ -1788,9 +1780,9 @@
         },
         "title": {
           "label": "Titre de l'interaction",
-          "helper": "Saisissez un titre descriptif pour cette interaction",
-          "placeholder": "Titre"
+          "helper": "Saisissez un titre descriptif pour cette interaction"
         },
+        "titleShort": "Titre",
         "notes": {
           "label": "Notes sur l'interaction",
           "helper": "Ajoutez des notes détaillées sur cette interaction"

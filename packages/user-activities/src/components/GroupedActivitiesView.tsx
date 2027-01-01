@@ -234,7 +234,7 @@ function SortableActivityRow({ activity, onActionComplete, onOpenDrawer, readOnl
       data-activity-key={`${activity.type}:${activity.id}`}
       data-highlighted={highlighted ? 'true' : undefined}
       className={cn(
-        'relative flex items-center gap-3 px-3 py-2 border-b border-border/50 bg-background',
+        'relative flex items-center gap-block px-3 py-2 border-b border-border/50 bg-background',
         'hover:bg-muted/30 transition-colors group'
       )}
     >
@@ -348,7 +348,7 @@ function GroupedViewColumnHeader({
   };
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
+    <div className="flex items-center gap-block px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
       <div className="flex-shrink-0 w-5" aria-hidden="true" />
       <div className="flex-shrink-0 w-6" aria-hidden="true" />
       {renderHeader('title', t('groupedView.columns.title', { defaultValue: 'Title' }), 'flex-1 min-w-0')}
@@ -797,12 +797,12 @@ export function GroupedActivitiesView({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="space-y-4" ref={containerRef}>
+      <div className="space-y-field" ref={containerRef}>
         {/* Toolbar — group management is hidden when viewing another user's groups */}
         {!readOnly && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {showNewGroupInput ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="new-group-name"
                 value={newGroupName}
@@ -899,13 +899,13 @@ export function GroupedActivitiesView({
 
       <DragOverlay>
         {activeActivity && (
-          <div className="bg-background shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-2 max-w-md">
+          <div className="bg-background shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
             {getTypeIcon(activeActivity.type)}
             <span className="text-sm font-medium truncate">{activeActivity.title}</span>
           </div>
         )}
         {activeGroup && (
-          <div className="bg-card shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-2 max-w-md">
+          <div className="bg-card shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
             <GripVertical className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-semibold truncate">{activeGroup.groupName}</span>
             <Badge variant="default" className="text-xs">
@@ -995,7 +995,7 @@ function GroupSection({
       className="border border-border rounded-md bg-card"
     >
       {/* Group header */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-muted/30 border-b border-border">
+      <div className="flex items-center gap-toolbar px-3 py-2 bg-muted/30 border-b border-border">
         {/* Group drag handle (hidden in read-only mode) */}
         {!readOnly && (
           <button
@@ -1024,7 +1024,7 @@ function GroupSection({
         </button>
 
         {isEditing ? (
-          <div className="flex-1 flex items-center gap-2">
+          <div className="flex-1 flex items-center gap-toolbar">
             <Input
               id={`rename-${group.groupId}`}
               value={editedGroupName}
@@ -1126,7 +1126,7 @@ function GroupSection({
         <SortableContext id={group.groupId} items={itemIds} strategy={verticalListSortingStrategy}>
           <DroppableContainer id={group.groupId} className="min-h-[48px]">
             {group.activities.length === 0 ? (
-              <div className="py-6 px-3 text-center text-xs text-muted-foreground">
+              <div className="py-empty px-3 text-center text-xs text-muted-foreground">
                 {group.isDefault
                   ? t('groupedView.defaultGroupEmpty', { defaultValue: 'New work assigned to you will appear here' })
                   : t('groupedView.dropActivitiesHere', { defaultValue: 'Drop activities here' })}
@@ -1175,6 +1175,7 @@ function UngroupedSection({
   onClearForceExpanded,
 }: UngroupedSectionProps) {
   const { t } = useTranslation('msp/user-activities');
+  // LEVERAGE: friction preference-lane — each useUserPreference runs two serial server actions (getCurrentUser, then getUserPreference) on the one serial server-action lane, so this page's preferences queue behind each other; useUserPreferencesBatch would collapse them.
   const { value: savedCollapsed, setValue: setCollapsed } = useUserPreference<boolean>(
     'activitiesUngroupedCollapsed',
     { defaultValue: false, localStorageKey: 'activitiesUngroupedCollapsed', debounceMs: 300 }
@@ -1188,7 +1189,7 @@ function UngroupedSection({
   return (
     <div className="border border-dashed border-border rounded-md bg-background">
       <div
-        className="flex items-center gap-2 px-3 py-2 bg-muted/10 border-b border-dashed border-border cursor-pointer"
+        className="flex items-center gap-toolbar px-3 py-2 bg-muted/10 border-b border-dashed border-border cursor-pointer"
         onClick={() => {
           // Toggling while force-expanded only drops the local override (the saved preference
           // is still "collapsed", so the section collapses without a write).
@@ -1214,7 +1215,7 @@ function UngroupedSection({
       <SortableContext id={UNGROUPED_ID} items={itemIds} strategy={verticalListSortingStrategy}>
         <DroppableContainer id={UNGROUPED_ID} className="min-h-[48px]">
           {activities.length === 0 ? (
-            <div className="py-4 px-3 text-center text-xs text-muted-foreground">
+            <div className="py-empty px-3 text-center text-xs text-muted-foreground">
               {t('groupedView.allInGroups', { defaultValue: 'All activities are in groups' })}
             </div>
           ) : (

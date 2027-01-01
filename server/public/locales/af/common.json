@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialDaysRemaining_many": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialExpiresIn_few": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
-    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou."
+    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialWithWrongTenantLicense": "Pro-proeftydperk aktief tot {{date}}. Die gestoorde lisensie is vir ’n ander toestel uitgereik en neem nie daarna oor nie. Aktiveer die regte lisensie om Pro te behou."
   },
   "nav": {
     "dashboard": "Kontrolepaneel",
@@ -176,7 +177,10 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”"
+    "useCustomValue": "Gebruik “{{value}}”",
+    "attention_one": "{{count}} veld verg aandag",
+    "attention_other": "{{count}} velde verg aandag",
+    "helpFor": "Hulp vir {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuwe kliënt",
@@ -1153,7 +1157,8 @@
       "edit": "Wysig",
       "upload": "Laai op",
       "closePreview": "Sluit voorskou",
-      "cancel": "Kanselleer"
+      "cancel": "Kanselleer",
+      "close": "Sluit"
     },
     "viewMode": {
       "grid": "Rooster",
@@ -1644,12 +1649,42 @@
       "system": "Stelsel"
     }
   },
+  "datePicker": {
+    "clear": "Vee uit",
+    "today": "Vandag",
+    "tomorrow": "Môre",
+    "yesterday": "Gister",
+    "selectToday": "Kies vandag",
+    "openCalendar": "Maak kalender oop",
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand",
+    "previousYear": "Vorige jaar",
+    "nextYear": "Volgende jaar",
+    "monthAndYear": "Kies maand en jaar",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "jjjj"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Sluit",
+    "empty": "leeg",
+    "footerBoth": "Kies ’n dag om voort te gaan, kies ’n tyd om te stoor en te sluit",
+    "footerDateOnly": "Kies ’n dag om te stoor en te sluit",
+    "footerTimeOnly": "Kies ’n tyd om te stoor en te sluit",
+    "invalidDate": "Nie ’n datum nie, waarde bly: {{value}}",
+    "invalidTime": "Nie ’n tyd nie, waarde bly: {{value}}",
+    "unavailableDate": "Daardie dag kan nie gekies word nie, waarde bly: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Kies tyd",
-    "hour": "Uur",
-    "minute": "Minuut",
-    "period": "Voormiddag of namiddag",
-    "open": "Maak tydkieser oop"
+    "open": "Maak tydkieser oop",
+    "heading": "Tyd",
+    "format": {
+      "hour": "uu",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Kies tydsone...",
@@ -1779,7 +1814,7 @@
       "documentTitle": "Magtig {{client}}",
       "consentTitle": "Magtig toegang",
       "consentRequest": "<strong>{{client}}</strong> versoek toegang tot AlgaPSA <em>met u identiteit</em>.",
-      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Instellings → MCP ontkoppel.",
+      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Profiel → API en MCP ontkoppel.",
       "approve": "Keur goed",
       "deny": "Weier"
     },
@@ -2648,7 +2683,9 @@
     "boards": "Terug na borde",
     "clients": "Terug na kliënte",
     "contacts": "Terug na kontakpersone",
+    "contact": "Terug na kontakpersoon",
     "assets": "Terug na bates",
+    "asset": "Terug na bate",
     "siteAudits": "Terug na vestigingsoudits",
     "licenses": "Terug na lisensies",
     "projects": "Terug na projekte",
@@ -2674,6 +2711,8 @@
     "taxRates": "Terug na belastingtariewe",
     "quickBooksSettings": "Terug na QuickBooks-instellings",
     "serviceRequests": "Terug na diensversoeke",
+    "serviceRequest": "Terug na diensversoek",
+    "surveyTemplates": "Terug na opnamesjablone",
     "myRequests": "Terug na my versoeke",
     "knowledgeBase": "Terug na kennisbasis",
     "articles": "Terug na artikels",

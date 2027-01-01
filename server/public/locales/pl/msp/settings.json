@@ -2580,20 +2580,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Utwórz sekret",
+      "createTitle": "Nowy sekret",
       "editTitle": "Edytuj sekret",
       "deleteTitle": "Usuń sekret",
       "fields": {
         "name": {
-          "label": "Nazwa *",
+          "label": "Nazwa",
           "placeholder": "MY_API_KEY",
           "help": "Używaj tylko wielkich liter, cyfr i znaków podkreślenia"
         },
         "value": {
-          "label": "Wartość *",
+          "label": "Wartość",
           "placeholder": "Wprowadź wartość sekretu",
           "editPlaceholder": "Wprowadź nową wartość, aby zaktualizować",
-          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość"
+          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość",
+          "show": "Pokaż wartość",
+          "hide": "Ukryj wartość"
         },
         "description": {
           "label": "Opis",
@@ -2610,8 +2612,6 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz sekret",
-        "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
         "deleting": "Usuwanie..."
       }
@@ -2626,10 +2626,9 @@
         "loadFailed": "Nie udało się załadować sekretów",
         "deleteFailed": "Nie udało się usunąć sekretu",
         "saveFailed": "Nie udało się zapisać sekretu",
-        "nameRequired": "Nazwa sekretu jest wymagana",
-        "valueRequired": "Wartość sekretu jest wymagana",
-        "noChanges": "Brak zmian do zapisania",
-        "fixValidation": "Popraw błędy walidacji"
+        "nameRequired": "Wpisz nazwę sekretu.",
+        "valueRequired": "Wpisz wartość sekretu.",
+        "noChanges": "Nic się nie zmieniło. Wpisz nową wartość lub opis albo anuluj."
       },
       "permissionDenied": "Nie masz uprawnień do wyświetlania sekretów."
     }
@@ -2952,6 +2951,7 @@
         "settings": "ustawienia wyświetlania i wartości domyślne",
         "conditions": "warunki",
         "opportunity": "powiązana szansa sprzedaży",
+        "invoice_numbering": "kto nadał numer faktury (numer wciąż oczekujący na Xero trafia jako zwykły numer faktury, z numerem tymczasowym, który miał)",
         "additional_fields": "dodatkowe pola",
         "billing_layout": "wybrany układ",
         "contract_template": "źródłowy szablon umowy",
@@ -6047,13 +6047,19 @@
       "empty": "Brak połączonych klientów.",
       "meta": "{{host}} · połączono {{date}}",
       "disconnect": "Odłącz",
+      "serverUrl": {
+        "label": "Adres serwera MCP",
+        "help": "Dodaj ten adres w swojej aplikacji AI, aby ją połączyć.",
+        "copied": "Adres skopiowany",
+        "copyFailed": "Nie można skopiować adresu."
+      },
       "errors": {
         "load": "Nie udało się załadować połączeń.",
         "disconnect": "Nie udało się rozłączyć."
       },
       "dialog": {
         "title": "Odłącz klienta",
-        "message": "Czy chcesz odłączyć klienta „{{name}}”? Natychmiast utraci dostęp i przed ponownym połączeniem będzie wymagać ponownej autoryzacji.",
+        "message": "Odłączyć klienta „{{name}}”? Natychmiast straci dostęp, a jego subskrypcje zdarzeń zostaną usunięte. Ponowne połączenie wymaga ponownej autoryzacji.",
         "confirm": "Odłącz",
         "cancel": "Anuluj"
       }

@@ -29,11 +29,11 @@ export function LateHourlyTimeNotices({ notices }: LateHourlyTimeNoticesProps) {
   const outside = notices.length - waiting;
 
   return (
-    <Alert variant="info" className="mb-4" data-testid="late-hourly-time-notices">
+    <Alert variant="info" className="mb-block" data-testid="late-hourly-time-notices">
       <AlertDescription>
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-toolbar">
           <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="w-full space-y-3">
+          <div className="w-full space-y-block">
             <h4 className="font-semibold">
               {t('automaticInvoices.lateTime.title', { defaultValue: 'Late approved hourly time' })}
             </h4>

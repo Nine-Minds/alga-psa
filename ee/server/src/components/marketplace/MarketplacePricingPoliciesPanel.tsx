@@ -24,6 +24,8 @@ import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import {
@@ -425,7 +427,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2 [&>*]:shrink-0">
+            <div className="flex items-center gap-toolbar [&>*]:shrink-0">
               <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
@@ -451,7 +453,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="marketplace-policy-dialog-cancel"
         type="button"
@@ -509,7 +511,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {loading ? (
         <LoadingIndicator
           layout="stacked"
-          className="py-card"
+          className="py-empty"
           text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
           spinnerProps={{ size: 'sm' }}
         />
@@ -547,7 +549,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         footer={dialogFooter}
       >
         <DialogContent>
-          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="mt-2 space-y-4">
+          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
             {validationError && (
               <Alert id="marketplace-policy-form-error" variant="destructive">
                 <AlertDescription>{validationError}</AlertDescription>
@@ -583,7 +585,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-mode">
                   {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
@@ -659,7 +661,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-timing">
                   {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
@@ -707,7 +709,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-unit">
                   {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}
@@ -723,11 +725,11 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 <Label htmlFor="marketplace-policy-effective-start">
                   {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
                 </Label>
-                <Input
+                <DatePicker
                   id="marketplace-policy-effective-start"
-                  type="date"
-                  value={draft.effectiveStart}
-                  onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
+                  clearable
+                  value={dateFromString(draft.effectiveStart)}
+                  onChange={(date) => setDraft({ ...draft, effectiveStart: dateToString(date) })}
                   required
                 />
               </div>

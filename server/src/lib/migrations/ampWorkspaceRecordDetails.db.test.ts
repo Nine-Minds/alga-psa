@@ -234,11 +234,15 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
   ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind', conversation_threads: 'conversation_id' }],
   ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency', contacts: 'portal_visibility_group_id' }],
 ];
-/** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
+/**
+ * Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, which service account wrote a record,
+ * and the board option for email conversations, which are declared as a whole and stay at the source.
+ */
 const LEFT_BEHIND_ENTERPRISE: Readonly<Record<string, string>> = {
   organizations: 'entra_tenant_id entra_primary_domain', contacts: `entra_object_id entra_sync_source last_entra_sync_at entra_user_principal_name entra_account_enabled entra_sync_status
     entra_sync_status_reason`,
   tickets: 'title_index entered_via_principal_id', ticket_comments: 'note_index created_via_principal_id', documents: 'content_index', workspaces: 'service_principal_limit',
+  work_boards: 'inbound_reply_reopen_email_conversations_enabled',
   work_items: 'created_via_principal_id', time_sheets: 'approved_via_principal_id', calendar_entries: 'created_via_principal_id', interactions: 'created_via_principal_id', work_activity: 'via_principal_user_id',
 };
 

@@ -142,7 +142,7 @@ export function ProviderListRow({ id, mark, name, description, badges, state, no
   if (cards) {
     return (
       <Card id={id} role="listitem" className={cn('relative flex flex-col gap-card-head p-card', !action.disabled && 'hover:bg-muted/50')}>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-block gap-y-1">
           <div className="flex min-w-0 items-center gap-3">
             {mark}
             {title}
@@ -160,7 +160,7 @@ export function ProviderListRow({ id, mark, name, description, badges, state, no
       id={id}
       role="listitem"
       className={cn(
-        'relative flex min-h-16 flex-col gap-x-4 gap-y-2 px-card-x py-list-row sm:flex-row sm:items-center',
+        'relative flex min-h-16 flex-col gap-x-block gap-y-2 px-card-x py-list-row sm:flex-row sm:items-center',
         !action.disabled && 'hover:bg-muted/50',
       )}
     >
@@ -171,7 +171,7 @@ export function ProviderListRow({ id, mark, name, description, badges, state, no
           {text}
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-block gap-y-2">
         {state}
         {button}
       </div>

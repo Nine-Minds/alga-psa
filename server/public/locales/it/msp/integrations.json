@@ -2477,13 +2477,16 @@
         "callbackUri": "URI di callback della casella di posta",
         "complete": {
           "consentDone": "Il tuo amministratore di Microsoft 365 ha approvato l'accesso. Ora puoi collegare una cassetta postale.",
+          "consentDoneCalendar": "Approvato dal tuo amministratore Microsoft 365. Ora puoi collegare una casella di posta o un calendario.",
           "consentPending": "Un amministratore di Microsoft 365 della tua organizzazione deve approvare l'accesso prima che sia possibile collegare le cassette postali.",
+          "consentPendingCalendar": "Un amministratore Microsoft 365 della tua organizzazione deve approvare l'accesso prima che le caselle di posta e i calendari possano connettersi.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft è pronto",
           "waiting": "In attesa dell'approvazione dell'amministratore"
         },
         "consent": {
           "confirmedDescription": "L'app Microsoft è pronta per autorizzare la casella di posta.",
+          "confirmedDescriptionCalendar": "L'app Microsoft è pronta per l'autorizzazione di caselle di posta e calendari.",
           "confirmedTitle": "Consenso amministratore confermato",
           "url": "URL per il consenso amministratore",
           "urlLabel": "URL di consenso",
@@ -2491,6 +2494,7 @@
         },
         "copied": "{{label}} copiato",
         "description": "Scegli come AlgaPSA si collega a Microsoft. Collegherai le cassette postali separatamente.",
+        "descriptionCalendar": "Scegli come AlgaPSA si connette a Microsoft. Collegherai le caselle di posta e i calendari separatamente.",
         "errors": {
           "automated": "Impossibile avviare la creazione automatica dell'app Microsoft.",
           "generic": "La configurazione dell'email Microsoft non è stata completata.",
@@ -2551,6 +2555,11 @@
           "description": "Connetti Microsoft 365 con l'applicazione fornita da AlgaPSA. Non occorre registrare un'app Entra.",
           "readyDescription": "L'app Microsoft è approvata e pronta per l'accesso alla cassetta postale.",
           "connectAction": "Collega una cassetta postale →",
+          "suppliedTitle": "Microsoft è pronto per la connessione",
+          "suppliedReadyDescriptionCalendar": "L'app Microsoft fornita da AlgaPSA è approvata. Puoi usarla per collegare cassette postali e calendari di Outlook.",
+          "connectCalendarAction": "Collega un calendario →",
+          "approveCalendarAction": "Approva l'accesso al calendario",
+          "approveCalendarHint": "Usa «Approva l'accesso al calendario» se il tuo amministratore Microsoft ha approvato questa app prima che il calendario fosse incluso.",
           "unavailableTitle": "Le credenziali Microsoft della piattaforma non sono disponibili",
           "unavailableDescription": "Questa distribuzione richiede un'app gestita dalla tua organizzazione. Usa la configurazione avanzata qui sotto per aggiungerne una."
         },
@@ -5449,6 +5458,14 @@
         },
         "connectNeedsAttention": "L’autorizzazione Xero è completata, ma la connessione richiede ancora attenzione. La sincronizzazione rimane sospesa.",
         "credentialsStoredDescription": "L’ID client e il segreto client sono archiviati in modo sicuro.",
+        "invoiceNumbering": {
+          "label": "Lascia che Xero assegni i numeri di fattura",
+          "hint": "Le nuove fatture ricevono il numero successivo di questa organizzazione Xero. Finché una fattura non è stata esportata, mostra un numero provvisorio e non può essere inviata al cliente. Le fatture già presenti in Xero mantengono il proprio numero.",
+          "prefixHint": "I numeri provvisori provengono da impostazioni di fatturazione → Numerazione. Usa un prefisso che Xero non utilizza mai, così un numero provvisorio non entra in conflitto con un numero assegnato da Xero.",
+          "enabledMessage": "Le fatture finalizzate da ora in poi riceveranno il numero da Xero.",
+          "disabledMessage": "Le fatture finalizzate da ora in poi manterranno il numero assegnato da Alga.",
+          "error": "Impossibile aggiornare la modalità di numerazione delle fatture."
+        },
         "ownApp": {
           "description": "AlgaPSA si connette tramite un'app Xero di proprietà della tua azienda. Configurala una volta, quindi clicca su “Connetti Xero”.",
           "stepsTitle": "Configura la tua app Xero",

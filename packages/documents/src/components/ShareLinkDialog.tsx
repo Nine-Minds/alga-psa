@@ -192,7 +192,7 @@ export default function ShareLinkDialog({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title={t('shareLinks.title', { defaultValue: 'Share link' })}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogDescription>
           {t('shareLinks.description', {
             name: documentName,
@@ -200,29 +200,29 @@ export default function ShareLinkDialog({
           })}
         </DialogDescription>
 
-        <div className="space-y-4 py-4">
+        <div className="space-y-field">
           {/* Existing Links */}
           {isLoading ? (
-            <div className="flex items-center justify-center py-8">
+            <div className="flex items-center justify-center py-empty">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
             </div>
           ) : (
             <>
               {existingLinks.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label className="text-sm font-medium">{t('shareLinks.activeLinks', {
                     defaultValue: 'Active links',
                   })}</Label>
-                  <div className="space-y-2 max-h-48 overflow-auto">
+                  <div className="space-y-board-card max-h-48 overflow-auto">
                     {existingLinks.map((link) => (
                       <div
                         key={link.share_id}
                         className="flex items-center justify-between p-2 rounded-md border bg-muted/30"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-toolbar min-w-0">
                           {getShareTypeIcon(link.share_type as ShareType)}
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-toolbar">
                               <Badge variant="outline" className="text-xs">
                                 {getShareTypeLabel(link.share_type as ShareType)}
                               </Badge>
@@ -252,7 +252,7 @@ export default function ShareLinkDialog({
                             id={`share-copy-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0"
+                            className="h-control w-control p-0"
                             onClick={() => handleCopy(link.token, link.share_id)}
                           >
                             {copiedId === link.share_id ? (
@@ -265,7 +265,7 @@ export default function ShareLinkDialog({
                             id={`share-open-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0"
+                            className="h-control w-control p-0"
                             onClick={() => window.open(getShareUrl(link.token), '_blank')}
                           >
                             <ExternalLink className="w-4 h-4" />
@@ -274,7 +274,7 @@ export default function ShareLinkDialog({
                             id={`share-revoke-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                            className="h-control w-control p-0 text-destructive hover:text-destructive"
                             onClick={() => handleRevoke(link.share_id)}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -288,7 +288,7 @@ export default function ShareLinkDialog({
 
               {/* Create New Link Form */}
               {showCreateForm ? (
-                <div className="space-y-4 border rounded-lg p-4">
+                <div className="space-y-field border rounded-lg p-tile">
                   <CustomSelect
                     label={t('shareLinks.typeLabel', { defaultValue: 'Share type' })}
                     options={shareTypeOptions}
@@ -298,7 +298,7 @@ export default function ShareLinkDialog({
                   />
 
                   {shareType === 'password' && (
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label>{t('shareLinks.types.password', { defaultValue: 'Password' })}</Label>
                       <Input
                         type="password"
@@ -327,7 +327,7 @@ export default function ShareLinkDialog({
                       onChange={setExpiryDate}
                       clearable
                       minDate={new Date()}
-                      placeholder={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
+                      label={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
                     />
                   )}
 
@@ -352,7 +352,7 @@ export default function ShareLinkDialog({
                     />
                   )}
 
-                  <div className="flex gap-2">
+                  <div className="flex gap-toolbar">
                     <Button
                       id="share-cancel"
                       variant="outline"

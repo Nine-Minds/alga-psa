@@ -52,7 +52,7 @@ const TimeEntryList = memo(function TimeEntryList({
   const { t } = useTranslation('msp/time-entry');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {entries.map((entry, index): React.JSX.Element => (
         <div key={entry?.entry_id || entry?.tempId || `entry-${index}`}>
           {editingIndex === index ? (

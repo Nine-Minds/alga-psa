@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
 import { toCalendarDateString } from '@alga-psa/core';
 import type { IService, ServiceContractLineCoverage } from '@alga-psa/types';
@@ -199,11 +200,11 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
   return (
     <Dialog isOpen={isOpen} onClose={handleClose} title={t('grant.title', { defaultValue: 'Grant hour block' })} id="grant-hour-block-dialog" data-automation-id="grant-hour-block-dialog">
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {servicesLoading ? (
-            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-control w-full" />
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="hb-grant-service">{t('sell.serviceLabel', { defaultValue: 'Service' })}</Label>
               <SearchableSelect
                 id="hb-grant-service"
@@ -218,8 +219,8 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="hb-grant-hours">{t('sell.hoursLabel', { defaultValue: 'Hours' })}</Label>
               <NumericInput
                 id="hb-grant-hours"
@@ -229,7 +230,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
                 onChange={(value) => setHours(numberToText(value))}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="hb-grant-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}</Label>
               <CurrencyInput
                 id="hb-grant-rate"
@@ -242,7 +243,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-grant-expiration">{t('sell.expirationLabel', { defaultValue: 'Expiration (optional)' })}</Label>
             <DatePicker
               id="hb-grant-expiration"
@@ -253,17 +254,16 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label>{t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}</Label>
-            <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
               {services.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
               ) : (
                 services.map((service) => (
-                  <label key={service.service_id} className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-[rgb(var(--color-border-200))]"
+                  <label key={service.service_id} className="flex cursor-pointer items-center gap-toolbar text-sm">
+                    <Checkbox
+                      id={`grant-hour-block-scope-${service.service_id}`}
                       checked={scopeServiceIds.has(service.service_id)}
                       onChange={() => toggleScope(service.service_id)}
                     />
@@ -274,7 +274,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-grant-reason">{t('grant.reasonLabel', { defaultValue: 'Reason' })}</Label>
             <TextArea id="hb-grant-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('grant.reasonPlaceholder', { defaultValue: 'Why are these hours being granted?' })} />
           </div>

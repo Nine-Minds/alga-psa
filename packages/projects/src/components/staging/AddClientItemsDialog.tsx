@@ -98,11 +98,11 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
 
   return (
     <Dialog id="staging-client-items-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Add client-provided item')}>
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Track equipment the client provides through staging and boxes. It never becomes stock and is never billed.')}
         </p>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-client-items-kind">{st('kind', 'What is it?')}</Label>
           <CustomSelect
             id="staging-client-items-kind"
@@ -115,7 +115,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
           />
         </div>
         {mode === 'client_asset' ? (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="staging-client-items-asset">{st('asset', 'Asset')}</Label>
             <AsyncSearchableSelect
               id="staging-client-items-asset"
@@ -136,8 +136,8 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             />
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2 space-y-2">
+          <div className="grid grid-cols-3 gap-field">
+            <div className="col-span-2 space-y-label">
               <Label htmlFor="staging-client-items-description">{st('description', 'Description')}</Label>
               <Input
                 id="staging-client-items-description"
@@ -146,7 +146,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
                 onChange={(event) => setDescription(event.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="staging-client-items-quantity">{st('quantity', 'Quantity')}</Label>
               <NumericInput
                 id="staging-client-items-quantity"
@@ -156,9 +156,12 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
                 onChange={setQuantity}
               />
             </div>
+            <p className="col-span-3 text-xs text-muted-foreground" id="staging-client-items-custody-note">
+              {st('clientItemNote', 'Items described in free text are tracked on this project only. They are not assets, so they do not enter equipment custody and will not appear in the custody queue. Pick a client asset instead to track it.')}
+            </p>
           </div>
         )}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-client-items-task">{st('task', 'Task')}</Label>
           <CustomSelect
             id="staging-client-items-task"

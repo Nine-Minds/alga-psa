@@ -265,8 +265,8 @@ export function UsageServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-field">
         <h3 className="text-md font-medium">
           {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
         </h3>
@@ -279,7 +279,7 @@ export function UsageServiceConfigPanel({
               'Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
           })}
         </p>
-        <div className="grid gap-4">
+        <div className="grid gap-field">
           {/* Measurement mode is the operator's billing intent for this
               service on this contract line: additive consumption entries that
               sum, or one replaceable count reported for each period. The
@@ -320,7 +320,7 @@ export function UsageServiceConfigPanel({
                 },
               ]}
             />
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-sm text-muted-foreground mt-help">
               {t('usageConfig.measurementMode.transitionNote', {
                 defaultValue:
                   'Changing the mode takes effect from the next unbilled service period. Recorded entries or counts already in an open period must be billed or removed first.',
@@ -341,9 +341,9 @@ export function UsageServiceConfigPanel({
               registerCustomUnit={registerTenantUnitOfMeasure}
             />
               {validationErrors.unitOfMeasure ? (
-              <p className="text-sm text-red-500 mt-1">{validationErrors.unitOfMeasure}</p>
+              <p className="text-sm text-red-500 mt-help">{validationErrors.unitOfMeasure}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {t('usageConfig.fields.unitOfMeasure.help', {
                   defaultValue: 'The unit used to measure usage (e.g., GB, User, Device)',
                 })}
@@ -371,9 +371,9 @@ export function UsageServiceConfigPanel({
               onChange={handleMinimumUsageChange}
             />
               {validationErrors.minimumUsage ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.minimumUsage}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.minimumUsage}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {measurementMode === 'period_total'
                     ? t('usageConfig.fields.minimumUsage.helpPeriodTotal', {
                         defaultValue:
@@ -387,7 +387,7 @@ export function UsageServiceConfigPanel({
               )}
           </div>
 
-          <div className="flex items-center space-x-2 pt-2">
+          <div className="flex items-center space-x-toolbar pt-2">
             <Switch
               id={`${idPrefix}enable-tiered-pricing`}
               checked={enableTieredPricing}
@@ -403,7 +403,7 @@ export function UsageServiceConfigPanel({
 
           {enableTieredPricing && (
             <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
-              <div className="mb-2 flex justify-between items-center">
+              <div className="mb-head flex justify-between items-center">
                 <h4 className="font-medium">
                   {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
                 </h4>
@@ -419,22 +419,22 @@ export function UsageServiceConfigPanel({
               </div>
               
               {validationErrors.tiers && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{validationErrors.tiers}</AlertDescription>
                 </Alert>
               )}
               
               {tiers.length === 0 ? (
-                <p className="text-sm text-muted-foreground mb-2">
+                <p className="text-sm text-muted-foreground mb-head">
                   {t('usageConfig.tiers.empty', {
                     defaultValue: 'No tiers configured. Add a tier to define volume-based pricing.',
                   })}
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-field">
                   {tiers.map((tier, index) => (
-                    <div key={tier.id} className="grid grid-cols-12 gap-2 items-end border p-2 rounded-md bg-muted">
+                    <div key={tier.id} className="grid grid-cols-12 gap-field items-end border p-2 rounded-md bg-muted">
                       <div className="col-span-3">
                         <Label htmlFor={`${idPrefix}tier-${tier.id}-from`} className="text-xs">
                           {t('usageConfig.tiers.from', {
@@ -504,7 +504,7 @@ export function UsageServiceConfigPanel({
                 </div>
               )}
               
-              <p className="text-sm text-muted-foreground mt-3">
+              <p className="text-sm text-muted-foreground mt-help">
                 {t('usageConfig.tiers.help', {
                   defaultValue:
                     'Configure volume-based pricing tiers. Each tier applies its rate to usage that falls within its range.',

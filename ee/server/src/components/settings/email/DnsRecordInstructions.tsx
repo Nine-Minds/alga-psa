@@ -10,6 +10,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import type { DnsRecord, DnsLookupResult } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 interface DnsRecordInstructionsProps {
   records: DnsRecord[];
@@ -130,11 +131,12 @@ function CopyField({
     <div className="space-y-label">
       <Label className="text-xs text-gray-500">{label}</Label>
       <div className="flex items-start gap-toolbar">
-        <code
-          className={`flex min-h-control flex-1 items-center break-all rounded bg-gray-100 px-control-x py-fact text-xs ${muted ? 'text-gray-500' : 'text-gray-800'}`}
+        <Code
+          boxed
+          className={`flex min-h-control flex-1 items-center break-all px-control-x py-fact text-xs ${muted ? 'text-gray-500' : 'text-gray-800'}`}
         >
           {value}
-        </code>
+        </Code>
         <Button
           id={buttonId}
           variant="ghost"
@@ -162,7 +164,7 @@ function DetectedValues({ values }: { values: string[] }) {
       <ul className="list-inside list-disc space-y-fact">
         {values.map((value, valueIndex) => (
           <li key={`${value}-${valueIndex}`}>
-            <code className="break-all">{value}</code>
+            <Code className="break-all">{value}</Code>
           </li>
         ))}
       </ul>

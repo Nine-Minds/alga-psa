@@ -109,7 +109,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
   };
 
   return (
-    <div className="min-h-screen auth-page-surface">
+    <div className="flex min-h-screen flex-col auth-page-surface">
       <TwoFactorInput
         isOpen={isOpen2FA}
         onClose={() => setIsOpen2FA(false)}
@@ -124,8 +124,8 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         onClose={() => setIsAlertOpen(false)}
       />
 
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 p-8 flex justify-between items-center">
+      {/* Header: over the page beside the features, in a row of its own where the card takes the whole width */}
+      <div className="flex items-center justify-between p-page-edge lg:absolute lg:inset-x-0 lg:top-0">
         <a
           href="https://www.nineminds.com"
           target="_blank"
@@ -137,7 +137,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
             alt="Nine Minds"
             width={50}
             height={50}
-            className="rounded-full mr-4"
+            className="rounded-full mr-toolbar"
           />
           <div>
             <span className="text-2xl font-bold text-[rgb(var(--color-text-800))]">Nine Minds</span>
@@ -145,9 +145,9 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         </a>
       </div>
 
-      <div className="flex min-h-screen">
+      <div className="flex flex-1">
         {/* Left side with features */}
-        <div className="hidden lg:flex lg:w-1/2 p-12 flex-col justify-center items-center">
+        <div className="hidden lg:flex lg:w-1/2 p-page-edge flex-col justify-center items-center">
           <div className="max-w-lg">
             <a
               href="https://www.nineminds.com/alga-psa"
@@ -160,7 +160,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
                 alt="AlgaPSA"
                 width={200}
                 height={200}
-                className="rounded-full mb-8 mx-auto"
+                className="rounded-full mb-block mx-auto"
               />
             </a>
             <a
@@ -169,7 +169,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
               rel="noopener noreferrer"
               className="block hover:opacity-80 transition-opacity"
             >
-              <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-4 text-center">
+              <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-head text-center">
                 {t('signIn.hero.title', 'Professional services automation')}
               </h1>
             </a>
@@ -179,18 +179,18 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
               rel="noopener noreferrer"
               className="block hover:opacity-80 transition-opacity"
             >
-              <p className="text-lg text-[rgb(var(--color-text-600))] mb-2 text-center">
+              <p className="text-lg text-[rgb(var(--color-text-600))] mb-head text-center">
                 {t('signIn.hero.subtitle', 'Open source PSA platform for managed service providers')}
               </p>
             </a>
-            <div className="space-y-3">
+            <div className="space-y-block">
               {FEATURES.map(({ key, icon: Icon, defaultValue }) => (
                 <a
                   key={key}
                   href="https://www.nineminds.com/alga-psa"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-start space-x-3 hover:opacity-80 transition-opacity"
+                  className="flex items-start space-x-toolbar hover:opacity-80 transition-opacity"
                 >
                   <Icon className="w-5 h-5 text-[rgb(var(--color-primary-500))] mt-1 flex-shrink-0" />
                   <div>
@@ -205,9 +205,9 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         </div>
 
         {/* Right side with login form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-8 pt-24">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-page-edge">
           <Card className="max-w-md w-full bg-card/95 backdrop-blur dark:bg-card dark:backdrop-blur-none dark:border dark:border-border-200">
-            <CardHeader className="space-y-1">
+            <CardHeader className="space-y-title">
               <CardTitle className="text-2xl font-bold text-center">
                 {t('signIn.title', 'MSP dashboard login')}
               </CardTitle>
@@ -215,7 +215,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
                 {t('signIn.subtitle', 'Access your managed services platform')}
               </CardDescription>
               {scopedTenant && (
-                <div className="text-center space-y-1 pt-2" id="msp-scoped-tenant-banner">
+                <div className="text-center space-y-fact pt-2" id="msp-scoped-tenant-banner">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                     {scopedTenant.name
                       ? t('signIn.scopedTenant.signingInTo', {
@@ -245,7 +245,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
                 onError={handleError}
                 onTwoFactorRequired={() => setIsOpen2FA(true)}
               />
-              <div className="mt-6 text-center">
+              <div className="mt-block text-center">
                 <a href="/auth/client-portal/signin" className="block text-sm text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))]">
                   {t('signIn.clientPortalLink', 'Looking for the Client portal? Click here →')}
                 </a>

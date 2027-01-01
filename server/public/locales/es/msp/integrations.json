@@ -2477,13 +2477,16 @@
         "callbackUri": "URI de devolución de llamada del buzón",
         "complete": {
           "consentDone": "Aprobado por su administrador de Microsoft 365. Ahora puede conectar un buzón.",
+          "consentDoneCalendar": "Aprobado por su administrador de Microsoft 365. Ya puede conectar un buzón o un calendario.",
           "consentPending": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones.",
+          "consentPendingCalendar": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones y los calendarios.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft está listo",
           "waiting": "Esperando la aprobación del administrador"
         },
         "consent": {
           "confirmedDescription": "La aplicación de Microsoft está lista para autorizar el buzón.",
+          "confirmedDescriptionCalendar": "La aplicación de Microsoft está lista para la autorización de buzones y calendarios.",
           "confirmedTitle": "Consentimiento de administrador confirmado",
           "url": "URL de consentimiento de administrador",
           "urlLabel": "URL de consentimiento",
@@ -2491,6 +2494,7 @@
         },
         "copied": "Se copió {{label}}",
         "description": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones por separado.",
+        "descriptionCalendar": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones y los calendarios por separado.",
         "errors": {
           "automated": "No se pudo iniciar la creación automatizada de la aplicación de Microsoft.",
           "generic": "No se completó la configuración del correo electrónico de Microsoft.",
@@ -2551,6 +2555,11 @@
           "description": "Conecte Microsoft 365 con la aplicación proporcionada por AlgaPSA. No es necesario registrar una aplicación de Entra.",
           "readyDescription": "La aplicación de Microsoft está aprobada y lista para iniciar sesión en el buzón.",
           "connectAction": "Conectar un buzón →",
+          "suppliedTitle": "Microsoft está listo para conectarse",
+          "suppliedReadyDescriptionCalendar": "La aplicación de Microsoft que suministra AlgaPSA está aprobada. Puede conectar buzones y calendarios de Outlook con ella.",
+          "connectCalendarAction": "Conectar un calendario →",
+          "approveCalendarAction": "Aprobar el acceso al calendario",
+          "approveCalendarHint": "Use «Aprobar el acceso al calendario» si su administrador de Microsoft aprobó esta aplicación antes de que se incluyera el calendario.",
           "unavailableTitle": "Las credenciales de Microsoft de la plataforma no están disponibles",
           "unavailableDescription": "Esta implementación requiere una aplicación mantenida por su organización. Use la configuración avanzada que aparece a continuación para agregar una."
         },
@@ -5449,6 +5458,14 @@
         },
         "connectNeedsAttention": "La autorización de Xero se ha completado, pero la conexión aún requiere atención. La sincronización sigue en pausa.",
         "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura.",
+        "invoiceNumbering": {
+          "label": "Dejar que Xero asigne los números de factura",
+          "hint": "Las facturas nuevas toman el siguiente número de esta organización de Xero. Hasta que se exporta una factura, muestra un número provisional y no se puede enviar al cliente. Las facturas que ya están en Xero conservan sus números.",
+          "prefixHint": "Los números provisionales provienen de configuración de facturación → Numeración. Use un prefijo que Xero nunca utilice, para que un número provisional no choque con un número asignado por Xero.",
+          "enabledMessage": "Las facturas que se finalicen a partir de ahora tomarán su número de Xero.",
+          "disabledMessage": "Las facturas que se finalicen a partir de ahora conservarán el número que asigna Alga.",
+          "error": "No se pudo actualizar el modo de numeración de facturas."
+        },
         "ownApp": {
           "description": "AlgaPSA se conecta mediante una aplicación de Xero que pertenece a su empresa. Configúrela una vez y haga clic en “Conectar Xero”.",
           "stepsTitle": "Configure su aplicación de Xero",

@@ -14,7 +14,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import type { SsoProviderId } from '../lib/sso/types';
 
 const MicrosoftMulticolorLogo = () => (
-  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="2" y="2" width="8" height="8" fill="#F25022" />
     <rect x="14" y="2" width="8" height="8" fill="#7FBA00" />
     <rect x="2" y="14" width="8" height="8" fill="#00A4EF" />
@@ -359,10 +359,10 @@ export default function SsoProviderButtons({
 
   const renderProviderIcon = (providerId: MspSsoProvider['id']) => {
     if (providerId === 'google') {
-      return <GoogleIcon className="h-6 w-6" style={{ color: '#34A853' }} aria-hidden />;
+      return <GoogleIcon className="h-4 w-4" style={{ color: '#34A853' }} aria-hidden />;
     }
     if (providerId === 'keycloak') {
-      return <SiKeycloak className="h-6 w-6" style={{ color: '#4D4D4D' }} aria-hidden />;
+      return <SiKeycloak className="h-4 w-4" style={{ color: '#4D4D4D' }} aria-hidden />;
     }
     return <MicrosoftMulticolorLogo />;
   };
@@ -372,7 +372,7 @@ export default function SsoProviderButtons({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-field">
       {orderedProviders.map((provider) => {
         const isPending = pendingProvider === provider.id;
         const isAllowed = allowedProviders.includes(provider.id);
@@ -384,19 +384,18 @@ export default function SsoProviderButtons({
             id={`sso-provider-${provider.id}-button`}
             type="button"
             variant="outline"
-            size="lg"
             onClick={() => handleSignIn(provider.id)}
             disabled={isDisabled}
             autoFocus={Boolean(preferredProvider && preferredProvider === provider.id && isAllowed)}
             data-preferred={preferredProvider === provider.id && isAllowed ? 'true' : 'false'}
             className={clsx(
-              'flex w-full items-center justify-center gap-2 whitespace-nowrap px-6 py-2 h-auto',
+              'flex w-full items-center justify-center gap-toolbar whitespace-nowrap',
               provider.id === 'google' && 'border-[#34A853] hover:bg-[#34A853]/5',
               provider.id === 'azure-ad' && 'border-[#0078D4] hover:bg-[#0078D4]/5',
               provider.id === 'keycloak' && 'border-[#4D4D4D] hover:bg-[#4D4D4D]/5'
             )}
           >
-            {isPending ? <Loader2 className="h-6 w-6 animate-spin" /> : renderProviderIcon(provider.id)}
+            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : renderProviderIcon(provider.id)}
             {isPending
               ? (hasHydrated ? t('auth.sso.redirecting', { defaultValue: 'Redirecting...' }) : 'Redirecting...')
               : (hasHydrated ? t(provider.nameKey, { defaultValue: provider.nameFallback }) : provider.nameFallback)}

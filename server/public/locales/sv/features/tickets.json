@@ -938,7 +938,10 @@
       "childrenDescription": "Underärenden behåller sin nuvarande status. Arbetsflödesfält är bara låsta i läget ”Synkronisera uppdateringar”. Inkommande svar på underärenden visas nedan som skrivskyddade.",
       "checkingMasters": "Kontrollerar befintliga grupper…",
       "existingMasterSuffix": "(befintligt huvudärende)",
-      "existingMasterLocked": "Ett markerat ärende är redan huvudärende i en grupp. Det används som huvudärende och övriga läggs till som underärenden.",
+      "existingMasterChangeable": "Ett av de valda ärendena är redan huvudärende i en bunt. Om du väljer ett annat ärende som huvudärende blir det ärendet huvudärende, buntens inställningar (läge, återöppna vid svar från underärende) flyttas till det och det nuvarande huvudärendet blir ett underärende.",
+      "changeMasterSummary": "{{newMaster}} blir huvudärende för bunten och {{oldMaster}} blir ett underärende. Buntens inställningar flyttas till {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} och {{newMaster}} måste båda vara öppna eller båda vara stängda innan {{newMaster}} kan bli huvudärende. Öppna eller stäng ett av dem först.",
+      "syncUpdatesKeptHelp": "Den befintliga buntens läge behålls och flyttas till det nya huvudärendet.",
       "multipleExistingMasters": "Flera markerade ärenden är redan huvudärenden i grupper ({{count}}). Lös upp alla grupper utom en innan du grupperar ärendena.",
       "propagationSummary": "Markerade ärenden som är huvudärenden i synkroniserade grupper: {{masters}}. Den här ändringen stänger eller öppnar underärenden igen (antal: {{children}}).",
       "masterSummary": "Underärenden: {{children}}",
@@ -1055,25 +1058,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Snabbregistrera ärende",
+    "dialogTitle": "Nytt ärende",
     "dialogLabel": "Dialog för snabbregistrering av ärende",
     "formLabel": "Formulär för snabbregistrering av ärende",
-    "requiredFieldsTitle": "Fyll i de obligatoriska fälten:",
     "descriptionLabel": "Beskrivning",
-    "clientPlaceholder": "Välj kund *",
+    "clientPlaceholder": "Välj kund",
     "noContactsForSelectedClient": "Inga kontakter för den valda kunden",
     "noLocationsForSelectedClient": "Inga platser för den valda kunden",
     "locationNone": "Inget valt",
     "selectLocation": "Välj plats",
-    "selectBoard": "Välj tavla *",
     "assignedTo": "Tilldelat till",
     "assignToPlaceholder": "Tilldela till",
     "additionalAgents": "Ytterligare handläggare",
     "additionalAgentsPlaceholder": "Ytterligare handläggare…",
     "selectCategory": "Välj kategori",
     "selectItilCategory": "Välj ITIL-kategori",
-    "selectStatus": "Välj status *",
-    "selectPriority": "Välj prioritet *",
+    "selectPriority": "Välj prioritet",
     "dueDate": "Måldatum",
     "selectDate": "Välj datum",
     "timePlaceholder": "Tid",
@@ -1082,8 +1082,7 @@
     "teamAssignmentFailed": "Ärendet har skapats, men teamtilldelningen misslyckades",
     "tagCreationFailed_one": "{{count}} tagg kunde inte skapas",
     "tagCreationFailed_other": "{{count}} taggar kunde inte skapas",
-    "requiredFieldsHeading": "Fyll i de obligatoriska fälten:",
-    "titlePlaceholder": "Ärendetitel *",
+    "titlePlaceholder": "Ärendetitel",
     "descriptionPlaceholder": "Beskrivning",
     "noContactsForClient": "Inga kontakter för den valda kunden",
     "selectContact": "Välj kontakt",
@@ -1091,15 +1090,13 @@
     "defaultSuffix": "(Standard)",
     "noLocationsForClient": "Inga platser för den valda kunden",
     "unnamedLocation": "Plats utan namn",
-    "boardPlaceholder": "Välj tavla *",
+    "boardPlaceholder": "Välj tavla",
     "assignTo": "Tilldela till",
     "addTeamMembers": "Lägg till teammedlemmar",
-    "statusPlaceholder": "Välj status *",
+    "statusPlaceholder": "Välj status",
     "priorityCalculated": "Prioritet (beräknad)",
     "showPriorityMatrix": "Visa ITIL-prioritetsmatris",
-    "submit": "Lägg till ärende",
-    "submitting": "Lägger till…",
-    "createAndView": "Skapa + visa ärende",
+    "saveAndOpen": "Spara och öppna",
     "openingTicket": "Öppnar ärende…",
     "continueEditing": "Fortsätt redigera",
     "clipboardDraftMessage": "Beskrivningen i snabbregistreringen innehåller inklistrade bilder som ännu inte har bifogats till ett sparat ärende. Vill du fortsätta redigera eller radera de tillfälliga bilderna och stänga?",
@@ -1371,7 +1368,7 @@
       "copySuccess": "Kopierade {{created}} kategorier och hoppade över {{skipped}} som redan finns.",
       "copyFailed": "Det gick inte att kopiera kategorierna",
       "editCategory": "Redigera kategori",
-      "categoryName": "Kategorinamn *",
+      "categoryName": "Kategorinamn",
       "enterCategoryName": "Ange kategorinamn",
       "selectBoard": "Välj en tavla",
       "displayOrder": "Visningsordning",
@@ -1424,11 +1421,10 @@
       "noBoard": "Ingen tavla",
       "loadingBoards": "Läser in tavlor…",
       "boardRequiredHelp": "Obligatoriskt för kategorier på översta nivån",
-      "parentCategoryOptional": "Överordnad kategori (valfri)",
+      "parentCategory": "Överordnad kategori",
       "selectParentCategory": "Välj överordnad kategori",
       "parentHelpWithBoard": "Välj en överordnad kategori för att skapa en underkategori eller lämna tomt för översta nivån",
       "parentHelpWithoutBoard": "Välj först en tavla eller välj en överordnad kategori för att ärva dess tavla",
-      "creating": "Skapar…",
       "copySourceLabel": "Källtavla",
       "copyTargetLabel": "Måltavla",
       "copyEmpty": "Det finns inga kategorier på den här tavlan.",
@@ -1672,16 +1668,17 @@
     "selectBoardForImport": "Välj en tavla för de importerade kategorierna",
     "importParentCategoriesRequired": "Det går inte att importera underkategorier utan deras överordnade kategorier. Välj även: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Välj en kund",
-      "boardRequired": "Välj en tavla",
-      "statusRequired": "Välj en status",
-      "priorityRequired": "Välj en prioritet",
-      "impactRequired": "Välj påverkan",
-      "urgencyRequired": "Välj brådska"
+      "clientRequired": "Välj en kund.",
+      "boardRequired": "Välj en tavla.",
+      "statusRequired": "Välj en status.",
+      "priorityRequired": "Välj en prioritet.",
+      "impactRequired": "Välj påverkan.",
+      "urgencyRequired": "Välj brådska.",
+      "titleRequired": "Ange en titel."
     },
     "category": {
-      "nameRequired": "Kategorinamn krävs",
-      "boardRequiredForTopLevel": "Tavla krävs för kategorier på översta nivån"
+      "nameRequired": "Ange ett kategorinamn.",
+      "boardRequiredForTopLevel": "Välj en tavla eller en överordnad kategori."
     },
     "materials": {
       "productRequired": "Välj en produkt",
@@ -1767,7 +1764,8 @@
       "closedMasterChoiceNotAllowed": "Det alternativet är inte tillåtet för det här huvudärendet. Välj något av: {{choices}}.",
       "choiceOnOpenMaster": "Det alternativet gäller endast när gruppens huvudärende är stängt.",
       "closeRuleFailed": "Det här ärendet kan inte stängas ännu: {{reason}}",
-      "reopenUnavailable": "Huvudärendet kan inte öppnas igen eftersom ingen öppen ärendestatus har konfigurerats."
+      "reopenUnavailable": "Huvudärendet kan inte öppnas igen eftersom ingen öppen ärendestatus har konfigurerats.",
+      "masterClosedStateMismatch": "Buntens nuvarande huvudärende och ärendet som valts som nytt huvudärende måste båda vara öppna eller båda vara stängda. Öppna eller stäng ett av dem först."
     },
     "ticket": {
       "validationDetails": "Korrigera ärendeuppgifterna: {{details}}",
@@ -1951,6 +1949,10 @@
       "masterBanner": "Det här ärendet är huvudärende i en grupp (underärenden: {{count}}). Läge: {{mode}}.",
       "childLockedNotice": "Arbetsflödesfält är låsta; arbeta från huvudärendet.",
       "childLinkedNotice": "Det är länkat till huvudärendet och hanteras separat.",
+      "makeMaster": "Gör till huvudärende",
+      "promoteConfirmTitle": "Ändra buntens huvudärende?",
+      "promoteConfirmMessage": "Göra {{newMaster}} till huvudärende för den här bunten? Buntens inställningar (läge, återöppna vid svar från underärende) flyttas till {{newMaster}} och det nuvarande huvudärendet {{oldMaster}} blir ett underärende.",
+      "promoteConfirmLabel": "Gör till huvudärende",
       "multipleClients": "Flera kunder",
       "mode": "Läge: {{mode}}",
       "unbundle": "Lös upp grupp",
@@ -3463,7 +3465,8 @@
       "entries": {
         "all": "Alla poster",
         "activity": "Endast aktivitet",
-        "comments": "Endast kommentarer"
+        "comments": "Endast kommentarer",
+        "sla": "Endast SLA"
       },
       "entryType": "Typ",
       "eventType": "Händelse",
@@ -3724,6 +3727,42 @@
       "reactFailed": "Reaktionen kunde inte uppdateras.",
       "deleteTitle": "Ta bort det här meddelandet?",
       "deleteMessage": "Meddelandet och dess filer tas bort."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA för svar",
+      "resolution": "SLA för lösning",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Utfall",
+      "at": "Slutfört",
+      "dueAt": "Förfaller"
+    },
+    "value": {
+      "none": "Inte angivet",
+      "met": "Uppfylld",
+      "breached": "Överträdd"
+    },
+    "actor": {
+      "engine": "SLA-övervakning",
+      "unknownUser": "En användare"
+    },
+    "correction": {
+      "title": "{{actor}} korrigerade {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Orsak: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: avisering om överträdelse skickad",
+      "warning": "{{phase}}: varning skickad vid {{percent}} %",
+      "generic": "{{phase}}: avisering skickad"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrerad som uppfylld",
+      "breached": "{{phase}}: registrerad som överträdd",
+      "recorded": "{{phase}}: utfall registrerat"
     }
   }
 }
