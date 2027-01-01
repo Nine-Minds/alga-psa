@@ -93,6 +93,13 @@ vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrlsBatch: state.logos }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@alga-psa/tenancy/server', () => ({ resolveTenantAppBase: async () => ({ source: 'default' }) }));
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({ resolveEmailLocale: async () => 'en' }));
+vi.mock('@alga-psa/email', () => ({
+  resolveTenantCompanyName: async () => 'Sender company',
+  StaticTemplateProcessor: class {},
+  TenantEmailService: { getTenantEmailSettings: async () => ({}), getDefaultFromAddress: () => ({ email: 'sender@example.test' }) },
+}));
 
 import {
   authorizeProjectIds, getAuthorizedProjectTagSuggestions, getProjectDetails, getProjectMetadata, getProjectPhase, getProjects, getProjectsWithPhases,
@@ -109,6 +116,8 @@ import { createTag, deleteTag, findAllTagsByType, findTagById, findTagsByEntityI
 import { getProjectStatusMappings, getStatusMappingTaskCount } from '../../../../../packages/projects/src/actions/projectTaskStatusActions';
 import { loadAuthorizedProjectTaskActivities } from '../../../../../packages/projects/src/lib/projectTaskActivityRead';
 import ProjectModel from '../../../../../packages/projects/src/models/project';
+import { calculateProjectCompletion } from '../../../../../packages/projects/src/lib/projectUtils';
+import { getProjectStatusUpdateRecipient } from '../../../../../packages/projects/src/actions/projectStatusUpdateActions';
 import { fetchUserActivitiesForApi } from '../../../../../packages/user-activities/src/actions/activityAggregationActions';
 
 vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({ fetchWorkflowTaskActivities: async () => [] }));
@@ -151,7 +160,7 @@ async function setupTables() {
       billing_profile_id uuid, status uuid, client_id uuid, contact_name_id uuid, assigned_to uuid,
       completion_timestamps timestamptz[] NOT NULL DEFAULT '{}');
     CREATE TEMP TABLE clients (tenant uuid, client_id uuid, client_name text);
-    CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, client_id uuid, full_name text);
+    CREATE TEMP TABLE contacts (tenant uuid, contact_name_id uuid, client_id uuid, full_name text, email text);
     CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text);
     CREATE TEMP TABLE statuses (tenant uuid, status_id uuid, name text, is_closed boolean, color text);
     CREATE TEMP TABLE standard_statuses (standard_status_id uuid, name text, is_closed boolean, item_type text, display_order integer);
@@ -184,6 +193,8 @@ async function setupTables() {
       created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
     CREATE TEMP TABLE project_ticket_links (tenant uuid, task_id uuid, project_id uuid, phase_id uuid, ticket_id uuid);
     CREATE TEMP TABLE tickets (tenant uuid, ticket_id uuid, ticket_number text, title text, status_id uuid);
+    CREATE TEMP TABLE time_entries (tenant uuid, entry_id uuid DEFAULT gen_random_uuid(), work_item_id uuid, work_item_type text, billable_duration integer);
+    CREATE TEMP TABLE client_locations (tenant uuid, client_id uuid, is_default boolean, is_active boolean, email text);
   `);
 }
 
@@ -1271,5 +1282,93 @@ describe('project read repair on PostgreSQL', () => {
     expect(await orders()).toEqual(Array(3).fill([third, second, task]));
     mask('wbs_code');
     expect(await orders()).toEqual(Array(3).fill([third, second, task]));
+  });
+
+  it('computes completion totals only over the tasks and statuses the reader can see', async () => {
+    await trx()('statuses').where({ status_id: status }).update({ is_closed: true });
+    await trx()('time_entries').insert({ tenant: state.tenant, work_item_id: task, work_item_type: 'project_task', billable_duration: 60 });
+    expect(await calculateProjectCompletion(project)).toMatchObject({
+      totalTasks: 3, completedTasks: 3, taskCompletionPercentage: 100, spentHours: 1,
+    });
+    expect(await calculateProjectCompletion(project)).not.toHaveProperty('taskCompletionHidden');
+
+    // A status the reader cannot see is unknown: never "0% complete", never counted closed.
+    for (const field of ['project_status_mapping_id', 'tasks.*.project_status_mapping_id', 'status_name']) {
+      mask(field);
+      const hiddenStatus = await calculateProjectCompletion(project);
+      expect(hiddenStatus, field).toMatchObject({ totalTasks: 3, completedTasks: 0, taskCompletionHidden: true });
+    }
+
+    // Tasks the reader cannot see contribute no counts and no time.
+    for (const field of ['project_tasks', 'tasks', 'task.task_id']) {
+      mask(field);
+      expect(await calculateProjectCompletion(project), field).toMatchObject({
+        totalTasks: 0, completedTasks: 0, taskCompletionHidden: true, spentHours: 0,
+      });
+    }
+
+    mask('project_tasks.task_name');
+    expect(await calculateProjectCompletion(project)).toMatchObject({ totalTasks: 3, completedTasks: 3, taskCompletionPercentage: 100 });
+  });
+
+  it('applies the task and phase restrictions to the recent work of a status update', async () => {
+    const tenant = state.tenant;
+    await trx()('statuses').where({ status_id: status }).update({ is_closed: true });
+    await trx()('projects').where({ project_id: project }).update({ client_portal_config: { show_tasks: true, show_phases: true, show_budget_hours: false } });
+    await trx()('project_phases').where({ phase_id: phase }).update({ completed_at: new Date() });
+    await trx()('project_tasks').where({ tenant, task_id: task }).update({ updated_at: new Date() });
+    const recent = async () => {
+      const preview = await getProjectStatusUpdateRecipient(project);
+      if ('actionError' in preview || 'permissionError' in preview) throw new Error('Expected a status update preview');
+      return preview;
+    };
+
+    const open = await recent();
+    expect(open.recentlyCompleted.join('|')).toContain('Taskxenolith');
+    expect(open.recentlyCompleted.join('|')).toContain('Phasevanadium');
+    expect(open).toMatchObject({ taskCompletionPercent: 100, tasksClosed: 3, tasksTotal: 3 });
+
+    mask('project_tasks.task_name', 'project_phases.phase_name');
+    const names = JSON.stringify((await recent()).recentlyCompleted);
+    expect(names).not.toContain('Taskxenolith');
+    expect(names).not.toContain('Phasevanadium');
+
+    mask('tasks.*.project_status_mapping_id', 'phases.*.completed_at');
+    const hiddenStatus = await recent();
+    expect(hiddenStatus.recentlyCompleted).toEqual([]);
+    expect(hiddenStatus).toMatchObject({ taskCompletionPercent: null });
+
+    mask('project_tasks');
+    const noTasks = await recent();
+    expect(JSON.stringify(noTasks.recentlyCompleted)).not.toContain('Taskxenolith');
+    expect(noTasks).toMatchObject({ tasksTotal: 0, taskCompletionPercent: null });
+  });
+
+  it('loads the phases of an activity read in one statement per project, however many tasks it has', async () => {
+    const phaseStatements: string[] = [];
+    const record = (_response: unknown, query: { sql: string }) => {
+      if (/^select .* from "project_phases"( |$)/.test(query.sql) && !query.sql.includes('"project_tasks"')) phaseStatements.push(query.sql);
+    };
+    const reader = { user_id: state.actor } as never;
+    trx().on('query-response', record);
+    try {
+      const small = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, reader, [{ taskId: task, projectId: project }]);
+      const smallStatements = phaseStatements.splice(0).length;
+      const more = Array.from({ length: 12 }, () => randomUUID());
+      await trx()('project_tasks').insert(more.map((task_id, index) => ({
+        tenant: state.tenant, task_id, phase_id: phase, task_name: `Activity task ${index}`, project_status_mapping_id: mapping,
+      })));
+      const large = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, reader, [
+        { taskId: task, projectId: project }, ...more.map((taskId) => ({ taskId, projectId: project })),
+      ]);
+      expect([small.length, large.length]).toEqual([1, 13]);
+      expect(large.every((activity) => activity.phaseName === 'Phasevanadium')).toBe(true);
+      expect([smallStatements, phaseStatements.length]).toEqual([1, 1]);
+      mask('project_phases.phase_name');
+      const neutral = await loadAuthorizedProjectTaskActivities(trx(), state.tenant, reader, [{ taskId: task, projectId: project }]);
+      expect(neutral[0].phaseName).toBe('Project phase');
+    } finally {
+      trx().off('query-response', record);
+    }
   });
 });

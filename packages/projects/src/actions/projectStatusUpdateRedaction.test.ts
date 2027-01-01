@@ -80,6 +80,14 @@ vi.mock('@alga-psa/email', () => ({
   },
 }));
 
+// The recent-work and completion readers are covered against real SQL (projectReadRepairs.db.test.ts); here they
+// only prove the action hands them the reader's redactions.
+const recent = vi.hoisted(() => ({ metrics: vi.fn(), recently: vi.fn() }));
+vi.mock('../lib/projectStatusUpdateRead', () => ({
+  fetchProjectMetrics: recent.metrics,
+  fetchRecentlyCompleted: recent.recently,
+}));
+
 import { getProjectStatusUpdateRecipient } from './projectStatusUpdateActions';
 
 describe('project status update preview', () => {
@@ -87,6 +95,10 @@ describe('project status update preview', () => {
     h.tenant = '11111111-1111-4111-8111-111111111111';
     h.readTable.mockClear();
     h.authorize.mockReset().mockResolvedValue({ allowed: true, redactedFields: [] });
+    recent.metrics.mockReset().mockResolvedValue({
+      tasksTotal: 1, tasksClosed: 1, taskCompletionPercent: 100, budgetedHours: 90, spentHours: 1, budgetPercent: 1,
+    });
+    recent.recently.mockReset().mockResolvedValue(['Private task — Dec 25, 2026']);
   });
 
   it('updates the recipient, task names and hours from the current reader decision', async () => {
@@ -100,11 +112,13 @@ describe('project status update preview', () => {
     const preview = await getProjectStatusUpdateRecipient('project-1');
     expect(preview).toMatchObject({
       projectName: 'Visible project', clientName: '', recipientName: '', recipientEmail: '',
-      showBudgetHours: false, recentlyCompleted: [], taskCompletionPercent: 100,
+      showBudgetHours: false, taskCompletionPercent: 100,
     });
+    const reader = ['clients.client_name', 'projects.budgeted_hours', 'project_tasks.task_name'];
+    expect(recent.recently).toHaveBeenLastCalledWith(expect.anything(), h.tenant, expect.anything(), expect.anything(), 'en', reader);
+    expect(recent.metrics).toHaveBeenLastCalledWith(expect.anything(), h.tenant, expect.anything(), reader);
     expect(preview).not.toHaveProperty('budgetedHours');
     expect(preview).not.toHaveProperty('spentHours');
-    expect(JSON.stringify(preview)).not.toContain('Private');
     expect(h.authorize).toHaveBeenCalledTimes(2);
   });
 

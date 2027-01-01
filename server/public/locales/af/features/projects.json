@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
     "taskDeleteFailed": "Die taak kon nie geskrap word nie.",
     "primaryAssigneeFilter": "Slegs primêre toegewysde persoon",
-    "statusHidden": "Status versteek"
+    "statusHidden": "Status versteek",
+    "completionHidden": "Vordering nie beskikbaar nie"
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Begrote ure gebruik: {{spent}} van {{budgeted}}",
       "budgetHoursHidden": "Die projek se instellings vir die kliënteportaal versteek die begrote ure.",
       "recentlyCompleted": "Onlangs voltooi: {{items}}",
-      "portalLink": "’n Skakel na die projek in die kliënteportaal"
+      "portalLink": "’n Skakel na die projek in die kliënteportaal",
+      "progressHidden": "Algehele vordering: nie beskikbaar nie"
     },
     "errors": {
       "loadRecipient": "Die ontvangerbesonderhede kon nie gelaai word nie.",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Taaknaam versteek",
     "clickToEdit": "Klik om te wysig"
   },
-  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"
+  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek",
+  "taskCompletionHidden": "Taakvordering is nie vir hierdie projek beskikbaar nie"
 }

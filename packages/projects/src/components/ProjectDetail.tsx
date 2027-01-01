@@ -76,6 +76,7 @@ import { useKanbanPan } from './useKanbanPan';
 import { calculateColumnWidth } from './KanbanZoomControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
+import { summarizeTaskCompletion, taskCompletionPercent } from '../lib/taskCompletionSummary';
 import { projectScreenOffers } from '../lib/projectSurface';
 import { HelpCircle, LayoutGrid, List, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -595,11 +596,13 @@ export default function ProjectDetail({
     [projectStatuses]
   );
 
-  const completedTasksCount = useMemo(() => {
-    return filteredTasks.filter(task =>
-      phaseStatusLookup.get(task.project_status_mapping_id)?.is_closed === true
-    ).length;
-  }, [filteredTasks, phaseStatusLookup]);
+  // Completion over the tasks in view. A task whose status the reader cannot see is never counted as open:
+  // the phase then shows a neutral state instead of 0% complete.
+  const phaseCompletion = useMemo(() => summarizeTaskCompletion(
+    filteredTasks,
+    (task) => phaseStatusLookup.get(task.project_status_mapping_id)?.is_closed === true,
+  ), [filteredTasks, phaseStatusLookup]);
+  const completedTasksCount = phaseCompletion.closed;
 
   // Resolve the viewer's billing/phase permissions once. Billing read gates the
   // whole view + ambient signals (F115); the invoice create/generate set gates
@@ -655,17 +658,16 @@ export default function ProjectDetail({
   ), [billingOverview, billingToday]);
 
   const phaseAllTasksClosed = useMemo(() => {
-    const result: Record<string, boolean> = {};
-    const perPhase: Record<string, { total: number; closed: number }> = {};
+    const byPhase = new Map<string, IProjectTask[]>();
     for (const task of projectTasks) {
-      const phaseId = task.phase_id;
-      if (!phaseId) continue;
-      const bucket = perPhase[phaseId] ?? (perPhase[phaseId] = { total: 0, closed: 0 });
-      bucket.total += 1;
-      if (phaseStatusLookup.get(task.project_status_mapping_id)?.is_closed === true) bucket.closed += 1;
+      if (!task.phase_id) continue;
+      byPhase.set(task.phase_id, [...(byPhase.get(task.phase_id) ?? []), task]);
     }
-    for (const [phaseId, counts] of Object.entries(perPhase)) {
-      result[phaseId] = counts.total > 0 && counts.closed === counts.total;
+    const result: Record<string, boolean> = {};
+    for (const [phaseId, tasks] of byPhase) {
+      const summary = summarizeTaskCompletion(tasks, (task) => phaseStatusLookup.get(task.project_status_mapping_id)?.is_closed === true);
+      // A hidden status is unknown, never "all closed".
+      result[phaseId] = !summary.hidden && summary.total > 0 && summary.closed === summary.total;
     }
     return result;
   }, [projectTasks, phaseStatusLookup]);
@@ -3464,7 +3466,7 @@ export default function ProjectDetail({
 
   // Render the sticky header with title, view switcher, search, and filters
   const renderHeader = () => {
-    const completionPercentage = (completedTasksCount / filteredTasks.length) * 100 || 0;
+    const completionPercentage = taskCompletionPercent(phaseCompletion);
 
     // Billing view header (F114): "Billing" heading + model/ready chips; task
     // search and filters are intentionally hidden.
@@ -3537,20 +3539,31 @@ export default function ProjectDetail({
                 {selectedPhase.phase_name}
               </h3>
               <div className="ml-auto flex items-center gap-toolbar">
-                <DonutChart
-                  percentage={completionPercentage}
-                  tooltipContent={t(
-                    'projectDetail.selectedPhaseCompletionHelp',
-                    'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
-                    { phaseName: selectedPhase.phase_name },
-                  )}
-                />
-                <span className="text-sm font-medium text-gray-600">
-                  {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
-                    completed: completedTasksCount,
-                    total: filteredTasks.length,
-                  })}
-                </span>
+                {completionPercentage === null ? (
+                  <span
+                    id="kanban-phase-completion-hidden"
+                    className="text-sm font-medium text-[rgb(var(--color-text-600))]"
+                  >
+                    {t('projectDetail.completionHidden', 'Progress not available')}
+                  </span>
+                ) : (
+                  <>
+                    <DonutChart
+                      percentage={completionPercentage}
+                      tooltipContent={t(
+                        'projectDetail.selectedPhaseCompletionHelp',
+                        'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
+                        { phaseName: selectedPhase.phase_name },
+                      )}
+                    />
+                    <span className="text-sm font-medium text-gray-600">
+                      {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
+                        completed: completedTasksCount,
+                        total: filteredTasks.length,
+                      })}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
             <PhaseStatusScopeChip

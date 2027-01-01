@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
     "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden.",
     "primaryAssigneeFilter": "Nur Hauptverantwortliche",
-    "statusHidden": "Status ausgeblendet"
+    "statusHidden": "Status ausgeblendet",
+    "completionHidden": "Fortschritt nicht verfügbar"
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Budgetierte Stunden: {{spent}} von {{budgeted}} Stunden verbraucht",
       "budgetHoursHidden": "Budgetierte Stunden sind durch die Kundenportal-Einstellungen dieses Projekts ausgeblendet",
       "recentlyCompleted": "Kürzlich abgeschlossen: {{items}}",
-      "portalLink": "Ein Link zum Projekt im Kundenportal"
+      "portalLink": "Ein Link zum Projekt im Kundenportal",
+      "progressHidden": "Gesamtfortschritt: nicht verfügbar"
     },
     "errors": {
       "loadRecipient": "Empfängerinformationen konnten nicht geladen werden",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
-  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt",
+  "taskCompletionHidden": "Der Aufgabenfortschritt ist für dieses Projekt nicht verfügbar"
 }

@@ -1,4 +1,4 @@
-import { PROJECT_TASK_STATUS_ALIASES } from '@alga-psa/types';
+import { PROJECT_TASK_STATUS_ALIASES, projectFamilyCollectionNames, projectFamilyFieldNames } from '@alga-psa/types';
 import {
   PHASE_NAME_ALIASES,
   PROJECT_CLIENT_IDENTITY_FIELDS,
@@ -150,8 +150,8 @@ export const CO_MANAGED_PHASE_FIELD_SOURCE: CoManagedFieldSource = {
   identifier: ['phase_id', 'project_phases.phase_id', ...PROJECT_REFERENCE_ALIASES],
 };
 export const CO_MANAGED_TASK_FIELD_SOURCE: CoManagedFieldSource = {
-  resource: ['tasks', 'project_tasks'], title: CO_MANAGED_TASK_NAME_ALIASES, description: ['description', 'values.description', 'project_tasks.description', 'tasks.description'],
-  identifier: ['task_id', 'taskId', 'project_tasks.task_id', 'tasks.task_id', ...PROJECT_REFERENCE_ALIASES],
+  resource: projectFamilyCollectionNames('project_tasks'), title: CO_MANAGED_TASK_NAME_ALIASES, description: projectFamilyFieldNames('project_tasks', 'description'),
+  identifier: ['taskId', ...projectFamilyFieldNames('project_tasks', 'task_id'), ...PROJECT_REFERENCE_ALIASES],
 };
 
 /**

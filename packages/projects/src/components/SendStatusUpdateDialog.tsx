@@ -101,11 +101,13 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
   // knows exactly which numbers leave the building.
   const visibilitySummary = (info: ProjectStatusUpdateRecipient): string[] => {
     const summary = [
-      t('statusUpdate.summary.progress', 'Overall progress: {{percent}}% ({{closed}} of {{total}} tasks done)', {
-        percent: info.taskCompletionPercent,
-        closed: info.tasksClosed,
-        total: info.tasksTotal,
-      }),
+      info.taskCompletionPercent === null
+        ? t('statusUpdate.summary.progressHidden', 'Overall progress: not available')
+        : t('statusUpdate.summary.progress', 'Overall progress: {{percent}}% ({{closed}} of {{total}} tasks done)', {
+          percent: info.taskCompletionPercent,
+          closed: info.tasksClosed,
+          total: info.tasksTotal,
+        }),
     ];
     if (info.showBudgetHours) {
       summary.push(

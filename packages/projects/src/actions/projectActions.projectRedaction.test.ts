@@ -50,6 +50,7 @@ vi.mock('@alga-psa/db', () => ({
       const builder: any = {
         orderBy() { return builder; },
         where: () => builder,
+        whereIn: () => builder,
         select: () => Promise.resolve(
           table === 'time_entries' ? [{ billable_duration: 60 }]
             : table === 'project_tasks' ? [{ is_closed: true }]
@@ -104,7 +105,9 @@ vi.mock('../lib/projectTaskReadProjection', async importOriginal => {
     ...original,
     loadAuthorizedProjectTasks: async (_trx: unknown, _tenant: string, _project: string, redactedFields: string[]) => {
       const hidden = original.projectTaskHiddenFields(redactedFields);
-      const row: Record<string, unknown> = { task_id: 'task-1', task_name: h.taskName, ...h.taskDescription };
+      const row: Record<string, unknown> = {
+        task_id: 'task-1', phase_id: 'phase-1', task_name: h.taskName, is_closed: hidden.has('is_closed') ? null : true, ...h.taskDescription,
+      };
       for (const field of ['description', 'description_rich_text']) if (hidden.has(field)) row[field] = null;
       return [row];
     },

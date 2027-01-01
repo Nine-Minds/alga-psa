@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Det gick inte att duplicera uppgiften.",
     "taskDeleteFailed": "Det gick inte att radera uppgiften.",
     "primaryAssigneeFilter": "Endast huvudansvarig",
-    "statusHidden": "Status dold"
+    "statusHidden": "Status dold",
+    "completionHidden": "Framsteg är inte tillgängligt"
   },
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Budgeterade timmar: {{spent}} av {{budgeted}} timmar förbrukade",
       "budgetHoursHidden": "Budgeterade timmar döljs av projektets kundportalinställningar",
       "recentlyCompleted": "Nyligen slutförda: {{items}}",
-      "portalLink": "En länk till projektet i kundportalen"
+      "portalLink": "En länk till projektet i kundportalen",
+      "progressHidden": "Total framsteg: inte tillgängligt"
     },
     "errors": {
       "loadRecipient": "Det gick inte att läsa in mottagaruppgifter",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Uppgiftsnamnet är dolt",
     "clickToEdit": "Klicka för att redigera"
   },
-  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
+  "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet",
+  "taskCompletionHidden": "Uppgiftsframsteg är inte tillgängligt för det här projektet"
 }

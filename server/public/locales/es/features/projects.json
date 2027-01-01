@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Error al duplicar la tarea.",
     "taskDeleteFailed": "No se pudo eliminar la tarea.",
     "primaryAssigneeFilter": "Solo asignado principal",
-    "statusHidden": "Estado oculto"
+    "statusHidden": "Estado oculto",
+    "completionHidden": "Progreso no disponible"
   },
   "taskForm": {
     "addTitle": "Agregar tarea",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Horas presupuestadas: {{spent}} de {{budgeted}} horas utilizadas",
       "budgetHoursHidden": "Las horas presupuestadas están ocultas por la configuración del portal de cliente de este proyecto",
       "recentlyCompleted": "Completado recientemente: {{items}}",
-      "portalLink": "Un enlace al proyecto en el portal de cliente"
+      "portalLink": "Un enlace al proyecto en el portal de cliente",
+      "progressHidden": "Progreso general: no disponible"
     },
     "errors": {
       "loadRecipient": "No se pudo cargar la información del destinatario",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Nombre de la tarea oculto",
     "clickToEdit": "Haga clic para editar"
   },
-  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto"
+  "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto",
+  "taskCompletionHidden": "El progreso de las tareas no está disponible para este proyecto"
 }

@@ -1,4 +1,4 @@
-import { EXTENSION_TABLE_BY_ASSET_TYPE, projectFieldPathsOverlap } from '@alga-psa/types';
+import { EXTENSION_TABLE_BY_ASSET_TYPE, projectFamilyCollectionNames, projectFamilyFieldNames, projectFieldPathsOverlap } from '@alga-psa/types';
 
 /** A redaction entry that cannot be evaluated must fail closed. */
 export class InvalidRedactionError extends Error {
@@ -506,7 +506,7 @@ export function projectTaskIdentityHidden(redactions: readonly string[]): boolea
     typeof field === 'string' ? field.replace(/^(?:(?:fields|values)\.)+/, '') : field
   );
   return projectIdentityHidden(fields) || isResourceHidden(fields, TASK_RESOURCE_ALIASES)
-    || isReadFieldHidden(fields, ['task_id', 'taskId', 'project_tasks.task_id', 'tasks.task_id']);
+    || isReadFieldHidden(fields, ['taskId', ...projectFamilyFieldNames('project_tasks', 'task_id')]);
 }
 
 export const TICKET_IDENTITY_ALIASES = ids(
@@ -980,7 +980,8 @@ export const ASSET_NOTE_RESPONSE_SOURCE: RedactableRecordSource = {
 };
 /** Alias lists a reader's redactions are matched against, one per display name. */
 /** The whole task resource; a reader who has either hidden may not read or write the task at all. */
-export const TASK_RESOURCE_ALIASES = ['tasks', 'project_tasks'] as const;
+/** Every spelling of the task resource, from the one project alias table. */
+export const TASK_RESOURCE_ALIASES: readonly string[] = projectFamilyCollectionNames('project_tasks');
 export const TASK_NAME_ALIASES = ['task_name', 'values.task_name', 'project_tasks.task_name', ...TASK_RESOURCE_ALIASES] as const;
 export const PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
 export const PHASE_NAME_ALIASES = ['phase_name', 'values.phase_name', 'project_phases.phase_name', 'phaseName'] as const;

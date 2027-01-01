@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Échec de la duplication de la tâche.",
     "taskDeleteFailed": "Échec de la suppression de la tâche.",
     "primaryAssigneeFilter": "Assigné principal uniquement",
-    "statusHidden": "Statut masqué"
+    "statusHidden": "Statut masqué",
+    "completionHidden": "Progression non disponible"
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Heures budgétées : {{spent}} sur {{budgeted}} heures utilisées",
       "budgetHoursHidden": "Les heures budgétées sont masquées par les paramètres du portail client de ce projet",
       "recentlyCompleted": "Terminé récemment : {{items}}",
-      "portalLink": "Un lien vers le projet dans le portail client"
+      "portalLink": "Un lien vers le projet dans le portail client",
+      "progressHidden": "Progression globale : non disponible"
     },
     "errors": {
       "loadRecipient": "Échec du chargement des informations du destinataire",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Nom de la tâche masqué",
     "clickToEdit": "Cliquer pour modifier"
   },
-  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet",
+  "taskCompletionHidden": "La progression des tâches n’est pas disponible pour ce projet"
 }

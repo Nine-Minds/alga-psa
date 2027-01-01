@@ -48,6 +48,9 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
     <div className={gridClass}>
       <div className="bg-gray-50 p-tile rounded-lg">
         <h3 className="text-lg font-semibold mb-head">{t('taskCompletion', 'Task completion')}</h3>
+        {metrics?.taskCompletionHidden ? (
+          <p className="text-sm text-[rgb(var(--color-text-600))]">{t('taskCompletionHidden', 'Task progress is not available for this project')}</p>
+        ) : (
         <div className="flex items-center">
           <div className="mr-block">
             <DonutChart
@@ -67,6 +70,7 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
             </p>
           </div>
         </div>
+        )}
       </div>
 
       {showBudgetHours && (

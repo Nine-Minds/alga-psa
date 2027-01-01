@@ -313,7 +313,8 @@
     "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
     "taskDuplicateFailed": "Failed to duplicate task.",
     "taskDeleteFailed": "Failed to delete task.",
-    "primaryAssigneeFilter": "Primary assignee only"
+    "primaryAssigneeFilter": "Primary assignee only",
+    "completionHidden": "Progress not available"
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Budget hours: {{spent}} of {{budgeted}} hours used",
       "budgetHoursHidden": "Budget hours are hidden by this project’s client portal settings",
       "recentlyCompleted": "Recently completed: {{items}}",
-      "portalLink": "A link to the project in the client portal"
+      "portalLink": "A link to the project in the client portal",
+      "progressHidden": "Overall progress: not available"
     },
     "errors": {
       "loadRecipient": "Failed to load recipient information",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Task name hidden",
     "clickToEdit": "Click to edit"
   },
-  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project",
+  "taskCompletionHidden": "Task progress is not available for this project"
 }

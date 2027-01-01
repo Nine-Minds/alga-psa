@@ -6,6 +6,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { assertProjectMutationAllowed } from '../lib/projectReadAuthorization';
 import { isProjectReadFieldHidden, loadAuthorizedProjectProjections } from '../lib/projectReadProjection';
+import { fetchProjectMetrics, fetchRecentlyCompleted } from '../lib/projectStatusUpdateRead';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
@@ -27,9 +28,6 @@ import {
 } from '@alga-psa/types';
 
 const TEMPLATE_NAME = 'project-status-update';
-/** How far back "recently completed" reaches, and how many entries it carries. */
-const RECENT_WINDOW_DAYS = 30;
-const RECENT_ITEM_LIMIT = 8;
 
 export type ProjectStatusUpdateActionError = ActionMessageError | ActionPermissionError;
 
@@ -47,7 +45,8 @@ export interface ProjectStatusUpdateRecipient {
   showBudgetHours: boolean;
   showPhases: boolean;
   showTasks: boolean;
-  taskCompletionPercent: number;
+  /** Null when the reader's restrictions keep the ratio from being shown. */
+  taskCompletionPercent: number | null;
   tasksClosed: number;
   tasksTotal: number;
   budgetedHours?: number;
@@ -144,6 +143,7 @@ async function readStatusUpdateProject(knex: Knex, tenant: string, user: IUserWi
   return {
     kind: 'ok',
     project,
+    redactedFields,
     budgetVisible,
     config: {
       ...config,
@@ -189,127 +189,6 @@ function portalConfig(project: ProjectRow): IClientPortalConfig {
  */
 async function fetchSenderCompanyName(knex: Knex, tenant: string): Promise<string> {
   return (await resolveTenantCompanyName(knex, tenant)) || 'Your Company';
-}
-
-/** Task and hour metrics, mirroring calculateProjectCompletion's queries. */
-async function fetchProjectMetrics(knex: Knex, tenant: string, project: ProjectRow) {
-  const scopedDb = tenantDb(knex, tenant);
-
-  const taskQuery = scopedDb.table('project_tasks as t');
-  scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-  scopedDb.tenantJoin(
-    taskQuery,
-    'project_status_mappings as psm',
-    't.project_status_mapping_id',
-    'psm.project_status_mapping_id',
-    { type: 'left' },
-  );
-  scopedDb.tenantJoin(taskQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  scopedDb.tenantJoin(taskQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', {
-    type: 'left',
-  });
-
-  const timeQuery = scopedDb.table('time_entries as te');
-  scopedDb.tenantJoin(timeQuery, 'project_tasks as t', 'te.work_item_id', 't.task_id', {
-    on(join) {
-      join.andOn('te.work_item_type', '=', knex.raw("'project_task'"));
-    },
-  });
-  scopedDb.tenantJoin(timeQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-
-  const [taskRow, timeRow] = await Promise.all([
-    taskQuery
-      .where('ph.project_id', project.project_id)
-      .select(
-        knex.raw('COUNT(*)::int as total_tasks'),
-        knex.raw('SUM(CASE WHEN COALESCE(s.is_closed, ss.is_closed, false) THEN 1 ELSE 0 END)::int as closed_tasks'),
-      )
-      .first(),
-    timeQuery
-      .where('ph.project_id', project.project_id)
-      .select(knex.raw('COALESCE(SUM(te.billable_duration), 0) as spent_minutes'))
-      .first(),
-  ]);
-
-  const tasksTotal = Number((taskRow as any)?.total_tasks ?? 0) || 0;
-  const tasksClosed = Number((taskRow as any)?.closed_tasks ?? 0) || 0;
-  const budgetedHours = (Number(project.budgeted_hours ?? 0) || 0) / 60;
-  const spentHours = (Number((timeRow as any)?.spent_minutes ?? 0) || 0) / 60;
-
-  return {
-    tasksTotal,
-    tasksClosed,
-    taskCompletionPercent: tasksTotal > 0 ? Math.round((tasksClosed / tasksTotal) * 100) : 0,
-    budgetedHours,
-    spentHours,
-    budgetPercent: budgetedHours > 0 ? Math.min(100, Math.round((spentHours / budgetedHours) * 100)) : null,
-  };
-}
-
-/**
- * Recently finished work the client is already allowed to see. Phases and tasks
- * are each gated on the portal config, so a project that hides its task list
- * never ships task names out by email.
- */
-async function fetchRecentlyCompleted(
-  knex: Knex,
-  tenant: string,
-  project: ProjectRow,
-  config: IClientPortalConfig,
-  locale: string,
-): Promise<string[]> {
-  const scopedDb = tenantDb(knex, tenant);
-  const since = knex.raw(`NOW() - INTERVAL '${RECENT_WINDOW_DAYS} days'`);
-  const entries: Array<{ name: string; completedAt: Date | string }> = [];
-
-  if (config.show_phases) {
-    const phases = await scopedDb.table('project_phases')
-      .where({ project_id: project.project_id })
-      .whereNotNull('completed_at')
-      .where('completed_at', '>=', since)
-      .select('phase_name', 'completed_at')
-      .orderBy('completed_at', 'desc')
-      .limit(RECENT_ITEM_LIMIT);
-    for (const row of phases as any[]) {
-      entries.push({ name: row.phase_name, completedAt: row.completed_at });
-    }
-  }
-
-  if (config.show_tasks) {
-    const taskQuery = scopedDb.table('project_tasks as t');
-    scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 't.phase_id', 'ph.phase_id');
-    scopedDb.tenantJoin(
-      taskQuery,
-      'project_status_mappings as psm',
-      't.project_status_mapping_id',
-      'psm.project_status_mapping_id',
-      { type: 'left' },
-    );
-    scopedDb.tenantJoin(taskQuery, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-    scopedDb.tenantJoin(taskQuery, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', {
-      type: 'left',
-    });
-
-    const tasks = await taskQuery
-      .where('ph.project_id', project.project_id)
-      .whereRaw('COALESCE(s.is_closed, ss.is_closed, false)')
-      .where('t.updated_at', '>=', since)
-      .select('t.task_name', 't.updated_at')
-      .orderBy('t.updated_at', 'desc')
-      .limit(RECENT_ITEM_LIMIT);
-    for (const row of tasks as any[]) {
-      entries.push({ name: row.task_name, completedAt: row.updated_at });
-    }
-  }
-
-  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
-  return entries
-    .sort((left, right) => new Date(right.completedAt).getTime() - new Date(left.completedAt).getTime())
-    .slice(0, RECENT_ITEM_LIMIT)
-    .map((entry) => {
-      const date = new Date(entry.completedAt);
-      return Number.isNaN(date.getTime()) ? entry.name : `${entry.name} — ${formatter.format(date)}`;
-    });
 }
 
 interface StatusUpdateTemplate {
@@ -359,15 +238,15 @@ export const getProjectStatusUpdateRecipient = withAuth(
 
     const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
     if (read.kind === 'error') return read.error;
-    const { project, config, budgetVisible } = read;
+    const { project, config, budgetVisible, redactedFields } = read;
     const { recipientEmail, recipientName, recipientSource } = resolveRecipient(project);
     const locale = recipientEmail
       ? await resolveEmailLocale(tenant, { email: recipientEmail, userType: 'client', clientId: project.client_id })
       : 'en';
 
     const [metrics, recentlyCompleted, portalUrl, companyName] = await Promise.all([
-      fetchProjectMetrics(knex, tenant, project),
-      fetchRecentlyCompleted(knex, tenant, project, config, locale),
+      fetchProjectMetrics(knex, tenant, project, redactedFields),
+      fetchRecentlyCompleted(knex, tenant, project, config, locale, redactedFields),
       resolveProjectPortalUrl(knex, tenant, projectId),
       fetchSenderCompanyName(knex, tenant),
     ]);
@@ -416,7 +295,7 @@ export const sendProjectStatusUpdate = withAuth(
 
     const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
     if (read.kind === 'error') return read.error;
-    const { project, config } = read;
+    const { project, config, redactedFields } = read;
     try {
       await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'update');
     } catch {
@@ -438,8 +317,8 @@ export const sendProjectStatusUpdate = withAuth(
     });
 
     const [metrics, recentlyCompleted, portalUrl, template, companyName] = await Promise.all([
-      fetchProjectMetrics(knex, tenant, project),
-      fetchRecentlyCompleted(knex, tenant, project, config, locale),
+      fetchProjectMetrics(knex, tenant, project, redactedFields),
+      fetchRecentlyCompleted(knex, tenant, project, config, locale, redactedFields),
       resolveProjectPortalUrl(knex, tenant, projectId),
       getStatusUpdateTemplate(knex, tenant, locale),
       fetchSenderCompanyName(knex, tenant),
@@ -460,8 +339,8 @@ export const sendProjectStatusUpdate = withAuth(
       },
       client: { name: project.client_name || '' },
       progress: {
-        percent: `${metrics.taskCompletionPercent}%`,
-        tasks: `${metrics.tasksClosed} / ${metrics.tasksTotal}`,
+        percent: metrics.taskCompletionPercent === null ? '—' : `${metrics.taskCompletionPercent}%`,
+        tasks: metrics.taskCompletionPercent === null ? '—' : `${metrics.tasksClosed} / ${metrics.tasksTotal}`,
       },
       // Budget hours are internal unless the project explicitly publishes them
       // to the client portal.

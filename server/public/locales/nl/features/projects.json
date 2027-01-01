@@ -313,7 +313,8 @@
     "taskDuplicateFailed": "Kon taak niet dupliceren.",
     "taskDeleteFailed": "Kan taak niet verwijderen.",
     "primaryAssigneeFilter": "Alleen primaire toegewezen persoon",
-    "statusHidden": "Status verborgen"
+    "statusHidden": "Status verborgen",
+    "completionHidden": "Voortgang niet beschikbaar"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -1972,7 +1973,8 @@
       "budgetHours": "Begrote uren: {{spent}} van {{budgeted}} uur gebruikt",
       "budgetHoursHidden": "Begrote uren zijn verborgen door de klantportaalinstellingen van dit project",
       "recentlyCompleted": "Onlangs afgerond: {{items}}",
-      "portalLink": "Een link naar het project in het klantportaal"
+      "portalLink": "Een link naar het project in het klantportaal",
+      "progressHidden": "Totale voortgang: niet beschikbaar"
     },
     "errors": {
       "loadRecipient": "Ontvangersgegevens konden niet worden geladen",
@@ -2301,5 +2303,6 @@
     "hiddenName": "Taaknaam verborgen",
     "clickToEdit": "Klik om te bewerken"
   },
-  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"
+  "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project",
+  "taskCompletionHidden": "De voortgang van taken is niet beschikbaar voor dit project"
 }

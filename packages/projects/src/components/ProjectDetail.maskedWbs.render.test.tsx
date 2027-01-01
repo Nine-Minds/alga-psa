@@ -746,3 +746,24 @@ it.each([true, false])('removes the source card after a cross-project editor mov
     fixture.tree.pop();
   }
 });
+
+it('shows a neutral completion state, not 0% complete, for a phase whose statuses are hidden', async () => {
+  const hidden = { ...fixture.tasks[0], project_status_mapping_id: null, status_hidden: true };
+  fixture.getTasksForPhase.mockResolvedValue({ ...fixture.data, tasks: [hidden, fixture.tasks[1]] });
+  renderBoard([]);
+
+  await screen.findByText('Survey task');
+  expect(await screen.findByText('Progress not available')).toBeInTheDocument();
+  // The test translator returns the template, so its presence is the summary line.
+  expect(screen.queryByText('{{completed}} / {{total}} done')).not.toBeInTheDocument();
+});
+
+it('keeps the completion summary for a phase whose statuses are visible', async () => {
+  const closed = { ...fixture.status, is_closed: true };
+  fixture.getTasksForPhase.mockResolvedValue({ ...fixture.data, tasks: [fixture.tasks[0]] });
+  renderBoard([closed as ProjectStatus]);
+
+  await screen.findByText('Survey task');
+  expect(await screen.findByText('{{completed}} / {{total}} done')).toBeInTheDocument();
+  expect(screen.queryByText('Progress not available')).not.toBeInTheDocument();
+});
