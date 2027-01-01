@@ -285,6 +285,7 @@
     "matchMode": "Correspondência",
     "excludingLabel": "Excluindo {{label}}",
     "droppedFromLink": "Alguns filtros deste link não são válidos e foram ignorados.",
+    "invalidReportLink": "Este link do relatório é inválido. Abra o relatório para obter um novo link.",
     "clearFilters": "Limpar filtros",
     "location": "Localização",
     "requesterLocation": "Localização do solicitante"
@@ -725,6 +726,19 @@
     "uploadFile": "Carregar arquivo"
   },
   "dashboard": {
+    "stats": {
+      "title": "Estatísticas dos tickets",
+      "open": "Abertos",
+      "unassigned": "Não atribuídos",
+      "slaAtRisk": "SLA em risco",
+      "slaBreached": "SLA violado",
+      "awaitingCustomer": "Aguardando cliente",
+      "clear": "Limpar filtro «{{filter}}»",
+      "loading": "Carregando contagens de tickets…",
+      "unavailable": "As contagens de tickets não estão disponíveis nesta vista.",
+      "reports": "Relatórios",
+      "reportFilter": "Filtro de relatório aplicado"
+    },
     "title": "Painel de tickets",
     "addTicket": "Novo ticket",
     "shareTooltip": "Imprimir, importar e exportar",

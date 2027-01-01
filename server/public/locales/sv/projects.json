@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Valet av projekt, kund, produkt eller lagerenhet är inte längre giltigt. Ladda om sidan och försök igen.",
       "missingField": "Ett obligatoriskt materialfält saknas.",
-      "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}."
+      "missingFieldNamed": "Ett obligatoriskt materialfält saknas: {{field}}.",
+      "serialUnitNeedsInventory": "Den här produkten spåras med serienummer. För att lägga till den behöver du läsbehörighet för lagret, så att du kan välja en enhet."
     },
     "statusUpdate": {
       "noRecipient": "Ingen e-postadress är konfigurerad för projektets kundkontakt.",

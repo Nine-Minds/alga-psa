@@ -3,6 +3,7 @@ import 'server-only';
 import type { Knex } from 'knex';
 import { isMspPrincipalUserType, type IUser } from '@alga-psa/types';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasCatalogCostAccess } from '@alga-psa/authorization/catalogCostAccess';
 
 const catalogCostFields = ['cost', 'cost_currency', 'catalog_unit_cost', 'catalog_cost_currency'] as const;
 type CatalogCostFields = Partial<Record<(typeof catalogCostFields)[number], unknown>>;
@@ -13,7 +14,7 @@ export async function resolveCatalogCostPolicy(
   checkServiceUpdate: () => Promise<boolean>,
 ) {
   const msp = isMspPrincipalUserType(user?.user_type);
-  const canViewCost = msp && await checkServiceUpdate();
+  const canViewCost = await hasCatalogCostAccess(user, checkServiceUpdate);
 
   return {
     canViewCost,

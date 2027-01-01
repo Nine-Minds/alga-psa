@@ -5437,6 +5437,7 @@
         "title": "Tickets em risco"
       },
       "breachChart": {
+        "measured": "{{count}} medidos",
         "breachRate": "Taxa de descumprimento",
         "empty": "Não há dados de descumprimento disponíveis",
         "title": "Descumprimentos por prioridade"
@@ -5462,6 +5463,8 @@
         "responseSla": "SLA de resposta"
       },
       "metrics": {
+        "responseMet": "{{count}} cumpridos",
+        "responseBreached": "{{count}} violados",
         "approachingBreach": "tickets próximos de descumprir o SLA",
         "atRisk": "Em risco",
         "currentlyPaused": "Pausados no momento",
@@ -5479,6 +5482,10 @@
         "unassigned": "Não atribuído"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets por dia",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Descumprimentos",
         "compliance": "Conformidade",
         "compliancePercent": "% de conformidade",

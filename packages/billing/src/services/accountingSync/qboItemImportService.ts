@@ -45,7 +45,7 @@ export interface QboItemImportPreviewRow {
   qboType: QboItem['Type'];
   action: ItemResolution['action'];
   matchedServiceId: string | null;
-  fields: ItemResolution['fields'] | null;
+  fields: (Omit<NonNullable<ItemResolution['fields']>, 'cost'> & { cost?: number | null }) | null;
   fieldChanges: ItemResolution['fieldChanges'] | null;
   flags: ItemResolution['flags'];
   reason: string | null;
@@ -132,9 +132,10 @@ async function buildTaxRateMap(knex: Knex, tenant: string, realm: string): Promi
   return map;
 }
 
-async function loadExistingCatalog(knex: Knex, tenant: string): Promise<ExistingServiceRow[]> {
-  return tenantDb(knex, tenant).table('service_catalog')
-    .select('service_id', 'service_name', 'item_kind', 'sku', 'description', 'default_rate', 'cost', 'is_active');
+async function loadExistingCatalog(knex: Knex, tenant: string, includeCost: boolean): Promise<ExistingServiceRow[]> {
+  return tenantDb(knex, tenant).table<ExistingServiceRow>('service_catalog')
+    .select('service_id', 'service_name', 'item_kind', 'sku', 'description', 'default_rate', 'is_active',
+      ...(includeCost ? ['cost'] : []));
 }
 
 async function loadExistingItemMappings(
@@ -157,6 +158,7 @@ async function resolveAll(params: {
   tenant: string;
   realm: string;
   options: QboItemImportOptions;
+  includeCost?: boolean;
 }): Promise<{ resolutions: ItemResolution[]; currencyCode: string; qboItems: QboItem[] }> {
   const { knex, tenant, realm, options } = params;
 
@@ -164,7 +166,7 @@ async function resolveAll(params: {
   const [qboItems, currencyCode, existingServices, existingMappings, taxRateMap] = await Promise.all([
     fetchQboItemsPaged(qboClient, options.includeInactive),
     getHomeCurrency(qboClient),
-    loadExistingCatalog(knex, tenant),
+    loadExistingCatalog(knex, tenant, params.includeCost ?? true),
     loadExistingItemMappings(knex, tenant, realm),
     buildTaxRateMap(knex, tenant, realm)
   ]);
@@ -173,17 +175,25 @@ async function resolveAll(params: {
   return { resolutions, currencyCode, qboItems };
 }
 
+function omitPreviewCost({ cost, ...fields }: NonNullable<ItemResolution['fields']>) {
+  return fields;
+}
+
 export async function previewQboItemImportForTenant(params: {
   tenant: string;
   realm: string;
   options: QboItemImportOptions;
+  includeCost?: boolean;
 }): Promise<QboItemImportPreview> {
   const { knex } = await createTenantKnex();
-  const { resolutions, currencyCode, qboItems } = await resolveAll({ knex, ...params });
+  const { resolutions, currencyCode, qboItems } = await resolveAll({ knex, ...params, includeCost: params.includeCost ?? false });
 
   const summary = { create: 0, update: 0, link: 0, skip: 0 };
   const rows: QboItemImportPreviewRow[] = resolutions.map((resolution) => {
     summary[resolution.action] += 1;
+    const fields = resolution.fields
+      ? (params.includeCost ? resolution.fields : omitPreviewCost(resolution.fields))
+      : null;
     return {
       qboItemId: resolution.qboItem.Id,
       qboName: resolution.qboItem.Name,
@@ -191,8 +201,8 @@ export async function previewQboItemImportForTenant(params: {
       qboType: resolution.qboItem.Type,
       action: resolution.action,
       matchedServiceId: resolution.matchedServiceId ?? null,
-      fields: resolution.fields ?? null,
-      fieldChanges: resolution.fieldChanges ?? null,
+      fields,
+      fieldChanges: resolution.fieldChanges?.filter((change) => params.includeCost || change.field !== 'cost') ?? null,
       flags: resolution.flags,
       reason: resolution.reason ?? null
     };

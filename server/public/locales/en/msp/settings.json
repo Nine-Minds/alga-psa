@@ -5438,6 +5438,7 @@
       },
       "breachChart": {
         "breachRate": "Breach rate",
+        "measured": "{{count}} measured",
         "empty": "No breach data available",
         "title": "Breaches by priority"
       },
@@ -5466,6 +5467,8 @@
         "atRisk": "At risk",
         "currentlyPaused": "Currently paused",
         "metBreached": "{{met}} met / {{breached}} breached",
+        "responseMet": "{{count}} met",
+        "responseBreached": "{{count}} breached",
         "overallCompliance": "Overall compliance",
         "pausedSla": "tickets with paused SLA",
         "ticketsTracked_one": "{{count}} ticket tracked",
@@ -5484,7 +5487,10 @@
         "compliancePercent": "Compliance %",
         "empty": "No trend data available for the selected period",
         "tickets": "Tickets",
-        "title": "Compliance trend"
+        "title": "Compliance trend",
+        "ticketsByDay": "Tickets by day",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets"
       }
     },
     "pauseSettings": {
