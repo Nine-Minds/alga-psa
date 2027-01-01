@@ -694,10 +694,10 @@ function DocumentStorageCardComponent({
                             {showVisibilityControls && (
                                 <div className="mt-head flex items-center gap-toolbar">
                                     <Badge
-                                        className={` ${
+                                        className={`border-transparent ${
                                             document.is_client_visible && document.comment_attachment_is_public !== false
                                                 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                                                : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))] border-transparent'
+                                                : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
                                         }`}
                                     >
                                         {document.is_client_visible && document.comment_attachment_is_public !== false

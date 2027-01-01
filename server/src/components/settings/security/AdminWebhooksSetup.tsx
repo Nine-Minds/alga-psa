@@ -793,10 +793,10 @@ function InboundWebhooksListView() {
       kind: 'status',
       keep: 1,
       render: (_value, webhook) => (
-        <Badge className={` ${
+        <Badge className={`border-transparent ${
           webhook.isActive
             ? 'bg-green-50 text-green-700 ring-1 ring-green-600/20'
-            : 'bg-gray-100 text-gray-700 ring-1 ring-gray-500/20 border-transparent'
+            : 'bg-gray-100 text-gray-700 ring-1 ring-gray-500/20'
         }`}>
           {webhook.isActive
             ? t('security.webhooks.inbound.status.active')
@@ -1765,8 +1765,8 @@ function InboundWebhooksListView() {
                               })}
                             </Badge>
                             <Badge
-                              className={` ${
-                                field.required ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600 border-transparent'
+                              className={`border-transparent ${
+                                field.required ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'
                               }`}
                             >
                               {field.required

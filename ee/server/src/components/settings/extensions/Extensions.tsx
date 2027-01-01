@@ -263,8 +263,8 @@ function ExtensionsTable({
             <div className="text-sm text-muted-foreground truncate">{extension.description}</div>
           )}
           <div className="mt-label flex items-center gap-toolbar">
-            <Badge className={` ${
-              extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground border-transparent'
+            <Badge className={`border-transparent ${
+              extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
             }`}>
               {extension.is_enabled ? t('list.enabled') : t('list.disabled')}
             </Badge>

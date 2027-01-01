@@ -258,10 +258,10 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
                   }`} />
                   <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">{patchData.antivirusProduct}</span>
                 </div>
-                <Badge className={` ${
+                <Badge className={`border-transparent ${
                   patchData.antivirusStatus === 'good' || patchData.antivirusStatus === 'active'
                     ? 'bg-emerald-500/15 text-emerald-600'
-                    : 'bg-amber-500/15 text-amber-600 border-transparent'
+                    : 'bg-amber-500/15 text-amber-600'
                 }`}>
                   {patchData.antivirusStatus || t('assetPatchStatusSection.compliance.unknown')}
                 </Badge>

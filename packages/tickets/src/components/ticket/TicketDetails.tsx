@@ -4183,10 +4183,10 @@ const handleClose = () => {
                                                                     {child.ticket_number}
                                                                 </a>
                                                                 <Badge size="sm"
-                                                                    className={`ml-toolbar ${
+                                                                    className={`ml-toolbar border-transparent ${
                                                                         child.closed_at || child.is_closed
                                                                             ? 'bg-gray-100 text-gray-600'
-                                                                            : 'bg-emerald-100 text-emerald-700 border-transparent'
+                                                                            : 'bg-emerald-100 text-emerald-700'
                                                                     }`}
                                                                 >
                                                                     {child.closed_at || child.is_closed

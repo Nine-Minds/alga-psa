@@ -524,14 +524,14 @@ export function TimeSheetListView({
                                                                                     : workItem.name
                                                                                 }
                                                                             </span>
-                                                                            <Badge className={` shrink-0 ${
+                                                                            <Badge className={`shrink-0 border-transparent ${
                                                                                 workItem.type === 'ticket'
                                                                                     ? 'chip-primary'
                                                                                     : workItem.type === 'project_task'
                                                                                         ? 'chip-secondary'
                                                                                         : workItem.type === 'interaction'
                                                                                             ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                                            : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
+                                                                                            : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
                                                                             }`}>
                                                                                 {formatWorkItemType(workItem.type)}
                                                                             </Badge>

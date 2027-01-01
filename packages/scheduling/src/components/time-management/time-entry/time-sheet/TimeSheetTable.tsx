@@ -438,14 +438,14 @@ export function TimeSheetTable({
                                                     </div>
                                                 )}
                                                 <div className="flex flex-wrap items-center gap-toolbar mt-fact">
-                                                    <Badge className={` w-max ${
+                                                    <Badge className={`w-max border-transparent ${
                                                         workItem.type === 'ticket'
                                                             ? 'chip-primary'
                                                             : workItem.type === 'project_task'
                                                                 ? 'chip-secondary'
                                                                 : workItem.type === 'interaction'
                                                                     ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                    : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
+                                                                    : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
                                                     }`}>
                                                         {formatWorkItemType(workItem.type)}
                                                     </Badge>

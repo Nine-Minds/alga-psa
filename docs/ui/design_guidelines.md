@@ -69,6 +69,8 @@ placeholder of a control takes the same step as the control.
 
 `CardContent` has its own padding at the top when no `CardHeader` stands above it. `Button` sets
 the gap between its icon and its text, so the icon has no margin. A chip is a `Badge`.
+A `Badge` without a `variant` has a gray border. One that brings its own fill takes `border-transparent`
+outside the condition that picks the fill, so every state looks the same. Text without a fill is not a chip.
 The spinner of a busy button is `<Spinner size="button" />`, so the button keeps its height. On a
 filled button (the default, `secondary`, `accent` and `destructive`) it also takes
 `variant="inverted"`: the normal ring has the colour of the button and does not show.

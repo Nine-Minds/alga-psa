@@ -479,12 +479,12 @@ export default function ExtensionDebugPage({
             label={t('debug.autoScroll', { defaultValue: 'auto-scroll' })}
           />
           <Badge size="sm"
-            className={` ${
+            className={`border-transparent ${
               connected
-                ? 'bg-success/10 text-success border-success/30'
+                ? 'bg-success/10 text-success'
                 : connecting
-                ? 'bg-warning/10 text-warning-foreground border-warning/30'
-                : 'bg-muted text-muted-foreground border-border border-transparent'
+                ? 'bg-warning/10 text-warning-foreground'
+                : 'bg-muted text-muted-foreground'
             }`}
           >
             <span

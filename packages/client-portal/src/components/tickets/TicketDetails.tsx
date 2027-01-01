@@ -889,21 +889,16 @@ export function TicketDetails({
                 const isMidnight = dueDate.getHours() === 0 && dueDate.getMinutes() === 0;
                 const displayFormat = isMidnight ? 'MMM d, yyyy' : 'MMM d, yyyy h:mm a';
 
-                // Determine styling based on due date status
-                let textColorClass = 'text-gray-700';
-                let bgColorClass = '';
+                const dueDateText = format(dueDate, displayFormat, { locale: dateLocale });
 
-                if (hoursUntilDue < 0) {
-                  textColorClass = 'text-red-700';
-                  bgColorClass = 'bg-destructive/10';
-                } else if (hoursUntilDue <= 24) {
-                  textColorClass = 'text-orange-700';
-                  bgColorClass = 'bg-warning/10';
+                // Only an overdue or due-soon date is a chip
+                if (hoursUntilDue > 24) {
+                  return <span className="text-sm text-gray-700">{dueDateText}</span>;
                 }
 
                 return (
-                  <Badge className={` ${textColorClass} ${bgColorClass ? `${bgColorClass} ` : 'border-transparent'}`}>
-                    {format(dueDate, displayFormat, { locale: dateLocale })}
+                  <Badge className={`border-transparent ${hoursUntilDue < 0 ? 'bg-destructive/10 text-red-700' : 'bg-warning/10 text-orange-700'}`}>
+                    {dueDateText}
                   </Badge>
                 );
               })() : (

@@ -310,7 +310,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       className={`relative flex items-center justify-between px-inset-x py-list-row rounded-md cursor-pointer group
- ${isSelected ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-500)/0.1)]' : 'hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]'}
+        ${isSelected ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-500)/0.1)]' : 'hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]'}
         ${isDragging ? styles.dragging + ' opacity-50 scale-95' : ''}
         ${isAnimating ? styles.entering : ''}
         ${taskDraggingOverPhaseId === phase.phase_id ? styles.taskDragOver : ''}
@@ -470,7 +470,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                     </div>
                   ) : money(billingBadge.amountCents, billingBadge.currency ?? undefined)}>
                     <Badge size="sm"
-                      className={` ${phaseBadgeClasses(billingBadge.status)} ${billingBadge.overdue ? 'ring-2 ring-amber-500/70 dark:ring-amber-400/70' : 'border-transparent'}`}
+                      className={`border-transparent ${phaseBadgeClasses(billingBadge.status)} ${billingBadge.overdue ? 'ring-2 ring-amber-500/70 dark:ring-amber-400/70' : ''}`}
                       aria-label={t('billing.phaseBadge.label', 'Billing milestone')}
                     >
                       {symbol(billingBadge.currency ?? undefined)}

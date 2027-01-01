@@ -137,12 +137,12 @@ export function RmmBadge({
   return (
     <div className={`inline-flex flex-col ${className}`}>
       <Badge
-        className={` ${
+        className={`border-transparent ${
           isOnline
             ? 'bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20'
             : isOverdue
               ? 'bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/20'
-              : 'bg-gray-500/10 text-gray-600 ring-1 ring-gray-500/20 border-transparent'
+              : 'bg-gray-500/10 text-gray-600 ring-1 ring-gray-500/20'
         }`}
       >
         <span

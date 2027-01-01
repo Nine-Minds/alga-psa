@@ -207,10 +207,10 @@ export default function Extensions() {
                     <div className="text-sm text-foreground">{extension.author || t('simple.unknownAuthor')}</div>
                   </td>
                   <td className="px-cell-x py-list-row whitespace-nowrap">
-                    <Badge className={` ${
+                    <Badge className={`border-transparent ${
                       extension.isEnabled
                         ? 'bg-success/15 text-success'
-                        : 'bg-muted text-muted-foreground border-transparent'
+                        : 'bg-muted text-muted-foreground'
                     }`}>
                       {extension.isEnabled ? t('simple.enabled') : t('simple.disabled')}
                     </Badge>

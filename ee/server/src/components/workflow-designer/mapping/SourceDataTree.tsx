@@ -240,7 +240,7 @@ const TreeNode: React.FC<{
         {/* §19.1 - Type compatibility badge */}
         {isLeaf && targetType && compatibility && (
           <Badge size="sm"
-            className={` ${compatClasses?.bg || 'border-transparent'} ${compatClasses?.text || ''}`}
+            className={`border-transparent ${compatClasses?.bg || ''} ${compatClasses?.text || ''}`}
             title={getCompatibilityLabel(compatibility, t)}
           >
             {compatibility === TypeCompatibility.EXACT ? '✓' :

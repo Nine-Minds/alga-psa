@@ -147,10 +147,10 @@ export default function DocumentListView({
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-toolbar">
                     <Badge
-                      className={` ${
+                      className={`border-transparent ${
                         doc.is_client_visible && doc.comment_attachment_is_public !== false
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                          : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))] border-transparent'
+                          : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
                       }`}
                     >
                       {doc.is_client_visible && doc.comment_attachment_is_public !== false
