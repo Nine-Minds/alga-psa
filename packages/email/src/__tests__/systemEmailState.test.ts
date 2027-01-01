@@ -46,7 +46,7 @@ describe('resolveSystemEmailState', () => {
 });
 
 describe('resolveSystemEmailIntent', () => {
-  const cases: Array<[string, NodeJS.ProcessEnv, unknown]> = [
+  const cases: Array<[string, Env, unknown]> = [
     ['resend requested, no key', { EMAIL_PROVIDER_TYPE: 'resend' }, { intended: true, providerType: 'resend', missing: 'RESEND_API_KEY' }],
     ['SMTP password, no host', { EMAIL_PASSWORD: 'x' }, { intended: true, providerType: 'smtp', missing: 'EMAIL_HOST' }],
     ['legacy SMTP_USER, no host', { SMTP_USER: 'u' }, { intended: true, providerType: 'smtp', missing: 'EMAIL_HOST' }],
@@ -56,13 +56,13 @@ describe('resolveSystemEmailIntent', () => {
     ['configured', { EMAIL_HOST: 'h', EMAIL_PASSWORD: 'x' }, { intended: false }],
   ];
   it.each(cases)('%s', (_name, env, expected) => {
-    expect(resolveSystemEmailIntent(env)).toMatchObject(expected as object);
+    expect(resolveSystemEmailIntent(env as NodeJS.ProcessEnv)).toMatchObject(expected as object);
   });
 
   it('warning text names the variable and never a value', () => {
-    const msg = getSystemEmailIntentWarning({ EMAIL_PASSWORD: 'hunter2-secret' });
+    const msg = getSystemEmailIntentWarning({ EMAIL_PASSWORD: 'hunter2-secret' } as Env as NodeJS.ProcessEnv);
     expect(msg).toContain('EMAIL_HOST');
     expect(msg).not.toContain('hunter2-secret');
-    expect(getSystemEmailIntentWarning({})).toBeNull();
+    expect(getSystemEmailIntentWarning({} as Env as NodeJS.ProcessEnv)).toBeNull();
   });
 });
