@@ -3518,6 +3518,8 @@
       "subcategory": "podkategoria",
       "client": "klient",
       "contact": "kontakt",
+      "location": "lokalizacja",
+      "billingProfile": "profil rozliczeniowy",
       "contactGroup": "grupa kontaktów",
       "dueDate": "termin",
       "responseState": "stan odpowiedzi",

@@ -1,0 +1,183 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed integration: when the bundle-rule query throws (forced fault), getQuote, listQuotes and every quote mutation action deny/omit the out-of-portfolio quote and never return it unredacted; a successful rule load still narrows and redacts (fails without the fix: fault yields unrestricted access)",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F017",
+      "F033"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "listQuotes uses one decision per record for filtering and redaction: a record whose redaction-phase decision is denied or throws is absent from the page and the total (fails without the fix: second pass ignores allowed)",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration: UI addQuoteItem/updateQuoteItem with another client's location_id is rejected and persists nothing; same-client location succeeds; REST item create/update and copy/template flows behave identically; a header-only client change on a quote with located items is rejected; an editor save that changes the client and re-sites the lines in the same request succeeds, and a save that fails leaves the header and lines unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F021",
+      "F022"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "getQuoteForRendering / fetchQuoteItemLocations does not return another client's location name or address even if a foreign location_id is already stored on an item. Foreign locations and historical regions derived from them cannot change portal preview, decision snapshot totals or workflow recalculation tax. Owned locations and legitimate overrides retain their existing precedence.",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F023"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Finance Reviewer bundle (internal_cost, margin redacted): REST GET/list/items/versions/preview and action getQuote/getQuoteForRendering/listQuotes omit cost, cost_currency and cost-derived fields on the quote and nested quote_items; a reader without the redaction still sees them (fails without the fix)",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F024"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Every REST quote mutation response (archive, update, create, approve, send, resend, cancel, submit, request-changes, revision, item add/update/reorder, convert) hides fields named in the caller's redactedFields (e.g. internal_notes) and returns no body when the post-mutation read decision is denied. Workflow approval and delivery responses project all status and timestamp aliases on transitions and repeats.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F025"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed integration: archiving a rejected quote revokes all its access links in the same transaction; resolve, public view and public PDF all return the opaque failure for archived, cancelled and an unknown future status, while accepted/rejected/converted links stay read-only readable",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F026",
+      "F027"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Caller-supplied created_by/updated_by (and created_by:null on update) are rejected or ignored by createQuote/updateQuote/item actions; a sole-approver self-approval stays detected as self-approval after an attempted created_by forgery; Quote.update never changes created_by",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F019"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "DB-backed integration: two concurrent deliverQuoteEmails/resend/remind runs for one quote and recipient leave exactly one live link; inserting a second live link for the same tenant, quote and lower(email) violates the partial unique index and the mint path retries; migration dedupes pre-existing duplicate live links keeping the newest",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F028"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "DB-backed integration: after a link or portal acceptance, editing client_locations, quote items or tax does not change the accepted public view or signed PDF; the decision row carries snapshot id and hash; a sent (undecided) quote still shows the live view and fingerprint mismatch yields 'changed'. Portal details, locations and pictures remain snapshot-backed after acceptance, rejection and conversion. Legacy reads remain live and invalid snapshots fail closed.",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F029",
+      "F030"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Item create/update/delete/reorder on accepted, converted, rejected, expired, cancelled, superseded and archived quotes fails through REST, server actions and workflow actions; draft (and any decided-editable state) succeeds; the parent quote row is locked during the check (fails without the fix: accepted quote price edit succeeds)",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F020",
+      "F033"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "REST send, resend and UI sendQuote with approval required: draft returns an error and stays draft, approved publishes once and fires onQuoteSent once; REST PUT with status is rejected; approval-not-required draft send still works; both doors share the command",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F014",
+      "F018"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "REST convert: API key without billing:create gets 403; client principal denied; quote outside the caller's update bundle scope denied while read scope allows it; preview still works with read; server-action and crm.convert_quote enforce the same matrix (parity test)",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F032",
+      "F033"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Client Admin (client-side billing:update) calling updateQuote, addQuoteItem, updateQuoteItem, removeQuoteItem, reorderQuoteItems on draft and sent quotes is denied and nothing changes; portal optional-item selection and acceptClientQuote still work",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Opportunity linking: quote PUT/action update and create reject opportunity_id; link command requires opportunities:update, rejects cross-client opportunities, and re-linking unwinds the old opportunity's evidence and accepted values; Finance API key without opportunities permissions cannot link",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F031"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "UI updateQuote and REST update reject status (approved, sent, accepted), lifecycle timestamps, conversion ids and actor fields; a Finance user without quotes:approve cannot reach approved except through approveQuote; approver self-approval remains blocked unless sole approver",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F019",
+      "F018"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "API-key principal with billing:update but a published update/delete bundle rule excluding the quote is denied on PUT, DELETE, item add/update/delete/reorder, send, cancel, archive, submit, revision and convert; read-only guard use is forbidden by a contract test scanning quote mutation entry points",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F017",
+      "F032"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Contract/unit: shared guard and lifecycle command parity across UI actions, REST handlers and workflow actions for the status/permission matrix, plus the single editable-status and externally-viewable-status constants",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F018",
+      "F020",
+      "F026"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Hidden quote prices and costs: create-from-template (plain and opportunity) keeps the stored template values for a user who cannot read them or creates nothing; saveQuoteWithItems refuses a submitted hidden value; the conversion preview (action and REST) serves no price under any rule that hides it in getQuote; the editor shows Hidden with no control, hides dependent figures and omits the keys from both payloads; unrestricted behaviour is unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F019",
+      "F024"
+    ]
+  }
+]
