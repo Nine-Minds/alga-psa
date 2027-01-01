@@ -1,3 +1,4 @@
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -5,7 +6,7 @@ import type { AppSurface } from '@alga-psa/shared/core/portalDomainSurface';
 import { getActiveWatchListEmails } from '@shared/lib/tickets/watchList';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import { listTicketContactGroupRecipients } from '@shared/lib/tickets/ticketContactGroupRecipients';
-import { canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { admitInternalReaderAudienceSql } from '@alga-psa/shared/lib/commentAudience';
 import {
   resolveBoardNotificationAudience,
@@ -137,7 +138,7 @@ async function admitsInternalReader(
 ): Promise<boolean> {
   for (const user of users) {
     if (user.is_inactive || user.user_type !== 'internal') continue;
-    if (!await canAccessAttachmentTicket(conn, tenant, user.user_id, ticketId)) continue;
+    if (!await canReadTicket(conn, tenant, user.user_id, ticketId)) continue;
     // `null` means the row says no seat assignment binds them: MSP staff read every audience.
     const audience = admitInternalReaderAudienceSql(conn, tenant, user);
     if (!audience) return true;

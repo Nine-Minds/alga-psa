@@ -127,7 +127,7 @@ describe("contract simulator blocked result", () => {
         <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
       );
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       const callout = await screen.findByRole("alert");
       expect(callout).toHaveTextContent("Magic Service");
@@ -178,7 +178,7 @@ describe("contract simulator result with an unpriced service", () => {
         <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
       );
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       const notes = await screen.findByRole("list", {
         name: loadedResource.contractSimulator.diagnostics.title,
@@ -220,7 +220,7 @@ describe("contract simulator result with unrated services and unpriced items", (
         <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
       );
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       const notes = await screen.findByRole("list", {
         name: loadedResource.contractSimulator.diagnostics.title,
