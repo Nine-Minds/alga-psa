@@ -1441,7 +1441,8 @@
       "jobNotFound": "Nie znaleziono zadania",
       "quoteInvalidState": "Oferta nie jest w stanie umożliwiającym wykonanie tej operacji",
       "rejectionCommentRequired": "Komentarz do odrzucenia jest wymagany",
-      "emailSendFailed": "Nie udało się rozpocząć wysyłania wiadomości e-mail"
+      "emailSendFailed": "Nie udało się rozpocząć wysyłania wiadomości e-mail",
+      "creditRequestInvalid": "To żądanie jest nieprawidłowe."
     },
     "tickets": {
       "notFoundOrDenied": "Nie znaleziono zgłoszenia lub odmowa dostępu",

@@ -22,6 +22,7 @@ import {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import type { AlgaPayPortalInvoiceContext } from '@alga-psa/billing/services/algapay';
+import InvoiceCreditHistory from './InvoiceCreditHistory';
 import ClientInvoicePreview from './ClientInvoicePreview';
 import { triggerInvoicePdfDownload } from './invoicePdfDownload';
 import {
@@ -601,6 +602,13 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 </p>
               </div>
             )}
+
+            <InvoiceCreditHistory
+              invoiceId={selectedInvoice.invoice_id}
+              className="mx-card-x mb-block"
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+            />
 
             {selectedInvoiceServicePeriodSummary ? (
               <div className="mx-card-x mb-block rounded-md bg-slate-50 p-card">

@@ -15,7 +15,7 @@ import { createAsset } from '../actions/assetActions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { AssetHolderField } from './checkouts/AssetHolderField';
 import { applyAssetHolder, type AssetHolderSelection } from './checkouts/applyAssetHolder';
-import { previewAssetNumber } from '../actions/assetNumberingActions';
+import { assetTagPreviewMessage, useAssetTagPreview } from './shared/useAssetTagPreview';
 import { unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
 import { parseMoneyToMinorUnits } from '../lib/money';
@@ -98,7 +98,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const [selectedClientId, setSelectedClientId] = useState<string | null>(clientId || null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [automaticTag, setAutomaticTag] = useState(true);
-  const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -233,14 +232,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     };
   }, [open, isMspOwned, t]);
 
-  useEffect(() => {
-    let active = true;
-    if (!open || !effectiveClientId || !automaticTag) { setTagPreview(null); return; }
-    void previewAssetNumber(effectiveClientId)
-      .then((preview) => { if (active) setTagPreview(preview.tag); })
-      .catch(() => { if (active) setTagPreview(null); });
-    return () => { active = false; };
-  }, [open, effectiveClientId, automaticTag]);
+  const tagPreview = useAssetTagPreview(effectiveClientId, open && automaticTag);
 
   // Built-in entries may also define tenant-specific additional fields.
   const selectedTypeEntry = registryEntries?.find((entry) => entry.slug === formData.asset_type) ?? null;
@@ -978,7 +970,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                 </label>
               </div>
               {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-sm" aria-live="polite">
-                {tagPreview ? <span className="font-identifier">{tagPreview}</span> : t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
+                {tagPreview.status === 'ready' ? <span className="font-identifier">{tagPreview.tag}</span>
+                  : tagPreview.status === 'no-client' ? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })
+                  : assetTagPreviewMessage(tagPreview.status, t)}
                 <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}

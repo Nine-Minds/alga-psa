@@ -5,7 +5,7 @@ import useSWR, { unstable_serialize, useSWRConfig } from 'swr';
 import type { Asset, AssetAssociation, AssetListResponse } from '@alga-psa/types';
 import { listEntityAssets, createAssetAssociation, removeAssetAssociation, listAssets, getAssetSurfaceAccess, linkAssetToTicket } from '../actions/assetActions';
 import { entityAssetsCacheKey } from '../lib/assetCacheKeys';
-import { unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { isAssetActionError, unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { loadAssetDetailDrawerData } from '../actions/assetDrawerActions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -338,7 +338,12 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const handleRemoveAsset = async (assetId: string) => {
         try {
-            unwrapAssetActionResult(await removeAssetAssociation(assetId, entityId, entityType));
+            const result = await removeAssetAssociation(assetId, entityId, entityType);
+            // Pass the returned error itself: rethrown, handleError would show only the fallback.
+            if (isAssetActionError(result)) {
+                handleError(result);
+                return;
+            }
             toast.success(t('associatedAssets.success.removed', {
                 defaultValue: 'Asset association removed'
             }));
