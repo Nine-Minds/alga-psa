@@ -23,6 +23,7 @@ import {
   type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import type { Payout } from '@alga-psa/shared/lib/algapay';
+import { algaPayPaymentDisplayReference } from './paymentDisplayReference';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { normalizeCoordinationState, parseMinorAmount } from './delegationMutationGuard';
 import {
@@ -154,6 +155,7 @@ export interface AlgaPayCollectionItem {
   clientName: string;
   delegationState: string;
   paymentReference: string | null;
+  paymentDisplayReference?: string;
   transactionReference: string | null;
   method: string | null;
   amountMinor: number;
@@ -308,12 +310,14 @@ export interface AlgaPayInvoiceTimelineEvent {
   currencyCode: string | null;
   reference: string | null;
   actorName: string | null;
+  paymentDisplayReference?: string;
   suppressesDunning?: boolean;
   evidenceDueBy?: string | null;
 }
 
 export interface AlgaPayRefundablePaymentView {
   paymentId: string;
+  paymentDisplayReference?: string;
   transactionId: string;
   method: string | null;
   grossAmountMinor: number;
@@ -1140,6 +1144,7 @@ export async function getAlgaPayOperationsOverview(
         clientName: inv.client_name ?? 'Client',
         delegationState: del?.state ?? 'paid',
         paymentReference: paymentId,
+        paymentDisplayReference: algaPayPaymentDisplayReference(txn.connection_id, txn.transaction_id),
         transactionReference: txn.transaction_id,
         method,
         amountMinor,
@@ -1878,6 +1883,7 @@ export async function getAlgaPayInvoiceTimeline(
 
     refundablePayments.push({
       paymentId,
+      paymentDisplayReference: algaPayPaymentDisplayReference(txn.connection_id, txn.transaction_id),
       transactionId: txn.transaction_id,
       method: readStringField(meta, 'method'),
       grossAmountMinor,
@@ -2027,6 +2033,7 @@ export async function getAlgaPayInvoiceTimeline(
         amountMinor: amt,
         currencyCode: curr,
         reference: paymentRef,
+        paymentDisplayReference: algaPayPaymentDisplayReference(txn.connection_id, txn.transaction_id),
         actorName: null,
       });
     } else if (txn.transaction_kind === 'payment_failed') {
