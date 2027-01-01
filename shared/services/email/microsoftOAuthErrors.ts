@@ -66,12 +66,17 @@ export function classifyMicrosoftOAuthFailure(
 ): MicrosoftOAuthFailureKind | null {
   const code = extractAadstsCode(input);
   if (code) return CODE_TO_KIND[code];
-  // The authorize redirect reports a missing grant as a bare OAuth error.
-  const error = (input.error || '').toLowerCase();
-  if (error === 'consent_required') return 'admin_consent_required';
-  // `interaction_required` alone just means "the user must sign in again"; it is
-  // a consent failure only when the description says the grant needs approval.
-  if (error === 'interaction_required' && /admin|consent/i.test(input.errorDescription || '')) {
+  return classifyMicrosoftOAuthError(input.error, input.errorDescription);
+}
+
+function classifyMicrosoftOAuthError(
+  error: string | null | undefined,
+  description: string | null | undefined
+): MicrosoftOAuthFailureKind | null {
+  const code = error?.toLowerCase();
+  if (code === 'consent_required') return 'admin_consent_required';
+  // interaction_required can also mean the user just needs to sign in again.
+  if (code === 'interaction_required' && /admin|consent/i.test(description || '')) {
     return 'admin_consent_required';
   }
   return null;
@@ -266,8 +271,9 @@ export function normalizeMicrosoftOAuthFailure(
     options.status >= 100 && options.status <= 599 ? options.status : undefined;
   const metadata = { support, ...(status !== undefined && { status }) };
   const oauthCode = typeof body?.error === 'string' ? body.error.toLowerCase() : undefined;
-  const kind = recognized !== undefined ? CODE_TO_KIND[recognized] : undefined;
-  const mappedKind = kind ?? (recognized === undefined && oauthCode === 'consent_required' ? 'admin_consent_required' : undefined);
+  const mappedKind = recognized !== undefined
+    ? CODE_TO_KIND[recognized]
+    : classifyMicrosoftOAuthError(oauthCode, description);
 
   if (mappedKind) {
     return {

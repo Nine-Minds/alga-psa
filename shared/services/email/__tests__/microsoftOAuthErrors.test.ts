@@ -143,6 +143,53 @@ describe('normalizeMicrosoftOAuthFailure', () => {
     }
   });
 
+  describe.each([
+    ['authorize', 'microsoft_authorization_failed'],
+    ['exchange', 'token_exchange_failed'],
+    ['refresh', 'microsoft_token_refresh_failed'],
+  ] as const)('%s interaction_required', (operation, fallbackCode) => {
+    const consentFailure = {
+      error: 'interaction_required',
+      error_description: 'Need admin approval. Private details: https://provider.example/secret',
+    };
+
+    it('returns fixed admin consent guidance without quoting the description', () => {
+      expect(normalizeMicrosoftOAuthFailure(operation, consentFailure)).toEqual({
+        code: 'pending_admin_consent',
+        kind: 'admin_consent_required',
+        message: describeMicrosoftOAuthFailureForMailboxFlow('admin_consent_required'),
+        support: {},
+      });
+    });
+
+    it('keeps ordinary sign-in failures generic', () => {
+      expect(normalizeMicrosoftOAuthFailure(operation, {
+        error: 'interaction_required',
+        error_description: 'Sign in again. Private details: https://provider.example/secret',
+      })).toEqual(normalizeMicrosoftOAuthFailure(operation, {}));
+      expect(normalizeMicrosoftOAuthFailure(operation, {}).code).toBe(fallbackCode);
+    });
+
+    it('gives recognized structured codes precedence over consent text', () => {
+      expect(normalizeMicrosoftOAuthFailure(operation, {
+        ...consentFailure,
+        error_codes: [7000222],
+      })).toMatchObject({
+        code: 'aadsts_7000222_expired_secret',
+        kind: 'expired_client_secret',
+        support: { aadstsCode: 7000222 },
+      });
+    });
+  });
+
+  it('gives a recognized structured refresh-grant code precedence over consent text', () => {
+    expect(normalizeMicrosoftOAuthFailure('refresh', {
+      error: 'interaction_required',
+      error_description: 'Need admin approval',
+      error_codes: [700082],
+    })).toMatchObject({ code: 'microsoft_refresh_grant_invalid', support: { aadstsCode: 700082 } });
+  });
+
   it('returns at most one bounded numeric code and one full GUID per labeled field', () => {
     const result = normalizeMicrosoftOAuthFailure('authorize', {
       error_codes: [999999999, -50011, '5e4', 1234567, ...Array(100).fill(7000222)],
