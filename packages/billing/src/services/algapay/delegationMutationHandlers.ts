@@ -28,6 +28,7 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
+import { deferWhileExternalRefundHeld } from './externalRefundDeferral';
 import { hasLiveRepaymentClose } from './repaymentRefundState';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
@@ -246,6 +247,9 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
           delayMs: DEFER_DELAY_MS,
         };
       }
+
+      const held = await deferWhileExternalRefundHeld(ctx, delegation.invoice_id);
+      if (held) return held;
 
       // Keep the desired remainder in the outbox. PATCH takes the request total.
       // The paid offset is pinned at enqueue so a lost response can replay the same body.
@@ -769,6 +773,9 @@ export function createAlgaPayPaymentRequestRenewHandler(): AlgaPayCommandHandler
       if (replacementRevision && payload.if_match_revision < replacementRevision) {
         return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
       }
+
+      const held = await deferWhileExternalRefundHeld(ctx, delegation.invoice_id);
+      if (held) return held;
 
       const [activeReservations, openCommands] = await Promise.all([
         ctx.store
