@@ -331,7 +331,8 @@
     "edit": "Bearbeiten",
     "upload": "Hochladen",
     "closePreview": "Vorschau schließen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "card": {
     "noDate": "Kein Datum",

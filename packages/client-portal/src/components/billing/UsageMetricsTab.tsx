@@ -211,7 +211,6 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <DatePicker
               id="usage-start-date"
               label={t('billing.filters.startDate', { defaultValue: 'Start date' })}
-              placeholder={t('billing.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.startDate)}
@@ -230,7 +229,6 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <DatePicker
               id="usage-end-date"
               label={t('billing.filters.endDate', { defaultValue: 'End date' })}
-              placeholder={t('billing.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.endDate)}

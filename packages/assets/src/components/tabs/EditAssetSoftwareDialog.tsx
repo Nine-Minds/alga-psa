@@ -40,7 +40,7 @@ interface EditAssetSoftwareDialogProps {
 }
 
 /**
- * The calendar day of a stored install_date, as `<input type="date">` needs it.
+ * The calendar day of a stored install_date, as `yyyy-MM-dd`.
  * A DATE column reaches the client as a Date (or an ISO string) whose midnight
  * may be encoded locally or in UTC; reading the matching calendar fields keeps
  * the written day instead of shifting it west of UTC.
@@ -253,7 +253,6 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             <DatePicker
               id="asset-software-dialog-install-date"
               label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
-              placeholder={t('softwareInventoryTab.dialog.installDatePlaceholder', { defaultValue: 'Select a date' })}
               clearable
               disabled={isSubmitting}
               className="w-full"
