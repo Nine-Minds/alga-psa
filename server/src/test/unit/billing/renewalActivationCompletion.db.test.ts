@@ -289,6 +289,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
   });
 
   it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
+    // Balances are read as of today, which must precede the 2027-01-01 handoff.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
     const w = await setup();
     const blockId = await insertBlock(w);
     const ticketId = uuidv4();
