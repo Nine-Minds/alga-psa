@@ -1,4 +1,4 @@
-const { repairTenant } = require('./20270101000000_repair_contract_line_service_configurations.cjs');
+const { repairTenant } = require('./20270101100000_repair_contract_line_service_configurations.cjs');
 const { tenantDb } = require('./utils/tenantDb.cjs');
 
 // Commit the distributed DDL before the per-tenant, locked repair batches.

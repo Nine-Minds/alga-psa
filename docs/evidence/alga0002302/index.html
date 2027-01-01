@@ -167,14 +167,14 @@ NODE_OPTIONS=--max-old-space-size=9216 node_modules/.bin/tsc --noEmit \
     <h2>Start-date decision</h2>
     <p>The captain has decided when the repair takes effect: <strong>from each contract's first billing period that starts on or after the day the repair runs</strong>. Periods before that keep their old charges, whether invoiced or still open. Sent invoices never change. This replaces the earlier open question about prospective or retrospective treatment.</p>
     <ul>
-      <li><strong>Persisted anchor.</strong> Migration <code>20270101000000</code> adds <code>contract_line_service_configuration.repair_effective_from</code> (nullable date); the two later repair migrations add it defensively too. Only the repair writes it, as the day it runs. Authored rows keep NULL, meaning always in effect. A rerun repairs zero rows and never moves an anchor.</li>
+      <li><strong>Persisted anchor.</strong> Migration <code>20270101100000</code> adds <code>contract_line_service_configuration.repair_effective_from</code> (nullable date); the two later repair migrations add it defensively too. Only the repair writes it, as the day it runs. Authored rows keep NULL, meaning always in effect. A rerun repairs zero rows and never moves an anchor.</li>
       <li><strong>One cutover function.</strong> <code>shared/billingClients/repairCutover.ts</code> decides, for an anchor and a service period start, whether the repaired behaviour applies. The billing engine, the simulator snapshot and Overview/Lines all call it; none copies the date logic.</li>
       <li><strong>Earlier work stays visible.</strong> Work the old behaviour skipped is shown as not charged. It is not hidden, deleted or marked billed. Overview and Lines show a "Charged from" note with the anchor date.</li>
       <li><strong>Case 1, open hourly bill.</strong> The period before the start date stays at USD 50, not USD 130. From the start date, the corrected hourly charge applies.</li>
       <li><strong>Case 2, fixed fee.</strong> The other customer gets no new USD 100 fixed fee for an earlier period. The USD 100 fee applies from the start date on.</li>
       <li>Each case compares Overview/Lines display, simulator preview and the generated invoice in the migrated simulator integration suite ("repair start date").</li>
     </ul>
-    <p>Note for Prepare Human Review: the Seattle review database already recorded migrations 20261226000000 and 20261227110000 under their old names. They were re-dated to 20270101000000, 20270101010000 and 20270101020000 because main's newest migration is newer. Rows repaired there earlier have no anchor and count as already in effect. Do not edit <code>knex_migrations</code> by hand; use a fresh or reset database for the walkthrough.</p>
+    <p>Note for Prepare Human Review: the Seattle review database already recorded migrations 20261226000000 and 20261227110000 under their old names. They were re-dated to 20270101100000, 20270101110000 and 20270101120000 because main's newest migration is newer. Rows repaired there earlier have no anchor and count as already in effect. Do not edit <code>knex_migrations</code> by hand; use a fresh or reset database for the walkthrough.</p>
   </section>
   <section>
     <h2>Board-review corrections</h2>

@@ -7,12 +7,12 @@ import { loadPublishedCatalogRates } from "../../../packages/billing/src/lib/cat
 import { loadContractLineServiceRoster } from '../../../packages/billing/src/lib/billing/contractLineServiceRoster';
 import { ensureContractLineServiceConfiguration } from '../../../shared/billingClients/ensureContractLineServiceConfiguration';
 
-const migration = createRequire(import.meta.url)('../20270101000000_repair_contract_line_service_configurations.cjs') as {
+const migration = createRequire(import.meta.url)('../20270101100000_repair_contract_line_service_configurations.cjs') as {
   up: (knex: Knex) => Promise<void>;
   repairTenant: (knex: Knex, tenant: string, options?: { today?: string }) => Promise<unknown>;
 };
-const forward = createRequire(import.meta.url)('../20270101010000_persist_usage_pool_only_configurations.cjs') as typeof migration;
-const bucketRepair = createRequire(import.meta.url)('../20270101020000_repair_legacy_bucket_memberships.cjs') as Pick<typeof migration, 'up'> & {
+const forward = createRequire(import.meta.url)('../20270101110000_persist_usage_pool_only_configurations.cjs') as typeof migration;
+const bucketRepair = createRequire(import.meta.url)('../20270101120000_repair_legacy_bucket_memberships.cjs') as Pick<typeof migration, 'up'> & {
   repairLiveTenant: (knex: Knex, tenant: string, options?: { today?: string }) => Promise<unknown>;
 };
 const citus = process.env.TEST_DB_BACKEND === 'citus';

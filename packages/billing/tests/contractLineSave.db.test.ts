@@ -357,7 +357,7 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
 
   it('reopens a pool-only Usage edit and removes its configuration with the service', async () => {
     const { lineId, newServiceId } = seed;
-    const { repairTenant } = createRequire(import.meta.url)('../../../server/migrations/20270101010000_persist_usage_pool_only_configurations.cjs');
+    const { repairTenant } = createRequire(import.meta.url)('../../../server/migrations/20270101110000_persist_usage_pool_only_configurations.cjs');
     const identity = { tenant, contract_line_id: lineId, service_id: newServiceId };
     await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Usage' });
     const poolId = crypto.randomUUID();

@@ -62,10 +62,10 @@ process.env.DB_PORT =
 type RepairOptions = { today?: string };
 const repairMigrations = {
   forward: createRequire(import.meta.url)(
-    "../../../../../server/migrations/20270101010000_persist_usage_pool_only_configurations.cjs",
+    "../../../../../server/migrations/20270101110000_persist_usage_pool_only_configurations.cjs",
   ) as { repairTenant(db: Knex, tenant: string, options?: RepairOptions): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> },
   bucket: createRequire(import.meta.url)(
-    "../../../../../server/migrations/20270101020000_repair_legacy_bucket_memberships.cjs",
+    "../../../../../server/migrations/20270101120000_repair_legacy_bucket_memberships.cjs",
   ) as { repairLiveTenant(db: Knex, tenant: string, options?: RepairOptions): Promise<{ repaired: number; skipped: number; unresolved: number }> },
 };
 
