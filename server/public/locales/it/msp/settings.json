@@ -751,6 +751,8 @@
           "portalSelectable": "Gli utenti del portale clienti possono selezionare questo stato"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Applica la regola di riapertura alle conversazioni via email",
+          "emailConversationsHelp": "Si applica solo se è attiva la riapertura dei ticket chiusi alle risposte in arrivo.",
           "enabledLabel": "Riapri ticket chiusi in caso di risposte in arrivo",
           "enabledHelp": "Si applica alle risposte in thread corrispondenti a ticket già chiusi su questa bacheca.",
           "cutoffHoursLabel": "Limite di riapertura (ore)",

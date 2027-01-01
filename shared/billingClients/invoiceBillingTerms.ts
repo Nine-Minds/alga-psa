@@ -1,7 +1,12 @@
 import type { Knex } from 'knex';
 import type { ISO8601String } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
-import { resolveTenantToday } from '@alga-psa/db';
+import {
+  localDateForInstant,
+  resolveEffectiveTimeZone,
+  resolveTenantToday,
+  toTemporalInstant,
+} from '@alga-psa/db';
 import { resolveEffectiveBillingIdentity } from './billingProfileSettings';
 import { dueDateForPaymentTerms } from './paymentDueDate';
 import { InvalidPaymentTermError } from './paymentTermValidation';
@@ -91,6 +96,27 @@ export function invoiceTermsFromIdentity(
     dueDate: dueDateForPaymentTerms(invoiceDate, term.rule),
     paymentMethod: identity.preferredPaymentMethod,
   };
+}
+
+/**
+ * The `invoiceDate` a quote conversion passes to `resolveInvoiceDates`:
+ * `accepted_at` is an instant, so it takes its calendar day in the tenant's
+ * timezone; `quote_date` already names a calendar day and is not shifted.
+ * Undefined when the quote has neither, which means the tenant's today.
+ */
+export async function resolveQuoteConversionInvoiceDate(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  quote: { accepted_at?: string | Date | null; quote_date?: string | Date | null },
+): Promise<string | undefined> {
+  if (quote.accepted_at) {
+    const timeZone = await resolveEffectiveTimeZone(trx, tenant);
+    return localDateForInstant(toTemporalInstant(quote.accepted_at), timeZone).toString();
+  }
+  if (quote.quote_date) {
+    return quote.quote_date instanceof Date ? quote.quote_date.toISOString() : quote.quote_date;
+  }
+  return undefined;
 }
 
 /**

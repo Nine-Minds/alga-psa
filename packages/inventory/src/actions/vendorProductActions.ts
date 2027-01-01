@@ -17,7 +17,6 @@ import {
   upsertVendorProductCore,
   type VendorProductListRow,
 } from '../lib/vendorProducts';
-import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import { isVendorCoreError } from '../lib/vendorErrors';
 
 // NOTE: 'use server' file — export ONLY async functions (+ erased types).
@@ -42,6 +41,8 @@ function vendorProductActionErrorFrom(error: unknown): VendorProductActionError 
           return actionError('Choose both a vendor and a product before saving the offer.', 'features/inventory:errors.vendorProducts.vendorAndProductRequired');
         case 'unit_cost_invalid':
           return actionError('Vendor cost must be a non-negative amount.', 'features/inventory:errors.vendorProducts.costNonNegative');
+        case 'cost_currency_required':
+          return actionError('Choose a currency for this price list entry.', 'features/inventory:errors.vendorProducts.currencyRequired');
         case 'vendor_not_found':
         case 'product_not_found':
           return actionError('The selected vendor or product is no longer valid. Please refresh and try again.', 'features/inventory:errors.vendorProducts.recordInvalid');
@@ -107,15 +108,15 @@ export const upsertVendorProduct = withAuth(
     return withVendorProductActionErrors(async () => {
       await requireVendorPerm(user, 'update');
       const { knex: db } = await createTenantKnex();
-      return withTransaction(db, async (trx: Knex.Transaction) => upsertVendorProductCore(trx, tenant, {
+      return withTransaction(db, (trx: Knex.Transaction) => upsertVendorProductCore(trx, tenant, {
         ...input,
         // The core treats an omitted field as "keep the stored value". The MSP form's
-        // contract is that an emptied field clears, so make every field explicit here.
+        // contract is that an emptied field clears, so make those fields explicit here.
+        // Currency is not clearable: a blank one is left to the core's rule.
         vendor_sku: input.vendor_sku ?? null,
         unit_cost: input.unit_cost ?? null,
         lead_time_days: input.lead_time_days ?? null,
         is_preferred: input.is_preferred ?? false,
-        cost_currency: input.cost_currency?.trim() || await resolveTenantCurrency(trx, tenant),
       }));
     });
   },

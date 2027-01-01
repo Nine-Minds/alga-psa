@@ -751,6 +751,8 @@
           "portalSelectable": "Les utilisateurs du portail client peuvent sélectionner ce statut"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Appliquer la politique de réouverture aux conversations par e-mail",
+          "emailConversationsHelp": "S’applique uniquement si la réouverture des tickets fermés à la réception d’une réponse est activée.",
           "enabledLabel": "Rouvrir les tickets fermés lors des réponses entrantes",
           "enabledHelp": "S'applique aux réponses groupées correspondant à des tickets déjà fermés sur ce tableau.",
           "cutoffHoursLabel": "Délai de réouverture (heures)",

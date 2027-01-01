@@ -29964,7 +29964,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Delete invoice",
     "summary": "Delete invoice",
-    "description": "Deletes one invoice using ApiBaseController.delete().",
+    "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
     "tags": [
       "Invoices"
     ],
@@ -41827,6 +41827,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "enable_live_ticket_timer": {
           "type": "boolean",
           "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
+        },
+        "inbound_reply_reopen_email_conversations_enabled": {
+          "type": "boolean",
+          "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
         },
         "client_portal_visible": {
           "type": "boolean"
@@ -82424,7 +82428,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}",
     "displayName": "Create or update a vendor price list entry",
     "summary": "Create or update a vendor price list entry",
-    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency uses the tenant default currency, and its other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
+    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency takes the vendor's price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry's other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
     "tags": [
       "Inventory v1"
     ],

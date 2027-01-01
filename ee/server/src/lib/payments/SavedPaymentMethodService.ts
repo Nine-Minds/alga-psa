@@ -56,7 +56,12 @@ export class SavedPaymentMethodService {
     const paymentMethodExternalId = eventObject.paymentMethodId;
     if (!paymentMethodExternalId) throw new Error('Stripe setup intent has no payment method');
     const details = await stripe.retrieveSavedPaymentMethod(paymentMethodExternalId);
-    await stripe.updateSavedPaymentMethodMetadata(paymentMethodExternalId, { tenant_id: this.tenantId, client_id: clientId, billing_profile_id: billingProfileId });
+    const mapping = await tenantDb(this.knex, this.tenantId).table('client_payment_customers')
+      .where({ client_id: clientId, billing_profile_id: billingProfileId, provider_type: 'stripe' }).first('external_customer_id');
+    if (!mapping) throw new Error('Card setup customer does not match the billing profile');
+    // Checked before stamping: the stamp would overwrite another owner's claim.
+    await stripe.assertSavedPaymentMethodOwnership(paymentMethodExternalId, mapping.external_customer_id, clientId, billingProfileId);
+    await stripe.updateSavedPaymentMethodMetadata(paymentMethodExternalId, await this.ownershipStamp(stripe, clientId, billingProfileId));
     const profile = await tenantDb(this.knex, this.tenantId).table('client_billing_profiles')
       .where({ client_id: clientId, billing_profile_id: billingProfileId }).first();
     if (!profile) throw new Error('Billing profile for setup intent no longer exists');
@@ -81,6 +86,11 @@ export class SavedPaymentMethodService {
       const [inserted] = await tenantDb(trx, this.tenantId).table('payment_methods').insert(row).returning('payment_method_id');
       return { paymentMethodId: String(inserted.payment_method_id) };
     });
+  }
+
+  private async ownershipStamp(stripe: ReturnType<typeof createStripePaymentProvider>, clientId: string, billingProfileId: string) {
+    return { tenant_id: this.tenantId, client_id: clientId, billing_profile_id: billingProfileId,
+      stripe_account_id: await stripe.getVerifiedAccountId() };
   }
 
   private async fetchSetup(id: string) {
@@ -135,7 +145,11 @@ export class SavedPaymentMethodService {
           && existing.status === 'requires_update' && existing.stripe_mandate_id === bank.evidence.authorization?.mandateId)) {
         return { paymentMethodId: existing.payment_method_id, verification: 'requires_update' };
       }
-      if (bank.attached) await stripe.updateSavedPaymentMethodMetadata(externalId, { tenant_id: this.tenantId, ...scope });
+      // A bank account awaiting verification is legitimately unattached; one claimed elsewhere never is.
+      if (await stripe.savedPaymentMethodStanding(externalId, customerId, clientId, billingProfileId) === 'refused') {
+        throw new Error('Stripe bank account is already owned by another billing profile');
+      }
+      if (bank.attached) await stripe.updateSavedPaymentMethodMetadata(externalId, await this.ownershipStamp(stripe, clientId, billingProfileId));
       const client = await db.table('clients').where({ client_id: clientId }).first('default_currency_code');
       const usd = supportsStripeAchCurrency(profile.currency_code ?? client?.default_currency_code ?? process.env.DEFAULT_CURRENCY);
       const active = !!bank.evidence.authorization;
