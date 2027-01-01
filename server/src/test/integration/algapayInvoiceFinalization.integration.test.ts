@@ -115,6 +115,11 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       parseWebhookEvent: StripePaymentProvider.prototype.parseWebhookEvent,
       mapPaymentIntentStatus: (StripePaymentProvider.prototype as any).mapPaymentIntentStatus,
       providerType: 'stripe',
+      // The tenant's bound account and saved-method ownership have their own suites.
+      getVerifiedAccountId: async () => 'acct_t022',
+      verifyWebhookSignature: () => true,
+      assertSavedPaymentMethodOwnership: async () => undefined,
+      savedPaymentMethodStanding: async () => 'attached',
       createPaymentLink: directPayment.createLink,
       prepareCheckoutSession: async (request: { amount: number; currency: string; expiresAt: Date }) => ({
         customer: 'cus_t022_reserved_checkout',
@@ -144,6 +149,12 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
     }),
   };
 });
+
+vi.mock('@alga-psa/db/admin', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db/admin')>(),
+  // The webhook route discovers tenants through the admin connection.
+  getAdminConnection: async () => db,
+}));
 
 // The real workflow tests point the activities at a time-skipping Temporal server.
 const temporalTest = vi.hoisted(() => ({ client: undefined as unknown }));
@@ -2500,6 +2511,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
         await db('payment_provider_configs').insert({ tenant, provider_type: 'stripe', is_enabled: true })
           .onConflict(['tenant', 'provider_type']).ignore();
+        await db('payment_provider_configs').where({ tenant, provider_type: 'stripe' }).update({
+            webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
+        });
         const eventId = `evt_${randomUUID()}`;
         const body = JSON.stringify({
           id: eventId, object: 'event', type: 'checkout.session.expired',
@@ -6273,6 +6287,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       return {
         eventId,
         async deliver() {
+          await db('payment_provider_configs').where({ tenant, provider_type: 'stripe' }).update({
+              webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
+          });
           const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
           const request = new NextRequest(`http://localhost/api/webhooks/stripe/payments/${tenant}`, {
             method: 'POST', body,

@@ -9,7 +9,7 @@ function fixture() {
   const create = vi.fn();
   const endpoint = process.env.STRIPE_API_BASE_URL ?? 'https://api.stripe.com';
   Object.assign(provider, {
-    config: { secretKey: 'sk_test_synthetic' },
+    config: { keyMode: 'test' },
     stripe: { accounts: { retrieve: async () => ({ id: 'acct_original' }) }, paymentIntents: { list, search, retrieve, create } },
   });
   const reservation: AutopaySubmissionReservation = {

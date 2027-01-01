@@ -23,6 +23,10 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (importOrigin
   resolveInvoiceCollectionOwner: resolveOwnerMock,
 }));
 
+import { StripeAutopayPreparationError } from '@ee/lib/payments/stripeAutopayParams';
+import {
+  StripeAccountRefusalError, StripeTenantAccountMismatchError, StripeTenantUnconfiguredError,
+} from '@ee/lib/payments/stripeTenantAccount';
 import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';
 
 describe('listAutopayReconcileWork', () => {
@@ -227,5 +231,34 @@ describe('listAutopayReconcileWork', () => {
         args: [{ tenantId: 'tenant-1', invoiceId: 'inv-direct' }],
       }),
     );
+  });
+});
+
+describe('Stripe refusals and retries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    heldMock.mockResolvedValue(false);
+    getConnectionMock.mockResolvedValue({});
+  });
+
+  const fail = (error: Error) => {
+    createServiceMock.mockReturnValue({ executeAttempt: async () => { throw error; } });
+    return executeAutopayAttempt({ tenantId: 'tenant-1', invoiceId: 'invoice-1', attemptId: 'attempt-1' }).catch((thrown) => thrown);
+  };
+
+  it.each([
+    ['no tenant connection', new StripeTenantUnconfiguredError()],
+    ['a missing platform account ID', new StripeAccountRefusalError('stripe-payment/platform-identity-unavailable', 'set it')],
+    ['a different account', new StripeTenantAccountMismatchError()],
+    ['a wrapped refusal', new StripeAutopayPreparationError(new StripeTenantUnconfiguredError())],
+  ])('does not retry %s', async (_name, error) => {
+    expect(await fail(error)).toMatchObject({ nonRetryable: true, type: 'AutopayValidationError' });
+  });
+
+  it.each([
+    ['a failed Stripe request', Object.assign(new Error('An error occurred with our connection to Stripe.'), { type: 'StripeConnectionError' })],
+    ['a wrapped failed request', new StripeAutopayPreparationError(new Error('Request aborted'))],
+  ])('retries %s', async (_name, error) => {
+    expect(await fail(error)).toBe(error);
   });
 });

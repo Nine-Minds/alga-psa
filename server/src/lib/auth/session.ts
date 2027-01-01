@@ -16,7 +16,7 @@ export async function getCurrentUser(): Promise<IUserWithRoles | null> {
 
     const sessionUser = session.user as any;
     if (sessionUser.id && sessionUser.tenant) {
-      return runWithTenant(sessionUser.tenant, async () => {
+      return await runWithTenant(sessionUser.tenant, async () => {
         const { knex, tenant } = await createTenantKnex();
 
         if (tenant && tenant !== sessionUser.tenant) {

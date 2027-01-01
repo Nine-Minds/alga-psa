@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
     providerType: 'stripe',
     capabilities: () => ({ supportedCurrencies: ['USD', 'EUR'] }),
     hasUsableBankMandate: vi.fn(async () => true),
+    savedPaymentMethodStanding: vi.fn(async () => 'attached'),
     chargeSavedPaymentMethod: vi.fn(),
     retrieveAttemptPaymentIntent: vi.fn(),
     retrieveAchAttemptPaymentIntent: vi.fn(),

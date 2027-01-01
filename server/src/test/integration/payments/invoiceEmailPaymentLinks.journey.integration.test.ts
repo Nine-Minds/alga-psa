@@ -317,6 +317,9 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     stripeBase = `http://127.0.0.1:${ports.stripe}`;
     process.env.STRIPE_API_BASE_URL = stripeBase;
     process.env.STRIPE_SECRET_KEY = 'sk_test_algasim';
+    // Tenant Stripe use is refused until the operator names the platform account,
+    // which must differ from the account the emulator reports for the tenant key.
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform_fixture');
     process.env.STRIPE_PAYMENT_WEBHOOK_SECRET = 'whsec_algasim';
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_algasim';
 
@@ -330,6 +333,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await host?.stop();
     await db?.destroy();
   }, HOOK_TIMEOUT);
@@ -3257,6 +3261,8 @@ async function upsertProviderConfig(db: Knex, tenantId: string): Promise<void> {
       is_default: true,
       configuration: JSON.stringify({ publishable_key: 'pk_test_algasim' }),
       credentials_vault_path: 'secrets/stripe',
+      // The webhook route verifies against the secret the connection publishes.
+      webhook_secret_vault_path: `tenant/${tenantId}/stripe_payment_webhook_secret`,
       settings: JSON.stringify({
         paymentLinkExpirationHours: 24,
         paymentLinksInEmails: true,
@@ -3266,7 +3272,7 @@ async function upsertProviderConfig(db: Knex, tenantId: string): Promise<void> {
       updated_at: db.fn.now(),
     })
     .onConflict(['tenant', 'provider_type'])
-    .merge(['configuration', 'credentials_vault_path', 'settings', 'updated_at']);
+    .merge(['configuration', 'credentials_vault_path', 'webhook_secret_vault_path', 'settings', 'updated_at']);
 }
 
 async function seedClientRow(

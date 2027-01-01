@@ -159,8 +159,13 @@ export class AutopayService {
       currentVersion: settings.autopayConsentTextVersion as string | undefined });
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: billingProfileId }).first();
     if (!profile) throw new Error('Billing profile not found');
-    if (method.type === 'bank_account' && !await this.bankMethodIsChargeable(method, profile)) {
-      throw new Error('Bank auto-pay requires USD billing and a verified bank account with an active authorization. Ask the client to authorize a bank account again.');
+    if (method.type === 'bank_account') {
+      if (!await this.bankMethodIsChargeable(method, profile)) {
+        throw new Error('Bank auto-pay requires USD billing and a verified bank account with an active authorization. Ask the client to authorize a bank account again.');
+      }
+    } else {
+      await createStripePaymentProvider(this.tenantId).assertSavedPaymentMethodOwnership(
+        method.external_payment_method_id, method.external_customer_id, profile.client_id, billingProfileId);
     }
     const webhookReady = await reconcileStripeWebhookEvents(this.tenantId);
     if (method.type === 'bank_account' && !webhookReady) throw new Error('Reconnect Stripe to enable ACH settlement events');
@@ -191,8 +196,12 @@ export class AutopayService {
         || !supportsStripeAchCurrency(await this.profileCurrency(profile))) return false;
     const mapping = await this.table('client_payment_customers').where({ client_id: profile.client_id,
       billing_profile_id: profile.billing_profile_id, provider_type: 'stripe' }).first('external_customer_id');
-    return !!mapping && mapping.external_customer_id === method.external_customer_id
-      && await createStripePaymentProvider(this.tenantId).hasUsableBankMandate(
+    if (!mapping || mapping.external_customer_id !== method.external_customer_id) return false;
+    const provider = createStripePaymentProvider(this.tenantId);
+    // A failed Stripe request throws from either call, which leaves an unsubmitted debit in place.
+    return await provider.savedPaymentMethodStanding(
+      method.external_payment_method_id, method.external_customer_id, profile.client_id, profile.billing_profile_id) === 'attached'
+      && await provider.hasUsableBankMandate(
         method.external_customer_id, method.external_payment_method_id, method.stripe_setup_intent_id, method.stripe_mandate_id);
   }
 

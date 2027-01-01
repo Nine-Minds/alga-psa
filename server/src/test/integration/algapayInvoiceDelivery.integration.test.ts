@@ -113,6 +113,9 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       parseWebhookEvent: StripePaymentProvider.prototype.parseWebhookEvent,
       mapPaymentIntentStatus: (StripePaymentProvider.prototype as any).mapPaymentIntentStatus,
       providerType: 'stripe',
+      // The tenant's bound account and saved-method ownership have their own suites.
+      getVerifiedAccountId: async () => 'acct_t022',
+      verifyWebhookSignature: () => true,
       getPaymentLinkStatus: stripe.lookup,
       getVerifiedUnusedCheckout: stripe.verifiedUnused,
       expirePaymentLink: stripe.expire,
@@ -121,6 +124,12 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
     }),
   };
 });
+
+vi.mock('@alga-psa/db/admin', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db/admin')>(),
+  // The webhook route discovers tenants through the admin connection.
+  getAdminConnection: async () => testRuntime.db,
+}));
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
@@ -945,6 +954,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
         const secret = 'whsec_t022_delivery_' + tenant;
         vi.stubEnv(`TENANT_${tenant}_stripe_payment_webhook_secret`, secret);
+        await db('payment_provider_configs').where({ tenant, provider_type: 'stripe' }).update({
+            webhook_secret_vault_path: `tenant/${tenant}/stripe_payment_webhook_secret`,
+        });
         const { POST } = await import('../../app/api/webhooks/stripe/payments/[tenantId]/route');
         const deliverCheckoutEvent = async (paymentLinkId: string, pendingIntent?: string) => {
           const body = JSON.stringify({

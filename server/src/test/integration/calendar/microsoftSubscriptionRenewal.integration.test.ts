@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
+import type { CalendarProviderConfig } from '@alga-psa/types';
+import {
+  getMicrosoftCalendarCategoryConsentWarning,
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+  MicrosoftCalendarRefreshError,
+  normalizeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig.ts';
 
 /**
@@ -41,7 +48,10 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => shared.db
 
 vi.mock('@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter', () => ({
   MicrosoftCalendarAdapter: class {
-    constructor(private config: any) {}
+    constructor(private config: CalendarProviderConfig) {}
+    getProviderStatusWarning() {
+      return getMicrosoftCalendarCategoryConsentWarning(this.config.error_message);
+    }
     async connect() { shared.graph.calls.push(`connect:${this.config.id}`); }
     async renewWebhookSubscription() {
       shared.graph.calls.push(`renew:${this.config.id}`);
@@ -187,6 +197,14 @@ describe('Microsoft calendar subscription renewal (DB-backed)', () => {
     const id = await seedProvider(tenants.renew, {
       subscriptionId: 'expired-sub', expiresAt: new Date(Date.now() - 24 * HOUR), deltaLink: 'https://graph/old-delta',
     });
+    const refreshFailure = new MicrosoftCalendarRefreshError(
+      normalizeMicrosoftOAuthFailure('refresh', { error_codes: [7000222] }),
+      true
+    );
+    await db()('calendar_providers').where({ tenant: tenants.renew, id }).update({
+      status: 'error',
+      error_message: refreshFailure.message,
+    });
     shared.graph.renew.set(id, async () => { throw expired404(); });
     // What Graph reports for the initial window: three changes made while the subscription was dead.
     shared.graph.delta.push({
@@ -211,6 +229,10 @@ describe('Microsoft calendar subscription renewal (DB-backed)', () => {
     expect(row.webhook_subscription_id).not.toBe('expired-sub');
     expect(new Date(row.webhook_expires_at).getTime()).toBeGreaterThan(Date.now() + 48 * HOUR);
     expect(await health(tenants.renew, id)).toMatchObject({ subscription_status: 'healthy', last_renewal_result: 'success', consecutive_failure_count: 0 });
+    expect(await db()('calendar_providers').where({ tenant: tenants.renew, id }).first()).toMatchObject({
+      status: 'connected',
+      error_message: MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+    });
 
     // A new Outlook change and a notification on the recreated subscription: exactly that change, nothing from the gap.
     shared.graph.delta.push({ changes: [{ id: 'after-recreate', changeType: 'updated' }], deltaLink: 'https://graph/next-delta' });
