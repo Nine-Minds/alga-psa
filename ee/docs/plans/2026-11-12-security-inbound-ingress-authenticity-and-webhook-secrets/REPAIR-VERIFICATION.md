@@ -8,11 +8,22 @@ The reader and `20270101061820_scrub_verified_inbound_delivery_signature_aliases
 
 The disposable PostgreSQL 15 and Citus 12.1 fixtures each used 506 rows across two tenants and two batches per tenant. Webhook and delivery UUIDs overlapped across tenants. The harness applied the production schema and prior scrubs, checked tenant isolation and unchanged unaffected rows and exposure flags, and compared complete rows across a second run. See `/tmp/verified-ingress/migration-check.cjs` and `migration.log` in the Seattle workspace for the disposable fixture. The credential suite used a separate database on the disposable PostgreSQL instance. Seattle's review database and delivery fixtures were left intact.
 
+To repeat the focused test, start a disposable PostgreSQL 15 instance with pgvector bound to loopback on port 5472. Run from `server/` and use credentials for that fixture only. The test bootstraps its named database when it does not exist.
+
+```bash
+CI=1 TEST_DB_NAME=verified_ingress_test DB_HOST=127.0.0.1 DB_PORT=5472 \
+  DB_USER_ADMIN=postgres DB_USER_SERVER=app_user VITEST_RECYCLE_FORKS=1 REQUIRE_DB=1 \
+  ../node_modules/.bin/vitest run --coverage.enabled=false --maxWorkers=1 \
+  src/test/integration/inboundWebhooks/credentialProtection.db.test.ts
+```
+
+The Citus harness used a separately bound `citusdata/citus:12.1` instance on port 5473. It required a fresh `verified_migration` database on each container. Both disposable instances were removed after verification.
+
 The IMAP test helper now supplies the parsed fixture's `tech@example.com` From address and uses the mailbox evidence builder's return type. All 11 mailbox-origin cases and the shared workspace typecheck passed. TS2345 was a fixture error on this PR.
 
 The consolidated ingress suite passed 1,329 tests in 122 files. The PostgreSQL ingress suite passed 70 tests, and the API-key REST and project-task suites passed another 18. SCIM passed six and the signed-quote PDF and finalization suites passed 32. The shared, CE server, EE server, core, integrations, and Temporal typechecks exited zero. The shared, core, Temporal, and standalone email-service builds passed. Migration lint reported zero violations for the new migration.
 
-The serial application builds use separate fresh output directories, two Next workers, constrained Turbopack and Rayon parallelism, and a private network and mount namespace with the workspace secrets masked. The CE build exited zero after generating 79 static pages and completing its filesystem cache. Its fresh `BUILD_ID` is `build-1798784390414`.
+The serial application builds use separate fresh output directories, two Next workers, constrained Turbopack and Rayon parallelism, and a private network and mount namespace with the workspace secrets masked. Both builds exited zero after generating 79 static pages each and completing the filesystem cache writes. The fresh CE and EE `BUILD_ID` values are `build-1798784390414` and `build-1798785169854`, respectively. Both output directories are under `/tmp/verified-ingress/`, and the temporary build swap was removed.
 
 The standalone integrations build still exits one with `tsup: No input files`. The same command reproduced the error independently against an archive of fetched `origin/main` at `86d688f0477cad23e89892ad01ade6bcb8f92cea`. The integrations typecheck and Stripe route tests passed. This workspace's run logs are under `/tmp/verified-ingress/`.
 
