@@ -155,6 +155,7 @@ import {
   previewQboItemImportForTenant,
   executeQboItemImportForTenant
 } from './qboItemImportService';
+import { selectEffectiveCatalogRate } from '../../lib/catalog/effectiveCatalogRate';
 import type { QboItem } from '@alga-psa/integrations/lib/qbo/types';
 
 function qboItem(overrides: Partial<QboItem> & { Id: string; Name: string }): QboItem {
@@ -251,6 +252,24 @@ describe('qboItemImportService', () => {
     expect(cycleStore[0].adapterType).toBe('quickbooks_online_items');
     expect(cycleStore[0].status).toBe('succeeded');
     expect(cycleStore[0].cursorAfter >= '2026-06-01T10:00:00Z').toBe(true);
+  });
+
+  it('requires a catalog price for an imported product with no QBO UnitPrice', async () => {
+    qboQuery.mockResolvedValue([qboItem({ Id: 'unpriced', Name: 'Unpriced product', Type: 'NonInventory' })]);
+
+    const result = await executeQboItemImportForTenant({ tenant: 't1', realm: 'r1', options: DEFAULTS });
+    expect(result.created).toBe(1);
+    const [, fields] = serviceCreate.mock.calls[0];
+    expect(fields).toMatchObject({ item_kind: 'product', default_rate: 0 });
+    expect(selectEffectiveCatalogRate({
+      serviceId: 'unpriced',
+      priceRows: [],
+      currencyCode: 'EUR',
+      tenantCurrency: 'EUR',
+      defaultRate: fields.default_rate,
+      createdByPriceBook: false,
+      today: '2026-12-27',
+    })).toBeNull();
   });
 
   it('execute: one bad row is captured and does not abort the batch', async () => {

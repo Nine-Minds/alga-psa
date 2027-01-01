@@ -243,6 +243,7 @@ vi.mock('../src/components/billing-dashboard/contracts/RecurringUnitSchedulePane
 import ContractLines from '../src/components/billing-dashboard/contracts/ContractLines';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 
+import { selectEffectiveCatalogRate } from '../src/lib/catalog/effectiveCatalogRate';
 import { resetProductCatalogRatesCache } from '../src/hooks/useProductCatalogRates';
 
 const productMember = (
@@ -388,14 +389,24 @@ describe('Contract Lines recurring product pricing', () => {
     expect(legacy.parentElement!.textContent).toContain('(override)');
   });
 
-  it('says a member has no price when nothing in the chain prices it, instead of an amount', async () => {
+  it('shows missing-price guidance for a member whose only catalog source is legacy zero', async () => {
     actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
       productMember('svc-unpriced', 'Unpriced laptop', 'config-unpriced', null, { baseRate: 7777 }),
     ]);
-    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-unpriced': null });
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({
+      'svc-unpriced': selectEffectiveCatalogRate({
+        serviceId: 'svc-unpriced',
+        priceRows: [],
+        currencyCode: 'AUD',
+        tenantCurrency: 'AUD',
+        defaultRate: '0',
+        createdByPriceBook: false,
+        today: '2026-12-27',
+      }),
+    });
     actionMocks.getServiceCatalogCostInfo.mockResolvedValue({
       canViewCost: true,
-      items: { 'svc-unpriced': { default_rate: null, cost: null, cost_currency: null } },
+      items: { 'svc-unpriced': { default_rate: 0, cost: null, cost_currency: null } },
     });
     await expand();
 

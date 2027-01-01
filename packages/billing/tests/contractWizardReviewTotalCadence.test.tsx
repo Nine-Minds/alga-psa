@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { getServiceCatalogCostInfo, getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
+import { selectEffectiveCatalogRate } from '../src/lib/catalog/effectiveCatalogRate';
 import { notifyCatalogRateChange } from '@alga-psa/ui/lib/catalogRateNotifications';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -161,7 +162,10 @@ describe('Review step total cadence', () => {
     expect(screen.queryByText('Loading product prices…')).not.toBeInTheDocument();
   });
 
-  it('withholds the entire estimate when a refresh leaves only an ineligible legacy default and restores it when the price returns', async () => {
+  it.each([
+    { description: 'an ineligible legacy default', defaultRate: 16098, tenantCurrency: 'NZD' },
+    { description: 'an unset legacy zero', defaultRate: 0, tenantCurrency: 'AUD' },
+  ])('withholds the entire estimate with $description and restores it when the price returns', async ({ defaultRate, tenantCurrency }) => {
     render(<ReviewContractStep data={build({
       billing_frequency: 'annually',
       fixed_lines: [fixedLine('monthly', 45000)],
@@ -172,10 +176,20 @@ describe('Review step total cadence', () => {
     expect(screen.getByTestId('review-total-row-monthly')).toHaveTextContent('A$450.00 per month');
     expect(screen.getByText('about A$463.42 a month')).toBeInTheDocument();
 
-    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: null });
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({
+      m365: selectEffectiveCatalogRate({
+        serviceId: 'm365',
+        priceRows: [],
+        currencyCode: 'AUD',
+        tenantCurrency,
+        defaultRate,
+        createdByPriceBook: false,
+        today: '2026-12-27',
+      }),
+    });
     const legacyCostPayload = {
       canViewCost: false,
-      items: { m365: { default_rate: 16098, cost: null, cost_currency: null } },
+      items: { m365: { default_rate: defaultRate, cost: null, cost_currency: null } },
     };
     vi.mocked(getServiceCatalogCostInfo).mockResolvedValueOnce(legacyCostPayload);
     await act(async () => notifyCatalogRateChange('test-tenant', 'm365'));

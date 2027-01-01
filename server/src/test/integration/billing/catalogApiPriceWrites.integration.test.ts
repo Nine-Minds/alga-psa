@@ -175,12 +175,13 @@ describe('services REST API price writes (alga0002016)', () => {
     const foreignMirror = await seedService({ itemKind: 'product', defaultRate: 1600, prices: [
       { currency_code: 'CAD', rate: 1600, effective_date: PAST },
     ] });
+    const unsetLegacy = await seedService({ itemKind: 'product', defaultRate: 0 });
     const zero = await seedService({ itemKind: 'product', prices: [
       { currency_code: tenantCurrency, rate: 0, effective_date: PAST },
     ] });
 
     const expected = {
-      [latest]: 2200, [retired]: null, [draft]: null, [future]: null, [legacy]: 1500, [foreignMirror]: null, [zero]: 0,
+      [latest]: 2200, [retired]: null, [draft]: null, [future]: null, [legacy]: 1500, [foreignMirror]: null, [unsetLegacy]: null, [zero]: 0,
     };
     const ids = Object.keys(expected);
     await table('default_billing_settings').insert({ tenant: tenantId, default_currency_code: tenantCurrency });
