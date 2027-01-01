@@ -517,6 +517,79 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
       expect(withRemainingCoverage.requiresAcknowledgement).toBe(true);
     }));
 
+  /**
+   * The monthly line follows the client; a second $500.00 line sits on a billing
+   * profile that invoices separately on its own quarterly cycle.
+   */
+  async function addQuarterlyProfileLine(trx: Knex.Transaction) {
+    const { clientId, quarterlyLineId, annualLineId, monthlyLineId } = fixture;
+    const profileId = uuidv4();
+    await trx('client_billing_profiles').insert([
+      { tenant, billing_profile_id: uuidv4(), client_id: clientId, name: 'Main', is_default: true },
+      {
+        tenant, billing_profile_id: profileId, client_id: clientId, name: 'North',
+        is_default: false, bills_separately: true, billing_cycle: 'quarterly',
+      },
+    ]);
+    await trx('contract_lines').where({ tenant }).whereIn('contract_line_id', [quarterlyLineId, annualLineId])
+      .update({ is_active: false });
+    // The existing quarterly-named line is reused as the profile's line.
+    await trx('contract_lines').where({ tenant, contract_line_id: quarterlyLineId })
+      .update({ is_active: true, custom_rate: 50000, billing_profile_id: profileId });
+    return { clientLineId: monthlyLineId, profileLineId: quarterlyLineId };
+  }
+
+  const QUARTERLY_VALUE = { frequency: 'quarterly', periodCents: 50000, monthlyCents: 16667 };
+
+  it('values a line on its billing profile cycle, not the client cycle, when the client cycle changes', () =>
+    withDecemberPreview(async (trx, previewQuarterly) => {
+      await trx('client_contracts').where({ tenant, client_contract_id: fixture.clientContractId })
+        .update({ start_date: '2027-01-01' });
+      const { clientLineId, profileLineId } = await addQuarterlyProfileLine(trx);
+
+      const preview = await previewQuarterly();
+
+      expect(preview.lineValues.find(line => line.lineId === clientLineId)).toMatchObject({
+        affected: true, requiresAcknowledgement: true,
+        current: { frequency: 'monthly', periodCents: 50000, monthlyCents: 50000 },
+        proposed: QUARTERLY_VALUE,
+      });
+      const profileLine = preview.lineValues.find(line => line.lineId === profileLineId);
+      expect(profileLine).toBeDefined();
+      expect(profileLine).toMatchObject({
+        affected: false, requiresAcknowledgement: false,
+        current: QUARTERLY_VALUE, proposed: QUARTERLY_VALUE, transitions: [],
+      });
+    }));
+
+  it('moves a profile line with the client anchor while keeping its own cycle', () =>
+    withDecemberPreview(async (trx) => {
+      const { clientId, clientContractId } = fixture;
+      await trx('client_contracts').where({ tenant, client_contract_id: clientContractId })
+        .update({ start_date: '2027-01-01' });
+      const { profileLineId } = await addQuarterlyProfileLine(trx);
+      await trx('contract_lines').where({ tenant, contract_line_id: fixture.monthlyLineId })
+        .update({ is_active: false });
+
+      const engine = BillingEngine.forTransaction(trx, tenant);
+      const preview = await previewClientCadenceScheduleChange(trx, {
+        tenant, clientId, billingCycle: 'monthly',
+        anchor: normalizeAnchorSettingsForCycle('monthly', { dayOfMonth: 10 }),
+      }, input => engine.projectClientCadenceLineValues(input));
+
+      const profileLine = preview.lineValues.find(line => line.lineId === profileLineId);
+      expect(profileLine).toBeDefined();
+      expect(profileLine).toMatchObject({
+        affected: true, requiresAcknowledgement: false,
+        current: QUARTERLY_VALUE, proposed: QUARTERLY_VALUE,
+      });
+      // The quarter now turns on the 10th, which cuts the first period short.
+      // The full quarters that follow are not reported as partial.
+      expect(profileLine?.transitions.map(({ start, end }) => [start.slice(0, 10), end.slice(0, 10)]))
+        .toEqual([['2027-01-01', '2027-01-10']]);
+      expect(preview.requiresAcknowledgement).toBe(false);
+    }));
+
   it('values a quarterly line on a monthly client at what it actually bills each month', async () => {
     const values = await getContractMonthlyFixedValuesByContract(db, tenant, [fixture.contractId]);
     const contractValue = values.get(fixture.contractId)!;

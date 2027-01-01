@@ -576,6 +576,8 @@ type ClientCadenceRegenerationComputation = {
   /** Client-wide, reporting only (preview). Per-line boundaries drive generation. */
   billedBoundaryEnd: ISO8601String | null;
   obligationPlans: ClientCadenceObligationRegenerationPlan[];
+  /** The schedule each line was planned on. */
+  scheduleFor: ClientCadenceLineRules['scheduleFor'];
 };
 
 /**
@@ -727,7 +729,11 @@ async function computeClientCadenceRegeneration(
     }
   }
 
-  return { billedBoundaryEnd: lineRules.clientBilledBoundaryEnd, obligationPlans };
+  return {
+    billedBoundaryEnd: lineRules.clientBilledBoundaryEnd,
+    obligationPlans,
+    scheduleFor: lineRules.scheduleFor,
+  };
 }
 
 export async function replenishClientCadenceServicePeriods(
@@ -769,8 +775,11 @@ export type ClientCadenceChangePreview = {
 type AffectedPeriod = { start: ISO8601String; end: ISO8601String };
 
 export type ClientCadenceValueProjectionInput = {
-  current: Pick<Awaited<ReturnType<typeof getClientBillingCycleAnchor>>, 'billingCycle' | 'anchor'>;
-  proposed: ClientCadenceScheduleChangeParams;
+  tenant: string;
+  clientId: string;
+  /** Each line's schedule before and after: the client's, on its billing profile's cycle. */
+  currentScheduleFor(contractLineId: string): BillingSchedule;
+  proposedScheduleFor(contractLineId: string): BillingSchedule;
   /** Changed coverage keyed by obligation, then by client contract assignment. */
   affectedPeriods: ReadonlyMap<string, ReadonlyMap<string, readonly AffectedPeriod[]>>;
   transitionRecords: IRecurringServicePeriodRecord[];
@@ -782,7 +791,7 @@ export async function previewClientCadenceScheduleChange(
   params: ClientCadenceScheduleChangeParams,
   projectValues: (input: ClientCadenceValueProjectionInput) => Promise<ClientCadenceLineValue[]>,
 ): Promise<ClientCadenceChangePreview> {
-  const { billedBoundaryEnd, obligationPlans } = await computeClientCadenceRegeneration(trx, params);
+  const { billedBoundaryEnd, obligationPlans, scheduleFor } = await computeClientCadenceRegeneration(trx, params);
 
   let unbilledPeriodsToRegenerate = 0;
   const affectedPeriods = new Map<string, Map<string, AffectedPeriod[]>>();
@@ -796,11 +805,10 @@ export async function previewClientCadenceScheduleChange(
       ...obligationPlan.plan.realignedRecords,
     ];
     const inserts = insertedRecords.length;
+    const lineSchedule = scheduleFor(obligationPlan.obligationId);
     for (const record of insertedRecords) {
       const { start, end } = record.servicePeriod;
-      const fullPeriod = getBillingPeriodForDate(start, params.billingCycle, params.anchor);
-      if (compareIsoDateOnly(start, fullPeriod.periodStartDate) !== 0
-        || compareIsoDateOnly(end, fullPeriod.periodEndDate) !== 0
+      if (!isBillingPeriodOf(lineSchedule, start, end)
         || record.activityWindow
         || record.timingMetadata?.renewal_proration_start
         || record.timingMetadata?.renewal_proration_end) {
@@ -833,7 +841,17 @@ export async function previewClientCadenceScheduleChange(
   }
 
   const current = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
-  const lineValues = await projectValues({ current, proposed: params, affectedPeriods, transitionRecords });
+  // Looked up apart from the plan's: which lines override the client's cycle
+  // depends on the client cycle they are compared with.
+  const currentOverrides = await loadLineCycleOverrides(trx, params.tenant, { clientIds: [params.clientId] });
+  const lineValues = await projectValues({
+    tenant: params.tenant,
+    clientId: params.clientId,
+    currentScheduleFor: (contractLineId) => withBillingCycle(current, currentOverrides.get(contractLineId)),
+    proposedScheduleFor: scheduleFor,
+    affectedPeriods,
+    transitionRecords,
+  });
 
   return {
     billingCycle: params.billingCycle,

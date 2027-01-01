@@ -3907,7 +3907,7 @@ export class BillingEngine {
   }
 
   async projectClientCadenceLineValues(input: ClientCadenceValueProjectionInput): Promise<ClientCadenceLineValue[]> {
-    const { clientId, tenant } = input.proposed;
+    const { clientId, tenant } = input;
     const asOf = toISOTimestamp(toPlainDate(new Date().toISOString()));
     const lines = await this.getClientContractLinesForBillingPeriod(
       clientId, { startDate: asOf }, [...input.affectedPeriods.keys()],
@@ -3958,8 +3958,8 @@ export class BillingEngine {
           ? toISODate(toPlainDate(historicalCoverage.end).subtract({ days: 1 }))
           : comparisonCoverage?.start ?? asOf,
         historicalCoverage,
-        current: input.current,
-        proposed: input.proposed,
+        current: input.currentScheduleFor(line.contract_line_id),
+        proposed: input.proposedScheduleFor(line.contract_line_id),
         cadenceBlock: await this.loadCadencePrepaidBlockSupply(clientId, line),
         contractPeriod: (frequency, sampleDate) => {
           const definition = this.getContractCadenceDefinition(frequency);
