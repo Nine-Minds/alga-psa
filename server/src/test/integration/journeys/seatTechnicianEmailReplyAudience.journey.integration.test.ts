@@ -2,6 +2,11 @@ import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vites
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { admitCoManagedSeatRole, runAsCoManagedSeatLifecycle } from '@alga-psa/co-managed/seatRole';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { clearCachedStorageConfig } from '@alga-psa/storage/config/storage';
+import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -31,6 +36,7 @@ let tenantId: string;
 
 let mailHost: EmulatorHost;
 let mailControlUrl: string;
+let artifactDir: string | undefined;
 let originalEmailSettings: Record<string, unknown> | undefined;
 
 function tenantTable<Row extends object = Record<string, unknown>>(
@@ -149,6 +155,11 @@ describe('journey: a seat technician replies by email to a ticket notification',
 
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
+    artifactDir = await mkdtemp(join(tmpdir(), 'seat-reply-artifacts-'));
+    vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
+    vi.stubEnv('STORAGE_LOCAL_BASE_PATH', artifactDir);
+    clearCachedStorageConfig();
+    StorageProviderFactory.clearProvider();
     db = await createTestDbConnection();
     await db.migrate.latest();
     (globalThis as any).__algaWriteAdmissionState = undefined;
@@ -241,6 +252,10 @@ describe('journey: a seat technician replies by email to a ticket notification',
       await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).delete();
     }
     await db?.destroy();
+    StorageProviderFactory.clearProvider();
+    clearCachedStorageConfig();
+    vi.unstubAllEnvs();
+    if (artifactDir) await rm(artifactDir, { recursive: true, force: true });
   }, HOOK_TIMEOUT);
 
   let seatRoleId: string;
@@ -317,20 +332,30 @@ describe('journey: a seat technician replies by email to a ticket notification',
     if (!notification.message?.messageId || !notification.replyToken) throw new Error('The technician received no notification to reply to');
     const from = seatEmail;
     const domain = from.split('@')[1];
+    const id = `<seat-reply-${uuidv4().slice(0, 8)}@${domain}>`;
+    const subject = `Re: [Ticket #${ticket.ticketNumber}] ${ticket.title}`;
+    const resultHeader = `mx.google.com; dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${from}`;
+    // Their mail client quotes the notification, including the token footer.
+    const replyText = includeToken
+      ? `${text}\n\n${notification.message.text.split('\n').map((line) => `> ${line}`).join('\n')}`
+      : text;
     const emailData: EmailMessageDetails = {
-      id: `<seat-reply-${uuidv4().slice(0, 8)}@${domain}>`,
+      id,
       provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
       from: { email: from, name: 'Seat Technician' },
       to: [{ email: providerMailbox, name: 'Support' }],
       attachments,
-      headers: { 'Authentication-Results': `mx.google.com; dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${from}` },
+      headers: { 'Authentication-Results': resultHeader },
       inReplyTo: notification.message.messageId,
       references: [...notification.message.references, notification.message.messageId],
-      subject: `Re: [Ticket #${ticket.ticketNumber}] ${ticket.title}`,
-      // Their mail client quotes the notification under the reply, token footer and all.
-      body: { text: includeToken
-        ? `${text}\n\n${notification.message.text.split('\n').map((line) => `> ${line}`).join('\n')}`
-        : text },
+      subject,
+      body: { text: replyText },
+      // Provider fetch supplies the original for archiving in a real reply.
+      rawMime: [
+        `Message-ID: ${id}`, `From: ${from}`, `To: ${providerMailbox}`, `Subject: ${subject}`,
+        `In-Reply-To: ${notification.message.messageId}`, `Authentication-Results: ${resultHeader}`,
+        'Content-Type: text/plain; charset=utf-8', '', replyText.replace(/\r?\n/g, '\r\n'),
+      ].join('\r\n'),
     };
     return processInboundEmailInApp({
       tenantId, providerId, emailData: trustedSender ? stampSenderAuth(emailData) : emailData,
