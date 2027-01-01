@@ -42,7 +42,7 @@ export class WorkflowDesignerPage {
   constructor(page: Page) {
     this.page = page;
     this.header = page.getByRole('heading', { name: /Workflow (Editor|Designer|Automation)/ });
-    this.listHeader = page.getByRole('heading', { name: 'Workflow Editor' });
+    this.listHeader = page.getByRole('heading', { name: 'Workflow editor' });
     this.workflowsTab = page.getByRole('tab', { name: 'Workflows' });
     this.designerTab = page.getByRole('tab', { name: 'Designer' });
     this.workflowListCreateButton = page.locator('#workflow-list-create-btn');
@@ -227,7 +227,7 @@ export class WorkflowDesignerPage {
 
     // Saving can be slow on a cold dev server; rely on button state/text (EE layout doesn't always render toasts).
     await expect(this.saveDraftButton).toHaveText(/Saving\.\.\./, { timeout: 30_000 });
-    await expect(this.saveDraftButton).toHaveText(/Save Draft/, { timeout: 90_000 });
+    await expect(this.saveDraftButton).toHaveText(/Save draft/, { timeout: 90_000 });
     await expect(this.saveDraftButton).toBeEnabled({ timeout: 90_000 });
 
     // New workflow creation should route from /new to the specific workflow path.
@@ -450,7 +450,7 @@ export class WorkflowDesignerPage {
   }
 
   async getEffectiveSchemaRef(): Promise<string | null> {
-    const inferredIndicator = this.page.locator('#workflow-designer-contract-section .font-mono');
+    const inferredIndicator = this.page.locator('#workflow-designer-contract-section .font-identifier');
     if (await inferredIndicator.count() > 0) {
       return await inferredIndicator.first().textContent();
     }

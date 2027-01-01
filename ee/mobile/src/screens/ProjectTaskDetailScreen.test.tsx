@@ -263,6 +263,7 @@ describe("ProjectTaskDetailScreen", () => {
   it("reduces time entry minutes from whichever duration field is present", () => {
     expect(timeEntryMinutes({ billable_duration: 30 })).toBe(30);
     expect(timeEntryMinutes({ duration_hours: 1.5 })).toBe(90);
+    expect(timeEntryMinutes({ billable_duration: 30, duration_hours: 1.5 })).toBe(90);
     expect(timeEntryMinutes({ start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T09:20:00Z" })).toBe(20);
     expect(timeEntryMinutes({})).toBe(0);
   });

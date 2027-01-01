@@ -4,9 +4,14 @@ import {
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
 import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
+import logger from '@alga-psa/core/logger';
+import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
+import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
+import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
@@ -16,10 +21,12 @@ import { opportunityGeneratorsHandler } from './handlers/opportunityGeneratorsHa
 import { opportunityWeeklyDigestHandler } from './handlers/opportunityWeeklyDigestHandler';
 import { projectDateReadinessHandler } from './handlers/projectDateReadinessHandler';
 import { accountingSyncCycleHandler } from './handlers/accountingSyncCycleHandler';
+import { taxProviderOperationsHandler } from './handlers/taxProviderOperationsHandler';
 import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
 import { generateRecurringTicketsHandler, tenantsWithActiveRecurringTickets } from './handlers/generateRecurringTicketsHandler';
+import { reportScheduleDispatchHandler, tenantsWithActiveReportSchedules } from './handlers/reportScheduleDispatchHandler';
 import { wireJobCapabilityFilter } from './capabilityJobFilter';
 import { defineCoManagedSlaObservationJob } from './handlers/coManagedSlaObservationJob';
 import { initializeJobRunner } from './initializeJobRunner';
@@ -27,7 +34,9 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
+import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
 import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
+import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -41,6 +50,15 @@ const tenantsWithHuduAutoSync: TenantSelector = async (db) => {
   return typeof mod.listHuduAutoSyncTenants === 'function' ? mod.listHuduAutoSyncTenants(db) : [];
 };
 
+// Marketplace renewal-window tables are EE-only; the @enterprise alias resolves
+// to an inert stub returning [] in CE builds.
+const tenantsWithMarketplaceRenewalRules: TenantSelector = async (db) => {
+  const mod = await import('@enterprise/lib/integrations/marketplace');
+  return typeof mod.listMarketplaceRenewalScanTenants === 'function'
+    ? mod.listMarketplaceRenewalScanTenants(db)
+    : [];
+};
+
 /** Tenants with at least one enabled board notification rule that has an unassigned escalation threshold. */
 export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) => db
   .unscoped<{ tenant: string; is_enabled: boolean; unassigned_escalation_minutes: number | null }>(
@@ -50,6 +68,12 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .where({ is_enabled: true })
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
+
+// Loaded on use to keep the conversation engine out of the registry's import graph.
+const conversationFileCleanup = () => import('./handlers/conversationFileCleanupHandler');
+
+// Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
+const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
 
 let registered = false;
 
@@ -80,6 +104,7 @@ export function registerServerMaintenanceJobs(): void {
       // nothing re-delivers it: without this the job stays `converting` and the
       // screens poll it forever (FR13).
       await reclaimAbandonedPreparations(knex, tenant);
+      await maintainRecordsImports(knex, tenant);
     },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.expireDocumentUploadSessions, {
@@ -88,6 +113,12 @@ export function registerServerMaintenanceJobs(): void {
       const { knex } = await createTenantKnex(tenant);
       await expireUploadSessions(knex, tenant);
     },
+  });
+  // Every tenant, not capability-gated: switching ticket conversations off must not strand files.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.conversationFileCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
   });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
@@ -120,6 +151,15 @@ export function registerServerMaintenanceJobs(): void {
     run: (tenantId) => accountingSyncCycleHandler({ tenantId }),
     concurrency: 5,
   });
+  // What performs each queued operation type is registered here, where the job runs.
+  registerTaxProviderCalculateHandler();
+  // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
+    scope: 'tenant',
+    run: (tenantId) => taxProviderOperationsHandler({ tenantId }),
+    tenants: (db) => tenantsWithDueTaxProviderOperations(db),
+    concurrency: 5,
+  });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.huduAutoSync, {
     scope: 'tenant',
     run: (tenantId) => huduAutoSyncHandler({ tenantId }),
@@ -131,6 +171,16 @@ export function registerServerMaintenanceJobs(): void {
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.recoverCommentPublications, {
     scope: 'system',
     run: () => reconcileScheduledCommentPublications(false),
+  });
+  // Export artifacts are a copy of the whole book of business: they stop being
+  // downloadable, and stop existing in storage, once the retention window ends.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.tenantExportRetention, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => {
+      const { knex } = await createTenantKnex(tenant);
+      await expireTenantExports(knex, tenant);
+    },
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.createNextTimePeriods, {
     scope: 'tenant',
@@ -147,6 +197,12 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveRecurringTickets,
     concurrency: 5,
   });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.reportScheduleDispatch, {
+    scope: 'tenant',
+    run: (tenantId) => reportScheduleDispatchHandler({ tenantId }),
+    tenants: tenantsWithActiveReportSchedules,
+    concurrency: 5,
+  });
   // Narrow to tenants with an enabled unassigned escalation rule: most tenants have none, and the sweep runs every 5 minutes.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.boardUnassignedEscalationSweep, {
     scope: 'tenant',
@@ -161,12 +217,43 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveAlgaPayConnections,
     concurrency: 3,
   });
-  // Converges per-integration RMM polling schedules with rmm_integrations.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {
+    scope: 'tenant',
+    run: fulfillAlgaPayAdjustmentCredit,
+    tenants: tenantsWithAlgaPayAdjustmentCredit,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async (tenantId) => (await webhookSubscriptionCleanup()).cleanupExpiredWebhookSubscriptionsHandler({ tenantId }),
+    tenants: async (db) => (await webhookSubscriptionCleanup()).tenantsWithWebhookSubscriptions(db),
+  });
+  // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan, {
+    scope: 'tenant',
+    run: (tenantId) => marketplaceRenewalWindowScanHandler({ tenantId }),
+    tenants: tenantsWithMarketplaceRenewalRules,
+    concurrency: 3,
+  });
+  // Converges per-integration RMM polling schedules with rmm_integrations, then
+  // the Salesbuildr sync schedules. Each keeps its own failure: neither stops
+  // the other, and an RMM failure is still reported as this job's failure.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.rmmPollingReconcile, {
     scope: 'system',
     run: async () => {
-      const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
-      return reconcileRmmPollingSchedules(await initializeJobRunner());
+      const runner = await initializeJobRunner();
+      try {
+        const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
+        return await reconcileRmmPollingSchedules(runner);
+      } finally {
+        try {
+          const { reconcileSalesbuildrSchedules } = await import('@enterprise/lib/integrations/salesbuildr/schedule');
+          await reconcileSalesbuildrSchedules(runner);
+        } catch (error) {
+          logger.error('[SalesbuildrScheduleReconciler] pass failed', error);
+        }
+      }
     },
   });
 

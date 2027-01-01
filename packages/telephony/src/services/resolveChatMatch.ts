@@ -10,6 +10,7 @@ export interface ResolveChatMatchInput {
   contactId?: string | null;
   clientId?: string | null;
   actingUserId?: string | null;
+  user?: import('@alga-psa/types').IUserWithRoles;
   knex?: any;
 }
 
@@ -65,7 +66,8 @@ export async function resolveChatMatch(input: ResolveChatMatchInput): Promise<Re
       },
       contactId,
       clientId,
-      actingUserId: input.actingUserId ?? record.agent_user_id,
+      actingUserId: input.user?.user_id ?? input.actingUserId ?? record.agent_user_id,
+      user: input.user,
     });
 
     await db.table('telephony_chat_records')

@@ -1,7 +1,8 @@
 /* @vitest-environment jsdom */
 
 /**
- * Edit save and Cancel return to the asset detail page with the Assets list's
+ * `returnFilters` is the list query encoded once (what the page's search params give), and goes on
+ * encoded once more. Edit save, Cancel and Back return to the asset detail page with the Assets list's
  * `returnFilters` intact; create mode and the drawer callbacks are unchanged.
  */
 
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import AssetForm from './AssetForm';
+import { UnsavedChangesContext } from '@alga-psa/ui/context/UnsavedChangesContext';
 
 const mockGetAsset = vi.fn();
 const mockUpdateAsset = vi.fn();
@@ -93,7 +95,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -197,8 +199,13 @@ afterEach(() => {
   cleanup();
 });
 
-const FILTERS = 'status=active&client=c1&search=a%26b';
+// A search with '%' and '&' in it must survive unchanged.
+const QUERY = 'search=50%25%20%26%20a&status=active&page=3';
+const FILTERS = encodeURIComponent(QUERY);
 const FILTERED_DETAIL = `/msp/assets/${ASSET_ID}?returnFilters=${encodeURIComponent(FILTERS)}`;
+
+/** The way the asset page and BackNav read the link back: Next decodes once, BackNav once more. */
+const listQueryFrom = (href: string) => decodeURIComponent(new URL(href, 'http://x').searchParams.get('returnFilters')!);
 
 describe('AssetForm returnFilters', () => {
   it('saves an edit to the detail page with returnFilters intact', async () => {
@@ -206,6 +213,7 @@ describe('AssetForm returnFilters', () => {
     await screen.findByLabelText('name');
     fireEvent.submit(document.getElementById('asset-edit-form')!);
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(FILTERED_DETAIL));
+    expect(listQueryFrom(FILTERED_DETAIL)).toBe(QUERY);
   });
 
   it('saves to the plain detail page when there are no returnFilters', async () => {
@@ -245,33 +253,38 @@ describe('AssetForm returnFilters', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  describe('Back to Assets control', () => {
-    it('restores the list filters from the edit URL', async () => {
+  describe('Back control', () => {
+    it('goes to the asset with returnFilters as a param, not as loose list params', async () => {
       mockSearch = `returnFilters=${encodeURIComponent(FILTERS)}`;
       render(<AssetForm assetId={ASSET_ID} returnFilters={FILTERS} />);
       await screen.findByLabelText('name');
-      const back = document.getElementById('asset-edit-back-button')!;
-      expect(back.textContent).toContain('Back to Assets');
-      fireEvent.click(back);
-      expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets?${FILTERS}`);
+      fireEvent.click(document.getElementById('asset-form-back')!);
+      expect(mockRouterPush).toHaveBeenCalledTimes(1);
+      expect(mockRouterPush).toHaveBeenCalledWith(FILTERED_DETAIL);
+      expect(mockRouterPush.mock.calls[0][0]).not.toContain('status=active');
     });
 
-    it('goes to the plain list without returnFilters', async () => {
+    it('goes to the plain asset without returnFilters', async () => {
       render(<AssetForm assetId={ASSET_ID} />);
       await screen.findByLabelText('name');
-      fireEvent.click(document.getElementById('asset-edit-back-button')!);
-      expect(mockRouterPush).toHaveBeenCalledWith('/msp/assets');
+      fireEvent.click(document.getElementById('asset-form-back')!);
+      expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets/${ASSET_ID}`);
     });
 
-    it('is absent in create mode and in drawer mode', async () => {
-      const { unmount } = render(<AssetForm createMode />);
+    it('still asks the unsaved-changes guard before leaving', async () => {
+      const confirmNavigation = vi.fn(() => false);
+      const guard = { setHasUnsavedChanges: vi.fn(), hasAnyUnsavedChanges: () => true, confirmNavigation, unregister: vi.fn() };
+      render(
+        <UnsavedChangesContext.Provider value={guard}>
+          <AssetForm assetId={ASSET_ID} returnFilters={FILTERS} />
+        </UnsavedChangesContext.Provider>,
+      );
       await screen.findByLabelText('name');
-      expect(document.getElementById('asset-edit-back-button')).toBeNull();
-      unmount();
-
-      render(<AssetForm assetId={ASSET_ID} onCancel={vi.fn()} hideActions />);
-      await screen.findByLabelText('name');
-      expect(document.getElementById('asset-edit-back-button')).toBeNull();
+      fireEvent.click(document.getElementById('asset-form-back')!);
+      expect(confirmNavigation).toHaveBeenCalledTimes(1);
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      (confirmNavigation.mock.calls[0] as unknown as [() => void])[0]();
+      expect(mockRouterPush).toHaveBeenCalledWith(FILTERED_DETAIL);
     });
   });
 });

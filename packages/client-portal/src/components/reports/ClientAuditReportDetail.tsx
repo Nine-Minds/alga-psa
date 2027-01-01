@@ -1,10 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -28,6 +25,7 @@ import {
   PortalReportPrintMetrics,
   PortalReportPrintRoot,
 } from './reportChrome';
+import { useReportRecord } from './ClientReportsShell';
 
 const isReturnedActionError = (
   value: unknown,
@@ -163,6 +161,7 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.device', { defaultValue: 'Device' }),
         dataIndex: 'asset_id',
+        kind: 'name',
         // The id is a uuid, so sorting it would shuffle the list rather than order it by name.
         sortable: false,
         render: (_value: string | null, row: ClientSharedAuditItem) =>
@@ -177,6 +176,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 2,
         id: 'device_type',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) =>
@@ -185,6 +186,8 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'device',
+        kind: 'identifier',
+        keep: 1,
         id: 'device_serial',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => serialOf(row) || '—',
@@ -192,6 +195,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 3,
         id: 'device_location',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => (row.device ? row.device.location || '—' : '—'),
@@ -210,18 +215,17 @@ export function ClientAuditReportDetail({
     ];
   }, [audit, t, sectionLabel]);
 
-  const backLink = (
-    <Button id={`${id}-list-button`} asChild variant="ghost" size="sm">
-      <Link prefetch={false} href="/client-portal/reports/audits">
-        <ArrowLeft className="mr-1 h-4 w-4" />
-        {t('reports.audits.backToList', { defaultValue: 'Back to site audits' })}
-      </Link>
-    </Button>
-  );
+  const auditDate = audit
+    ? formatDate(audit.completed_at ?? audit.started_at, { dateStyle: 'medium', timeStyle: 'short' })
+    : null;
+  const location = audit
+    ? audit.location || t('reports.audits.noLocation', { defaultValue: 'All locations' })
+    : null;
+  useReportRecord(location, t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate }));
 
   if (error) {
     return (
-      <div id={`${id}-error`} role="alert" className="rounded-md border border-[rgb(var(--color-border-200))] p-6">
+      <div id={`${id}-error`} role="alert" className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
         <p className="text-sm text-[rgb(var(--color-text-700))]">{error}</p>
       </div>
     );
@@ -231,27 +235,17 @@ export function ClientAuditReportDetail({
     return (
       <div
         id={`${id}-unavailable`}
-        className="flex flex-col items-center gap-3 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
+        className="rounded-md border border-[rgb(var(--color-border-200))] p-empty text-center"
       >
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}
         </p>
-        <Button id={`${id}-back-button`} asChild variant="outline" size="sm">
-          <Link prefetch={false} href="/client-portal/reports/audits">
-            {t('reports.audits.backToList', { defaultValue: 'Back to site audits' })}
-          </Link>
-        </Button>
       </div>
     );
   }
 
   if (!audit) return <PortalReportLoading id={`${id}-loading`} />;
 
-  const auditDate = formatDate(audit.completed_at ?? audit.started_at, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-  const location = audit.location || t('reports.audits.noLocation', { defaultValue: 'All locations' });
   const title = t('reports.audits.detailTitle', { defaultValue: 'Site audit' });
   const subtitle = t('reports.audits.detailSubtitle', {
     defaultValue: '{{location}} — {{date}}',
@@ -270,17 +264,7 @@ export function ClientAuditReportDetail({
   const items = audit[section];
 
   return (
-    <div id={id} className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
-          </p>
-        </div>
-        {backLink}
-      </div>
-
+    <div id={id} className="space-y-block">
       <PortalReportMetrics metrics={metrics} />
 
       {truncatedNote ? (
@@ -313,7 +297,7 @@ export function ClientAuditReportDetail({
       />
 
       {items.length === 0 ? (
-        <p id={`${id}-section-${section}-empty`} className="rounded-md border border-[rgb(var(--color-border-200))] p-4 text-sm text-[rgb(var(--color-text-500))]">
+        <p id={`${id}-section-${section}-empty`} className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-500))]">
           {t('reports.audits.sectionEmpty', { defaultValue: 'Nothing in this list.' })}
         </p>
       ) : (

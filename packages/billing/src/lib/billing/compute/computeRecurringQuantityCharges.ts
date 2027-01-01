@@ -17,6 +17,7 @@ import { resolveRecurringMemberRate } from "./recurringMemberRate";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 import { explicitNonTaxableFields } from "./explicitTaxExemption";
 import { legacyRecurringQuantity } from "@alga-psa/shared/billingClients/fixedMemberRate";
+import { formatInvoiceQuantity } from "../../invoiceQuantity";
 
 /**
  * Effective pricing selected from a scheduled revision for the covered service
@@ -74,10 +75,6 @@ export interface RecurringQuantityChargeComputeResult {
 function formatCents(cents: number, currencyCode: string): string {
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
   return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || "USD");
-}
-
-function formatQuantity(quantity: number): string {
-  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
 }
 
 export function computeRecurringQuantityCharges(
@@ -295,7 +292,7 @@ export function computeRecurringQuantityCharges(
       serviceName: service.service_name,
       chargeType,
       inputs: [
-        { label: "Quantity", value: formatQuantity(quantity) },
+        { label: "Quantity", value: formatInvoiceQuantity(quantity) },
         { label: "Rate", value: formatCents(originalRate, contractCurrency) },
         { label: "Rate source", value: rateSource },
         ...(shouldProrate
@@ -308,7 +305,7 @@ export function computeRecurringQuantityCharges(
           : []),
       ],
       steps: [
-        `${formatQuantity(quantity)} × ${formatCents(originalRate, contractCurrency)} = ${formatCents(originalTotal, contractCurrency)}`,
+        `${formatInvoiceQuantity(quantity)} × ${formatCents(originalRate, contractCurrency)} = ${formatCents(originalTotal, contractCurrency)}`,
         ...(shouldProrate && coverageRatio < 1
           ? [
               `${formatCents(originalTotal, contractCurrency)} × ${(coverageRatio * 100).toFixed(2)}% = ${formatCents(total, contractCurrency)}`,

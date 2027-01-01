@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findProductBySkuCore: vi.fn(),
   resolveConfiguredTenantCurrency: vi.fn(),
   createOrMatchVendorCore: vi.fn(),
+  findVendorByNameCore: vi.fn(),
   upsertVendorProductCore: vi.fn(),
 }));
 
@@ -16,7 +17,9 @@ vi.mock('@alga-psa/billing/lib/catalog/productCatalogCore', () => ({
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({
   resolveConfiguredTenantCurrency: mocks.resolveConfiguredTenantCurrency,
 }));
-vi.mock('@alga-psa/inventory/lib/vendors', () => ({ createOrMatchVendorCore: mocks.createOrMatchVendorCore }));
+vi.mock('@alga-psa/inventory/lib/vendors', () => ({
+  createOrMatchVendorCore: mocks.createOrMatchVendorCore, findVendorByNameCore: mocks.findVendorByNameCore,
+}));
 vi.mock('@alga-psa/inventory/lib/vendorProducts', () => ({ upsertVendorProductCore: mocks.upsertVendorProductCore }));
 
 import {
@@ -149,6 +152,26 @@ describe('VendorProductMigrationApplier', () => {
       vendor_id: 'v1', service_id: 'svc-1', unit_cost: 900, cost_currency: 'JPY', lead_time_days: 3, is_preferred: true,
     }));
     expect(result).toMatchObject({ targetEntityType: 'vendor', targetEntityId: 'v1', warnings: ['Created vendor "Ingram Micro".'] });
+  });
+
+  it.each([
+    ['vendor:update', true],
+    ['vendor:create', false],
+  ])('needs %s for a HaloPSA offer (vendor exists: %s), and asks nothing of a spreadsheet', async (denied, exists) => {
+    mocks.findVendorByNameCore.mockResolvedValue(exists ? { vendor_id: 'v1' } : null);
+    const requirePermission = vi.fn(async (_trx: unknown, resource: string, action: string) => {
+      if (`${resource}:${action}` === denied) throw new Error(`AMP_PERMISSION_DENIED:${denied}`);
+    });
+    const offer = { ...base, product_package_record_id: 'p1', vendor_name: 'Example Distribution' };
+    const resolveReference = vi.fn().mockResolvedValue('svc-1');
+    await expect(new VendorProductMigrationApplier().apply(trx, context({ sourceSystem: 'halopsa', requirePermission, resolveReference }), offer))
+      .rejects.toThrow(`AMP_PERMISSION_DENIED:${denied}`);
+    expect(mocks.createOrMatchVendorCore).not.toHaveBeenCalled();
+
+    requirePermission.mockClear();
+    await new VendorProductMigrationApplier().apply(trx, context({ sourceSystem: 'csv-upload', requirePermission, resolveReference }), offer);
+    expect(requirePermission).not.toHaveBeenCalled();
+    expect(mocks.upsertVendorProductCore).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to product_sku and fails when neither resolves', async () => {

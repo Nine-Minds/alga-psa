@@ -48,6 +48,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
     tier: 'pro',
     grantedPermissions: new Set([
       'reports:read',
+      'client:read',
       'ticket:read',
       'billing:read',
       'inventory:read',
@@ -90,7 +91,7 @@ describe('/msp/reports/[reportId] refusals', () => {
   it('404s every report for a client-portal session, whatever permissions it holds', async () => {
     resolveSubjectMock.mockResolvedValue(subject({ userType: 'client', clientScopeNarrowed: true }));
 
-    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin']) {
+    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin', 'client-service-summary']) {
       await expect(render(reportId)).rejects.toBe(NOT_FOUND);
     }
   });
@@ -211,4 +212,32 @@ describe('/msp/reports/[reportId] refusals', () => {
     expect(metadata.title).toBe('Reports');
     expect(String(metadata.title)).not.toContain('Profitability');
   });
+});
+
+ it('opens the service summary with its client and window deep link', async () => {
+   const element = await ReportPage({ params: Promise.resolve({ reportId: 'client-service-summary' }),
+     searchParams: Promise.resolve({ clientId: '11111111-1111-4111-8111-111111111111', days: '90' }) });
+   expect(element.props).toMatchObject({ initialClientId: '11111111-1111-4111-8111-111111111111', initialRangeDays: 90 });
+ });
+ it('refuses the service summary without client read or below Pro', async () => {
+   resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['reports:read']) }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+   resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+ });
+
+it('validates scheduled context before passing it into the live hub', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const page = (raw: string) => ReportPage({ params: Promise.resolve({ reportId: 'spend-by-billing-profile' }), searchParams: Promise.resolve({ context: raw }) });
+  expect((await page(JSON.stringify(context))).props.initialContext).toEqual(context);
+  expect((await page(JSON.stringify({ ...context, filters: { compare: 'invalid' } }))).props.initialContext).toBeUndefined();
+});
+
+it.each(['America/New_York', 'Invalid/Region'])('validates the scheduled link timezone %s', async timeZone => {
+  const range = { from: '2026-03-01', to: '2026-03-31' };
+  const element = await ReportPage({
+    params: Promise.resolve({ reportId: 'inventory-write-offs' }),
+    searchParams: Promise.resolve({ ...range, timeZone }),
+  });
+  expect(element.props.initialRange).toEqual(timeZone === 'Invalid/Region' ? range : { ...range, timeZone });
 });

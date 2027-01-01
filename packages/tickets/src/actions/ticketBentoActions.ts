@@ -14,7 +14,9 @@ import {
   type SlaExplanationAuditRow,
   type SlaExplanationTicketState,
 } from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
+import { SLA_CORRECTION_EVENT_TYPE } from '@alga-psa/shared/lib/sla/slaCorrections';
 import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { canReadTicketSlaRecord } from '../lib/slaRecordVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -271,6 +273,15 @@ export const getTicketInteractions = withAuth(
         );
 
       const facade = tenantDb(trx, tenant);
+      // A phone call keeps its caller's client when the ticket moves, so
+      // hide it from the new client. Everything else follows the ticket.
+      facade.tenantJoin(query, 'tickets as linked', 'i.ticket_id', 'linked.ticket_id');
+      query.whereNotExists(
+        facade.table('telephony_call_records as moved_call')
+          .select(trx.raw('1'))
+          .whereRaw('moved_call.interaction_id = i.interaction_id')
+          .whereRaw('i.client_id IS DISTINCT FROM linked.client_id'),
+      );
       facade.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       facade.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       facade.tenantJoin(query, 'users as u', 'i.user_id', 'u.user_id', { type: 'left' });
@@ -580,6 +591,11 @@ export const getTicketSlaDeadlineExplanation = withAuth(
           ),
         );
       tenantDb(trx, tenant).tenantJoin(auditQuery, 'users as u', 'sal.triggered_by', 'u.user_id', { type: 'left' });
+      // Same rule as ticket history: a correction, with its reason and author, is the MSP's own record and is
+      // not read for a seat technician. The clocks themselves are explained from the remaining events.
+      if (!(await canReadTicketSlaRecord(trx, tenant, user))) {
+        auditQuery.whereNot('sal.event_type', SLA_CORRECTION_EVENT_TYPE);
+      }
       const auditRows = (await auditQuery) as SlaExplanationAuditRow[];
 
       const currentPolicy = ticket.sla_policy_id

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, Phone, PhoneOff, X } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -199,14 +200,14 @@ export function IncomingCallCard({
       id={`${idPrefix}-card`}
       role="region"
       aria-label={`${stateLabel}: ${callerName ?? call.number ?? ''}`}
-      className="pointer-events-auto w-[calc(100vw-2rem)] max-w-sm p-4 shadow-xl"
+      className="pointer-events-auto w-[calc(100vw-2rem)] max-w-sm p-card shadow-xl"
     >
       {/* The announcement is its own small live region: a live region around
           the whole card would re-read every field each second the timer ticks. */}
       <p id={`${idPrefix}-announcement`} role="status" className="sr-only">
         {`${stateLabel}: ${callerName ?? call.number ?? ''}`}
       </p>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-toolbar">
         <span
           className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white ${
             finished
@@ -221,10 +222,10 @@ export function IncomingCallCard({
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+          <p className="flex items-center gap-toolbar text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))]">
             <span>{stateLabel}</span>
             {live && (
-              <span id={`${idPrefix}-timer`} className="font-mono normal-case tabular-nums">
+              <span id={`${idPrefix}-timer`} className="normal-case tabular-nums">
                 {formatElapsed(elapsedMs)}
                 {timedOut ? '+' : ''}
               </span>
@@ -281,23 +282,23 @@ export function IncomingCallCard({
 
       <div id={bodyId} hidden={entry.collapsed}>
         {restricted && (
-          <p id={`${idPrefix}-restricted-note`} className="mt-3 text-sm text-[rgb(var(--color-text-600))]">
+          <p id={`${idPrefix}-restricted-note`} className="mt-block text-sm text-[rgb(var(--color-text-600))]">
             {t('telephony.incomingCall.restrictedCallerHint', {
               defaultValue: 'This number belongs to a client you do not have access to. Search for the right record or ask a colleague to take it.',
             })}
           </p>
         )}
 
-        {contact && !restricted && (
-          <div className="mt-3 space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3 text-sm">
-            {contact.email && (
+        {(contact || client) && !restricted && (
+          <div className="mt-block space-y-block border-t border-[rgb(var(--color-border-200))] pt-block text-sm">
+            {contact?.email && (
               <p id={`${idPrefix}-contact-email`} className="truncate text-[rgb(var(--color-text-700))]">
                 {contact.email}
               </p>
             )}
             {tickets.length > 0 && (
               <div>
-                <p className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+                <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.openTickets', { defaultValue: 'Open tickets' })}
                 </p>
                 <ul id={`${idPrefix}-tickets`} className="space-y-1">
@@ -331,7 +332,7 @@ export function IncomingCallCard({
             )}
             {interactions.length > 0 && (
               <div>
-                <p className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+                <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.recentInteractions', { defaultValue: 'Recent interactions' })}
                 </p>
                 <ul id={`${idPrefix}-interactions`} className="space-y-1">
@@ -344,7 +345,7 @@ export function IncomingCallCard({
                         disabled={!onOpenInteraction}
                         onClick={() => onOpenInteraction?.(interaction.id)}
                       >
-                        {interaction.type ? `${interaction.type}: ` : ''}
+                        {interaction.type ? `${interaction.isSystemType ? t(`telephony.incomingCall.types.${interaction.type.replace(/[: ]/g, '')}`, { defaultValue: interaction.type }) : interaction.type}: ` : ''}
                         {interaction.title}
                         <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
                           {formatDate(interaction.date, { dateStyle: 'medium' })}
@@ -359,8 +360,8 @@ export function IncomingCallCard({
         )}
 
         {ambiguous && (
-          <div className="mt-3 border-t border-[rgb(var(--color-border-200))] pt-3">
-            <p id={`${idPrefix}-ambiguous-hint`} className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+          <div className="mt-block border-t border-[rgb(var(--color-border-200))] pt-block">
+            <p id={`${idPrefix}-ambiguous-hint`} className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('telephony.incomingCall.ambiguousHint', {
                 defaultValue: 'This number belongs to more than one record. Who is calling?',
               })}
@@ -387,7 +388,7 @@ export function IncomingCallCard({
         )}
 
         {!searchUpFront && !restricted && !ambiguous && onSearch && (
-          <div className="mt-3">
+          <div className="mt-block">
             <Button
               id={`${idPrefix}-not-this-person`}
               variant="ghost"
@@ -402,10 +403,10 @@ export function IncomingCallCard({
         )}
 
         {showSearch && (
-          <div id={`${idPrefix}-search`} className="mt-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+          <div id={`${idPrefix}-search`} className="mt-2 border-t border-[rgb(var(--color-border-200))] pt-block">
             <label
               htmlFor={`${idPrefix}-search-input`}
-              className="mb-1 block text-xs font-medium text-[rgb(var(--color-text-500))]"
+              className="mb-label block text-xs font-medium text-[rgb(var(--color-text-500))]"
             >
               {t('telephony.incomingCall.searchLabel', { defaultValue: 'Find a contact, client or ticket' })}
             </label>
@@ -425,7 +426,7 @@ export function IncomingCallCard({
                   })}
             </p>
             {hits.length > 0 && (
-              <ul id={`${idPrefix}-search-results`} className="mt-1 space-y-1">
+              <ul id={`${idPrefix}-search-results`} className="mt-fact space-y-1">
                 {hits.map((hit) => (
                   <li key={`${hit.type}-${hit.id}`}>
                     <Button
@@ -449,10 +450,10 @@ export function IncomingCallCard({
         )}
 
         {live && (
-          <div className="mt-3 border-t border-[rgb(var(--color-border-200))] pt-3">
+          <div className="mt-field border-t border-[rgb(var(--color-border-200))] pt-block">
             <label
               htmlFor={`${idPrefix}-notes`}
-              className="mb-1 block text-xs font-medium text-[rgb(var(--color-text-500))]"
+              className="mb-label block text-xs font-medium text-[rgb(var(--color-text-500))]"
             >
               {t('telephony.incomingCall.notesLabel', { defaultValue: 'Call notes' })}
             </label>
@@ -468,7 +469,7 @@ export function IncomingCallCard({
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-field flex flex-wrap gap-toolbar">
           {contact && !restricted ? (
             <>
               <Button id={`${idPrefix}-open-contact`} variant="outline" size="sm" asChild>
@@ -483,9 +484,13 @@ export function IncomingCallCard({
                   </Link>
                 </Button>
               )}
-              <Button id={`${idPrefix}-new-ticket`} size="sm" disabled={busy} onClick={() => onNewTicket(entry)}>
-                {t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
-              </Button>
+              <CreateButton
+                id={`${idPrefix}-new-ticket`}
+                size="sm"
+                disabled={busy}
+                onClick={() => onNewTicket(entry)}
+                label={t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
+              />
               {onSaveNumberToContact && !contactHasThisNumber && (
                 <Button
                   id={`${idPrefix}-save-number`}
@@ -509,18 +514,25 @@ export function IncomingCallCard({
                   </Button>
                   {/* A known client with no contact is still a call worth a
                       ticket: the quick screen takes a client-only prefill. */}
-                  <Button id={`${idPrefix}-new-ticket`} size="sm" disabled={busy} onClick={() => onNewTicket(entry)}>
-                    {t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
-                  </Button>
+                  <CreateButton
+                    id={`${idPrefix}-new-ticket`}
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onNewTicket(entry)}
+                    label={t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
+                  />
                 </>
               )}
               {/* A restricted match, or an ambiguous number, is a contact that
                   already exists: offering "Create contact" there would mint a
                   duplicate of the very record the agent should be picking. */}
               {!restricted && !ambiguous && (
-                <Button id={`${idPrefix}-create-contact`} size="sm" onClick={() => onCreateContact(call)}>
-                  {t('telephony.incomingCall.createContact', { defaultValue: 'Create contact' })}
-                </Button>
+                <CreateButton
+                  id={`${idPrefix}-create-contact`}
+                  size="sm"
+                  onClick={() => onCreateContact(call)}
+                  label={t('telephony.incomingCall.createContact', { defaultValue: 'New contact' })}
+                />
               )}
             </>
           )}
@@ -537,7 +549,7 @@ export function IncomingCallCard({
         </div>
 
         {confirmingClose && (
-          <p id={`${idPrefix}-discard-warning`} role="alert" className="mt-2 text-xs text-[rgb(var(--color-text-600))]">
+          <p id={`${idPrefix}-discard-warning`} role="alert" className="mt-help text-xs text-[rgb(var(--color-text-600))]">
             {t('telephony.incomingCall.discardNotesWarning', {
               defaultValue: 'Closing this card will discard the notes you typed. Press Dismiss again to confirm.',
             })}

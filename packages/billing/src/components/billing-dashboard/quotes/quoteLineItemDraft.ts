@@ -1,11 +1,12 @@
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import type { IQuoteItem } from '@alga-psa/types';
+import type { QuoteDraftTaxItem } from '../../../services/quoteCalculationService';
 import { allocateQuoteDiscounts } from '../../../services/quoteDiscountAllocation';
 import { compareCadenceKeys, cadenceDefaultName, isRecurringCadenceKey, resolveCadenceKey } from '../../../lib/quoteItemCadence';
 import { isPendingOptional } from '../../../lib/quoteItemInclusion';
 import { buildQuoteDiscountAllocationInputs, summarizeQuoteTotals } from '../../../lib/quoteTotals';
-import { hypotheticalTaxAmount } from '../../../lib/quoteItemTax';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { normalizeCatalogDescription, resolveCatalogDescriptionWrite } from '../../../lib/quoteItemCatalogDescription';
 
 export type DraftQuoteItem = {
   local_id: string;
@@ -16,10 +17,18 @@ export type DraftQuoteItem = {
   service_sku?: string | null;
   billing_method?: 'fixed' | 'hourly' | 'usage' | 'per_unit' | null;
   description: string;
-  /** Quote-time snapshot of the catalog item's description (null for custom,
-   *  discount, and legacy lines). Carried for immediate draft preview only —
-   *  the server re-resolves the authoritative snapshot on persistence. */
+  /** The line's product description (null for custom, discount, and legacy
+   *  lines). For a picker-added line this is preview text only: the server
+   *  captures the authoritative text on persistence. It is written back only
+   *  when `catalog_description_dirty` is set. */
   catalog_description?: string | null;
+  /** From the server row: the text differed from the product at the line's
+   *  last explicit write. Never sent back; the server derives it. */
+  catalog_description_edited?: boolean;
+  /** Client only: the user changed or refreshed this text in this session.
+   *  Only dirty lines send `catalog_description`; cleared when the draft is
+   *  rebuilt from the saved row. */
+  catalog_description_dirty?: boolean;
   quantity: number;
   unit_price: number;
   /** Product cost snapshot in minor currency units (from service_catalog). */
@@ -44,17 +53,21 @@ export type DraftQuoteItem = {
   tax_region?: string | null;
   tax_rate?: number | null;
   location_id?: string | null;
+  /** Unsaved line only: the product's picture document, for the editor's thumbnail. */
+  image_document_id?: string | null;
+  /** What the user asked for since the last save; undefined leaves the picture alone. */
+  image_choice?: 'none' | 'product';
 };
 
-export interface DraftQuoteTotals {
+/**
+ * Tax-free arithmetic over the draft rows (amounts and discount allocation).
+ * Tax is never computed in the browser: every tax figure and every quote total
+ * comes from the server's tax engine (see `useQuoteDraftTax`).
+ */
+export interface DraftNetTotals {
   subtotal: number;
   discount_total: number;
-  tax: number;
-  total_amount: number;
-  /** Optional (if-selected) add-ons, excluded from the base figures above. */
   optional_subtotal: number;
-  optional_tax: number;
-  optional_total: number;
 }
 
 /** Stable client-side row key for a draft line item. */
@@ -77,6 +90,10 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     billing_method: item.billing_method ?? null,
     description: item.description,
     catalog_description: item.catalog_description ?? null,
+    catalog_description_edited: item.catalog_description_edited ?? false,
+    // Explicit, so merging a saved row over a draft (`{ ...draft, ...fromRow }`)
+    // clears the session marker instead of inheriting it.
+    catalog_description_dirty: false,
     quantity: Number(item.quantity ?? 1),
     unit_price: Number(item.unit_price ?? 0),
     cost: item.cost ?? null,
@@ -97,6 +114,7 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     tax_region: item.tax_region ?? null,
     tax_rate: item.tax_rate ?? null,
     location_id: item.location_id ?? null,
+    image_choice: undefined,
   };
 }
 
@@ -115,7 +133,7 @@ export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCu
     service_sku: item.sku ?? null,
     billing_method: item.billing_method,
     description: item.service_name,
-    catalog_description: item.description && item.description.trim() ? item.description.trim() : null,
+    catalog_description: normalizeCatalogDescription(item.description),
     quantity: 1,
     unit_price: needsPrice ? 0 : Number(item.currency_rate ?? item.default_rate ?? 0),
     cost: item.item_kind === 'product' ? (item.cost ?? null) : null,
@@ -140,6 +158,7 @@ export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCu
     tax_region: null,
     tax_rate: null,
     location_id: null,
+    image_document_id: item.image_document_id ?? null,
   };
 }
 
@@ -215,7 +234,55 @@ export function createDraftDiscountQuoteItem(input: {
   };
 }
 
-const draftBaseItemId = (item: DraftQuoteItem): string => item.quote_item_id ?? item.local_id;
+/**
+ * Apply a product-description change to a draft line: stores the text and marks
+ * the line dirty so the save payload carries it. Shared by typing and by
+ * "Use current product description".
+ */
+export function withEditedCatalogDescription(item: DraftQuoteItem, text: string | null): DraftQuoteItem {
+  return { ...item, catalog_description: text, catalog_description_dirty: true };
+}
+
+/**
+ * Whether to show the "Edited for this quote" caption: the line is flagged by
+ * the server or edited in this session, and its text differs from the product's
+ * current text. `currentText` is `undefined` while loading or when the product
+ * is gone, in which case there is nothing to compare against and no caption.
+ */
+export function isCatalogDescriptionDiverged(item: DraftQuoteItem, currentText: string | null | undefined): boolean {
+  if (currentText === undefined) return false;
+  if (!item.catalog_description_edited && !item.catalog_description_dirty) return false;
+  return resolveCatalogDescriptionWrite(item.catalog_description, currentText).catalog_description_edited;
+}
+
+
+/** The row key the server echoes results under; matches the discount allocation's base id. */
+export const draftBaseItemId = (item: Pick<DraftQuoteItem, 'quote_item_id' | 'local_id'>): string =>
+  item.quote_item_id ?? item.local_id;
+
+export function toDraftTaxItem(item: DraftQuoteItem): QuoteDraftTaxItem {
+  return {
+    id: draftBaseItemId(item),
+    service_id: item.service_id ?? null,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    is_discount: item.is_discount ?? false,
+    discount_type: item.discount_type ?? null,
+    discount_percentage: item.discount_percentage ?? null,
+    applies_to_item_id: item.applies_to_item_id ?? null,
+    applies_to_service_id: item.applies_to_service_id ?? null,
+    is_optional: item.is_optional,
+    is_selected: item.is_selected,
+    is_recurring: item.is_recurring,
+    billing_frequency: item.billing_frequency ?? null,
+    is_taxable: item.is_taxable,
+    tax_region: item.tax_region ?? null,
+    tax_rate: item.tax_rate ?? null,
+    location_id: item.location_id ?? null,
+  };
+}
+
+export const draftTaxRowKey = draftBaseItemId;
 
 /**
  * Allocation inputs shared by the draft totals, the discount amount column and
@@ -228,28 +295,19 @@ function buildDraftAllocationInputs(items: DraftQuoteItem[]) {
   return buildQuoteDiscountAllocationInputs(items, draftBaseItemId);
 }
 
-export function calculateDraftQuoteTotals(items: DraftQuoteItem[]): DraftQuoteTotals {
+export function calculateDraftNetTotals(items: DraftQuoteItem[]): DraftNetTotals {
   const { bases, discounts } = buildDraftAllocationInputs(items);
   const allocation = allocateQuoteDiscounts(bases, discounts);
-
-  // Draft rows carry the persisted rate, so the editor derives tax the same
-  // way the adapter does for pending add-ons (ceil to the cent).
-  // Tax follows the persisted recalculation: each included row is taxed on its
-  // amount minus the discount share it absorbed (discounts apply before tax).
-  const shareById = new Map<string, number>();
-  for (const result of allocation.discounts) {
-    for (const line of result.allocations) {
-      shareById.set(line.baseItemId, (shareById.get(line.baseItemId) ?? 0) + line.amount);
-    }
-  }
-  return summarizeQuoteTotals(items, {
+  const net = summarizeQuoteTotals(items, {
     amountOf: (item) => item.quantity * item.unit_price,
-    taxOf: (item) => hypotheticalTaxAmount({
-      ...item,
-      total_price: Math.max(0, item.quantity * item.unit_price - (shareById.get(draftBaseItemId(item)) ?? 0)),
-    }),
+    taxOf: () => 0,
     discountTotal: allocation.totalDiscount,
   });
+  return {
+    subtotal: net.subtotal,
+    discount_total: net.discount_total,
+    optional_subtotal: net.optional_subtotal,
+  };
 }
 
 /**

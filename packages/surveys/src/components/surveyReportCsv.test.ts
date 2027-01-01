@@ -56,7 +56,7 @@ describe('CSAT report CSVs', () => {
   it('exports the dashboard metrics, trend, rating split and recent responses', () => {
     const csv = toCsv(buildSurveyDashboardCsv(data, t));
 
-    expect(csv).toContain('Invitations,Responses,Response Rate,Average Rating,Outstanding,Recent Negative');
+    expect(csv).toContain('Invitations,Responses,Response rate,Average rating,Outstanding,Recent negative');
     expect(csv).toContain('40,12,30,4.5,28,1');
     // A day with no rated response exports an empty cell, not a zero that would drag an average down.
     expect(csv).toContain('2026-03-02,,0');
@@ -82,7 +82,7 @@ describe('CSAT report CSVs', () => {
     const csv = toCsv(document);
 
     expect(document.filename).toBe('csat-analytics');
-    expect(csv).toContain('Date,Average Rating,Responses,Response Rate');
+    expect(csv).toContain('Date,Average rating,Responses,Response rate');
     expect(csv).toContain('2026-03-01,4,5,30');
   });
 });

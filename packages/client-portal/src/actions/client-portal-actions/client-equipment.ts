@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import { isClientUserType, type IUserWithRoles } from '@alga-psa/types';
+import { getCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientContactVisibilityContext } from './visibilityResolver';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
@@ -91,11 +92,20 @@ export const decideMyCheckoutAcceptance = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     if (!(await hasPermission(user, 'asset_checkout', 'read', knex))) return PERMISSION_DENIED();
-    await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       // Re-derive the contact inside the transaction; the decision applies only to this contact's own pending checkouts.
       const visibility = await getClientContactVisibilityContext(trx, tenant, contactId);
-      await decidePortalCheckoutAcceptance(trx, tenant, visibility.contactId, checkoutId, decision, input ?? ({} as MyCheckoutDecisionInput), request);
+      return decidePortalCheckoutAcceptance(trx, tenant, visibility.contactId, checkoutId, decision, input ?? ({} as MyCheckoutDecisionInput), request);
     });
+    // PRD D6: a receipt is stored on accept. Queued after commit through the server-registered enqueuer;
+    // a queueing failure never undoes the acceptance.
+    if (result?.created && result.decision?.decision === 'accepted') {
+      try {
+        await getCheckoutAcceptanceReceiptEnqueuer()?.(tenant, result.decision.decision_id);
+      } catch (error) {
+        console.error('Failed to queue the acceptance receipt:', error instanceof Error ? error.message : 'unknown');
+      }
+    }
     return { decision };
   } catch (error) {
     if (error instanceof PortalEquipmentError) {

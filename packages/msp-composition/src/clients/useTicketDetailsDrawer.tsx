@@ -3,7 +3,7 @@
 import React, { useCallback } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
+import { LazyTicketDetails as TicketDetails } from '../lazyClients';
 import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
@@ -20,7 +20,7 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
 
   return useCallback(async (ticketId: string) => {
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">
+      <div className="text-sm text-gray-600">
         {t('clientTabs.tickets.loading', { defaultValue: 'Loading tickets...' })}
       </div>,
       undefined,
@@ -35,7 +35,7 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
 
       if (!ticketData || !currentUser) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">
+          <div className="text-sm text-gray-600">
             {t('clientTabs.tickets.toasts.loadTicketFailed', { defaultValue: 'Failed to load ticket' })}
           </div>,
           undefined,
@@ -73,7 +73,7 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
       const message = error instanceof Error
         ? error.message
         : t('clientTabs.tickets.toasts.loadTicketFailed', { defaultValue: 'Failed to load ticket' });
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>, undefined, TICKET_DRAWER_WIDTH);
+      replaceDrawer(<div className="text-sm text-red-600">{message}</div>, undefined, TICKET_DRAWER_WIDTH);
     }
   }, [openDrawer, replaceDrawer, t]);
 }

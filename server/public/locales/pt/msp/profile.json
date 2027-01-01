@@ -6,13 +6,15 @@
       "security": "Segurança",
       "sso": "Login único",
       "apiKeys": "Chaves de API",
+      "apiAndMcp": "API e MCP",
       "notifications": "Notificações",
       "calendar": "Calendário",
       "keyboardShortcuts": "Atalhos de teclado",
       "equipment": "Equipamento"
     },
     "basicInfo": {
-      "title": "Informações Básicas"
+      "title": "Informações básicas",
+      "description": "Seu nome e seus dados de contato como os outros os veem, o email com que você faz login e o fuso horário que define a que dia pertencem seus lançamentos de horas."
     },
     "fields": {
       "firstName": {
@@ -34,11 +36,9 @@
         "label": "Fuso horário"
       }
     },
-    "actions": {
-      "saveChanges": "Salvar alterações"
-    },
     "notifications": {
       "title": "Preferências de notificação",
+      "description": "Escolha quais notificações você recebe por email e quais recebe no aplicativo. Isso altera apenas as suas próprias notificações.",
       "viewSwitcher": {
         "email": "E-mail",
         "internal": "Interno"
@@ -64,8 +64,9 @@
     },
     "changePassword": {
       "title": "Alterar a senha",
+      "description": "Escolha uma nova senha para fazer login. Você precisa da senha atual para alterá-la.",
       "current": "Senha atual",
-      "new": "Nova Senha",
+      "new": "Nova senha",
       "confirm": "Confirme a nova senha",
       "validationFailed": "A senha não atende a todos os requisitos",
       "requirements": "A senha deve ter pelo menos 8 caracteres",
@@ -84,10 +85,14 @@
         "title": "Calendário",
         "description": "Carregando configurações de calendário..."
       }
+    },
+    "equipment": {
+      "description": "Os ativos, lugares de licença e acessórios atribuídos a você, e os componentes instalados neles."
     }
   },
   "security": {
     "title": "Configurações de segurança",
+    "description": "Gerencie funções, permissões, login e acesso à API da sua equipe.",
     "tabs": {
       "roles": "Funções",
       "sessions": "Sessões",
@@ -96,6 +101,7 @@
       "userRoles": "Funções de usuário",
       "policies": "Políticas",
       "apiKeys": "Chaves de API",
+      "apiAndMcp": "API e MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Provisionamento de usuários",
       "servicePrincipals": "Principais de serviço"
@@ -123,7 +129,7 @@
       "title": "Atribuir funções aos usuários",
       "description": {
         "msp": "Gerenciar atribuições de funções de usuário para usuários MSP",
-        "client": "Gerenciar atribuições de função de usuário para usuários do Portal do Cliente"
+        "client": "Gerenciar atribuições de função de usuário para usuários do portal do cliente"
       },
       "viewSwitcher": {
         "msp": "MSP",
@@ -143,7 +149,7 @@
         "roles": "Funções",
         "actions": "Ações"
       },
-      "unnamedUser": "Usuário Sem Nome",
+      "unnamedUser": "Usuário sem nome",
       "noRolesAssigned": "Nenhuma função atribuída",
       "removeRole": "Remover {{role}}",
       "emptyState": {
@@ -165,8 +171,8 @@
     },
     "sessions": {
       "title": "Todas as sessões de usuário",
+      "description": "Todas as pessoas que estão conectadas agora: seus próprios usuários e os do portal do cliente. Revogar uma sessão desconecta a pessoa nesse dispositivo.",
       "filters": {
-        "search": "Procurar",
         "searchPlaceholder": "Pesquise por nome, e-mail, dispositivo ou IP...",
         "user": "Usuário",
         "allUsers": "Todos os usuários",
@@ -175,9 +181,7 @@
         "userType": "Tipo de usuário",
         "allTypes": "Todos os tipos",
         "from": "De",
-        "to": "Para",
-        "selectDate": "Selecione a data",
-        "reset": "Reiniciar"
+        "to": "Para"
       },
       "loginMethods": {
         "password": "Senha",
@@ -262,7 +266,6 @@
           "editTitle": "Editar webhook de entrada",
           "cancel": "Cancelar",
           "create": "Criar webhook",
-          "save": "Salvar alterações",
           "saveUnavailable": "Continuar"
         },
         "identity": {
@@ -287,7 +290,7 @@
           },
           "signatureHeader": "Cabeçalho de assinatura",
           "signatureHeaderPlaceholder": "Assinatura X-Alga",
-          "bearerToken": "Token do Portador",
+          "bearerToken": "Token do portador",
           "bearerTokenPlaceholder": "Cole o token ou deixe em branco para gerar um",
           "secretUnchangedPlaceholder": "Deixe em branco para manter o segredo atual",
           "ipCidrs": "IPs/CIDRs permitidos",
@@ -429,7 +432,7 @@
         "test": {
           "openButton": "Enviar teste",
           "title": "Enviar solicitação de teste",
-          "body": "Corpo da Solicitação JSON",
+          "body": "Corpo da solicitação JSON",
           "headers": "Cabeçalhos",
           "cancel": "Cancelar",
           "send": "Enviar teste",
@@ -592,8 +595,6 @@
         "retryConfig": "Tentar novamente configurar JSON",
         "verifySsl": "Verifique os certificados SSL",
         "webhookActive": "O webhook está ativo",
-        "save": "Salvar alterações",
-        "saving": "Salvando…",
         "create": "Criar webhook",
         "clear": "Limpar",
         "delete": "Excluir",
@@ -630,8 +631,7 @@
         "rotateSecret": "Girar segredo",
         "rotating": "Girando…",
         "retryFailed": "Tentar novamente entregas com falha",
-        "retryingFailed": "Tentando novamente…",
-        "back": "Voltar aos webhooks"
+        "retryingFailed": "Tentando novamente…"
       },
       "deliveries": {
         "title": "Histórico de entrega",
@@ -650,7 +650,31 @@
         "noResponseBody": "Nenhum corpo de resposta capturado.",
         "retry": "Tentar novamente",
         "previous": "Anterior",
-        "next": "Próximo"
+        "next": "Próximo",
+        "skipReasons": {
+          "connection_inactive": "O cliente foi desconectado ou sua chave não é mais válida.",
+          "user_inactive": "A conta do proprietário está inativa.",
+          "user_type_refused": "Este tipo de usuário não pode receber eventos.",
+          "principal_tier": "O plano atual não cobre este principal de serviço.",
+          "principal_archived": "O principal de serviço está arquivado.",
+          "credentials_refused": "O proprietário não pode mais usar credenciais de API.",
+          "ticket_read_refused": "O proprietário não pode mais ler tickets.",
+          "edition_unavailable": "O MCP não está disponível nesta edição.",
+          "events_disabled": "As notificações de eventos MCP foram desativadas.",
+          "tenant_suspended": "O espaço de trabalho está suspenso.",
+          "tenant_awaiting_acceptance": "O espaço de trabalho cogerenciado ainda não foi aceito.",
+          "product_unavailable": "Os tickets não estão disponíveis neste produto.",
+          "unsupported_event": "As assinaturas MCP não são compatíveis com este tipo de evento.",
+          "ticket_missing": "O ticket não existe mais.",
+          "board_refused": "O proprietário não pode ler o quadro deste ticket.",
+          "ticket_refused": "O proprietário não pode ler este ticket.",
+          "comment_refused": "O proprietário não pode ler este comentário.",
+          "subscription_expired": "A assinatura havia expirado."
+        },
+        "waitReasons": {
+          "rate_limited": "O webhook ficou acima do limite por minuto por tempo demais, por isso o evento não foi enviado.",
+          "lease_held": "Outra entrega do mesmo evento o reteve por tempo demais, por isso esta foi abandonada."
+        }
       },
       "messages": {
         "loadFailed": "Falha ao carregar as configurações do webhook.",
@@ -689,7 +713,38 @@
         "delivered": "entregue",
         "retrying": "tentando novamente",
         "abandoned": "abandonado",
-        "pending": "pendente"
+        "pending": "pendente",
+        "failed": "falhou",
+        "rejected": "rejeitado",
+        "skipped_access": "ignorado, sem acesso",
+        "wait_expired": "não enviado, esperou demais"
+      },
+      "mcp": {
+        "title": "Assinaturas MCP",
+        "description": "Notificações de eventos de tickets solicitadas por clientes MCP. O AlgaPSA as envia ao endereço exibido em cada assinatura, que fica fora do seu espaço de trabalho.",
+        "total": "Total de assinaturas",
+        "empty": "Nenhuma assinatura MCP.",
+        "ownerFilter": "Proprietário",
+        "allOwners": "Todos os proprietários",
+        "unknownOwner": "Proprietário desconhecido",
+        "expired": "Expirou em {{date}}",
+        "readOnly": "Um cliente MCP gerencia esta assinatura. Você pode pausá-la, retomá-la ou excluí-la, mas não alterá-la.",
+        "accessPaused": "Pausada em {{date}} porque o proprietário perdeu o acesso. Restaure o acesso antes de retomá-la.",
+        "scope": {
+          "label": "Tipo de webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "Assinaturas MCP"
+        },
+        "columns": {
+          "owner": "Proprietário",
+          "connection": "Conexão do cliente",
+          "expires": "Expira"
+        },
+        "ownerKind": {
+          "mcp_user": "Usuário",
+          "mcp_agent": "Agente",
+          "mcp_api_key": "Chave de API"
+        }
       }
     },
     "apiKeys": {
@@ -708,7 +763,6 @@
         "actions": {
           "edit": "Editar",
           "override": "Substituir",
-          "save": "Salvar",
           "cancel": "Cancelar",
           "reset": "Reiniciar"
         },
@@ -719,6 +773,7 @@
       },
       "generate": {
         "title": "Gerar chave de API",
+        "sectionDescription": "Uma chave permite que um script ou outro programa use a API em seu nome, com suas permissões. A chave é mostrada apenas uma vez, logo após ser gerada.",
         "description": "Descrição",
         "descriptionPlaceholder": "por exemplo, chave de API de desenvolvimento",
         "expiration": "Data de expiração (opcional)",
@@ -727,14 +782,14 @@
       },
       "list": {
         "title": "Suas chaves de API",
+        "description": "As chaves que você gerou. Uma chave desativada não dá mais acesso à API.",
         "searchPlaceholder": "Pesquisar por descrição",
         "filters": {
           "allStatuses": "Todos os status",
           "active": "Ativo",
           "inactive": "Inativo",
           "lastUsedAfter": "Usado pela última vez depois",
-          "expiresBefore": "Expira antes",
-          "reset": "Reiniciar"
+          "expiresBefore": "Expira antes"
         },
         "columns": {
           "description": "Descrição",
@@ -763,6 +818,7 @@
       },
       "admin": {
         "title": "Administração de chaves de API",
+        "description": "As chaves de API de todos os usuários. Você pode desativar uma chave ou dar a ela um limite de taxa próprio.",
         "searchPlaceholder": "Pesquisar por usuário ou descrição",
         "columns": {
           "user": "Usuário"
@@ -808,6 +864,7 @@
       },
       "health": {
         "title": "Integridade da conexão",
+        "description": "Quando o Microsoft Entra enviou a última solicitação, quando uma solicitação foi bem-sucedida pela última vez e quando o token atual foi criado.",
         "lastRequest": "Última solicitação autenticada",
         "lastSuccess": "Último sucesso",
         "tokenAge": "Token atual criado em",
@@ -825,6 +882,7 @@
       },
       "links": {
         "title": "Usuários gerenciados",
+        "description": "Usuários cujo acesso acompanha a conta deles no Microsoft Entra. Desvincular um usuário encerra isso e mantém o acesso atual como está.",
         "user": "Usuário do Alga",
         "directory": "Identidade do diretório",
         "state": "Estado",
@@ -845,11 +903,37 @@
         "active": "Ativo na origem",
         "inactive": "Inativo na origem"
       }
+    },
+    "mcpConnections": {
+      "title": "Clientes MCP conectados",
+      "description": "Os aplicativos de IA que os usuários conectaram ao AlgaPSA por meio do MCP. Cada aplicativo funciona com as permissões do seu proprietário. A data da última atividade é aproximada: mostra quando o aplicativo renovou o acesso pela última vez.",
+      "searchPlaceholder": "Pesquisar por proprietário ou aplicativo",
+      "columns": {
+        "owner": "Proprietário",
+        "app": "Aplicativo",
+        "host": "Host",
+        "connected": "Conectado",
+        "lastActive": "Última atividade (aprox.)",
+        "actions": "Ações"
+      },
+      "inactiveOwner": "Inativo",
+      "unknownOwner": "Proprietário desconhecido",
+      "neverActive": "Nunca",
+      "empty": "Não há clientes conectados.",
+      "disconnect": "Desconectar",
+      "subscriptionsLink": "Ver assinaturas MCP",
+      "dialog": {
+        "title": "Desconectar cliente",
+        "message": "Desconectar “{{app}}”? Esta conexão pertence a {{owner}}. O acesso termina imediatamente e as assinaturas de eventos do cliente também serão excluídas. Para reconectar, o proprietário precisará autorizar o aplicativo novamente."
+      },
+      "errors": {
+        "loadFailed": "Falha ao carregar as conexões.",
+        "disconnectFailed": "Falha ao desconectar."
+      }
     }
   },
   "platformUpdates": {
     "detail": {
-      "back": "Voltar",
       "labels": {
         "info": "Informações",
         "warning": "Aviso",
@@ -927,12 +1011,18 @@
       "notFound": "Chave de API não encontrada.",
       "rateLimitsPositive": "Os limites de taxa da API devem ser números inteiros positivos."
     },
+    "mcpConnections": {
+      "internalOnly": "Permissão negada: o gerenciamento de conexões MCP é restrito a usuários internos",
+      "notFound": "Conexão não encontrada."
+    },
     "webhooks": {
       "invalidInput": "Verifique as configurações do webhook e tente novamente.",
       "notFound": "Webhook não encontrado.",
       "signingSecretMissing": "O segredo de assinatura do webhook está ausente. Faça a rotação do segredo de assinatura e tente novamente.",
       "deliveryNotFound": "Entrega não encontrada.",
       "testNotRetryable": "Entregas de teste não podem ser repetidas.",
+      "managedByMcp": "Este webhook é gerenciado por um cliente MCP. Você só pode pausá-lo, retomá-lo ou excluí-lo.",
+      "tenantImportActive": "Nenhum webhook é enviado até que a importação completa neste espaço de trabalho seja confirmada.",
       "unsupportedEventType": "Tipo de evento não suportado: {{eventTypes}}",
       "payloadInvalid": "Esta entrega não pode ser repetida porque o payload armazenado é inválido.",
       "validation": {

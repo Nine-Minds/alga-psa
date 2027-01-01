@@ -54,7 +54,7 @@ export class FetchHostNotAllowedValidationError extends ValidationError {
     const where = viaRedirect ? `The download redirected to ${hostname}, which is` : `${hostname} is`;
     super(
       `${where} not an allowed download host for this workspace. Nothing was downloaded. ` +
-        'Tell the user that an administrator can add the host under Settings > MCP Server > Allowed download hosts, ' +
+        'Tell the user that an administrator can add the host under Settings > MCP server > Allowed download hosts, ' +
         'then retry only after they confirm. Do not try other URLs.',
       [{ path: ['source'], message: `${hostname} is not an allowed download host` }],
     );

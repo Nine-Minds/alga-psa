@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Le mie richieste",
     "browseServices": "Sfoglia servizi",
-    "empty": "Non hai ancora inviato richieste di servizio.",
+    "empty": "Nessuna richiesta di servizio da visualizzare.",
+    "unnamedRequest": "Richiesta senza nome",
     "columns": {
       "request": "Richiesta",
       "submitted": "Inviata",
@@ -61,7 +62,6 @@
     "noTicket": "Nessun ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Torna a Le mie richieste",
     "statusSection": "Stato",
     "submittedAt": "Inviata: {{date}}",
     "submittedAnswersTitle": "Risposte inviate",
@@ -92,7 +92,13 @@
     "title": "Le tue richieste"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, inviata il {{date}}"
+    "summary": "{{requestName}}, inviata il {{date}}",
+    "failedTitle": "Richiesta ricevuta, ma non elaborata",
+    "failedBody": "La richiesta è stata ricevuta e salvata, ma non è stato possibile elaborarla automaticamente. Non inviarla di nuovo. Contatta il tuo fornitore di servizi.",
+    "pendingTitle": "Richiesta ricevuta",
+    "pendingBody": "La richiesta è stata ricevuta ed è ancora in elaborazione.",
+    "cancelledTitle": "Richiesta annullata",
+    "cancelledBody": "Questa richiesta è stata annullata e non è in elaborazione. Contatta il tuo fornitore di servizi per qualsiasi domanda."
   },
   "ticketReference": {
     "label": "Ticket",

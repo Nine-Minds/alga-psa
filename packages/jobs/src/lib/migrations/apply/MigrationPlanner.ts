@@ -5,12 +5,13 @@ import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_CORE_DETAIL_FIELDS, type AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
 import { isExternalPsaSource } from '../sourceTypes';
+import { operatorExclusions } from '../pullReview';
 import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
@@ -27,7 +28,9 @@ import {
 import {
   MIGRATION_PHASE_ORDER,
   migrationTargetPolicies,
+  tenantImportScope,
   parseConfiguration,
+  parsePullOptionsRecord,
   type MigrationJobConfiguration,
   type MigrationPlannedOutcome,
   type MigrationPlannedOutcomeCounts,
@@ -38,6 +41,31 @@ import {
 } from '../types';
 
 const SAMPLE_LIMIT = 20;
+
+/**
+ * Outside admitted transfers a billing entity is carried for reference
+ * (`MigrationDomainApplier` records it as skipped with `CARRIED_NOT_APPLIED`),
+ * so the plan counts its staged rows as carried instead of promising creates
+ * the apply step is going to skip.
+ */
+export function carryBillingEntity(entry: PreflightEntityPlan): PreflightEntityPlan {
+  if (!(AMP_BILLING_TABLES as readonly string[]).includes(entry.entityType)) return entry;
+  return { ...entry, carriedNotApplied: entry.stagedCount, toCreate: 0 };
+}
+
+/** Say on the plan screen that a staged billing record will not become an Alga record. */
+export function carriedNotAppliedIssues(plan: readonly PreflightEntityPlan[], workspaceTarget = false): PreflightIssue[] {
+  const carried = plan.reduce((total, entry) => total + (entry.carriedNotApplied ?? 0), 0);
+  if (carried === 0) return [];
+  return [
+    {
+      severity: workspaceTarget ? 'blocking' : 'warning',
+      code: 'BILLING_CARRIED_NOT_APPLIED',
+      message: `Billing records carried for reference and not created: ${carried}. This importer does not restore financial state. ${workspaceTarget ? 'A fresh workspace cannot proceed. Keep the source and package and upgrade to a destination with billing restoration and balance reconciliation.' : 'This partial import is not a complete tenant transfer.'}`,
+      recordCount: carried,
+    },
+  ];
+}
 
 /**
  * Resolves operator configuration against tenant reference data and produces
@@ -71,6 +99,8 @@ export class MigrationPlanner {
       throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
     }
     const configuration = parseConfiguration(job.configuration);
+    const transfer = migrationTargetPolicies(job)?.transfer;
+    const tenantImport = tenantImportScope(migrationTargetPolicies(job));
 
     const stagedCounts = await this.stagedCountsByEntity(migrationJobId);
     const issues: PreflightIssue[] = [];
@@ -80,16 +110,18 @@ export class MigrationPlanner {
       this.knex,
       this.tenant,
       migrationJobId,
-      configuration
+      configuration,
+      { createAll: Boolean(tenantImport) }
     );
 
-    if ((stagedCounts.tickets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.tickets ?? 0) > 0) {
       issues.push(...(await this.checkTicketConfiguration(migrationJobId, configuration)));
     }
-    if ((stagedCounts.assets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
-    issues.push(...(await this.checkLocationRequirements(migrationJobId)));
+    // Every packaged record of a whole tenant is restored, so an address it leaves empty is filled in instead.
+    if (!tenantImport) issues.push(...(await this.checkLocationRequirements(migrationJobId)));
     if ((stagedCounts.checkouts ?? 0) > 0) {
       issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
     }
@@ -106,17 +138,21 @@ export class MigrationPlanner {
         .update({ planned_outcome: 'skipped' });
       if (deferred) issues.push({
         severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
-        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+        message: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
       });
     } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
     }
+    const inspection = await db.table('migration_reports')
+      .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+    const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+    if (summary?.protectedFileCount) issues.push({
+      severity: 'warning', code: 'PROTECTED_FILES_HELD_BACK', recordCount: summary.protectedFileCount,
+      message: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
+    });
     if (isExternalPsaSource(job.source_system)) {
-      const inspection = await db.table('migration_reports')
-        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
-      const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
       // Older jobs only stored the inline list.
       const omitted = summary?.attachmentExclusionCount
         ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;
@@ -136,7 +172,7 @@ export class MigrationPlanner {
     if ((stagedCounts.product_stock ?? 0) > 0) {
       issues.push(...(await this.checkStockInventorySettingsChanges(migrationJobId)));
     }
-    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts, Boolean(transfer))));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
     // An operator skip has no target. An identity skip still resolves through the ledger.
@@ -211,8 +247,10 @@ export class MigrationPlanner {
         entry.toCreate -= matchedServices;
         entry.toSkipIdentityMapped += matchedServices;
       }
-      return entry;
+      return transfer ? entry : carryBillingEntity(entry);
     });
+    issues.push(...carriedNotAppliedIssues(plan, Boolean(migrationTargetPolicies(job))));
+    if (!transfer) issues.push(...await this.checkCoreDetails(migrationJobId));
 
     const drafts = plan.find(entry => entry.entityType === 'contracts')?.toCreate;
     if (drafts) issues.push({
@@ -220,6 +258,9 @@ export class MigrationPlanner {
       message: `${drafts} contract(s) will be imported as inactive drafts requiring manual activation.`,
     });
 
+    const excluded = parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes ?? [];
+    const selection = excluded.length ? { excludedRecordTypes: operatorExclusions(excluded,
+      typeof job.pull_progress === 'string' ? JSON.parse(job.pull_progress) : job.pull_progress) } : {};
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
     const preflightedAt = await withTransaction(this.knex, async (trx) => {
@@ -251,12 +292,12 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt: version }),
+        summary: JSON.stringify({ state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt: version }),
       });
       return version;
     });
 
-    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+    return { state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt };
   }
 
   /**
@@ -359,6 +400,22 @@ export class MigrationPlanner {
       .select('entity_type')
       .count({ count: '*' });
     return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
+  }
+
+  /** Only a full transfer writes the details AMP 2.10 added to the core records. */
+  private async checkCoreDetails(migrationJobId: string): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    for (const [entityType, fields] of Object.entries(AMP_CORE_DETAIL_FIELDS)) {
+      const row = await tenantDb(this.knex, this.tenant).table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .whereRaw('jsonb_exists_any(jsonb_strip_nulls(payload), ?::text[])', [Object.keys(fields)]).count({ count: '*' }).first();
+      const recordCount = Number(row?.count ?? 0);
+      if (recordCount) issues.push({
+        severity: 'warning', code: 'DETAILS_CARRIED_NOT_APPLIED', entityType: entityType as AmpEntityType, recordCount,
+        message: `${recordCount} ${entityType} carry details that only a full workspace import applies. The records are imported without them.`,
+      });
+    }
+    return issues;
   }
 
   private async resetRecordBlocks(migrationJobId: string): Promise<void> {
@@ -1274,7 +1331,8 @@ export class MigrationPlanner {
   private async checkOrphanPlacement(
     migrationJobId: string,
     configuration: MigrationJobConfiguration,
-    stagedCounts: Partial<Record<AmpEntityType, number>>
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    transfer = false
   ): Promise<PreflightIssue[]> {
     const issues: PreflightIssue[] = [];
     const db = tenantDb(this.knex, this.tenant);
@@ -1291,7 +1349,8 @@ export class MigrationPlanner {
       }
     }
 
-    for (const entityType of ['contacts', 'assets'] as const) {
+    // A transfer restores a contact without a client as it stood at the source.
+    for (const entityType of transfer ? (['assets'] as const) : (['contacts', 'assets'] as const)) {
       if ((stagedCounts[entityType] ?? 0) === 0) {
         continue;
       }

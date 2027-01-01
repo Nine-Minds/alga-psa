@@ -1,12 +1,13 @@
 'use server'
 
 import { withAuth } from '@alga-psa/auth';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { readableCallArtifacts } from '../lib/callArtifactAccess';
 import { assertMspPermission } from '../lib/authHelpers';
 
 export interface InteractionCallArtifact {
   artifactId: string;
-  artifactType: 'recording' | 'transcript';
+  artifactType: 'recording' | 'transcript' | 'voicemail';
   documentId: string | null;
   fileId: string | null;
   createdDateTime: string | null;
@@ -14,6 +15,8 @@ export interface InteractionCallArtifact {
 
 export interface InteractionCallArtifactsResult {
   artifacts: InteractionCallArtifact[];
+  /** Media exists, but belongs to another client than the interaction now names. */
+  withheld: boolean;
 }
 
 /**
@@ -33,28 +36,11 @@ export const getInteractionCallArtifacts = withAuth(async (
   await assertMspPermission(user, 'interaction', 'read', 'Forbidden');
 
   const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-  const query = db.table('telephony_call_artifacts as artifact')
-    .where('call.interaction_id', interactionId);
-  db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
-
-  const rows: Array<{
-    artifact_id: string;
-    artifact_type: 'recording' | 'transcript';
-    document_id: string | null;
-    file_id: string | null;
-    created_date_time: string | Date | null;
-  }> = await query
-    .orderBy('artifact.created_date_time', 'asc')
-    .select(
-      'artifact.artifact_id',
-      'artifact.artifact_type',
-      'artifact.document_id',
-      'artifact.file_id',
-      'artifact.created_date_time',
-    );
+  let withheld = false;
+  const rows = await withTransaction(knex, trx => readableCallArtifacts(trx, tenant, user, { interactionId }, () => { withheld = true; }));
 
   return {
+    withheld,
     artifacts: rows.map((row) => ({
       artifactId: row.artifact_id,
       artifactType: row.artifact_type,
@@ -83,20 +69,18 @@ export const getInteractionTranscript = withAuth(async (
   if (!documentId) {
     throw new Error('Document ID is required');
   }
+  await assertMspPermission(user, 'interaction', 'read', 'Forbidden');
   await assertMspPermission(user, 'document', 'read', 'Forbidden');
 
   const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-  const document = await db.table('documents').where({ document_id: documentId }).first('document_id', 'document_name');
-  if (!document) return null;
-  const block = await db.table('document_block_content').where({ document_id: documentId }).first('block_data');
-  if (!block) return null;
+  return withTransaction(knex, async trx => {
+    const [artifact] = await readableCallArtifacts(trx, tenant, user, { transcriptId: documentId });
+    if (!artifact) return null;
+    const block = await tenantDb(trx, tenant).table('document_block_content').where({ document_id: documentId }).first('block_data');
+    if (!block) return null;
 
-  const { convertBlockNoteToMarkdown } = await import('@alga-psa/formatting/blocknoteUtils');
-  const blockData = typeof block.block_data === 'string' ? JSON.parse(block.block_data) : block.block_data;
-  return {
-    documentId: document.document_id,
-    documentName: document.document_name ?? '',
-    text: convertBlockNoteToMarkdown(blockData) ?? '',
-  };
+    const { convertBlockNoteToMarkdown } = await import('@alga-psa/formatting/blocknoteUtils');
+    const blockData = typeof block.block_data === 'string' ? JSON.parse(block.block_data) : block.block_data;
+    return { documentId, documentName: artifact.documentName ?? '', text: convertBlockNoteToMarkdown(blockData) ?? '' };
+  });
 });

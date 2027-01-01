@@ -41,7 +41,7 @@ describe('TrustedGatewaySettings', () => {
     const onSave = vi.fn().mockResolvedValue({ success: true, policy: { mode: 'off', trustedAuthservIds: ['mx.avanan.net'] } });
     render(<TrustedGatewaySettings provider={{ id: 'p1', inboundAuthTrust: { mode: 'arc-sealed', trustedAuthservIds: [] } }} onSave={onSave} />);
     fireEvent.change(screen.getByPlaceholderText('mx.example.net'), { target: { value: 'MX.Avanan.net, ' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ mode: 'arc-sealed', trustedAuthservIds: ['mx.avanan.net'] }));
   });
 });

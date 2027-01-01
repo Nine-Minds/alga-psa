@@ -1,6 +1,6 @@
-import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 export default defineConfig({
   // Match Next's automatic JSX runtime so components can render without importing React.
@@ -72,6 +72,40 @@ export default defineConfig({
       // The client ticket tab's tag actions and hooks, same reason.
       { find: /^@alga-psa\/tags$/, replacement: path.resolve(__dirname, '../tags/src/index.ts') },
       { find: /^@alga-psa\/tags\/(.*)$/, replacement: path.resolve(__dirname, '../tags/src/$1') },
+      { find: /^@alga-psa\/documents$/, replacement: path.resolve(__dirname, '../documents/src/index.ts') },
+      { find: /^@alga-psa\/documents\/(.*)$/, replacement: path.resolve(__dirname, '../documents/src/$1') },
+      { find: /^@alga-psa\/projects$/, replacement: path.resolve(__dirname, '../projects/src/index.ts') },
+      { find: /^@alga-psa\/projects\/(.*)$/, replacement: path.resolve(__dirname, '../projects/src/$1') },
+      { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/index.ts') },
+      { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/$1') },
+      { find: /^@alga-psa\/core\/capability\/keys$/, replacement: path.resolve(__dirname, '../core/src/lib/capabilityKeys.ts') },
+      { find: /^@alga-psa\/core\/capability\/server$/, replacement: path.resolve(__dirname, '../core/src/capability/server.ts') },
+      { find: /^@alga-psa\/core\/constants\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/constants')}/$1` },
+      { find: /^@alga-psa\/core\/config\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/config')}/$1` },
+      { find: /^@alga-psa\/core\/context\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/context')}/$1` },
+      { find: /^@alga-psa\/core\/server$/, replacement: path.resolve(__dirname, '../core/src/server.ts') },
+      { find: /^@alga-psa\/core\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/lib')}/$1` },
+      { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      { find: /^@alga-psa\/db\/models$/, replacement: path.resolve(__dirname, '../db/src/models/index.ts') },
+      { find: /^@alga-psa\/db\/models\/(.*)$/, replacement: `${path.resolve(__dirname, '../db/src/models')}/$1` },
+      { find: /^@alga-psa\/db\/(.*)$/, replacement: `${path.resolve(__dirname, '../db/src/lib')}/$1` },
+      { find: /^@alga-psa\/db$/, replacement: path.resolve(__dirname, '../db/src/index.ts') },
+      { find: /^@alga-psa\/types\/(.*)$/, replacement: `${path.resolve(__dirname, '../types/src')}/$1` },
+      { find: /^@alga-psa\/auth\/sso\/entry$/, replacement: path.resolve(__dirname, '../auth/src/components/SsoProviderButtons.tsx') },
+      { find: /^@alga-psa\/auth$/, replacement: path.resolve(__dirname, '../auth/src/index.ts') },
+      { find: /^@alga-psa\/auth\/session$/, replacement: path.resolve(__dirname, '../auth/src/lib/session.ts') },
+      { find: /^@alga-psa\/auth\/rbac$/, replacement: path.resolve(__dirname, '../auth/src/lib/rbac.ts') },
+      { find: /^@alga-psa\/auth\/withAuth$/, replacement: path.resolve(__dirname, '../auth/src/lib/withAuth.ts') },
+      { find: /^@alga-psa\/auth\/apiAuth$/, replacement: path.resolve(__dirname, '../auth/src/lib/apiAuth.ts') },
+      { find: /^@alga-psa\/auth\/types\/next-auth$/, replacement: path.resolve(__dirname, '../auth/src/types/next-auth.ts') },
+      { find: /^@alga-psa\/auth\/nextAuthOptions$/, replacement: path.resolve(__dirname, '../auth/src/lib/nextAuthOptions.ts') },
+      { find: /^@alga-psa\/auth\/getCurrentUser$/, replacement: path.resolve(__dirname, '../auth/src/lib/getCurrentUser.ts') },
+      { find: /^@alga-psa\/auth\/(.*)$/, replacement: `${path.resolve(__dirname, '../auth/src')}/$1` },
+      { find: /^@alga-psa\/shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
+      { find: /^@shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
+      { find: '@shared', replacement: path.resolve(__dirname, '../../shared') },
+      { find: /^@alga-psa\/([^/]+)\/(.*)$/, replacement: `${path.resolve(__dirname, '..')}/$1/src/$2` },
+      { find: /^@alga-psa\/([^/]+)$/, replacement: `${path.resolve(__dirname, '..')}/$1/src` },
     ],
   },
 });

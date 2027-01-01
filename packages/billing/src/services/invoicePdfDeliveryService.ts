@@ -7,6 +7,7 @@
  * rules about what bytes they get are the same, so they live here.
  */
 import { createPDFGenerationService } from './pdfGenerationService';
+import type { MarketplaceInvoiceEvidenceActorBridge } from './enterpriseMarketplaceBridge';
 import { StorageService } from '@alga-psa/storage/StorageService';
 
 /**
@@ -31,6 +32,8 @@ export interface InvoicePdfDeliveryOptions {
   invoiceId: string;
   invoiceNumber: string;
   userId: string;
+  actor?: MarketplaceInvoiceEvidenceActorBridge;
+  includeLicenceBreakdownAppendix?: boolean;
   templateId?: string;
   /** Prefix for this caller's log lines, e.g. '[downloadInvoicePDF]'. */
   logLabel?: string;
@@ -58,6 +61,10 @@ export async function getStoredInvoicePdf(options: InvoicePdfDeliveryOptions): P
       invoiceNumber: options.invoiceNumber,
       templateId: options.templateId,
       userId: options.userId,
+      ...(options.actor ? { actor: options.actor } : {}),
+      ...(options.includeLicenceBreakdownAppendix !== undefined
+        ? { includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix }
+        : {}),
     });
 
     const { buffer } = await StorageService.downloadFile(stored.file_id);
@@ -74,6 +81,10 @@ export async function getStoredInvoicePdf(options: InvoicePdfDeliveryOptions): P
         invoiceId: options.invoiceId,
         userId: options.userId,
         templateId: options.templateId,
+        ...(options.actor ? { actor: options.actor } : {}),
+        ...(options.includeLicenceBreakdownAppendix !== undefined
+          ? { includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix }
+          : {}),
       });
     } catch (renderError) {
       // The render is the last resort; if it fails there are no bytes to hand

@@ -11,6 +11,10 @@ const slaTimerMock = vi.fn();
 const acquireLockMock = vi.fn();
 const releaseMock = vi.fn();
 
+// This suite checks registration and cadence, not worker startup. The runner
+// imports every handler (including external migration adapters) on main.
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -109,6 +113,7 @@ describe('CE maintenance schedule catalog', () => {
   it('schedules the sub-daily jobs at their cron cadence', () => {
     expect(cronOf('auto-close-tickets')).toBe('*/15 * * * *');
     expect(cronOf('sla-timer')).toBe('*/5 * * * *');
+    expect(cronOf('report-schedule-dispatch')).toBe('*/5 * * * *');
     expect(cronOf('board-unassigned-escalation-sweep')).toBe('*/5 * * * *');
     expect(cronOf('email-webhook-maintenance')).toBe('0 4 * * *');
   });
@@ -137,6 +142,8 @@ describe('CE maintenance schedule catalog', () => {
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
+    expect(catalog.map((e) => e.jobName)).not.toContain('marketplace-renewal-window-scan');
+    expect(CE_SHARED_MAINTENANCE_JOBS).not.toContain('marketplace-renewal-window-scan');
   });
 
   it('resolves every entry to a registered fan-out definition', () => {

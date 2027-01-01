@@ -48,9 +48,14 @@ vi.mock('react-hot-toast', () => ({
 vi.mock('../../context/AssetCrossFeatureContext', () => ({
   useAssetCrossFeature: () => ({ renderQuickAddTicket: h.renderQuickAddTicket }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: h.push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => ({ openClientDrawer: h.openClientDrawer }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: any) => {
       const count = typeof options?.count === 'number' ? options.count : null;
@@ -63,9 +68,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({ id, href, children }: any) => (
+  default: ({ id, href, backTo }: any) => (
     <a id={id} href={href}>
-      {children}
+      {backTo}
     </a>
   ),
 }));
@@ -236,6 +241,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetAuditDetail', () => {
   it('heads the run with its scope, counts and who started it', async () => {
     renderDetail();
@@ -255,9 +263,11 @@ describe('AssetAuditDetail', () => {
     expect(document.getElementById('asset-audit-stat-missing')).toHaveTextContent('remaining');
   });
 
-  // The items table hides what does not fit rather than scrolling, so every
-  // column declares the width it may shrink to instead of losing "Marked at".
-  it.each([1400, 1100])('fits every item column in a %ipx table', async (containerWidth) => {
+  // The items table hides a column that does not fit rather than cut a badge or a date.
+  it.each([
+    [1400, []],
+    [1100, ['marked_at']],
+  ])('fits its item columns in a %ipx table by their keep order', async (containerWidth, hidden) => {
     renderDetail();
     await waitFor(() => expect(h.lastColumns.length).toBeGreaterThan(0));
 
@@ -268,7 +278,8 @@ describe('AssetAuditDetail', () => {
       getColumnLayout(columns, containerWidth),
     );
 
-    expect(visibleColumnIds).toEqual(columns.map((column) => getColumnId(column)));
+    const ids = columns.map((column) => getColumnId(column));
+    expect(ids.filter((columnId) => !visibleColumnIds.includes(columnId))).toEqual(hidden);
   });
 
   it('names a location-less scope', async () => {
@@ -353,7 +364,7 @@ describe('AssetAuditDetail', () => {
     await waitFor(() => expect(document.getElementById('asset-audit-segments-all')).not.toBeNull());
     fireEvent.click(document.getElementById('asset-audit-segments-all')!);
 
-    fireEvent.change(document.getElementById('asset-audit-item-search')!, { target: { value: 'tablet' } });
+    fireEvent.change(document.getElementById('asset-audit-items-search')!, { target: { value: 'tablet' } });
 
     await waitFor(() => expect(document.getElementById('asset-audit-items-table-row-as-3')).not.toBeNull());
     expect(document.getElementById('asset-audit-items-table-row-as-1')).toBeNull();
@@ -649,7 +660,7 @@ describe('AssetAuditDetail', () => {
     (URL as any).createObjectURL = createObjectURL;
     renderDetail();
     await waitFor(() => expect(document.getElementById('asset-audit-segments-all')).not.toBeNull());
-    fireEvent.change(document.getElementById('asset-audit-item-search')!, { target: { value: 'nothing here' } });
+    fireEvent.change(document.getElementById('asset-audit-items-search')!, { target: { value: 'nothing here' } });
 
     fireEvent.click(document.getElementById('asset-audit-export-button')!);
 
@@ -663,7 +674,7 @@ describe('AssetAuditDetail', () => {
     await waitFor(() => expect(document.getElementById('asset-audit-back-button')).not.toBeNull());
     const back = document.getElementById('asset-audit-back-button')!;
     expect(back).toHaveAttribute('href', '/msp/assets/audits');
-    expect(back).toHaveTextContent('Site audits');
+    expect(back).toHaveTextContent('siteAudits');
   });
 
   it('opens the client in a drawer instead of leaving the run', async () => {

@@ -22,6 +22,10 @@ export default defineConfig({
     // Let Node load its CommonJS dependencies instead of bundling their require
     // calls into the native ESM runtime used by the authored-workflow probe.
     'mailparser',
+    // Workflow URL attachments reach shared/lib/net/safeFetch, which pins
+    // connections with an undici Agent. undici is CommonJS that requires node
+    // built-ins, so inlining it breaks the native ESM runtime the same way.
+    'undici',
     'react',
     'react-dom',
     'next',

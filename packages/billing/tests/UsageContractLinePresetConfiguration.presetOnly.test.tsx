@@ -92,19 +92,19 @@ describe('UsagePresetConfiguration preset-only surface', () => {
 
   const renderEditor = async () => {
     render(<UsagePresetConfiguration presetId="preset-usage" />);
-    await screen.findByText('Edit Contract Line Preset: Metered Storage (Usage)');
+    await screen.findByText('Edit contract line preset: Metered Storage (usage)');
   };
 
   it('renders one basics form plus the preset services list and nothing from the contract-line model', async () => {
     await renderEditor();
 
-    expect(screen.getAllByText('Contract Line Preset Basics')).toHaveLength(1);
+    expect(screen.getAllByText('Contract line preset basics')).toHaveLength(1);
     expect(document.querySelectorAll('#name')).toHaveLength(1);
     expect(screen.getByTestId('usage-preset-services-list')).toBeTruthy();
 
     expect(actionMocks.getContractLineServicesWithConfigurations).not.toHaveBeenCalled();
     expect(actionMocks.getContractLineConfigurationForService).not.toHaveBeenCalled();
-    expect(screen.queryByText('Service Pricing')).toBeNull();
+    expect(screen.queryByText('Service pricing')).toBeNull();
     expect(document.getElementById('save-all-service-configs-button')).toBeNull();
   });
 

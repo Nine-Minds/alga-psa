@@ -8,8 +8,8 @@ import type { TelephonyOverview } from '../../../../actions/integrations/telepho
 
 const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
-  setProviderEnabled: vi.fn(async () => ({ success: true })),
-  setAutoTicketPolicy: vi.fn(async () => ({ success: true })),
+  setProviderEnabled: vi.fn(async (): Promise<{ success: boolean; error?: string }> => ({ success: true })),
+  setAutoTicketPolicy: vi.fn(async (): Promise<{ success: boolean; error?: string }> => ({ success: true })),
   setAutoTicketDirections: vi.fn(async () => ({ success: true })),
   searchParams: {} as Record<string, string>,
 }));
@@ -22,6 +22,7 @@ vi.mock('../../../../actions/integrations/telephonyActions', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => ({ get: (key: string) => mocks.searchParams[key] ?? null }),
 }));
 
@@ -58,6 +59,7 @@ function overview(overrides: Partial<TelephonyOverview> = {}): TelephonyOverview
     available: true,
     canManage: true,
     canResolve: true,
+    canReadQueue: true,
     providers: [teamsPhone()],
     recentCalls: [],
     unresolvedCalls: [],
@@ -71,7 +73,7 @@ function overview(overrides: Partial<TelephonyOverview> = {}): TelephonyOverview
  * reach the DOM here — the source scan below guards those instead.
  */
 async function configure() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Configure / }));
 }
 
 describe('TelephonyIntegrationSettings', () => {
@@ -80,6 +82,27 @@ describe('TelephonyIntegrationSettings', () => {
     vi.clearAllMocks();
     mocks.searchParams = {};
     window.history.pushState({}, '', '/msp/settings?category=communication');
+  });
+
+  it('shows a localized failure without exposing provider exceptions', async () => {
+    mocks.getOverview.mockRejectedValueOnce(new Error('private vault error'));
+    render(<TelephonyIntegrationSettings />);
+    expect(await screen.findByText('The request failed. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/private vault/)).toBeNull();
+  });
+
+  it('shows provider guidance for a failed Teams action and localizes permission refusals', async () => {
+    mocks.getOverview.mockResolvedValue(overview());
+    const error = 'Grant Microsoft Graph consent before renewing the subscription.';
+    mocks.setProviderEnabled.mockResolvedValueOnce({ success: false, error });
+    mocks.setAutoTicketPolicy.mockResolvedValueOnce({ success: false, error: 'Forbidden' });
+    const { container } = render(<TelephonyIntegrationSettings />);
+    await configure();
+    fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
+    expect(await screen.findByText(error)).toBeTruthy();
+    fireEvent.click(container.querySelector('#telephony-auto-ticket-toggle-teams-phone')!);
+    expect(await screen.findByText('You do not have permission to perform this action.')).toBeTruthy();
+    expect(screen.queryByText(error)).toBeNull();
   });
 
   it('T007: the chooser lists each provider as a compact card with its current status', async () => {
@@ -109,7 +132,7 @@ describe('TelephonyIntegrationSettings', () => {
     expect(window.location.search).toContain('telephony_provider=teams-phone');
   });
 
-  it('T007: Choose another returns to the provider cards', async () => {
+  it('T007: the back arrow returns to the provider list', async () => {
     mocks.getOverview.mockResolvedValue(overview());
 
     const { container } = render(<TelephonyIntegrationSettings />);
@@ -117,7 +140,7 @@ describe('TelephonyIntegrationSettings', () => {
     await configure();
     await waitFor(() => expect(container.querySelector('#teams-phone-integration-settings')).toBeTruthy());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose another' }));
+    fireEvent.click(screen.getByRole('button', { name: /telephonyProviders/ }));
 
     await waitFor(() => expect(container.querySelector('#telephony-provider-card-teams-phone')).toBeTruthy());
     expect(container.querySelector('#teams-phone-integration-settings')).toBeNull();
@@ -287,7 +310,7 @@ describe('TelephonyIntegrationSettings', () => {
 
     expect(await screen.findByText('Telephony integrations are not enabled for this tenant.')).toBeTruthy();
     expect(screen.queryByText('Teams Phone')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Configure / })).toBeNull();
   });
 
   it('T105: on CE the section renders the unavailable card and no 3CX card', async () => {
@@ -367,7 +390,7 @@ describe('TelephonyIntegrationSettings', () => {
       fs.readFileSync(path.resolve(__dirname, file), 'utf8'),
     );
     for (const source of sources) {
-      const controls = source.match(/<(Button|Switch)\b[^>]*>/g) ?? [];
+      const controls = source.match(/<(Button|Switch|SettingsSwitchField|ProviderListRow)\b[^>]*>/g) ?? [];
       expect(controls.length).toBeGreaterThan(0);
       for (const control of controls) {
         // Static ids, or template-literal ids with a kebab-case prefix per provider.
@@ -376,8 +399,8 @@ describe('TelephonyIntegrationSettings', () => {
         expect(id![1]).toMatch(/^[a-z0-9-]+$/);
       }
     }
-    expect(sources[0]).toContain('id={`telephony-provider-configure-${provider.provider}`}');
-    expect(sources[0]).toContain('id="telephony-integration-change-provider"');
+    expect(sources[0]).toContain('id: `telephony-provider-configure-${provider.provider}`');
+    expect(sources[0]).toContain("id: 'telephony-integration-change-provider'");
     expect(sources[1]).toContain('id="telephony-provider-toggle-teams-phone"');
   });
 });

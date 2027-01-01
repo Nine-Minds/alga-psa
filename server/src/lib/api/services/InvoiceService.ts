@@ -4,11 +4,14 @@
  * Integrates with existing invoice server actions and database operations
  */
 
+import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
-import { withTransaction, listInvoiceAuditHistory, writeAccountingAudit, type InvoiceHistoryEntry } from '@alga-psa/db';
+import { resolveTenantToday, withTransaction, listInvoiceAuditHistory, writeAccountingAudit, type InvoiceHistoryEntry } from '@alga-psa/db';
 import { formatLocationAddress } from '@alga-psa/core';
 import { DEFAULT_UNIT_CODE, resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { createTenantKnex } from '../../db';
@@ -34,15 +37,20 @@ import { buildPaymentAppliedPayload, buildPaymentRecordedPayload, buildPaymentRe
 // Import existing service functions
 import {
   generateInvoiceForSelectionInput,
+  generateInvoiceForSelectionInputs,
   generateInvoiceNumber,
+  previewGroupedInvoicesForSelectionInputs,
   previewInvoiceForSelectionInput,
 } from '@alga-psa/billing/actions/invoiceGeneration';
+import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
 import {
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
 import { BillingEngine } from '@alga-psa/billing/services';
+import { isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '@alga-psa/billing/services/algapay/publishPolicy';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
@@ -56,9 +64,12 @@ import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/ba
 import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { signalAutopayInvoiceSettled } from '@alga-psa/billing/services/autopayBridge';
-import type { TaxSource } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { parseRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
+import { subjectFromServiceContext } from './serviceContextSubject';
+import type { IRecurringDueWorkRow, InvoiceViewModel, TaxSource } from '@alga-psa/types';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import {
-  settlePrepaidReplenishmentInvoice,
   deleteInvoiceWithKnex,
   finalizeInvoiceWithKnex,
 } from '@alga-psa/billing/actions/invoiceModification';
@@ -69,8 +80,8 @@ import { PDFGenerationService, createPDFGenerationService } from '@alga-psa/bill
 import { notifyInvoiceTerminalStatus } from '@alga-psa/billing/services';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
-import { invoiceTermSnapshot, readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '@alga-psa/billing/lib/billing/invoiceDueDate';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '@alga-psa/billing/lib/billing/invoiceDueDate';
 import InvoiceModel from '@alga-psa/billing/models/invoice';
 
 // Import schemas and interfaces
@@ -95,6 +106,9 @@ import {
   CreateRecurringInvoiceTemplate,
   UpdateRecurringInvoiceTemplate,
   InvoicePreviewRequest,
+  BillablePeriod,
+  BillablePeriodGap,
+  BillablePeriodsQuery,
 } from '../schemas/invoiceSchemas';
 import { INVOICE_UPDATE_FIELDS, LIFECYCLE_OWNED_FIELDS } from '../schemas/invoiceUpdateFields';
 import { checkInvoicePayload } from '../schemas/invoiceFieldPolicy';
@@ -102,7 +116,6 @@ import { checkInvoicePayload } from '../schemas/invoiceFieldPolicy';
 import {
   IInvoice,
   IInvoiceCharge,
-  InvoiceViewModel,
   InvoiceStatus,
   DiscountType,
   PreviewInvoiceResponse
@@ -133,6 +146,10 @@ async function publishDeferredEvents(events: DeferredEvent[]): Promise<void> {
     await publish();
   }
 }
+
+// Contract lines of several profiles are refused by message, time and usage outside a contract by key.
+const MIXED_PROFILE_SELECTION_KEY = 'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_MISMATCH';
+const MIXED_PROFILE_SELECTION_MESSAGE = 'A recurring invoice selection cannot combine lines';
 
 function throwRecurringInvoiceApiError(error: unknown): never {
   if (!(error instanceof Error)) {
@@ -166,7 +183,14 @@ function throwRecurringInvoiceApiError(error: unknown): never {
     throw new ConflictError(message);
   }
 
+  // The selection was valid when it was listed; its periods changed since.
+  if (message.startsWith('The selected client-cadence period does not resolve to an eligible persisted')) {
+    throw new ConflictError(message);
+  }
+
   if (
+    message.startsWith(MIXED_PROFILE_SELECTION_MESSAGE) ||
+    message === 'A recurring selection contains inconsistent client identifiers.' ||
     message === 'Recurring selector input execution window kind is not supported.' ||
     message === 'Recurring selector input is missing client-cadence assignment identity (schedule key).' ||
     message === 'Recurring selector input is missing contract-cadence assignment identity (contract line).' ||
@@ -202,6 +226,7 @@ const RECURRING_CONFLICT_MESSAGE_KEYS: ReadonlySet<string> = new Set([
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
+  'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_NOT_FOUND',
 ]);
 
 type ReturnedActionError =
@@ -220,6 +245,9 @@ function isReturnedActionError(value: unknown): value is ReturnedActionError {
 }
 
 function throwReturnedActionError(error: ReturnedActionError): never {
+  if ('actionError' in error && error.messageKey === MIXED_PROFILE_SELECTION_KEY) {
+    throw new ValidationError(error.actionError);
+  }
   if ('actionError' in error && error.messageKey && RECURRING_CONFLICT_MESSAGE_KEYS.has(error.messageKey)) {
     throw new ConflictError(error.actionError);
   }
@@ -699,7 +727,6 @@ export class InvoiceService extends BaseService<IInvoice> {
     return this.createDraft(
       {
         client_id: original.client_id,
-        invoice_date: new Date().toISOString().split('T')[0],
         billing_profile_id: original.billing_profile_id ?? null,
         items: original.invoice_charges || [],
       },
@@ -742,12 +769,11 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id);
     
     const invoiceId = await withTransaction(knex, async (trx) => {
       // Generate invoice number
       const invoiceNumber = await generateInvoiceNumber(trx);
-
-      const invoiceDate = data.invoice_date || new Date().toISOString().split('T')[0];
 
       // The invoice's client must belong to the caller's tenant. The row's tenant is forced
       // from the context, so a foreign client_id would otherwise be persisted against it.
@@ -758,9 +784,13 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (data.billing_profile_id) {
         await this.assertBillingProfileBelongsToClient(trx, context.tenant, data.client_id, data.billing_profile_id);
       }
-      const billingTerms = await resolveInvoiceBillingTerms(
-        trx, context.tenant, data.client_id, invoiceDate, data.billing_profile_id, data.payment_term_id,
-      ).catch((error: unknown) => {
+      const { invoiceDate, dueDate, billingTerms } = await resolveInvoiceDates(trx, context.tenant, {
+        invoiceDate: data.invoice_date,
+        dueDate: data.due_date,
+        clientId: data.client_id,
+        billingProfileId: data.billing_profile_id,
+        paymentTermId: data.payment_term_id,
+      }).catch((error: unknown) => {
         if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
         throw error;
       });
@@ -772,7 +802,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         client_id: data.client_id,
         status: 'draft',
         invoice_date: invoiceDate,
-        ...invoiceTermSnapshot(billingTerms, data.due_date),
+        ...invoiceTermSnapshot(billingTerms!, data.due_date ? dueDate : undefined),
         payment_method: data.payment_method ?? billingTerms?.paymentMethod ?? null,
         billing_profile_id: data.billing_profile_id ?? billingTerms?.billingProfileId ?? null,
         // Header totals are engine-derived from the charges below; never caller-supplied.
@@ -795,7 +825,9 @@ export class InvoiceService extends BaseService<IInvoice> {
       }, 'invoices');
 
       // Insert invoice
-      const [invoice] = await tenantDb(trx, context.tenant).table('invoices').insert(invoiceData).returning('*');
+      const [invoice] = await tenantDb(trx, context.tenant).table('invoices')
+        .insert({ ...invoiceData, ...taxProviderStamp })
+        .returning('*');
 
       // Create line items if provided
       if (data.items?.length) {
@@ -810,6 +842,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         const client = await getClientDetails(trx, context.tenant, invoice.client_id);
         await calculateAndDistributeTax(trx, invoice.invoice_id, client, this.taxService, context.tenant);
         await recomputeInvoiceHeaderTotals(trx, invoice.invoice_id, context.tenant);
+      } else if (taxProviderStamp.tax_provider) {
+        // A provider invoice always has its document, even before it has lines.
+        await markInvoiceTaxPending(trx, context.tenant, {
+          invoiceId: invoice.invoice_id,
+          provider: taxProviderStamp.tax_provider,
+        });
       }
 
       // Audit log
@@ -1123,6 +1161,13 @@ export class InvoiceService extends BaseService<IInvoice> {
       const client = await getClientDetails(trx, context.tenant, existing.client_id);
       await calculateAndDistributeTax(trx, id, client, this.taxService, context.tenant);
       await recomputeInvoiceHeaderTotals(trx, id, context.tenant);
+      } else if (
+        existing.tax_provider
+        && ((data.invoice_date !== undefined && data.invoice_date !== toIsoDateString(existing.invoice_date))
+          || (updateData.billing_profile_id !== undefined && updateData.billing_profile_id !== existing.billing_profile_id))
+      ) {
+        // The date and the billing profile are inputs to a tax provider's answer.
+        await remarkProviderInvoiceTax(trx, context.tenant, id);
       }
 
       const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, id);
@@ -1975,6 +2020,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         const updatedInvoice = await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .select('credit_applied', 'total_amount', 'status')
+          .forUpdate()
           .first();
 
         const newCreditApplied = Number(updatedInvoice?.credit_applied || 0);
@@ -1984,16 +2030,8 @@ export class InvoiceService extends BaseService<IInvoice> {
           .where({ invoice_id: data.invoice_id })
           .sum('amount as total_paid');
         const totalPayments = Number((payments as Array<{ total_paid: string }>)[0]?.total_paid || 0);
-
-        // Same derivation as applyCreditToInvoiceInternal wrote under the
-        // invoice lock: credit and net payments are separate inputs, and credit
-        // alone never makes an invoice paid. (alga-2026-0003329)
-        const newStatus = deriveInvoiceStatus({
-          totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
-          creditApplied: newCreditApplied,
-          totalPaid: totalPayments,
-          currentStatus: updatedInvoice?.status ?? invoice.status,
-        });
+        // Credit application already writes the gated status under the invoice lock.
+        const newStatus = updatedInvoice?.status ?? invoice.status;
         const remainingBalance = computeBalanceDue({
           totalAmount: Number(updatedInvoice?.total_amount ?? invoice.total_amount),
           creditApplied: newCreditApplied,
@@ -2006,9 +2044,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         await tenantDb(trx, context.tenant).table('invoices')
           .where({ invoice_id: data.invoice_id })
           .update(await this.filterAuditFields(trx, {
-            status: newStatus,
             updated_by: context.userId,
-            updated_at: new Date()
+            updated_at: new Date(),
           }, 'invoices'));
 
         if (newStatus === 'paid') {
@@ -2099,6 +2136,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     await this.validatePermissions(context, 'invoice', 'refund');
 
     const { knex } = await this.getKnex();
+    const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: context.tenant }).catch(() => false);
     const deferredEvents: DeferredEvent[] = [];
 
     await withTransaction(knex, async (trx) => {
@@ -2194,6 +2232,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         creditApplied: Number(invoice.credit_applied || 0),
         totalPaid: netPaid,
         currentStatus: invoice.status,
+        settleFullyCredited: algaPayEnabled && refundGuard.delegated === true &&
+          isAlgaPaySettlementEligibleInvoice(invoice),
       });
 
       await tenantDb(trx, context.tenant).table('invoices')
@@ -2586,8 +2626,10 @@ export class InvoiceService extends BaseService<IInvoice> {
   async generateRecurringInvoice(data: GenerateInvoice, context: InvoiceServiceContext): Promise<IInvoice> {
     await this.validatePermissions(context, 'invoice', 'create');
 
-    const selectorInput = this.requireRecurringSelectorInput(data, 'generate');
-    const invoice = await generateInvoiceForSelectionInput(selectorInput).catch(throwRecurringInvoiceApiError);
+    const invoice = await (data.selector_inputs
+      ? generateInvoiceForSelectionInputs(data.selector_inputs)
+      : generateInvoiceForSelectionInput(this.requireRecurringSelectorInput(data, 'generate'))
+    ).catch(throwRecurringInvoiceApiError);
     if (isReturnedActionError(invoice)) {
       throwReturnedActionError(invoice);
     }
@@ -2599,17 +2641,17 @@ export class InvoiceService extends BaseService<IInvoice> {
     return invoice as unknown as IInvoice;
   }
 
-  async generateManualInvoice(data: ManualInvoiceRequest, context: InvoiceServiceContext): Promise<IInvoice> {
+  async generateManualInvoice(data: ManualInvoiceRequest, context: InvoiceServiceContext): Promise<InvoiceViewModel> {
     await this.validatePermissions(context, 'invoice', 'create');
 
     const { knex, tenant } = await this.getKnex();
     const invoiceId = uuidv4();
     const numberingService = new NumberingService({ knex, tenant });
     const invoiceNumber = await numberingService.getNextNumber('INVOICE');
-    const currentDate = Temporal.Now.plainDateISO().toString();
     const sessionLike = { user: { id: context.userId } } as { user: { id: string } };
 
     let createdInvoice: InvoiceViewModel | null = null;
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId);
 
     try {
       await withTransaction(knex, async (trx) => {
@@ -2626,24 +2668,31 @@ export class InvoiceService extends BaseService<IInvoice> {
         if (data.billingProfileId) {
           await this.assertBillingProfileBelongsToClient(trx, tenant, data.clientId, data.billingProfileId);
         }
-        const billingTerms = await resolveInvoiceBillingTerms(
-          trx,
-          tenant,
-          data.clientId,
-          currentDate,
-          data.billingProfileId,
-          data.paymentTermId,
-        );
+        const {
+          invoiceDate: resolvedInvoiceDate,
+          dueDate: resolvedDueDate,
+          billingTerms,
+        } = await resolveInvoiceDates(trx, tenant, {
+          invoiceDate: (data as { invoiceDate?: string | null }).invoiceDate,
+          dueDate: data.dueDate,
+          clientId: data.clientId,
+          billingProfileId: data.billingProfileId,
+          paymentTermId: data.paymentTermId,
+        }).catch((error: unknown) => {
+          if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
+          throw error;
+        });
 
         await tenantDb(trx, tenant).table('invoices').insert({
+          ...taxProviderStamp,
           invoice_id: invoiceId,
           tenant,
           client_id: data.clientId,
           invoice_number: invoiceNumber,
-          invoice_date: currentDate,
-          ...invoiceTermSnapshot(billingTerms, data.dueDate),
-          payment_method: billingTerms.paymentMethod,
-          billing_profile_id: billingTerms.billingProfileId,
+          invoice_date: resolvedInvoiceDate,
+          ...invoiceTermSnapshot(billingTerms!, data.dueDate ? resolvedDueDate : undefined),
+          payment_method: billingTerms!.paymentMethod,
+          billing_profile_id: billingTerms!.billingProfileId,
           status: 'draft',
           currency_code: currencyCode,
           subtotal: 0,
@@ -2689,71 +2738,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           }
         );
 
-        const invoiceRecord = await tenantDb(trx, tenant).table('invoices')
-          .where({ invoice_id: invoiceId })
-          .first();
-
-        const updatedItems = await tenantDb(trx, tenant).table('invoice_charges')
-          .where({ invoice_id: invoiceId })
-          .orderBy('created_at', 'asc');
-
-        if (!invoiceRecord) {
-          throw new Error('Created invoice could not be reloaded after insert.');
-        }
-
-        const invoiceDate = typeof invoiceRecord.invoice_date === 'string'
-          ? Temporal.PlainDate.from(invoiceRecord.invoice_date)
-          : Temporal.PlainDate.from(invoiceRecord.invoice_date.toISOString().split('T')[0]);
-
-        const dueDate = typeof invoiceRecord.due_date === 'string'
-          ? Temporal.PlainDate.from(invoiceRecord.due_date)
-          : Temporal.PlainDate.from(invoiceRecord.due_date.toISOString().split('T')[0]);
-
-        createdInvoice = {
-          invoice_id: invoiceId,
-          invoice_number: invoiceNumber,
-          client_id: data.clientId,
-          client: {
-            name: client.client_name,
-            logo: client.logoUrl || '',
-            address: client.location_address || ''
-          },
-          contact: {
-            name: '',
-            address: ''
-          },
-          invoice_date: invoiceDate,
-          ...readInvoiceSnapshot(invoiceRecord),
-          due_date: dueDate,
-          status: invoiceRecord.status,
-          subtotal: Number(invoiceRecord.subtotal ?? 0),
-          tax: Number(invoiceRecord.tax ?? 0),
-          total: Number(invoiceRecord.total_amount ?? 0),
-          total_amount: Number(invoiceRecord.total_amount ?? 0),
-          currencyCode: invoiceRecord.currency_code,
-          invoice_charges: updatedItems.map((item: any): IInvoiceCharge => ({
-            item_id: item.item_id,
-            invoice_id: invoiceId,
-            service_id: item.service_id,
-            description: item.description,
-            quantity: Number(item.quantity),
-            unit_price: Number(item.unit_price),
-            total_price: Number(item.total_price),
-            tax_amount: Number(item.tax_amount),
-            net_amount: Number(item.net_amount),
-            tenant,
-            is_manual: true,
-            is_discount: item.is_discount || false,
-            discount_type: item.discount_type,
-            applies_to_item_id: item.applies_to_item_id,
-            applies_to_service_id: item.applies_to_service_id,
-            created_by: item.created_by,
-            created_at: item.created_at,
-            rate: Number(item.unit_price)
-          })),
-          credit_applied: Number(invoiceRecord.credit_applied ?? 0),
-          is_manual: true
-        };
+        createdInvoice = await InvoiceModel.getFullInvoiceById(trx, tenant, invoiceId);
       });
     } catch (error) {
       if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
@@ -2834,23 +2819,144 @@ export class InvoiceService extends BaseService<IInvoice> {
   /**
    * Generate invoice preview
    */
-  async generatePreview(data: InvoicePreviewRequest, context: ServiceContext): Promise<PreviewInvoiceResponse> {
+  async generatePreview(
+    data: InvoicePreviewRequest,
+    context: ServiceContext,
+  ): Promise<PreviewInvoiceResponse & { billing_profile?: BillablePeriod['billing_profile'] }> {
     await this.validatePermissions(context, 'invoice', 'preview');
 
-    const result = await previewInvoiceForSelectionInput(
-      this.requireRecurringSelectorInput(data, 'preview'),
-      // REST preview shape is a public contract; keep per-service rows.
-      { consolidateFixedBundles: false },
-    );
-    if (
-      result
-      && result.success === false
-      && typeof result.error === 'string'
-      && result.error.startsWith('Permission denied:')
-    ) {
-      throw new ForbiddenError(result.error);
+    // REST preview shape is a public contract; keep per-service rows.
+    const options = { consolidateFixedBundles: false };
+    const result = data.selector_inputs
+      ? await this.previewSelection(data.selector_inputs, options)
+      : await previewInvoiceForSelectionInput(this.requireRecurringSelectorInput(data, 'preview'), options);
+    if (result && result.success === false && typeof result.error === 'string') {
+      if (result.error.startsWith('Permission denied:')) throw new ForbiddenError(result.error);
+      // The single form returns this refusal in its 200 body; that shape is public.
+      if (data.selector_inputs && (result.error.startsWith(MIXED_PROFILE_SELECTION_MESSAGE) || result.code === 'BILLING_PROFILE_MISMATCH')) {
+        throw new ValidationError(result.error);
+      }
     }
-    return result;
+    if (!result?.success || !result.billingProfileId) return result;
+
+    const { knex } = await this.getKnex();
+    const profiles = await this.billingProfileRefs(knex, context, [result.billingProfileId]);
+    return { ...result, billing_profile: profiles.get(result.billingProfileId) ?? null };
+  }
+
+  /** Several obligations on one invoice, answered in the shape of a single-obligation preview. */
+  private async previewSelection(
+    selectorInputs: NonNullable<InvoicePreviewRequest['selector_inputs']>,
+    options: { consolidateFixedBundles: boolean },
+  ): Promise<PreviewInvoiceResponse> {
+    const grouped = await previewGroupedInvoicesForSelectionInputs([{ previewGroupKey: 'selection', selectorInputs }], options);
+    if (!grouped.success) return grouped;
+    const { previewGroupKey: _key, selectorInputs: _inputs, ...preview } = grouped.previews[0];
+    return { success: true, ...preview };
+  }
+
+  private async billingProfileRefs(
+    conn: Knex | Knex.Transaction,
+    context: ServiceContext,
+    billingProfileIds: string[],
+  ): Promise<Map<string, NonNullable<BillablePeriod['billing_profile']>>> {
+    const rows = await tenantDb(conn, context.tenant).table('client_billing_profiles')
+      .whereIn('billing_profile_id', billingProfileIds)
+      .select('billing_profile_id', 'name');
+    return new Map(rows.map((row: any) => [row.billing_profile_id, { billing_profile_id: row.billing_profile_id, name: row.name }]));
+  }
+
+  /**
+   * One client's uninvoiced periods, one entry per invoice, each with the
+   * selectors that preview and generate it. The same listing the Generate
+   * screen reads, split by what can share an invoice.
+   */
+  async listBillablePeriods(query: BillablePeriodsQuery, context: ServiceContext): Promise<{
+    data: BillablePeriod[];
+    total: number;
+    blockedPeriods: BillablePeriodGap[];
+  }> {
+    const { knex } = await this.getKnex();
+    const clientId = query.client_id;
+    const [client, scope] = await Promise.all([
+      tenantDb(knex, context.tenant).table('clients').where({ client_id: clientId }).first('client_id'),
+      createClientScopeContext(knex, context.tenant, subjectFromServiceContext(context)),
+    ]);
+    if (!client || !await scope.permits('client', clientId)) {
+      throw new NotFoundError('Client not found');
+    }
+
+    const listing = await getAvailableRecurringDueWork({
+      clientId,
+      splitByInvoiceScope: true,
+      page: query.page,
+      pageSize: query.limit,
+      dateRange: { from: query.from, to: query.to ?? (await resolveTenantToday(knex, context.tenant)).toString() },
+    });
+    if (isReturnedActionError(listing)) throwReturnedActionError(listing);
+
+    const lineIdOf = (row: Pick<IRecurringDueWorkRow, 'contractLineId' | 'scheduleKey'>): string | null =>
+      row.contractLineId ?? parseRecurringServicePeriodScheduleKey(row.scheduleKey)?.obligationId ?? null;
+    const members = listing.invoiceCandidates.flatMap((candidate) => candidate.members);
+    const [profiles, contractLines] = await Promise.all([
+      this.billingProfileRefs(knex, context, [
+        ...new Set(members.flatMap((member) => member.invoiceBillingProfileId ?? [])),
+      ]),
+      tenantDb(knex, context.tenant).table('contract_lines')
+        .whereIn('contract_line_id', [...new Set(members.flatMap((member) => lineIdOf(member) ?? []))])
+        .select('contract_line_id', 'contract_id'),
+    ]);
+    const contractIdByLine = new Map(contractLines.map((line: any) => [line.contract_line_id, line.contract_id]));
+
+    const data = listing.invoiceCandidates.map((candidate): BillablePeriod => {
+      const members: Array<IRecurringDueWorkRow & { amountCents?: number | null; blockedReason?: string | null }> = candidate.members;
+      const lines = members.map((member): BillablePeriod['lines'][number] => {
+        const lineId = lineIdOf(member);
+        return {
+          contract_id: member.contractId ?? contractIdByLine.get(lineId) ?? null,
+          contract_name: member.contractName ?? null,
+          contract_line_id: lineId,
+          contract_line_name: member.contractLineName ?? null,
+          charge_type: member.chargeType ?? null,
+          service_period_start: member.servicePeriodStart,
+          service_period_end: member.servicePeriodEnd,
+          amount_cents: member.amountCents ?? null,
+          can_generate: member.canGenerate,
+          blocked_reason: member.blockedReason ?? null,
+        };
+      });
+      const known = lines.flatMap((line) => line.amount_cents ?? []);
+      return {
+        billing_profile: profiles.get(candidate.members[0]?.invoiceBillingProfileId ?? '') ?? null,
+        invoice_window_start: candidate.windowStart,
+        invoice_window_end: candidate.windowEnd,
+        service_period_start: candidate.servicePeriodStart,
+        service_period_end: candidate.servicePeriodEnd,
+        currency_code: candidate.currencyCode ?? null,
+        can_generate: candidate.canGenerate,
+        not_yet_due: candidate.notYetDue ?? false,
+        available_on: candidate.availableOnDate ?? null,
+        blocked_reason: candidate.blockedReason ?? null,
+        warnings: (candidate.warnings ?? []).map((warning) => warning.message),
+        known_amount_cents: known.length > 0 ? known.reduce((sum, amount) => sum + amount, 0) : null,
+        lines,
+        selector_inputs: candidate.members.map((member) => member.selectorInput),
+      };
+    });
+
+    return {
+      data,
+      total: listing.total,
+      blockedPeriods: listing.materializationGaps.map((gap) => ({
+        contract_line_id: lineIdOf(gap),
+        invoice_window_start: gap.invoiceWindowStart,
+        invoice_window_end: gap.invoiceWindowEnd,
+        service_period_start: gap.servicePeriodStart,
+        service_period_end: gap.servicePeriodEnd,
+        reason: gap.reason,
+        detail: gap.detail,
+      })),
+    };
   }
 
   // ============================================================================
@@ -3397,7 +3503,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     return this.getStatistics(context, dateRange) as Promise<InvoiceAnalytics>;
   }
 
-  async previewInvoice(request: InvoicePreviewRequest, context: InvoiceServiceContext): Promise<PreviewInvoiceResponse> {
+  async previewInvoice(request: InvoicePreviewRequest, context: InvoiceServiceContext) {
     return this.generatePreview(request, context);
   }
 

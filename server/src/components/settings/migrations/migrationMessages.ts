@@ -5,7 +5,7 @@ const messages: Record<string, string> = {
   "CONTRACT_OWNER_UNAVAILABLE": "The contract’s organization was not imported.",
   "TIME_ENTRY_TICKET_UNAVAILABLE": "The time entry’s ticket was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
-  "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price Books.",
+  "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price books.",
   "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
   "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
   "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution.",
@@ -14,11 +14,13 @@ const messages: Record<string, string> = {
   "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
   "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
   "BOARD_CATEGORY_INVALID": "The selected category is not valid for the destination board. Select it again.",
+  "INTERACTION_TYPE_MISSING": "The mapped interaction type no longer exists in this tenant.",
   "BOARD_SUBCATEGORY_INVALID": "The selected subcategory must belong to the selected category on the destination board.",
   "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
   "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
   "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
   "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
+  "RECORD_CARRIED_NOT_APPLIED": "Billing records are carried for reference and are not created. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.",
   "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "The billing frequency \"{{frequency}}\" is not supported. The draft contract was set to monthly. Review it before activation."
 };
 

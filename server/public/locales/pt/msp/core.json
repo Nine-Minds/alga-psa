@@ -69,7 +69,7 @@
         "invoicing": "Faturamento",
         "quotes": "Cotações",
         "pricing": "Preços",
-        "trackingReports": "Rastreamento e Relatórios"
+        "trackingReports": "Rastreamento e relatórios"
       },
       "contractTemplates": "Modelos de contrato",
       "clientContracts": "Contratos de clientes",
@@ -89,21 +89,22 @@
       "taxRates": "Impostos",
       "usageTracking": "Rastreamento de uso",
       "reports": "Relatórios",
-      "accountingExports": "Exportações Contábeis",
-      "payments": "Pagamentos"
+      "accountingExports": "Exportações contábeis",
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     },
     "schedule": "Agendar",
-    "technicianDispatch": "Alocação de Técnicos",
+    "technicianDispatch": "Alocação de técnicos",
     "automationHub": "Fluxos de trabalho",
     "workflows": "Fluxos de trabalho",
     "controlPanel": "Painel de controle",
     "workflowEditor": "Editor de fluxo de trabalho",
     "runs": "Corre",
     "events": "Eventos",
-    "deadLetter": "Carta Morta",
+    "deadLetter": "Carta morta",
     "systemMonitor": "Monitor do sistema",
     "systemMonitoring": "Monitoramento do sistema",
-    "jobMonitoring": "Monitoramento de Trabalho",
+    "jobMonitoring": "Monitoramento de trabalho",
     "jobs": "Empregos",
     "emailLogs": "Registros de e-mail",
     "extensions": "Extensões",
@@ -127,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Salvar",
       "create": "Criar"
     },
     "actions": {
@@ -471,7 +471,7 @@
     "boundary": {
       "disabledTitle": "Marketing não está habilitado",
       "disabledDescription": "O módulo de marketing não está habilitado para esta conta.",
-      "permissionTitle": "Sem acesso ao Marketing",
+      "permissionTitle": "Sem acesso ao marketing",
       "permissionDescription": "Você não tem permissão para ver marketing. Peça a um administrador a permissão de leitura de marketing.",
       "backToDashboard": "Ir para o painel"
     }
@@ -482,21 +482,23 @@
     "settings": "Configurações",
     "support": "Apoiar",
     "goToDashboard": "Vá para o painel",
-    "logoAlt": "Alga Logo",
+    "logoAlt": "Alga logo",
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Recolher barra lateral",
     "collapseSection": "Recolher {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo do {{appName}}",
-    "poweredBy": "Com tecnologia de"
+    "poweredBy": "Com tecnologia de",
+    "version": "Versão {{version}}",
+    "poweredByVersion": "Desenvolvido com AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
-      "organizationAccess": "Organização e Acesso",
-      "workManagement": "Gestão de Trabalho",
+      "organizationAccess": "Organização e acesso",
+      "workManagement": "Gestão de trabalho",
       "timeBilling": "Tempo e faturamento",
       "communication": "Comunicação",
-      "dataIntegration": "Dados e Integração",
+      "dataIntegration": "Dados e integração",
       "experimental": "Experimental"
     },
     "tabs": {
@@ -517,9 +519,10 @@
       "timeEntry": "Entrada de tempo",
       "billing": "Cobrança",
       "secrets": "Segredos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "E-mail",
       "integrations": "Integrações",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensões",
       "experimentalFeatures": "Recursos experimentais",
       "profile": "Perfil",
@@ -539,7 +542,7 @@
     "quickAsk": {
       "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
       "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick Ask para obter orientação sobre o fluxo de trabalho"
+      "shortcutHint": "Abra a \"Pergunta rápida\" para obter orientação sobre o fluxo de trabalho"
     },
     "quickCreate": {
       "ariaLabel": "Abra a criação rápida",
@@ -629,12 +632,13 @@
       "openJobCenter": "Abrir central de trabalhos"
     },
     "breadcrumb": {
-      "label": "Trilha de navegação",
       "dashboard": "Painel",
       "home": "Início"
     },
-    "tenantBadge": {
-      "ariaLabel": "Inquilino ativo {{tenant}}"
+    "tenantId": {
+      "label": "ID do locatário",
+      "copyAriaLabel": "Copiar ID do locatário",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Alternar tema",
@@ -732,7 +736,8 @@
       "opportunity": "Nova oportunidade",
       "project": "Adicionar novo projeto",
       "service": "Adicionar novo serviço"
-    }
+    },
+    "contactFallbackName": "Contato"
   },
   "rightSidebar": {
     "title": "Bater papo",
@@ -761,6 +766,7 @@
     "emptyBroadenQuery": "Tente uma consulta mais ampla.",
     "emptyRemoveFilter": "Tente remover o filtro de tipo.",
     "error": "A pesquisa falhou. Tente novamente.",
+    "unnamedRequest": "Solicitação sem nome",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -885,6 +891,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Chamada",
+        "Email": "Email",
+        "Meeting": "Reunião",
+        "Note": "Nota",
+        "General": "Geral",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunião online",
+        "MarketingPostPublished": "Post de marketing publicado",
+        "MarketingEmailSent": "Email de marketing enviado",
+        "MarketingEmailOpened": "Email de marketing aberto",
+        "MarketingEmailClicked": "Clique em email de marketing",
+        "MarketingFormSubmitted": "Formulário de marketing enviado"
+      },
       "title": "Chamada recebida",
       "unknownCaller": "Chamador desconhecido",
       "noNumber": "Sem identificação de chamada",
@@ -894,7 +914,7 @@
       "openContact": "Abrir contato",
       "openClient": "Abrir cliente",
       "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
+      "createContact": "Novo contato",
       "dismiss": "Dispensar",
       "answer": "Atender",
       "answerFailed": "O PBX não conseguiu atender a chamada",
@@ -952,10 +972,10 @@
       "assignedTo": "Atribuído a",
       "timeMinutes": "Tempo a registrar (minutos)",
       "timeFromCall": "Pré-preenchido a partir da chamada. Defina 0 para não registrar tempo.",
-      "save": "Salvar",
       "saveAndClose": "Salvar e fechar",
       "saveFailed": "Não foi possível salvar a chamada.",
       "ticketExists": "O ticket {{number}} foi salvo — pressione Salvar para concluir o resto.",
+      "callNotLinked": "O ticket foi salvo. A chamada não está vinculada a ele porque pertence a outro cliente.",
       "alreadyTicketed": "Esta chamada já tem um ticket. Suas notas e seu tempo serão adicionados a ele.",
       "signInRequired": "Faça login para registrar esta chamada.",
       "noTicketPermission": "Você não tem permissão para criar tickets.",

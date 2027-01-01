@@ -16,17 +16,17 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
 
   return (
     <Card className="col-span-1 flex flex-col border-border-200 shadow-sm transition-all duration-200 hover:shadow-md">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base font-semibold text-text-900">
-          {t('dashboard.topIssues.title', { defaultValue: 'Top Issues' })}
+          {t('dashboard.topIssues.title', { defaultValue: 'Top issues' })}
         </CardTitle>
         <div className="rounded-lg bg-destructive/10 p-2 shadow-sm">
           <MessageCircleWarning className="h-4 w-4 text-rose-500 dark:text-rose-400" />
         </div>
       </CardHeader>
-      <CardContent className="mt-2 flex-1">
+      <CardContent className="mt-head flex-1">
         {issues.length === 0 ? (
-          <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-lg bg-gradient-to-br from-destructive/5 to-transparent p-6">
+          <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-destructive/5 to-transparent p-tile">
             <div className="rounded-full bg-destructive/15 p-3">
               <MessageCircleWarning className="h-6 w-6 text-rose-500" />
             </div>
@@ -42,24 +42,24 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
             </p>
           </div>
         ) : (
-          <ul className="space-y-4">
+          <ul className="space-y-block">
             {issues.map((issue) => (
               <li
                 key={issue.responseId}
-                className="rounded-lg border border-border-200 bg-gradient-to-br from-destructive/5 to-transparent p-4 transition-all duration-200 hover:border-destructive/30 hover:shadow-md"
+                className="rounded-lg border border-border-200 bg-gradient-to-br from-destructive/5 to-transparent p-tile transition-all duration-200 hover:border-destructive/30 hover:shadow-md"
               >
                 <div className="flex items-center justify-between text-sm">
                   <div className="font-medium text-[rgb(var(--color-text-900))]">
                     {issue.clientName ??
                       t('dashboard.topIssues.fallbacks.unknownClient', {
-                        defaultValue: 'Unknown Client',
+                        defaultValue: 'Unknown client',
                       })}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {formatDate(issue.submittedAt, { dateStyle: 'medium', timeStyle: 'short' })}
                   </div>
                 </div>
-                <div className="mt-2 flex items-center gap-2 text-sm">
+                <div className="mt-fact flex items-center gap-toolbar text-sm">
                   <span className="inline-flex items-center rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
                     {issue.rating} ★
                   </span>
@@ -73,16 +73,16 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
                   </span>
                 </div>
                 {issue.comment ? (
-                  <p className="mt-3 line-clamp-3 text-sm text-[rgb(var(--color-text-700))]">{issue.comment}</p>
+                  <p className="mt-block line-clamp-3 text-sm text-[rgb(var(--color-text-700))]">{issue.comment}</p>
                 ) : (
-                  <p className="mt-3 text-sm italic text-muted-foreground">
+                  <p className="mt-block text-sm italic text-muted-foreground">
                     {t('dashboard.topIssues.fallbacks.noComment', {
                       defaultValue: 'No comment left.',
                     })}
                   </p>
                 )}
                 {issue.assignedAgentName && (
-                  <div className="mt-2 text-xs text-muted-foreground">
+                  <div className="mt-fact text-xs text-muted-foreground">
                     {t('dashboard.topIssues.fallbacks.assignedTo', {
                       defaultValue: 'Assigned to: {{name}}',
                       name: issue.assignedAgentName,

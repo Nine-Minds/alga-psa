@@ -113,6 +113,27 @@ test('actual integration runner partitions, executes and rejects missing or stal
   const verifiedAffected = run('verify-integration-shards.mjs', 1, 'selected', 1, base);
   assert.equal(verifiedAffected.status, 0, verifiedAffected.stdout + verifiedAffected.stderr);
   assert.equal(read('test-results/integration-aggregate/aggregate.json').counts.passed, 2);
+  const unsharded = read('test-results/integration-aggregate/aggregate.json');
+  const saved = path.join(root, 'test-results/one-worker');
+  cpSync(path.join(root, 'test-results/integration'), saved, { recursive: true });
+  rmSync(path.join(root, 'test-results/integration-shards'), { recursive: true });
+  for (const index of [1, 2]) {
+    const split = run('run-tier1-integration.mjs', index, 'selected', 2, base);
+    assert.equal(split.status, 0, split.stdout + split.stderr);
+    cpSync(path.join(root, 'test-results/integration'), path.join(root, `test-results/integration-shards/server-integration-shard-${index}`), { recursive: true });
+    if (index === 1) assert.equal(run('verify-integration-shards.mjs', 1, 'selected', 2, base).status, 1);
+  }
+  const joined = run('verify-integration-shards.mjs', 1, 'selected', 2, base);
+  assert.equal(joined.status, 0, joined.stdout + joined.stderr);
+  const rejoined = read('test-results/integration-aggregate/aggregate.json');
+  for (const key of ['expectedFiles', 'executedFiles', 'expectedTests', 'executedTests', 'counts']) {
+    const canonical = value => Array.isArray(value) ? value.map(item => JSON.stringify(item)).sort() : value;
+    assert.deepEqual(canonical(rejoined[key]), canonical(unsharded[key]), key);
+  }
+  assert.equal(run('verify-integration-shards.mjs', 1, 'selected', 1, base).status, 1);
+  // Restore the independently verified one-worker evidence for the graph failure below.
+  rmSync(path.join(root, 'test-results/integration-shards'), { recursive: true });
+  cpSync(saved, path.join(root, 'test-results/integration-shards/server-integration-shard-1'), { recursive: true });
   unlinkSync(path.join(root, 'node_modules'));
   const unavailableGraph = run('verify-integration-shards.mjs', 1, 'selected', 1, base);
   assert.equal(unavailableGraph.status, 1);

@@ -266,7 +266,7 @@ function validateTicketOnlyExecutionConfig(config: Record<string, unknown>) {
 
 export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'ticket-only',
-  displayName: 'Ticket Only',
+  displayName: 'Ticket only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.TICKET_ONLY,
   validateConfig: validateTicketOnlyExecutionConfig,
   async execute(context) {
@@ -402,6 +402,9 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             assigned_to: configuredAssignedTo,
             client_id: context.clientId,
             contact_id: context.contactId ?? undefined,
+            // Who else sees a request is the group's own service request scope, not the client's
+            // default contact group.
+            contact_group_id: null,
             itil_impact: configuredItilImpact ?? undefined,
             itil_urgency: configuredItilUrgency ?? undefined,
             entered_by: actorUserId,

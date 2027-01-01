@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Kennisbasis",
-    "subtitle": "Skep en bestuur kennisbasisartikels",
     "actions": {
       "import": "Voer in",
       "newArticle": "Nuwe artikel"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Die artikels kon nie gelaai word nie.",
       "createError": "Die artikel kon nie geskep word nie.",
-      "userLoadError": "U gebruikersbesonderhede kon nie gelaai word nie. U kan tans nie artikels wysig nie."
+      "userLoadError": "U gebruikersbesonderhede kon nie gelaai word nie. U kan tans nie artikels wysig nie.",
+      "categoryLoadError": "Kategorieë kon nie gelaai word nie."
     },
     "newArticleTitle": "Nuwe artikel"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Kennisbasisartikels",
     "countSummary": "Aantal artikels: {{count}}",
     "itemLabel": "artikels",
     "empty": "Geen artikels gevind nie",
-    "createFirst": "Skep u eerste artikel",
     "table": {
       "title": "Titel",
       "type": "Tipe",
@@ -69,6 +67,7 @@
       "notHelpful": "Nie nuttig nie"
     },
     "actions": {
+      "open": "Maak oop",
       "edit": "Wysig",
       "submitForReview": "Dien vir hersiening in",
       "publish": "Publiseer",
@@ -135,32 +134,32 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel sonder titel",
-      "back": "Terug"
+      "untitled": "Artikel sonder titel"
     },
     "actions": {
       "submitForReview": "Dien vir hersiening in",
       "publish": "Publiseer",
       "archive": "Argiveer",
-      "delete": "Skrap permanent",
-      "saveMetadata": "Stoor metadata",
-      "saving": "Word gestoor...",
-      "saveContent": "Stoor"
+      "delete": "Skrap permanent"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweier",
       "notFound": "Artikel nie gevind nie",
       "loadError": "Die artikel kon nie gelaai word nie.",
-      "noChanges": "Daar is geen wysigings om te stoor nie.",
       "saveError": "Die artikel kon nie gestoor word nie.",
-      "saveSuccess": "Die artikel se metadata is gestoor.",
+      "saveSuccess": "Die artikel is gestoor.",
       "publishError": "Die artikel kon nie gepubliseer word nie.",
       "publishSuccess": "Die artikel is gepubliseer.",
       "statusChangeError": "Die artikel se status kon nie verander word nie.",
       "submitForReviewSuccess": "Die artikel is vir hersiening ingedien.",
       "archiveSuccess": "Die artikel is geargiveer.",
       "deleteError": "Die artikel kon nie geskrap word nie.",
-      "deleteSuccess": "Die artikel is permanent geskrap."
+      "deleteSuccess": "Die artikel is permanent geskrap.",
+      "snapshotSyncFailed": "Sinchronisasie van momentopname het misluk",
+      "contentSaveSuccess": "Die artikel se inhoud is gestoor.",
+      "contentSaveError": "Die artikel se inhoud kon nie gestoor word nie.",
+      "contentConflict": "Iemand anders het ’n nuwer weergawe van hierdie artikel gestoor. U teks word in die redigeerder behou en is nie gestoor nie.",
+      "contentNotSyncedYet": "U jongste veranderings is nog nie gestoor nie. Probeer weer sodra die verbinding herstel is."
     },
     "dialogs": {
       "delete": {
@@ -204,6 +203,11 @@
     "tags": {
       "title": "Etikette"
     }
+  },
+  "reader": {
+    "details": "Besonderhede",
+    "reviewCycleDays": "{{days}} dae",
+    "noTags": "Geen etikette nie"
   },
   "filters": {
     "title": "Filters",

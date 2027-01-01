@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField, SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -53,28 +53,29 @@ export function TrustedGatewaySettings({ provider, onSave: save }: TrustedGatewa
   };
 
   return (
-    <div className="mt-4 pt-3 border-t" id={`provider-trusted-gateway-${provider.id}`}>
-      <h4 className="text-sm font-medium">
-        {t('providerCard.trustedGateway.title', { defaultValue: 'Trusted inbound gateway' })}
-      </h4>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {t('providerCard.trustedGateway.description', {
+    <div id={`provider-trusted-gateway-${provider.id}`}>
+      <SettingsPart
+        title={t('providerCard.trustedGateway.title', { defaultValue: 'Trusted inbound gateway' })}
+        help={t('providerCard.trustedGateway.description', {
           defaultValue: 'If a mail-security gateway rewrites messages before this mailbox receives them, the receiving server may fail the sender\'s authentication even though the gateway verified it. Choose how to trust the gateway\'s verdict. This only affects matching the sender to a client contact — it never applies to internal users.',
         })}
-      </p>
-      <div className="mt-3 space-y-3">
+      >
         <CustomSelect
           id={`provider-trusted-gateway-mode-${provider.id}`}
           label={t('providerCard.trustedGateway.modeLabel', { defaultValue: 'Gateway trust mode' })}
+          containerClassName="mb-0"
           value={mode}
           onValueChange={(v) => setMode((v || 'off') as InboundAuthTrustMode)}
           options={modeOptions}
           disabled={saving}
         />
-        <div>
-          <Label htmlFor={`provider-trusted-gateway-ids-${provider.id}`}>
-            {t('providerCard.trustedGateway.idsLabel', { defaultValue: 'Trusted authserv-ids' })}
-          </Label>
+        <SettingsField
+          label={t('providerCard.trustedGateway.idsLabel', { defaultValue: 'Trusted authserv-ids' })}
+          htmlFor={`provider-trusted-gateway-ids-${provider.id}`}
+          help={t('providerCard.trustedGateway.idsHelp', {
+            defaultValue: 'Comma-separated. Use the name the gateway puts at the start of its Authentication-Results header (for example mx.avanan.net). Only gateways you list here are trusted.',
+          })}
+        >
           <Input
             id={`provider-trusted-gateway-ids-${provider.id}`}
             value={idsText}
@@ -82,12 +83,7 @@ export function TrustedGatewaySettings({ provider, onSave: save }: TrustedGatewa
             placeholder={t('providerCard.trustedGateway.idsPlaceholder', { defaultValue: 'mx.example.net' })}
             disabled={saving || mode === 'off'}
           />
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('providerCard.trustedGateway.idsHelp', {
-              defaultValue: 'Comma-separated. Use the name the gateway puts at the start of its Authentication-Results header (for example mx.avanan.net). Only gateways you list here are trusted.',
-            })}
-          </p>
-        </div>
+        </SettingsField>
         {mode !== 'off' && (
           <Alert id={`provider-trusted-gateway-note-${provider.id}`}>
             <AlertDescription>
@@ -101,10 +97,15 @@ export function TrustedGatewaySettings({ provider, onSave: save }: TrustedGatewa
             </AlertDescription>
           </Alert>
         )}
-        <Button id={`provider-trusted-gateway-save-${provider.id}`} size="sm" onClick={onSave} disabled={saving}>
-          {t('providerCard.trustedGateway.save', { defaultValue: 'Save' })}
-        </Button>
-      </div>
+        <FormActions
+          id={`provider-trusted-gateway-${provider.id}`}
+          saveId={`provider-trusted-gateway-save-${provider.id}`}
+          mode="edit"
+          isSaving={saving}
+          onSave={onSave}
+          size="sm"
+        />
+      </SettingsPart>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Baza wiedzy",
-    "subtitle": "Twórz artykuły w bazie wiedzy i zarządzaj nimi",
     "actions": {
       "import": "Importuj",
       "newArticle": "Nowy artykuł"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Nie udało się załadować artykułów",
       "createError": "Nie udało się utworzyć artykułu",
-      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna."
+      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna.",
+      "categoryLoadError": "Nie udało się załadować kategorii"
     },
     "newArticleTitle": "Nowy artykuł"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artykuły z bazy wiedzy",
     "countSummary": "{{count}} artykuł(y)",
     "itemLabel": "artykuły",
     "empty": "Nie znaleziono artykułów",
-    "createFirst": "Utwórz swój pierwszy artykuł",
     "table": {
       "title": "Tytuł",
       "type": "Typ",
@@ -69,6 +67,7 @@
       "notHelpful": "Nieprzydatne"
     },
     "actions": {
+      "open": "Otwórz",
       "edit": "Edytuj",
       "submitForReview": "Prześlij do recenzji",
       "publish": "Publikuj",
@@ -135,32 +134,32 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artykuł bez tytułu",
-      "back": "Wstecz"
+      "untitled": "Artykuł bez tytułu"
     },
     "actions": {
       "submitForReview": "Prześlij do recenzji",
       "publish": "Publikuj",
       "archive": "Archiwizuj",
-      "saveMetadata": "Zapisz metadane",
-      "saving": "Zapisywanie...",
-      "delete": "Usuń trwale",
-      "saveContent": "Zapisz"
+      "delete": "Usuń trwale"
     },
     "feedback": {
       "permissionDenied": "Odmowa pozwolenia",
       "notFound": "Nie znaleziono artykułu",
       "loadError": "Nie udało się załadować artykułu",
-      "noChanges": "Brak zmian do zapisania",
       "saveError": "Nie udało się zapisać artykułu",
-      "saveSuccess": "Metadane artykułu zostały zapisane",
+      "saveSuccess": "Artykuł został zapisany",
       "publishError": "Nie udało się opublikować artykułu",
       "publishSuccess": "Artykuł opublikowany",
       "statusChangeError": "Nie udało się zmienić statusu artykułu",
       "submitForReviewSuccess": "Artykuł przesłany do recenzji",
       "archiveSuccess": "Artykuł zarchiwizowany",
       "deleteError": "Nie udało się usunąć artykułu",
-      "deleteSuccess": "Artykuł trwale usunięty"
+      "deleteSuccess": "Artykuł trwale usunięty",
+      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się",
+      "contentSaveSuccess": "Treść artykułu została zapisana",
+      "contentSaveError": "Nie udało się zapisać treści artykułu",
+      "contentConflict": "Ktoś inny zapisał nowszą wersję tego artykułu. Twój tekst pozostaje w edytorze i nie został zapisany.",
+      "contentNotSyncedYet": "Ostatnie zmiany nie zostały jeszcze zapisane. Spróbuj ponownie po przywróceniu połączenia."
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"
@@ -204,6 +203,11 @@
         "title": "Archiwizuj artykuł"
       }
     }
+  },
+  "reader": {
+    "details": "Szczegóły",
+    "reviewCycleDays": "{{days}} dni",
+    "noTags": "Brak tagów"
   },
   "filters": {
     "title": "Filtry",

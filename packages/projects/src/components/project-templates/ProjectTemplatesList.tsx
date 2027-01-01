@@ -3,9 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Plus, Trash, MoreVertical, Pencil, Play, Wand2 } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Trash, MoreVertical, Pencil, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { IProjectTemplate } from '@alga-psa/types';
@@ -28,6 +30,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -50,15 +60,12 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
   const router = useRouter();
   const [templates, setTemplates] = useState<IProjectTemplate[]>(initialTemplates);
   const [categories] = useState<string[]>(initialCategories);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showApplyDialog, setShowApplyDialog] = useState(false);
   const [selectedTemplateForApply, setSelectedTemplateForApply] = useState<IProjectTemplate | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<{ templateId: string; templateName: string } | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
 
   const {
     value: pageSize,
@@ -68,22 +75,37 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     localStorageKey: PROJECT_TEMPLATES_PAGE_SIZE_KEY,
   });
 
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const list = useListController({
+    id: 'project-templates',
+    search: { placeholder: t('templates.list.searchPlaceholder', 'Search templates...') },
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('templates.list.columns.category', 'Category'),
+        options: [
+          { value: '', label: t('templates.list.allCategories', 'All categories') },
+          ...categories.map((category) => ({ value: category, label: category })),
+        ],
+        all: '',
+      }),
+    ],
+    pageSize,
+    // The page size is kept as a preference.
+    onPageSizeChange: setPageSize,
+  });
+  const { search, values: { category } } = list.query;
 
   useEffect(() => {
     loadData();
-  }, [selectedCategory, searchTerm]);
+  }, [category, search]);
 
   async function loadData() {
     try {
       setLoading(true);
 
       const templatesData = await getTemplates({
-        category: selectedCategory || undefined,
-        search: searchTerm || undefined
+        category: category || undefined,
+        search: search || undefined
       });
       if (isReturnedActionError(templatesData)) {
         handleError(getErrorMessage(templatesData));
@@ -124,11 +146,11 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.name', 'Name'),
       dataIndex: 'template_name',
-      width: '25%',
+      kind: 'name',
       render: (value, row) => (
         <Link
           id={`view-template-${row.template_id}`}
-          href={`/msp/projects/templates/${row.template_id}`}
+          href={list.recordHref(`/msp/projects/templates/${row.template_id}`)}
           className="text-blue-600 hover:underline block truncate"
           title={value as string}
         >
@@ -139,7 +161,8 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.description', 'Description'),
       dataIndex: 'description',
-      width: '30%',
+      kind: 'longText',
+      keep: 2,
       render: (value) => (
         <span className="block truncate" title={(value as string) || ''}>
           {(value as string) || '-'}
@@ -149,16 +172,22 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.category', 'Category'),
       dataIndex: 'category',
+      kind: 'text',
+      keep: 1,
       render: (value) => (value as string) || '-'
     },
     {
-      title: t('templates.list.columns.timesUsed', 'Times Used'),
+      title: t('templates.list.columns.timesUsed', 'Times used'),
       dataIndex: 'use_count',
+      kind: 'number',
+      keep: 3,
       render: (value) => value as number
     },
     {
-      title: t('templates.list.columns.lastUsed', 'Last Used'),
+      title: t('templates.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
+      kind: 'date',
+      keep: 4,
       render: (value) =>
         value
           ? formatDate(new Date(value as string), { dateStyle: 'medium' })
@@ -167,6 +196,8 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.actions', 'Actions'),
       dataIndex: 'template_id',
+      kind: 'actions',
+      keep: 'always',
       render: (_value, row) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -182,20 +213,20 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem
-              onClick={() => router.push(`/msp/projects/templates/${row.template_id}`)}
+              onClick={() => list.openRecord(`/msp/projects/templates/${row.template_id}`)}
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-toolbar h-4 w-4" />
               {t('templates.list.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleApply(row)}>
-              <Play className="mr-2 h-4 w-4" />
-              {t('templates.list.applyTemplate', 'Apply Template')}
+              <Play className="mr-toolbar h-4 w-4" />
+              {t('templates.list.applyTemplate', 'Apply template')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setDeleteConfirmation({ templateId: row.template_id, templateName: row.template_name })}
               className="text-destructive"
             >
-              <Trash className="mr-2 h-4 w-4" />
+              <Trash className="mr-toolbar h-4 w-4" />
               {t('common:actions.delete', 'Delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -211,7 +242,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
           isOpen={true}
           onClose={() => setDeleteConfirmation(null)}
           onConfirm={handleDelete}
-          title={t('templates.list.deleteTitle', 'Delete Template')}
+          title={t('templates.list.deleteTitle', 'Delete template')}
           message={t('templates.list.deleteMessage', 'Are you sure you want to delete template "{{templateName}}"? This action cannot be undone.', {
             templateName: deleteConfirmation.templateName,
           })}
@@ -255,81 +286,56 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
         initialTemplateId={selectedTemplateForApply?.template_id}
       />
 
-      <div className="p-6">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">{t('templates.list.title', 'Project Templates')}</h1>
-          <div className="flex gap-2">
-            <Button
-              id="apply-template"
-              onClick={() => {
-                setSelectedTemplateForApply(null);
-                setShowApplyDialog(true);
-              }}
-              variant="outline"
-            >
-              <Play className="h-4 w-4 mr-2" />
-              {t('templates.list.applyTemplate', 'Apply Template')}
-            </Button>
-            <Button
-              id="add-template"
-              onClick={() => setShowAddDialog(true)}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-            >
-              <Wand2 className="h-4 w-4 mr-2" />
-              {t('templates.list.addTemplate', 'Add Template')}
-            </Button>
-            <Button
-              id="create-template-from-project"
-              onClick={() => setShowCreateDialog(true)}
-              variant="default"
-            >
-              <Plus className="h-4 w-4" />
-              {t('templates.list.createFromProject', 'Create from Project')}
-            </Button>
-          </div>
-        </div>
-
-      <div className="flex gap-4 mb-6">
-        <div className="w-80">
-          <SearchInput
-            id="search-templates"
-            placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onClear={() => setSearchTerm('')}
-            className="w-full h-9 text-sm"
-          />
-        </div>
-        <div className="w-64">
-          <CustomSelect
-            id="category-filter"
-            value={selectedCategory}
-            onValueChange={setSelectedCategory}
-            options={[
-              { value: '', label: t('templates.list.allCategories', 'All Categories') },
-              ...categories.map(cat => ({ value: cat, label: cat }))
-            ]}
-            placeholder={t('templates.list.categoryPlaceholder', 'Filter by category')}
-          />
-        </div>
-      </div>
-
-      {loading ? (
-        <div>{t('templates.list.loading', 'Loading...')}</div>
-      ) : (
-        <DataTable
-          id="project-templates-table"
-          persistPageSize={false}
-          data={templates}
-          columns={columns}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+      <ListPage>
+        <ListPageHeading
+          title={t('templates.list.title', 'Project templates')}
+          actions={
+            <ListPageActions
+              id="project-templates-page"
+              secondary={[
+                {
+                  id: 'apply-template',
+                  icon: Play,
+                  label: t('templates.list.applyTemplate', 'Apply template'),
+                  onSelect: () => {
+                    setSelectedTemplateForApply(null);
+                    setShowApplyDialog(true);
+                  },
+                },
+                {
+                  id: 'create-template-from-project',
+                  create: true,
+                  label: t('templates.list.createFromProject', 'New from project'),
+                  onSelect: () => setShowCreateDialog(true),
+                },
+              ]}
+              primary={
+                <CreateButton id="add-template" onClick={() => setShowAddDialog(true)} label={t('templates.list.addTemplate', 'New template')} />
+              }
+            />
+          }
         />
-      )}
-      </div>
+
+        <ListCard>
+          <ListToolbarSurface>
+            <ListFilterToolbar controller={list} />
+          </ListToolbarSurface>
+          <ListCardBody>
+            {loading ? (
+              <div>{t('templates.list.loading', 'Loading...')}</div>
+            ) : (
+              <DataTable
+                id="project-templates-table"
+                persistPageSize={false}
+                data={templates}
+                columns={columns}
+                pagination={true}
+                {...list.paging}
+              />
+            )}
+          </ListCardBody>
+        </ListCard>
+      </ListPage>
     </>
   );
 }

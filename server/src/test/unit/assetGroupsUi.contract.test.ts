@@ -24,7 +24,7 @@ describe('asset group surfaces', () => {
     expect(tile).toMatch(/user_count|assetGroups\.people/);
     expect(tile).toContain('id="asset-bento-group-open"');
     // Guarded on asset.group, so an ungrouped asset shows no tile.
-    expect(text).toMatch(/\{asset\.group \?[\s\S]{0,200}id="asset-bento-group"/);
+    expect(text).toMatch(/asset\.group \?[\s\S]{0,200}id="asset-bento-group"/);
 
     // The siblings are links, and the people are named — the summary on the
     // asset only counts them, so the tile fetches the group itself.
@@ -91,9 +91,8 @@ describe('asset group surfaces', () => {
     const text = source('packages/assets/src/components/AssetDashboardClient.tsx');
 
     expect(text).toContain('id="bulk-add-to-group"');
-    // The Group filter reaches the query through the shared list-state mapping.
-    expect(source('packages/assets/src/lib/assetListUrlState.ts')).toContain('group_id: isGuid(state.group) ? state.group : undefined');
-    expect(text).toContain('buildAssetQueryParams(liveListState');
+    expect(text).toContain("key: 'groupId'");
+    expect(source('packages/assets/src/lib/assetListAddress.ts')).toContain('group_id: groupId || undefined');
     // F075: the Group column reads `record.group`, which listAssets must fill.
     expect(text).toMatch(/record\.group\?\.name/);
   });

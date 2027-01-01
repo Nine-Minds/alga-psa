@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
-import { PackagePlus, Plus } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../actions/inventoryDashboardActions';
 import { AttentionStream } from './dashboard/AttentionStream';
@@ -97,67 +99,59 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
   );
 
   return (
-    <div id="inventory-dashboard-page" className="space-y-4 p-4 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[rgb(var(--color-text-900))]">
-            {t('dashboard.title', 'Inventory')}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 md:flex-shrink-0">
-          <Button
-            id="inventory-dashboard-receive-stock"
-            label={t('dashboard.actions.receiveStock', 'Receive stock')}
-            variant="outline"
-            size="sm"
-            asChild
+    <ListPage edge="shell" id="inventory-dashboard-page">
+      <ListPageHeading
+        title={t('dashboard.title', 'Inventory')}
+        subtitle={subtitle}
+        actions={
+          <>
+            <Button
+              id="inventory-dashboard-receive-stock"
+              label={t('dashboard.actions.receiveStock', 'Receive stock')}
+              variant="outline"
+              asChild
+            >
+              <a href="/msp/inventory/stock">
+                <PackagePlus className="h-4 w-4" />
+                {t('dashboard.actions.receiveStock', 'Receive stock')}
+              </a>
+            </Button>
+            <CreateButton
+              id="inventory-dashboard-new-purchase-order"
+              href="/msp/inventory/purchase-orders"
+              label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
+            />
+          </>
+        }
+      />
+      <div className="space-y-block">
+        {loadError ? (
+          <div
+            id="inventory-dashboard-load-error"
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 p-tile text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
           >
-            <a href="/msp/inventory/stock">
-              <PackagePlus className="h-4 w-4" />
-              {t('dashboard.actions.receiveStock', 'Receive stock')}
-            </a>
-          </Button>
-          <Button
-            id="inventory-dashboard-new-purchase-order"
-            label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
-            size="sm"
-            asChild
-          >
-            <a href="/msp/inventory/purchase-orders">
-              <Plus className="h-4 w-4" />
-              {t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
-            </a>
-          </Button>
-        </div>
-      </div>
+            <div className="font-semibold">{t('dashboard.loadError.title', 'Could not load live inventory data')}</div>
+            <div className="mt-title text-red-700 dark:text-red-300">
+              {t('dashboard.loadError.body', 'The dashboard is showing empty values until the data feed succeeds.')}
+            </div>
+          </div>
+        ) : null}
 
-      {loadError ? (
-        <div
-          id="inventory-dashboard-load-error"
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
-        >
-          <div className="font-semibold">{t('dashboard.loadError.title', 'Could not load live inventory data')}</div>
-          <div className="mt-1 text-red-700 dark:text-red-300">
-            {t('dashboard.loadError.body', 'The dashboard is showing empty values until the data feed succeeds.')}
+        <MoneyBand data={d} />
+
+        <div className="grid grid-cols-1 gap-block lg:grid-cols-[1.4fr_1fr] lg:items-start">
+          <AttentionStream items={d.attention} urgentCount={header.urgent_count} />
+          <div className="flex min-w-0 flex-col gap-block">
+            {d.deployments.length > 0 ? <DeploymentsTile deployments={d.deployments} /> : null}
+            <PipelineTile pipeline={d.pipeline} />
+            <ReceivingTile receiving={d.receiving_today} />
+            <GhostUsageTile ghost={d.ghost_week} />
           </div>
         </div>
-      ) : null}
 
-      <MoneyBand data={d} />
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-start">
-        <AttentionStream items={d.attention} urgentCount={header.urgent_count} />
-        <div className="flex min-w-0 flex-col gap-4">
-          {d.deployments.length > 0 ? <DeploymentsTile deployments={d.deployments} /> : null}
-          <PipelineTile pipeline={d.pipeline} />
-          <ReceivingTile receiving={d.receiving_today} />
-          <GhostUsageTile ghost={d.ghost_week} />
-        </div>
+        <FooterStrip footer={d.footer} canOpenValueReport={canOpenValueReport} />
       </div>
-
-      <FooterStrip footer={d.footer} canOpenValueReport={canOpenValueReport} />
-    </div>
+    </ListPage>
   );
 }

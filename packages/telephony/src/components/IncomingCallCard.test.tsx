@@ -12,6 +12,7 @@ import {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string; [key: string]: unknown }) => {
+      if (_key === 'telephony.incomingCall.types.Call') return 'Anruf';
       const template = options?.defaultValue ?? _key;
       return template.replace(/\{\{(\w+)\}\}/g, (_m, name) => String(options?.[name] ?? ''));
     },
@@ -134,6 +135,19 @@ describe('IncomingCallCard', () => {
     expect(document.getElementById('incoming-call-open-client')?.getAttribute('href')).toBe('/msp/clients/cl-1');
     expect(document.getElementById('incoming-call-new-ticket')).toBeTruthy();
     expect(document.getElementById('incoming-call-create-contact')).toBeNull();
+  });
+
+  it('localizes system interaction types while retaining custom labels', () => {
+    const entry = matched.interactions![0];
+    renderCard({ ...matched, interactions: [entry, { ...entry, id: 'system', isSystemType: true }] });
+    expect(screen.getByText('Anruf: Follow-up')).toBeTruthy();
+    expect(screen.getByText('Call: Follow-up')).toBeTruthy();
+  });
+
+  it('shows open tickets when only the client matched', () => {
+    renderCard({ ...matched, contact: null, interactions: [] });
+    expect(screen.getByText('#1001 Printer offline')).toBeTruthy();
+    expect(document.getElementById('incoming-call-contact-email')).toBeNull();
   });
 
   it('T058: renders Unknown caller and Create contact for an unmatched call', () => {

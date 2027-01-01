@@ -1,3 +1,4 @@
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { discardProjectTaskCommentAttachmentDrafts } from '../actions/projectTaskCommentAttachmentDraftActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
@@ -8,9 +9,11 @@ export function useTaskCommentUploadSession(
   userId: string | null | undefined,
   onDiscard: () => void,
 ) {
+  const { t } = useTranslation('features/tickets');
   const { uploadTaskCommentDocument } = useProjectDataSource();
   return useRichTextUploadSession({
     componentLabel,
+    translate: (key, options) => t(key, options),
     commentAttachments: true,
     scope: { entityType: 'project_task', entityId: taskId },
     userId,

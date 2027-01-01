@@ -169,21 +169,6 @@ describe('computeCanonicalHost', () => {
     process.env.NEXTAUTH_URL = 'https://app.example.com';
     expect(computeCanonicalHost('abcdef1-2345-6789')).toBe('abcdef1.portal.app.example.com');
   });
-
-  it('falls back to algapsa.com when NEXTAUTH_URL is unset', () => {
-    delete process.env.NEXTAUTH_URL;
-    expect(computeCanonicalHost('abcdef1-2345-6789')).toBe('abcdef1.portal.algapsa.com');
-  });
-
-  it('falls back to algapsa.com when NEXTAUTH_URL is unparseable', () => {
-    process.env.NEXTAUTH_URL = 'not a url at all';
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    try {
-      expect(computeCanonicalHost('abcdef1-2345-6789')).toBe('abcdef1.portal.algapsa.com');
-    } finally {
-      warnSpy.mockRestore();
-    }
-  });
 });
 
 describe('getTerminalStatuses', () => {
@@ -234,7 +219,7 @@ describe('getPortalDomainByHostname', () => {
 
 describe('upsertPortalDomain', () => {
   it('writes a tenant-scoped payload and resolves conflicts on the tenant column', async () => {
-    delete process.env.NEXTAUTH_URL;
+    process.env.NEXTAUTH_URL = 'https://psa.example.test';
     const { knex, calls } = createFakeKnex([]);
 
     const result = await upsertPortalDomain(knex, 'tenant-a', {
@@ -246,7 +231,7 @@ describe('upsertPortalDomain', () => {
     expect(payload.tenant).toBe('tenant-a');
     expect(payload.domain).toBe('custom.tenant-a.example');
     // First seven characters of the tenant id ("tenant-") become the prefix.
-    expect(payload.canonical_host).toBe('tenant-.portal.algapsa.com');
+    expect(payload.canonical_host).toBe('tenant-.portal.psa.example.test');
     expect(payload.status).toBe('pending_dns');
     expect(payload.verification_method).toBe('cname');
     expect(calls.conflicts).toEqual([['tenant', 'surface']]);

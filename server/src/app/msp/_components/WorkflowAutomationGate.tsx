@@ -25,7 +25,7 @@ export default function WorkflowAutomationGate({ workflowProps }: WorkflowAutoma
 
   if (status === 'loading' || status === 'unauthenticated') {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('automationGate.loading', { defaultValue: 'Loading workflow automation...' })}

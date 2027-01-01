@@ -1,7 +1,7 @@
 'use server';
 
 import { Knex } from 'knex';
-import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
+import { withTransaction, createTenantKnex, tenantDb, localDateForInstant } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -12,6 +12,8 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { reportMidnight, reportTimeZone } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
@@ -322,17 +324,16 @@ export interface MarginReport {
   currency_code: string;
 }
 
-function normalizeReportBoundary(value: string | Date | undefined, endExclusive: boolean): string | Date | undefined {
+function normalizeReportBoundary(tenant: string, value: string | Date | undefined, endExclusive: boolean, timeZone?: string): string | Date | undefined {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  if (endExclusive && /^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const date = new Date(`${trimmed}T00:00:00.000Z`);
-    date.setUTCDate(date.getUTCDate() + 1);
-    return date.toISOString();
-  }
-  return trimmed;
+  const bound = endExclusive ? exclusiveEndBound(trimmed) : trimmed;
+  const instant = reportMidnight(tenant, bound, timeZone);
+  // Live date pickers historically use UTC for the exclusive upper bound.
+  if (endExclusive && /^\d{4}-\d{2}-\d{2}$/.test(instant)) return new Date(instant).toISOString();
+  return instant;
 }
 
 /**
@@ -341,15 +342,15 @@ function normalizeReportBoundary(value: string | Date | undefined, endExclusive:
  * cogs = Σ(cogs_cost) on the consume movement, margin = revenue − cogs.
  */
 export const marginReport = withAuth(
-  async (user, { tenant }, filter?: { from?: string | Date; to?: string | Date }): Promise<MarginReport | InventoryReportingActionError> => {
+  async (user, { tenant }, filter?: { from?: string | Date; to?: string | Date; timeZone?: string }): Promise<MarginReport | InventoryReportingActionError> => {
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
       await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
-      const from = normalizeReportBoundary(filter?.from, false);
-      const toExclusive = normalizeReportBoundary(filter?.to, true);
+      const from = normalizeReportBoundary(tenant, filter?.from, false, filter?.timeZone);
+      const toExclusive = normalizeReportBoundary(tenant, filter?.to, true, filter?.timeZone);
       // LATERAL joins are inexpressible through tenantJoin's column-pair API; the raw
       // SQL already carries the tenant distribution-key equality (sol.tenant = sm.tenant).
       const q = scopedDb.table('stock_movements as sm')
@@ -540,6 +541,14 @@ export interface WriteOffByUser {
 export interface WriteOffReportData {
   from: string;
   to: string;
+  /**
+   * The window as the tenant's own calendar dates. `from`/`to` are UTC instants
+   * of tenant-local boundaries, so slicing their ISO text rolls a New York
+   * November 30 into December 1 — readers that print or name the window use
+   * these instead.
+   */
+  from_date: string;
+  to_date: string;
   currency_code: string;
   rows: WriteOffRow[];
   /** True when more events exist than the row cap; totals below still cover the FULL range. */
@@ -563,7 +572,7 @@ export const writeOffReport = withAuth(
   async (
     user,
     { tenant },
-    opts?: { from?: string | null; to?: string | null },
+    opts?: { from?: string | null; to?: string | null; timeZone?: string },
   ): Promise<WriteOffReportData | InventoryReportingActionError> => {
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
@@ -573,9 +582,12 @@ export const writeOffReport = withAuth(
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);
       const to = opts?.to ? new Date(opts.to) : new Date();
-      const from = opts?.from ? new Date(opts.from) : new Date(to.getTime() - 90 * 86_400_000);
-      // End of the 'to' day, so a date-only input includes that whole day.
-      const toEnd = new Date(to.getTime() + 86_399_999);
+      const from = opts?.from ? new Date(reportMidnight(tenant, opts.from, opts.timeZone)) : new Date(to.getTime() - 90 * 86_400_000);
+      const nextDay = opts?.to && exclusiveEndBound(opts.to);
+      const toExclusive = nextDay && nextDay !== opts?.to
+        ? new Date(reportMidnight(tenant, nextDay, opts?.timeZone))
+        : new Date(to.getTime() + 86_400_000);
+      const toEnd = new Date(toExclusive.getTime() - 1);
 
       // Signed delta: adjust honors its to/from direction; retire is always stock-out.
       const deltaExpr = `CASE
@@ -591,7 +603,8 @@ export const writeOffReport = withAuth(
         scopedDb.tenantJoin(q, 'product_inventory_settings as pis', 'pis.service_id', 'sm.service_id', { type: 'left' });
         return q
           .whereIn('sm.movement_type', ['adjust', 'retire'])
-          .whereBetween('sm.created_at', [from.toISOString(), toEnd.toISOString()]);
+          .where('sm.created_at', '>=', from.toISOString())
+          .where('sm.created_at', '<', toExclusive.toISOString());
       };
 
       const rowsQuery = base();
@@ -666,9 +679,15 @@ export const writeOffReport = withAuth(
 
       const total_losses_cents = by_user.reduce((s, u) => s + u.losses_cents, 0);
       const total_gains_cents = by_user.reduce((s, u) => s + u.gains_cents, 0);
+      const reportZone = reportTimeZone(tenant, opts?.timeZone);
+      const calendarDate = (instant: Date) => (reportZone
+        ? localDateForInstant(instant, reportZone).toString()
+        : instant.toISOString().slice(0, 10));
       return {
         from: from.toISOString(),
         to: toEnd.toISOString(),
+        from_date: opts?.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from) ? opts.from : calendarDate(from),
+        to_date: opts?.to && /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? opts.to : calendarDate(toEnd),
         currency_code,
         rows,
         truncated,

@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Tjänsteförfrågningar",
-    "description": "Hantera utkast samt publicerade och arkiverade definitioner av tjänsteförfrågningar.",
-    "showArchived": "Visa arkiverade",
     "showArchivedWithCount": "Visa arkiverade ({{count}})",
-    "createBlank": "Skapa tom definition",
+    "createBlank": "Ny servicebegäran",
     "startFromExample": "Utgå från exempel",
     "loading": "Läser in tjänsteförfrågningar…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Tillbaka till tjänsteförfrågningar",
     "loading": "Läser in definitionsredigeraren…",
     "notFound": "Definitionen av tjänsteförfrågan hittades inte.",
     "currentState": "Aktuell status: {{state}}",
@@ -275,10 +272,10 @@
           "noClients": "Inga kunder valda ännu.",
           "selectedClients": "Valda kunder",
           "removeClient": "Ta bort {{name}}",
-          "groupsOf": "Kundanvändargrupper för {{name}}",
+          "groupsOf": "Kontaktgrupper för {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Laddar grupper...",
-          "noGroups": "Den här kunden har inga kundanvändargrupper.",
+          "noGroups": "Den här kunden har inga kontaktgrupper.",
           "groupsHelp": "Varje kund gäller antingen alla sina användare eller bara medlemmarna i valda grupper. En grupp ger bara åtkomst till medlemmar hos sin egen kund. En kund kan inte vara inställd på alla användare och samtidigt ha valda grupper.",
           "emptyWarning": "Ingen kan se formuläret förrän du lägger till en målgrupp.",
           "save": "Spara målgrupp",
@@ -758,7 +755,7 @@
       "choiceLabel": "Val {{index}}",
       "newChoice": "Val {{index}}",
       "removeChoice": "Ta bort det här valet",
-      "addChoice": "Lägg till ett val",
+      "addChoice": "Lägg till val",
       "checkTheAnswer": "Kontrollera svaret",
       "checkHelp": {
         "default": "Lämna ett fält tomt för att hoppa över den kontrollen.",
@@ -798,7 +795,7 @@
         "at-most": "högst",
         "at-least": "minst"
       },
-      "addVisibilityRule": "Lägg till ett villkor",
+      "addVisibilityRule": "Lägg till villkor",
       "formSettings": {
         "title": "Hela formuläret",
         "description": "Hur formuläret ser ut och vad som händer efter att det skickats.",
@@ -1023,6 +1020,10 @@
     "noAccess": {
       "title": "Du kan inte skicka in serviceförfrågningar",
       "description": "Att skicka in en förfrågan åt en kundkontakt kräver behörighet att skapa ärenden och att visa kunder och kontakter. Be en administratör ge dig åtkomst."
-    }
+    },
+    "failedTitle": "Begäran sparad men behandlingen misslyckades",
+    "failedBody": "Begäran sparades men behandlingen misslyckades. Se begärans inskickningsdetaljer för orsaken.",
+    "pendingTitle": "Begäran sparad",
+    "pendingBody": "Begäran har sparats och behandlas fortfarande."
   }
 }

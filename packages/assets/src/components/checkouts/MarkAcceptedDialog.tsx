@@ -90,13 +90,13 @@ export function MarkAcceptedDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={handleClose}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
       <Button id={`${id}-submit`} type="button" disabled={saving || !note.trim()} onClick={() => void handleSubmit()}>
         {saving
-          ? t('assetCheckouts.acceptanceControls.markAcceptedSubmitting', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : t('assetCheckouts.acceptanceControls.markAcceptedSubmit', { defaultValue: 'Mark accepted' })}
       </Button>
     </div>
@@ -112,7 +112,7 @@ export function MarkAcceptedDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-4">
+        <div className="space-y-field">
           <p id={`${id}-description`} className="text-sm text-[rgb(var(--color-text-700))]">
             {t('assetCheckouts.acceptanceControls.markAcceptedDescription', {
               defaultValue:

@@ -149,7 +149,6 @@ import { WebhookService } from '../../lib/api/services/WebhookService';
 import { registerWebhookSubscriber } from '../../lib/eventBus/subscribers/webhookSubscriber';
 import { processWebhookDeliveryJob } from '../../lib/webhooks/processWebhookDeliveryJob';
 import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from '../../lib/webhooks/sign';
-import { clearTicketWebhookPayloadCache } from '../../lib/eventBus/subscribers/webhook/webhookTicketPayload';
 import { addClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
 import { createComment as createMspComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { createCommentFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
@@ -488,7 +487,6 @@ describe('portal and email client replies emit ticket.response_state_changed (37
     state.published.length = 0;
     state.jobs.length = 0;
     authState.liveUpdates.length = 0;
-    clearTicketWebhookPayloadCache();
     await setTracking('on');
   });
 
@@ -712,7 +710,10 @@ describe('portal and email client replies emit ticket.response_state_changed (37
       (EventSchemas as any).TICKET_RESPONSE_STATE_CHANGED.parse({
         id: uuidv4(), eventType: 'TICKET_RESPONSE_STATE_CHANGED', timestamp: new Date().toISOString(), payload: raw,
       });
-      eventKeys.set(name, Object.keys(raw).sort());
+      // `origin` comes from the entry point, not the payload builder. Only the durable
+      // pipeline enters its real one here; the other paths are called past theirs.
+      expect(raw.origin).toEqual(name === 'durable-email' ? { kind: 'inbound_email', id: providerId } : undefined);
+      eventKeys.set(name, Object.keys(raw).filter((key) => key !== 'origin').sort());
       bodyKeys.set(name, Object.keys(hit.body.data).sort());
     }
 

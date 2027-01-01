@@ -95,9 +95,6 @@ vi.mock('react-hot-toast', () => ({
   toast: { success: (...args: unknown[]) => mockToastSuccess(...args), error: (...args: unknown[]) => mockToastError(...args) },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),
@@ -115,7 +112,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({

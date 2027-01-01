@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   renameClipboardImageForUpload,
   validateClipboardImageFile,
@@ -37,6 +38,7 @@ export function useQuickAddRichTextUploadSession({
   onDiscard,
   toastApi = toast,
 }: UseQuickAddRichTextUploadSessionOptions) {
+  const { t } = useTranslation('features/tickets');
   const [stagedClipboardImages, setStagedClipboardImages] = useState<QuickAddDraftClipboardImage[]>(
     []
   );
@@ -67,14 +69,21 @@ export function useQuickAddRichTextUploadSession({
     async (file: File): Promise<string> => {
       const validation = validateClipboardImageFile(file);
       if (!validation.valid) {
-        const reason = validation.error || 'Clipboard image upload failed.';
+        const message = validation.reason === 'tooLarge'
+          ? t('quickAdd.clipboardImageTooLarge', {
+              defaultValue: 'Clipboard image exceeds the {{limit}}MB upload limit.',
+              limit: validation.limitMb,
+            })
+          : t('quickAdd.clipboardNotAnImage', {
+              defaultValue: 'Only image clipboard content can be attached to ticket comments.',
+            });
         console.warn(`[${componentLabel}] Clipboard upload rejected by validation`, {
           mimeType: file.type,
           sizeBytes: file.size,
-          reason,
+          reason: validation.error,
         });
-        toastApi.error(reason);
-        throw new Error(reason);
+        toastApi.error(message);
+        throw new Error(message);
       }
 
       const sequence = (clipboardUploadSequenceRef.current += 1);
@@ -97,7 +106,7 @@ export function useQuickAddRichTextUploadSession({
 
       return localUrl;
     },
-    [componentLabel, toastApi]
+    [componentLabel, t, toastApi]
   );
 
   const requestDiscard = useCallback(() => {

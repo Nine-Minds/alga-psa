@@ -28,7 +28,9 @@ function stubQuery(firstRow: unknown = undefined): any {
 
 /** The task -> phase -> project hop is the only row these paths read directly. */
 function stubTable(table: string): any {
-  return stubQuery(table.startsWith('project_tasks') ? { project_id: 'project-1' } : undefined);
+  if (table.startsWith('project_tasks')) return stubQuery({ project_id: 'project-1', phase_id: 'phase-1' });
+  if (table.startsWith('project_phases')) return stubQuery({ project_id: 'project-1' });
+  return stubQuery(undefined);
 }
 
 const trxStub: any = Object.assign(() => stubQuery(), {

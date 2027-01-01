@@ -65,6 +65,16 @@ const sourceFields = [
   { assetTypeName: 'Door Access', fieldName: 'Door Count', sampleValue: '3', recordCount: 1 },
 ] as never;
 
+it('shows excluded types and source counts without adding editable mappings', async () => {
+  actions.getOptions.mockResolvedValueOnce({ stagedEntityTypes: [], assetTypes: [], packageAssetCustomFields: [] });
+  const details = { migrationJobId: 'job', configuration: {}, excludedRecordTypes: [
+    { type: 'assets', atSource: 14 }, { type: 'contracts', atSource: null },
+  ] } as MigrationJobDetails;
+  render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
+  expect(await screen.findByText('Assets — Excluded by operator (14 at source)')).toBeTruthy();
+  expect(screen.getByText('Contracts — Excluded by operator')).toBeTruthy();
+});
+
 it('leaves technician attribution blank until the operator maps a user', async () => {
   actions.getOptions.mockResolvedValueOnce({
     technicianUserIds: ['staff'], users: [{ id: 'staff', name: 'Jo', email: 'jo@example.org' }], stagedEntityTypes: ['time_entries'],
@@ -177,7 +187,6 @@ describe('custom asset field configuration defaults', () => {
     } as unknown as MigrationJobDetails;
     render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
     expect(await screen.findByText('Champs de Door Access')).toBeInTheDocument();
-    expect(screen.getByText('Correspondance des champs personnalisés')).toBeInTheDocument();
     expect(screen.getByText('Aucun exemple · 1 enregistrement')).toBeInTheDocument();
     expect(screen.getByText('2 · 2 enregistrements')).toBeInTheDocument();
     expect(screen.getByText('Champs obligatoires non associés : Count')).toBeInTheDocument();

@@ -3,6 +3,7 @@
     "paymentMethods": "Metodi di pagamento e pagamento automatico"
   },
   "invoice": {
+    "bankPaymentPending": "Pagamento bancario in elaborazione",
     "autopayWillCharge": "Verrà addebitato il {{date}} su {{brand}} •••• {{last4}}",
     "algapayApproved": "Pagamento automatico approvato per questa fattura.",
     "algapayApproveFailed": "Impossibile approvare il pagamento automatico. Riprova.",
@@ -52,7 +53,9 @@
       "apps": "App"
     },
     "licenses": "Licenze",
-    "reports": "Report"
+    "reports": "Report",
+    "userMenu": "Menu utente",
+    "userFallbackName": "Utente"
   },
   "sidebar": {
     "goToDashboard": "Vai al dashboard",
@@ -89,7 +92,6 @@
       "allTypes": "Tutti i tipi",
       "allStatuses": "Tutti gli stati"
     },
-    "clearFilters": "Rimuovi filtri",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -100,9 +102,10 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Dettagli asset",
-    "createTicket": "Crea ticket",
+    "createTicket": "Aggiungi ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
-    "rowActionsLabel": "Azioni riga"
+    "rowActionsLabel": "Azioni riga",
+    "loadFailed": "Impossibile caricare i dispositivi"
   },
   "checkouts": {
     "pageTitle": "Prestiti",
@@ -197,8 +200,7 @@
       "commentPlaceholder": "Spiega al tuo fornitore perché rifiuti (facoltativo)",
       "confirmAccept": "Accetta attrezzatura",
       "confirmDecline": "Rifiuta attrezzatura",
-      "cancel": "Annulla",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "toast": {
       "accepted": "Grazie, hai accettato questa attrezzatura.",
@@ -308,7 +310,7 @@
     },
     "quickActions": {
       "title": "Azioni rapide",
-      "createTicket": "Crea ticket",
+      "createTicket": "Nuovo ticket",
       "requestAppointment": "Richiedi appuntamento",
       "viewLatestInvoice": "Visualizza l'ultima fattura",
       "newServiceRequest": "Nuova richiesta di servizio",
@@ -347,7 +349,7 @@
     "forgotPasswordPage": {
       "title": "Password dimenticata?",
       "subtitle": "Nessun problema, ti invieremo le istruzioni per il reset.",
-      "logoAlt": "Logo del Portale Clienti",
+      "logoAlt": "Logo del portale clienti",
       "emailLabel": "E-mail",
       "emailPlaceholder": "Inserisci la tua email",
       "sendResetButton": "Invia link di reset",
@@ -542,23 +544,27 @@
       "resetExpiration": "1 ora",
       "verificationExpiration": "24 ore",
       "superadminRole": "Ruolo di superamministratore"
-    }
+    },
+    "clientLogoAlt": "Logo aziendale",
+    "logoAlt": "Logo",
+    "errorTitle": "Errore"
   },
   "account": {
     "title": "Account",
     "notAvailable": "N/D",
     "licenseManagement": {
       "title": "Account",
-      "subtitle": "La gestione delle licenze è disponibile nel Portale MSP",
+      "subtitle": "La gestione delle licenze è disponibile nel portale MSP",
       "howToPurchaseTitle": "Come acquistare licenze aggiuntive:",
-      "step1": "Accedi al Portale MSP (se hai accesso amministratore)",
+      "howToPurchaseDescription": "Le licenze si acquistano nel portale MSP. Questi sono i passaggi da seguire lì.",
+      "step1": "Accedi al portale MSP (se hai accesso amministratore)",
       "step2": "Vai a Impostazioni → Gestione account",
       "step3": "Fai clic su \"Aggiungi licenze\" per acquistare altre licenze",
       "step4": "Completa il processo di acquisto",
       "needHelpTitle": "Hai bisogno di aiuto?",
       "needHelpDescription": "Solo gli utenti con permessi di gestione account possono acquistare licenze. Se non hai accesso, contatta il tuo amministratore AlgaPSA.",
       "backToDashboard": "Torna alla dashboard",
-      "goToMSPPortal": "Vai al Portale MSP",
+      "goToMSPPortal": "Vai al portale MSP",
       "signingOut": "Disconnessione in corso..."
     },
     "services": {
@@ -605,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Conto bancario statunitense",
+      "bankVerification": {
+        "pending": "Verifica in sospeso",
+        "expired": "Verifica scaduta",
+        "update": "Aggiorna o rinnova l’autorizzazione",
+        "usdOnly": "Il pagamento automatico richiede la fatturazione in USD"
+      },
+      "cardStopped": "Non è possibile effettuare addebiti. Aggiungi di nuovo questa carta o usane un'altra.",
       "loadError": "Impossibile caricare i dati di fatturazione",
       "addPaymentError": "Impossibile aggiungere il metodo di pagamento",
       "removePaymentError": "Impossibile rimuovere il metodo di pagamento",
@@ -623,6 +637,7 @@
         "paysFor": "Paga per {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Aggiungi conto bancario statunitense",
         "setDefault": "Imposta come predefinito",
         "remove": "Rimuovi",
         "addPaymentMethod": "Aggiungi metodo di pagamento",
@@ -634,11 +649,16 @@
         "error": "Non è stato possibile salvare la carta. Riprova."
       },
       "autopay": {
+        "bankConsent": "Autorizzo addebiti bancari ricorrenti per le fatture finalizzate.",
+        "changeBankAccount": "Usa questo conto bancario per il pagamento automatico",
+        "noPaymentMethods": "Aggiungi un metodo di pagamento idoneo per attivare il pagamento automatico.",
         "title": "Metodi di pagamento e pagamento automatico",
         "loading": "Caricamento dei metodi di pagamento…",
         "profileUnavailable": "I metodi di pagamento e le impostazioni del pagamento automatico non sono disponibili per questo profilo di fatturazione.",
         "cardFallback": "Carta",
         "enrolled": "Il pagamento automatico è attivo.",
+        "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Aggiungi di nuovo questo metodo di pagamento, quindi sceglilo per il pagamento automatico.",
+        "notCollectingCard": "Il pagamento automatico non sta incassando: non è possibile effettuare addebiti su {{method}}. Aggiungi di nuovo questa carta o usane un'altra, quindi sceglila per il pagamento automatico.",
         "disable": "Disattiva il pagamento automatico",
         "consent": "Autorizzo addebiti ricorrenti su questa carta per le fatture finalizzate.",
         "enable": "Attiva il pagamento automatico",
@@ -659,7 +679,8 @@
         "notPayable": "Questa fattura non può più essere pagata con questo link. Potrebbe essere già pagata o non più disponibile per il pagamento online.",
         "unavailable": "Non è stato possibile aprire la pagina di pagamento. Riprova tra qualche minuto.",
         "viewInPortal": "Visualizza la fattura nel portale clienti",
-        "contactProvider": "Contatta il tuo fornitore di fatturazione per ottenere un nuovo link."
+        "contactProvider": "Contatta il tuo fornitore di fatturazione per ottenere un nuovo link.",
+        "paymentPending": "È già in corso un pagamento bancario per questa fattura."
       },
       "fields": {
         "cardNumber": "Numero carta",
@@ -737,7 +758,13 @@
           "dueDateSummary": "Alla scadenza (preavviso di {{days}} g)",
           "finalization": "Alla finalizzazione",
           "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
-        }
+        },
+        "loadError": "Impossibile caricare le impostazioni di pagamento AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Controlla l’e-mail di Stripe per completare la verifica del conto bancario.",
+        "verified": "Conto bancario verificato e salvato.",
+        "unavailable": "Il conto bancario non è disponibile per il pagamento automatico. Verificalo o aggiungi di nuovo un conto bancario."
       }
     }
   },
@@ -777,7 +804,9 @@
   },
   "profile": {
     "title": "Il mio profilo",
+    "pageDescription": "Gestisci i tuoi dati personali, la password e le notifiche.",
     "personalInfo": "Informazioni personali",
+    "personalInfoDescription": "Il tuo nome, il tuo numero di telefono e il tuo fuso orario nel portale, e l'indirizzo email con cui accedi.",
     "contactInfo": "Informazioni di contatto",
     "clientInfo": "Informazioni sull'azienda",
     "preferences": "Preferenze",
@@ -795,7 +824,7 @@
       "client": "Azienda",
       "address": "Indirizzo",
       "city": "Città",
-      "state": "Stato/Provincia",
+      "state": "Stato/provincia",
       "postalCode": "CAP",
       "country": "Paese",
       "timezone": "Fuso orario",
@@ -828,6 +857,7 @@
       "unreadCount_one": "{{count}} notifica non letta",
       "unreadCount_other": "{{count}} notifiche non lette",
       "title": "Impostazioni notifiche",
+      "description": "Scegli quali notifiche ricevere via email e quali nel portale clienti. Questo cambia solo le tue notifiche.",
       "email": "Notifiche email",
       "ticketUpdates": "Aggiornamenti ticket",
       "projectUpdates": "Aggiornamenti progetto",
@@ -839,8 +869,6 @@
       "unreadCount_many": "{{count}} notifiche non lette"
     },
     "actions": {
-      "save": "Salva modifiche",
-      "cancel": "Annulla",
       "edit": "Modifica profilo",
       "uploadPhoto": "Carica foto",
       "removePhoto": "Rimuovi foto"
@@ -857,7 +885,9 @@
       "userNotFound": "Utente non trovato",
       "loadError": "Impossibile caricare il profilo",
       "loading": "Caricamento profilo...",
-      "avatarDescription": "Questo avatar viene mostrato al personale MSP quando consulta le tue informazioni di contatto."
+      "avatarDescription": "Questo avatar viene mostrato al personale MSP quando consulta le tue informazioni di contatto.",
+      "scimManagedInactive": "Questo utente è inattivo nella directory connessa. Occorre prima riattivarlo in tale directory o scollegare la gestione SCIM.",
+      "permissionDenied": "Non hai l’autorizzazione per aggiornare questo profilo"
     },
     "imageUpload": {
       "uploadAvatar": "Carica avatar",
@@ -895,7 +925,10 @@
       "recropError": "Impossibile aggiornare il simbolo.",
       "fileNameLabel": "File memorizzato",
       "changeLogo": "Cambia logo",
-      "changeAvatar": "Cambia avatar"
+      "changeAvatar": "Cambia avatar",
+      "logoLinked": "Logo collegato correttamente",
+      "avatarLinked": "Avatar collegato correttamente",
+      "linkError": "Impossibile collegare il documento"
     },
     "validation": {
       "clientNameRequired": "Il nome dell'azienda è obbligatorio",
@@ -914,7 +947,7 @@
       "account": "Account",
       "clientDetails": "Dettagli aziendali",
       "userManagement": "Gestione utenti",
-      "visibilityGroups": "Gruppi di visibilità"
+      "visibilityGroups": "Gruppi di contatti"
     },
     "fields": {
       "clientLogo": "Logo aziendale",
@@ -939,6 +972,7 @@
       "title": "Gestione utenti",
       "searchUsers": "Cerca utenti",
       "addNewUser": "Aggiungi nuovo utente",
+      "newUser": "Nuovo utente",
       "addUser": "Aggiungi utente",
       "editUser": "Modifica utente",
       "removeUser": "Rimuovi utente",
@@ -976,9 +1010,10 @@
       "reportsToCycle": "Questo creerebbe una catena di riporto circolare",
       "createError": "Impossibile creare l'utente",
       "deleteError": "Impossibile eliminare l'utente",
+      "updateFailed": "Impossibile aggiornare l'utente",
       "reportsTo": "Riporta a",
       "noManager": "Nessun responsabile",
-      "reportsToHelp": "Un responsabile può vedere i ticket, i dispositivi e i progetti delle persone che riportano a lui, quando il suo gruppo di visibilità è limitato ai propri dati.",
+      "reportsToHelp": "Un responsabile può vedere le richieste di servizio di tutte le persone che riportano a lui, direttamente o indirettamente, incluse le risposte. Questo vale anche senza un gruppo di contatti. Può vedere anche i ticket, i dispositivi e i progetti di queste persone, quando il suo gruppo di contatti è limitato ai propri dati.",
       "locations": "Sedi",
       "primaryLocation": "Principale",
       "remote": "Remota",
@@ -1017,7 +1052,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Salva modifiche",
       "failedToLoad": "Impossibile caricare le informazioni dell'account",
       "updateSuccess": "Impostazioni aziendali aggiornate correttamente",
       "userAdded": "Utente aggiunto correttamente",
@@ -1029,45 +1063,36 @@
       "updateError": "Impossibile aggiornare i dettagli dell'azienda"
     },
     "visibilityGroups": {
-      "title": "Gruppi di visibilità",
-      "description": "Gestisci a quali bacheche dei ticket può accedere ciascun contatto del portale clienti.",
+      "title": "Gruppi di contatti",
+      "description": "Raggruppa i contatti e scegli cosa vede ogni gruppo nel portale clienti.",
       "nameLabel": "Nome",
       "descriptionLabel": "Descrizione",
       "boardLabel": "Bacheche",
       "noBoards": "Nessuna bacheca disponibile",
-      "loadError": "Impossibile caricare i gruppi di visibilità",
-      "empty": "Ancora nessun gruppo di visibilità.",
+      "loadError": "Impossibile caricare i gruppi di contatti",
+      "empty": "Ancora nessun gruppo di contatti.",
       "loading": "Caricamento gruppi…",
       "boardCount": "bacheche",
       "assignmentCount": "contatti assegnati",
       "edit": "Modifica",
       "delete": "Elimina",
-      "deleteDialogTitle": "Elimina gruppo di visibilità",
-      "deleteConfirm": "Eliminare questo gruppo di visibilità?",
-      "deleteAssignedError": "Questo gruppo di visibilità è ancora assegnato a uno o più contatti.",
-      "deleteMissingError": "Questo gruppo di visibilità non esiste più.",
-      "deleteSuccess": "Gruppo di visibilità eliminato",
-      "deleteError": "Impossibile eliminare il gruppo di visibilità",
+      "deleteDialogTitle": "Elimina gruppo di contatti",
+      "deleteConfirm": "Eliminare questo gruppo di contatti?",
+      "deleteMissingError": "Questo gruppo di contatti non esiste più.",
+      "deleteSuccess": "Gruppo di contatti eliminato",
+      "deleteError": "Impossibile eliminare il gruppo di contatti",
       "save": "Salva gruppo",
       "create": "Crea gruppo",
-      "nameRequired": "Il nome del gruppo di visibilità è obbligatorio",
-      "saveError": "Impossibile salvare il gruppo di visibilità",
-      "updateSuccess": "Gruppo di visibilità aggiornato",
-      "createSuccess": "Gruppo di visibilità creato",
-      "assignmentsTitle": "Assegnazioni contatto",
-      "assignmentsDescription": "Assegna a ogni contatto un gruppo di visibilità o mantieni l'accesso completo.",
-      "noContacts": "Nessun contatto disponibile.",
-      "assignmentLabel": "Gruppo assegnato",
-      "fullAccess": "Accesso completo",
+      "nameRequired": "Il nome del gruppo di contatti è obbligatorio",
+      "saveError": "Impossibile salvare il gruppo di contatti",
+      "updateSuccess": "Gruppo di contatti aggiornato",
+      "createSuccess": "Gruppo di contatti creato",
       "cancel": "Annulla",
-      "assignSuccess": "Assegnazione visibilità contatto aggiornata",
-      "assignError": "Impossibile assegnare il gruppo di visibilità",
       "scopeLabel": "Visibilità dei ticket",
       "scopeClient": "Tutti i ticket di questo cliente",
       "scopeContact": "Solo i propri ticket",
       "scopeClientDescription": "I membri vedono tutti i ticket di questo cliente nelle bacheche selezionate.",
       "scopeContactDescription": "I membri vedono i ticket di cui sono il contatto, i ticket delle persone che riportano a loro e i ticket che seguono. Gli amministratori del cliente vedono sempre tutto sulle bacheche selezionate, inclusi i ticket senza contatto.",
-      "assignmentHelp": "Assegna un gruppo per limitare le bacheche e ciò che questa persona vede di ticket, dispositivi e progetti, oppure mantieni l’accesso completo al cliente.",
       "boardHiddenFromPortal": "Nascosta dal portale clienti",
       "assetScopeLabel": "Visibilità dei dispositivi",
       "assetScopeClient": "Tutti i dispositivi di questo cliente",
@@ -1079,19 +1104,70 @@
       "projectScopeContact": "Solo i propri progetti",
       "projectScopeClientDescription": "I membri vedono tutti i progetti di questo cliente.",
       "projectScopeContactDescription": "I membri vedono solo i progetti il cui contatto sono loro stessi o una persona che riporta a loro. I progetti senza contatto sono nascosti. Gli amministratori del cliente vedono sempre tutto.",
-      "scopeSummary": "Ticket: {{tickets}} · Dispositivi: {{devices}} · Progetti: {{projects}}",
+      "scopeSummary": "Ticket: {{tickets}} · Dispositivi: {{devices}} · Progetti: {{projects}} · Richieste di servizio: {{serviceRequests}}",
       "scopeSummaryAll": "Tutti",
-      "scopeSummaryOwn": "Propri"
+      "scopeSummaryOwn": "Propri",
+      "serviceRequestScopeLabel": "Visibilità delle richieste di servizio",
+      "serviceRequestScopeClient": "Tutta l’azienda",
+      "serviceRequestScopeContact": "Richieste proprie e del team",
+      "serviceRequestScopeGroup": "Gruppo di contatti e team",
+      "serviceRequestScopeClientDescription": "I membri possono vedere tutte le richieste di servizio di questa azienda, incluse quelle senza un contatto associato.",
+      "serviceRequestScopeContactDescription": "I membri possono vedere le proprie richieste di servizio e quelle dei loro collaboratori diretti e indiretti. Gli amministratori del cliente vedono sempre tutto.",
+      "serviceRequestScopeGroupDescription": "I membri possono vedere le proprie richieste di servizio, quelle dei loro collaboratori diretti e indiretti e quelle dei contatti di questo gruppo di contatti. Gli amministratori del cliente vedono sempre tutto.",
+      "serviceRequestScopeHelp": "Vale anche se il gruppo non limita il portale.",
+      "serviceRequestSummary": "Richieste di servizio: {{serviceRequests}}",
+      "scopeSummaryGroup": "Del gruppo e del team",
+      "serviceRequestSummaryClient": "Tutta l’azienda",
+      "serviceRequestSummaryContact": "Proprie e del team",
+      "portalSection": "Visibilità nel portale",
+      "limitPortalLabel": "Limita ciò che i membri vedono nel portale clienti",
+      "limitOffNote": "Questo gruppo non limita i ticket, i dispositivi e i progetti che i suoi membri vedono nel portale clienti.",
+      "noBoardsWarning": "Questo gruppo non mostra alcun ticket ai suoi membri nel portale clienti.",
+      "portalVisibilityNotLimited": "Visibilità nel portale: non limitata",
+      "deleteMembers": "Questi contatti vengono rimossi dal gruppo:",
+      "deleteFullAccessNote": "I membri che nessun altro gruppo limita vedono tutti i ticket, i dispositivi e i progetti di questo cliente nel portale clienti.",
+      "deleteSharedRequestsNote": "I membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
+      "deleteAllRequestsNote": "I membri vedono quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
+      "deleteForms": "Moduli di richiesta di servizio proposti a questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
+      "deleteDefault": "Questo è il gruppo predefinito per i nuovi ticket. In seguito non verranno più condivisi automaticamente con un gruppo.",
+      "deleteTickets": "Ticket condivisi con questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
+      "showMembers": "Mostra membri",
+      "hideMembers": "Nascondi membri",
+      "noMembers": "Ancora nessun membro",
+      "addMember": "Aggiungi",
+      "addMemberLabel": "Aggiungi un contatto",
+      "addMemberPlaceholder": "Seleziona un contatto",
+      "addMemberEmpty": "Nessun contatto da aggiungere",
+      "removeMember": "Rimuovi",
+      "removeMemberLabel": "Rimuovi {{name}} dal gruppo",
+      "removeTitle": "Rimuovere dal gruppo?",
+      "removeMessage": "{{name}} esce da questo gruppo.",
+      "removeFullAccessNote": "Se nessun altro gruppo pone limiti, vede tutti i ticket, i dispositivi e i progetti di questo cliente nel portale clienti.",
+      "removeSharedRequestsNote": "{{name}} e gli altri membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
+      "removeAllRequestsNote": "{{name}} vede quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
+      "memberAdded": "Contatto aggiunto al gruppo",
+      "memberRemoved": "Contatto rimosso dal gruppo",
+      "memberFailed": "Impossibile modificare i membri del gruppo"
     },
     "domain": {
       "title": "Dominio personalizzato",
       "description": "I clienti con piano Pro possono ospitare il portale su un dominio personalizzato. Il tuo indirizzo ospitato predefinito è mostrato qui sotto.",
       "defaultAddressLabel": "Indirizzo predefinito del portale",
       "upgradeHint": "Passa al piano Pro per configurare un dominio del portale clienti con il tuo marchio e certificati automatici."
+    },
+    "groupDescriptions": {
+      "account": "Il nome e il sito web che il tuo fornitore di servizi ha registrato per la tua azienda.",
+      "contractLine": "La linea di contratto che hai ora e ogni quanto viene fatturata.",
+      "invoices": "Fino a dieci delle fatture finalizzate della tua azienda, con importo e stato.",
+      "logo": "Il tuo fornitore di servizi vede questo logo accanto al nome della tua azienda.",
+      "details": "Ciò che il tuo fornitore di servizi ha registrato sulla tua azienda. Vede le tue modifiche appena salvi.",
+      "locations": "Le sedi della tua azienda e i relativi indirizzi, come li vede il tuo fornitore di servizi.",
+      "userManagement": "Le persone della tua azienda che hanno un account del portale clienti e i loro ruoli."
     }
   },
   "notifications": {
     "title": "Notifiche",
+    "description": "Le notifiche che hai ricevuto nel portale clienti, a partire dalle più recenti.",
     "bellUnreadAria": "Notifiche ({{unread}} non lette)",
     "unreadDot": "Notifiche non lette",
     "reconnecting": "Riconnessione...",
@@ -1134,25 +1210,16 @@
     "needsAttention": "Richiede attenzione ({{count}})",
     "lowPriority": "Priorità bassa ({{count}})",
     "filters": {
-      "title": "Filtra notifiche",
-      "description": "Seleziona i criteri per filtrare le attività di notifica.",
-      "statusLabel": "Stato",
-      "unreadOnly": "Solo non lette",
-      "showRead": "Mostra lette",
       "categoryLabel": "Categoria",
       "allCategories": "Tutte le categorie",
-      "categoryPlaceholder": "Seleziona categoria...",
       "dateRangeLabel": "Intervallo date",
       "priorityLabel": "Priorità",
-      "allPriorities": "Tutte le priorità",
-      "priorityPlaceholder": "Seleziona priorità...",
-      "reset": "Reimposta",
-      "cancel": "Annulla",
-      "apply": "Applica filtri"
+      "allPriorities": "Tutte le priorità"
     },
     "card": {
       "unread": "Non letta",
-      "noMessage": "Nessun messaggio"
+      "noMessage": "Nessun messaggio",
+      "priority": "Priorità: {{priority}}"
     },
     "unreadCount_few": "{{count}} notifiche non lette",
     "unreadCount_many": "{{count}} notifiche non lette",
@@ -1220,7 +1287,7 @@
         "status": "Stato",
         "date": "Data"
       },
-      "draftQuote": "Preventivo in bozza {{count}}",
+      "draftQuote": "Preventivo in bozza {{quoteId}}",
       "empty": "Nessun preventivo trovato",
       "errors": {
         "loadFailed": "Impossibile caricare i preventivi"
@@ -1351,6 +1418,9 @@
     "account": {
       "userNotLinkedToContact": "Il suo utente del portale non è collegato ad alcun contatto. Contatti l’assistenza se il problema persiste.",
       "userNotLinkedToClient": "Il suo utente del portale non è collegato ad alcun account cliente. Contatti l’assistenza se il problema persiste.",
+      "billingProfileAccessDenied": "Non hai accesso a questo profilo di fatturazione.",
+      "autopayProfileLoadFailed": "Impossibile caricare le impostazioni di pagamento automatico per un profilo di fatturazione. Riprova.",
+      "savedPaymentMethodsLoadFailed": "Impossibile caricare i metodi di pagamento salvati. Riprova.",
       "contactNotLinkedToClient": "Il suo contatto non è collegato ad alcun account cliente. Contatti l’assistenza se il problema persiste.",
       "clientNotFound": "Account cliente non trovato. Potrebbe essere stato eliminato o potrebbe non avervi più accesso.",
       "serviceNotFound": "Servizio non trovato o non più attivo. Aggiornare la pagina e riprovare.",
@@ -1367,9 +1437,13 @@
       "invoiceData": "Accesso non autorizzato ai dati della fattura",
       "billingData": "Accesso non autorizzato ai dati di fatturazione",
       "settingsUpdate": "Non ha l’autorizzazione per modificare queste impostazioni.",
+      "settingsRead": "Non ha l’autorizzazione per visualizzare queste impostazioni.",
+      "mspOnly": "Gli avvisi del portale clienti possono essere gestiti solo dagli utenti MSP.",
       "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione",
       "warrantyReport": "Permesso negato: il report sulla scadenza della garanzia non è attivo per il tuo account",
-      "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account"
+      "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account",
+      "reports": "Non autorizzato a visualizzare i report del portale clienti",
+      "reportDisabled": "Questo report non è disponibile nel tuo portale"
     },
     "billing": {
       "quoteNotFound": "Preventivo non trovato o accesso negato",
@@ -1388,22 +1462,52 @@
       "statusNotPortalSelectable": "Questo stato non può essere selezionato dal portale clienti"
     },
     "visibilityGroups": {
-      "checkDetails": "Verificare i dati del gruppo di visibilità e riprovare.",
+      "checkDetails": "Verificare i dati del gruppo di contatti e riprovare.",
       "boardsUnavailable": "Una o più bacheche selezionate non sono più disponibili. Aggiornare la pagina e riprovare.",
       "contactNotFound": "Contatto non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
-      "otherClient": "Non ha l’autorizzazione per gestire i gruppi di visibilità di un altro cliente.",
-      "selectClientOrContact": "Selezionare un cliente o un contatto prima di gestire i gruppi di visibilità.",
-      "groupNotFound": "Gruppo di visibilità non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
-      "groupNotValidForContact": "Il gruppo di visibilità selezionato non è valido per questo contatto. Aggiornare la pagina e riprovare.",
-      "missingField": "Manca un campo obbligatorio del gruppo di visibilità.",
-      "missingFieldNamed": "Manca un campo obbligatorio del gruppo di visibilità: {{field}}.",
-      "recordInvalid": "Uno dei record del gruppo di visibilità selezionati non è più valido. Aggiornare la pagina e riprovare.",
-      "duplicate": "Esiste già un gruppo di visibilità con questi dati per questo cliente.",
-      "invalidData": "Dati del gruppo di visibilità non validi. Verificare i dati del gruppo e le bacheche selezionate."
+      "otherClient": "Non ha l’autorizzazione per gestire i gruppi di contatti di un altro cliente.",
+      "selectClientOrContact": "Selezionare un cliente o un contatto prima di gestire i gruppi di contatti.",
+      "groupNotFound": "Gruppo di contatti non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",
+      "groupNotValidForContact": "Il gruppo di contatti selezionato non è valido per questo contatto. Aggiornare la pagina e riprovare.",
+      "missingField": "Manca un campo obbligatorio del gruppo di contatti.",
+      "missingFieldNamed": "Manca un campo obbligatorio del gruppo di contatti: {{field}}.",
+      "recordInvalid": "Uno dei record del gruppo di contatti selezionati non è più valido. Aggiornare la pagina e riprovare.",
+      "duplicate": "Esiste già un gruppo di contatti con questi dati per questo cliente.",
+      "invalidData": "Dati del gruppo di contatti non validi. Verificare i dati del gruppo e le bacheche selezionate."
     },
     "roles": {
       "lastMspAdmin": "Un tenant deve mantenere almeno un utente MSP Admin attivo.",
       "lastRole": "Un utente deve mantenere almeno un ruolo. Assegnare prima un altro ruolo, quindi rimuovere questo."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "unauthorized": "Non autorizzato",
+      "billingPermissionDenied": "Accesso non autorizzato ai dati di fatturazione",
+      "invalidInput": "Richiesta non valida.",
+      "invalidPolicy": "Impostazioni di pagamento automatico non valide.",
+      "profileAccessDenied": "Non hai accesso a quel profilo di fatturazione.",
+      "unavailable": "AlgaPay non è al momento disponibile per questo account.",
+      "remote": "Non è stato possibile completare la richiesta AlgaPay. Riprova.",
+      "failed": "Non è stato possibile completare la richiesta di pagamento. Riprova.",
+      "notConfigured": "AlgaPay non è configurato per questa installazione.",
+      "profileNotFound": "Profilo di fatturazione non trovato.",
+      "directMandateActive": "Questo profilo di fatturazione utilizza un mandato diretto di pagamento automatico. Continua a usare i controlli di pagamento diretto esistenti.",
+      "directMandateInUse": "Questo profilo di fatturazione utilizza un mandato diretto di pagamento automatico.",
+      "connectionNotReadyForPayer": "La connessione ad AlgaPay non è pronta per il self-service del pagatore.",
+      "noPaymentMethods": "Nessun metodo di pagamento online è abilitato per questa connessione AlgaPay.",
+      "autopayNotEnabled": "Il pagamento automatico AlgaPay non è abilitato per questa connessione esercente.",
+      "invalidSessionUrl": "AlgaPay ha restituito un URL non valido per la sessione ospitata del pagatore.",
+      "connectionNotReady": "La connessione ad AlgaPay non è pronta.",
+      "authorizationMissing": "Non esiste alcuna autorizzazione AlgaPay per questo profilo di fatturazione.",
+      "invoiceNotFound": "Fattura non trovata.",
+      "invoiceProfileNotFound": "Profilo di fatturazione non trovato per la fattura.",
+      "invoiceProfileAccessDenied": "Non hai accesso al profilo di fatturazione di questa fattura.",
+      "invoiceNotApprovable": "La fattura non è idonea all’approvazione del pagamento automatico.",
+      "invoiceNoBalance": "La fattura non ha un saldo positivo da incassare.",
+      "invoiceNotDelegated": "La fattura non è attualmente delegata ad AlgaPay.",
+      "invoiceAuthorizationRequired": "Per approvare questa fattura è richiesta un’autorizzazione al pagamento automatico AlgaPay attiva.",
+      "invoiceCurrencyMismatch": "La valuta della fattura non corrisponde a quella dell’autorizzazione al pagamento automatico.",
+      "capNotApplicable": "Questa fattura non supera il limite di approvazione del pagamento automatico del profilo di fatturazione."
     }
   },
   "reports": {
@@ -1450,13 +1554,11 @@
       "description": "Che cosa ha trovato un sopralluogo della tua sede, che cosa non ha trovato e che cosa non era previsto.",
       "detailTitle": "Audit di sede",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Ogni audit elenca i dispositivi trovati in una sede e quelli non trovati.",
       "empty": "Il tuo fornitore non ha ancora condiviso alcun audit di sede con te.",
       "emptyRestricted": "Un audit di sede riguarda tutti i dispositivi di una sede, quindi viene mostrato solo a chi può vedere tutti i tuoi dispositivi. Il tuo accesso è limitato ad alcuni di essi.",
       "truncated": "Vengono mostrati {{count}} dispositivi, prima quelli mancanti e inattesi; i conteggi sopra riguardano l’intero audit.",
       "noLocation": "Tutte le sedi",
       "auditedOn": "Verificato il {{date}}",
-      "backToList": "Torna agli audit di sede",
       "unavailable": "Questo audit di sede non è più disponibile.",
       "sectionEmpty": "Niente in questo elenco.",
       "redactedDevice": "Un dispositivo che non fa parte del tuo inventario",
@@ -1472,6 +1574,69 @@
         "result": "Risultato",
         "audited": "Data della verifica"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Ultimi {{count}} giorni",
+      "from": "Data di inizio",
+      "to": "Data di fine",
+      "errors": {
+        "malformed": "Impossibile leggere l'intervallo di date personalizzato. Scegli di nuovo entrambe le date.",
+        "backwards": "La data di fine è precedente alla data di inizio.",
+        "tooLong": "Un intervallo di date personalizzato può coprire al massimo {{maxDays}} giorni.",
+        "startsInFuture": "L'intervallo di date personalizzato inizia dopo oggi, quindi non c'è ancora nulla da riportare."
+      }
+    },
+    "serviceSummary": {
+      "title": "Riepilogo servizio",
+      "period": "Dal {{start}} al {{end}}",
+      "sections": {
+        "tickets": "Richieste di assistenza",
+        "sla": "Livelli di servizio",
+        "hours": "Ore per servizio",
+        "buckets": "Ore prepagate",
+        "projects": "Progetti",
+        "csat": "I tuoi riscontri"
+      },
+      "metrics": {
+        "opened": "Aperti",
+        "closed": "Chiusi",
+        "openAtEnd": "Ancora aperti",
+        "responseRate": "Risposta nei tempi",
+        "resolutionRate": "Risoluzione nei tempi",
+        "avgResponse": "Risposta media",
+        "avgResolution": "Risoluzione media",
+        "totalHours": "Ore totali",
+        "billableHours": "Ore fatturabili",
+        "projectsOpen": "Progetti aperti",
+        "projectsCompleted": "Progetti completati nel periodo",
+        "csatPeriod": "Valutazione media",
+        "csatResponses": "Risposte",
+        "csatAllTime": "Media storica"
+      },
+      "bucketLine": "{{used}} utilizzate su {{purchased}} — {{remaining}} rimanenti",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Nessuna ora registrata in questo periodo.",
+        "noBuckets": "Non hai pacchetti di ore prepagate.",
+        "noProjects": "Nessun progetto in questo periodo."
+      },
+      "omitted": "{{section}} non è incluso in questo report.",
+      "hours": {
+        "noService": "Altri lavori"
+      },
+      "description": "Assistenza, livelli di servizio, ore e progetti per il suo account.",
+      "noStatus": "Nessuno stato",
+      "rollover": "Riportate: {{hours}}",
+      "completedInPeriod": "Completato nel periodo",
+      "periodUsageNote": "Il consumo si riferisce al periodo selezionato. Le disponibilità si basano sulla configurazione attuale del contratto; le ore residue sono calcolate alla fine del periodo.",
+      "completionHistoryNote": "I completamenti si basano sui cambiamenti di stato registrati. I progetti precedenti senza cronologia sono esclusi dal conteggio dei completamenti."
     }
   }
 }

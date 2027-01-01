@@ -132,22 +132,35 @@ export async function resolveServicePrincipalApiContext<TUser = unknown>(
   };
 }
 
+export type ServicePrincipalGateDecision =
+  | { allowed: true }
+  | { allowed: false; reason: 'type' | 'tier' | 'archived' };
+
 /**
- * True only for an active service principal whose tenant is currently entitled to
- * service principals (PRD R6.0a: Pro is required, with no grandfathering or grace
- * period, so a key that was valid while the tenant was on Pro stops working on the
- * next authentication below Pro). Archived principals have no keys and are refused
- * here as well; a tier lookup failure refuses the key rather than admitting it.
+ * Whether the owner is an active service principal whose tenant is currently entitled to service
+ * principals (PRD R6.0a: Pro is required, with no grandfathering or grace period, so a key that was
+ * valid while the tenant was on Pro stops working on the next authentication below Pro). Throws when
+ * the tier or the principal cannot be read, so a caller can tell a refusal from a fault.
  */
-export async function servicePrincipalKeyGate(owner: BoundaryKeyGateOwner): Promise<boolean> {
-  if (owner.user_type !== 'service' || owner.is_inactive) return false;
+export async function evaluateServicePrincipalKeyGate(
+  owner: BoundaryKeyGateOwner,
+): Promise<ServicePrincipalGateDecision> {
+  if (owner.user_type !== 'service' || owner.is_inactive) return { allowed: false, reason: 'type' };
   try {
     await assertTenantTierAccess(owner.tenant, TIER_FEATURES.SERVICE_PRINCIPALS);
-  } catch {
-    return false;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === 'TIER_ACCESS_DENIED') return { allowed: false, reason: 'tier' };
+    throw error;
   }
+  return (await loadActivePrincipal(owner.tenant, owner.user_id))
+    ? { allowed: true }
+    : { allowed: false, reason: 'archived' };
+}
+
+/** {@link evaluateServicePrincipalKeyGate} for key authentication: a failed lookup refuses the key. */
+export async function servicePrincipalKeyGate(owner: BoundaryKeyGateOwner): Promise<boolean> {
   try {
-    return (await loadActivePrincipal(owner.tenant, owner.user_id)) !== null;
+    return (await evaluateServicePrincipalKeyGate(owner)).allowed;
   } catch {
     return false;
   }

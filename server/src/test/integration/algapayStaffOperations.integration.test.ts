@@ -20,7 +20,6 @@ import {
   AlgaPayConnectionService,
   AlgaPaySyncEngine,
   algaPayCredentialsSecretName,
-  algaPayPollHandleSecretName,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
   createKnexAlgaPaySyncStore,
@@ -35,6 +34,7 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -280,7 +280,7 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
   async function connectTenant(tenant: string) {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', { pollHandle: handle });
     await connService.poll(tenant, connId);
     const row = await db('algapay_connections')
@@ -313,6 +313,10 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
     const amount = params.amount ?? 150000;
     const currency = params.currency ?? 'USD';
 
+    const profile = await db('client_billing_profiles').where({ tenant: params.tenant, client_id: clientId, is_default: true }).first();
+    const [{ billing_profile_id: profileId }] = profile ? [profile] : await db('client_billing_profiles').insert({
+      tenant: params.tenant, client_id: clientId, name: 'Billing', is_default: true,
+    }).returning('billing_profile_id');
     await db('invoices').insert({
       tenant: params.tenant,
       invoice_id: invoiceId,
@@ -320,11 +324,20 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       invoice_date: host.clock.now(),
       due_date: host.clock.now(),
       finalized_at: host.clock.now(),
+      billing_profile_id: profileId,
+      invoice_type: 'standard',
+      subtotal: amount,
+      tax: 0,
       total_amount: amount,
       credit_applied: 0,
       status: 'sent',
       client_id: clientId,
       currency_code: currency,
+    });
+
+    await db('invoice_charges').insert({
+      tenant: params.tenant, invoice_id: invoiceId, item_id: randomUUID(), description: 'Finalized service',
+      quantity: 1, unit_price: amount, net_amount: amount, total_price: amount, tax_amount: 0, is_taxable: false,
     });
 
     const pinned = await pinInvoiceDelegation(syncStore, CONFIG, {
@@ -1158,6 +1171,25 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       permissions: ['algapay:refund', 'algapay:withdraw', 'invoice:read', 'billing:read'],
     });
 
+    const unresolvedRefund = await refundAlgaPayPaymentAction({
+      invoiceId: outSettledInv.invoiceId,
+      paymentId: outPaymentId,
+      amountMinor: 1000,
+      reason: 'Refund before reconciliation',
+    });
+    expect(unresolvedRefund).toHaveProperty('messageKey', 'msp/billing:payments.errors.refundRefreshRequired');
+    expect(await db('algapay_command_outbox')
+      .where({ tenant: tenantA, delegation_id: outSettledInv.delegationId, operation: 'refund.create' })).toEqual([]);
+    setActor({ tenant: tenantA, userId: financeUser, permissions: ['algapay:refund', 'algapay:withdraw', 'invoice:update'] });
+    expect(await resolveAlgaPayReviewDiscrepancyAction({
+      discrepancyId: outDiscrepancy.discrepancy_id,
+      resolutionNote: 'Confirmed the settlement against the AlgaPay record',
+    })).toMatchObject({ discrepancy: { status: 'resolved' } });
+    setActor({
+      tenant: tenantA, userId: financeUser,
+      permissions: ['algapay:refund', 'algapay:withdraw', 'invoice:read', 'billing:read'],
+    });
+
     // Over-refund (> gross) must be rejected before enqueueing
     const overRefund = await refundAlgaPayPaymentAction({
       invoiceId: outSettledInv.invoiceId,
@@ -1179,6 +1211,13 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       expect(validRefund.amountMinor).toBe(35000);
       expect(validRefund.remainingRefundableMinor).toBe(65000);
     }
+
+    const refundCommand = await db('algapay_command_outbox')
+      .where({ tenant: tenantA, delegation_id: outSettledInv.delegationId, operation: 'refund.create' }).first();
+    expect(refundCommand).toMatchObject({
+      status: 'succeeded',
+      payload: { remote_transaction_id: expect.any(String), remote_refund_id: expect.any(String) },
+    });
 
     // Immediately AFTER refundAlgaPayPaymentAction returns and BEFORE pollEvents() ingests refund.succeeded:
     // (a) Timeline and Overview read models must already reflect the reduced remainingRefundableMinor (65000)
@@ -1256,7 +1295,10 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       .first();
     expect(refundAudit).toBeDefined();
     expect(refundAudit.user_id).toBe(financeUser);
+    expect(refundAudit.record_id).toBe(refundCommand.command_id);
     expect(refundAudit.details?.action).toBe('algapay.refund_requested');
+    expect(refundAudit.details?.intent).toBe('legacy_refund');
+    expect(refundCommand.payload).not.toHaveProperty('intent');
     expect(refundAudit.details?.reason).toBe('Partial SLA credit approved by finance');
     expect(refundAudit.details?.payment_id).toBe(outPaymentId);
     expect(refundAudit.details?.amount_minor).toBe(35000);
@@ -1269,6 +1311,31 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       reason: 'Exceeds remaining after partial refund',
     });
     expect('actionError' in secondOverRefund).toBe(true);
+
+    expect(await db('invoices').where({ tenant: tenantA, invoice_id: outSettledInv.invoiceId }).first())
+      .toMatchObject({ status: 'partially_applied', credit_applied: 0, total_amount: '100000' });
+
+    // Replay the markerless command shape through the same handler and posting path.
+    const historicalId = randomUUID();
+    const historicalPayload = { ...refundCommand.payload };
+    delete historicalPayload.remote_refund_id;
+    delete historicalPayload.remote_transaction_id;
+    await db('algapay_command_outbox').insert({
+      tenant: tenantA, connection_id: connectionId, command_id: historicalId, delegation_id: outSettledInv.delegationId,
+      idempotency_key: historicalId, operation: 'refund.create', payload: { ...historicalPayload, amount: 1000 },
+      next_attempt_at: host.clock.now(),
+    });
+    await engine.dispatchOutbox(tenantA, connectionId, { limit: 5 });
+    await engine.pollEvents(tenantA, connectionId);
+    expect(await db('algapay_command_outbox').where({ tenant: tenantA, command_id: historicalId }).first())
+      .toMatchObject({ status: 'succeeded', payload: { remote_refund_id: expect.any(String) } });
+    expect(await db('invoice_payments').where({ tenant: tenantA, invoice_id: outSettledInv.invoiceId }).pluck('amount'))
+      .toEqual(expect.arrayContaining(['100000', '-35000', '-1000']));
+    expect(await db('invoices').where({ tenant: tenantA, invoice_id: outSettledInv.invoiceId }).first())
+      .toMatchObject({ status: 'partially_applied', credit_applied: 0, total_amount: '100000' });
+    expect(await db('credit_tracking').where({ tenant: tenantA, client_id: outSettledInv.clientId })).toEqual([]);
+    expect(await db('credit_allocations').where({ tenant: tenantA, invoice_id: outSettledInv.invoiceId })).toEqual([]);
+    expect(await db('algapay_adjustments').where({ tenant: tenantA, source_invoice_id: outSettledInv.invoiceId })).toEqual([]);
 
     // Disable `refunds` capability locally and verify refund is refused
     const connRow = await db('algapay_connections')

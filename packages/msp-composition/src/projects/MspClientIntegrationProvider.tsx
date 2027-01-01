@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useMemo, type ReactNode } from 'react';
+import { LazyQuickAddContact as QuickAddContact, LazyQuickAddClient as QuickAddClient, LazyClientQuickView as ClientQuickView } from '../lazy';
 import { ClientIntegrationProvider } from '@alga-psa/projects/context/ClientIntegrationContext';
 import type {
   ClientIntegrationContextType,
@@ -8,9 +9,6 @@ import type {
   QuickAddClientRenderProps,
   ClientDetailsRenderProps,
 } from '@alga-psa/projects/context/ClientIntegrationContext';
-import QuickAddContact from '@alga-psa/clients/components/contacts/QuickAddContact';
-import QuickAddClient from '@alga-psa/clients/components/clients/QuickAddClient';
-import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
 import { getContactsByClient, getAllContacts, getClientById } from '@alga-psa/clients/actions/queryActions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { getContactByContactNameId } from '@alga-psa/clients/actions/contact-actions/contactActions';

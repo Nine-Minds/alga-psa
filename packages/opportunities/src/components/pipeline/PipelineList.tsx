@@ -77,6 +77,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.deal', 'Deal'),
       dataIndex: 'title',
+      kind: 'name',
       render: (_v, record) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{record.title}</div>
@@ -113,8 +114,10 @@ export function PipelineList({
     {
       title: t('opportunities.list.stage', 'Stage'),
       dataIndex: 'stage',
+      kind: 'status',
+      keep: 1,
       render: (_v, record) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {record.status === 'won' ? (
             <Badge variant="success" size="sm">{t('opportunities.status.won', 'Won')}</Badge>
           ) : record.status === 'lost' ? (
@@ -135,6 +138,8 @@ export function PipelineList({
     {
       title: t('opportunities.list.confidence', 'Confidence'),
       dataIndex: 'confidence',
+      kind: 'status',
+      keep: 4,
       render: (v) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {t(`opportunities.confidence.${v}`, String(v))}
@@ -144,6 +149,8 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.mrr', 'Recurring')}</span>,
       dataIndex: 'mrr_cents',
+      kind: 'number',
+      keep: 2,
       render: (v, record) => editableValue(record, (
         <>
           {formatCurrencyFromMinorUnits(Number(v), undefined, record.currency_code)}
@@ -154,6 +161,8 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.oneTime', 'One-time')}</span>,
       dataIndex: 'nrr_cents',
+      kind: 'number',
+      keep: 5,
       render: (_v, record) => editableValue(
         record,
         formatCurrencyFromMinorUnits(oneTimeCents(record), undefined, record.currency_code),
@@ -162,9 +171,11 @@ export function PipelineList({
     {
       title: t('opportunities.list.nextAction', 'Next action'),
       dataIndex: 'next_action',
+      kind: 'longText',
+      keep: 3,
       render: (_v, record) =>
         record.next_action ? (
-          <div className="max-w-52">
+          <div>
             <div className="truncate text-sm">{record.next_action}</div>
             {record.next_action_due ? (
               <div className="text-xs text-[rgb(var(--color-text-400))]">
@@ -181,6 +192,8 @@ export function PipelineList({
     {
       title: t('opportunities.list.owner', 'Owner'),
       dataIndex: 'owner_name',
+      kind: 'person',
+      keep: 6,
     },
   ];
   return (
@@ -190,7 +203,7 @@ export function PipelineList({
         // banner keeps the narrowed state visible on screen.
         <div
           id="opportunities-pipeline-stage-filter"
-          className="mb-2 flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]"
+          className="mb-head flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]"
         >
           <span>{t('opportunities.list.stage', 'Stage')}:</span>
           <Badge variant="default-muted" size="sm" className="uppercase tracking-wider">

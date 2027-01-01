@@ -129,7 +129,10 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 vi.mock('../../../../../packages/db/src/lib/tenantDb', () => ({
   tenantDb: (conn: any) => ({ table: conn }),
 }));
-vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
+vi.mock('@alga-psa/core/capability', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/core/capability')>(),
+  isCapabilityServed: async () => true,
+}));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', () => ({ authorizeTicketRecordAccess: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: vi.fn() }));
@@ -276,7 +279,9 @@ describe.each(['REST', 'cached'])('%s team assignment with real close rules', su
       (expectedPrincipal === lead ? [member] : [lead, member]).sort(),
     );
     expect(resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
-    expect(state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master)).toHaveLength(1);
+    const closes = state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master);
+    expect(closes).toHaveLength(1);
+    expect(closes[0].payload.changes.status_id).toMatchObject({ new: closedStatus });
   });
 
   it('rolls back the resolved team and resources when another close rule fails', async () => {

@@ -43,6 +43,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({
   default: toastMock,
   toast: toastMock,
@@ -70,6 +74,18 @@ vi.mock('../../../actions/servicePriceRolloutActions', () => ({
     lineCount: 0,
     byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
   })),
+  getServiceContractUsageBatch: vi.fn(async (ids: string[]) =>
+    Object.fromEntries(
+      (ids ?? []).map((id) => [
+        id,
+        {
+          contractCount: 0,
+          lineCount: 0,
+          byProvenance: { inherited: 0, custom: 0, unreviewed: 0 },
+        },
+      ]),
+    ),
+  ),
   applyServicePriceChange: vi.fn(async () => ({ success: true })),
   previewServicePriceChange: vi.fn(),
 }));
@@ -288,6 +304,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ProductsManager sorting', () => {
   it('sorts on the server and stays on the page the operator is reading', async () => {

@@ -130,7 +130,7 @@ describe('tenantDb facade', () => {
     const query = db.parentScopedTable('tax_holidays as th').where('th.name', 'Holiday');
 
     expect(query.toString()).toContain(
-      `from "tax_holidays" as "th" where exists (select 1 from "tax_rates" as "__th_tenant_parent" where "__th_tenant_parent"."tenant" = 'tenant-1' and "__th_tenant_parent"."tax_rate_id" = "th"."tax_rate_id")`
+      `from "tax_holidays" as "th" where "th"."tax_rate_id" in (select "__th_tenant_parent"."tax_rate_id" from "tax_rates" as "__th_tenant_parent" where "__th_tenant_parent"."tenant" = 'tenant-1')`
     );
     expect(query.toString()).toContain(`"th"."name" = 'Holiday'`);
   });

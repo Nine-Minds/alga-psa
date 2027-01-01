@@ -99,6 +99,8 @@ vi.mock('./DocumentViewer', () => ({ DocumentViewer: () => <div data-testid="vie
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div data-testid="drawer">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -215,7 +217,7 @@ describe('Documents parent integration with batch uploads', () => {
     expect(screen.getByText('Failed')).toBeInTheDocument();
     // Successes refreshed exactly once, and the uploader was not closed early.
     expect(mockEntityRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Browse Files/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Browse files/i })).toBeInTheDocument();
   });
 
   it('refreshes once and closes after an all-success batch', async () => {
@@ -230,7 +232,7 @@ describe('Documents parent integration with batch uploads', () => {
     // Both files completed before the uploader closed.
     expect(mockUpload).toHaveBeenCalledTimes(2);
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Browse Files/i })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: /Browse files/i })).not.toBeInTheDocument(),
     );
   });
 
@@ -246,7 +248,7 @@ describe('Documents parent integration with batch uploads', () => {
     expect(screen.getByText(/don't have permission/)).toBeInTheDocument();
     expect(mockUpload).toHaveBeenCalledTimes(2);
     expect(mockEntityRefresh).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Browse Files/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Browse files/i })).toBeInTheDocument();
   });
 
   it('holds the batch guard until a deferred parent refresh settles', async () => {
@@ -306,6 +308,6 @@ describe('Documents parent integration with batch uploads', () => {
     expect(screen.getByText('good.pdf')).toBeInTheDocument();
     expect(screen.getByText('Uploaded')).toBeInTheDocument();
     expect(screen.queryByText('Failed')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Browse Files/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Browse files/i })).toBeInTheDocument();
   });
 });

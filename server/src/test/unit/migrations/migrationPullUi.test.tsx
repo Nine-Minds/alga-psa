@@ -12,6 +12,7 @@
  * the screens ask for exist in every locale.
  */
 import React from 'react';
+import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,9 +41,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => ({ locale: mocks.locale }),
   useTranslation: () => ({
     i18n: { language: mocks.locale },
-    t: (key: string, options?: Record<string, unknown>) => {
+    t: (key: string, options?: string | Record<string, unknown>) => {
+      if (typeof options === 'string') return options;
       const value = key.split('.').reduce<any>((current, part) => current?.[part], mocks.translations[mocks.locale]);
       const text = typeof value === 'string' ? value : (options?.defaultValue as string | undefined) ?? key;
       return text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
@@ -68,9 +71,9 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, checked, onChange, label }: any) => (
+  Checkbox: ({ id, checked, onChange, label, disabled }: any) => (
     <label htmlFor={id}>
-      <input id={id} type="checkbox" checked={Boolean(checked)} onChange={onChange} />
+      <input id={id} type="checkbox" disabled={disabled} checked={Boolean(checked)} onChange={onChange} />
       {label}
     </label>
   ),
@@ -94,12 +97,6 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
   TableHead: ({ children }: any) => <th>{children}</th>,
   TableHeader: ({ children }: any) => <thead>{children}</thead>,
   TableRow: ({ children, ...props }: any) => <tr {...props}>{children}</tr>,
-}));
-vi.mock('@alga-psa/ui/components/Tabs', () => ({
-  Tabs: ({ children }: any) => <div>{children}</div>,
-  TabsList: ({ children }: any) => <div role="tablist">{children}</div>,
-  TabsTrigger: ({ children, value, ...props }: any) => <button role="tab" data-value={value} {...props}>{children}</button>,
-  TabsContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
@@ -148,6 +145,7 @@ const capabilities = (overrides: Record<string, unknown> = {}) => ({
   sources: [{
     sourceType: 'mspmanager-odata',
     fields: MSPMANAGER_FIELDS,
+    recordTypes: mspManagerRecordTypes,
     options: { since: true, excludeBoards: false },
     needsOutboundAddresses: false,
     feeds: [{ feed: 'Customers', fileName: 'Customers.json' }],
@@ -201,6 +199,11 @@ describe('the Connect tab', () => {
     // Connecting is the default now, so the dialog is not titled as an upload.
     expect(screen.getByRole('heading', { name: 'Start a migration' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Upload files' })).toBeInTheDocument();
+    expect(document.getElementById('amp-record-type-assets')).toBeChecked();
+    expect(document.getElementById('amp-record-type-products')).toBeNull();
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    expect(document.getElementById('amp-record-type-assets')).not.toBeChecked();
+    expect(document.getElementById('amp-record-type-contracts')).not.toBeChecked();
     // One input per declared field, labelled from the descriptor's own key.
     expect(await screen.findByLabelText(/API address/)).toBeInTheDocument();
     expect(screen.getByLabelText(/API key/)).toBeInTheDocument();
@@ -208,6 +211,24 @@ describe('the Connect tab', () => {
     expect(screen.getByLabelText(/Password/)).toBeInTheDocument();
     // The base URL arrives with the default the descriptor declares.
     expect(screen.getByLabelText(/API address/)).toHaveValue('https://api.mspmanager.com/odata');
+  });
+
+  it.each(['mspmanager-odata', 'connectwise-psa-csv'])('shows upload guidance only for selected %s types', async sourceType => {
+    mocks.capabilities = capabilities({ sources: [{ ...capabilities().sources[0], sourceType,
+      recordTypes: sourceType === 'mspmanager-odata' ? mspManagerRecordTypes : connectWiseRecordTypes }] });
+    await openDialog();
+    fireEvent.change(screen.getByLabelText('Import source'), { target: { value: sourceType } });
+    const help = () => document.getElementById('amp-record-type-ticket_comments-help')!;
+    const omit = en.importExport.migration.selection;
+    expect(help()).toHaveTextContent(sourceType === 'connectwise-psa-csv' ? omit.connectWisePullComments : omit.omit.ticket_comments);
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload files' }));
+    expect(help()).toHaveTextContent(omit.omit.ticket_comments);
+    expect(screen.getByText(/Contracts arrive as inactive drafts/)).toHaveTextContent('Attachment metadata');
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    expect(screen.queryByText(/Contracts arrive|Attachment metadata/)).toBeNull();
+    expect(screen.getByText(/Map technicians/)).toHaveTextContent(/excluded/);
+    fireEvent.click(document.getElementById('amp-record-type-time_entries')!);
+    expect(screen.queryByText(/Map technicians/)).toBeNull();
   });
 
   it('never echoes a secret back, and keeps it out of the markup', async () => {
@@ -278,7 +299,7 @@ describe('the Connect tab', () => {
     expect(screen.getByTestId('amp-pull-outbound-addresses-unknown').textContent).toMatch(/has not reported/i);
   });
 
-  it('creates a pull job from what was typed, and nothing else', async () => {
+  it('sends exclusions with the connection before the first source check', async () => {
     await openDialog();
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Import source'), { target: { value: 'mspmanager-odata' } });
@@ -287,6 +308,9 @@ describe('the Connect tab', () => {
       fireEvent.change(screen.getByLabelText('Name for this connection'), { target: { value: 'Northwind' } });
       fireEvent.change(screen.getByLabelText(/API key/), { target: { value: 'mspm-key-0123456789' } });
     });
+    expect(screen.getByRole('tab', { name: 'Connect' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(document.getElementById('amp-record-type-assets')!);
+    fireEvent.click(document.getElementById('amp-record-type-ticket_comments')!);
     await act(async () => { fireEvent.click(screen.getByText('Connect and continue')); });
 
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
@@ -296,6 +320,7 @@ describe('the Connect tab', () => {
     expect(body).toMatchObject({
       sourceType: 'mspmanager-odata',
       connectionName: 'Northwind',
+      excludeRecordTypes: ['assets', 'ticket_comments'],
       connection: { baseUrl: 'https://api.mspmanager.com/odata', apiKey: 'mspm-key-0123456789' },
     });
     // Files and a connection never travel together (FR20).
@@ -346,6 +371,42 @@ const renderPanel = async (details: Record<string, unknown>) => {
 };
 
 describe('the review step and the job page', () => {
+  it('locks dependencies, restores tickets when needed and submits the preset', async () => {
+    const filters = { since: '2026-06-01T12:30:00Z', excludeBoards: ['board-1'] };
+    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes, sourceType: 'connectwise-psa-csv', pullOptions: filters }));
+    expect(document.getElementById('amp-pull-since')).toHaveValue('06/01/2026');
+    expect(document.getElementById('amp-record-type-ticket_comments-help')).toHaveTextContent(/ticket descriptions/);
+    const box = (type: string) => document.getElementById(`amp-record-type-${type}`)!;
+    expect(box('organizations')).toBeDisabled();
+    expect(box('tickets')).toBeDisabled();
+    for (const type of ['ticket_comments', 'attachments', 'time_entries']) fireEvent.click(box(type));
+    expect(box('tickets')).toBeEnabled();
+    fireEvent.click(box('tickets'));
+    expect(box('tickets')).not.toBeChecked();
+    fireEvent.click(box('time_entries'));
+    expect(box('tickets')).toBeChecked();
+    expect(box('tickets')).toBeDisabled();
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    for (const type of ['tickets', 'ticket_comments', 'time_entries', 'locations', 'contacts']) expect(box(type)).toBeChecked();
+    for (const type of ['assets', 'contracts', 'products', 'attachments']) expect(box(type)).not.toBeChecked();
+    await act(async () => { fireEvent.click(screen.getByText('Update counts')); });
+    const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
+    const options = JSON.parse(String(init.body)).pullOptions;
+    expect(options).toMatchObject(filters);
+    expect(options.excludeRecordTypes.sort()).toEqual(['assets', 'attachments', 'contracts', 'products']);
+  });
+
+  it('distinguishes exclusions from zero records', async () => {
+    await renderPanel(jobDetails({
+      pullOptions: { since: null, excludeBoards: [], excludeRecordTypes: ['assets'] },
+      pullProgress: { phase: 'stored', feeds: [
+        { feed: 'AssetsView', atSource: 56, selected: null, received: 0, parts: 0, state: 'excluded' },
+      ] },
+    }));
+    expect(screen.getByTestId('amp-pull-feeds')).toHaveTextContent('Excluded by operator');
+    expect(screen.getByTestId('amp-pull-options-used')).toHaveTextContent('Assets');
+  });
+
   it('shows a row per feed with what the source holds and what is selected', async () => {
     await renderPanel(jobDetails());
     const table = screen.getByTestId('amp-pull-feeds');
@@ -452,7 +513,9 @@ describe('the review step and the job page', () => {
   it('asks the API to recount when the operator changes the options', async () => {
     await renderPanel(jobDetails());
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Only records changed on or after'), { target: { value: '2026-06-01' } });
+      const since = screen.getByLabelText('Only records changed on or after');
+      fireEvent.change(since, { target: { value: '06/01/2026' } });
+      fireEvent.blur(since);
     });
     await act(async () => { fireEvent.click(screen.getByText('Update counts')); });
 
@@ -460,7 +523,7 @@ describe('the review step and the job page', () => {
     expect(url).toBe('/api/migrations/job-1/pull');
     expect(JSON.parse(String(init.body))).toEqual({
       action: 'recount',
-      pullOptions: { since: '2026-06-01', excludeBoards: [] },
+      pullOptions: { since: '2026-06-01', excludeBoards: [], excludeRecordTypes: [] },
     });
   });
 
@@ -740,4 +803,39 @@ describe('the pull copy', () => {
       expect(String(pull.connect.credentialNotice).toLowerCase(), locale).not.toContain('hash');
     }
   });
+});
+
+describe('spreadsheet upload errors', () => {
+  async function chooseSpreadsheet() {
+    await openDialog();
+    await act(async () => {
+      fireEvent.change(document.getElementById('amp-package-file-input')!, {
+        target: { files: [new File(['name,email\nAda,a@example.com'], 'contacts.csv')] },
+      });
+    });
+  }
+
+  async function readColumns() {
+    await act(async () => { fireEvent.click(document.getElementById('amp-upload-next-button')!); });
+  }
+
+  it.each([
+    ['en', 'Row 14 has 6 columns but the header row has 5. Check for a missing or extra separator.'],
+    ['de', 'Zeile 14 hat 6 Spalten, die Kopfzeile hat jedoch 5. Prüfen Sie, ob ein Trennzeichen fehlt oder zu viel ist.'],
+  ])('interpolates the row and widths in %s', async (locale, message) => {
+    // Open using the translated dialog launcher before changing the locale.
+    await chooseSpreadsheet();
+    mocks.locale = locale;
+    mocks.fetch.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'AMP_SPREADSHEET_ROW_WIDTH', params: { row: 14, actual: 6, expected: 5 } }),
+    });
+    await readColumns();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    const { uploadFileInSession } = await import('@alga-psa/documents/lib/uploadSessionClient');
+    expect(uploadFileInSession).not.toHaveBeenCalled();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith('/api/migrations/jobs/inspect', expect.objectContaining({ method: 'POST' }));
+  });
+
 });

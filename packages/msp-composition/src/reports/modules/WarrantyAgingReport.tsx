@@ -120,7 +120,7 @@ export default function WarrantyAgingView() {
   if (!report) return <LoadingReport />;
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.warrantyAging.title', { defaultValue: 'Warranty Aging' });
+  const printTitle = t('reportsPage.reportCatalog.warrantyAging.title', { defaultValue: 'Warranty aging' });
   const printSubtitle = t('reportsPage.warrantyAging.asOf', {
     defaultValue: 'Warranty cover remaining as of {{date}}',
     date: formatCalendarDate(report.asOf),
@@ -129,27 +129,27 @@ export default function WarrantyAgingView() {
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {/* The day the buckets were measured from, which the hub's fixed-window sentence
             ("measured from today") names but does not date. */}
         <p id="warranty-aging-as-of" className="text-sm text-[rgb(var(--color-text-500))]">
           {printSubtitle}
         </p>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-block md:grid-cols-2 xl:grid-cols-4">
           {summaryMetrics.map((metric) => (
             <MetricCard key={metric.label} label={metric.label} value={metric.value} />
           ))}
         </div>
 
-        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('reportsPage.warrantyAging.sections.buckets', { defaultValue: 'Devices by time remaining' })}
           </h3>
-          <div className="mt-3 space-y-3">
+          <div className="mt-head space-y-block">
             {report.buckets.map((bucket) => (
               <div key={bucket.bucket} data-bucket={bucket.bucket}>
-                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <div className="mb-fact flex items-center justify-between gap-block text-sm">
                   <span className="truncate text-[rgb(var(--color-text-700))]">{bucketLabel(bucket.bucket)}</span>
                   <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                 </div>
@@ -165,7 +165,7 @@ export default function WarrantyAgingView() {
         </div>
 
         <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgb(var(--color-border-200))] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-200))] p-tile">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reportsPage.warrantyAging.sections.devices', { defaultValue: 'Devices by warranty end date' })}
             </h3>
@@ -183,7 +183,7 @@ export default function WarrantyAgingView() {
               <thead className="bg-[rgb(var(--color-border-100))]">
                 <tr>
                   {deviceColumns.map((column) => (
-                    <th key={column.key} className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">
+                    <th key={column.key} className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
                       {column.header}
                     </th>
                   ))}
@@ -192,7 +192,7 @@ export default function WarrantyAgingView() {
               <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                 {report.rows.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={deviceColumns.length}>
+                    <td className="px-tile-x py-list-row text-[rgb(var(--color-text-500))]" colSpan={deviceColumns.length}>
                       {emptyText}
                     </td>
                   </tr>
@@ -204,8 +204,8 @@ export default function WarrantyAgingView() {
                           key={column.key}
                           className={
                             column.key === 'expiry' && row.bucket === 'expired'
-                              ? 'px-4 py-3 font-medium text-[rgb(var(--color-destructive))]'
-                              : 'px-4 py-3 text-[rgb(var(--color-text-700))]'
+                              ? 'px-tile-x py-list-row font-medium text-[rgb(var(--color-destructive))]'
+                              : 'px-tile-x py-list-row text-[rgb(var(--color-text-700))]'
                           }
                         >
                           {column.render(row)}

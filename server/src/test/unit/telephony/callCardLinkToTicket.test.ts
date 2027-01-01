@@ -28,6 +28,10 @@ const state = vi.hoisted(() => ({
   denied: [] as string[],
   /** Every record-level authorization the action asked for. */
   authorized: [] as Array<{ ticketId: string; action: string }>,
+  /** A Zoom call's number matches a client other than the ticket's. */
+  numberConflicts: false,
+  /** The call or its ticket changed clients after the first check. */
+  attachRefused: false,
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -81,6 +85,7 @@ vi.mock('@alga-psa/telephony', () => ({
   MANUAL_CALL_PROVIDER: 'manual',
   matchCallParty: vi.fn(async () => ({ status: 'unmatched', contactId: null, clientId: null, candidates: [] })),
   resolveTenantPhoneCountryCode: vi.fn(async () => 'US'),
+  claimClientConflictsWithNumber: vi.fn(async () => state.numberConflicts),
   findCallRecordForClaim: vi.fn(async (input: any) => {
     state.recordQueries.push(input.claim);
     return state.record;
@@ -94,7 +99,8 @@ vi.mock('@alga-psa/telephony', () => ({
   }),
   attachClaimTicketToCall: vi.fn(async (input: any) => {
     state.attached.push(input);
-    return { wonRace: true, ticketId: input.ticketId };
+    return { wonRace: !state.attachRefused, ticketId: input.ticketId,
+      ...(state.attachRefused && { refused: 'client_mismatch' }) };
   }),
 }));
 
@@ -141,6 +147,8 @@ beforeEach(() => {
   state.recordQueries = [];
   state.denied = [];
   state.authorized = [];
+  state.numberConflicts = false;
+  state.attachRefused = false;
   vi.clearAllMocks();
 });
 
@@ -190,6 +198,24 @@ describe('linkCallToTicket', () => {
     expect(state.claimsOpened).toHaveLength(0);
     expect(state.settled).toHaveLength(0);
     expect(state.attached).toHaveLength(0);
+    expect(state.comments).toHaveLength(0);
+  });
+
+  it('refuses a ticket of another client before a Zoom call is journaled', async () => {
+    state.numberConflicts = true;
+    expect(await linkCallToTicket(link({ provider: 'zoom-phone' }))).toMatchObject({
+      success: false, messageKey: 'msp/core:telephony.incomingCall.errors.ticketOtherClient',
+    });
+    expect(state.claimsOpened).toHaveLength(0);
+    expect(state.comments).toHaveLength(0);
+  });
+
+  it('reports a client change that lands between the check and the link', async () => {
+    state.record = { call_record_id: 'record-1', matched_client_id: 'client-1' };
+    state.attachRefused = true;
+    expect(await linkCallToTicket(link({ provider: 'zoom-phone' }))).toMatchObject({
+      success: false, messageKey: 'msp/core:telephony.incomingCall.errors.ticketOtherClient',
+    });
     expect(state.comments).toHaveLength(0);
   });
 

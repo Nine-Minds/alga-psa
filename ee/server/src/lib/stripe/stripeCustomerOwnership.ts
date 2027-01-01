@@ -27,7 +27,9 @@ export type StripeOwnershipFailureCode =
   | 'ambiguous_owned_candidates'
   | 'customer_deleted'
   | 'not_owned'
-  | 'already_bound';
+  | 'already_bound'
+  /** Mapping and binding name the tenant but the customer's metadata names no tenant. */
+  | 'unstamped';
 
 /** Every distinct tenant id named by the object's metadata (across all accepted keys). */
 export function stripeMetadataTenants(
@@ -83,7 +85,9 @@ export class StripeOwnershipError extends Error {
     this.detail =
       `[${code}] tenant ${tenantId}: ${detail}` +
       (candidateIds.length ? ` candidates=[${candidateIds.join(', ')}]` : '') +
-      ' Operator recovery: StripeService.linkStripeCustomerToTenant(tenantId, stripeCustomerId, { actor, reason }).';
+      (code === 'unstamped'
+        ? ' Operator recovery: StripeService.repairStripeCustomerMetadata(tenantId, { actor, reason }).'
+        : ' Operator recovery: StripeService.linkStripeCustomerToTenant(tenantId, stripeCustomerId, { actor, reason }).');
   }
 }
 

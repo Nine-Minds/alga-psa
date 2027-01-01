@@ -18,7 +18,7 @@ describe('custody event photos', () => {
     const photo = await screen.findByAltText('');
     fireEvent.load(photo);
     fireEvent.click(await screen.findByRole('button', { name: 'dock.jpg' }));
-    expect(screen.getByText('Viewer: dock.jpg')).toBeTruthy();
+    expect(await screen.findByText('Viewer: dock.jpg')).toBeTruthy();
   });
 
   it('reveals nothing for refused document reads or failed thumbnails', async () => {

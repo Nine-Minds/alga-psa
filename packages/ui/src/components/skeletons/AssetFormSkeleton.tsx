@@ -16,7 +16,7 @@ const AssetFormSkeleton = ({
   const { t } = useTranslation('msp/assets');
 
   return (
-    <div className="animate-pulse space-y-4">
+    <div className="animate-pulse space-y-field">
       {/* Header */}
       <Card>
         <CardHeader>
@@ -47,38 +47,38 @@ const AssetFormSkeleton = ({
               </CardDescription>
             </div>
             <div className="flex space-x-2">
-              <div className="h-9 skeleton-fill rounded w-20"></div>
-              {isEdit && <div className="h-9 bg-red-200 rounded w-20"></div>}
-              <div className="h-9 skeleton-fill-strong rounded w-24"></div>
+              <div className="h-control skeleton-fill rounded w-20"></div>
+              {isEdit && <div className="h-control bg-red-200 rounded w-20"></div>}
+              <div className="h-control skeleton-fill-strong rounded w-24"></div>
             </div>
           </div>
         </CardHeader>
         
         <CardContent className="space-y-3">
           {/* Basic Information */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
             <div className="space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center space-x-2">
                   <Tag className="h-4 w-4 text-gray-300" />
                   <div className="h-4 skeleton-fill rounded w-20"></div>
                 </div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
                 <div className="h-4 skeleton-fill rounded w-24"></div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
                 <div className="h-4 skeleton-fill rounded w-16"></div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
                 <div className="h-4 skeleton-fill rounded w-20"></div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
             </div>
             
@@ -88,7 +88,7 @@ const AssetFormSkeleton = ({
                   <Building className="h-4 w-4 text-gray-300" />
                   <div className="h-4 skeleton-fill rounded w-16"></div>
                 </div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
@@ -96,7 +96,7 @@ const AssetFormSkeleton = ({
                   <User className="h-4 w-4 text-gray-300" />
                   <div className="h-4 skeleton-fill rounded w-18"></div>
                 </div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
@@ -104,12 +104,12 @@ const AssetFormSkeleton = ({
                   <Calendar className="h-4 w-4 text-gray-300" />
                   <div className="h-4 skeleton-fill rounded w-24"></div>
                 </div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
               
               <div className="space-y-2">
                 <div className="h-4 skeleton-fill rounded w-16"></div>
-                <div className="h-9 skeleton-fill rounded w-full"></div>
+                <div className="h-control skeleton-fill rounded w-full"></div>
               </div>
             </div>
           </div>
@@ -124,7 +124,7 @@ const AssetFormSkeleton = ({
           </div>
           
           {/* Asset Categories and Tags */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
             <div className="space-y-3">
               <div className="h-5 skeleton-fill rounded w-20"></div>
               <div className="space-y-2">
@@ -151,7 +151,7 @@ const AssetFormSkeleton = ({
           </div>
           
           {/* Asset Status and Warranty */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
             <div className="space-y-2">
               <div className="h-4 skeleton-fill rounded w-16"></div>
               <div className="h-6 bg-success/15 rounded w-20 px-2 py-1">

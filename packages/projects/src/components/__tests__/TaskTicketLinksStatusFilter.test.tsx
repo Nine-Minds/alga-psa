@@ -83,10 +83,10 @@ async function openDialog() {
       <TaskTicketLinks phaseId="phase-1" projectId="project-1" users={[]} />
     </TicketIntegrationProvider>
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Link Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Link ticket' }));
   await screen.findByRole('option', { name: 'Pending Deployment' });
   await screen.findByText('TK-3 - Deploy fix');
-  return screen.getByRole('combobox', { name: 'All Statuses' });
+  return screen.getByRole('combobox', { name: 'All statuses' });
 }
 
 describe('TaskTicketLinks status filter', () => {

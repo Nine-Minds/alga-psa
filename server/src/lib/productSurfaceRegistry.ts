@@ -214,7 +214,7 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
       '/client-portal/appointments',
       '/client-portal/request-services',
       '/client-portal/extensions',
-      // The portal's fixed asset reports (warranty expiry, site audit result).
+      // The portal's fixed reports (warranty expiry, site audit result, service summary).
       // Same boundary as /client-portal/devices: they report on managed
       // devices, which only the PSA product has.
       '/client-portal/reports',
@@ -278,6 +278,14 @@ export const API_RULES: readonly ApiRule[] = [
     group: 'api_co_management_archive_files',
     staticPrefixes: ['/api/co-management/archive-files'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
+    // Session-authenticated named ticket conversation file download. Conversations belong to the
+    // helpdesk, so every product may reach it; the route 404s when the capability is closed.
+    group: 'api_conversation_files',
+    staticPrefixes: ['/api/conversation-files'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'allowed', co_managed: 'allowed' },
     visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
   },
   {

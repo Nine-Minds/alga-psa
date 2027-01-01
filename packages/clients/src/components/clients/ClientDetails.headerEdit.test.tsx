@@ -12,6 +12,12 @@ const replaceMock = vi.fn();
 const checkCurrentUserPermissionMock = vi.fn();
 const entityImageUploadPropsSpy = vi.fn();
 const commandCenterPropsSpy = vi.fn();
+const findTagsByEntityIdMock = vi.fn();
+const getAllUsersBasicAsyncMock = vi.fn();
+const getSlaPoliciesMock = vi.fn();
+const listClientInboundEmailDomainsMock = vi.fn();
+const listInboundTicketDestinationOptionsMock = vi.fn();
+const listClientNameAliasesMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -25,7 +31,7 @@ vi.mock('@alga-psa/auth/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
-  findTagsByEntityId: vi.fn().mockResolvedValue([]),
+  findTagsByEntityId: (...args: unknown[]) => findTagsByEntityIdMock(...args),
   isTagActionError: () => false,
 }));
 
@@ -34,7 +40,7 @@ vi.mock('@alga-psa/tags/context', () => ({
 }));
 
 vi.mock('../../lib/usersHelpers', () => ({
-  getAllUsersBasicAsync: vi.fn().mockResolvedValue([]),
+  getAllUsersBasicAsync: (...args: unknown[]) => getAllUsersBasicAsyncMock(...args),
   getCurrentUserAsync: vi.fn().mockResolvedValue(null),
 }));
 
@@ -55,7 +61,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderClientOpportunities: () => null,
     renderClientTickets: () => null,
     renderClientRecurringTickets: () => null,
-    getSlaPolicies: vi.fn().mockResolvedValue([]),
+    getSlaPolicies: (...args: unknown[]) => getSlaPoliciesMock(...args),
     openTicketDetails: null,
     renderClientCoManagedIntegration: null,
   }),
@@ -73,14 +79,14 @@ vi.mock('@alga-psa/clients/actions', () => ({
   deactivateClientContacts: vi.fn(),
   markClientInactiveWithContacts: vi.fn(),
   markClientActiveWithContacts: vi.fn(),
-  listClientInboundEmailDomains: vi.fn().mockResolvedValue([]),
+  listClientInboundEmailDomains: (...args: unknown[]) => listClientInboundEmailDomainsMock(...args),
   addClientInboundEmailDomain: vi.fn(),
   removeClientInboundEmailDomain: vi.fn(),
   setClientInboundEmailDomainAutoCreateContacts: vi.fn(),
-  listClientNameAliases: vi.fn().mockResolvedValue([]),
+  listClientNameAliases: (...args: unknown[]) => listClientNameAliasesMock(...args),
   addClientNameAlias: vi.fn(),
   removeClientNameAlias: vi.fn(),
-  listInboundTicketDestinationOptions: vi.fn().mockResolvedValue([]),
+  listInboundTicketDestinationOptions: (...args: unknown[]) => listInboundTicketDestinationOptionsMock(...args),
   startClientEntraSync: vi.fn(),
 }));
 
@@ -195,10 +201,6 @@ vi.mock('../contacts/QuickAddContact', () => ({ __esModule: true, default: () =>
 vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: () => null }));
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  Heading: ({ children }: { children: React.ReactNode }) => <h1>{children}</h1>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({
@@ -214,6 +216,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
+  usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
   PrintButton: ({
     id,
     variant,
@@ -235,17 +238,7 @@ vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: ({
-    children,
-    variant,
-    size,
-  }: {
-    children: React.ReactNode;
-    variant?: string;
-    size?: string;
-  }) => (
-    <a href="/msp/clients" data-variant={variant} data-size={size}>{children}</a>
-  ),
+  default: ({ href, backTo }: { href?: string; backTo: string }) => <a href={href}>{backTo}</a>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -259,6 +252,7 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   DrawerFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/TimezonePicker', () => ({ __esModule: true, default: () => null }));
@@ -313,6 +307,12 @@ describe('ClientDetails header edit button and client:update gating', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentSearchParams = new URLSearchParams();
+    findTagsByEntityIdMock.mockResolvedValue([]);
+    getAllUsersBasicAsyncMock.mockResolvedValue([]);
+    getSlaPoliciesMock.mockResolvedValue([]);
+    listClientInboundEmailDomainsMock.mockResolvedValue([]);
+    listInboundTicketDestinationOptionsMock.mockResolvedValue([]);
+    listClientNameAliasesMock.mockResolvedValue([]);
   });
 
   it('shows Edit details button when client:update is granted and opens details focus view with ?tab=details', async () => {
@@ -325,12 +325,15 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(screen.getByTestId('entity-image-upload')).toHaveAttribute('data-can-modify', 'true');
     expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-can-update-client', 'true');
 
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
     fireEvent.click(editButton);
 
     await waitFor(() => {
       expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-active-tab', 'details');
     });
-    expect(replaceMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
+    expect(replaceStateSpy).toHaveBeenCalledWith(window.history.state, '', '/msp/clients/client-1?tab=details');
+    expect(replaceMock).not.toHaveBeenCalled();
+    replaceStateSpy.mockRestore();
   });
 
   it('hides Edit details button and disables logo and RecordCard editing when client:update is denied', async () => {
@@ -381,77 +384,46 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/clients/client-1?tab=details');
   });
 
-  it('renders a two-tier header with compact BackNav, primary Edit details paired with heading, and clean ghost secondary toolbar actions', async () => {
+  it('renders one first row: back, logo, name and status, then the actions with Edit details last', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
-    const { container } = render(
+    render(
       <ClientDetails
         id="client-details"
         client={baseClient}
         submitServiceRequestHref="/msp/service-requests/new?clientId=client-1"
       />
     );
+    await screen.findByRole('button', { name: 'Edit details' });
 
-    const backLink = screen.getByRole('link', { name: 'Back to Clients' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
-    expect(backLink.closest('[data-print-hide]')).not.toBeNull();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Acme Corp' });
+    const row = heading.closest('[data-action-row]') as HTMLElement;
+    const inOrder = [
+      screen.getByRole('link', { name: 'clients' }),
+      screen.getByTestId('entity-image-upload'),
+      heading,
+      screen.getByText('Active'),
+      ...['Delete', 'Merge', 'Print', 'Submit service request', 'More actions', 'Edit details'].map((name) => screen.getByRole('button', { name })),
+    ];
+    inOrder.forEach((element) => expect(row).toContainElement(element));
+    inOrder.slice(1).forEach((element, index) => {
+      expect(inOrder[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
 
-    const heading = screen.getByRole('heading', { name: 'Acme Corp' });
-    const editButton = await screen.findByRole('button', { name: 'Edit details' });
-    expect(editButton).toHaveAttribute('data-variant', 'default');
-    expect(editButton).toHaveAttribute('data-size', 'sm');
-    expect(editButton).toHaveAttribute('data-print-hide');
-    expect(editButton.parentElement).toBe(heading.parentElement);
-
-    const toolbar = container.querySelector('[data-client-header-actions]');
-    expect(toolbar).not.toBeNull();
-    expect(toolbar?.closest('[data-print-hide]')).not.toBeNull();
-
-    const submitButton = screen.getByRole('button', { name: 'Submit service request' });
-    expect(submitButton).toHaveAttribute('id', 'client-details-submit-service-request-button');
-    expect(submitButton).toHaveAttribute('data-variant', 'ghost');
-    expect(submitButton).toHaveAttribute('data-size', 'sm');
-    expect(submitButton.className).toContain('gap-1.5 whitespace-nowrap');
-    expect(submitButton.className).not.toContain('border-[rgb(var(--color-primary-500)/0.30)]');
-    expect(submitButton.querySelector('svg')).not.toBeNull();
-    expect(toolbar).toContainElement(submitButton);
-
-    const printButton = screen.getByRole('button', { name: 'Print' });
-    expect(printButton).toHaveAttribute('id', 'client-details-print-button');
-    expect(printButton).toHaveAttribute('data-variant', 'ghost');
-    expect(printButton).toHaveAttribute('data-size', 'sm');
-    expect(printButton.className).toContain('whitespace-nowrap');
-    expect(printButton.className).not.toContain('bg-[rgb(var(--color-card))]');
-    expect(toolbar).toContainElement(printButton);
-
-    const mergeButton = screen.getByRole('button', { name: 'Merge' });
-    expect(mergeButton).toHaveAttribute('id', 'client-details-merge-client-button');
-    expect(mergeButton).toHaveAttribute('data-variant', 'ghost');
-    expect(mergeButton).toHaveAttribute('data-size', 'sm');
-    expect(mergeButton.className).toContain('gap-1.5 whitespace-nowrap');
-    expect(mergeButton.className).not.toContain('--badge-warning-bg');
-    expect(mergeButton.className).not.toContain('--badge-warning-text');
-    expect(mergeButton.className).not.toContain('--badge-warning-border');
-    expect(toolbar).toContainElement(mergeButton);
-
-    const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    expect(deleteButton).toHaveAttribute('id', 'client-details-delete-client-button');
-    expect(deleteButton).toHaveAttribute('data-variant', 'destructive');
-    expect(deleteButton).toHaveAttribute('data-size', 'sm');
-    expect(toolbar).toContainElement(deleteButton);
+    expect(document.getElementById('client-details-delete-client-button')).toHaveAttribute('data-variant', 'destructive');
+    ['print-button', 'merge-client-button', 'submit-service-request-button'].forEach((name) =>
+      expect(document.getElementById(`client-details-${name}`)).toHaveAttribute('data-variant', 'outline'));
   });
 
-  it('pairs Open in new tab with compact BackNav in the top strip in drawer mode', async () => {
+  it('keeps Open in new tab in the top strip and BackNav in the title row in drawer mode', async () => {
     checkCurrentUserPermissionMock.mockResolvedValue(true);
 
     const { container } = render(
       <ClientDetails id="client-details" client={baseClient} isInDrawer />
     );
 
-    const backLink = screen.getByRole('link', { name: 'Back' });
-    expect(backLink).toHaveAttribute('data-variant', 'ghost');
-    expect(backLink).toHaveAttribute('data-size', 'sm');
+    const backLink = screen.getByRole('link', { name: 'previous' });
+    expect(backLink).toHaveAttribute('href', '/msp/clients');
 
     const openInNewTabButton = await screen.findByRole('button', { name: 'Open in new tab' });
     expect(openInNewTabButton).toHaveAttribute('id', 'client-details-open-in-new-tab-button');
@@ -460,8 +432,10 @@ describe('ClientDetails header edit button and client:update gating', () => {
 
     const topStrip = openInNewTabButton.closest('[data-print-hide]');
     expect(topStrip).not.toBeNull();
-    expect(topStrip).toContainElement(backLink);
-    expect(topStrip?.className).toContain('mr-8');
+    expect(topStrip).not.toContainElement(backLink);
+    expect(backLink.closest('[data-print-hide]')!.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Acme Corp' }),
+    );
 
     const toolbar = container.querySelector('[data-client-header-actions]');
     expect(toolbar).not.toContainElement(openInNewTabButton);
@@ -506,5 +480,36 @@ describe('ClientDetails header edit button and client:update gating', () => {
     // Different client_id always syncs regardless of timestamp.
     rerender(<ClientDetails id="client-details" client={otherClient} />);
     expect(screen.getByRole('heading', { name: 'Beta LLC' })).toBeInTheDocument();
+  });
+
+  it('loads Details-tab lookups in quickView mode even with isInDrawer=false and ?tab=tickets', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams('tab=tickets');
+
+    render(<ClientDetails id="client-details" client={baseClient} quickView isInDrawer={false} />);
+
+    await waitFor(() => {
+      expect(getAllUsersBasicAsyncMock).toHaveBeenCalledTimes(1);
+      expect(findTagsByEntityIdMock).toHaveBeenCalledWith('client-1', 'client');
+      expect(getSlaPoliciesMock).toHaveBeenCalledTimes(1);
+      expect(listClientInboundEmailDomainsMock).toHaveBeenCalledWith('client-1');
+      expect(listInboundTicketDestinationOptionsMock).toHaveBeenCalledTimes(1);
+      expect(listClientNameAliasesMock).toHaveBeenCalledWith('client-1');
+    });
+  });
+
+  it('defers Details-tab lookups on full overview until the Details tab is active', async () => {
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    currentSearchParams = new URLSearchParams();
+
+    render(<ClientDetails id="client-details" client={baseClient} />);
+
+    await waitFor(() => expect(checkCurrentUserPermissionMock).toHaveBeenCalledWith('client', 'update'));
+    expect(getAllUsersBasicAsyncMock).not.toHaveBeenCalled();
+    expect(findTagsByEntityIdMock).not.toHaveBeenCalled();
+    expect(getSlaPoliciesMock).not.toHaveBeenCalled();
+    expect(listClientInboundEmailDomainsMock).not.toHaveBeenCalled();
+    expect(listInboundTicketDestinationOptionsMock).not.toHaveBeenCalled();
+    expect(listClientNameAliasesMock).not.toHaveBeenCalled();
   });
 });

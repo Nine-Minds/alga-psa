@@ -1,5 +1,6 @@
 'use client';
 
+import type { TFn } from '../lib/assetSignals';
 import React, { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import {
@@ -55,16 +56,16 @@ interface TimelineEvent {
 }
 
 /** Relative age. `now` is injected so the formatter stays pure and testable. */
-export function formatEventAge(iso: string, now: number, locale?: string): string {
+export function formatEventAge(iso: string, now: number, t: TFn, locale?: string): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return '';
   const minutes = Math.floor((now - then) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t('assetSignals.age.justNow', { defaultValue: 'just now' });
+  if (minutes < 60) return t('assetSignals.age.minutesAgo', { defaultValue: '{{count}}m ago', count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('assetSignals.age.hoursAgo', { defaultValue: '{{count}}h ago', count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return t('assetSignals.age.daysAgo', { defaultValue: '{{count}}d ago', count: days });
   return new Date(iso).toLocaleDateString(locale);
 }
 
@@ -445,7 +446,7 @@ export function AssetTimeline({
       action={<BentoChip>{String(counts.all)}</BentoChip>}
     >
       {!compact ? (
-        <div className="mb-3 flex flex-wrap gap-1">
+        <div className="mb-head flex flex-wrap gap-1">
           {(['all', 'service', 'changes', 'maintenance', 'system'] as Lane[])
             .filter((key) => key === 'all' || counts[key] > 0)
             .map((key) => (
@@ -462,7 +463,7 @@ export function AssetTimeline({
                 }`}
               >
                 {laneLabel(key)}
-                <span className="ml-1 font-mono text-[10px] opacity-70">{counts[key]}</span>
+                <span className="ml-1 tabular-nums text-[10px] opacity-70">{counts[key]}</span>
               </button>
             ))}
         </div>
@@ -470,8 +471,8 @@ export function AssetTimeline({
 
       {historyLoading && events.length === 0 ? (
         <div className="space-y-2">
-          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-10 rounded-md" />
-          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-10 rounded-md" />
+          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
+          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
         </div>
       ) : visible.length === 0 ? (
         <BentoTileEmpty id={`${id}-empty`}>
@@ -491,14 +492,14 @@ export function AssetTimeline({
           {visible.map((event) => {
             const Icon = event.icon;
             return (
-              <li key={event.id} className="relative pb-4 last:pb-0 min-w-0">
+              <li key={event.id} className="relative pb-block last:pb-0 min-w-0">
                 <span
                   className="absolute -left-6 top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                   aria-hidden="true"
                 >
                   <Icon className={`h-2.5 w-2.5 ${BENTO_TONE_TEXT[event.tone]}`} />
                 </span>
-                <div className="flex items-baseline gap-2 min-w-0">
+                <div className="flex items-baseline gap-toolbar min-w-0">
                   {event.href ? (
                     <a
                       id={`${id}-link-${event.id}`}
@@ -513,7 +514,7 @@ export function AssetTimeline({
                     </span>
                   )}
                   <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
-                    {formatEventAge(event.at, now, i18n?.language)}
+                    {formatEventAge(event.at, now, t, i18n?.language)}
                   </span>
                 </div>
                 {event.detail || event.actor ? (

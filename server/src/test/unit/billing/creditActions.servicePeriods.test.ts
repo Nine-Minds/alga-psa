@@ -87,6 +87,10 @@ function createQueryBuilder(initialRows: Row[]) {
     count: vi.fn(async () => [{ count: String(applyWindow().length) }]),
     select: vi.fn().mockReturnThis(),
     leftJoin: vi.fn().mockReturnThis(),
+    whereNull: vi.fn((column: string) => {
+      rows = rows.filter((row) => row[normalizeColumn(column)] == null);
+      return builder;
+    }),
     where: vi.fn((columnOrCriteria: string | Record<string, any>, value?: any) => {
       if (typeof columnOrCriteria === 'string') {
         const normalizedColumn = normalizeColumn(columnOrCriteria);
@@ -158,6 +162,43 @@ describe('credit actions preserve canonical recurring invoice detail context', (
     mocks.getById.mockReset();
     mocks.createTenantKnex.mockReset();
     mocks.withTransaction.mockReset();
+  });
+
+  it('excludes refund-origin credit from unscoped availability and preserves legacy credit', async () => {
+    const ordinaryCredit = {
+      credit_id: 'legacy-credit',
+      tenant: 'tenant-1',
+      client_id: 'client-1',
+      billing_profile_id: null,
+      refund_origin_leg_id: null,
+      remaining_amount: 2500,
+      is_expired: false,
+    };
+    const knex = createMockKnex({
+      credit_tracking: [
+        ordinaryCredit,
+        {
+          ...ordinaryCredit,
+          credit_id: 'refund-credit',
+          billing_profile_id: 'profile-1',
+          refund_origin_leg_id: 'settlement-leg-1',
+        },
+      ],
+    });
+    mocks.createTenantKnex.mockResolvedValue({ knex });
+    mocks.withTransaction.mockImplementation(async (connection, callback) => callback(connection));
+
+    const user = { user_id: 'user-1' } as any;
+    const context = { tenant: 'tenant-1' } as any;
+    const available = await listClientCredits(user, context, 'client-1', false, 1, 1);
+    const history = await listClientCredits(user, context, 'client-1', true, 1, 20);
+
+    expect(available.total).toBe(1);
+    expect(available.credits.map((credit) => credit.credit_id)).toEqual(['legacy-credit']);
+    expect(history.total).toBe(2);
+    expect(history.credits.map((credit) => credit.credit_id)).toEqual(
+      expect.arrayContaining(['legacy-credit', 'refund-credit']),
+    );
   });
 
   it('T098: credit-related invoice detail readers and summaries keep canonical recurring service periods', async () => {

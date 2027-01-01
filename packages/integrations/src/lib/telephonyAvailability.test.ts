@@ -71,8 +71,8 @@ describe('getTelephonyProviderAvailability', () => {
     });
   });
 
-  it('returns tier_required for a 3cx tenant below pro', async () => {
-    await expect(getTelephonyProviderAvailability('3cx', {
+  it.each(['3cx', 'zoom-phone'] as const)('returns tier_required for a %s tenant below pro', async provider => {
+    await expect(getTelephonyProviderAvailability(provider, {
       isEnterpriseEdition: true,
       tenantId: 'tenant-1',
       resolveTier: async () => 'solo',

@@ -181,8 +181,8 @@ describe('template line hourly terms in the contract wizard', () => {
       </CurrencyFormatProvider>,
     );
 
-    expect(inputValue(container, 'tpl-line-min-l1')).toBe(String(expected));
-    expect(inputValue(container, 'tpl-line-round-l1')).toBe(String(expected));
+    expect(inputValue(container, 'tpl-line-min-l1')).toBe(expected ? String(expected) : '');
+    expect(inputValue(container, 'tpl-line-round-l1')).toBe(expected ? String(expected) : '');
     expect(container.querySelector('#tpl-line-review-hourly-l1')).toHaveTextContent(
       expected === 0 ? 'No minimum · No rounding' : `Min ${expected} min · Rounds to ${expected} min`,
     );
@@ -202,11 +202,13 @@ describe('template line hourly terms in the contract wizard', () => {
     expect(inputValue(container, 'tpl-line-round-l1')).toBe('10');
   });
 
-  it('shows a template authored with 0/0 as an explicit 0, not blank', () => {
+  it('shows a template authored with 0/0 as a grey 0', () => {
     const { container } = render(<StepHarness view={makeView({ minimum: 0, roundUp: 0 })} />);
 
-    expect(inputValue(container, 'tpl-line-min-l1')).toBe('0');
-    expect(inputValue(container, 'tpl-line-round-l1')).toBe('0');
+    for (const id of ['tpl-line-min-l1', 'tpl-line-round-l1']) {
+      expect(inputValue(container, id)).toBe('');
+      expect((container.querySelector(`#${id}`) as HTMLInputElement).placeholder).toBe('0');
+    }
     expect(screen.getByText('Enter 0 for no minimum or no rounding.')).toBeInTheDocument();
   });
 

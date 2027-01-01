@@ -48,7 +48,7 @@ export function McpAgentCreateGate({ refreshKey, children }: McpAgentCreateGateP
         <Alert variant="info" data-testid="mcp-service-principals-blocked-notice">
           <AlertDescription>
             {t('servicePrincipals.mcp.blockedAccess', {
-              defaultValue: 'API and MCP access for existing service principals is blocked immediately below Pro. Existing agents remain visible for cleanup.',
+              defaultValue: 'API and MCP access for service principals is blocked immediately below Pro. Existing records remain available for cleanup.',
             })}
           </AlertDescription>
         </Alert>

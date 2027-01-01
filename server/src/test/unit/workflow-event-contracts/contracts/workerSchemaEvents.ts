@@ -18,6 +18,7 @@ import {
   buildModelPublisherTicketCommentAddedPayload,
   buildTicketAdditionalAgentAssignedPayload,
   buildTicketCommentAddedPayload,
+  buildTicketConversationMessageAddedPayload,
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { buildServerPublisherTicketCommentAddedPayload } from '@alga-psa/event-bus/adapters/serverEventPublisherPayloads';
 import type { EmitterCase } from '../harness';
@@ -114,6 +115,17 @@ const timeEntryParams = {
 
 export const workerSchemaContracts = {
   // ---------------- tickets ----------------
+  TICKET_CONVERSATION_MESSAGE_ADDED: {
+    status: 'covered',
+    cases: [{
+      site: 'packages/conversations/src/messages.ts#publishConversationMessage',
+      build: () => buildTicketConversationMessageAddedPayload({
+        ticketId: IDS.ticket, conversationId: IDS.project, messageId: IDS.comment, threadId: IDS.user,
+        kind: 'internal', audience: 'organization_private', direction: 'internal', authorType: 'internal',
+      }),
+      expectFields: ['ticketId', 'conversationId', 'messageId', 'threadId', 'kind', 'audience', 'direction', 'authorType'],
+    }],
+  },
   TICKET_COMMENT_ADDED: {
     status: 'covered',
     cases: [
@@ -406,7 +418,7 @@ export const workerSchemaContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${PROJECT_ACTIONS}/projectTaskActions.ts#updateTaskWithChecklist`,
+        site: 'shared/lib/projects/projectTaskEvents.ts#queueTaskChanged',
         ctx: taskUserCtx,
         build: () =>
           buildProjectTaskUpdatedPayload({
@@ -419,7 +431,7 @@ export const workerSchemaContracts = {
           }),
       },
       {
-        site: `${PROJECT_ACTIONS}/projectTaskActions.ts#moveTaskToPhase`,
+        site: 'shared/lib/projects/projectTaskEvents.ts#queueTaskChanged',
         ctx: taskUserCtx,
         build: () =>
           buildProjectTaskUpdatedPayload({

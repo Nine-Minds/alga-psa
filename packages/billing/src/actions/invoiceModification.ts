@@ -12,7 +12,8 @@ import { createTenantKnex } from '@alga-psa/db';
 import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
@@ -25,6 +26,8 @@ import { capAppliesToInvoiceCurrency } from '../lib/billing/compute/projectCapMa
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercentageDiscountInvoiceCharges, resolveTaxRegionCodeForRate, validateManualChargeAttribution } from '../services/invoiceService'; // Import persistManualInvoiceCharges
 import QuoteActivity from '../models/quoteActivity';
+import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import Invoice from '@alga-psa/billing/models/invoice';
@@ -49,7 +52,6 @@ import { startInvoiceAutopay } from '../services/autopayBridge';
 import {
   activateHourBlocksForFinalizedInvoice as activateHourBlocksForFinalizedInvoiceCore,
   classifyInvoiceCreditHandling,
-  settlePrepaidReplenishmentInvoice as settlePrepaidReplenishmentInvoiceCore,
 } from '../services/prepaidReplenishmentSettlement';
 import {
   lockInvoiceBlocksWithLineSiblings,
@@ -89,6 +91,18 @@ import {
   type ManualInvoiceErrorCode,
   type ManualInvoiceFailure,
 } from '../errors/manualInvoiceErrors';
+import {
+  MarketplaceFinalizationVersionConflictError,
+  deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  finalizeInvoiceMarketplaceEvidenceSnapshotBridge,
+  unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge,
+  verifyInvoiceMarketplaceFinalizationBridge,
+  type MarketplaceFinalizationVersionExpectationBridge,
+} from '../services/enterpriseMarketplaceBridge';
+export {
+  MarketplaceFinalizationVersionConflictError,
+  type MarketplaceFinalizationVersionExpectationBridge,
+};
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -668,7 +682,6 @@ async function releaseRecurringServicePeriodInvoiceLinkageForInvoice(
   invoiceId: string,
   releasedAt: string,
 ) {
-  await lockTenantBilling(trx, tenant);
   return tenantScopedTable(trx, tenant, 'recurring_service_periods')
     .where({
       tenant,
@@ -766,6 +779,9 @@ function expectedInvoiceActionError(message: string, i18nKey?: string, messagePa
 function toInvoiceActionError(error: unknown): InvoiceActionError | null {
   if (error instanceof ExpectedInvoiceActionError) {
     return actionError(error.message, error.i18nKey, error.messageParams);
+  }
+  if (error instanceof MarketplaceFinalizationVersionConflictError) {
+    return actionError(error.message);
   }
 
   return null;
@@ -1146,6 +1162,12 @@ export const updateDraftInvoiceProperties = withAuth(async (
       }
     }
 
+    // The date and the billing profile are inputs to a tax provider's answer.
+    if (invoice.tax_provider && (movesProfile || normalizedInvoiceDate !== (invoice.invoice_date instanceof Date
+      ? invoice.invoice_date.toISOString() : String(invoice.invoice_date)).slice(0, 10))) {
+      await remarkProviderInvoiceTax(trx, tenant, invoiceId);
+    }
+
     if (resolvedBillingProfileId && !resolvedBillingProfileName) {
       const currentProfile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
         .where({ billing_profile_id: resolvedBillingProfileId })
@@ -1218,10 +1240,17 @@ export async function finalizeInvoiceWithKnex(
     finalizedAt?: string;
     /** Extra detail merged into the finalize audit row (e.g. recurring provenance). */
     auditDetails?: Record<string, unknown>;
+    /**
+     * Optional caller-supplied marketplace version expectations captured during
+     * preview / draft preparation (plan pl-1c2265e9, slice S11, feature F025).
+     * Ignored on CE builds and unbound invoices.
+     */
+    marketplaceVersionExpectation?: MarketplaceFinalizationVersionExpectationBridge;
   } = {},
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
   let invoice: any;
+  let refundCreditFinalizedAt: string | undefined;
   let projectDepositCreditEvents: ProjectDepositCreditEvent[] = [];
   let createdCreditNote: {
     creditNoteId: string;
@@ -1280,6 +1309,13 @@ export async function finalizeInvoiceWithKnex(
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Enforce consistent lock order across finalization, quantity application,
+    // pricing publication, recalculation, and deletion: acquire tenant billing
+    // lock before taking row locks on `invoices`.
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
+
     // Check if invoice exists and is not already finalized
     invoice = await tenantScopedTable(trx, tenant, 'invoices')
       .where({
@@ -1315,24 +1351,37 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice is already finalized');
     }
 
+    // Finalization-time marketplace version recheck (bound items only).
+    // Inert on CE builds (zero queries) and unbound invoices.
+    const marketplaceGuard = await verifyInvoiceMarketplaceFinalizationBridge(
+      trx,
+      tenant,
+      {
+        invoiceId,
+        invoice,
+        expectedVersion: options.marketplaceVersionExpectation,
+      },
+    );
+    if (marketplaceGuard.blocked) {
+      throw new MarketplaceFinalizationVersionConflictError(invoiceId, marketplaceGuard);
+    }
+
     // Financial-document identity is fixed at finalization: negative-total
     // invoices become credit notes (CM-numbered), prepayments are tagged so
     // downstream consumers (export validation, void guards) can rely on it.
     const handlingKind = classifyInvoiceCreditHandling(invoice);
     const identityUpdates: Record<string, unknown> = {};
     if (handlingKind === 'negative_total') {
-      identityUpdates.invoice_type = 'credit_note';
-      const { SharedNumberingService } = await import('@alga-psa/shared/services/numberingService');
-      identityUpdates.invoice_number = await SharedNumberingService.getNextNumber('CREDIT_NOTE', {
-        knex: trx,
-        tenant
-      });
+      Object.assign(identityUpdates, await numberCreditNote(trx, tenant));
     } else if (handlingKind === 'prepayment') {
       identityUpdates.invoice_type = 'prepayment';
     }
 
     const previousStatus = invoice.status ?? null;
     const previousFinalizedAt = invoice.finalized_at ?? null;
+    // Issuance and finalization share the tenant billing lock. Capture the
+    // actual transition time independently of the invoice's business date.
+    refundCreditFinalizedAt = new Date().toISOString();
     const finalizedAtValue = options.finalizedAt || toISODate(Temporal.Now.plainDateISO());
 
     // Payments survive unfinalize, so the post-finalize status is derived from
@@ -1343,11 +1392,25 @@ export async function finalizeInvoiceWithKnex(
       .sum('amount as total')
       .first();
     const netPaymentsTotal = parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0;
+    const fullyCredited = algaPayFinalizationEnabled && handlingKind === 'standard' &&
+      netPaymentsTotal === 0 && Number(invoice.total_amount) > 0 &&
+      Number(invoice.credit_applied ?? 0) >= Number(invoice.total_amount);
+    const settlementEligibility = fullyCredited
+      ? await recordAlgaPayFinalizationIntentInTx({
+          trx,
+          tenant,
+          invoice: { ...invoice, status: 'sent', finalized_at: finalizedAtValue },
+          totalPaid: netPaymentsTotal,
+          checkFullyCredited: true,
+        })
+      : null;
     derivedStatus = deriveInvoiceStatus({
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
       totalPaid: netPaymentsTotal,
-      currentStatus: 'sent'
+      currentStatus: 'sent',
+      settleFullyCredited: settlementEligibility?.delegated === false &&
+        settlementEligibility.reason === 'fully_credited',
     });
 
     await tenantScopedTable(trx, tenant, 'invoices')
@@ -1362,6 +1425,21 @@ export async function finalizeInvoiceWithKnex(
     if (Object.keys(identityUpdates).length > 0) {
       invoice = { ...invoice, ...identityUpdates };
     }
+
+    // Capture/refresh from verified finalization inputs and seal the marketplace
+    // licence evidence snapshot as immutable inside this transaction.
+    // Inert (zero queries/locks) on CE builds and unbound invoices.
+    await finalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+      invoice: {
+        ...invoice,
+        status: derivedStatus,
+        finalized_at: finalizedAtValue,
+      },
+      finalizedAt: finalizedAtValue,
+      finalizedBy: userId,
+      verifiedStamp: marketplaceGuard.actualStamp,
+    });
 
     // Ad-hoc prepaid hour blocks linked to this invoice go active at finalize
     // — inside the SAME transaction as the invoice's own finalization: the
@@ -1447,49 +1525,9 @@ export async function finalizeInvoiceWithKnex(
 
       console.log(`Issued prepayment credit of ${invoice.subtotal} for client ${invoice.client_id} from invoice ${invoiceId}`);
     } else if (invoiceCreditHandlingKind === 'negative_total') {
-      // Get absolute value of negative total
-      const creditAmount = Math.abs(invoice.total_amount);
-      const now = new Date().toISOString();
-      const expirationDate = await resolveCreditExpirationDate(trx, tenant, invoice.client_id);
-
-      const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
-        .where({ client_id: invoice.client_id })
-        .orderBy('created_at', 'desc')
-        .first();
-
-      const transactionId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'transactions').insert({
-        transaction_id: transactionId,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        invoice_id: invoiceId,
-        amount: creditAmount,
-        type: 'credit_issuance_from_negative_invoice',
-        status: 'completed',
-        description: `Credit issued from negative invoice ${invoice.invoice_number}`,
-        created_at: now,
-        balance_after: (lastTransaction?.balance_after || 0) + creditAmount,
-        tenant,
-        expiration_date: expirationDate,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
-
-      // Create credit tracking entry
-      const creditNoteId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'credit_tracking').insert({
-        credit_id: creditNoteId,
-        tenant,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        transaction_id: transactionId,
-        amount: creditAmount,
-        remaining_amount: creditAmount, // Initially, remaining amount equals the full amount
-        created_at: now,
-        expiration_date: expirationDate,
-        is_expired: false,
-        updated_at: now,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
+      const { creditId: creditNoteId, amount: creditAmount, currency, createdAt: now } =
+        await postNegativeInvoiceCredit(trx, tenant, invoice,
+          () => resolveCreditExpirationDate(trx, tenant, invoice.client_id));
 
       createdCreditNote = {
         creditNoteId,
@@ -1497,7 +1535,7 @@ export async function finalizeInvoiceWithKnex(
         createdAt: now,
         createdByUserId: userId,
         amount: creditAmount,
-        currency: String(invoice.currency_code ?? 'USD'),
+        currency,
         sourceDocumentKind: 'negative_invoice',
         sourceInvoiceId: invoiceId,
         sourceInvoiceNumber: invoice.invoice_number ?? null,
@@ -1513,7 +1551,7 @@ export async function finalizeInvoiceWithKnex(
     // Atomically record one AlgaPay delegation intent + one outbox command for
     // eligible positive finalized invoices (zero remote calls inside trx; rolls
     // back with the invoice if anything later in this transaction fails).
-    if (algaPayFinalizationEnabled) {
+    if (algaPayFinalizationEnabled && derivedStatus !== 'paid') {
       await recordAlgaPayFinalizationIntentInTx({
         trx,
         tenant,
@@ -1559,15 +1597,15 @@ export async function finalizeInvoiceWithKnex(
       const policy = await resolveCreditDrawdownPolicy(knex, tenant, invoice.client_id);
       if (policy.autoApplyEnabled === false) return;
 
-      const availableCredit = await getAvailableCredit(knex, tenant, invoice.client_id, invoice.currency_code ?? undefined);
-      if (availableCredit <= 0) return;
-
       const updatedInvoice = await withTransaction(knex, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, tenant, 'invoices')
           .where({ invoice_id: invoiceId })
           .first();
       });
       if (!updatedInvoice) return;
+
+      const availableCredit = await getInvoiceAvailableCredit(knex, tenant, invoice.client_id, updatedInvoice);
+      if (availableCredit <= 0) return;
 
       // Headroom is net of recorded payments: a re-finalized paid invoice owes nothing.
       const netPaid = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -1590,7 +1628,7 @@ export async function finalizeInvoiceWithKnex(
           invoice.client_id,
           invoiceId,
           creditToApply,
-          { systemPolicy: true },
+          { systemPolicy: true, refundCreditFinalizedAt },
         );
       }
     });
@@ -1738,15 +1776,6 @@ async function runPostCommitStep(
   }
 }
 
-export async function settlePrepaidReplenishmentInvoice(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  invoiceId: string,
-  userId: string | null = null,
-): Promise<void> {
-  await settlePrepaidReplenishmentInvoiceCore(knex, tenant, invoiceId, userId);
-}
-
 export const unfinalizeInvoice = withAuth(async (
   user,
   { tenant },
@@ -1828,10 +1857,8 @@ export const unfinalizeInvoice = withAuth(async (
     // blocks return to pending; used blocks abort the whole unfinalization.
     await deactivateHourBlocksForUnfinalizedInvoice(trx, tenant, invoiceId, user.user_id);
 
-    // A draft invoice carries no applied credit: reverse the credit
-    // applications (repeat-safe — already-reversed applications are skipped)
-    // so re-finalizing re-applies credit under the then-current draw-down
-    // policy, symmetric with finalize auto-apply.
+    // Release spendable credit applications so a later finalization can
+    // apply credit under the policy in effect at that time.
     await reverseCreditApplicationsForInvoice(trx, tenant, invoiceId, user.user_id, 'invoice_unfinalized');
 
     // When unfinalizing make sure the invoice returns to draft status even if some
@@ -1850,6 +1877,13 @@ export const unfinalizeInvoice = withAuth(async (
         invoice_id: invoiceId
       })
       .update(updatedFields);
+
+    // Unlock any saved marketplace licence evidence snapshot back to 'draft'
+    // inside this transaction so reopened drafts can be edited, recalculated,
+    // re-finalized, or deleted cleanly (inert on CE builds and unbound invoices).
+    await unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+    });
 
     // Audit row in the same transaction: a failed audit rolls the unfinalize back.
     await writeInvoiceAudit(trx, tenant, 'invoice_unfinalized', {
@@ -2011,6 +2045,9 @@ async function updateManualInvoiceItemsInternal(
   const currentDate = Temporal.Now.plainDateISO().toString();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Lock the invoice and re-check the full editability contract inside the
     // write transaction. A concurrent finalize/export/void that commits while
     // the operator is editing must win the race, not be overwritten by a stale
@@ -2322,6 +2359,23 @@ async function updateManualInvoiceItemsInternal(
         resolvedTaxRegions.set(item.item_id, region);
       }
 
+      // On a tax provider invoice a null treatment for an unrated service is
+      // the editor's default when the service is picked, not a choice.
+      const unchosenNonTaxable = new Set<string>();
+      if (isTaxProviderInvoice(invoice)) {
+        for (const item of changes.updatedItems) {
+          if (item.tax_rate_id !== null || !item.service_id || item.is_discount) continue;
+          const stored = await tenantScopedTable(trx, tenant, 'invoice_charges')
+            .where({ item_id: item.item_id, invoice_id: invoiceId })
+            .first('service_id');
+          if (!stored || stored.service_id === item.service_id) continue;
+          const service = await tenantScopedTable(trx, tenant, 'service_catalog')
+            .where({ service_id: item.service_id })
+            .first('tax_rate_id');
+          if (service && !service.tax_rate_id) unchosenNonTaxable.add(item.item_id);
+        }
+      }
+
       // First pass: Update all items with their new values
       for (const item of changes.updatedItems) {
         // The selected tax treatment is authoritative for an edited line: a
@@ -2329,7 +2383,7 @@ async function updateManualInvoiceItemsInternal(
         // Non-taxable and clears any stale region even when the linked service
         // is taxable. An absent choice (`undefined`) leaves the stored treatment
         // untouched, preserving legacy callers.
-        const hasExplicitTaxTreatment = item.tax_rate_id !== undefined;
+        const hasExplicitTaxTreatment = item.tax_rate_id !== undefined && !unchosenNonTaxable.has(item.item_id);
         const explicitTaxRateId = item.tax_rate_id || null;
         const resolvedTaxRegion = hasExplicitTaxTreatment
           ? explicitTaxRateId
@@ -2353,13 +2407,17 @@ async function updateManualInvoiceItemsInternal(
           client_contract_id: item.client_contract_id,
           adjustment_period_start: item.adjustment_period_start,
           adjustment_period_end: item.adjustment_period_end,
-          is_taxable: hasExplicitTaxTreatment ? Boolean(explicitTaxRateId) : item.is_taxable,
+          is_taxable: unchosenNonTaxable.has(item.item_id)
+            ? true
+            : hasExplicitTaxTreatment ? Boolean(explicitTaxRateId) : item.is_taxable,
           // The durable intent the delegated export reads: without it an edited
           // line kept its original treatment and Xero taxed (or skipped) it
           // against the operator's choice.
-          tax_treatment: hasExplicitTaxTreatment
-            ? (explicitTaxRateId ? 'taxable' : 'non_taxable')
-            : undefined,
+          tax_treatment: unchosenNonTaxable.has(item.item_id)
+            ? 'taxable'
+            : hasExplicitTaxTreatment
+              ? (explicitTaxRateId ? 'taxable' : 'non_taxable')
+              : undefined,
           tax_region: resolvedTaxRegion,
           manual_line_metadata: item.manual_line_metadata !== undefined
             ? (item.manual_line_metadata ? JSON.stringify(item.manual_line_metadata) : null)
@@ -2635,6 +2693,9 @@ async function addManualInvoiceItemsInternal(
   const billingEngine = new BillingEngine();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Add-only mutations were previously unchecked after the outer read, so a
     // concurrent finalize/export could still receive new rows. Lock and recheck
     // the lifecycle in the same transaction that inserts them.
@@ -2670,7 +2731,8 @@ async function addManualInvoiceItemsInternal(
           service_id: item.service_id || undefined,
           description: item.description,
           tax_region: item.tax_region || client.tax_region,
-          tax_rate_id: (item as any).tax_rate_id ?? null,
+          // A provider invoice saves non-taxable only when someone chose it.
+          tax_rate_id: (item as any).tax_rate_id ?? (isTaxProviderInvoice(invoice) ? undefined : null),
           location_id: (item as any).location_id ?? null,
           is_taxable: item.is_taxable !== false,
           applies_to_service_id: item.applies_to_service_id,
@@ -2818,6 +2880,9 @@ export async function deleteInvoiceWithKnex(
   let deletedAnnotationIds: string[] = [];
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Match usage edits and invoice generation before taking any row locks.
+    // Deleting a non-recurring invoice can release usage too.
+    await lockTenantBilling(trx, tenant);
     const now = new Date().toISOString();
     // 1. Get invoice details. Lock the invoice row first (invoice row, then
     // credit rows — the shared lock order every credit writer follows) so the
@@ -2875,6 +2940,20 @@ export async function deleteInvoiceWithKnex(
     ) {
       throw expectedInvoiceActionError(
         `Cannot delete invoice ${invoiceId}: canonical recurring detail periods already exist. Cancel the invoice instead of deleting it.`
+      );
+    }
+
+    // The invoice lock serializes this check with new credit applications.
+    // Follow the required transaction link because Citus may lack the allocation FK.
+    const refundCreditHistory = await tenantScopedTable(trx, tenant, 'algapay_adjustment_effects')
+      .where({ effect_kind: 'credit_application' })
+      .whereIn('transaction_id', tenantScopedTable(trx, tenant, 'transactions')
+        .where({ invoice_id: invoiceId })
+        .select('transaction_id'))
+      .first('effect_id');
+    if (refundCreditHistory) {
+      throw expectedInvoiceActionError(
+        'This invoice has refund credit application history. Keep the invoice for your accounting records.'
       );
     }
 
@@ -3103,6 +3182,11 @@ export async function deleteInvoiceWithKnex(
     // plain Postgres), so the link must be released explicitly before the
     // invoice row goes.
     await releaseQuoteConversionForDeletedInvoice(trx, tenant, invoiceId, userId);
+
+    // 10c. Clean up any draft marketplace licence evidence snapshot before
+    // deleting the invoice row so restrictive composite FKs do not block
+    // editable draft deletion (inert on CE builds and unbound invoices).
+    await deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, invoiceId);
 
     // 11. Delete invoice record
     await tenantScopedTable(trx, tenant, 'invoices')

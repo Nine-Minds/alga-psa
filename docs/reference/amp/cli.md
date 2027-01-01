@@ -91,19 +91,35 @@ terminal's way into it.
 | --- | --- | --- |
 | `mspmanager-odata` · 12 N-able MSP Manager OData feeds, one `<Feed>.json` each | `Customers`, `Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`, `TicketsResponses`, `Users` | `ServiceItems`, `ServiceItemRates`, `TicketTimeEntriesView`, `TicketsAttachments` |
 | `connectwise-psa-csv` · 10 ConnectWise PSA base tables, one CSV each | `companies.csv`, `sites.csv`, `contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, `configurations.csv` | `products.csv`, `agreements.csv`, `time_entries.csv`, `attachments.csv` |
+| `halopsa-rest` · 11 HaloPSA resources, one CSV each | `Clients.csv`, `Sites.csv`, `Users.csv`, `Agents.csv`, `Tickets.csv`, `Actions.csv`, `Assets.csv` | `Attachments.csv`, `Items.csv`, `ItemSuppliers.csv`, `Contracts.csv` |
 
-The pull attempts all exports. Check the reported counts and warnings for
+By default the pull attempts all exports. Check the reported counts and warnings for
 unavailable optional feeds before conversion. MSP Manager reads rates through
-`ServiceItems?$expand=ServiceItemRates`. Both sources supply attachment metadata
-only. See [existing-tenant imports](connectors.md#existing-tenant-imports-from-both-psas)
+`ServiceItems?$expand=ServiceItemRates`. All three sources supply attachment
+metadata only. See [existing-tenant imports](connectors.md#existing-tenant-imports-from-external-psas)
 for what Alga applies and what you must transfer separately.
 
 | Option | Meaning |
 | --- | --- |
 | `--since <date>` | Select tickets created or updated on or after this date |
+| `--exclude-type <type>` | Skip all feeds for a [record type](connectors.md#choosing-record-types). Repeat for each type. |
 | `--exclude-board <id>` | Leave out a board's tickets. Repeatable. Refused for a source without boards |
 | `--base-url <url>` | Override the source's base-URL connection field, instead of `ALGA_PULL_BASE_URL` |
 | `--allow-private-addresses` | Permit a private, loopback, link-local or metadata destination — how to point the command at a local mock |
+
+To keep tickets, comments, time entries and the required client data, start
+with an empty output directory. For ConnectWise, use the following command.
+
+```bash
+npx alga-migrate pull connectwise-psa-csv ./cw-history \
+  --exclude-type assets --exclude-type contracts --exclude-type products --exclude-type attachments
+```
+
+For HaloPSA, use the same flags. For MSP Manager, omit the products flag. Unknown types and exclusions that
+would leave a dependency missing are refused before any feed is copied.
+When uploading the resulting files, select the same exclusions in the dialog.
+For programmatic conversion, pass the returned `options.excludeRecordTypes`
+to `produce()`. Exclusions do not remove files from a previous pull.
 
 A pull is the only part of the migration tooling that makes a network request,
 and it is deliberately not in the connector: a connector is pure and must
@@ -111,7 +127,7 @@ never hold a credential. Four properties it keeps:
 
 - **Read-only.** Every request for data is a `GET`. The one `POST` the
   transport can make is to a source's OAuth token endpoint, when its connection
-  declares that grant — no source shipped today does. Nothing can issue `PUT`,
+  declares that grant, as HaloPSA's does. Nothing can issue `PUT`,
   `PATCH` or `DELETE`, even though the APIs have write endpoints.
 - **Complete.** Paging follows `@odata.nextLink`, and `$skip` when the service
   sends none, until a short page ends the feed — a dump is never a silent
@@ -175,6 +191,39 @@ The in-app connection check tests each export statement once if it can
 count the base table. Review any unreadable tables before copying. For
 example, without read access to `Member`, the pull can skip `time_entries.csv`
 even when the login can read `Time_Entry`.
+
+### HaloPSA
+
+The connection comes from **Config → Integrations → Halo API** in HaloPSA:
+`ALGA_PULL_BASE_URL` (the resource server), `ALGA_PULL_AUTH_URL` (the
+authorisation server), `ALGA_PULL_TENANT` for an account HaloPSA hosts,
+`ALGA_PULL_CLIENT_ID`, `ALGA_PULL_CLIENT_SECRET` and `ALGA_PULL_SCOPE` (default
+`all`). Give the API application read permissions only. HaloPSA also limits it
+to what its linked agent can see.
+
+```bash
+ALGA_PULL_CLIENT_ID=… ALGA_PULL_CLIENT_SECRET=… ALGA_PULL_TENANT=acme \
+ALGA_PULL_BASE_URL=https://acme.halopsa.com/api ALGA_PULL_AUTH_URL=https://acme.halopsa.com/auth \
+  npx alga-migrate pull halopsa-rest ./halo-dump
+```
+
+HaloPSA allows 700 requests in five minutes, and the history of each ticket
+takes one request. Plan for about 8,000 tickets an hour at most: 50,000 tickets
+take about 6 hours. Tickets with attachments, items and contracts take one
+request more each. In the product, the copy runs in the background and continues
+from the last stored part after a restart.
+
+`--since` compares a ticket's last update, or its opening date, with the date.
+`--exclude-board` takes a HaloPSA team id. Both are applied while the tickets are
+read, so the review step shows the filtered count as unknown.
+
+The puller fails rather than store part of a list. It stops when a list ends
+below the count HaloPSA reports, when a ticket's history comes back short, and
+when the ticket list leaves closed tickets out. It does not store password
+fields, encrypted custom fields, or custom fields named like a credential.
+
+This follows HaloPSA's published documentation and has not been run against a
+real account.
 
 Adding a source is additive — a puller module and a registry line. The whole
 checklist is in [adding-a-source.md](adding-a-source.md).

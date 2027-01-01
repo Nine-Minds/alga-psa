@@ -12,3 +12,11 @@ export function serverErrorMessage(error: ApiError, fallback: string): string {
   }
   return fallback;
 }
+
+export function interactionErrorMessage(error: ApiError, t: (key: string, fallback: string) => string): string {
+  if (error.kind === "validation" && error.details && typeof error.details === "object" &&
+      "reason" in error.details && error.details.reason === "INVALID_INTERACTION_TYPE") {
+    return t("logInteraction.invalidType", "This interaction type is unavailable. Choose another type.");
+  }
+  return serverErrorMessage(error, t("errors.generic", "Something went wrong. Please try again."));
+}

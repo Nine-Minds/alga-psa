@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
+import { Pencil, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { toast } from 'react-hot-toast';
@@ -23,6 +24,7 @@ import {
   type ClientBillingProfile,
 } from '../../actions/clientBillingProfileActions';
 import { ClientBillingProfileSettings } from './ClientBillingProfileSettings';
+import type { AutopayOverviewResult } from '@alga-psa/types';
 import { ClientAutopaySettings } from './ClientAutopaySettings';
 import { AlgaPayBillingProfileAutopay } from './AlgaPayBillingProfileAutopay';
 import MergeClientsDialog from './MergeClientsDialog';
@@ -41,16 +43,24 @@ import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 
 interface ClientBillingProfilesProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle; absent callers fetch their own. */
+  initialProfiles?: ClientBillingProfile[];
+  initialAutopayByProfileId?: Partial<Record<string, AutopayOverviewResult>>;
+  /** A profile, its settings or the choice of default was saved. */
+  onChanged?: () => void;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId, onChanged }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
-  const [profiles, setProfiles] = useState<ClientBillingProfile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
+  const [isLoading, setIsLoading] = useState(!initialProfiles);
+  // Autopay overviews from the bundle are only valid until the first reload.
+  const [autopayInitial, setAutopayInitial] = useState(initialAutopayByProfileId);
+  const hasInitialProfilesRef = React.useRef(!!initialProfiles);
   const [busyProfileId, setBusyProfileId] = useState<string | null>(null);
   const [newProfileName, setNewProfileName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -68,6 +78,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
         return;
       }
       setProfiles(result);
+      setAutopayInitial(undefined);
     } catch (error) {
       // The action can also *throw* (e.g. withAuth rejects before the action
       // body runs). Swallowing it into the toast keeps the promise returned by
@@ -80,6 +91,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
   }, [clientId]);
 
   useEffect(() => {
+    if (hasInitialProfilesRef.current) {
+      hasInitialProfilesRef.current = false;
+      return;
+    }
     void reload();
   }, [reload]);
 
@@ -97,6 +112,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
           return false;
         }
         toast.success(successMessage);
+        onChanged?.();
         await reload();
         return true;
       } catch (error) {
@@ -106,7 +122,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
         setBusyProfileId(null);
       }
     },
-    [reload],
+    [reload, onChanged],
   );
 
   const handleCreate = async () => {
@@ -130,7 +146,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
     }
     const renamed = await run(
       profile.billing_profile_id,
-      () => renameClientBillingProfile({ billingProfileId: profile.billing_profile_id, name }),
+      () => renameClientBillingProfile({ clientId, billingProfileId: profile.billing_profile_id, name }),
       t('clientBillingProfiles.renamed', { defaultValue: 'Billing profile renamed' }),
     );
     if (renamed) setEditingProfileId(null);
@@ -140,7 +156,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
   const archivedProfiles = profiles.filter((profile) => !profile.is_active);
 
   return (
-    <Card className="mt-6">
+    <Card className="mt-block">
       <CardHeader>
         <CardTitle>{t('clientBillingProfiles.title', { defaultValue: 'Billing profiles' })}</CardTitle>
         <p className="text-sm text-gray-500">
@@ -150,7 +166,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
           })}
         </p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {isLoading ? (
           <p className="text-sm text-gray-500">{t('clientBillingProfiles.loading', { defaultValue: 'Loading billing profiles…' })}</p>
         ) : (
@@ -159,9 +175,9 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
               const isBusy = busyProfileId === profile.billing_profile_id;
               const isEditing = editingProfileId === profile.billing_profile_id;
               return (
-                <li key={profile.billing_profile_id} className="px-4 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                <li key={profile.billing_profile_id} className="px-tile-x py-list-row">
+                  <div className="flex items-center justify-between gap-toolbar">
+                  <div className="flex min-w-0 flex-1 items-center gap-toolbar">
                     {isEditing ? (
                       <Input
                         id={`billing-profile-name-${profile.billing_profile_id}`}
@@ -188,21 +204,21 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                     {isEditing ? (
                       <>
                         <Button
-                          id={`save-billing-profile-${profile.billing_profile_id}`}
-                          size="sm"
-                          variant="default"
-                          disabled={isBusy}
-                          onClick={() => void handleRename(profile)}
-                        >
-                          {t('common.actions.save', { defaultValue: 'Save' })}
-                        </Button>
-                        <Button
                           id={`cancel-billing-profile-${profile.billing_profile_id}`}
                           size="sm"
                           variant="ghost"
                           onClick={() => setEditingProfileId(null)}
                         >
                           {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                        </Button>
+                        <Button
+                          id={`save-billing-profile-${profile.billing_profile_id}`}
+                          size="sm"
+                          variant="default"
+                          disabled={isBusy}
+                          onClick={() => void handleRename(profile)}
+                        >
+                          {t('common:actions.save')}
                         </Button>
                       </>
                     ) : (
@@ -270,6 +286,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                                 profile.billing_profile_id,
                                 () =>
                                   archiveClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.archived', { name: profile.name, defaultValue: '"{{name}}" archived' }),
@@ -291,6 +308,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                                 profile.billing_profile_id,
                                 () =>
                                   deleteClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.deleted', { name: profile.name, defaultValue: '"{{name}}" deleted' }),
@@ -305,14 +323,15 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                   </div>
                   </div>
                   {settingsProfileId === profile.billing_profile_id && (
-                    <div className="mt-3">
+                    <div className="mt-block">
                       <ClientBillingProfileSettings
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
+                        onSaved={onChanged}
                       />
                     </div>
                   )}
-                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} />
+                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} initialOverview={autopayInitial?.[profile.billing_profile_id]} />
                   {algaPayEnabled && (
                     <AlgaPayBillingProfileAutopay
                       clientId={clientId}
@@ -328,14 +347,14 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
 
         {archivedProfiles.length > 0 && (
           <div>
-            <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <h4 className="mb-head text-xs font-medium uppercase tracking-wide text-gray-500">
               {t('clientBillingProfiles.archivedHeading', { defaultValue: 'Archived' })}
             </h4>
             <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
               {archivedProfiles.map((profile) => (
                 <li
                   key={profile.billing_profile_id}
-                  className="flex items-center justify-between px-4 py-2"
+                  className="flex items-center justify-between px-tile-x py-list-row"
                 >
                   <span className="truncate text-sm text-gray-500">{profile.name}</span>
                   <Button
@@ -349,6 +368,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                         profile.billing_profile_id,
                         () =>
                           unarchiveClientBillingProfile({
+                            clientId,
                             billingProfileId: profile.billing_profile_id,
                           }),
                         t('clientBillingProfiles.restored', { name: profile.name, defaultValue: '"{{name}}" restored' }),
@@ -363,7 +383,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
           </div>
         )}
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-toolbar">
           <Input
             id="new-billing-profile-name"
             label={t('clientBillingProfiles.addLabel', { defaultValue: 'Add a billing profile' })}
@@ -375,21 +395,19 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
             }}
             className="max-w-xs"
           />
-          <Button
+          <CreateButton
             id="create-billing-profile-btn"
             type="button"
             variant="secondary"
             disabled={isCreating || !newProfileName.trim()}
             onClick={() => void handleCreate()}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
-          </Button>
+            label={t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
+          />
         </div>
 
         {/* The other way a profile comes into existence: an existing client
             that was only ever separate because profiles did not exist yet. */}
-        <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-gray-300 px-4 py-3">
+        <div className="flex items-center justify-between gap-toolbar rounded-md border border-dashed border-gray-300 px-tile-x py-tile-y">
           <p className="text-sm text-gray-600">
             {t('clientBillingProfiles.mergeHelp', {
               defaultValue:
@@ -411,7 +429,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
           isOpen={isMergeOpen}
           onClose={() => setIsMergeOpen(false)}
           targetClientId={clientId}
-          onMerged={() => void reload()}
+          onMerged={() => {
+            onChanged?.();
+            void reload();
+          }}
         />
       </CardContent>
     </Card>
