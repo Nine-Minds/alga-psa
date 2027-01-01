@@ -58,7 +58,9 @@
       "pending": "Ausstehend",
       "succeeded": "Erfolgreich",
       "failed": "Fehlgeschlagen",
-      "cancelled": "Abgebrochen"
+      "cancelled": "Abgebrochen",
+      "awaiting_payment": "Warten auf Zahlung",
+      "unpaid": "Nicht bezahlt"
     },
     "noTicket": "Kein Ticket",
     "unknownTicketStatus": "Status nicht verfügbar"
@@ -78,7 +80,9 @@
       "service_request_submission_created": "Anfrage eingereicht",
       "service_request_submission_execution_succeeded": "Verarbeitung abgeschlossen",
       "service_request_submission_execution_failed": "Verarbeitung fehlgeschlagen",
-      "service_request_submission_cancelled": "Anfrage abgebrochen"
+      "service_request_submission_cancelled": "Anfrage abgebrochen",
+      "service_request_submission_awaiting_payment": "Warten auf Zahlung",
+      "service_request_submission_payment_not_completed": "Zahlung wurde nicht abgeschlossen"
     },
     "unnamedAttachment": "Anhang",
     "lookupUnavailable": "(nicht mehr verfügbar)",
@@ -109,7 +113,11 @@
     "pendingTitle": "Anfrage erhalten",
     "pendingBody": "Ihre Anfrage wurde empfangen und wird noch verarbeitet.",
     "cancelledTitle": "Anfrage storniert",
-    "cancelledBody": "Diese Anfrage wurde storniert und wird nicht bearbeitet. Wenden Sie sich bei Fragen an Ihren Dienstleister."
+    "cancelledBody": "Diese Anfrage wurde storniert und wird nicht bearbeitet. Wenden Sie sich bei Fragen an Ihren Dienstleister.",
+    "awaitingPaymentTitle": "Warten auf Zahlung",
+    "awaitingPaymentBody": "Ihre Bestellung ist eingegangen. Sie ist erst abgeschlossen, wenn Ihre Zahlung bestätigt und Ihre Lizenz ausgestellt wurde.",
+    "unpaidTitle": "Nicht bezahlt",
+    "unpaidBody": "Der Bezahlvorgang für diese Bestellung wurde ohne Zahlung beendet. Sie können erneut bestellen."
   },
   "ticketReference": {
     "label": "Ticket",

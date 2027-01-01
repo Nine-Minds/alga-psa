@@ -78,6 +78,10 @@ export const CAPTURE_EXCLUDED_FILTER_KEYS = [
   'excludeBoardIds',
   'boardFilterState',
   'searchQuery',
+  'reportScope',
+  'reportWhere',
+  'invalidReportLink',
+  'quickStat',
 ] as const satisfies readonly (keyof ITicketListFilters)[];
 
 export type CaptureExcludedFilterKey = (typeof CAPTURE_EXCLUDED_FILTER_KEYS)[number];

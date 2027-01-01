@@ -218,6 +218,7 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
     }
+    if (message === 'Project not found') return actionError(message);
     if (message === 'Ticket not found') {
       return actionError('Ticket not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.ticketNotFound');
     }

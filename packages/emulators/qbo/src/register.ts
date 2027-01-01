@@ -183,13 +183,26 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
   });
 
   reg.action({
+    name: 'void-payment',
+    description: 'A bookkeeper voiding a payment or credit application inside QBO (releases its allocations)',
+    params: z.object({ paymentId: z.string(), ...realmParam }),
+    run: async ({ realmId, paymentId }) => {
+      const { client } = core.simFor(realmId);
+      const payment = await client.read<{ SyncToken: string }>('Payment', paymentId);
+      if (!payment) throw new Error(`Payment ${paymentId} was not found`);
+      return client.voidPayment(paymentId, payment.SyncToken);
+    },
+  });
+
+  reg.action({
     name: 'configure',
     description:
-      'Toggle company behavior: AutoApplyCredit, the AST tax adjustment, and Automated Sales Tax (pass a default TaxCode id to enable, null to disable)',
+      'Toggle company behavior: AutoApplyCredit, the AST tax adjustment, Automated Sales Tax (pass a default TaxCode id to enable, null to disable), and the books closing date (YYYY-MM-DD, null to reopen)',
     params: z.object({
       autoApplyCredits: z.boolean().optional(),
       taxAdjustmentCents: z.number().int().optional(),
       automatedSalesTaxDefaultTaxCodeId: z.string().nullable().optional(),
+      bookCloseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       ...realmParam,
     }),
     run: ({ realmId, ...params }) => core.configure(params, realmId),
@@ -199,7 +212,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     name: 'entities',
     description: 'Read one entity type from one company file (per-realm state assertion)',
     params: z.object({
-      entityType: z.enum(['Customer', 'Invoice', 'CreditMemo', 'Payment', 'Item', 'TaxCode', 'TaxRate']),
+      entityType: z.enum(['Customer', 'Invoice', 'CreditMemo', 'Payment', 'RefundReceipt', 'Item', 'TaxCode', 'TaxRate']),
       ...realmParam,
     }),
     run: ({ realmId, entityType }) => core.simFor(realmId).entities(entityType),
@@ -234,6 +247,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     ['invoices', 'Invoice'],
     ['credit-memos', 'CreditMemo'],
     ['payments', 'Payment'],
+    ['refund-receipts', 'RefundReceipt'],
     ['items', 'Item'],
     ['tax-codes', 'TaxCode'],
     ['tax-rates', 'TaxRate'],

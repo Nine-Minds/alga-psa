@@ -14,6 +14,8 @@ import { callClient, joinCallClient, loadMergedClients, type MergedClients } fro
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import { deniedTaskDocuments } from './taskDocumentAuthorization';
 import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
+import { deniedInvoiceDocuments, resolvePortalDocumentInvoiceScope } from './invoiceDocumentAuthorization';
+import { blockedInvoiceDocument } from '../billingClients/portalInvoiceScope';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -430,6 +432,33 @@ async function resolveDocumentAuthorizationRecords(
   return records;
 }
 
+/** Authorize a note document before it has a stored row or association. */
+export async function authorizeAssetNoteDocumentCreate(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  clientId: string | null
+): Promise<boolean> {
+  const requestCache = new RequestLocalAuthorizationCache();
+  const subject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
+  const kernel = createAuthorizationKernel({
+    builtinProvider: new BuiltinAuthorizationKernelProvider(),
+    bundleProvider: createBundleNarrowingProvider(trx),
+    rbacEvaluator: async () => true,
+  });
+  return (await kernel.authorizeMutation({
+    resource: { type: 'document', action: 'create' },
+    subject,
+    // The facts the stored note will carry. Record guards deny when one is absent.
+    record: {
+      clientId, ownerUserId: user.user_id, is_client_visible: false,
+      audience: 'organization_private', attachedTickets: [], attachedProjectTasks: [],
+    },
+    requestCache,
+    knex: trx,
+  })).allowed;
+}
+
 export type DocumentAuthorizationAction = 'read' | 'update' | 'delete';
 export interface DocumentReadOptions {
   allowServiceRequestCommentAttachments?: boolean;
@@ -524,7 +553,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
     deniedDocuments.add(id);
   }
-
+  // An invoice of a billing profile the portal contact may not see.
+  for (const id of await deniedInvoiceDocuments(trx, tenant, user, documents.map(doc => doc.document_id), associationOverrides)) {
+    deniedDocuments.add(id);
+  }
 
   const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.
@@ -968,12 +1000,18 @@ export async function resolveDocumentReadScope(
     resourceType: 'document',
   });
   const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
+  // Lists and counts must agree with the per-record invoice restriction.
+  const invoiceScope = await resolvePortalDocumentInvoiceScope(conn, tenant, user);
+  const excludeBlockedInvoices = (query: Knex.QueryBuilder, documentAlias: string) => {
+    if (invoiceScope) query.whereNotExists(blockedInvoiceDocument(documentAlias, tenant, invoiceScope));
+  };
   if (!scope) {
-    if (readerClientIds.length === 0) return null;
+    if (readerClientIds.length === 0 && !invoiceScope) return null;
     // Nothing else narrows this portal subject, so the restriction is the whole clause.
     return {
       apply(query, documentAlias) {
         excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+        excludeBlockedInvoices(query, documentAlias);
       },
       applyToEntityFolders() {
         // A folder is not an article; the restriction says nothing about one.
@@ -997,6 +1035,7 @@ export async function resolveDocumentReadScope(
         }),
       });
       excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+      excludeBlockedInvoices(query, documentAlias);
     },
     applyToEntityFolders(query, folderAlias) {
       const folderAdapter: RelationshipSqlAdapter = {

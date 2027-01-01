@@ -678,7 +678,9 @@
       "protectedEndDate": "Slutdatum måste vara tidigast {{boundary}} för att inkludera skyddad tjänstehistorik.",
       "protectedCadenceOwner": "Den här avtalsraden har redan fakturerats eller låsts, så schemat den faktureras enligt kan inte ändras. Dess faktureringsfrekvens kan fortfarande bekräftas som den faktureringscykel som raden faktureras enligt.",
       "cannotEditWithInvoices": "Avtalsraden kan inte redigeras: det finns fakturor kopplade till avtalet. Avtalsrader kan inte redigeras när fakturor har skapats.",
-      "reloadLatest": "Ladda senaste versionen"
+      "reloadLatest": "Ladda senaste versionen",
+      "ignoredRatesChanged": "De ignorerade tjänstepriserna har ändrats sedan de visades. Ingenting ändrades. Granska dem och försök igen.",
+      "failedToClearIgnoredRates": "Det gick inte att rensa de ignorerade tjänstepriserna"
     },
     "loading": {
       "contractLines": "Läser in avtalsrader",
@@ -805,6 +807,12 @@
     "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
+    },
+    "ignoredRates": {
+      "notice": "Faktureringen ignorerar dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas. Tills de har rensats kan raden inte förnyas eller kopieras.",
+      "clear": "Rensa ignorerade priser",
+      "resetIntro": "Efter återställningen ignorerar faktureringen dessa anpassade priser på tjänster i paketet. Fakturan ändras inte om de rensas.",
+      "alsoClear": "Rensa även dessa priser"
     }
   },
   "contractLineEdit": {

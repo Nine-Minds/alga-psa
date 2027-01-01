@@ -131,6 +131,10 @@ vi.mock('../lib/clientPortalVisibility.server', () => ({
 
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => currentBundleRules),
+  // updateTicket's record check loads the policy snapshot: an editor with no roles, teams or bundle rules.
+  authorizationEvaluationSnapshotQuery: vi.fn(),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({ roleIds: [], teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [] })),
+  bundleNarrowingRuleFromRow: vi.fn((row: unknown) => row),
 }));
 
 
@@ -521,11 +525,6 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
         }),
       };
       if (table === 'statuses') return { where: () => ({ first: async () => ({ status_id: 'status-1', is_closed: false }) }) };
-      // The update guard resolves the editor as an authorization subject: an ordinary internal user with no
-      // roles, teams, reports or client portfolio, so no built-in rule resolver governs the write.
-      if (table === 'users') return { where: () => ({ first: async () => undefined, select: async () => [] }) };
-      if (table === 'user_roles' || table === 'team_members') return { where: () => ({ select: async () => [] }) };
-      if (table === 'user_client_portfolios') return { where: () => ({ orderBy: () => ({ select: async () => [] }) }) };
       if (table === 'ticket_audit_logs') return { insert: async (row: any) => { auditRows.push(row); } };
       throw new Error(`Unexpected table ${table}`);
     };

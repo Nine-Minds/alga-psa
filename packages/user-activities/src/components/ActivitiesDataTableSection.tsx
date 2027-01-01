@@ -98,6 +98,7 @@ function SelfManagedActivitiesDataTableSection(props: ActivitiesDataTableSection
   // Explicit "View All"-style filters count as an override for this visit.
   const hasExplicitFilters = !!initialFilters.types && initialFilters.types.length > 0;
   const ownState = useActivityFilterState({
+    enabled: props.filterState === undefined,
     initialOverride: hasExplicitFilters ? initialFilters : undefined,
   });
   const filterState = props.filterState ?? ownState;

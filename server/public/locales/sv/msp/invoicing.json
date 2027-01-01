@@ -3906,7 +3906,8 @@
       "activeAttemptReservation": "Ett AlgaPay-betalningsförsök pågår för fakturan. Vänta tills försöket har slutförts och stämts av innan du makulerar den.",
       "remoteAlreadySettled": "Fakturan har redan reglerats i AlgaPay. Stäm av betalningen innan du makulerar den.",
       "linkedRefundNote": "Den här kreditnotan dokumenterar en AlgaPay-återbetalningskorrigering. Den kan inte makuleras, raderas, återöppnas eller ändras.",
-      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger."
+      "linkedAdjustmentSource": "Den här fakturan har en AlgaPay-återbetalningskorrigering som är bokförd eller fortfarande pågår. Att makulera den skulle räkna återbetalningen två gånger.",
+      "algaPayCreditInAccounting": "Den här fakturan använde AlgaPay-tillgodohavande som är, eller kan vara, registrerat i ditt bokföringssystem och kan därför inte makuleras endast i AlgaPSA. Makulera den i båda systemen i stället: använd den vanliga makuleringen, som återför tillgodohavandet i bokföringen. Om ditt bokföringssystem är Xero makulerar du sedan själv fakturan i Xero när tillgodohavandet har återförts."
     },
     "reversePayment": {
       "permissionDenied": "Åtkomst nekad: att återföra fakturabetalningar kräver behörigheten för fakturabetalning.",
@@ -4031,6 +4032,7 @@
       "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
       "withdrawPermissionDenied": "Åtkomst nekad: algapay:withdraw krävs för att dra tillbaka inkasseringen från AlgaPay.",
       "notFound": "Fakturan hittades inte.",
+      "externalRefundReviewRequired": "Hantera återbetalningen som gjordes utanför Alga i AlgaPays granskningskö innan du stämmer av den här fakturan.",
       "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
       "loadFailed": "Det gick inte att läsa in AlgaPay-delegeringen.",
       "alreadyWithdrawn": "Fakturan har redan dragits tillbaka från AlgaPay.",

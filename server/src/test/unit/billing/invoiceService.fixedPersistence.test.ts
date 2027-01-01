@@ -211,7 +211,7 @@ describe("invoiceService fixed recurring persistence", () => {
   it("persists the generated invoice charge item_id on linked time entries", async () => {
     const { tx, inserts, tables } = createMockTx({
       time_entries: [
-        { entry_id: "entry-1", invoiced: false, tenant: "tenant-1" },
+        { entry_id: "entry-1", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
       ],
     });
 
@@ -317,9 +317,9 @@ describe("invoiceService fixed recurring persistence", () => {
   it("keeps one time charge row and one item-linked source row per time entry", async () => {
     const { tx, inserts } = createMockTx({
       time_entries: [
-        { entry_id: "entry-1", invoiced: false, tenant: "tenant-1" },
-        { entry_id: "entry-2", invoiced: false, tenant: "tenant-1" },
-        { entry_id: "entry-3", invoiced: false, tenant: "tenant-1" },
+        { entry_id: "entry-1", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
+        { entry_id: "entry-2", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
+        { entry_id: "entry-3", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
       ],
     });
 
@@ -1223,8 +1223,8 @@ describe("invoiceService fixed recurring persistence", () => {
   it("persists every hourly charge sharing one recurring period while claiming the period once", async () => {
     const { tx, inserts, tables, updateLog } = createMockTx({
       time_entries: [
-        { entry_id: "entry-1", invoiced: false, tenant: "tenant-1" },
-        { entry_id: "entry-2", invoiced: false, tenant: "tenant-1" },
+        { entry_id: "entry-1", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
+        { entry_id: "entry-2", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
       ],
       recurring_service_periods: [
         {
@@ -1386,8 +1386,8 @@ describe("invoiceService fixed recurring persistence", () => {
   it("still aborts when the first claim of a shared recurring period cannot be linked", async () => {
     const { tx } = createMockTx({
       time_entries: [
-        { entry_id: "entry-1", invoiced: false, tenant: "tenant-1" },
-        { entry_id: "entry-2", invoiced: false, tenant: "tenant-1" },
+        { entry_id: "entry-1", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
+        { entry_id: "entry-2", invoiced: false, approval_status: "APPROVED", tenant: "tenant-1" },
       ],
       recurring_service_periods: [
         {

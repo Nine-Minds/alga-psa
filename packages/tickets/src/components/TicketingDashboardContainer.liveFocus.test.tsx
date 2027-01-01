@@ -292,3 +292,138 @@ describe('ticket list live-change focus overlay', () => {
     expect(lastRequest()[0].boardIds).toEqual(['board-b']);
   });
 });
+
+describe('live-change focus over a report link', () => {
+  const reportWhere = {
+    join: 'and' as const,
+    clauses: [{ path: 'priority_id', operator: 'in' as const, value: ['p-high'] }],
+  };
+  const stats = {
+    asOf: '2027-01-01T00:00:00.000Z',
+    counts: { open: 12, unassigned: 3, slaAtRisk: 2, slaBreached: 1, awaitingCustomer: 4 },
+  };
+  const focusedStats = { ...stats, counts: { ...stats.counts, open: 2 } };
+  const views = [{ view_id: 'view-1', count: 12 }];
+
+  type StatsProps = DashboardProps & {
+    ticketStats?: typeof stats;
+    namedViews?: unknown;
+    onPageChange: (page: number) => Promise<void> | void;
+    listViews: { applyView: (viewId: string | null) => Promise<void> | void };
+  };
+  const props = () => dashboardProps as unknown as StatsProps;
+  const requests = () => fetchTicketsWithPagination.mock.calls as unknown as Array<[ITicketListFilters, number, number, boolean?]>;
+
+  beforeEach(() => {
+    dashboardProps = null;
+    fetchTicketsWithPagination.mockReset();
+    fetchTicketsWithPagination.mockResolvedValue({ tickets: FULL_ROWS, totalCount: 12, loadedAt: 100, stats, views });
+    window.history.replaceState(null, '', '/msp/tickets?statusId=all');
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      await Promise.all(listViewActions.listListViews.mock.results.map((r) => r.value));
+    });
+  });
+
+  const container = (loadedAt = 50, rows: unknown[] = FULL_ROWS) => (
+    <TicketingDashboardContainer
+      consolidatedData={{ ...consolidatedData, tickets: rows as any, totalCount: 12, loadedAt, stats, views: views as any }}
+      currentUser={currentUser}
+      showTicketStats
+      initialFilters={{ statusId: 'all', reportScope: 'client', reportWhere }}
+    />
+  );
+
+  async function enterFocus() {
+    // A focused answer that carried counts of its own must still not replace the list's.
+    fetchTicketsWithPagination.mockResolvedValueOnce({ tickets: FOCUSED_ROWS, totalCount: 2, loadedAt: 200, stats: focusedStats, views: [] });
+    await act(async () => { await dashboardProps!.onFocusOnChanges('new', FOCUS_IDS); });
+  }
+
+  const expectCountsOfFullList = () => {
+    expect(props().ticketStats).toEqual(stats);
+    expect(props().namedViews).toEqual(views);
+  };
+
+  const expectFullReportRequest = () => {
+    const [request, , , includeStats] = lastRequest() as unknown as [ITicketListFilters, number, number, boolean?];
+    expect(request.reportScope).toBe('client');
+    expect(request.reportWhere).toEqual(reportWhere);
+    expect(request.where).toBeUndefined();
+    expect(includeStats).toBe(true);
+  };
+
+  it('keeps the report scope on every focused page and leaves the counts on the full list', async () => {
+    render(container());
+    await enterFocus();
+    await act(async () => { await props().onPageChange(2); });
+
+    expect(requests()).toHaveLength(2);
+    for (const [request, , , includeStats] of requests()) {
+      expect(request.reportScope).toBe('client');
+      expect(request.reportWhere).toEqual(reportWhere);
+      expect(request.where?.clauses).toEqual([{ path: 'ticket_id', operator: 'in', value: FOCUS_IDS }]);
+      expect(includeStats).toBeUndefined();
+    }
+    expectCountsOfFullList();
+  });
+
+  it('restores the report scope on an explicit clear', async () => {
+    render(container());
+    await enterFocus();
+    await act(async () => { await dashboardProps!.onRefreshListForChanges(); });
+    expectFullReportRequest();
+    expect(dashboardProps!.focus).toBeNull();
+  });
+
+  it('restores the report scope on a filter edit', async () => {
+    render(container());
+    await enterFocus();
+    act(() => { dashboardProps!.onFilterChange({ priorityId: 'p-low' }); });
+    await waitFor(() => expect(requests()).toHaveLength(2), { timeout: 2000 });
+    expectFullReportRequest();
+    expect(lastRequest()[0].priorityId).toBe('p-low');
+  });
+
+  it('restores the report scope when a saved view or the default view is applied', async () => {
+    render(container());
+    await enterFocus();
+    await act(async () => { await props().listViews.applyView(null); });
+    await waitFor(() => expect(dashboardProps!.focus).toBeNull());
+    expectFullReportRequest();
+  });
+
+  it('restores the report scope and counts on a server refresh', async () => {
+    const view = render(container());
+    await enterFocus();
+    view.rerender(container(700, [...FULL_ROWS]));
+    await waitFor(() => expect(dashboardProps!.focus).toBeNull());
+    expect(dashboardProps!.loadedFilters.reportScope ?? dashboardProps!.filterValues.reportScope).toBe('client');
+    expect(dashboardProps!.filterValues.reportWhere).toEqual(reportWhere);
+    expectCountsOfFullList();
+    await act(async () => { await dashboardProps!.onRefreshListForChanges(); });
+    expectFullReportRequest();
+  });
+
+  it('keeps the report scope and counts when entering focus fails', async () => {
+    render(container());
+    fetchTicketsWithPagination.mockResolvedValueOnce({ actionError: 'nope' });
+    await act(async () => { await dashboardProps!.onFocusOnChanges('new', FOCUS_IDS); });
+    expect(dashboardProps!.focus).toBeNull();
+    expectCountsOfFullList();
+    await act(async () => { await dashboardProps!.onRefreshListForChanges(); });
+    expectFullReportRequest();
+  });
+
+  it('keeps the counts when a focused page fails, and still restores the report scope', async () => {
+    render(container());
+    await enterFocus();
+    fetchTicketsWithPagination.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await props().onPageChange(2); });
+    expectCountsOfFullList();
+    await act(async () => { await dashboardProps!.onRefreshListForChanges(); });
+    expectFullReportRequest();
+  });
+});

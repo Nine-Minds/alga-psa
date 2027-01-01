@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Dit plan heeft geen controlelijst —",
       "addStepsLink": "voeg stappen toe aan de asset",
       "noChecklistSuffix": "om technici te begeleiden.",
-      "timeline": "Tijdlijn"
+      "timeline": "Tijdlijn",
+      "ticketRestricted": "Er is een ticket gekoppeld, maar u hebt er geen toegang toe."
     },
     "timeline": {
       "created": "Onderhoudsmoment aangemaakt",
@@ -2122,7 +2123,10 @@
       "workspaceMember": "Dit asset hoort bij een gedeelde werkplek en kan daarom niet aan één persoon worden toegewezen.",
       "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
       "mspDefaultCompanyMissing": "Kan een MSP-eigen asset niet opslaan omdat deze tenant geen standaardbedrijf heeft geconfigureerd.",
-      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf."
+      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf.",
+      "ticketUpdateDenied": "U hebt geen toestemming om dit ticket bij te werken.",
+      "projectUpdateDenied": "U hebt geen toestemming om dit project bij te werken.",
+      "removeLinkDenied": "U hebt geen toestemming om deze assetkoppeling te verwijderen."
     },
     "assetGroup": {
       "not_found": "Assetgroep niet gevonden.",
@@ -3136,5 +3140,10 @@
     "loadError": "Het uitgiftegrootboek kan niet worden geladen.",
     "exportFailed": "Het uitgiftegrootboek kan niet worden geëxporteerd.",
     "exportTruncated": "Alleen de eerste {{cap}} van {{total}} uitgiften zijn geëxporteerd. Beperk de filters om de rest te exporteren."
+  },
+  "assetTagPreview": {
+    "loading": "Volgende tag wordt geladen…",
+    "notAllowed": "U hebt geen toestemming om assets voor deze klant aan te maken.",
+    "failed": "De volgende tag kon niet worden geladen."
   }
 }

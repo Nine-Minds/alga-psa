@@ -113,9 +113,8 @@ describe('a view that names what is gone', () => {
       missingClientIds: new Set(['gone']),
       boardIds: ['b1'],
       ticketStatusIds: ['s1'],
-      ticketTagIds: ['t1'],
+      missingTagIds: new Set(['gone']),
       projectNodes: ['project:p1', 'status:s1'],
-      taskTagIds: ['t2'],
     }).sanitize(settings);
     expect(left.filters).toEqual({
       types: ['ticket', 'projectTask'], clientIds: ['c1'], boards: ['b1'], ticketTags: ['t1'], projects: ['project:p1', '-status:s1'],
