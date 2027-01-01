@@ -179,7 +179,7 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
           </p>
           {overview.repaymentsDue.length > 0 && (
             <div id="client-credit-repayments-due" className="rounded-md bg-muted p-tile">
-              <p className="text-sm font-medium">{t('credits.client.repaymentDue', 'Repayment due')}</p>
+              <p className="text-sm font-medium">{t('credits.client.repaymentDue', 'New payment due')}</p>
               {overview.repaymentsDue.map((repayment) => (
                 <div key={repayment.invoice.invoiceId} className="flex items-center justify-between gap-toolbar">
                   <InvoiceRefs label={t('credits.client.fromInvoice', 'From invoice')} refs={[repayment.invoice]} />

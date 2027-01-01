@@ -589,7 +589,7 @@
       "held": "{{amount}} on hold, not available to use right now",
       "onHold": "On hold",
       "none": "No available credit",
-      "repaymentDue": "Repayment due",
+      "repaymentDue": "New payment due",
       "amountDue": "Amount now due: {{amount}}",
       "remaining": "{{amount}} remaining",
       "remainingHeld": "{{amount}} remaining, on hold",

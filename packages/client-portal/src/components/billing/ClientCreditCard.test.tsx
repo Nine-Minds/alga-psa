@@ -141,7 +141,7 @@ describe('PortalCreditCard flag gate', () => {
     }));
     render(<PortalCreditCard {...formatters} />);
     expect(await screen.findByText('CAD 20.00 on hold, not available to use right now')).toBeInTheDocument();
-    expect(screen.getByText('Repayment due')).toBeInTheDocument();
+    expect(screen.getByText('New payment due')).toBeInTheDocument();
     expect(screen.getByText('CAD 40.00')).toBeInTheDocument();
   });
 
