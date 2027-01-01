@@ -5,14 +5,16 @@
 
 import { Knex } from 'knex';
 import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb, runWithTenant } from '@alga-psa/db';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientScopeContext, permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
-import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { ContactEmailInUseError, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { describeContactEmailConflict, isEmailOwnershipError } from '@alga-psa/shared/models/contactEmailOwnership';
+import enContactLocale from '../../../../public/locales/en/msp/contacts.json';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
@@ -116,6 +118,65 @@ function applyEmailSearchClause(
           })
       );
   });
+}
+
+/** API messages are English; the keys are the same ones the UI formatter reads. */
+function englishContactText(key: string, params: Record<string, string> = {}): string {
+  const text = key.split('.').reduce<unknown>(
+    (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+    enContactLocale as unknown
+  );
+  return typeof text === 'string'
+    ? text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name] ?? '')
+    : key;
+}
+
+/**
+ * May the API caller read the contact that owns a conflicting email (and its client)? The same decision every other
+ * conflict path makes (permitsContactRecordRead: contact read, client read when the owner has a client, bundle scope
+ * over both). The transport may attach only ids, so the caller's user type is read from the database when it is
+ * missing; roles are always read from the database by user id. Anything undecidable answers false.
+ */
+async function apiCallerMayReadContactRecord(
+  conn: Knex | Knex.Transaction,
+  context: ServiceContext,
+  record: { contactNameId: string; clientId: string | null }
+): Promise<boolean> {
+  try {
+    const subject = { ...subjectFromServiceContext(context), tenant: context.tenant };
+    if (!subject.user_type) {
+      const row = await tenantDb(conn, context.tenant).table('users').where('user_id', context.userId).first('user_type');
+      if (!row?.user_type) return false;
+      subject.user_type = row.user_type;
+    }
+    const scope = await createClientScopeContext(conn, context.tenant, subject);
+    return await permitsContactRecordRead(conn, context.tenant, subject, record, scope);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An email-ownership conflict names its owner only when the API caller may read that contact and its client;
+ * otherwise it is main's generic "already in use" result, byte for byte.
+ */
+async function throwContactModelApiErrorForCaller(
+  error: unknown,
+  context: ServiceContext,
+  conn: Knex | Knex.Transaction
+): Promise<never> {
+  if (isEmailOwnershipError(error)) {
+    const owner = error.conflict;
+    const mayRead = await apiCallerMayReadContactRecord(conn, context, {
+      contactNameId: owner.contactNameId,
+      clientId: owner.clientId,
+    });
+    if (mayRead) {
+      throw new ConflictError(describeContactEmailConflict(owner, true, englishContactText));
+    }
+    throwContactModelApiError(new ContactEmailInUseError());
+  }
+  throwContactModelApiError(error);
 }
 
 function throwContactModelApiError(error: unknown): never {
@@ -371,7 +432,7 @@ export class ContactService extends BaseService<IContact> {
       if (!hydrated) return hydrated;
       const [withLinks] = await attachLinks(trx, context.tenant, [hydrated]);
       return withLinks;
-    }).catch(throwContactModelApiError);
+    }).catch((error) => throwContactModelApiErrorForCaller(error, context, knex));
 
     if (!contact) {
       throw new NotFoundError('Contact not found');
@@ -441,7 +502,7 @@ export class ContactService extends BaseService<IContact> {
 
       const updatedFieldKeys = Object.keys(data).filter((key) => (data as Record<string, unknown>)[key] !== undefined);
       return { before, after, updatedFieldKeys };
-    }).catch(throwContactModelApiError);
+    }).catch((error) => throwContactModelApiErrorForCaller(error, context, knex));
 
     const occurredAt = result.after.updated_at ?? new Date().toISOString();
     const actor = maybeUserActorFromContext(context);
