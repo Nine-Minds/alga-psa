@@ -284,7 +284,9 @@
           "pending": "Demande de service envoyée : {{name}}",
           "succeeded": "Demande de service traitée : {{name}}",
           "failed": "Demande de service échouée : {{name}}",
-          "cancelled": "Demande de service annulée : {{name}}"
+          "cancelled": "Demande de service annulée : {{name}}",
+          "awaiting_payment": "Demande de service en attente de paiement : {{name}}",
+          "unpaid": "Demande de service non payée : {{name}}"
         },
         "appointment": {
           "_default": "Rendez-vous : {{name}}",
@@ -495,25 +497,6 @@
         "verifyAddress": "Vérifiez que l'adresse e-mail est correcte",
         "contactSupport": "Contactez l'équipe d'assistance de votre organisation",
         "tryAnother": "Essayer une autre adresse e-mail"
-      }
-    },
-    "register": {
-      "emailLabel": "Adresse e-mail",
-      "checkingEmail": "Vérification de l’e-mail...",
-      "existingContactsOnly": "L’inscription est réservée aux contacts existants. Veuillez contacter votre administrateur.",
-      "contactVerified": "Contact vérifié. Veuillez créer votre mot de passe.",
-      "passwordPlaceholder": "Créez un mot de passe",
-      "passwordMustContain": "Le mot de passe doit contenir :",
-      "completeRequiredFields": "Veuillez renseigner les champs obligatoires :",
-      "creatingAccount": "Création du compte...",
-      "createAccount": "Créer le compte",
-      "failed": "Échec de l’inscription",
-      "unexpectedError": "Une erreur inattendue s’est produite lors de l’inscription.",
-      "missing": {
-        "email": "E-mail",
-        "validEmail": "Adresse e-mail valide",
-        "verifiedContact": "E-mail de contact vérifié",
-        "validPassword": "Mot de passe valide"
       }
     },
     "ssoNoMatchTitle": "Échec de la connexion SSO",
@@ -1638,6 +1621,17 @@
       "completedInPeriod": "Terminé sur la période",
       "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
       "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
+    }
+  },
+  "notices": {
+    "dismiss": "Fermer l'avis",
+    "showMore": "+{{remaining}} de plus",
+    "showFewer": "Afficher moins",
+    "defaultLinkLabel": "En savoir plus",
+    "severity": {
+      "info": "Information",
+      "warning": "Avertissement",
+      "critical": "Critique"
     }
   }
 }

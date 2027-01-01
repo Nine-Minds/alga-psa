@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withAdminTransaction, withSavepoint } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
-import { detectAutomatedInboundMessage, type AutomatedMessageReason } from '@alga-psa/shared/lib/email/automatedMessage';
+import { detectAutomatedInboundMessage, isAutomaticMail } from '@alga-psa/shared/lib/email/automatedMessage';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
 import { listInboundEmailFiles } from '@alga-psa/shared/services/email/inboundEmailArtifactHelpers';
@@ -60,18 +60,11 @@ function structuredHeaders(rawMimeBase64: string | undefined): Record<string, st
   return found;
 }
 
-/** The only signals that make a conversation reply a machine's. Bulk, list and
- * auto-responder headers alone do not: a person's mail can carry them. */
-const AUTOMATED_REASONS: ReadonlyArray<AutomatedMessageReason | null> = [
-  'auto-submitted', 'null-return-path', 'delivery-status-report',
-];
-
-/** Decided once per reply, for both the conversation and the ticket. The detector
- * reports the first signal it finds and looks for these before any other. */
+/** Decided once per reply, for both the conversation and the ticket. */
 function isAutomatedReply(emailData: TicketConversationMatchInput['emailData']): boolean {
-  return AUTOMATED_REASONS.includes(detectAutomatedInboundMessage({
+  return isAutomaticMail(detectAutomatedInboundMessage({
     headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
-  }).reason);
+  }));
 }
 
 /** Resolve the deepest conversation named by evidence, and require all other

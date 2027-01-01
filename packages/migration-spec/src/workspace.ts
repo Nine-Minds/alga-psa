@@ -178,6 +178,9 @@ export const AMP_WORKSPACE_FIELDS = {
     submitted_at: { kind: 'timestamp' },
     approved_at: { kind: 'timestamp' },
     approver_package_record_id: { kind: 'reference', target: 'people' },
+    reversal_reason: { kind: 'text' },
+    reversed_at: { kind: 'timestamp' },
+    reversed_by_package_record_id: { kind: 'reference', target: 'people' },
   },
   time_records: {
     billing_mode: { kind: 'text' },

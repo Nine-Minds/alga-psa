@@ -284,7 +284,9 @@
           "pending": "Diensversoek ingedien: {{name}}",
           "succeeded": "Diensversoek afgehandel: {{name}}",
           "failed": "Diensversoek het misluk: {{name}}",
-          "cancelled": "Diensversoek gekanselleer: {{name}}"
+          "cancelled": "Diensversoek gekanselleer: {{name}}",
+          "awaiting_payment": "Diensversoek wag vir betaling: {{name}}",
+          "unpaid": "Diensversoek nie betaal nie: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
@@ -495,25 +497,6 @@
         "verifyAddress": "Maak seker dat die e-posadres korrek is",
         "contactSupport": "Kontak u organisasie se ondersteuningspan",
         "tryAnother": "Probeer ’n ander e-posadres"
-      }
-    },
-    "register": {
-      "emailLabel": "E-posadres",
-      "checkingEmail": "E-posadres word nagegaan...",
-      "existingContactsOnly": "Slegs bestaande kontakpersone kan registreer. Kontak u administrateur.",
-      "contactVerified": "Kontakpersoon geverifieer. Skep nou u wagwoord.",
-      "passwordPlaceholder": "Skep ’n wagwoord",
-      "passwordMustContain": "Die wagwoord moet die volgende bevat:",
-      "completeRequiredFields": "Vul die volgende verpligte velde in:",
-      "creatingAccount": "Rekening word geskep...",
-      "createAccount": "Skep rekening",
-      "failed": "Registrasie het misluk",
-      "unexpectedError": "’n Onverwagte fout het tydens registrasie voorgekom.",
-      "missing": {
-        "email": "E-pos",
-        "validEmail": "Geldige e-posadres",
-        "verifiedContact": "Kontakpersoon se geverifieerde e-posadres",
-        "validPassword": "Geldige wagwoord"
       }
     },
     "ssoNoMatchTitle": "SSO-aanmelding het misluk",
@@ -1638,6 +1621,17 @@
       "completedInPeriod": "Voltooi in die tydperk",
       "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
       "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
+    }
+  },
+  "notices": {
+    "dismiss": "Maak kennisgewing toe",
+    "showMore": "+{{remaining}} meer",
+    "showFewer": "Wys minder",
+    "defaultLinkLabel": "Lees meer",
+    "severity": {
+      "info": "Inligting",
+      "warning": "Waarskuwing",
+      "critical": "Krities"
     }
   }
 }

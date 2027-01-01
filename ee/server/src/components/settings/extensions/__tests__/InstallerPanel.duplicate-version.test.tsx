@@ -59,12 +59,17 @@ function uploadBundle() {
   fireEvent.click(document.getElementById('installer-install-btn')!);
 }
 
-/** The first finalize finds no manifest, so the user pastes one and finalizes again. */
-async function uploadBundleAndPasteManifest() {
-  mockExtFinalizeUpload.mockResolvedValueOnce(refusal('MANIFEST_NOT_FOUND'));
-  uploadBundle();
-  fireEvent.change(await screen.findByPlaceholderText(/Inhalt der manifest\.json/), { target: { value: '{}' } });
-  fireEvent.click(document.getElementById('installer-finalize-btn')!);
+const SIGNATURE_TEXT = '{"v":1}';
+
+async function uploadSignedBundle() {
+  render(<InstallerPanel />);
+  const file = new File([new Uint8Array([1, 2, 3])], 'bundle.tar.zst', { type: 'application/octet-stream' });
+  const signature = new File([SIGNATURE_TEXT], 'bundle.tar.zst.SIGNATURE');
+  // jsdom's File has no text().
+  Object.defineProperty(signature, 'text', { value: async () => SIGNATURE_TEXT });
+  fireEvent.change(screen.getByLabelText(/Erweiterungs-Bundle/), { target: { files: [file] } });
+  fireEvent.change(document.getElementById('installer-signature-input')!, { target: { files: [signature] } });
+  fireEvent.click(document.getElementById('installer-install-btn')!);
 }
 
 async function expectMessage(text: string) {
@@ -81,7 +86,7 @@ beforeEach(() => {
 
 describe.each([
   ['upload', async () => uploadBundle()],
-  ['upload with a pasted manifest', uploadBundleAndPasteManifest],
+  ['upload with a signature file', uploadSignedBundle],
 ])('InstallerPanel refusals in the user\'s language: %s', (_label, run) => {
   it.each(finalizeRefusals)('explains %s and installs nothing', async (code, details, text) => {
     mockExtFinalizeUpload.mockResolvedValue(refusal(code, details));
@@ -99,5 +104,22 @@ describe.each([
   it('confirms an install', async () => {
     await run();
     expect(await screen.findByText('Erweiterung installiert')).toBeInTheDocument();
+  });
+});
+
+describe('InstallerPanel finalize input', () => {
+  it('sends the signature file text with the bundle', async () => {
+    await uploadSignedBundle();
+    await screen.findByText('Erweiterung installiert');
+    expect(mockExtFinalizeUpload).toHaveBeenCalledWith(expect.objectContaining({ signature: { text: SIGNATURE_TEXT } }));
+  });
+
+  it('offers no way to supply a manifest when the bundle has none', async () => {
+    mockExtFinalizeUpload.mockResolvedValue(refusal('MANIFEST_NOT_FOUND'));
+    uploadBundle();
+    await screen.findByText(SERVER_TEXT);
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(mockExtFinalizeUpload).toHaveBeenCalledTimes(1);
+    expect(mockExtFinalizeUpload.mock.calls[0][0]).not.toHaveProperty('manifestJson');
   });
 });

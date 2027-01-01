@@ -203,6 +203,8 @@ export const TICKET_VIEW_URL_FILTER_PARAMS = [
   'searchQuery',
   'tags',
   'where',
+  'reportScope',
+  'ticketStat',
   'assignedToIds',
   'assignedTeamIds',
   'includeUnassigned',

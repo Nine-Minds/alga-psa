@@ -4,6 +4,7 @@ import stored from '../../../../../packages/list-views/src/lib/__fixtures__/stor
 import { createClientListViewAdapter, createContactListViewAdapter } from '../../../../../packages/clients/src/lib/clientListViewAdapters';
 import { assetListColumns } from '../../../../../packages/assets/src/lib/assetListColumns';
 import { createAssetListViewAdapter } from '../../../../../packages/assets/src/lib/assetListViewAdapter';
+import { getListViewDefinition, migrateListViewSettings } from '../../../../../packages/list-views/src/lib/registry';
 import { createProjectListViewAdapter } from '../../../../../packages/projects/src/lib/projectListViewAdapter';
 import { TICKET_COLUMNS } from '../../../../../packages/tickets/src/lib/ticketColumnCatalog';
 import { createTicketListViewAdapter } from '../../../../../packages/tickets/src/lib/ticketListViewAdapter';
@@ -46,8 +47,21 @@ const CHANGED: Record<string, string[]> = {
   'checkbox and name columns hidden': ['select', 'name', 'agent', 'client_name', 'location', 'actions'],
 };
 
+const VIP_TAG_ID = 'a0000000-0000-4000-8000-000000000001';
+
+/** Projects views have since moved to version 2, where tags are ids: they are upgraded as they are read. */
+function asRead(view: (typeof stored.views)[number]) {
+  if (view.list !== 'projects') return view;
+  const settings = migrateListViewSettings(getListViewDefinition('projects')!, view.settings as any, 1, {
+    projectTagIdsByText: new Map([['vip', VIP_TAG_ID]]),
+  });
+  const { tags: _tags, ...filters } = (view.applied as any).filters;
+  return { ...view, settings, applied: { ...view.applied, filters: { ...filters, tagIds: [VIP_TAG_ID] } } };
+}
+
 describe('views stored before the list view control', () => {
-  it.each(stored.views.map((view) => [`${view.list}: ${view.name}`, view] as const))('opens as before and unchanged: %s', (_title, view) => {
+  it.each(stored.views.map((view) => [`${view.list}: ${view.name}`, view] as const))('opens as before and unchanged: %s', (_title, asStored) => {
+    const view = asRead(asStored) as any;
     const adapter = adapters[view.list](view);
     const applied = adapter.apply(view.settings, view.list === 'tickets' ? tickets : table);
     expect(applied).toMatchObject(view.applied);

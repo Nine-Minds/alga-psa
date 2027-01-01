@@ -2,13 +2,11 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
-import { resolveProductCode } from '@alga-psa/types';
+import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
-import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
-import { assertMspPermission } from './authHelpers';
 import { authorizeRecordMutation } from '@alga-psa/authorization/recordMutationAuthorization';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
@@ -40,7 +38,6 @@ import type {
   ISO8601String,
   TaxSource,
   IClientTaxSettings,
-  IUserWithRoles,
 } from '@alga-psa/types';
 import {
   addTaxRate,
@@ -92,10 +89,10 @@ import {
 } from '@alga-psa/shared/billingClients';
 
 export const createDefaultTaxSettingsAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string
-): Promise<IClientTaxSettings | null> => {
+): Promise<IClientTaxSettings | null | ActionPermissionError> => {
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -104,6 +101,9 @@ export const createDefaultTaxSettingsAsync = withAuth(async (
     const tenantRow = await tenantDb(trx, tenant).table('tenants').first('product_code');
     if (resolveProductCode(tenantRow?.product_code).productCode === 'algadesk') {
       return null;
+    }
+    if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update', trx)) {
+      return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     return createDefaultTaxSettings(trx, tenant, clientId);
   });
@@ -181,11 +181,14 @@ export const getResolvedCreditDrawdownPolicyAsync = withAuth(async (
 });
 
 export const createNextBillingCycleAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   effectiveDate?: string
-): Promise<BillingCycleCreationResult> => {
+): Promise<BillingCycleCreationResult | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'create')) {
+    return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -197,12 +200,10 @@ export const updateClientBillingScheduleAsync = withAuth(async (
   user,
   { tenant },
   input: UpdateClientBillingScheduleInput
-): Promise<{ success: true }> => {
-  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
-  await assertMspPermission(
-    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
-    'Permission denied: Cannot update client billing settings',
-  );
+): Promise<{ success: true } | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
   const { knex } = await createTenantKnex();
 
   // Route through the shared cadence-change layer so the scalar, anchor, cycle
@@ -213,7 +214,7 @@ export const updateClientBillingScheduleAsync = withAuth(async (
     // Billing lock before the client row: the cadence change takes the same lock again.
     await lockTenantBilling(trx, tenant);
     await authorizeRecordMutation(trx, {
-      tenant, user: user as IUserWithRoles, resourceType: 'client', action: 'update', recordId: input.clientId,
+      tenant, user, resourceType: 'client', action: 'update', recordId: input.clientId,
     });
     await applyClientCadenceChange(trx, tenant, input);
   });
@@ -266,10 +267,13 @@ export const previewBillingHistoryBootstrapAsync = withAuth(async (
 });
 
 export const addTaxRateAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   taxRate: Omit<ITaxRate, 'tax_rate_id'>
-): Promise<ITaxRate> => {
+): Promise<ITaxRate | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'create')) {
+    return permissionError('Permission denied: Cannot create tax rates', 'msp/billing-settings:errors.permissions.createTaxRates');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -362,10 +366,13 @@ export const getServicesAsync = withAuth(async (
 });
 
 export const createServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   service: any
-): Promise<IService> => {
+): Promise<IService | ActionPermissionError> => {
+  if (!await hasPermission(user, 'service', 'create')) {
+    return permissionError('Permission denied: Cannot create services/products', 'msp/service-catalog:errors.permissions.createServices');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -374,11 +381,14 @@ export const createServiceAsync = withAuth(async (
 });
 
 export const updateServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   serviceId: string,
   service: any
-): Promise<IService> => {
+): Promise<IService | ActionPermissionError> => {
+  if (!await hasPermission(user, 'service', 'update')) {
+    return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -428,17 +438,15 @@ export const setClientTemplateAsync = withAuth(async (
   { tenant },
   clientId: string,
   templateId: string | null
-): Promise<void> => {
-  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
-  await assertMspPermission(
-    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
-    'Permission denied: Cannot update client billing settings',
-  );
+): Promise<void | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     await authorizeRecordMutation(trx, {
-      tenant, user: user as IUserWithRoles, resourceType: 'client', action: 'update', recordId: clientId,
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
     });
     await setClientTemplate(trx, tenant, clientId, templateId);
   });
@@ -480,11 +488,14 @@ export const getClientTaxSettingsAsync = withAuth(async (
 });
 
 export const updateClientTaxSettingsAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   taxSettings: Omit<IClientTaxSettings, 'tenant'>
-): Promise<IClientTaxSettings | null> => {
+): Promise<IClientTaxSettings | null | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -505,15 +516,21 @@ export const getClientTaxExemptStatusAsync = withAuth(async (
 });
 
 export const updateClientTaxExemptStatusAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   isTaxExempt: boolean,
   taxExemptionCertificate?: string
-): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string }> => {
+): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string } | ActionPermissionError> => {
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'client', 'update')) {
+    return permissionError('Permission denied: Cannot update clients', 'msp/clients:errors.permissions.updateClients');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    await authorizeRecordMutation(trx, {
+      tenant, user, resourceType: 'client', action: 'update', recordId: clientId,
+    });
     return updateClientTaxExemptStatus(trx, tenant, clientId, isTaxExempt, taxExemptionCertificate);
   });
 });

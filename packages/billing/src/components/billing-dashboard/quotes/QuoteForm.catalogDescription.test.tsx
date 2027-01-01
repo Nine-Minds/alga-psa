@@ -183,9 +183,10 @@ describe('QuoteForm product-description payload (alga-2026-0002804)', () => {
     render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
     await waitFor(() => expect(editorProps?.items.length).toBe(2));
     await act(async () => { editorProps!.onChange(mutate(editorProps!.items)); });
-    await act(async () => {
-      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
-    });
+    // Save opens once the preview of the change has answered.
+    const saveButton = () => document.getElementById('quote-form-save') as HTMLButtonElement;
+    await waitFor(() => expect(saveButton().disabled).toBe(false), { timeout: 5000 });
+    await act(async () => { saveButton().click(); });
     await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1));
   };
 
@@ -209,8 +210,9 @@ describe('QuoteForm product-description payload (alga-2026-0002804)', () => {
     expect('catalog_description' in lastSavedItems('item-a')).toBe(false);
   });
 
-  it('an untouched quote saves no catalog_description for any line', async () => {
-    await renderAndSave((items) => items);
+  it('a quote with only another edit saves no catalog_description for any line', async () => {
+    await renderAndSave((items) => items.map((item) =>
+      item.quote_item_id === 'item-a' ? { ...item, quantity: 2 } : item));
 
     expect('catalog_description' in lastSavedItems('item-a')).toBe(false);
     expect('catalog_description' in lastSavedItems('item-b')).toBe(false);

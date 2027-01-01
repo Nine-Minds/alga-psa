@@ -284,7 +284,9 @@
           "pending": "Solicitud de servicio enviada: {{name}}",
           "succeeded": "Solicitud de servicio cumplida: {{name}}",
           "failed": "Solicitud de servicio fallida: {{name}}",
-          "cancelled": "Solicitud de servicio cancelada: {{name}}"
+          "cancelled": "Solicitud de servicio cancelada: {{name}}",
+          "awaiting_payment": "Solicitud de servicio esperando el pago: {{name}}",
+          "unpaid": "Solicitud de servicio no pagada: {{name}}"
         },
         "appointment": {
           "_default": "Cita: {{name}}",
@@ -495,25 +497,6 @@
         "verifyAddress": "Verifique que el correo electrónico sea correcto",
         "contactSupport": "Comuníquese con el equipo de soporte de su organización",
         "tryAnother": "Probar con otro correo electrónico"
-      }
-    },
-    "register": {
-      "emailLabel": "Dirección de correo electrónico",
-      "checkingEmail": "Comprobando el correo electrónico...",
-      "existingContactsOnly": "El registro solo está disponible para contactos existentes. Póngase en contacto con su administrador.",
-      "contactVerified": "Contacto verificado. Cree su contraseña.",
-      "passwordPlaceholder": "Cree una contraseña",
-      "passwordMustContain": "La contraseña debe contener:",
-      "completeRequiredFields": "Complete los campos obligatorios:",
-      "creatingAccount": "Creando cuenta...",
-      "createAccount": "Crear cuenta",
-      "failed": "Error en el registro",
-      "unexpectedError": "Se produjo un error inesperado durante el registro.",
-      "missing": {
-        "email": "Correo electrónico",
-        "validEmail": "Dirección de correo electrónico válida",
-        "verifiedContact": "Correo electrónico de contacto verificado",
-        "validPassword": "Contraseña válida"
       }
     },
     "ssoNoMatchTitle": "No se pudo iniciar sesión con SSO",
@@ -1638,6 +1621,17 @@
       "completedInPeriod": "Completado en el período",
       "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
       "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
+    }
+  },
+  "notices": {
+    "dismiss": "Descartar aviso",
+    "showMore": "+{{remaining}} más",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Más información",
+    "severity": {
+      "info": "Información",
+      "warning": "Advertencia",
+      "critical": "Crítico"
     }
   }
 }

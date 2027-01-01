@@ -2095,6 +2095,7 @@
       "Ticket {{number}}",
       "Interaction",
       "Document",
+      "Information",
       "Cadence",
       "{{count}} ticket(s)",
       "client",

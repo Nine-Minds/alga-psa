@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Ditt företagsnamn",
     "brandingPreviewMode": "Temaläge för förhandsgranskning av varumärkesprofil",
-    "brandingUpdated": "Varumärkesinställningarna har uppdaterats"
+    "brandingUpdated": "Varumärkesinställningarna har uppdaterats",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Varning",
+        "critical": "Kritisk"
+      },
+      "status": {
+        "live": "Aktiv",
+        "scheduled": "Schemalagd",
+        "expired": "Utgången"
+      },
+      "audience": {
+        "all": "Alla kunder",
+        "clients": "Specifika kunder",
+        "tags": "Kunder med taggar"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -5421,6 +5438,7 @@
         "title": "Ärenden i riskzonen"
       },
       "breachChart": {
+        "measured": "{{count}} uppmätta",
         "breachRate": "Andel SLA-brott",
         "empty": "Inga uppgifter om SLA-brott är tillgängliga",
         "title": "SLA-brott per prioritet"
@@ -5446,6 +5464,8 @@
         "responseSla": "SLA för svar"
       },
       "metrics": {
+        "responseMet": "{{count}} uppfyllda",
+        "responseBreached": "{{count}} överskridna",
         "approachingBreach": "ärenden som närmar sig SLA-brott",
         "atRisk": "I riskzonen",
         "currentlyPaused": "Pausade just nu",
@@ -5463,6 +5483,9 @@
         "unassigned": "Ej tilldelad"
       },
       "trendChart": {
+        "ticketsByDay": "Ärenden per dag",
+        "ticketCount_one": "{{count}} ärende",
+        "ticketCount_other": "{{count}} ärenden",
         "breaches": "SLA-brott",
         "compliance": "Efterlevnad",
         "compliancePercent": "Efterlevnad %",

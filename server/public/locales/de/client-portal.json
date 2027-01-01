@@ -284,7 +284,9 @@
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
           "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
-          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}",
+          "awaiting_payment": "Service-Anfrage wartet auf Zahlung: {{name}}",
+          "unpaid": "Service-Anfrage nicht bezahlt: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",
@@ -495,25 +497,6 @@
         "verifyAddress": "Prüfen Sie, ob die E-Mail-Adresse korrekt ist",
         "contactSupport": "Wenden Sie sich an das Support-Team Ihrer Organisation",
         "tryAnother": "Andere E-Mail-Adresse versuchen"
-      }
-    },
-    "register": {
-      "emailLabel": "E-Mail-Adresse",
-      "checkingEmail": "E-Mail wird geprüft...",
-      "existingContactsOnly": "Die Registrierung ist nur für bestehende Kontakte möglich. Bitte wenden Sie sich an Ihren Administrator.",
-      "contactVerified": "Kontakt bestätigt. Bitte legen Sie Ihr Passwort fest.",
-      "passwordPlaceholder": "Passwort erstellen",
-      "passwordMustContain": "Das Passwort muss enthalten:",
-      "completeRequiredFields": "Bitte füllen Sie die erforderlichen Felder aus:",
-      "creatingAccount": "Konto wird erstellt...",
-      "createAccount": "Konto erstellen",
-      "failed": "Registrierung fehlgeschlagen",
-      "unexpectedError": "Bei der Registrierung ist ein unerwarteter Fehler aufgetreten.",
-      "missing": {
-        "email": "E-Mail",
-        "validEmail": "Gültige E-Mail-Adresse",
-        "verifiedContact": "Bestätigte Kontakt-E-Mail-Adresse",
-        "validPassword": "Gültiges Passwort"
       }
     },
     "ssoNoMatchTitle": "SSO-Anmeldung fehlgeschlagen",
@@ -1634,6 +1617,17 @@
       "completedInPeriod": "Im Zeitraum abgeschlossen",
       "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
       "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
+    }
+  },
+  "notices": {
+    "dismiss": "Hinweis schließen",
+    "showMore": "+{{remaining}} weitere",
+    "showFewer": "Weniger anzeigen",
+    "defaultLinkLabel": "Mehr erfahren",
+    "severity": {
+      "info": "Information",
+      "warning": "Warnung",
+      "critical": "Kritisch"
     }
   }
 }
