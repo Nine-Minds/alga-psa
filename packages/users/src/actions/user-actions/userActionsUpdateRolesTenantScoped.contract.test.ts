@@ -17,7 +17,7 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('user actions update roles tenant-scoped query contract', () => {
   it('uses structural tenant scoping for user-role deletion', () => {
-    const section = sectionBetween('export const updateUserRoles', 'export async function verifyContactEmail');
+    const section = sectionBetween('export const updateUserRoles', 'export const registerClientUser');
 
     // user_roles is written through @alga-psa/db, which carries the contact's
     // portal-admin flag sync and keeps its own tenant-scoping contract

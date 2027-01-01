@@ -497,25 +497,6 @@
         "tryAnother": "Prova en annan e-postadress"
       }
     },
-    "register": {
-      "emailLabel": "E-postadress",
-      "checkingEmail": "Kontrollerar e-postadressen…",
-      "existingContactsOnly": "Registrering är endast tillgänglig för befintliga kontakter. Kontakta din administratör.",
-      "contactVerified": "Kontakten är verifierad. Skapa ditt lösenord.",
-      "passwordPlaceholder": "Skapa ett lösenord",
-      "passwordMustContain": "Lösenordet måste innehålla:",
-      "completeRequiredFields": "Fyll i de obligatoriska fälten:",
-      "creatingAccount": "Skapar konto…",
-      "createAccount": "Skapa konto",
-      "failed": "Registreringen misslyckades",
-      "unexpectedError": "Ett oväntat fel uppstod vid registreringen.",
-      "missing": {
-        "email": "E-post",
-        "validEmail": "Giltig e-postadress",
-        "verifiedContact": "Verifierad e-postadress för kontakten",
-        "validPassword": "Giltigt lösenord"
-      }
-    },
     "ssoNoMatchTitle": "SSO-inloggningen misslyckades",
     "ssoNoMatch": {
       "no_matching_user": "Inget kundportalskonto matchar {{providerEmail}}. Logga in med ditt lösenord eller kontakta din tjänsteleverantör.",

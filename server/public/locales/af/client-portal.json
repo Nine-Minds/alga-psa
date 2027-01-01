@@ -497,25 +497,6 @@
         "tryAnother": "Probeer ’n ander e-posadres"
       }
     },
-    "register": {
-      "emailLabel": "E-posadres",
-      "checkingEmail": "E-posadres word nagegaan...",
-      "existingContactsOnly": "Slegs bestaande kontakpersone kan registreer. Kontak u administrateur.",
-      "contactVerified": "Kontakpersoon geverifieer. Skep nou u wagwoord.",
-      "passwordPlaceholder": "Skep ’n wagwoord",
-      "passwordMustContain": "Die wagwoord moet die volgende bevat:",
-      "completeRequiredFields": "Vul die volgende verpligte velde in:",
-      "creatingAccount": "Rekening word geskep...",
-      "createAccount": "Skep rekening",
-      "failed": "Registrasie het misluk",
-      "unexpectedError": "’n Onverwagte fout het tydens registrasie voorgekom.",
-      "missing": {
-        "email": "E-pos",
-        "validEmail": "Geldige e-posadres",
-        "verifiedContact": "Kontakpersoon se geverifieerde e-posadres",
-        "validPassword": "Geldige wagwoord"
-      }
-    },
     "ssoNoMatchTitle": "SSO-aanmelding het misluk",
     "ssoNoMatch": {
       "no_matching_user": "Geen rekening op die kliënteportaal stem met {{providerEmail}} ooreen nie. Meld met u wagwoord aan of kontak u diensverskaffer.",
