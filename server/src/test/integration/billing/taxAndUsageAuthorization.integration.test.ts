@@ -192,14 +192,17 @@ describe('billing mutation authorization', () => {
     actor.grants = ['client:read', 'client:update', 'billing:read', 'billing:update'];
     actor.updateClientScope = otherClientId;
     const tables = ['clients', 'audit_logs', 'client_billing_settings', 'client_billing_cycles', 'recurring_service_periods', 'client_invoice_copy_recipients'];
+    const current = await table('clients').where({ client_id: clientId }).first();
+    const billingCycle = current.billing_cycle === 'quarterly' ? 'monthly' : 'quarterly';
+    const certificate = current.tax_exemption_certificate === 'Denied' ? 'Replacement' : 'Denied';
     const before = await snapshot(tables);
     const copies = { invoiceCopyRecipients: [{ email: 'copies@example.com' }] };
 
     for (const write of [
-      () => updateClient(clientId, { is_tax_exempt: true, notes: 'changed' }),
-      () => updateClient(clientId, { tax_exemption_certificate: 'Denied', notes: 'changed' }),
-      () => updateClient(clientId, { billing_cycle: 'quarterly', notes: 'changed' }),
-      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'quarterly', anchor: { dayOfMonth: 1, monthOfYear: 1 } }),
+      () => updateClient(clientId, { is_tax_exempt: !current.is_tax_exempt, notes: 'changed' }),
+      () => updateClient(clientId, { tax_exemption_certificate: certificate, notes: 'changed' }),
+      () => updateClient(clientId, { billing_cycle: billingCycle, notes: 'changed' }),
+      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle, anchor: { dayOfMonth: 1, monthOfYear: 1 } }),
       () => saveClientBillingConfiguration(clientId, { billing_email: 'billing@example.com', invoice_template_id: null }, copies),
     ]) {
       await expect(write()).resolves.toHaveProperty('permissionError');
