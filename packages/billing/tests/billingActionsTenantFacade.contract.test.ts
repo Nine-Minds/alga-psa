@@ -104,9 +104,11 @@ describe('billing action tenant facade migration contract', () => {
       await connection.destroy();
     }
 
-    // The catalog picker reads currency prices through the tenant facade and
-    // resolves import provenance through the tenant-scoped join compiled above.
-    expect(serviceActions).toContain('resolveCurrentCatalogRates(trx, tenant, rows, currencyCode)');
+    // The picker forwards its pricing context to the tenant-scoped resolver,
+    // which uses the price and import-provenance queries compiled above.
+    expect(serviceActions).toContain(
+      'resolveCurrentCatalogRates(trx, tenant, rows, currencyCode, options.pricing_context)',
+    );
     expect(currentCatalogRates).toContain('publishedServicePriceRows(trx, tenant)');
     expect(currentCatalogRates).toContain('priceBookCreatedCatalogItemIds(trx, tenant, serviceIds)');
     for (const source of [serviceActions, currentCatalogRates]) {
