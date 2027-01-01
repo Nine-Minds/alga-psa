@@ -24,6 +24,8 @@ vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
     },
   }),
   useFormatters: () => ({
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat("en-US", options).format(value),
     formatCurrency: (value: number, currency: string) =>
       new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
         value,
@@ -127,6 +129,50 @@ const periods: SimulatedPeriod[] = [
 ];
 
 describe("contract simulator result components", () => {
+  it("drops rejected shape text when the scenario is replaced, even if the stored value is unchanged", () => {
+    const scenario = {
+      client_binding: { kind: "client", client_id: "client-1", client_name: "Client" },
+      lines: [{
+        key: "line-1",
+        contract_line_name: "Project work",
+        contract_line_type: "Hourly",
+        billing_timing: "arrears",
+        services: [{ service_id: "service-1", service_name: "On-site work", configuration: { configuration_type: "Hourly" } }],
+      }],
+      assumptions: { "line-1:service-1": { flat: 5 / 3 } },
+    } as unknown as ContractScenario;
+    const panel = (scenarioEpoch: number) => (
+      <AssumptionsPanel
+        scenario={scenario}
+        scenarioEpoch={scenarioEpoch}
+        periodCount={1}
+        periodLabels={["Aug"]}
+        onFlatChange={vi.fn()}
+        onShapeChange={vi.fn()}
+        onOverrideChange={vi.fn()}
+        onUseRecentAverages={vi.fn()}
+        onReplay={vi.fn()}
+        isPrefilling={false}
+        prefillError={null}
+        prefillFeedback={{
+          kind: "recent_average",
+          periodLabels: ["2026-09-01 – 2026-11-30"],
+          actualInvoiceCount: 0,
+          requiresProjectionUpdate: true,
+          changed: { "line-1:service-1": { before: { flat: 0 }, after: { flat: 5 / 3 } } },
+        }}
+      />
+    );
+    const { rerender } = render(panel(0));
+    const entries = screen.getByRole("textbox", { name: /Entries per period/ });
+    fireEvent.change(entries, { target: { value: "2.5" } });
+    expect(entries).toHaveAttribute("aria-invalid", "true");
+    rerender(panel(1));
+    expect(entries).not.toHaveAttribute("aria-invalid");
+    expect(entries).toHaveValue("");
+    expect(screen.getByText(/Loaded value: 0 → 1\.67 hrs/)).toBeInTheDocument();
+  });
+
   it("T017 renders timeline deltas and markers and selects a period", () => {
     const onSelect = vi.fn();
     render(
@@ -269,6 +315,20 @@ describe("contract simulator result components", () => {
       ],
       assumptions: { "line-1:service-1": { flat: 2 } },
     } as unknown as ContractScenario;
+    scenario.lines[0].contract_line_name = "Monthly support";
+    const pool = {
+      pool_id: "pool-1",
+      pool_name: "Support hours",
+      covers_all_services: true,
+      total_minutes: 600,
+      billing_period: "monthly",
+      overage_rate: 15000,
+      allow_rollover: false,
+      after_hours_multiplier: 2,
+      business_hours_schedule_id: "schedule-1",
+      members: [],
+    };
+    const shape = vi.fn();
     const flat = vi.fn();
     const override = vi.fn();
     const recent = vi.fn();
@@ -279,6 +339,7 @@ describe("contract simulator result components", () => {
         periodCount={2}
         periodLabels={["Aug", "Sep"]}
         onFlatChange={flat}
+        onShapeChange={shape}
         onOverrideChange={override}
         onUseRecentAverages={recent}
         onReplay={replay}
@@ -287,6 +348,13 @@ describe("contract simulator result components", () => {
         prefillFeedback={null}
       />,
     );
+    const entries = screen.getByRole("textbox", { name: /Entries per period.*Remote support/ });
+    expect(screen.queryByRole("textbox", { name: /After-hours %/ })).toBeNull();
+    fireEvent.change(entries, { target: { value: "2.5" } });
+    expect(entries).toHaveAttribute("aria-invalid", "true");
+    expect(shape).not.toHaveBeenCalled();
+    fireEvent.change(entries, { target: { value: "3" } });
+    expect(shape).toHaveBeenCalledWith("line-1:service-1", "entries_per_period", 3);
     fireEvent.change(
       screen.getByLabelText(
         "Assumed hrs per service period — Remote support",
@@ -322,10 +390,15 @@ describe("contract simulator result components", () => {
 
     rerender(
       <AssumptionsPanel
-        scenario={scenario}
+        scenario={{
+          ...scenario,
+          lines: [{ ...scenario.lines[0], pools: [pool] }],
+          assumptions: { "line-1:service-1": { flat: 3, after_hours_percent: 0 } },
+        }}
         periodCount={2}
         periodLabels={["Aug", "Sep"]}
         onFlatChange={flat}
+        onShapeChange={shape}
         onOverrideChange={override}
         onUseRecentAverages={recent}
         onReplay={replay}
@@ -349,6 +422,14 @@ describe("contract simulator result components", () => {
         }}
       />,
     );
+    const afterHours = screen.getByRole("textbox", { name: /After-hours %.*Remote support/ });
+    expect(afterHours).toHaveValue("0");
+    fireEvent.change(afterHours, { target: { value: "100" } });
+    expect(shape).toHaveBeenCalledWith("line-1:service-1", "after_hours_percent", 100);
+    fireEvent.change(afterHours, { target: { value: "101" } });
+    expect(afterHours).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(afterHours, { target: { value: "" } });
+    expect(shape).toHaveBeenLastCalledWith("line-1:service-1", "after_hours_percent", undefined);
     expect(
       screen.getByText(/Activity average loaded from 2026-05-01 – 2026-07-31/),
     ).toBeInTheDocument();

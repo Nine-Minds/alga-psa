@@ -25,11 +25,29 @@ import {
 } from '../payments/StripeCustomerImportService';
 import type { AlgaState } from '../payments/stripeImportClassifier';
 import { redactAlgaState, redactCustomer } from '../payments/stripeImportRedaction';
+import { STRIPE_ACCOUNT_MISMATCH_MESSAGE, StripeAccountRefusalError } from '../payments/stripeTenantAccount';
 
 interface ActionResult<T> {
   success: boolean;
   data?: T;
   error?: string;
+  code?: string;
+}
+
+const IMPORT_CONFIGURATION_ERRORS: Record<string, string> = {
+  'stripe-import/no-tenant-stripe-account': 'This tenant has no Stripe account configured. Connect a tenant Stripe account in Billing settings to enable imports.',
+  'stripe-import/account-unbound': 'The tenant Stripe account has not been verified. Reconnect Stripe in Billing settings before importing.',
+  'stripe-import/account-mismatch': STRIPE_ACCOUNT_MISMATCH_MESSAGE,
+};
+
+function importActionError(error: unknown, fallback: string): ActionResult<never> {
+  const message = error instanceof Error ? error.message : '';
+  if (error instanceof StripeAccountRefusalError) return { success: false, error: message, code: error.code };
+  const code = (error as { code?: string } | null)?.code ?? message;
+  const actionable = IMPORT_CONFIGURATION_ERRORS[code];
+  return actionable
+    ? { success: false, error: actionable, code }
+    : { success: false, error: message || fallback };
 }
 
 /** How many customers the screen may ask for at once; each costs about four Stripe requests. */
@@ -52,8 +70,6 @@ async function createPermissions(user: any, knex: any): Promise<AlgaState['permi
   return { createClient, createProfile };
 }
 
-const failure = (error: unknown, fallback: string) => ({ success: false, error: error instanceof Error ? error.message : fallback });
-
 export const getStripeImportReviewAction = withAuth(async (
   user,
   { tenant },
@@ -65,7 +81,7 @@ export const getStripeImportReviewAction = withAuth(async (
     const review = await service.review(await createPermissions(user, knex));
     return { success: true, data: { ...review, customers: review.customers.map(redactCustomer), alga: redactAlgaState(review.alga) } };
   } catch (error) {
-    return failure(error, 'Failed to list Stripe customers');
+    return importActionError(error, 'Failed to list Stripe customers');
   }
 });
 
@@ -81,7 +97,7 @@ export const readStripeImportCustomersAction = withAuth(async (
     const reads = await service.readCustomers(input.customerIds.slice(0, MAX_READ_BATCH));
     return { success: true, data: { customers: reads.map((read) => ({ ...read, snapshot: read.snapshot && redactCustomer(read.snapshot) })) } };
   } catch (error) {
-    return failure(error, 'Failed to read Stripe customers');
+    return importActionError(error, 'Failed to read Stripe customers');
   }
 });
 
@@ -124,6 +140,6 @@ export const executeStripeImportAction = withAuth(async (
     });
     return { success: true, data: { results, alga: redactAlgaState(alga), billingEmailGaps } };
   } catch (error) {
-    return failure(error, 'Failed to import Stripe customers');
+    return importActionError(error, 'Failed to import Stripe customers');
   }
 });

@@ -2612,7 +2612,15 @@
       "prefillUnchanged": "Die waardes wat uit {{window}} gelaai is, stem met die huidige veronderstelde aktiwiteit ooreen.",
       "loadingHistory": "Laai vorige aktiwiteit…",
       "prefillChange": "Gelaaide waarde: {{before}} → {{after}} {{unit}} per dienstydperk",
-      "prefillOverrides": "Aantal tydperkwaardes wat gelaai is: {{count}}"
+      "prefillOverrides": "Aantal tydperkwaardes wat gelaai is: {{count}}",
+      "advanceTiming": "Vooruit",
+      "arrearsTiming": "Agterna",
+      "entriesPerPeriod": "Inskrywings per tydperk",
+      "afterHoursPercent": "% ná ure",
+      "historyLoaded": "Vorige aktiwiteit gelaai",
+      "invalidEntries": "Voer 'n positiewe heelgetal in.",
+      "invalidAfterHours": "Voer 'n persentasie van 0 tot 100 in.",
+      "shapeHint": "Die verdeling geld vir elke tydperk. Leë velde gebruik een inskrywing en die poel se gewone verbruikskoers."
     },
     "compare": {
       "added": "Bygevoeg",
@@ -2638,6 +2646,7 @@
       "clientRequired": "Kies ’n kliënt voordat u simuleer.",
       "historyRequiresClient": "Aannames op grond van vorige aktiwiteit vereis ’n scenario wat aan ’n werklike kliënt gekoppel is. Kies ’n kliënt vir hierdie simulasie en probeer dan weer.",
       "invalidReplayRange": "Die datumreeks vir die hersimulasie is ongeldig. Kies ’n reeks wat ná die begindatum eindig en hoogstens 120 faktureringstydperke dek.",
+      "invalidActivityShape": "Die aktiwiteitspatroon is ongeldig. Gebruik 'n positiewe heelgetal vir inskrywings per tydperk en 'n persentasie ná ure van 0 tot 100.",
       "scenarioInvalid": "Hierdie scenario kan nie gesimuleer word nie omdat die opstelling onvolledig is. Herlaai die bladsy en probeer weer.",
       "scenarioReferenceInvalid": "Hierdie scenario verwys na iets wat nie meer beskikbaar is nie, soos ’n kontrakreël, diens, belastingkoers of kliëntligging. Herlaai die bladsy om met die huidige kontrak te begin.",
       "horizonTooLong": "’n Simulasie kan hoogstens {{maxPeriods}} volle faktureringstydperke dek. Kies ’n korter tydperk.",
@@ -2866,7 +2875,22 @@
         "timing": "Tydstip",
         "minimum": "Minimum",
         "maximum": "Maksimum"
-      }
+      },
+      "editPool": "Wysig ingeslote poel",
+      "sharedPoolHint": "Hierdie bepalings geld vir elke diens in hierdie poel.",
+      "poolOveragePerHour": "Oorskryding per uur ({{currency}})",
+      "poolOveragePerUnit": "Oorskryding per eenheid ({{currency}})",
+      "poolRollover": "Dra ongebruikte toelaag oor",
+      "applyPoolEdit": "Pas op simulasie toe",
+      "poolEditChanged": "Die gekose diens se poel het verander. Maak die poelredigeerder weer oop.",
+      "poolEditUnavailable": "Hierdie diens se poel kan nie hier gewysig word nie. Kontroleer die poel se opstelling.",
+      "saveScenario": "Stoor scenario",
+      "reloadScenario": "Laai gestoorde scenario",
+      "savedInTab": "Scenario in hierdie oortjie gestoor.",
+      "saveFailed": "Hierdie blaaier kon nie die scenario stoor nie.",
+      "noSavedScenario": "Daar is geen gestoorde scenario vir hierdie kontrak in hierdie oortjie nie.",
+      "reloaded": "Gestoorde scenario gelaai.",
+      "reloadFailed": "Hierdie blaaier kon nie die gestoorde scenario laai nie."
     },
     "timeline": {
       "deltaDown": "−{{amount}} teenoor huidige kontrak",
