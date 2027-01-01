@@ -3868,6 +3868,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
+      "filesMissing": "Not saved: {{names}}. Ask the sender to send it again.",
       "reply": "Reply",
       "replyingTo": "Replying to {{name}}",
       "replyParentUnavailable": "Replying to a message that is no longer available.",
