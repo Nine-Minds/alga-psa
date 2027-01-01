@@ -22,7 +22,7 @@ import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryAct
 import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { ColumnDefinition } from '@alga-psa/types';
 import { ITicketCategory, TicketResponseState } from '@alga-psa/types';
-import type { ClientTicketListResponse } from '../../actions/client-portal-actions/clientTicketProjection';
+import type { ClientTicketListResponse } from '../../lib/clientTicketProjection';
 import type { IStatus } from '@alga-psa/types';
 import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';

@@ -74,7 +74,9 @@ export function NotificationDropdown({
 
     // Determine how to handle the notification based on its type and link
     // Note: Most notifications open in a drawer first, then user can click "View Details" to navigate
-    const shouldOpenInNewTab = notification.link && (
+    // A Service Request replaces the ticket page for its reader, so it opens where they are.
+    const isServiceRequestLink = notification.link?.includes('/client-portal/request-services/my-requests/');
+    const shouldOpenInNewTab = notification.link && !isServiceRequestLink && (
       // Tickets: category='tickets' or link pattern - open directly in new tab
       notification.category === 'tickets' ||
       notification.link.includes('/msp/tickets/') ||

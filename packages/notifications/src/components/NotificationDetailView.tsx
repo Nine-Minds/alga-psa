@@ -105,10 +105,17 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
       const isMspTicketLink = notification.link.includes('/msp/tickets/');
       const isClientPortalTicketLink = notification.link.includes('/client-portal/tickets/');
       const isProjectTaskLink = notification.link.includes('/msp/projects/') && notification.link.includes('/tasks/');
+      const serviceRequestPath = notification.link.match(/\/client-portal\/request-services\/my-requests\/[^/?#]+/)?.[0];
       const isClientPortalAppointmentLink = notification.link.includes('/client-portal/appointments/');
       const isMspAppointmentLink = notification.link.includes('/msp/schedule') && notification.category === 'appointments';
 
-      if (isDocumentLink) {
+      if (serviceRequestPath) {
+        // The submission id comes from the link; metadata.ticketId names the ticket.
+        router.push(serviceRequestPath);
+        if (onClose) {
+          onClose();
+        }
+      } else if (isDocumentLink) {
         // Extract document ID from URL (format: /msp/documents?doc=<documentId>)
         const url = new URL(notification.link, window.location.origin);
         const documentId = url.searchParams.get('doc');
