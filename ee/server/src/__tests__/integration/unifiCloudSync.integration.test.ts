@@ -199,7 +199,8 @@ function assets() {
 function deviceMappings() {
   return trx('tenant_external_entity_mappings')
     .where({ tenant: args.tenant, integration_type: 'unifi', alga_entity_type: 'asset' })
-    .select('external_entity_id', 'alga_entity_id', 'sync_status', 'metadata')
+    // A failed poll still advances connectivityRequestedAt, which only orders later observations.
+    .select('external_entity_id', 'alga_entity_id', 'sync_status', trx.raw("metadata - 'connectivityRequestedAt' as metadata"))
     .orderBy('external_entity_id');
 }
 
