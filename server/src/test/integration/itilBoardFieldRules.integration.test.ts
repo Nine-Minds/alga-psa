@@ -48,6 +48,7 @@ import {
 import { ItilStandardsService } from '../../../../packages/tickets/src/services/itilStandardsService';
 import PriorityModel from '../../../../packages/reference-data/src/models/priority';
 import { createPriority, updatePriority } from '../../../../packages/reference-data/src/actions/priorityActions';
+import { importReferenceData } from '../../../../packages/reference-data/src/actions/referenceDataActions';
 
 const HOOK_TIMEOUT = 180_000;
 
@@ -65,6 +66,22 @@ function tenantRows() {
 
 async function cleanupTenant(tenantId: string): Promise<void> {
   await tt(tenantId, 'tickets').del();
+  await tt(tenantId, 'board_notification_rules').del();
+  await tt(tenantId, 'recurring_ticket_definition_clients').del();
+  await tt(tenantId, 'recurring_ticket_definitions').del();
+  await tt(tenantId, 'ticket_templates').del();
+  await tt(tenantId, 'checklist_template_apply_rules').del();
+  await tt(tenantId, 'checklist_templates').del();
+  await tt(tenantId, 'inbound_ticket_defaults').del();
+  await tt(tenantId, 'co_managed_sla_priority_mappings').del();
+  await tt(tenantId, 'sla_policy_targets').del();
+  await tt(tenantId, 'sla_policies').del();
+  await tt(tenantId, 'survey_triggers').del();
+  await tt(tenantId, 'survey_templates').del();
+  await tt(tenantId, 'list_views').del();
+  await tt(tenantId, 'client_contracts').del();
+  await tt(tenantId, 'contracts').del();
+  await tt(tenantId, 'default_billing_settings').del();
   await tt(tenantId, 'clients').del();
   await tt(tenantId, 'categories').whereNotNull('parent_category').del();
   await tt(tenantId, 'categories').del();
@@ -172,6 +189,119 @@ async function insertOwnPriority(
   });
   return priorityId;
 }
+
+async function insertClient(fixture: Fixture): Promise<string> {
+  const clientId = uuidv4();
+  await tt(fixture.tenantId, 'clients').insert({
+    tenant: fixture.tenantId,
+    client_id: clientId,
+    client_name: `Client ${clientId.slice(0, 8)}`,
+  });
+  return clientId;
+}
+
+/** One way a tenant can refer to a priority: seeds a row that uses `priorityId`. */
+type PriorityReferrerSeed = (fixture: Fixture, priorityId: string, boardId: string) => Promise<void>;
+
+const PRIORITY_REFERRERS: Array<[string, PriorityReferrerSeed]> = [
+  ['tickets.priority_id', async (f, priorityId) => {
+    await tt(f.tenantId, 'tickets').insert({
+      tenant: f.tenantId, ticket_id: uuidv4(), ticket_number: `T-${uuidv4().slice(0, 8)}`,
+      client_id: await insertClient(f), priority_id: priorityId,
+    });
+  }],
+  ['another board default_priority_id', async (f, priorityId) => {
+    await tt(f.tenantId, 'boards').insert({
+      tenant: f.tenantId, board_id: uuidv4(), board_name: 'Other board', display_order: 90,
+      is_default: false, is_inactive: false, category_type: 'custom', priority_type: 'custom',
+      default_priority_id: priorityId,
+    });
+  }],
+  ['ticket_templates.priority_id', async (f, priorityId) => {
+    await tt(f.tenantId, 'ticket_templates').insert({ tenant: f.tenantId, name: 'Tpl', title: 'Tpl', priority_id: priorityId });
+  }],
+  ['recurring_ticket_definitions.priority_id', async (f, priorityId, boardId) => {
+    await tt(f.tenantId, 'recurring_ticket_definitions').insert({
+      tenant: f.tenantId, name: 'Def', recurrence: JSON.stringify({}), start_date: '2027-01-01',
+      board_id: boardId, priority_id: priorityId,
+    });
+  }],
+  ['recurring_ticket_definitions.overrides', async (f, priorityId) => {
+    await tt(f.tenantId, 'recurring_ticket_definitions').insert({
+      tenant: f.tenantId, name: 'Def', recurrence: JSON.stringify({}), start_date: '2027-01-01',
+      overrides: JSON.stringify({ priority: { priority_id: priorityId } }),
+    });
+  }],
+  ['recurring_ticket_definition_clients.overrides', async (f, priorityId) => {
+    const definitionId = uuidv4();
+    await tt(f.tenantId, 'recurring_ticket_definitions').insert({
+      tenant: f.tenantId, definition_id: definitionId, name: 'Def', recurrence: JSON.stringify({}), start_date: '2027-01-01',
+    });
+    await tt(f.tenantId, 'recurring_ticket_definition_clients').insert({
+      tenant: f.tenantId, definition_id: definitionId, client_id: await insertClient(f),
+      evaluated_through: new Date(), overrides: JSON.stringify({ priority: { priority_id: priorityId } }),
+    });
+  }],
+  ['inbound_ticket_defaults.priority_id', async (f, priorityId) => {
+    await tt(f.tenantId, 'inbound_ticket_defaults').insert({
+      id: uuidv4(), tenant: f.tenantId, short_name: `d-${uuidv4().slice(0, 8)}`, display_name: 'Default', priority_id: priorityId,
+    });
+  }],
+  ['sla_policy_targets.priority_id', async (f, priorityId) => {
+    const policyId = uuidv4();
+    await tt(f.tenantId, 'sla_policies').insert({ tenant: f.tenantId, sla_policy_id: policyId, policy_name: 'Policy' });
+    await tt(f.tenantId, 'sla_policy_targets').insert({ tenant: f.tenantId, sla_policy_id: policyId, priority_id: priorityId });
+  }],
+  ['co_managed_sla_priority_mappings.msp_priority_id', async (f, priorityId) => {
+    await tt(f.tenantId, 'co_managed_sla_priority_mappings').insert({
+      tenant: f.tenantId, customer_tenant: uuidv4(), relationship_id: uuidv4(),
+      customer_priority_id: uuidv4(), msp_priority_id: priorityId,
+    });
+  }],
+  ['checklist_template_apply_rules.priority_id', async (f, priorityId) => {
+    const templateId = uuidv4();
+    await tt(f.tenantId, 'checklist_templates').insert({ tenant: f.tenantId, template_id: templateId, name: 'Checklist' });
+    await tt(f.tenantId, 'checklist_template_apply_rules').insert({ tenant: f.tenantId, template_id: templateId, priority_id: priorityId });
+  }],
+  ['checklist_template_apply_rules.where predicate', async (f, priorityId) => {
+    const templateId = uuidv4();
+    await tt(f.tenantId, 'checklist_templates').insert({ tenant: f.tenantId, template_id: templateId, name: 'Checklist' });
+    await tt(f.tenantId, 'checklist_template_apply_rules').insert({
+      tenant: f.tenantId, template_id: templateId,
+      where: JSON.stringify({ join: 'and', clauses: [{ join: 'or', clauses: [{ path: 'priority_id', operator: 'equals', value: priorityId }] }] }),
+    });
+  }],
+  ['board_notification_rules.filter_priority_ids', async (f, priorityId, boardId) => {
+    await tt(f.tenantId, 'board_notification_rules').insert({
+      tenant: f.tenantId, board_id: boardId, filter_priority_ids: JSON.stringify([priorityId]),
+    });
+  }],
+  ['client_contracts.renewal_ticket_priority', async (f, priorityId) => {
+    const contractId = uuidv4();
+    await tt(f.tenantId, 'contracts').insert({ tenant: f.tenantId, contract_id: contractId, contract_name: 'Contract' });
+    await tt(f.tenantId, 'client_contracts').insert({
+      tenant: f.tenantId, client_contract_id: uuidv4(), client_id: await insertClient(f), contract_id: contractId,
+      start_date: '2027-01-01', renewal_ticket_priority: priorityId,
+    });
+  }],
+  ['default_billing_settings.renewal_ticket_priority', async (f, priorityId) => {
+    await tt(f.tenantId, 'default_billing_settings').insert({ tenant: f.tenantId, renewal_ticket_priority: priorityId });
+  }],
+  ['list_views.settings (saved ticket filter)', async (f, priorityId) => {
+    await tt(f.tenantId, 'list_views').insert({
+      tenant: f.tenantId, list_key: 'tickets', name: 'Saved', owner_user_id: f.userId, visibility: 'private',
+      settings: JSON.stringify({ filters: { priorityId } }),
+    });
+  }],
+  ['survey_triggers.trigger_conditions', async (f, priorityId) => {
+    const templateId = uuidv4();
+    await tt(f.tenantId, 'survey_templates').insert({ tenant: f.tenantId, template_id: templateId, template_name: 'Survey' });
+    await tt(f.tenantId, 'survey_triggers').insert({
+      tenant: f.tenantId, template_id: templateId, trigger_type: 'ticket_closed',
+      trigger_conditions: JSON.stringify({ priority: [priorityId] }),
+    });
+  }],
+];
 
 async function insertCategory(fixture: Fixture, name: string, boardId: string | null, parent?: string): Promise<string> {
   const categoryId = uuidv4();
@@ -588,24 +718,143 @@ describe('shared board field rules (integration)', () => {
       expect(rows.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
     });
 
-    it('T028: a tenant priority named like an ITIL one is reported, not flagged', async () => {
-      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+    async function standardCritical() {
       const standard = await db('standard_priorities')
         .where({ is_itil_standard: true, item_type: 'ticket' })
         .orderBy('itil_priority_level', 'asc')
         .first();
       expect(standard).toBeTruthy();
+      return standard;
+    }
+
+    async function seedItil(fixture: Fixture) {
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+      });
+    }
+
+    it('T028: an unused tenant priority matching an ITIL name is adopted in place', async () => {
+      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+      const standard = await standardCritical();
+      const existingId = await insertOwnPriority(fixture, standard.priority_name, 7);
+
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+        // Repeating remains idempotent after adoption.
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+      });
+
+      const adopted = await tt(fixture.tenantId, 'priorities').where({ priority_id: existingId }).first();
+      expect(adopted.is_from_itil_standard).toBe(true);
+      expect(adopted.itil_priority_level).toBe(standard.itil_priority_level);
+
+      const allItil = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(allItil.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it.each(PRIORITY_REFERRERS)('T028: a tenant priority named like an ITIL one is reported, not flagged, when %s uses it', async (_label, seed) => {
+      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+      const standard = await standardCritical();
       const collision = await insertOwnPriority(fixture, standard.priority_name, 7);
+      await seed(fixture, collision, fixture.boards['ITIL One']);
+      const before = await tt(fixture.tenantId, 'priorities').where({ tenant: fixture.tenantId }).orderBy('priority_id');
+      const boardsBefore = await tt(fixture.tenantId, 'boards').orderBy('board_id');
 
-      await expect(
-        db.transaction(async (trx) => {
-          await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
-        })
-      ).rejects.toThrow(new RegExp(standard.priority_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      await expect(seedItil(fixture)).rejects.toMatchObject({
+        messageKey: 'features/tickets:errors.board.itilPriorityNameCollision',
+        messageParams: { priority: standard.priority_name },
+      });
 
+      // Nothing changed: the colliding row is untouched and no other ITIL row was written.
       const row = await tt(fixture.tenantId, 'priorities').where({ priority_id: collision }).first();
       expect(row.is_from_itil_standard).toBe(false);
       expect(row.itil_priority_level).toBeNull();
+      expect(await tt(fixture.tenantId, 'priorities').where({ tenant: fixture.tenantId }).orderBy('priority_id')).toEqual(before);
+      expect((await tt(fixture.tenantId, 'boards').orderBy('board_id')).map((b: any) => b.board_id))
+        .toEqual(boardsBefore.map((b: any) => b.board_id));
+    });
+
+    it('T028: a collision later in the standard set leaves earlier adoptable rows unflagged', async () => {
+      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+      const standards = await db('standard_priorities')
+        .where({ is_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      const unused = await insertOwnPriority(fixture, standards[0].priority_name, 7);
+      const used = await insertOwnPriority(fixture, standards[4].priority_name, 8);
+      await PRIORITY_REFERRERS[0][1](fixture, used, fixture.boards['ITIL One']);
+
+      await expect(seedItil(fixture)).rejects.toMatchObject({ messageParams: { priority: standards[4].priority_name } });
+
+      const rows = await tt(fixture.tenantId, 'priorities').whereIn('priority_id', [unused, used]);
+      expect(rows.map((row: any) => row.is_from_itil_standard)).toEqual([false, false]);
+      expect(await tt(fixture.tenantId, 'priorities').where({ tenant: fixture.tenantId })).toHaveLength(2);
+    });
+
+    it("the board being switched does not block adoption with its own default, but another board's default does", async () => {
+      const fixture = await createFixture([
+        { name: 'Switching', categoryType: 'custom', priorityType: 'custom' },
+        { name: 'Other', categoryType: 'custom', priorityType: 'custom' },
+      ]);
+      const standard = await standardCritical();
+      const priorityId = await insertOwnPriority(fixture, standard.priority_name, 7);
+      await tt(fixture.tenantId, 'boards').where({ board_id: fixture.boards['Switching'] }).update({ default_priority_id: priorityId });
+
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId, fixture.boards['Switching']);
+      });
+      const adopted = await tt(fixture.tenantId, 'priorities').where({ priority_id: priorityId }).first();
+      expect(adopted.is_from_itil_standard).toBe(true);
+
+      // Same data, but now the other board is the one switching: the first board's default counts.
+      await tt(fixture.tenantId, 'priorities').where({ priority_id: priorityId })
+        .update({ is_from_itil_standard: false, itil_priority_level: null });
+      await tt(fixture.tenantId, 'priorities').where({ is_from_itil_standard: true }).del();
+      await expect(db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId, fixture.boards['Other']);
+      })).rejects.toMatchObject({ messageKey: 'features/tickets:errors.board.itilPriorityNameCollision' });
+      const row = await tt(fixture.tenantId, 'priorities').where({ priority_id: priorityId }).first();
+      expect(row.is_from_itil_standard).toBe(false);
+    });
+
+    it("another tenant's use of a same-named priority does not block adoption", async () => {
+      const mine = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+      const standard = await standardCritical();
+      const myPriority = await insertOwnPriority(mine, standard.priority_name, 7);
+      const theirs = await createFixture([{ name: 'Theirs', categoryType: 'custom', priorityType: 'custom' }]);
+      const theirPriority = await insertOwnPriority(theirs, standard.priority_name, 7);
+      await PRIORITY_REFERRERS[0][1](theirs, theirPriority, theirs.boards['Theirs']);
+      await PRIORITY_REFERRERS[2][1](theirs, theirPriority, theirs.boards['Theirs']);
+
+      await seedItil(mine);
+
+      const adopted = await tt(mine.tenantId, 'priorities').where({ priority_id: myPriority }).first();
+      expect(adopted.is_from_itil_standard).toBe(true);
+      const untouched = await tt(theirs.tenantId, 'priorities').where({ priority_id: theirPriority }).first();
+      expect(untouched.is_from_itil_standard).toBe(false);
+    });
+
+    it('importing standard ticket priorities preserves ITIL metadata so subsequent ITIL seeding succeeds', async () => {
+      const fixture = await createFixture([{ name: 'ITIL One', categoryType: 'itil', priorityType: 'itil' }]);
+
+      const imported: any = await importReferenceData('priorities', undefined, { item_type: 'ticket' });
+      expect(imported.skipped).toEqual([]);
+      expect(imported.imported.length).toBeGreaterThanOrEqual(5);
+
+      const importedItil = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(importedItil.map((row: any) => row.itil_priority_level)).toEqual([1, 2, 3, 4, 5]);
+
+      await db.transaction(async (trx) => {
+        await ItilStandardsService.copyItilPrioritiesToTenant(trx, fixture.tenantId, fixture.userId);
+      });
+
+      const afterSeed = await tt(fixture.tenantId, 'priorities')
+        .where({ is_from_itil_standard: true, item_type: 'ticket' })
+        .orderBy('itil_priority_level', 'asc');
+      expect(afterSeed.map((row: any) => row.priority_id)).toEqual(importedItil.map((row: any) => row.priority_id));
     });
   });
 

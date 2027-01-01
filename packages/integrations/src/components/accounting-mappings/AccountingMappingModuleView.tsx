@@ -487,7 +487,7 @@ export function AccountingMappingModuleView({
           <>
             {reloadError ? (
               <Alert variant="destructive">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span>{reloadError}</span>
                   <Button
                     id={`${module.id}-bulk-reload`}
