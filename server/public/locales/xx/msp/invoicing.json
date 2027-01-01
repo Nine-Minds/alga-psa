@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "⟦Řīƈħ ŧīƈķḗŧ ḓḗşƈřīƥŧīȯƞ⟧",
         "description": "⟦Şŧřŭƈŧŭřḗḓ ŧīƈķḗŧ ḓḗşƈřīƥŧīȯƞ ƒȯř řīƈħ-ŧḗẋŧ ƞȯḓḗş ȯƞ ƒŭŀŀ-ƥȧɠḗ ƈŭşŧȯḿḗř ẇȯřķşħḗḗŧş.⟧"
+      },
+      "label_ownershipNote": {
+        "label": "⟦Ȯẇƞḗřşħīƥ ƞȯŧḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
       }
     },
     "canvas": {

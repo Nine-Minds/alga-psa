@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Formatierte Ticketbeschreibung",
         "description": "Strukturierte Ticketbeschreibung für formatierte Textelemente auf ganzseitigen Kunden-Arbeitsblättern."
+      },
+      "label_ownershipNote": {
+        "label": "Eigentumshinweis",
+        "description": "Datenpfad: {{path}}"
       }
     },
     "canvas": {

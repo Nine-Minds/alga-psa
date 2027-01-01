@@ -3170,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Description du ticket mise en forme",
         "description": "Description structurée du ticket pour les éléments de texte enrichi des feuilles de travail client pleine page."
+      },
+      "label_ownershipNote": {
+        "label": "Mention de propriété",
+        "description": "Chemin des données : {{path}}"
       }
     },
     "canvas": {

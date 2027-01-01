@@ -3226,6 +3226,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Sformatowany opis zgłoszenia",
         "description": "Ustrukturyzowany opis zgłoszenia dla elementów tekstu sformatowanego na całostronicowych kartach pracy klienta."
+      },
+      "label_ownershipNote": {
+        "label": "Informacja o własności",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
