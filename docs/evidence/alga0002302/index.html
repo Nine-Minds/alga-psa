@@ -164,8 +164,30 @@ NODE_OPTIONS=--max-old-space-size=9216 node_modules/.bin/tsc --noEmit \
   npm run build:ee</code></pre>
   </section>
   <section>
+    <h2>Start-date decision</h2>
+    <p>The captain has decided when the repair takes effect: <strong>from each contract's first billing period that starts on or after the day the repair runs</strong>. Periods before that keep their old charges, whether invoiced or still open. Sent invoices never change. This replaces the earlier open question about prospective or retrospective treatment.</p>
+    <ul>
+      <li><strong>Persisted anchor.</strong> Migration <code>20270101000000</code> adds <code>contract_line_service_configuration.repair_effective_from</code> (nullable date); the two later repair migrations add it defensively too. Only the repair writes it, as the day it runs. Authored rows keep NULL, meaning always in effect. A rerun repairs zero rows and never moves an anchor.</li>
+      <li><strong>One cutover function.</strong> <code>shared/billingClients/repairCutover.ts</code> decides, for an anchor and a service period start, whether the repaired behaviour applies. The billing engine, the simulator snapshot and Overview/Lines all call it; none copies the date logic.</li>
+      <li><strong>Earlier work stays visible.</strong> Work the old behaviour skipped is shown as not charged. It is not hidden, deleted or marked billed. Overview and Lines show a "Charged from" note with the anchor date.</li>
+      <li><strong>Case 1, open hourly bill.</strong> The period before the start date stays at USD 50, not USD 130. From the start date, the corrected hourly charge applies.</li>
+      <li><strong>Case 2, fixed fee.</strong> The other customer gets no new USD 100 fixed fee for an earlier period. The USD 100 fee applies from the start date on.</li>
+      <li>Each case compares Overview/Lines display, simulator preview and the generated invoice in the migrated simulator integration suite ("repair start date").</li>
+    </ul>
+    <p>Note for Prepare Human Review: the Seattle review database already recorded migrations 20261226000000 and 20261227110000 under their old names. They were re-dated to 20270101000000, 20270101010000 and 20270101020000 because main's newest migration is newer. Rows repaired there earlier have no anchor and count as already in effect. Do not edit <code>knex_migrations</code> by hand; use a fresh or reset database for the walkthrough.</p>
+  </section>
+  <section>
+    <h2>Board-review corrections</h2>
+    <ol>
+      <li><strong>Legacy Fixed lines with Hourly services.</strong> Overview, Lines, the simulator and the engine use one effective-rate resolver, exposed as the roster's <code>effectiveHourlyRate</code>. With a USD 75 base and a USD 100 hourly override both screens show USD 100. With both overrides cleared, Lines shows the inherited published price billing uses.</li>
+      <li><strong>Hourly line with a catch-all pool and no Hourly configurations.</strong> The simulator no longer counts the synthesized Hourly member as pool-covered, matching live billing before repair. The cutover rule keeps earlier periods as they were, so time recorded outside the pool does not vanish from hourly charges. A ledger-plus-charges test covers before repair, after repair and after a rerun.</li>
+      <li><strong>Usage roster selection.</strong> <code>selectPreferredUsageRow</code> in <code>shared/billingClients/contractLineServiceConfigPolicy.ts</code> prefers an authored Usage configuration over a pool-only row. The roster, engine and simulator share it, so Lines labels, displays and edits the row billing uses. The test runs both ID orders.</li>
+      <li><strong>Repair migration locking.</strong> The repair migrations take the full shared billing lock, including the tenant lock row, before they look for missing configurations. <code>lockTenantBilling</code> in <code>server/migrations/utils/tenantDb.cjs</code> copies the semantics of the helper the write paths use. The fixture passes on PostgreSQL and Citus 12.1.6 and fails without the lock.</li>
+    </ol>
+  </section>
+  <section>
     <h2>Review recommendation</h2>
-    <p>The hourly clearing regression supports moving to live review. Inspect the USD 75 base and USD 100 hourly fixture first. Recommend approval after the current-revision walkthrough confirms the two dated prices, zero, membership persistence, and the billing comparisons. In the Usage comparison, set USD 7 across a retired-price period, then clear it. The earlier periods should use their dated prices and the retired period should report unavailable pricing.</p>
+    <p>The hourly clearing regression supports moving to live review. Inspect the USD 75 base and USD 100 hourly fixture first. Recommend approval after the current-revision walkthrough also confirms the start-date cases and the four corrections above, and confirms the two dated prices, zero, membership persistence, and the billing comparisons. In the Usage comparison, set USD 7 across a retired-price period, then clear it. The earlier periods should use their dated prices and the retired period should report unavailable pricing.</p>
   </section>
 </main>
 </body>
