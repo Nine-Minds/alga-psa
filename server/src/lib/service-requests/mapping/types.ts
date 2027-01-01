@@ -51,6 +51,8 @@ export interface MappingTargetField {
   coerce(raw: unknown): MappingCoercionResult;
   validate(value: unknown): MappingValidationResult;
   requiredPermission: { resource: string; action: string };
+  /** Needed as well as `requiredPermission`. */
+  additionalPermission?: { resource: string; action: string };
 }
 
 export interface AssetSelectorAnswerRef {

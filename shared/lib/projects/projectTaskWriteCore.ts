@@ -374,7 +374,10 @@ export async function moveProjectTaskToPhase(
   trx: Knex.Transaction,
   tenant: string,
   actor: ProjectTaskActor,
-  { phaseId, ...move }: StatusMove & { phaseId: string },
+  { phaseId, authorizeTicketLinkUpdates, ...move }: StatusMove & {
+    phaseId: string;
+    authorizeTicketLinkUpdates?: (ticketIds: string[]) => Promise<void>;
+  },
 ): Promise<{ before: IProjectTask; task: IProjectTask }> {
   const { taskId, statusMappingId, orderKey, statusId } = move;
   const before = await lockTask(trx, tenant, taskId);
@@ -382,6 +385,14 @@ export async function moveProjectTaskToPhase(
 
   const phase = await table(trx, tenant, 'project_phases').where('phase_id', phaseId).first('project_id', 'wbs_code');
   if (!phase) throw new ProjectTaskWriteError('phase_not_found', 'Target phase not found');
+
+  const ticketLinks = table(trx, tenant, 'project_ticket_links').where('task_id', taskId);
+  if (authorizeTicketLinkUpdates) {
+    // The task lock prevents new FK references, and the link locks stabilize the ticket IDs.
+    const ticketIds = await ticketLinks.clone().orderBy('link_id').forUpdate().pluck<string[]>('ticket_id');
+    await authorizeTicketLinkUpdates(ticketIds);
+  }
+
   const [task] = await writeTaskRows(trx, tenant, actor, [before], {
     phase_id: phaseId,
     project_status_mapping_id: statusMappingId,
@@ -389,9 +400,7 @@ export async function moveProjectTaskToPhase(
     order_key: orderKey || (await endOfColumnKey(trx, tenant, phaseId, statusMappingId)),
     status_id: statusId,
   });
-  await table(trx, tenant, 'project_ticket_links')
-    .where('task_id', taskId)
-    .update({ project_id: phase.project_id, phase_id: phaseId });
+  await ticketLinks.update({ project_id: phase.project_id, phase_id: phaseId });
   return { before, task };
 }
 

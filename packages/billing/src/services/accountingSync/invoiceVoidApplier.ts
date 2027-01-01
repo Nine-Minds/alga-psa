@@ -11,6 +11,7 @@ import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
 import { adapterSupportsOutbound } from './normalizedChange';
 import { failUnsupportedOperations } from './unsupportedOperations';
+import { findAdjustmentVoidHold } from './algapayAccounting';
 
 interface DrainDeps {
   knex: Knex;
@@ -33,6 +34,8 @@ interface DrainDeps {
  *   - Create QboClientService for the realm
  *   - Read current entity (Invoice or CreditMemo based on mapping metadata.external_entity_type)
  *     to get fresh SyncToken
+ *   - Leave the op pending while AlgaPay credit drawn on the invoice is still
+ *     applied in the provider
  *   - Call voidInvoice or deleteCreditMemo
  *   - Update mapping sync_status → 'voided', metadata.voided_at → now
  *   - markDone
@@ -149,6 +152,27 @@ export async function drainVoidInvoiceOps(deps: DrainDeps): Promise<void> {
     if (mapping.sync_status === MAPPING_SYNC_STATUS.voided) {
       await deps.ops.markDone(deps.tenantId, op.op_id);
       deps.stats.opsProcessed += 1;
+      continue;
+    }
+
+    // AlgaPay credit applied in the provider has to come off before the
+    // invoice is voided. A held op stays pending and spends no attempt; a
+    // failed check holds too, since a void cannot be taken back.
+    try {
+      const hold = await findAdjustmentVoidHold(
+        { knex: deps.knex, tenantId: deps.tenantId, adapterType: deps.adapterType, targetRealm: deps.targetRealm },
+        op.alga_entity_id
+      );
+      if (hold) {
+        await deps.ops.setDependencyReason(deps.tenantId, op.op_id, hold);
+        continue;
+      }
+    } catch (error) {
+      logger.error('[invoiceVoidApplier] Could not check for drawn AlgaPay credit; void deferred', {
+        opId: op.op_id,
+        tenantId: deps.tenantId,
+        error: error instanceof Error ? error.message : error
+      });
       continue;
     }
 

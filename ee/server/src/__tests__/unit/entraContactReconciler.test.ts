@@ -39,6 +39,12 @@ vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
   queueAmbiguousEntraMatch: queueAmbiguousEntraMatchMock,
 }));
 
+// The create path first asks who owns the email; these cases model an address nobody holds.
+vi.mock('@alga-psa/shared/models/contactEmailOwnership', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  resolveContactEmailOwnership: vi.fn(async () => null),
+}));
+
 vi.mock('@alga-psa/shared/models/contactModel', () => ({
   ContactModel: {
     createContact: createContactMock,

@@ -5,6 +5,9 @@ function query(table: string): any {
   const rows = () => table === 'information_schema.columns' ? state.columns.map(column_name => ({ column_name })) : [];
   const builder: any = {
     where: () => builder, select: () => builder, count: () => builder,
+    forUpdate: () => builder, whereIn: () => builder,
+    modify: (apply: (query: unknown) => void) => { apply(builder); return builder; },
+    pluck: async () => [],
     insert: async (row: any) => { state.inserts(row); return []; },
     first: async () => table.startsWith('project_tasks') ? { ...state.task } : table === 'projects' ? { project_id: state.task.project_id } : table === 'project_phases' ? { phase_id: state.task.phase_id, project_id: state.task.project_id } : { user_id: 'actor', tenant: 'tenant', user_type: 'internal' },
     update: async (patch: any) => { state.updates(patch); Object.assign(state.task, patch); return 1; },
@@ -29,7 +32,13 @@ vi.mock('../../../../lib/projects/projectTaskWriteCore', async (importOriginal) 
 }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: true }),
+    authorizeMutation: async () => ({ allowed: true }),
+  }),
+}));
+vi.mock('@alga-psa/authorization/subject/resolver', () => ({
+  resolveAuthorizationSubject: async () => ({ tenant: 'tenant', userId: 'actor', userType: 'internal' }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: async () => [] }));
 vi.mock('@alga-psa/core/server', () => ({ getDeletionConfig: vi.fn(), validateDeletion: vi.fn() }));
