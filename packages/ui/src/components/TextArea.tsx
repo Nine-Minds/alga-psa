@@ -167,7 +167,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         ref={mergedRef}
         rows={1}
         className={`
-          w-full ${field.inField ? '' : 'max-w-4xl'}
+          block w-full ${field.inField ? '' : 'max-w-4xl'}
           ${textAreaSizeClasses[size]}
           ${minLines ? textAreaMinLines[minLines] : ''}
           border

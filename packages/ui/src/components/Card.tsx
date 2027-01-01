@@ -51,7 +51,7 @@ export function CardHeader({
   return (
     <div
       ref={ref}
-      className={`flex flex-col space-y-title p-card-header ${className ?? ''}`}
+      className={cn('flex flex-col space-y-title p-card-header', className)}
       {...props}
     />
   );
