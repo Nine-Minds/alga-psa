@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
@@ -172,7 +174,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       <TableCell>{list?.userNames[record.requestedBy] ?? '—'}</TableCell>
                       <TableCell>{record.formats.map(format => exportArtifactLabel(format, t)).join(', ')}</TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-fact">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
                           {displayState === 'completed' && (
                             <Badge variant={exportRestoreBadge(exportRestoreVerdict(record).verdict, t).variant} size="sm">
@@ -193,7 +195,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           : '—'}
                       </TableCell>
                       <TableCell className="text-right" onClick={event => event.stopPropagation()}>
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-toolbar">
                           {canManage && displayState === 'completed' &&
                             record.artifacts.map(artifact => (
                               <Button
@@ -237,7 +239,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                         </div>
                         {failure && (
-                          <div className="mt-1 text-xs text-destructive">
+                          <div className="mt-help text-xs text-destructive">
                             <p>{failure.message}</p>
                             {failure.detail && <p className="text-muted-foreground">{failure.detail}</p>}
                           </div>
@@ -252,13 +254,12 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
         )}
         {canManage && (
           <SettingsRow className="items-center">
-            <Button
+            <CreateButton
               id="tenant-export-new-button"
               onClick={() => setNewExportOpen(true)}
               disabled={Boolean(active)}
-            >
-              {t('importExport.export.actions.new', { defaultValue: 'New export' })}
-            </Button>
+              label={t('importExport.export.actions.new', { defaultValue: 'New export' })}
+            />
             {active && (
               <span className="text-xs text-muted-foreground">
                 {t('importExport.export.home.activeExplanation', { defaultValue: 'One export runs at a time. Wait for the current one to finish, or cancel it.' })}
@@ -284,28 +285,24 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
 const ExportsEmptyState = (): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
-    <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
-      <p className="text-sm font-semibold text-foreground">
-        {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
-      </p>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.export.home.empty.amp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.' })}
-      </p>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' })}
-      </p>
-      <p className="mt-3 text-sm">
+    <EmptyState
+      title={t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
+      description={[
+        t('importExport.export.home.empty.amp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.' }),
+        t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' }),
+      ].join(' ')}
+      action={(
         <a
           id="tenant-export-docs-link"
           href={AMP_DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-primary-500 underline-offset-4 hover:underline"
+          className="text-sm font-medium text-primary-500 underline-offset-4 hover:underline"
         >
           {t('importExport.export.home.empty.docsLink', { defaultValue: 'Read the AMP package reference' })}
         </a>
-      </p>
-    </div>
+      )}
+    />
   );
 };
 

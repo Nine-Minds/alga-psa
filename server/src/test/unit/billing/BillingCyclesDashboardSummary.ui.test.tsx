@@ -2,10 +2,14 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { BillingCycles } from '@alga-psa/billing';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -87,6 +91,9 @@ vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
   })),
   getActiveClientContractsByClientIdsForBilling: vi.fn(async () => []),
 }));
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('Billing → Billing Cycles summary view', () => {
   it('renders a link to Client → Billing and does not render schedule editing controls', async () => {

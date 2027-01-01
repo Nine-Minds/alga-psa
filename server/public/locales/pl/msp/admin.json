@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Nazwa użytkownika",
@@ -321,7 +320,7 @@
       "description": "Skonfiguruj domyślne wartości dla zgłoszeń tworzonych z przetwarzania wiadomości e-mail"
     },
     "actions": {
-      "addDefaults": "Dodaj domyślne wartości"
+      "addDefaults": "Nowe domyślne wartości"
     },
     "form": {
       "editTitle": "Edytuj domyślne wartości zgłoszenia",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Jak to działa",
+      "description": "Kiedy te wartości domyślne dotyczą zgłoszenia.",
       "items": {
         "providerReference": "• Każdy dostawca poczty może odwoływać się do jednej konfiguracji domyślnych wartości zgłoszeń",
         "requiredValues": "• Gdy wiadomość e-mail tworzy zgłoszenie, te domyślne wartości dostarczają wymagane pola",
@@ -702,10 +702,8 @@
       "startDate": "Data początkowa",
       "endDate": "Data końcowa",
       "status": "Status",
-      "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj email…",
-      "ticket": "Zgłoszenie",
-      "ticketPlaceholder": "Nr zgłoszenia…",
+      "recipientPlaceholder": "Szukaj po odbiorcy…",
+      "ticket": "Numer zgłoszenia",
       "statusOptions": {
         "all": "Wszystkie",
         "sent": "Wysłane",

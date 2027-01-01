@@ -91,6 +91,10 @@ vi.mock('../services/pdfGenerationService', () => ({
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: vi.fn(async () => undefined),
 }));
+vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>()),
+  hasAlgaPayRepaymentHold: vi.fn(async () => false),
+}));
 vi.mock('./invoiceQueries', () => ({
   getInvoiceForRendering: vi.fn(async (invoiceId: string) => mocks.invoiceById.get(invoiceId)),
 }));

@@ -8,6 +8,7 @@ const fns = vi.hoisted(() => {
       { billing_profile_id: 'p1', is_active: true },
       { billing_profile_id: 'p2', is_active: false },
     ]),
+    getClientBillingProfileCycles: vi.fn(async (..._a: any[]) => [{ billingProfileId: 'p1' }]),
     getClientAutopaySettings: vi.fn(async (_c: string, _p: string) => ({ enabled: false, status: 'unavailable' })),
     getClientTaxRates: vi.fn(async (..._a: any[]) => [{ tax_rate_id: 't1' }]),
     getTaxRatesAsync: vi.fn(async () => [{ tax_rate_id: 't1' }]),
@@ -41,6 +42,7 @@ vi.mock('../lib/billingHelpers', () => fns);
 vi.mock('./clientBillingProfileActions', () => ({
   getTenantDefaultPaymentTerms: fns.getTenantDefaultPaymentTerms,
   getClientBillingProfiles: fns.getClientBillingProfiles,
+  getClientBillingProfileCycles: fns.getClientBillingProfileCycles,
   getClientAutopaySettings: fns.getClientAutopaySettings,
 }));
 vi.mock('./clientTaxRateActions', () => ({ getClientTaxRates: fns.getClientTaxRates }));
@@ -71,6 +73,7 @@ describe('getClientBillingSetupBundle', () => {
 
     expect(bundle.tenantDefaultPaymentTerms).toEqual({ ok: true, data: 'net_30' });
     expect(bundle.clientTaxRates).toEqual({ ok: true, data: [{ tax_rate_id: 't1' }] });
+    expect(bundle.billingProfileCycles).toEqual({ ok: true, data: [{ billingProfileId: 'p1' }] });
     // null is a valid successful value (no settings row)
     expect(bundle.contractLineSettings).toEqual({ ok: true, data: null });
     // a returned permission error and a thrown error become error markers

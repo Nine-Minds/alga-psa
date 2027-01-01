@@ -22,14 +22,14 @@ describe('contact groups view: strings and ids', () => {
     }
   });
 
-  it('gives every interactive element a kebab-case id with the view\'s prefix', () => {
+  it('gives every interactive element a kebab-case id with a contact group prefix', () => {
     const interactive = /<(Button|Input|TextArea|Switch|Checkbox|RadioGroup|SearchableSelect|Dialog|ConfirmationDialog)\b([\s\S]*?)(?:\/>|>\n)/g;
     let checked = 0;
     for (const { file, source } of sources) {
       for (const [element, , attributes] of source.matchAll(interactive)) {
         const id = attributes.match(/\bid=(?:"([^"]+)"|\{`([^`]+)`\})/);
         const literal = (id?.[1] ?? id?.[2])?.replace(/\$\{[^}]+\}/g, 'x');
-        expect(literal, `${file}: ${element}`).toMatch(/^client-contact-groups(-[a-z0-9]+)+$/);
+        expect(literal, `${file}: ${element}`).toMatch(/^client-(contact-groups|default-contact-group)(-[a-z0-9]+)+$/);
         checked += 1;
       }
     }

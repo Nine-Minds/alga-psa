@@ -36,7 +36,7 @@ vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getContactsByClient: 
 vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({ addContact: vi.fn(), getContactsEligibleForInvitation: vi.fn() }));
 vi.mock('@alga-psa/client-portal/actions/portal-actions/portalInvitationActions', () => ({ sendPortalInvitation: vi.fn(), createClientPortalUser: vi.fn() }));
 vi.mock('@/lib/actions/licensingActions', () => ({ getLicenseUsageAction: actions.usage, getUserSeatAvailabilityAction: vi.fn(async () => null) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/clients/components/contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('@alga-psa/clients/lib/contactActionErrorCodes', () => ({ parseContactActionError: vi.fn() }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
@@ -55,6 +55,7 @@ vi.mock('@/components/settings/general/org-chart/OrgChart', () => ({ default: ()
 vi.mock('@/components/settings/general/UserList', () => ({ default: () => <ul aria-label="staff" /> }));
 vi.mock('@/components/settings/general/SeatTechnicianUsers', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({ t: (k: string, o?: any) => (o?.defaultValue ?? k) }),
 }));
 

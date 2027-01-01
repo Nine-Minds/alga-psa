@@ -2,7 +2,16 @@ import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ApiResponseSpec } from '../types';
 import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import type { InvoiceUpdateField } from '../../schemas/invoiceUpdateFields';
+import {
+  billablePeriodGapSchema,
+  billablePeriodResponseSchema,
+  billablePeriodsQuerySchema,
+  recurringInvoiceSelectionRequestSchema,
+} from '../../schemas/invoiceSchemas';
 import { taxRateListQuerySchema, taxRateListResponseSchema } from '../../schemas/financialSchemas';
+
+const DRAFT_CONTRACT_NOTE =
+  'Periods and amounts exist only once the contract, its assignment and the line are active. For a draft contract, GET /api/v1/contracts/{contractId}/billing-trace shows which profile each line will be invoiced on.';
 
 export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
   const billingAnalyticsTag = 'Billing Analytics';
@@ -373,27 +382,8 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
-  const InvoiceSelectorBody = registry.registerSchema(
-    'InvoiceSelectorBody',
-    zOpenApi.object({
-      selector_input: zOpenApi.object({
-        clientId: zOpenApi.string().guid(),
-        windowStart: zOpenApi.string(),
-        windowEnd: zOpenApi.string(),
-        executionWindow: zOpenApi.object({
-          kind: zOpenApi.enum(['client_cadence_window', 'contract_cadence_window']),
-          identityKey: zOpenApi.string(),
-          cadenceOwner: zOpenApi.enum(['client', 'contract']),
-          clientId: zOpenApi.string().guid().optional(),
-          billingCycleId: zOpenApi.string().guid().nullable().optional(),
-          contractId: zOpenApi.string().guid().nullable().optional(),
-          contractLineId: zOpenApi.string().guid().nullable().optional(),
-          windowStart: zOpenApi.string().nullable().optional(),
-          windowEnd: zOpenApi.string().nullable().optional(),
-        }),
-      }),
-    }),
-  );
+  // The request schema itself, so the published fields cannot drift from the validated ones.
+  const InvoiceSelectorBody = registry.registerSchema('InvoiceSelectorBody', recurringInvoiceSelectionRequestSchema);
 
   const InvoiceFinalizeBody = registry.registerSchema(
     'InvoiceFinalizeBody',
@@ -1101,18 +1091,55 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
   });
 
   registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/invoices/billable-periods',
+    summary: 'List billable periods',
+    description: `Lists the uninvoiced periods of one client, one entry per invoice: a client with several separately billing profiles gets one entry per profile and window, each with its own lines. Post an entry's selector_inputs unchanged to /api/v1/invoices/preview and then /api/v1/invoices/generate. ${DRAFT_CONTRACT_NOTE} meta.blocked_periods lists periods that are missing from the billing schedule and hold up the invoices of the same window until the schedule is rebuilt. A client the caller may not see is answered with 404.`,
+    tags: [invoiceTag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { query: registry.registerSchema('BillablePeriodsQuery', billablePeriodsQuerySchema) },
+    responses: {
+      200: {
+        description: 'Billable periods, latest window first.',
+        schema: registry.registerSchema('BillablePeriodsResponse', zOpenApi.object({
+          data: zOpenApi.array(registry.registerSchema('BillablePeriod', billablePeriodResponseSchema)),
+          pagination: zOpenApi.object({
+            page: zOpenApi.number().int(),
+            limit: zOpenApi.number().int(),
+            total: zOpenApi.number().int(),
+            totalPages: zOpenApi.number().int(),
+            hasNext: zOpenApi.boolean(),
+            hasPrev: zOpenApi.boolean(),
+          }),
+          meta: zOpenApi.object({
+            blocked_periods: zOpenApi.array(registry.registerSchema('BillablePeriodGap', billablePeriodGapSchema)),
+          }),
+        })),
+      },
+      400: { description: 'client_id is missing, or a parameter is invalid or unknown.', schema: ApiError },
+      401: { description: 'API key missing/invalid.', schema: ApiError },
+      403: { description: 'billing:read permission denied.', schema: ApiError },
+      404: { description: 'Client not found.', schema: ApiError },
+      500: { description: 'Unexpected listing failure.', schema: ApiError },
+    },
+    extensions: { ...commonExtensions, 'x-rbac-resource': 'billing', 'x-rbac-action': 'read' },
+    edition: 'both',
+  });
+
+  registry.registerRoute({
     method: 'post',
     path: '/api/v1/invoices/generate',
     summary: 'Generate recurring invoice',
-    description: 'Generates one recurring invoice using canonical selector_input payload.',
+    description: 'Generates one draft invoice from selector_input (one obligation) or selector_inputs (all obligations of one GET /api/v1/invoices/billable-periods entry). For kind client_cadence_window the executionWindow must carry scheduleKey and periodKey. Obligations of different billing profiles cannot share an invoice: such a selection is refused with 400.',
     tags: [invoiceTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: InvoiceSelectorBody } },
     responses: {
       201: { description: 'Invoice generated.', schema: ApiSuccess },
-      400: { description: 'Invalid selector payload.', schema: ApiError },
+      400: { description: 'Invalid selector payload, or the selection combines different billing profiles or invoice windows.', schema: ApiError },
       401: { description: 'API key missing/invalid.', schema: ApiError },
       403: { description: 'invoice:create permission denied.', schema: ApiError },
+      409: { description: 'Nothing to bill, the period is already invoiced, or something blocks it (approval, PO number, billing email).', schema: ApiError },
       500: { description: 'Unexpected generation failure.', schema: ApiError },
     },
     extensions: { ...commonExtensions, 'x-rbac-resource': 'invoice', 'x-rbac-action': 'create' },
@@ -1142,7 +1169,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/invoices/preview',
     summary: 'Preview recurring invoice',
-    description: 'Previews invoice output for selector_input payload without committing final invoice state.',
+    description: `Calculates one invoice without storing it, from selector_input or selector_inputs as in POST /api/v1/invoices/generate. The answer names the billing profile the invoice would be issued for in billing_profile. A selection that cannot be invoiced answers 200 with success false and the reason in error; selector_inputs that combine different billing profiles answer 400. ${DRAFT_CONTRACT_NOTE}`,
     tags: [invoiceTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: InvoiceSelectorBody } },

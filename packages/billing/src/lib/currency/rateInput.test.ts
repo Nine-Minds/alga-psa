@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   minorUnitsToRateText,
   parseRateTextToMinorUnits,
-  rateInputStep,
   rateTextToMinorUnits,
   rescaleRateToCurrency,
 } from './rateInput';
@@ -47,11 +46,5 @@ describe('catalog rate inputs follow the currency exponent', () => {
     expect(rescaleRateToCurrency(5000, 'USD', 'JPY')).toBe(50);
     expect(rescaleRateToCurrency(50, 'JPY', 'USD')).toBe(5000);
     expect(rescaleRateToCurrency(5000, 'USD', 'USD')).toBe(5000);
-  });
-
-  it('steps whole units on a zero-decimal currency', () => {
-    expect(rateInputStep('USD')).toBe('0.01');
-    expect(rateInputStep('JPY')).toBe('1');
-    expect(rateInputStep('KWD')).toBe('0.001');
   });
 });

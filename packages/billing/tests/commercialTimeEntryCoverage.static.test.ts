@@ -41,6 +41,7 @@ const EXEMPT: Record<string, string> = {
   'packages/billing/src/actions/invoiceModification.ts': 'writes by entry id for entries already on the invoice being edited',
   'packages/billing/src/actions/invoiceQueries.ts': 'reads time already invoiced (invoice_time_entries join)',
   'packages/billing/src/lib/adapters/invoiceAdapters.server.ts': 'reads time already invoiced (invoice_time_entries join)',
+  'packages/billing/src/lib/billing/unresolvedWorkWindows.ts': 'reads the dates of entries its caller already selected with the predicate',
   'packages/billing/src/models/invoice.ts': 'snapshots time already invoiced',
   'packages/billing/src/services/invoiceService.ts': 'marks the entries a finished charge list names as invoiced; the list is built from the guarded engine reads',
   'packages/billing/src/lib/billing/timeEntryWorkContext.ts': 'work-context join contract; no entry filtering',
@@ -48,6 +49,7 @@ const EXEMPT: Record<string, string> = {
   'packages/billing/src/actions/profitabilityReportActions.ts': 'profitability report over invoiced and recorded time, not a billing run, preview, unbilled list or approval queue',
   'packages/billing/src/models/userCostRate.ts': 'cost-rate change check over a date window; not a billing read',
   'shared/billingClients/contractBillingTrace.ts': 'trace of a line\'s already-attributed entries',
+  'shared/billingClients/defaultContract.ts': 'existence check before updating system-managed default contract currency (any time entry referencing the default contract blocks currency change)',
   'shared/billingClients/ticketProjectAttribution.ts': 'SQL join helper; takes the caller\'s alias',
 };
 

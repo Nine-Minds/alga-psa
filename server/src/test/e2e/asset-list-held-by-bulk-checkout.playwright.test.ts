@@ -287,13 +287,12 @@ test.describe('Asset list Held by / Due columns, overdue filter and bulk check o
       expect(listText).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
 
       // 2. Overdue filter (server-side): only the past-due asset remains.
-      await page.locator('#overdue-filter-select').click();
-      await page.getByRole('option', { name: 'Overdue' }).click();
+      await page.locator('#assets-filters-toggle').click();
+      await page.locator('#assets-filter-overdue').click();
       await expect(page.locator('tr', { hasText: 'Spare Monitor' })).toHaveCount(0, { timeout: 30_000 });
       await expect(page.locator(`[data-testid="asset-held-by-${overdueAssetId}"]`)).toBeVisible();
       // Back to every asset.
-      await page.locator('#overdue-filter-select').click();
-      await page.getByRole('option', { name: 'Any due date' }).click();
+      await page.locator('#assets-filter-overdue').click();
       await expect(page.locator('tr', { hasText: 'Spare Monitor' })).toBeVisible({ timeout: 30_000 });
 
       // 3. Bulk check out the two available assets to a client location

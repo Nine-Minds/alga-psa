@@ -20,6 +20,8 @@ export interface ContactGroupRecord {
   asset_scope: ContactGroupScope;
   project_scope: ContactGroupScope;
   service_request_scope: ContactGroupServiceRequestScope;
+  /** New tickets of the client start with this group. Set through setClientDefaultContactGroup, never with the group's own fields. */
+  is_client_default: boolean;
   boards: Array<{ board_id: string; board_name: string }>;
 }
 
@@ -32,7 +34,7 @@ export async function listContactGroups(
   const db = tenantDb(conn, tenant);
   const groups: Array<Omit<ContactGroupRecord, 'boards'>> = await db.table('client_portal_visibility_groups')
     .where({ client_id: clientId, ...(groupId ? { group_id: groupId } : {}) })
-    .select('group_id', 'name', 'description', 'limits_portal_visibility', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope')
+    .select('group_id', 'name', 'description', 'limits_portal_visibility', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope', 'is_client_default')
     .orderBy('name');
   if (groups.length === 0) return [];
 
@@ -164,6 +166,7 @@ export async function deleteContactGroup(
       removed_contact_ids: removed.contactIds,
       service_request_definition_ids: removed.serviceRequestDefinitionIds,
       cleared_ticket_count: removed.clearedTicketCount,
+      was_client_default: removed.wasClientDefault,
     },
     details: { group_name: group.name, client_id: group.client_id },
   });

@@ -23,6 +23,7 @@ import {
   createContractAssignmentSchema,
   updateContractAssignmentSchema,
   contractListQuerySchema,
+  contractBillingTraceQuerySchema,
   addContractLineSchema,
   updateContractAssociationSchema,
   
@@ -596,7 +597,8 @@ export class ApiContractLineController {
         validation.data.contract_line_id,
         validation.data.custom_rate,
         requestContext,
-        validation.data.divergent_frequency_resolution
+        validation.data.divergent_frequency_resolution,
+        validation.data.billing_profile_id
       );
       
       return createApiResponse(contractLineMapping, 201);
@@ -732,6 +734,22 @@ export class ApiContractLineController {
       await this.requireBillingPermission(requestContext, 'read');
       const contract = await this.contractLineService.getContract(params.contractId, requestContext);
       return createApiResponse(contract);
+    };
+  }
+
+  /**
+   * GET /api/v1/contracts/{contractId}/billing-trace
+   */
+  getContractBillingTrace() {
+    return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+      const params = await context.params;
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const validation = contractBillingTraceQuerySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+      if (!validation.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+      return createApiResponse(await this.contractLineService.getContractBillingTrace(params.contractId, validation.data, requestContext));
     };
   }
 

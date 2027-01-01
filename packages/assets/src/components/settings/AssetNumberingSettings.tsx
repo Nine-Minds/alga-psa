@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -92,20 +93,20 @@ export default function AssetNumberingSettings() {
     {
       title: t('assets.numbering.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (name: string, row) => <span>{name}{row.is_inactive && <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.inactive', { defaultValue: 'Inactive' })}</span>}</span>,
     },
     {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
       dataIndex: 'asset_prefix',
-      minWidth: '120px',
-      render: (prefix: string) => <span className="font-mono">{prefix}</span>,
+      kind: 'identifier',
+      render: (prefix: string) => <span className="font-identifier">{prefix}</span>,
     },
     ...(canManage ? [{
       title: '',
       id: 'actions',
       dataIndex: 'client_id',
-      width: '64px',
+      kind: 'actions',
       sortable: false,
       render: (_: string, row: ClientPrefix) => <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -162,7 +163,7 @@ export default function AssetNumberingSettings() {
         ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noPrefixes', { defaultValue: 'No client prefixes yet.' })}</p>
         : <DataTable id="asset-client-prefixes-table" data={clients} columns={columns} pagination={clients.length > 10} pageSize={10} />}
       <SettingsRow>
-        <Button id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()}>{t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })}</Button>
+        <CreateButton id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()} label={t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })} />
       </SettingsRow>
     </SettingsSection>
 
@@ -184,10 +185,10 @@ export default function AssetNumberingSettings() {
       />}
     >
       <DialogContent>
-        {editor && <div className="space-y-4">
+        {editor && <div className="space-y-field">
           {editorError && <Alert variant="destructive"><AlertDescription>{editorError}</AlertDescription></Alert>}
           <div>
-            <label className="mb-1 block text-sm font-medium">{t('assets.numbering.columns.client', { defaultValue: 'Client' })}</label>
+            <label className="mb-label block text-sm font-medium">{t('assets.numbering.columns.client', { defaultValue: 'Client' })}</label>
             <ClientPicker
               id="asset-prefix-client"
               selectedClientId={editor.clientId}

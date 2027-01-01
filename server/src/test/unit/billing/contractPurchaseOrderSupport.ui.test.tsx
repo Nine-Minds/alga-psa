@@ -25,6 +25,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -256,6 +257,9 @@ function createContractRow() {
     }),
   });
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('Contract PO UI flows', () => {
   // Preview now flows through the grouped-preview action.

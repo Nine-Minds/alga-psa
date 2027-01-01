@@ -26,7 +26,6 @@ describe("RequestServiceForm long-text fields", () => {
         initialValues={{ context: "Initial context", reason: "Initial reason" }}
         labels={{
           selectPlaceholder: "Select",
-          datePlaceholder: "Date",
           submit: "Submit request",
           requiredField: "This field is required.",
         }}
@@ -76,7 +75,6 @@ describe("RequestServiceForm long-text fields", () => {
         initialValues={{ notes: "Default notes" }}
         labels={{
           selectPlaceholder: "Select",
-          datePlaceholder: "Date",
           submit: "Submit request",
           requiredField: "This field is required.",
         }}
@@ -103,7 +101,6 @@ describe("RequestServiceForm live conditional visibility", () => {
 
   const labels = {
     selectPlaceholder: "Select",
-    datePlaceholder: "Date",
     submit: "Submit request",
     requiredField: "This field is required.",
   };
@@ -230,7 +227,6 @@ describe("RequestServiceForm conditional sections", () => {
 
   const labels = {
     selectPlaceholder: "Select",
-    datePlaceholder: "Date",
     submit: "Submit request",
     requiredField: "This field is required.",
   };
@@ -282,7 +278,6 @@ describe("RequestServiceForm appearance", () => {
 
   const labels = {
     selectPlaceholder: "Select",
-    datePlaceholder: "Date",
     submit: "Submit request",
     requiredField: "This field is required.",
   };
@@ -325,7 +320,6 @@ describe("RequestServiceForm lookup fields", () => {
 
   const labels = {
     selectPlaceholder: "Select",
-    datePlaceholder: "Date",
     submit: "Submit request",
     requiredField: "This field is required.",
     unsupportedField: "This question is not available.",

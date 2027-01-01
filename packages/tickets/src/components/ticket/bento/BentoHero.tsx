@@ -74,8 +74,6 @@ const trackedHeroFields = [
 
 interface BentoHeroProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket & TicketSlaFields & { source?: string | null; created_by_display_name?: string | null; escalated?: boolean; escalation_level?: number | null };
   statusOptions: HeroSelectOption[];
   priorityOptions: HeroSelectOption[];
@@ -175,7 +173,6 @@ interface BentoHeroProps {
  */
 export function BentoHero({
   id,
-  titleRef,
   ticket,
   statusOptions,
   priorityOptions,
@@ -567,7 +564,7 @@ export function BentoHero({
           value: option.value,
           textValue: option.label,
           label: (
-            <span className="inline-flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-toolbar min-w-0">
               <span
                 className="inline-block w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: option.color || 'rgb(var(--color-border-400))' }}
@@ -866,7 +863,7 @@ export function BentoHero({
           {control}
         </div>
         {caption ? (
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{caption}</p>
+          <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{caption}</p>
         ) : null}
         {conflict ? (
           <FieldConflictBanner
@@ -887,7 +884,7 @@ export function BentoHero({
         {/* The title keeps a readable width: when title + actions don't fit on
             one line, the actions wrap to their own row instead of squeezing the
             title into a narrow column. */}
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-start gap-x-toolbar gap-y-head">
           <div className="min-w-0 flex-[1_1_28rem]" {...editHandlers('title')}>
             <div className={`transition-opacity ${isRemotelyEdited('title') ? 'opacity-60' : ''}`.trim()}>
               {isEditingTitle && !isFrozen('title') ? (
@@ -908,7 +905,7 @@ export function BentoHero({
                   containerClassName="mb-0"
                 />
               ) : (
-                <h2 ref={titleRef} className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
+                <h1 className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-toolbar min-w-0">
                   <span className="break-words">
                     {ticket.ticket_number ? (
                       <span className="mr-2 font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
@@ -925,7 +922,7 @@ export function BentoHero({
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>}
-                </h2>
+                </h1>
               )}
             </div>
             {editingCaption('title') ? (
@@ -942,7 +939,7 @@ export function BentoHero({
             ) : null}
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-toolbar">
             {ticket.escalated ? (
               <span
                 id={`${id}-escalated-chip`}
@@ -1002,8 +999,8 @@ export function BentoHero({
 
         {/* Metadata and the personal "My group" control span the full hero
             width under the title row. */}
-        <div className="mt-fact flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
+        <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-1.5">
+          <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-toolbar gap-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
             <p>
               {openedByName
                 ? t('bento.tiles.openedBy', 'Opened by {{name}}', { name: openedByName })
@@ -1174,7 +1171,6 @@ export function BentoHero({
                 onChange={handleDueDateChange}
                 placeholder={t('bento.hero.noDueDate', 'No due date')}
                 disabled={isFrozen('due_date')}
-                collapsible
               />
             ))}
           </HeroField>
@@ -1229,7 +1225,7 @@ export function BentoHero({
 
         <div id={`${id}-description-section`} className="mt-field">
           {hasDescription || isEditingDescription ? (
-          <div className="flex items-center gap-2 mb-label">
+          <div className="flex items-center gap-toolbar mb-label">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('fields.description', 'Description')}
             </span>
@@ -1296,7 +1292,7 @@ export function BentoHero({
             <button
               id={`${id}-description-empty`}
               type="button"
-              className="flex w-full items-center gap-2 rounded-md border border-dashed border-[rgb(var(--color-border-300))] px-3 py-1.5 text-left text-sm text-[rgb(var(--color-text-500))] hover:border-[rgb(var(--color-primary-400))] hover:text-[rgb(var(--color-text-700))]"
+              className="flex w-full items-center gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] px-3 py-1.5 text-left text-sm text-[rgb(var(--color-text-500))] hover:border-[rgb(var(--color-primary-400))] hover:text-[rgb(var(--color-text-700))]"
               onClick={() => {
                 originalDescriptionRef.current = descriptionContent;
                 setHasDescriptionContentChanged(false);
@@ -1315,7 +1311,7 @@ export function BentoHero({
         {hasUnsavedChanges || isEditingDescription ? (
           <div
             id={`${id}-save-bar`}
-            className="mt-field flex flex-wrap items-center gap-3 border-t border-[rgb(var(--color-border-200))] pt-field"
+            className="mt-field flex flex-wrap items-center gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-field"
           >
             <TicketNotificationSuppressionControl
               idPrefix={`${id}-save-bar`}
@@ -1348,7 +1344,7 @@ export function BentoHero({
                   ? t('common:actions.saving')
                   : `${t('common:actions.saveChanges')} *`}
               </span>
-              {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
+              {!isSaving ? <Save className="ml-toolbar h-4 w-4" /> : null}
             </Button>
           </div>
         ) : null}

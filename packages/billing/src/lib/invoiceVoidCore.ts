@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { reverseCreditApplicationsForInvoice } from './creditReversal';
 import { lockCreditRowsInCanonicalOrder } from './creditRowLock';
+import { findLinkedVoidRefusal } from './algapayLinkedRecords';
 import { suppressPrepaidReplenishmentForVoidedInvoice } from './prepaidAutoReplenishment';
 import { voidHourBlocksForVoidedInvoice } from '../services/prepaidBlockLifecycleService';
 import {
@@ -52,7 +53,9 @@ export type LocalVoidBlockerCode =
   | 'payments_recorded'
   | 'credit_note_credit_applied'
   | 'active_attempt_reservation'
-  | 'remote_already_settled';
+  | 'remote_already_settled'
+  | 'linked_refund_note'
+  | 'linked_adjustment_source';
 
 export interface LocalVoidBlocker {
   code: LocalVoidBlockerCode;
@@ -148,8 +151,8 @@ async function findRecordedPaymentBlocker(
 }
 
 /**
- * Unlocked fast-fail guards: recorded payments and consumed credit-note credit
- * both block a void. Returns a structured reason, or null when clear: the code
+ * Unlocked fast-fail guards: linked AlgaPay corrections, recorded payments and
+ * consumed credit-note credit all block a void. Returns a structured reason, or null when clear: the code
  * is stable for the sync callers, the message names where the payments came
  * from for the operator. The authoritative re-check for consumed credit runs
  * under lock inside voidInvoiceLocally, along with the recorded-payment check.
@@ -160,6 +163,10 @@ export async function findLocalVoidBlocker(
   invoice: VoidableInvoiceRow
 ): Promise<LocalVoidBlocker | null> {
   const invoiceId = invoice.invoice_id;
+
+  // First: refunding the remaining payments would not make this void possible.
+  const linkedRefusal = await findLinkedVoidRefusal(knex, tenant, invoiceId);
+  if (linkedRefusal) return linkedRefusal;
 
   const paymentBlocker = await findRecordedPaymentBlocker(knex, tenant, invoiceId);
   if (paymentBlocker) return paymentBlocker;
@@ -224,6 +231,13 @@ export async function voidInvoiceLocally(
 
   if (!invoice.finalized_at) {
     return { ok: false, error: 'Drafts must be deleted, not voided.' };
+  }
+
+  // Authoritative linked-correction and payment checks, under the caller's
+  // invoice lock and before any write.
+  const linkedRefusal = await findLinkedVoidRefusal(trx, tenant, invoiceId);
+  if (linkedRefusal) {
+    return { ok: false, error: linkedRefusal.message, code: linkedRefusal.code };
   }
 
   const paymentBlocker = await findRecordedPaymentBlocker(trx, tenant, invoiceId);

@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "convertToSalesOrder": "Converteren naar verkooporder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Offerte bewerken",
-      "editTemplate": "Offertesjabloon bewerken",
       "newQuote": "Nieuwe offerte",
       "newTemplate": "Nieuwe offertesjabloon",
       "quote": "Offerte",
@@ -278,15 +276,13 @@
       "newTemplate": "Nieuw offertesjabloon",
       "editQuote": "Offerte bewerken",
       "newQuote": "Nieuwe offerte",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertetotaal"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nieuwe offerte",
       "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Voor {{clientName}}",
       "expires": "Verloopt op {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
+      "addLocation": "Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "locations": {
@@ -393,7 +389,9 @@
       "standardLayout": "Standaard",
       "customLayout": "Aangepast",
       "tenantDefault": "Tenant-standaard",
-      "changeLayout": "Wijzigen"
+      "changeLayout": "Wijzigen",
+      "totalsError": "Belasting en totalen konden niet worden berekend en blijven verborgen tot de volgende geslaagde update: pas de regels opnieuw aan of laad de pagina opnieuw.",
+      "hidden": "Verborgen"
     },
     "sectionTitles": {
       "title": "Sectietitels voor gegroepeerde offertes",
@@ -402,6 +400,14 @@
       "oneTimeLabel": "Titel van eenmalige sectie",
       "monthlyPlaceholder": "Maandelijks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied van {{count}} regel aangepast aan {{clientName}}.",
+      "changed_other": "Belastinggebied van {{count}} regels aangepast aan {{clientName}}.",
+      "kept_one": "{{count}} regel behoudt een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "kept_other": "{{count}} regels behouden een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "useClientArea": "Belastinggebied van {{clientName}} gebruiken",
+      "newClient": "de nieuwe klant"
     }
   },
   "quoteDetail": {
@@ -552,10 +558,12 @@
         "viewed": "Bekeken",
         "contractDeleted": "Geconverteerd contract verwijderd"
       }
+    },
+    "banners": {
+      "convertedTitle": "Offerte geconverteerd"
     }
   },
   "quoteLineItems": {
-    "title": "Regelitems",
     "actions": {
       "addDiscount": "Korting toevoegen",
       "collapse": "Instorten",
@@ -593,7 +601,8 @@
       "taxable": "Belastbaar",
       "ungroupedItems": "Niet-gegroepeerde items",
       "itemCount_one": "{{count}} artikel",
-      "itemCount_other": "{{count}} artikelen"
+      "itemCount_other": "{{count}} artikelen",
+      "hidden": "Verborgen"
     },
     "placeholders": {
       "phaseSection": "bijv. Ontdekking, uitrol, doorlopend",
@@ -640,10 +649,22 @@
       "quoteWideHint": "Kortingen gelden voor de hele offerte en zijn dus niet aan een locatie gekoppeld.",
       "removeGroup": "Locatie verwijderen",
       "subtotal": "Subtotaal locatie",
-      "addLocationButton": "+ Locatie toevoegen",
+      "addLocationButton": "Locatie toevoegen",
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "productDescription": {
+      "edited": "Aangepast voor deze offerte",
+      "label": "Productbeschrijving",
+      "matchesProduct": "Komt overeen met het product",
+      "productGone": "Product staat niet meer in de catalogus",
+      "useCurrent": "Huidige productbeschrijving gebruiken"
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingtarief voor {{region}}",
+      "badgeNoRegion": "Standaardbelastingtarief niet beschikbaar",
+      "totalsNote": "De belasting kon niet worden berekend voor sommige regels. Die regels tonen 0 belasting."
     },
     "image": {
       "afterSave": "De huidige productafbeelding wordt na het opslaan gebruikt.",
@@ -798,7 +819,7 @@
       "description": "Gebruik Opslaan als sjabloon uit een offerte om uw eerste herbruikbare sjabloon te maken."
     },
     "actions": {
-      "createQuoteFromTemplate": "Offerte maken op basis van sjabloon",
+      "createQuoteFromTemplate": "Nieuwe offerte op basis van sjabloon",
       "delete": "Verwijderen",
       "editTemplate": "Sjabloon bewerken",
       "templateActions": "Sjabloonacties"
@@ -956,6 +977,7 @@
       "formInvalid": "Het offerteformulier bevat ongeldige waarden. Controleer het en probeer het opnieuw.",
       "notFoundRefresh": "Offerte niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "itemNotFoundRefresh": "Offerteregel niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
+      "linesChangedRefresh": "De offerteregels zijn gewijzigd sinds deze offerte is geladen. Vernieuw de pagina en probeer het opnieuw.",
       "templateNotFoundRefresh": "Offertesjabloon niet gevonden. Mogelijk is het bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "invalidValue": "Een van de geselecteerde offertewaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "De geselecteerde offerte, klant, het contact of de service bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
@@ -965,7 +987,11 @@
       "missingFieldNamed": "Er ontbreekt een verplicht offerteveld: {{field}}.",
       "templateCannotBeAccepted": "Offertesjablonen kunnen niet als geaccepteerd worden gemarkeerd",
       "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd",
-      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen."
+      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen.",
+      "hiddenPriceNotEditable": "Een prijs of kostprijs op deze offerte is voor u verborgen en kan daarom niet worden gewijzigd. Vernieuw de pagina en sla opnieuw op.",
+      "hiddenPriceTemplateUnmatched": "Sommige prijzen of kosten in dit sjabloon zijn voor u verborgen en deze regels kunnen er niet aan worden gekoppeld. Vernieuw de pagina en kies het sjabloon opnieuw. Gebeurt dit nog steeds, vraag dan iemand die ze kan zien om de offerte te maken.",
+      "templateLinesMismatch": "Deze regels komen niet meer overeen met het sjabloon. Vernieuw de pagina en kies het sjabloon opnieuw.",
+      "hiddenPriceCurrency": "De prijzen in dit sjabloon zijn voor u verborgen en kunnen daarom niet naar deze valuta worden gekopieerd. Gebruik de valuta van het sjabloon of vraag iemand die de prijzen kan zien om de offerte te maken."
     },
     "emailLinkReview": {
       "invalidLifetime": "De geldigheid van de link moet een geheel aantal uren zijn tussen 24 en 2160"

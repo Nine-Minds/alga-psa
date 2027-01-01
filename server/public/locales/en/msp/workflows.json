@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Total",
-      "activeWorkflows": "Active workflows",
       "runCount": "{{count}} runs"
     },
     "filters": {
-      "all": "All",
       "allWorkflows": "All workflows",
-      "searchLabel": "Run ID or correlation key",
       "searchPlaceholder": "Search by run id or correlation key",
       "statusLabel": "Status",
       "workflowLabel": "Workflow",
       "versionLabel": "Workflow version",
-      "versionPlaceholder": "Any version",
-      "fromLabel": "From",
-      "toLabel": "To",
       "sortLabel": "Sort"
     },
     "actions": {
-      "applyFilters": "Apply filters",
-      "reset": "Reset",
       "viewLatestRun": "View latest run",
       "runNow": "Run now",
       "exportCsv": "Export CSV",
@@ -159,8 +151,6 @@
       "replay": "Replay",
       "close": "Close",
       "view": "View",
-      "apply": "Apply",
-      "reset": "Reset",
       "exportCsv": "Export CSV",
       "loadMore": "Load more",
       "exportAuditCsv": "Export audit CSV"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Run logs",
       "description": "Operational log events for this run.",
-      "searchLabel": "Search",
       "searchPlaceholder": "Search log message",
       "levelLabel": "Level",
       "empty": "No log entries found.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Event name",
       "eventNamePlaceholder": "Event name…",
       "correlationKeyLabel": "Correlation key",
-      "correlationKeyPlaceholder": "Correlation key…",
-      "statusLabel": "Status",
-      "fromLabel": "From",
-      "toLabel": "To",
-      "datePlaceholder": "Any date"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Apply filters",
-      "reset": "Reset",
       "exportCsv": "Export CSV",
       "exportJson": "Export JSON",
       "close": "Close",
@@ -1357,7 +1341,6 @@
       "modeLabel": "Mode:",
       "modePinned": "Pinned",
       "modeInferred": "Inferred",
-      "close": "Close",
       "loadingSchema": "Loading schema…",
       "publishedContractSchema": "Published contract schema",
       "publishedSnapshot": "Published schema snapshot.",
@@ -1447,11 +1430,9 @@
       "selectValue": "Select a value",
       "booleanTrue": "true",
       "booleanFalse": "false",
-      "numberPlaceholder": "Number",
       "textPlaceholder": "Value",
       "removeValue": "Remove value",
       "addValue": "Add value",
-      "builderUnavailable": "The builder can only show conditions that are a list of field checks joined by all \"and\" or all \"or\".",
       "modes": {
         "builder": "Builder",
         "expression": "Expression"
@@ -1553,7 +1534,8 @@
         "issueRoot": "(payload)",
         "openEvent": "Open event",
         "loadError": "Failed to load skipped events.",
-        "empty": "No skipped events in this window."
+        "empty": "No skipped events in this window.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3535,7 +3517,6 @@
       "actions": {
         "eventCatalog": "Event catalog",
         "newWorkflow": "New workflow",
-        "createFirst": "Create your first workflow",
         "retry": "Retry",
         "resetFilters": "Reset"
       },
@@ -3660,10 +3641,9 @@
           "categoryName": "Category · Name",
           "mostActive": "Most active (7d)"
         },
-        "apply": "Apply",
-        "clear": "Clear",
         "viewGrid": "Grid view",
-        "viewList": "List view"
+        "viewList": "List view",
+        "category": "Category"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",
@@ -3849,7 +3829,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Failed to load events",
         "workflowCreated": "Workflow created",
         "createWorkflowFailed": "Failed to create workflow",
         "detachConfirm": "Detach this workflow from the event? This publishes a new version with the trigger removed.",

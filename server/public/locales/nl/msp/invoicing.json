@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecteer bovenliggende groepen of individuele rijen om het genereren van facturen te beheren.",
       "filterPlaceholder": "Filter gereed-voor-factuurrijen",
       "dateRange": "Factuurvenster",
-      "search": "Zoeken",
       "groupedPreviewUnavailable": "Preview ondersteunt gegroepeerde selecties; direct \"Genereren uit voorbeeld\" blijft slechts een enkele selectie.",
       "selectionHintCombined": "1 factuur als ouder is geselecteerd",
       "selectionHintSeparate": "Selecteer artikelen afzonderlijk",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog niet verschuldigd"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster open",
       "charge": "Type",
       "currency": "Valuta",
-      "any": "alle",
-      "clear": "Wissen",
+      "any": "Alle",
       "countSummary": "{{groups}} groep(en) · {{obligations}} post(en)"
     },
     "lateTime": {
@@ -401,7 +398,7 @@
       "all": "Regels"
     },
     "actions": {
-      "addCharge": "Voeg kosten toe",
+      "addCharge": "Kosten toevoegen",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
       "processing": "Verwerken...",
@@ -441,6 +438,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Het standaardbelastingtarief kan niet op deze klant worden toegepast. Controleer het standaardtarief en de belastinginstellingen van de klant en probeer het opnieuw.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
       "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
@@ -827,10 +825,9 @@
     }
   },
   "billingCycles": {
-    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
+    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Een facturatieprofiel kan een eigen cyclus hebben; deze lijst toont de cyclus waarop het standaardprofiel van de klant wordt gefactureerd. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
-    "search": "Zoeken",
     "loading": "Factureringscycli laden",
     "errors": {
       "loadFailed": "Kan gegevens niet ophalen. Probeer het later opnieuw."
@@ -997,6 +994,7 @@
         "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
         "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
         "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "invoice-number-pending": "Deze factuur wacht nog op het factuurnummer van Xero. Exporteer de factuur naar Xero voordat u een betaallink deelt.",
         "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
         "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
@@ -1164,7 +1162,7 @@
       "setDefault": "Instellen als standaard",
       "delete": "Verwijderen",
       "openMenu": "Menu openen",
-      "create": "Maak een nieuwe lay-out"
+      "create": "Nieuwe lay-out"
     },
     "loading": "Factuurlay-outs laden",
     "values": {
@@ -1440,7 +1438,6 @@
       "descriptionOptional": "Beschrijving (optional)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling voor toekomstige diensten"
     },
     "errors": {
@@ -1492,7 +1489,8 @@
       "viewInQuickBooks": "Bekijken in QuickBooks",
       "viewInXero": "Bekijken in Xero",
       "xeroNumberPrefix": "Xero-nr. "
-    }
+    },
+    "numberPending": "Nummer van Xero in afwachting"
   },
   "templateManager": {
     "title": "Factuursjabloonbeheerder",
@@ -1966,7 +1964,7 @@
         "defaultLabel": "Bijlage",
         "title": "Titel",
         "items": "Items",
-        "add": "Toevoegen",
+        "add": "Bijlage toevoegen",
         "empty": "Geen bijlagen gedefinieerd."
       },
       "media": {
@@ -3172,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Opgemaakte ticketbeschrijving",
         "description": "Gestructureerde ticketbeschrijving voor opgemaakte tekstelementen op klantenwerkbladen van een volledige pagina."
+      },
+      "label_ownershipNote": {
+        "label": "Eigendomsnotitie",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {
@@ -3423,10 +3425,10 @@
       "pipeline": {
         "title": "Transformatieketen",
         "description": "Bewerkingen worden van boven naar beneden uitgevoerd.",
-        "addFilter": "+ Filter toevoegen",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Groep",
-        "addAggregate": "+ Aggregatie",
+        "addFilter": "Filter toevoegen",
+        "addSort": "Sortering toevoegen",
+        "addGroup": "Groep toevoegen",
+        "addAggregate": "Aggregatie toevoegen",
         "empty": "Voeg bewerkingen toe om de transformatieketen op te bouwen.",
         "moveUp": "{{operation}} omhoog verplaatsen",
         "moveDown": "{{operation}} omlaag verplaatsen",
@@ -3445,13 +3447,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwijderen",
         "direction": "Richting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Sorteersleutel toevoegen",
         "groupField": "Groeperingsveld",
         "groupLabel": "Label (optioneel)",
         "aggregation": "Aggregatie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregatie toevoegen"
+        "addAggregation": "Aggregatie toevoegen"
       },
       "output": {
         "title": "Uitvoervoorbeeld",
@@ -3561,7 +3563,7 @@
       },
       "columns": {
         "title": "Tabelkolommen",
-        "add": "+ Kolom",
+        "add": "Kolom toevoegen",
         "quickAdd": "Snel toevoegen:",
         "newColumnHeader": "Nieuwe kolom",
         "empty": "Er zijn geen kolommen gedefinieerd. Voeg ten minste één kolom toe.",
@@ -3575,13 +3577,13 @@
         "type": "Type",
         "width": "Breedte",
         "stackedLines": "Gestapelde regels",
-        "addLine": "+ Regel",
+        "addLine": "Regel toevoegen",
         "clearLines": "Enkele regel",
         "stackedLinesHint": "Elke niet-lege regel wordt op een eigen rij weergegeven. Wanneer alle regels leeg zijn, wordt de hierboven vermelde bindingssleutel van de kolom weergegeven.",
         "removeLine": "Regel {{index}} verwijderen",
         "valueLabels": "Tekst voor waarden",
-        "addKnownValues": "+ Bekende waarden",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Bekende waarden toevoegen",
+        "addValueLabel": "Waarde toevoegen",
         "valueLabelsHint": "Kies de woorden die voor een waarde worden afgedrukt, bijvoorbeeld true → Inbegrepen. Een leeg label drukt niets af.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",
@@ -3835,7 +3837,8 @@
       "missingFieldNamed": "Er ontbreekt een verplicht factuurveld: {{field}}.",
       "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
       "deleteNotDraft": "Alleen conceptfacturen kunnen worden verwijderd; annuleer de factuur in plaats daarvan.",
-      "deleteHasPayments": "Facturen met geregistreerde betalingen kunnen niet worden verwijderd."
+      "deleteHasPayments": "Facturen met geregistreerde betalingen kunnen niet worden verwijderd.",
+      "linkedAdjustmentSource": "Voor deze factuur is een AlgaPay-terugbetaling of -retour geregistreerd. Deze kan niet worden heropend of verwijderd."
     },
     "billingCycle": {
       "notFoundRefresh": "Factuurcyclus niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
@@ -3848,6 +3851,7 @@
       "emailNotConfigured": "E-mail is niet geconfigureerd. Configureer de e-mailinstellingen bij Instellingen voordat u facturen verstuurt.",
       "schedulePdfFailed": "Het genereren van factuur-pdf’s kon niet worden gestart. Probeer het opnieuw.",
       "scheduleEmailFailed": "Het e-mailen van facturen kon niet worden gestart. Probeer het opnieuw.",
+      "invoiceNumberPending": "Deze factuur wacht op haar factuurnummer van Xero. Exporteer de factuur naar Xero, of wacht op de volgende synchronisatie, voordat u hem verzendt.",
       "recipientFailed": "De ontvangergegevens voor deze factuur konden niet worden geladen.",
       "sendFailed": "De factuur kon niet per e-mail worden verzonden. Probeer het opnieuw."
     },
@@ -3882,7 +3886,9 @@
       "paymentsRecordedMixed": "Draai de betalingen op deze factuur ({{sources}}) terug voordat u deze ongeldig maakt.",
       "creditNoteCreditApplied": "Op deze creditnota is krediet toegepast. Maak de kredietverwerking ongedaan voordat u deze ongeldig maakt.",
       "activeAttemptReservation": "Voor deze factuur loopt een AlgaPay-incassopoging. Wacht tot de poging is voltooid en afgestemd voordat u de factuur ongeldig maakt.",
-      "remoteAlreadySettled": "Deze factuur is al voldaan in AlgaPay. Stem de betaling af voordat u de factuur ongeldig maakt."
+      "remoteAlreadySettled": "Deze factuur is al voldaan in AlgaPay. Stem de betaling af voordat u de factuur ongeldig maakt.",
+      "linkedRefundNote": "Deze creditnota legt een AlgaPay-terugbetalingscorrectie vast. Deze kan niet worden geannuleerd, verwijderd, heropend of gewijzigd.",
+      "linkedAdjustmentSource": "Voor deze factuur is een AlgaPay-terugbetalingscorrectie geboekt of nog in behandeling. Bij annulering wordt de terugbetaling dubbel geteld."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweigerd: voor het terugdraaien van factuurbetalingen is de machtiging voor factuurbetalingen vereist.",

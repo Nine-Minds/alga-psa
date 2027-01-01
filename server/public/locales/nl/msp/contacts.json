@@ -34,13 +34,9 @@
     "description": "Hoofdpagina voor contactbeheer met zoeken, filters, lijstweergave en bulkacties",
     "heading": "Contacten",
     "sharedMailbox": "Gedeelde mailbox",
-    "addContact": "+ Contact toevoegen",
+    "addContact": "Nieuwe contactpersoon",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
-    "clientFilter": {
-      "placeholder": "Alle klanten"
-    },
-    "resetFilters": "Opnieuw instellen",
     "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
     "noClient": "Geen klant",
@@ -550,6 +546,7 @@
       "invalidEmail": "Voer een geldig e-mailadres in"
     },
     "errors": {
+      "emailExistsPrefix": "E-mail bestaat al:",
       "validationPrefix": "Corrigeer het volgende:",
       "emailExists": "E-mail bestaat al: er bestaat al een contactpersoon met dit e-mailadres in het systeem",
       "invalidReferencePrefix": "Ongeldige verwijzing:",
@@ -652,7 +649,6 @@
       "portalInvitation": "Portaaluitnodiging"
     },
     "filter": {
-      "show": "Toon:",
       "active": "Actieve contacten",
       "inactive": "Inactieve contacten",
       "all": "Alle contacten",
@@ -667,7 +663,7 @@
     "actions": {
       "openMenu": "Menu openen",
       "quickView": "Snelle weergave",
-      "addNewContact": "Nieuwe contactpersoon toevoegen",
+      "addNewContact": "Contactpersoon toevoegen",
       "selectAll": "Alle contactpersonen selecteren",
       "selectContact": "{{name}} selecteren",
       "inviteSelected": "Uitnodigen voor portaal ({{selected}})",
@@ -786,12 +782,7 @@
       "addTicket": "Ticket toevoegen",
       "empty": "Geen tickets gevonden voor dit contact",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",
@@ -886,8 +877,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket aanmaken",
-      "createFirst": "Ticket aanmaken",
+      "create": "Ticket toevoegen",
       "empty": "Nog geen tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -902,7 +892,6 @@
     "documents": {
       "title": "Documenten",
       "add": "Document toevoegen",
-      "addFirst": "Document toevoegen",
       "empty": "Nog geen documenten",
       "fallbackTitle": "Document",
       "dialogTitle": "Contactdocumenten"
@@ -932,6 +921,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Dit e-mailadres is al een extra e-mailadres van {{name}}.",
+        "additionalAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}.",
+        "additionalInactive": "Dit e-mailadres is al een extra e-mailadres van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "additionalInactiveAtClient": "Dit e-mailadres is al een extra e-mailadres van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "inactive": "Dit e-mailadres is al van {{name}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "inactiveAtClient": "Dit e-mailadres is al van {{name}} bij {{client}}, een inactieve contactpersoon. Heractiveer die contactpersoon in plaats daarvan.",
+        "named": "Dit e-mailadres is al van {{name}} bij {{client}}.",
+        "namedNoClient": "Dit e-mailadres is al van {{name}}, een contactpersoon zonder klant."
+      },
       "notFound": "Contactpersoon niet gevonden",
       "otherClient": "Toestemming geweigerd: contactpersonen van een andere klant kunnen niet worden beheerd",
       "notAssociatedWithClient": "De contactpersoon is niet aan een klant gekoppeld",

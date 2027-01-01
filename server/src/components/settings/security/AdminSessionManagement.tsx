@@ -3,13 +3,13 @@
 // Auth-owned admin session management UI.
 
 import React, { useState, useEffect } from 'react';
-import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFilter, selectFilter, userFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString } from '@alga-psa/ui/lib/dateInput';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -18,27 +18,18 @@ import {
   type SessionWithUser,
 } from '@alga-psa/auth/actions/session-actions/sessionActions';
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
-import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail, XCircle } from 'lucide-react';
+import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 
 export default function AdminSessionManagement() {
   const { t } = useTranslation('msp/profile');
   const { formatRelativeTime } = useFormatters();
   const [sessions, setSessions] = useState<SessionWithUser[]>([]);
-  const [filteredSessions, setFilteredSessions] = useState<SessionWithUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
-
-  // Filter states
-  const [selectedUser, setSelectedUser] = useState<string>('');
-  const [selectedLoginMethod, setSelectedLoginMethod] = useState<string>('');
-  const [selectedUserType, setSelectedUserType] = useState<string>('');
-  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
-  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
 
   const fetchSessions = async () => {
     try {
@@ -51,7 +42,6 @@ export default function AdminSessionManagement() {
         throw sessionsData;
       }
       setSessions(sessionsData.sessions);
-      setFilteredSessions(sessionsData.sessions);
       setUsers(usersData);
     } catch (error) {
       handleError(error, t('security.sessions.messages.loadFailed', {
@@ -66,70 +56,67 @@ export default function AdminSessionManagement() {
     fetchSessions();
   }, []);
 
-  // Filter sessions based on all filter criteria
-  useEffect(() => {
-    let filtered = [...sessions];
+  const loginMethodLabel = (method: string) => ({
+    credentials: t('security.sessions.loginMethods.password'),
+    google: t('security.sessions.loginMethods.google'),
+    microsoft: t('security.sessions.loginMethods.microsoft'),
+    keycloak: t('security.sessions.loginMethods.keycloak'),
+  })[method] ?? method;
 
-    // Search term filter
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(session =>
-        session.user_name.toLowerCase().includes(term) ||
-        session.user_email.toLowerCase().includes(term) ||
-        session.device_name?.toLowerCase().includes(term) ||
-        session.ip_address?.toLowerCase().includes(term)
-      );
-    }
+  const loginMethods = Array.from(new Set(sessions.flatMap(({ login_method }) => login_method || []))).sort();
 
-    // User filter
-    if (selectedUser) {
-      filtered = filtered.filter(session => session.user_id === selectedUser);
-    }
-
-    // Login method filter
-    if (selectedLoginMethod) {
-      filtered = filtered.filter(session => session.login_method === selectedLoginMethod);
-    }
-
-    // User type filter
-    if (selectedUserType) {
-      filtered = filtered.filter(session => session.user_type === selectedUserType);
-    }
-
-    // Date range filter (last activity)
-    if (dateFrom) {
-      filtered = filtered.filter(session =>
-        new Date(session.last_activity_at) >= dateFrom
-      );
-    }
-
-    if (dateTo) {
-      const toDate = new Date(dateTo);
-      toDate.setHours(23, 59, 59, 999); // End of day
-      filtered = filtered.filter(session =>
-        new Date(session.last_activity_at) <= toDate
-      );
-    }
-
-    setFilteredSessions(filtered);
-  }, [searchTerm, selectedUser, selectedLoginMethod, selectedUserType, dateFrom, dateTo, sessions]);
-
-  // Get unique login methods
-  const uniqueLoginMethods: string[] = Array.from(
-    new Set(sessions.map(s => s.login_method).filter((method): method is string => Boolean(method)))
-  ).sort();
-
-  // Clear all filters
-  const clearFilters = () => {
-    setSearchTerm('');
-    setSelectedUser('');
-    setSelectedLoginMethod('');
-    setSelectedUserType('');
-    setDateFrom(undefined);
-    setDateTo(undefined);
-  };
-
-  const hasActiveFilters = searchTerm || selectedUser || selectedLoginMethod || selectedUserType || dateFrom || dateTo;
+  const list = useListController({
+    id: 'sessions',
+    search: { placeholder: t('security.sessions.filters.searchPlaceholder') },
+    filters: [
+      // Users of any type, also inactive ones that still hold a session.
+      userFilter({
+        key: 'user',
+        name: t('security.sessions.filters.user'),
+        anyone: t('security.sessions.filters.allUsers'),
+        users,
+        userType: null,
+        getUserAvatarUrlsBatch: getUserAvatarUrlsBatchAction,
+      }),
+      selectFilter({
+        key: 'loginMethod',
+        name: t('security.sessions.filters.loginMethod'),
+        options: [
+          { value: 'all', label: t('security.sessions.filters.allMethods') },
+          ...loginMethods.map((method) => ({ value: method, label: loginMethodLabel(method) })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'userType',
+        name: t('security.sessions.filters.userType'),
+        options: [
+          { value: 'all', label: t('security.sessions.filters.allTypes') },
+          { value: 'internal', label: t('security.sessions.userTypes.internal') },
+          { value: 'client', label: t('security.sessions.userTypes.client') },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: t('security.sessions.filters.from') }),
+      dateFilter({ key: 'to', name: t('security.sessions.filters.to') }),
+    ],
+    address: { prefix: 'sessions.' },
+    rows: sessions,
+    match: (session, { search, values }) => {
+      const term = search.trim().toLowerCase();
+      if (term && ![session.user_name, session.user_email, session.device_name, session.ip_address]
+        .some((text) => text?.toLowerCase().includes(term))) return false;
+      if (values.user && session.user_id !== values.user) return false;
+      if (values.loginMethod !== 'all' && session.login_method !== values.loginMethod) return false;
+      if (values.userType !== 'all' && session.user_type !== values.userType) return false;
+      const lastActivity = new Date(session.last_activity_at);
+      const from = dateFromString(values.from);
+      if (from && lastActivity < from) return false;
+      const to = dateFromString(values.to);
+      return !to || lastActivity <= new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59, 999);
+    },
+  });
 
   const revokeSession = async (sessionId: string, isCurrent: boolean) => {
     if (isCurrent) {
@@ -180,18 +167,11 @@ export default function AdminSessionManagement() {
   const getLoginMethodBadge = (method: string | null) => {
     if (!method) return null;
 
-    const variants: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
-      credentials: { label: t('security.sessions.loginMethods.password'), variant: 'default' },
-      google: { label: t('security.sessions.loginMethods.google'), variant: 'secondary' },
-      microsoft: { label: t('security.sessions.loginMethods.microsoft'), variant: 'secondary' },
-      keycloak: { label: t('security.sessions.loginMethods.keycloak'), variant: 'outline' },
-    };
-
-    const config = variants[method] || { label: method, variant: 'outline' as const };
+    const variants: Record<string, 'default' | 'secondary'> = { credentials: 'default', google: 'secondary', microsoft: 'secondary' };
 
     return (
-      <Badge variant={config.variant} className="text-xs">
-        {config.label}
+      <Badge variant={variants[method] ?? 'outline'} className="text-xs">
+        {loginMethodLabel(method)}
       </Badge>
     );
   };
@@ -213,7 +193,7 @@ export default function AdminSessionManagement() {
 
   if (loading) {
     return (
-      <SettingsSection title={t('security.sessions.title')} description={t('security.sessions.description')}>
+      <SettingsSection wide title={t('security.sessions.title')} description={t('security.sessions.description')}>
         <p className="text-sm text-muted-foreground">
           {t('security.sessions.emptyState.loading')}
         </p>
@@ -225,6 +205,7 @@ export default function AdminSessionManagement() {
 
   return (
     <SettingsSection
+      wide
       title={t('security.sessions.title')}
       description={(
         <>
@@ -239,92 +220,15 @@ export default function AdminSessionManagement() {
         </>
       )}
     >
-      <SettingsRow>
-        <SettingsField label={t('security.sessions.filters.search')} htmlFor="session-search">
-          <SearchInput
-            id="session-search"
-            containerClassName="p-0"
-            className="w-64"
-            placeholder={t('security.sessions.filters.searchPlaceholder')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onClear={() => setSearchTerm('')}
-          />
-        </SettingsField>
-        <UserPicker
-          id="user-filter"
-          label={t('security.sessions.filters.user')}
-          value={selectedUser}
-          onValueChange={setSelectedUser}
-          users={users}
-          getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-          buttonWidth="fit"
-          placeholder={t('security.sessions.filters.allUsers')}
-          userTypeFilter={null}
-          labelStyle="medium"
-        />
-        <SettingsField label={t('security.sessions.filters.loginMethod')} htmlFor="login-method-filter">
-          <CustomSelect
-            id="login-method-filter"
-            value={selectedLoginMethod}
-            onValueChange={setSelectedLoginMethod}
-            options={[
-              { value: '', label: t('security.sessions.filters.allMethods') },
-              ...uniqueLoginMethods.map(method => ({
-                value: method,
-                label: method === 'credentials' ? t('security.sessions.loginMethods.password') :
-                       method === 'google' ? t('security.sessions.loginMethods.google') :
-                       method === 'microsoft' ? t('security.sessions.loginMethods.microsoft') :
-                       method === 'keycloak' ? t('security.sessions.loginMethods.keycloak') : method
-              }))
-            ]}
-          />
-        </SettingsField>
-        <SettingsField label={t('security.sessions.filters.userType')} htmlFor="user-type-filter">
-          <CustomSelect
-            id="user-type-filter"
-            value={selectedUserType}
-            onValueChange={setSelectedUserType}
-            options={[
-              { value: '', label: t('security.sessions.filters.allTypes') },
-              { value: 'internal', label: t('security.sessions.userTypes.internal') },
-              { value: 'client', label: t('security.sessions.userTypes.client') }
-            ]}
-          />
-        </SettingsField>
-        <SettingsField label={t('security.sessions.filters.from')} htmlFor="date-from">
-          <DatePicker
-            id="date-from"
-            value={dateFrom}
-            onChange={setDateFrom}
-            placeholder={t('security.sessions.filters.selectDate')}
-            clearable
-          />
-        </SettingsField>
-        <SettingsField label={t('security.sessions.filters.to')} htmlFor="date-to">
-          <DatePicker
-            id="date-to"
-            value={dateTo}
-            onChange={setDateTo}
-            placeholder={t('security.sessions.filters.selectDate')}
-            clearable
-          />
-        </SettingsField>
-        {hasActiveFilters && (
-          <Button id="clear-filters" variant="ghost" onClick={clearFilters}>
-            <XCircle className="h-4 w-4 mr-2" />
-            {t('security.sessions.filters.reset')}
-          </Button>
-        )}
-      </SettingsRow>
+      <ListFilterToolbar controller={list} />
 
-      {filteredSessions.length === 0 ? (
+      {list.rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {searchTerm ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
+          {list.isFiltered ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
         </p>
       ) : (
         <div className="space-y-field">
-          {filteredSessions.map((session) => (
+          {list.rows.map((session) => (
             <div
               key={session.session_id}
               className={`border rounded-lg p-tile ${

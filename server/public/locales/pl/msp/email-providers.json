@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Instrukcje konfiguracji",
+      "description": "Co przygotować w Microsoft lub Google, zanim dodasz tutaj skrzynkę pocztową.",
       "microsoft": {
         "title": "Konfiguracja Microsoft 365",
         "ownApp": "Skorzystaj z własnej aplikacji Microsoft — zarejestruj ją w Azure AD (Microsoft Entra ID), przyznaj uprawnienia poczty i podłącz ją do skrzynki Microsoft 365.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Szukaj dostawców...",
-      "allProviders": "Wszyscy dostawcy"
+      "allProviders": "Wszyscy dostawcy",
+      "providerType": "Typ dostawcy"
     },
     "actions": {
       "refresh": "Odśwież"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Wybierz dostawcę poczty e-mail",
-      "description": "Wybierz usługę e-mail, której chcesz używać do przetwarzania poczty przychodzącej. Dla każdego konta możesz skonfigurować wielu dostawców poczty e-mail."
+      "title": "Wybierz dostawcę poczty e-mail"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integracja z Google Workspace i Gmailem",
-        "features": {
-          "accounts": "✓ Konta Gmail i Google Workspace",
-          "filtering": "✓ Filtrowanie wiadomości e-mail w oparciu o etykiety",
-          "processing": "✓ Przetwarzanie wiadomości e-mail w czasie rzeczywistym",
-          "authentication": "✓ Automatyczne uwierzytelnianie OAuth"
-        },
-        "action": "Skonfiguruj Gmaila"
+        "description": "Integracja z Google Workspace i Gmailem"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integracja z Microsoft 365 i Outlookiem",
-        "features": {
-          "accounts": "✓ Konta Microsoft 365 i Outlook",
-          "filtering": "✓ Filtrowanie wiadomości e-mail w oparciu o foldery",
-          "processing": "✓ Przetwarzanie wiadomości e-mail w czasie rzeczywistym",
-          "authentication": "✓ Integracja z usługą Azure AD OAuth"
-        },
-        "action": "Skonfiguruj Microsoft 365"
+        "description": "Integracja z Microsoft 365 i Outlookiem"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Niestandardowa integracja serwera IMAP",
-        "features": {
-          "accounts": "✓ Dowolna skrzynka pocztowa zgodna z IMAP",
-          "filtering": "✓ Filtrowanie wiadomości e-mail w oparciu o foldery",
-          "authentication": "✓ Uwierzytelnianie OAuth2 lub hasłem",
-          "listener": "✓ Słuchacz IDLE w czasie rzeczywistym"
-        },
-        "action": "Skonfiguruj protokół IMAP"
+        "description": "Niestandardowa integracja serwera IMAP"
       }
     },
+    "help": "Wybierz dostawcę, z którego korzysta już Twoja organizacja. Jeśli korzystasz z Google Workspace, wybierz Gmail; jeśli korzystasz z Microsoft 365, wybierz Microsoft 365. Możesz to zmienić później, usuwając i ponownie konfigurując dostawcę poczty e-mail.",
     "actions": {
-      "cancel": "Anuluj"
-    },
-    "help": "Wybierz dostawcę, z którego korzysta już Twoja organizacja. Jeśli korzystasz z Google Workspace, wybierz Gmail; jeśli korzystasz z Microsoft 365, wybierz Microsoft 365. Możesz to zmienić później, usuwając i ponownie konfigurując dostawcę poczty e-mail."
+      "setUp": "Skonfiguruj"
+    }
   },
   "wizard": {
     "title": {
@@ -277,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Połącz z Microsoft 365"
+        "sectionTitle": "Połącz z Microsoft 365",
+        "sectionDescription": "Zaloguj się za pomocą konta Microsoft, aby dać AlgaPSA dostęp do tej skrzynki pocztowej."
       },
       "validation": {
         "providerNameRequired": "Nazwa konfiguracji jest wymagana",
@@ -886,6 +867,7 @@
         "saved": "Zaktualizowano skrzynkę wysyłkową."
       },
       "diagnosticsButton": "Uruchom diagnostykę poczty wychodzącej",
+      "diagnosticsDescription": "Sprawdź krok po kroku zapisane ustawienia poczty wychodzącej. Możesz też wysłać wiadomość testową.",
       "saveSettings": "Zapisz ustawienia poczty wychodzącej",
       "discardChanges": "Odrzuć zmiany",
       "unsaved": "Niezapisane zmiany",
@@ -981,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Dodaj regułę",
+      "addRule": "Nowa reguła",
       "aiClassify": "Klasyfikuj za pomocą AI",
       "aiClassifyUpsell": "Wymaga dodatku Asystent AI",
       "extractAssign": "Przypisz klienta na podstawie wyodrębnionego tekstu",
@@ -1075,7 +1057,8 @@
         "order": "• Reguły działają od góry do dołu dla nowych przychodzących e-maili; stosowana jest pierwsza pasująca reguła.",
         "replies": "• Odpowiedzi na istniejące zgłoszenia zawsze stają się komentarzami — reguły nigdy ich nie dotyczą."
       },
-      "title": "Jak to działa"
+      "title": "Jak to działa",
+      "description": "Co reguły robią z e-mailem, a czego nie zmieniają."
     },
     "loading": "Ładowanie reguł przychodzących...",
     "menu": {
@@ -1217,8 +1200,7 @@
       "allMailboxes": "Wszystkie skrzynki",
       "allReasons": "Wszystkie powody",
       "allStatuses": "Wszystkie statusy",
-      "ticket": "Filtrowanie według jednego zgłoszenia",
-      "clearTicket": "Pokaż wszystkie zgłoszenia"
+      "ticket": "Filtrowanie według jednego zgłoszenia"
     },
     "status": {
       "open": "Otwarty",
@@ -1239,6 +1221,10 @@
       "reply_outside_sender_audience": "Odpowiedź poza odbiorcami powiadomienia",
       "reply_to_named_conversation": "Odpowiedź w nazwanej konwersacji",
       "conversation_reply_unserved": "Przetwarzanie odpowiedzi w konwersacjach jest niedostępne",
+      "conversation_reply_evidence_invalid": "Nie można bezpiecznie dopasować odpowiedzi w konwersacji",
+      "conversation_reply_sender_unauthenticated": "Nie uwierzytelniono nadawcy odpowiedzi w konwersacji",
+      "conversation_reply_identity_conflict": "Odpowiedź w konwersacji jest sprzeczna z już przyjętą wiadomością",
+      "conversation_reply_follow_up_unavailable": "Zgłoszenie kontynuacyjne jest niedostępne",
       "co_managed_token_refused": "Odrzucono link odpowiedzi współzarządzania",
       "co_managed_token_unserved": "Wątek współzarządzania nie jest tu akceptowany",
       "co_managed_sender_unauthenticated": "Nie zweryfikowano nadawcy współzarządzania"

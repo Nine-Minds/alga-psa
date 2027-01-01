@@ -25,12 +25,12 @@
     },
     {
       "name": "ticket.update",
-      "statements": 16,
+      "statements": 15,
       "locks": 1
     },
     {
       "name": "ticket.boardMove",
-      "statements": 31,
+      "statements": 30,
       "locks": 1
     },
     {
@@ -65,7 +65,7 @@
     },
     {
       "name": "invoice.generate",
-      "statements": 223,
+      "statements": 225,
       "locks": 5
     },
     {

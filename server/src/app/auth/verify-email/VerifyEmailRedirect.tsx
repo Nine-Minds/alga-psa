@@ -31,12 +31,12 @@ export default function VerifyEmailRedirect() {
 
   return (
     <>
-      <p className="text-[rgb(var(--color-text-500))] mb-4">
+      <p className="text-[rgb(var(--color-text-500))] mb-block">
         {t('verifyEmail.redirecting', 'Redirecting in {{count}} seconds...', { count: countdown })}
       </p>
       <button
         onClick={() => router.push(SIGNIN_HREF)}
-        className="mt-4 px-4 py-2 bg-[rgb(var(--color-primary-600))] text-white rounded-md shadow hover:bg-[rgb(var(--color-primary-700))] transition"
+        className="mt-block px-4 py-2 bg-[rgb(var(--color-primary-600))] text-white rounded-md shadow hover:bg-[rgb(var(--color-primary-700))] transition"
       >
         {t('verifyEmail.goToSignIn', 'Go to Sign in')}
       </button>

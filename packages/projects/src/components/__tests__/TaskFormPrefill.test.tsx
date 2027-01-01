@@ -351,8 +351,15 @@ describe('TaskForm prefillData', () => {
       </TicketIntegrationProvider>
     );
 
-    const spinbuttons = screen.getAllByRole('spinbutton');
-    expect(spinbuttons[0]).toHaveValue(2.5);
+    const estimate = document.getElementById('task-estimated-hours-input') as HTMLInputElement;
+    expect(estimate).toHaveValue('2.5');
+
+    // #alga-2026-0003869: the field can be emptied, and no 0 comes back.
+    fireEvent.change(estimate, { target: { value: '' } });
+    expect(estimate).toHaveValue('');
+    fireEvent.blur(estimate);
+    expect(estimate).toHaveValue('');
+    expect(estimate.placeholder).toBe('0');
   });
 
   it('initializes pendingTicketLinks from prefillData.pendingTicketLink', async () => {

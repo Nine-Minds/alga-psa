@@ -14,7 +14,8 @@ import MigrationResultsPanel from '../../../components/settings/migrations/Migra
 import type { MigrationJobDetails } from '../../../lib/migrations/types';
 
 // Real subscriptions, resources and shared controls, with English fallback disabled.
-vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation, useFormatters: () => ({ formatDate: String }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 const actions = vi.hoisted(() => ({ summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), csv: vi.fn(), options: vi.fn(), save: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   getMigrationConfigurationOptions: actions.options, saveMigrationConfiguration: actions.save,
@@ -156,19 +157,19 @@ describe.each(locales)('AMP shared controls in %s', language => {
     })));
   });
 
-  it('uses localized clear options in both actual AMP result filters', async () => {
+  it('uses localized "all" options in both actual AMP result filters', async () => {
     mount(<MigrationResultsPanel details={{ migrationJobId: 'job-123', state: 'completed', entityCounts: {} } as MigrationJobDetails} />);
     const pack = resources[language]['msp/settings'].importExport.migration;
     await screen.findByText(pack.entities.contacts);
-    for (const [id, label, key, value] of [
-      ['amp-outcome-entity-filter', pack.entities.contacts, 'entityType', 'contacts'],
-      ['amp-outcome-action-filter', pack.results.actions.created, 'action', 'created'],
+    for (const [id, all, label, key, value] of [
+      ['migration-results-filter-entity', pack.results.filters.allEntities, pack.entities.contacts, 'entityType', 'contacts'],
+      ['migration-results-filter-action', pack.results.filters.allActions, pack.results.actions.created, 'action', 'created'],
     ]) {
       await openSelect(id);
       fireEvent.click(screen.getByRole('option', { name: label }));
       await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', expect.objectContaining({ [key]: value })));
       await openSelect(id);
-      fireEvent.click(screen.getByRole('option', { name: resources[language].common.form.clearSelection }));
+      fireEvent.click(screen.getByRole('option', { name: all }));
       await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', expect.objectContaining({ [key]: undefined })));
     }
   });

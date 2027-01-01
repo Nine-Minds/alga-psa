@@ -102,6 +102,9 @@
     "accounting_export_lines",
     "accounting_sync_cycles",
     "accounting_sync_operations",
+    "algapay_accounting_evidence",
+    "algapay_accounting_reconciliations",
+    "algapay_accounting_steps",
     "external_entity_links",
     "external_entity_mappings",
     "marketplace_account_mappings",
@@ -294,6 +297,10 @@
     "user_auth_accounts",
     "user_invitations"
   ],
+  "Declared by the file writer, from the files a registered reader lists": [
+    "conversation_file_publications",
+    "conversation_files"
+  ],
   "Logs, queues, locks, derived data and bookkeeping": [
     "app_search_index",
     "asset_maintenance_notifications",
@@ -307,9 +314,9 @@
     "content_reports",
     "conversation_ai_runs",
     "conversation_drafts",
-    "conversation_file_publications",
-    "conversation_files",
+    "conversation_lineage",
     "conversation_message_events",
+    "conversation_notification_deliveries",
     "conversation_message_publications",
     "conversation_participants",
     "date_trigger_emissions",

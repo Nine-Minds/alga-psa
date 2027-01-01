@@ -196,7 +196,8 @@ The billing engine lives in `packages/billing/src/lib/billing/billingEngine.ts`.
 Manual invoices share the same persistence and taxation pipeline as automated billing.
 
 ```typescript
-import { generateManualInvoice, updateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
+import { updateInvoiceManualItems } from '@alga-psa/billing/actions/invoiceModification';
+import { generateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
 
 await generateManualInvoice({
   clientId: 'client-id',
@@ -210,12 +211,15 @@ await generateManualInvoice({
   ]
 });
 
-await updateManualInvoice(existingInvoiceId, {
-  clientId: 'client-id',
-  items: [...]
+// Edit a draft by naming what changes; lines you do not mention stay as they are.
+await updateInvoiceManualItems(existingInvoiceId, {
+  newItems: [...],
+  updatedItems: [...],
+  removedItemIds: [...]
 });
 ```
 
+- Only draft invoices that are not exported or being exported accept line edits. A save that cannot be taxed changes nothing.
 - Items are stored in `invoice_charges`; detailed breakdown stays consistent with automated invoices.
 - Tax uses the same `TaxService` + `invoiceService.calculateAndDistributeTax` flow.
 - Ledger entries are recorded in `transactions` (`invoice_generated`, `invoice_adjustment`).

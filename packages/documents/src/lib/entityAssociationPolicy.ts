@@ -4,6 +4,7 @@ import type { IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
+import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
 
 export type AssociationEntityType =
   | 'client' | 'contact' | 'asset' | 'project_task' | 'ticket' | 'contract' | 'opportunity' | 'product';
@@ -13,14 +14,12 @@ type Policy = {
   table: string;
   idColumn: string;
   recordCheck?: (trx: Knex | Knex.Transaction, tenant: string, user: IUser, id: string) => Promise<void>;
-  /** Permission plus tenant scoping are the available checks; no mutation record authorizer exists. */
-  limitation?: string;
 };
 
 export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
-  client: { permission: ['client', 'update'], table: 'clients', idColumn: 'client_id', limitation: 'No separate client record mutation authorizer exists.' },
-  contact: { permission: ['contact', 'update'], table: 'contacts', idColumn: 'contact_name_id', limitation: 'No separate contact record mutation authorizer exists.' },
-  asset: { permission: ['asset', 'update'], table: 'assets', idColumn: 'asset_id', limitation: 'No separate asset record mutation authorizer exists.' },
+  client: { permission: ['client', 'update'], table: 'clients', idColumn: 'client_id' },
+  contact: { permission: ['contact', 'update'], table: 'contacts', idColumn: 'contact_name_id' },
+  asset: { permission: ['asset', 'update'], table: 'assets', idColumn: 'asset_id' },
   project_task: {
     permission: ['project', 'update'], table: 'project_tasks', idColumn: 'task_id',
     recordCheck: async (trx, tenant, user, id) => {
@@ -38,8 +37,8 @@ export const ASSOCIATION_POLICY: Record<AssociationEntityType, Policy> = {
     permission: ['ticket', 'update'], table: 'tickets', idColumn: 'ticket_id',
     recordCheck: async (trx, tenant, user, id) => { await authorizeTicketRecordAccess({ trx, tenant, user: user as Parameters<typeof authorizeTicketRecordAccess>[0]['user'], ticketId: id, action: 'update' }); },
   },
-  contract: { permission: ['billing', 'update'], table: 'contracts', idColumn: 'contract_id', limitation: 'No separate contract record mutation authorizer exists.' },
-  opportunity: { permission: ['opportunity', 'update'], table: 'opportunities', idColumn: 'opportunity_id', limitation: 'No separate opportunity record mutation authorizer exists.' },
+  contract: { permission: ['billing', 'update'], table: 'contracts', idColumn: 'contract_id' },
+  opportunity: { permission: ['opportunity', 'update'], table: 'opportunities', idColumn: 'opportunity_id' },
   product: {
     permission: ['service', 'update'], table: 'service_catalog', idColumn: 'service_id',
     recordCheck: async (trx, tenant, _user, id) => {
@@ -61,8 +60,13 @@ export class EntityAssociationDenied extends Error {
   }
 }
 
+/**
+ * Throws `EntityAssociationDenied` unless `user` may attach a document to the target. Permission to create
+ * documents never substitutes for this: the shared target check also requires the record to be inside the
+ * user's scope (a portal user's own client). Needs a transaction because the product check locks its row.
+ */
 export async function assertEntityAssociationAllowed(
-  trx: Knex | Knex.Transaction,
+  trx: Knex.Transaction,
   tenant: string,
   user: IUser,
   entityType: AssociationEntityType,
@@ -76,6 +80,9 @@ export async function assertEntityAssociationAllowed(
   const target = await tenantDb(trx, tenant).table(policy.table).where(policy.idColumn, entityId).first(policy.idColumn);
   if (!target) throw new EntityAssociationDenied();
   if (policy.recordCheck) await policy.recordCheck(trx, tenant, user, entityId);
+  if (!await assertAuthorizedAssociationTarget(trx, tenant, user, entityType, entityId, 'update')) {
+    throw new EntityAssociationDenied();
+  }
 }
 
 export async function hasEntityAssociationPermission(

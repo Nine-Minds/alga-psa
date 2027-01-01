@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "Tutti i modelli",
-        "allTechnicians": "Tutti i tecnici",
-        "allClients": "Tutti i clienti"
+        "allTechnicians": "Tutti i tecnici"
       },
       "actions": {
-        "apply": "Applica",
         "reset": "Reimposta"
       }
     },

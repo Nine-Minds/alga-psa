@@ -28,6 +28,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
         where = w;
         return b;
       },
+      select: () => b,
       first: async () =>
         table === 'clients' && mocks.clients.get(where.client_id as string) === tenant
           ? { client_id: where.client_id }
@@ -42,7 +43,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
   return {
     ...actual,
-    withTransaction: async (_knex: unknown, cb: (trx: unknown) => unknown) => cb({}),
+    withTransaction: async (_knex: unknown, cb: (trx: unknown) => unknown) => cb((table: string) => builder('tenant-1', table)),
     tenantDb: (_trx: unknown, tenant: string) => ({ table: (table: string) => builder(tenant, table) }),
   };
 });
@@ -61,12 +62,15 @@ vi.mock('@alga-psa/billing/actions/invoiceGeneration', async (importOriginal) =>
 
 vi.mock('@alga-psa/billing/lib/billing/invoiceDueDate', async (importOriginal) => {
   const actual: any = await importOriginal();
+  const stubTerms = {
+    dueDate: '2026-02-01', paymentMethod: null, billingProfileId: null, source: 'profile',
+    term: { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } },
+  };
   return {
     ...actual,
-    resolveInvoiceBillingTerms: async () => ({
-      dueDate: '2026-02-01', paymentMethod: null, billingProfileId: null, source: 'profile',
-      term: { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } },
-    }),
+    resolveInvoiceBillingTerms: async () => stubTerms,
+    resolveInvoiceDates: async (trx: any, tenant: string, opts: any) =>
+      actual.resolveInvoiceDates(trx, tenant, { ...opts, billingTerms: opts?.billingTerms ?? stubTerms }),
   };
 });
 
