@@ -12,10 +12,6 @@ export default defineConfig({
       path.resolve(__dirname, 'vitest.globalSetup.js'),
       path.resolve(__dirname, 'test-utils/workspaceDbGlobalSetup.ts'),
     ],
-    setupFiles: [
-      ...(serverConfig.test?.setupFiles ?? []),
-      path.resolve(__dirname, 'test-utils/workspaceDbFileSetup.ts'),
-    ],
     // The DB lane keeps the per-file docblocks it has always run on; drop the
     // server lane's inherited jsdom/node projects so this include list is the
     // one vitest resolves.

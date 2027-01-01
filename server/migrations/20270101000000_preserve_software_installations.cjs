@@ -1,5 +1,7 @@
 'use strict';
 
+const { cutoverSoftwareInstallations } = require('./utils/softwareInstallationCutover.cjs');
+
 exports.config = { transaction: true };
 
 exports.up = async function up(knex) {
@@ -49,7 +51,7 @@ exports.up = async function up(knex) {
       ADD CONSTRAINT asset_software_install_key_unique UNIQUE (tenant, asset_id, software_id, install_key)
   `);
   // Keep the old conflict target and defaults during the deployment overlap.
-  // A new writer must wait for the operator cutover before it can claim a row.
+  // A new writer must wait for the switch below, or the operator's, before it can claim a row.
   await knex.raw('ALTER TABLE public.asset_software DROP CONSTRAINT IF EXISTS asset_software_legacy_writers_check');
   // migration-lint: allow 2 - Existing rows satisfy the check by the defaults installed under this migration's table lock; enforce the staging invariant before committing the expansion.
   await knex.raw(`
@@ -71,6 +73,13 @@ exports.up = async function up(knex) {
     JOIN public.assets a ON a.tenant = asw.tenant AND a.asset_id = asw.asset_id
     LEFT JOIN public.clients c ON c.tenant = a.tenant AND c.client_id = a.client_id
   `);
+
+  // With no installed software there are no rows for an old writer to race, so switch now. The table
+  // changes above hold its exclusive lock until commit. On Citus this reads the shards, so rows left
+  // in the coordinator's parent heap do not count. Otherwise an operator runs the switch after
+  // draining old writers (server/scripts/cutover-software-installations.cjs).
+  const { rows: [installs] } = await knex.raw('SELECT EXISTS (SELECT 1 FROM public.asset_software) AS present');
+  if (!installs.present) await cutoverSoftwareInstallations(knex);
 };
 
 exports.down = async function down() {

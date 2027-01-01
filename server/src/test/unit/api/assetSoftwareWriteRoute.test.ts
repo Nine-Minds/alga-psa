@@ -169,6 +169,16 @@ describe('asset software PUT response and authorization', () => {
     expect(body._links.self.href).toBe('/api/v1/assets/write-asset/software');
   });
 
+  it('answers 503 while the installation switch is still pending', async () => {
+    state.result = {
+      actionError: 'Software changes are paused until an administrator finishes the upgrade.',
+      messageKey: 'msp/assets:errors.asset.softwareChangesPaused',
+    };
+    const response = await put({ software: [{ name: 'Example Runtime' }] });
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).toContain('until an administrator finishes the upgrade');
+  });
+
   it('maps a permission error to 403', async () => {
     state.result = { permissionError: 'Permission denied: Cannot update assets' };
     const response = await put({ software: [] });

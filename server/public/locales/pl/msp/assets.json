@@ -2125,7 +2125,8 @@
       "workspaceMember": "Ten zasób należy do współdzielonego stanowiska, więc nie można przypisać go jednej osobie.",
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta.",
       "mspDefaultCompanyMissing": "Nie można zapisać zasobu należącego do MSP, ponieważ ta organizacja nie ma skonfigurowanej domyślnej firmy.",
-      "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy."
+      "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy.",
+      "softwareChangesPaused": "Zmiany w oprogramowaniu są wstrzymane, dopóki administrator nie dokończy aktualizacji."
     },
     "assetGroup": {
       "not_found": "Nie znaleziono grupy zasobów.",

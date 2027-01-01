@@ -3681,7 +3681,8 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung.",
-        "RECORD_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze werden nur als Referenz mitgeführt und nicht erstellt. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten."
+        "RECORD_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze werden nur als Referenz mitgeführt und nicht erstellt. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten.",
+        "SOFTWARE_CHANGES_PAUSED": "Softwareänderungen sind angehalten, bis ein Administrator das Upgrade abschließt."
       },
       "sourceHistory": {
         "title": "Historie im Quellpaket",

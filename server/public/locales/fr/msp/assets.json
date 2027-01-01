@@ -2123,7 +2123,8 @@
       "workspaceMember": "Cet actif appartient à un espace de travail partagé ; il ne peut pas être attribué à une seule personne.",
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "mspDefaultCompanyMissing": "Impossible d’enregistrer un actif appartenant au MSP car aucune entreprise par défaut n’est configurée pour ce locataire.",
-      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise."
+      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise.",
+      "softwareChangesPaused": "Les modifications logicielles sont suspendues jusqu’à ce qu’un administrateur termine la mise à niveau."
     },
     "assetGroup": {
       "not_found": "Groupe d'actifs introuvable.",

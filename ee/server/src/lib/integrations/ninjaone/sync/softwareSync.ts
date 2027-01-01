@@ -13,7 +13,7 @@ import axios from 'axios';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
+import { syncAssetSoftwareList, withoutNamelessSoftware } from '@alga-psa/shared/rmm/softwareInventory';
 import { createNinjaOneClient } from '../ninjaOneClient';
 import {
   recordSyncError,
@@ -136,11 +136,14 @@ function isSecurityRelevant(name: string): boolean {
 /**
  * Transform NinjaOne software data to our format
  */
-function transformSoftware(ninjaSoftware: NinjaOneSoftware[]): SoftwareItem[] {
-  if (!Array.isArray(ninjaSoftware) || ninjaSoftware.some(sw => typeof sw?.name !== 'string' || !sw.name.trim())) {
-    throw new Error('Incomplete NinjaOne software inventory');
+function transformSoftware(ninjaSoftware: NinjaOneSoftware[], assetId: string): SoftwareItem[] {
+  if (!Array.isArray(ninjaSoftware)) throw new Error('Incomplete NinjaOne software inventory');
+  const { named, nameless, incomplete } = withoutNamelessSoftware(ninjaSoftware, sw => sw?.name);
+  if (incomplete) throw new Error('Incomplete NinjaOne software inventory');
+  if (nameless) {
+    logger.warn('[SoftwareSync] Skipped software entries without a name', { assetId, count: nameless });
   }
-  return ninjaSoftware.map(sw => ({
+  return named.map(sw => ({
     name: sw.name!,
     version: sw.version,
     publisher: sw.publisher,
@@ -289,7 +292,7 @@ export async function syncSoftwareInventory(
             const syncTimestamp = new Date();
             // Fetch software from NinjaOne
             const ninjaSoftware = await client.getDeviceSoftware(deviceId) as NinjaOneSoftware[];
-            const software = transformSoftware(ninjaSoftware);
+            const software = transformSoftware(ninjaSoftware, asset.asset_id);
 
             result.totalSoftwareItems += software.length;
 
@@ -399,7 +402,7 @@ export async function syncDeviceSoftware(
     const deviceId = parseInt(asset.rmm_device_id, 10);
     const syncTimestamp = new Date();
     const ninjaSoftware = await client.getDeviceSoftware(deviceId) as NinjaOneSoftware[];
-    const software = transformSoftware(ninjaSoftware);
+    const software = transformSoftware(ninjaSoftware, assetId);
     const stats = await persistDeviceSoftware(knex, tenantId, asset, software, syncTimestamp);
 
     return {

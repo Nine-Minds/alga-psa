@@ -552,7 +552,31 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(new Set(Object.values(await arrive(exported, 'Shared desk IT, altered', unknown)).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(['organization_private', false])]));
   });
 
-  it('keeps the earlier version and columns when no installation names an architecture or last installation', async () => {
+  it('reports imported software as paused while the operator switch is still pending', async () => {
+    const source = await signUp(db, 'community', 'Paused source');
+    const target = await signUp(db, 'community', 'Paused target');
+    const client = await rows('clients', source.tenant).first('client_id');
+    const [{ asset_id: assetId }] = await insertTestAssets(db, {
+      tenant: source.tenant, client_id: client.client_id, asset_type: 'workstation',
+      name: 'Paused workstation', asset_tag: 'PAUSED-1', status: 'active',
+    });
+    await syncAssetSoftwareList(db, source.tenant, assetId, [{ name: 'Paused Runtime', version: '1.0' }], new Date(), { source: 'ninjaone' });
+    const { bytes } = await exportPackage(source);
+
+    await db.raw(`ALTER TABLE asset_software ADD CONSTRAINT asset_software_legacy_writers_check
+      CHECK (install_key = 'legacy' AND NOT installation_write_toggle AND inventory_source IS NULL) NOT VALID`);
+    try {
+      const { migrationJobId, review } = await uploadPackage(target, bytes);
+      expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+      await expect(work()).rejects.toThrow('Transfer incomplete');
+      expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors))
+        .toEqual([['SOFTWARE_CHANGES_PAUSED']]);
+    } finally {
+      await db.raw('ALTER TABLE asset_software DROP CONSTRAINT asset_software_legacy_writers_check');
+    }
+  });
+
+  it('keeps the earlier version and columns for an installation carried over from before the upgrade', async () => {
     const source = await signUp(db, 'community', 'Plain inventory');
     const client = await rows('clients', source.tenant).first('client_id');
     const [{ asset_id: assetId }] = await insertTestAssets(db, {
@@ -560,6 +584,8 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
       name: 'Plain workstation', asset_tag: 'PLAIN-1', status: 'active',
     });
     await syncAssetSoftwareList(db, source.tenant, assetId, [{ name: 'Plain Runtime', version: '1.0' }], new Date(), { source: 'ninjaone' });
+    // Rows that predate the upgrade have neither value until a program is installed again.
+    await rows('asset_software', source.tenant).update({ last_installed_at: null, installation_write_toggle: db.raw('NOT installation_write_toggle') });
     const { path } = await exportPackage(source);
     const reader = new AmpSqliteReader(path);
     try {

@@ -365,6 +365,44 @@ function observationValue<T>(incoming: T | undefined, previous: T | undefined): 
 
 export class SoftwareInventoryInputError extends Error {}
 
+export const SOFTWARE_CHANGES_PAUSED_MESSAGE =
+  'Software changes are paused until an administrator finishes the upgrade.';
+export const SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY = 'msp/assets:errors.asset.softwareChangesPaused';
+
+/** Screens and routes recognise this by `name`, so client code need not import this server module. */
+export class SoftwareChangesPausedError extends Error {
+  constructor(cause: unknown) {
+    super(SOFTWARE_CHANGES_PAUSED_MESSAGE, { cause });
+    this.name = 'SoftwareChangesPausedError';
+  }
+}
+
+/**
+ * Between the migration and the operator's switch, a check constraint rejects installation-aware
+ * writes. Returns the error to surface for that rejection, and any other error unchanged.
+ * Citus appends the shard id to the constraint name.
+ */
+export function asSoftwareWriteError(error: unknown): unknown {
+  const { code, constraint } = (error ?? {}) as { code?: unknown; constraint?: unknown };
+  return code === '23514' && typeof constraint === 'string'
+    && /^asset_software_legacy_writers_check(_\d+)?$/.test(constraint)
+    ? new SoftwareChangesPausedError(error)
+    : error;
+}
+
+/**
+ * A provider can report a program without a name. Provider ingests leave such an entry out.
+ * A list that has entries but no named one is incomplete: it must not replace the stored list.
+ */
+export function withoutNamelessSoftware<T>(items: readonly T[], nameOf: (item: T) => unknown) {
+  const named = items.filter(item => {
+    const name = nameOf(item);
+    return typeof name === 'string' && name.trim() !== '';
+  });
+  const nameless = items.length - named.length;
+  return { named, nameless, incomplete: nameless > 0 && named.length === 0 };
+}
+
 export async function syncAssetSoftwareList(
   knex: Knex,
   tenant: string,
@@ -377,7 +415,7 @@ export async function syncAssetSoftwareList(
   const source = options.source ?? (explicitNulls ? 'manual' : 'shared');
   const normalizeName = options.normalizeName ?? normalizeSoftwareName;
   const manualReplacement = explicitNulls && options.replace !== false;
-  return inTransaction(knex, async trx => {
+  const write = async (trx: Knex.Transaction): Promise<SyncAssetSoftwareStats> => {
     const db = tenantDb(trx, tenant);
     const asset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
     const stats: SyncAssetSoftwareStats = {
@@ -583,7 +621,12 @@ export async function syncAssetSoftwareList(
         : candidates.size,
       conflictingObservations: conflicts.size,
     };
-  });
+  };
+  try {
+    return await inTransaction(knex, write);
+  } catch (error) {
+    throw asSoftwareWriteError(error);
+  }
 }
 
 export const syncAssetSoftwareToNormalizedTables = syncAssetSoftwareList;

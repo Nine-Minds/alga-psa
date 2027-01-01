@@ -23,7 +23,7 @@ import type {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatYmd } from '@alga-psa/ui/lib/i18n/useFormatYmd';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
+import { localizedActionErrorText, unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import {
   canWriteAssetSoftware,
   getAssetSoftware,
@@ -191,7 +191,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       setRemoving(null);
       await afterMutation({ rowsOnPageBefore: rows.length });
     } catch (cause) {
-      handleError(cause, t('softwareInventoryTab.errors.removeFailed', {
+      handleError(cause, localizedActionErrorText(cause) ?? t('softwareInventoryTab.errors.removeFailed', {
         defaultValue: 'Could not mark this software uninstalled.',
       }));
     } finally {

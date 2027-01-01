@@ -101,7 +101,8 @@ vi.mock('../lib/assetReadAuthorization', () => ({
   isAssetActionAllowed: vi.fn(async () => h.state.updateAllowed),
 }));
 
-vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
+vi.mock('@alga-psa/shared/rmm/softwareInventory', async (importOriginal) => ({
+  asSoftwareWriteError: (await importOriginal<typeof import('@alga-psa/shared/rmm/softwareInventory')>()).asSoftwareWriteError,
   lockAssetForSoftwareWrite: async (trx: any, _tenant: string, assetId: string) => {
     const asset = await trx('assets').where({ asset_id: assetId }).forUpdate().first();
     if (!asset) throw new Error('Asset not found');

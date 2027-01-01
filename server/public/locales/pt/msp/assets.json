@@ -2123,7 +2123,8 @@
       "workspaceMember": "Este ativo pertence a um espaço de trabalho compartilhado, portanto não pode ser atribuído a uma única pessoa.",
       "billingProfileUnavailable": "O perfil de faturamento selecionado não está disponível para este cliente.",
       "mspDefaultCompanyMissing": "Não é possível salvar um ativo de propriedade do MSP porque este locatário não tem uma empresa padrão configurada.",
-      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa."
+      "mspClientMismatch": "Ativos de propriedade do MSP devem pertencer ao registro de cliente da sua própria empresa.",
+      "softwareChangesPaused": "As alterações de software estão pausadas até que um administrador conclua a atualização."
     },
     "assetGroup": {
       "not_found": "Grupo de ativos não encontrado.",

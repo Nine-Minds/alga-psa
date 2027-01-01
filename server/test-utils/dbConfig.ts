@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { getSecret } from '../src/lib/utils/getSecret';
-import { activateSoftwareInstallations } from './softwareInstallationActivation';
 
 dotenv.config();
 
@@ -331,7 +330,6 @@ async function bootstrapSchema(adminKnex: Knex, databaseName: string, runSeeds: 
   }
 
   await adminKnex.migrate.latest();
-  await activateSoftwareInstallations(adminKnex);
   if (runSeeds) {
     await adminKnex.seed.run();
   }

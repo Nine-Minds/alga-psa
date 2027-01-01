@@ -2123,7 +2123,8 @@
       "workspaceMember": "Questo asset appartiene a una postazione condivisa, quindi non può essere assegnato a una sola persona.",
       "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
       "mspDefaultCompanyMissing": "Impossibile salvare un asset di proprietà MSP perché questo tenant non ha un’azienda predefinita configurata.",
-      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda."
+      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda.",
+      "softwareChangesPaused": "Le modifiche al software sono sospese finché un amministratore non completa l’aggiornamento."
     },
     "assetGroup": {
       "not_found": "Gruppo di asset non trovato.",

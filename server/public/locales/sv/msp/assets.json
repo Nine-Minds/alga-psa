@@ -2123,7 +2123,8 @@
       "workspaceMember": "Den här tillgången hör till en delad arbetsplats och kan därför inte tilldelas en enskild person.",
       "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden.",
       "mspDefaultCompanyMissing": "Det går inte att spara en MSP-ägd tillgång eftersom denna klientorganisation inte har något standardföretag konfigurerat.",
-      "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost."
+      "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost.",
+      "softwareChangesPaused": "Programvaruändringar är pausade tills en administratör har slutfört uppgraderingen."
     },
     "assetGroup": {
       "not_found": "Tillgångsgruppen hittades inte.",

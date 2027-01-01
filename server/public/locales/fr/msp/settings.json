@@ -3681,7 +3681,8 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "L’application de la migration requiert une connexion directe à PostgreSQL. Demandez à votre administrateur de configurer DB_HOST_ADMIN et DB_PORT_ADMIN vers PostgreSQL et non vers PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Le contact source n’a pas été importé. Le commentaire conserve le nom de l’auteur source sous forme de texte.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Le contact source n’a pas été importé et la source ne fournit aucun nom d’auteur. Le commentaire n’a aucune attribution d’auteur.",
-        "RECORD_CARRIED_NOT_APPLIED": "Les enregistrements de facturation sont transportés à titre de référence et ne sont pas créés. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire."
+        "RECORD_CARRIED_NOT_APPLIED": "Les enregistrements de facturation sont transportés à titre de référence et ne sont pas créés. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire.",
+        "SOFTWARE_CHANGES_PAUSED": "Les modifications logicielles sont suspendues jusqu’à ce qu’un administrateur termine la mise à niveau."
       },
       "sourceHistory": {
         "title": "Historique du paquet source",

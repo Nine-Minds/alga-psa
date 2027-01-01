@@ -2123,7 +2123,8 @@
       "contactUnavailable": "Die gekose kontakpersoon is nie vir hierdie kliënt beskikbaar nie.",
       "vendorUnavailable": "Die gekose verskaffer is nie beskikbaar nie.",
       "workspaceMember": "Hierdie bate behoort aan ’n gedeelde werkruimte en kan dus nie aan een persoon toegewys word nie.",
-      "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie."
+      "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
+      "softwareChangesPaused": "Sagtewareveranderinge is onderbreek totdat ’n administrateur die opgradering voltooi."
     },
     "assetGroup": {
       "not_found": "Die bategroep is nie gevind nie.",

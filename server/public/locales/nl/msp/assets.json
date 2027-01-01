@@ -2123,7 +2123,8 @@
       "workspaceMember": "Dit asset hoort bij een gedeelde werkplek en kan daarom niet aan één persoon worden toegewezen.",
       "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
       "mspDefaultCompanyMissing": "Kan een MSP-eigen asset niet opslaan omdat deze tenant geen standaardbedrijf heeft geconfigureerd.",
-      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf."
+      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf.",
+      "softwareChangesPaused": "Softwarewijzigingen zijn gepauzeerd totdat een beheerder de upgrade heeft voltooid."
     },
     "assetGroup": {
       "not_found": "Assetgroep niet gevonden.",

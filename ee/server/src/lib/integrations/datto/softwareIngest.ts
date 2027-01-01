@@ -1,6 +1,12 @@
 import axios from 'axios';
 
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex } from '@alga-psa/db';
+import {
+  SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+  SoftwareChangesPausedError,
+  withoutNamelessSoftware,
+} from '@alga-psa/shared/rmm/softwareInventory';
 import { createAssetReadContext, filterAssetsAllowedForAction, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 
 import { tenantScopedTable } from './db';
@@ -139,19 +145,24 @@ export async function runDattoRmmSoftwareIngest(args: {
     let failed = 0;
     let handled = 0;
     let haltReason: string | null = null;
+    let paused: SoftwareChangesPausedError | null = null;
 
-    await forEachLimited(targets, DATTO_SOFTWARE_INGEST_CONCURRENCY, () => haltReason !== null, async (mapping) => {
+    await forEachLimited(targets, DATTO_SOFTWARE_INGEST_CONCURRENCY, () => haltReason !== null || paused !== null, async (mapping) => {
       const deviceUid = String(mapping.external_entity_id);
       handled += 1;
       try {
         const syncTs = new Date();
         const software = await client.listDeviceSoftware(deviceUid);
-        const softwareList = software.map(item => {
-          if (typeof item?.name !== 'string' || !item.name.trim()) {
-            throw new Error('Incomplete Datto software inventory');
-          }
-          return { name: item.name, version: item.version ? String(item.version) : null };
-        });
+        const { named, nameless, incomplete } = withoutNamelessSoftware(software, item => item?.name);
+        if (incomplete) throw new Error('Incomplete Datto software inventory');
+        if (nameless) {
+          logger.warn('[DattoRMM] Skipped software entries without a name', {
+            assetId: String(mapping.alga_entity_id), count: nameless,
+          });
+        }
+        const softwareList = named.map(item => (
+          { name: item.name!, version: item.version ? String(item.version) : null }
+        ));
 
         const stats = await knex.transaction(async trx => {
           const result = await syncAssetSoftwareList(trx, tenant, String(mapping.alga_entity_id), softwareList, syncTs, {
@@ -176,6 +187,10 @@ export async function runDattoRmmSoftwareIngest(args: {
         // A device deleted in Datto since the last device sync is not a failure.
         if (isNotFound(err)) return;
         failed += 1;
+        if (err instanceof SoftwareChangesPausedError) {
+          paused = err;
+          return;
+        }
         if (isAccountWideFailure(err)) {
           // Concurrent workers can hit the same failure; report it once.
           haltReason ??= describeFailure(err);
@@ -185,6 +200,19 @@ export async function runDattoRmmSoftwareIngest(args: {
         if (errors.length < 20) errors.push(message);
       }
     });
+
+    if (paused !== null) {
+      // Every further device would be refused the same way.
+      return {
+        success: false,
+        items_processed: processed,
+        items_created: installed,
+        items_updated: updatedAssets,
+        items_failed: failed + targets.length - handled,
+        error: (paused as SoftwareChangesPausedError).message,
+        messageKey: SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+      };
+    }
 
     if (haltReason !== null) {
       const notChecked = targets.length - handled;

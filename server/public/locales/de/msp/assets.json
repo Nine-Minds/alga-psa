@@ -2123,7 +2123,8 @@
       "workspaceMember": "Dieses Asset gehört zu einem gemeinsamen Arbeitsplatz und kann nicht einer einzelnen Person zugewiesen werden.",
       "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
       "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
-      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein."
+      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein.",
+      "softwareChangesPaused": "Softwareänderungen sind angehalten, bis ein Administrator das Upgrade abschließt."
     },
     "assetGroup": {
       "not_found": "Asset-Gruppe nicht gefunden.",

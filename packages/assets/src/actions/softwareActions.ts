@@ -36,6 +36,7 @@ import {
 import type { Knex } from 'knex';
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import {
+  asSoftwareWriteError,
   findOrCreateSoftwareCatalogEntry,
   lockAssetForSoftwareWrite,
   SoftwareInventoryInputError,
@@ -865,7 +866,7 @@ export const markAssetSoftwareUninstalled = withAuth(async (
       return { uninstalled: true };
     });
   } catch (error) {
-    const expected = assetActionErrorFrom(error);
+    const expected = assetActionErrorFrom(asSoftwareWriteError(error));
     if (expected) {
       return expected;
     }

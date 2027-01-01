@@ -2,6 +2,8 @@
 
 // Run only on a disposable PostgreSQL cluster. Usage is documented in cutover.md.
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const knex = require('knex');
 const { cutoverSoftwareInstallations } = require('../../../server/migrations/utils/softwareInstallationCutover.cjs');
@@ -104,6 +106,18 @@ async function measureActivation(label, expectedError) {
     db.removeListener('query-error', onError);
   }
 }
+
+// The operator command itself, not the function behind it.
+function runOperatorScript() {
+  const script = path.join(__dirname, '../../../server/scripts/cutover-software-installations.cjs');
+  const result = spawnSync(process.execPath, [script, '--writers-drained'], {
+    encoding: 'utf8',
+    env: { ...process.env, PGHOST: connection.host, PGPORT: String(port), PGUSER: connection.user, PGDATABASE: name },
+  });
+  assert.equal(result.status, 0, result.stderr);
+}
+const primaryKey = async () => (await constraints()).find(row => row.definition.startsWith('PRIMARY KEY')).definition;
+const guardPending = async () => (await constraints()).some(row => row.conname === 'asset_software_legacy_writers_check');
 
 async function run() {
   await admin.raw('CREATE DATABASE ??', [name]);
@@ -222,7 +236,12 @@ async function run() {
     const start = performance.now();
     await migrate([original, distribute, candidate]);
     console.log(`Expansion (${fresh ? 'fresh' : 'upgrade'}): ${beforeCount} rows, ${Math.round(performance.now() - start)} ms including migration runner, backfill, DDL and commit`);
-    assert.ok((await constraints()).some(row => row.definition === 'PRIMARY KEY (tenant, asset_id, software_id)'));
+    // With no installations there is no old writer to wait for, so the migration
+    // switches by itself. Any existing row leaves the switch to the operator.
+    assert.equal(await primaryKey(), fresh
+      ? 'PRIMARY KEY (tenant, asset_id, software_id, install_id)'
+      : 'PRIMARY KEY (tenant, asset_id, software_id)');
+    assert.equal(await guardPending(), !fresh);
     const expandedCount = await installed();
     if (!fresh) {
       await assertOriginalRows('after expansion');
@@ -283,8 +302,13 @@ async function run() {
       await assertExpandedIdentities();
     }
 
-    if (!earlyDeployment) await measureActivation('initial activation');
+    if (!earlyDeployment && !fresh) await measureActivation('initial activation');
     await measureActivation('repeat activation');
+    const beforeScript = await constraints();
+    runOperatorScript();
+    assert.deepEqual(await constraints(), beforeScript);
+    assert.equal(await guardPending(), false);
+    report('operator script after the switch', { result: 'no change' });
     const identityDelta = await identityDifference();
     // The early deployment snapshot follows its guard activation, so it cannot
     // speak for activation as a whole. That path compares full rows above.
@@ -368,6 +392,20 @@ async function run() {
       await db('software_catalog').where({ tenant, software_id }).delete();
       assert.equal(await db('asset_software').where({ tenant, software_id }).first(), undefined);
       assert.equal((await db('asset_software').where({ software_id }).whereNot({ tenant }).count('* as total').first()).total, '440');
+    }
+    if (fresh) {
+      // The switched schema refuses an old writer without any operator step.
+      const ids = { tenant: '11111111-1111-1111-1111-111111111111', asset_id: '22222222-2222-2222-2222-222222222222' };
+      const values = { ...ids, software_id: '33333333-3333-3333-3333-333333333333' };
+      await db('tenants').insert({ tenant: ids.tenant });
+      await db('assets').insert(ids);
+      await db('software_catalog').insert({
+        tenant: ids.tenant, software_id: values.software_id, name: 'Fresh title', normalized_name: 'fresh title',
+      });
+      await assert.rejects(db('asset_software').insert(values), { code: '23502' });
+      await db('asset_software').insert({ ...values, install_key: 'first' });
+      await db('asset_software').insert({ ...values, install_key: 'second' });
+      await assert.rejects(db('asset_software').where(values).update({ version: 'from old writer' }), { code: '55000' });
     }
     console.log('PASS: software migration and activation checks');
   } finally {

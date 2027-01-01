@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 import { randomUUID } from 'node:crypto';
-import type { Knex } from 'knex';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import knex, { type Knex } from 'knex';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkspaceTestDbConnection } from '../../../../../packages/db/test-utils/workspaceConnection';
 import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 import corpus from '../../../../../docs/plans/software-installation-evidence/raw-fixtures.json';
@@ -10,6 +10,7 @@ const upstream = vi.hoisted(() => ({
   fetchSoftware: vi.fn(),
   tacticalRequests: [] as string[],
   tacticalStatus: 200,
+  tacticalRows: undefined as unknown[] | undefined,
   dattoClient: undefined as { listDeviceSoftware: (uid: string) => Promise<any[]> } | undefined,
   allowAssetPermission: true,
   authorizeMutation: vi.fn(),
@@ -55,13 +56,23 @@ vi.mock('@ee/lib/integrations/ninjaone/ninjaOneClient', () => ({
 vi.mock('@ee/lib/integrations/datto/buildClient', () => ({
   buildDattoClientForTenant: async () => upstream.dattoClient ?? ({ listDeviceSoftware: upstream.fetchSoftware }),
 }));
-import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
+import logger from '@alga-psa/core/logger';
+import {
+  asSoftwareWriteError,
+  SOFTWARE_CHANGES_PAUSED_MESSAGE as PAUSED,
+  syncAssetSoftwareList,
+} from '@alga-psa/shared/rmm/softwareInventory';
 import { syncDeviceSoftware, syncSoftwareInventory } from '@ee/lib/integrations/ninjaone/sync/softwareSync';
 import { DattoRmmClient } from '@ee/lib/integrations/datto/dattoApiClient';
 import { runDattoRmmSoftwareIngest } from '@ee/lib/integrations/datto/softwareIngest';
 import { ingestDattoRmmSoftwareInventory } from '@ee/lib/actions/integrations/dattoRmmActions';
 import { ingestTacticalRmmSoftwareInventory } from '@alga-psa/integrations/actions/integrations/tacticalRmmActions';
-import { getClientSoftwareSummary, upsertAssetSoftwareEntry } from '@alga-psa/assets/actions/softwareActions';
+import {
+  getClientSoftwareSummary,
+  markAssetSoftwareUninstalled,
+  replaceAssetSoftware,
+  upsertAssetSoftwareEntry,
+} from '@alga-psa/assets/actions/softwareActions';
 
 const firstSeen = new Date('2025-01-01T00:00:00Z');
 const snapshotAt = (minute: number) => new Date(Date.UTC(2026, 11, 28, 0, minute));
@@ -77,6 +88,7 @@ beforeEach(async () => {
   upstream.fetchSoftware.mockReset();
   upstream.tacticalRequests.length = 0;
   upstream.tacticalStatus = 200;
+  upstream.tacticalRows = undefined;
   upstream.dattoClient = undefined;
   upstream.allowAssetPermission = true;
   upstream.authorizeMutation.mockReset().mockResolvedValue({ allowed: true });
@@ -84,7 +96,7 @@ beforeEach(async () => {
     request: async ({ url }: { url: string }) => {
       upstream.tacticalRequests.push(url);
       if (url === '/software/') {
-        return { status: upstream.tacticalStatus, data: [{ agent: 7, software: await upstream.fetchSoftware() }] };
+        return { status: upstream.tacticalStatus, data: upstream.tacticalRows ?? [{ agent: 7, software: await upstream.fetchSoftware() }] };
       }
       if (url === '/beta/v1/agent/') return { status: 200, data: [{ id: 7, agent_id: 'example-device' }] };
       throw new Error(`Unexpected Tactical request: ${url}`);
@@ -121,6 +133,7 @@ afterEach(async () => {
   if (trx && !trx.isCompleted()) await trx.rollback();
 });
 afterAll(async () => { await db?.destroy(); });
+
 
 it.each(['tactical', 'datto'] as const)('enforces RBAC and effective asset update access for %s ingestion', async provider => {
   const action = provider === 'tactical' ? ingestTacticalRmmSoftwareInventory : ingestDattoRmmSoftwareInventory;
@@ -449,7 +462,7 @@ describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider 
     })));
 
     vi.setSystemTime(snapshotAt(2));
-    upstream.fetchSoftware.mockResolvedValue([one, {}]);
+    upstream.fetchSoftware.mockResolvedValue([{}]);
     expect(await ingest()).toMatchObject(provider === 'ninjaone' ? { assetsFailed: 1 } : { items_failed: 1 });
     expect((await installs()).every(row => row.is_current)).toBe(true);
 
@@ -671,4 +684,113 @@ it('imports portable installation rows independently even with identical version
     version: '1.0',
     is_current: false,
   }))));
+});
+
+const currentVersions = async () => (await installs()).filter(row => row.is_current).map(row => row.version);
+const namelessWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+  warn.mock.calls.filter(([message]) => String(message).includes('without a name'));
+
+async function ingestOnce(provider: 'ninjaone' | 'tactical' | 'datto'): Promise<{ failed: number }> {
+  if (provider === 'ninjaone') return { failed: (await syncSoftwareInventory(tenant, randomUUID())).assetsFailed };
+  if (provider === 'datto') return { failed: (await runDattoRmmSoftwareIngest({ tenant, force: true })).items_failed! };
+  return { failed: (await ingestProvider('tactical')).items_failed };
+}
+
+it.each(['ninjaone', 'tactical', 'datto'] as const)('leaves nameless programs out of a %s list and keeps the list when none is named', async provider => {
+  const warn = vi.spyOn(logger, 'warn');
+  upstream.fetchSoftware.mockResolvedValue([
+    { name: 'Example Runtime', publisher: 'Example Org', version: '2.0' },
+    { name: '', version: '7' }, { version: '8' }, { name: '   ', version: '9' },
+  ]);
+  expect(await ingestOnce(provider)).toEqual({ failed: 0 });
+  expect(await currentVersions()).toEqual(['2.0']);
+  expect((await installs()).map(row => row.version)).not.toEqual(expect.arrayContaining(['7', '8', '9']));
+  expect(namelessWarnings(warn)).toEqual([[expect.any(String), { assetId, count: 3 }]]);
+
+  const stored = await installs();
+  upstream.fetchSoftware.mockResolvedValue([{ name: '' }, { version: '8' }]);
+  expect(await ingestOnce(provider)).toEqual({ failed: 1 });
+  expect(await installs()).toEqual(stored);
+
+  upstream.fetchSoftware.mockResolvedValue([]);
+  expect(await ingestOnce(provider)).toEqual({ failed: 0 });
+  expect(await currentVersions()).toEqual([]);
+});
+
+it('reads flat Tactical rows as one program each and rejects a row that has no name field', async () => {
+  const warn = vi.spyOn(logger, 'warn');
+  upstream.tacticalRows = [{ agent: 7, name: 'Example Runtime', version: '2.0' }, { agent: 7, name: '', version: '9' }];
+  expect(await ingestOnce('tactical')).toEqual({ failed: 0 });
+  expect(await currentVersions()).toContain('2.0');
+  expect(namelessWarnings(warn)).toEqual([[expect.any(String), { assetId, count: 1 }]]);
+
+  const stored = await installs();
+  upstream.tacticalRows = [{ agent: 7, name: 'Example Runtime', version: '3.0' }, { agent: 7 }];
+  expect(await ingestOnce('tactical')).toEqual({ failed: 1 });
+  expect(await installs()).toEqual(stored);
+});
+
+describe('between the migration and the operator switch', () => {
+  const user = { user_id: 'fixture', user_type: 'internal' };
+  const act = (action: unknown, ...args: unknown[]) => Reflect.apply(action as Function, undefined, [user, { tenant }, ...args]);
+
+  // Only the schema owner can put the staging constraint back. Each case rolls it back with its data.
+  beforeAll(async () => {
+    await db?.destroy();
+    db = knex({ client: 'pg', connection: {
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT || 5432),
+      user: process.env.DB_USER_ADMIN || 'postgres',
+      password: process.env.DB_PASSWORD_ADMIN,
+      database: process.env.DB_NAME_SERVER || process.env.TEST_DB_NAME,
+    }, pool: { min: 0, max: 2 } });
+  });
+  beforeEach(async () => {
+    await trx.raw(`ALTER TABLE asset_software ADD CONSTRAINT asset_software_legacy_writers_check
+      CHECK (install_key = 'legacy' AND NOT installation_write_toggle AND inventory_source IS NULL) NOT VALID`);
+  });
+
+  /** A refused write aborts its transaction, so each one runs on a savepoint of its own. */
+  async function isolated<T>(work: () => Promise<T>): Promise<T> {
+    const outer = trx;
+    const savepoint = await outer.transaction();
+    trx = savepoint;
+    try {
+      return await work();
+    } finally {
+      trx = outer;
+      await savepoint.rollback();
+    }
+  }
+
+  it.each([
+    ['add', () => act(upsertAssetSoftwareEntry, assetId, { intent: 'add', name: 'Another Tool', version: '1' })],
+    ['edit', async () => act(upsertAssetSoftwareEntry, assetId, { software_id: softwareId, install_id: (await installs())[0].install_id, version: '9' })],
+    ['remove', async () => act(markAssetSoftwareUninstalled, assetId, softwareId, (await installs())[0].install_id)],
+    ['replace', () => act(replaceAssetSoftware, assetId, [{ name: 'Another Tool', version: '1' }])],
+  ] as const)('answers a manual %s with the pause message', async (_change, change) => {
+    expect(await isolated(() => change())).toMatchObject({
+      actionError: PAUSED, messageKey: 'msp/assets:errors.asset.softwareChangesPaused',
+    });
+  });
+
+  it('answers each provider ingest with the pause message', async () => {
+    upstream.fetchSoftware.mockResolvedValue([{ name: 'Example Runtime', version: '2.0' }]);
+
+    const ninja = await isolated(() => syncSoftwareInventory(tenant, randomUUID()));
+    expect(ninja).toMatchObject({ assetsFailed: 1, errors: [expect.stringContaining(PAUSED)] });
+    expect(await isolated(() => syncDeviceSoftware(tenant, assetId))).toEqual({ success: false, error: PAUSED });
+    for (const ingest of [ingestTacticalRmmSoftwareInventory, ingestDattoRmmSoftwareInventory]) {
+      expect(await isolated(() => act(ingest, { force: true }))).toMatchObject({
+        success: false, error: PAUSED, messageKey: 'msp/assets:errors.asset.softwareChangesPaused',
+      });
+    }
+  });
+
+  it('leaves other check violations alone', () => {
+    const other = Object.assign(new Error('other'), { code: '23514', constraint: 'asset_software_other_check' });
+    expect(asSoftwareWriteError(other)).toBe(other);
+    const sharded = Object.assign(new Error('shard'), { code: '23514', constraint: 'asset_software_legacy_writers_check_102008' });
+    expect(asSoftwareWriteError(sharded)).toMatchObject({ name: 'SoftwareChangesPausedError', message: PAUSED });
+  });
 });

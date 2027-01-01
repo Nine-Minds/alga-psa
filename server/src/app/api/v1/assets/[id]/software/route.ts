@@ -87,6 +87,8 @@ function parseBooleanParam(value: string | null, name: string, defaultValue: boo
 
 /** The asset-missing error, whatever language the boundary rewrote its sentence into. */
 const ASSET_NOT_FOUND_KEY = 'msp/assets:errors.asset.notFoundRefresh';
+/** Writes wait for the operator to finish the software inventory upgrade. */
+const SOFTWARE_CHANGES_PAUSED_KEY = 'msp/assets:errors.asset.softwareChangesPaused';
 
 function assetActionErrorResponse(value: unknown): NextResponse | null {
   const expectedError = assetActionErrorFrom(value);
@@ -102,7 +104,9 @@ function assetActionErrorResponse(value: unknown): NextResponse | null {
     ? 403
     : notFound
       ? 404
-      : 400;
+      : getActionErrorMessageKey(value) === SOFTWARE_CHANGES_PAUSED_KEY
+        ? 503
+        : 400;
 
   return NextResponse.json({ error: message }, { status });
 }

@@ -1,7 +1,13 @@
 'use server';
 
 import logger from '@alga-psa/core/logger';
-import { syncAssetSoftwareList, type SoftwareInventoryItem } from '@alga-psa/shared/rmm/softwareInventory';
+import {
+  SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY,
+  SoftwareChangesPausedError,
+  syncAssetSoftwareList,
+  withoutNamelessSoftware,
+  type SoftwareInventoryItem,
+} from '@alga-psa/shared/rmm/softwareInventory';
 import axios, { AxiosError } from 'axios';
 import { randomBytes } from 'crypto';
 import { withAuth } from '@alga-psa/auth';
@@ -922,6 +928,7 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 ): Promise<{
   success: boolean;
   error?: string;
+  messageKey?: string;
   items_processed?: number;
   items_created?: number;
   items_updated?: number;
@@ -992,6 +999,8 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
 
     const softwareByAgent = new Map<string, SoftwareInventoryItem[]>();
     const incompleteAgents = new Set<string>();
+    const namelessByAgent = new Map<string, number>();
+    const nameOf = (item: any) => String(item?.name ?? item?.software_name ?? item?.product_name ?? '').trim();
     for (const r of rows) {
       const agentId = r?.agent_id
         ? String(r.agent_id)
@@ -1002,14 +1011,17 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
         continue;
       }
 
-      const items: any[] = Array.isArray(r?.software) ? r.software : [r];
+      const flat = !Array.isArray(r?.software);
+      // A row with neither a software list nor a name field is a missing list, not a nameless program.
+      if (flat && !['name', 'software_name', 'product_name'].some(field => field in r)) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
+      const { named, nameless } = withoutNamelessSoftware<any>(flat ? [r] : r.software, nameOf);
+      if (nameless) namelessByAgent.set(agentId, (namelessByAgent.get(agentId) ?? 0) + nameless);
       const list = softwareByAgent.get(agentId) || [];
-      for (const item of items) {
-        const name = String(item?.name ?? item?.software_name ?? item?.product_name ?? '').trim();
-        if (!name) {
-          incompleteAgents.add(agentId);
-          continue;
-        }
+      for (const item of named) {
+        const name = nameOf(item);
         const date = String(item?.install_date ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
         const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
         const bytes = parseTacticalSizeToBytes(item?.size_bytes ?? item?.size);
@@ -1026,6 +1038,17 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       softwareByAgent.set(agentId, list);
     }
 
+    // Counted across the agent's rows: one named entry anywhere makes the rest skippable.
+    for (const [agentId, count] of namelessByAgent) {
+      if (incompleteAgents.has(agentId)) continue;
+      if (!softwareByAgent.get(agentId)?.length) {
+        incompleteAgents.add(agentId);
+        continue;
+      }
+      logger.warn('[TacticalRMM] Skipped software entries without a name', {
+        assetId: assetIdByAgentId.get(agentId), count,
+      });
+    }
     for (const agentId of incompleteAgents) {
       softwareByAgent.delete(agentId);
       if (assetIdByAgentId.has(agentId)) errors.push(`Incomplete software inventory for agent ${agentId}.`);
@@ -1050,7 +1073,9 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
             assetId, count: stats.conflictingObservations,
           });
         }
-      } catch {
+      } catch (error) {
+        // Every further agent would be refused the same way.
+        if (error instanceof SoftwareChangesPausedError) throw error;
         errors.push(`Failed to ingest software for agent ${agentId}.`);
       }
     }
@@ -1068,6 +1093,9 @@ export const ingestTacticalRmmSoftwareInventory = withAuth(async (
       errors: errors.length ? errors : undefined,
     };
   } catch (err) {
+    if (err instanceof SoftwareChangesPausedError) {
+      return { success: false, error: err.message, messageKey: SOFTWARE_CHANGES_PAUSED_MESSAGE_KEY };
+    }
     return {
       success: false,
       error: err instanceof IncompleteTacticalSoftwareInventoryError ? err.message : axiosErrorToMessage(err),

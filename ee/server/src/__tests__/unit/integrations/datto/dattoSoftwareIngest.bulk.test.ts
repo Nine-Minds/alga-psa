@@ -109,7 +109,7 @@ describe('Datto software inventory ingest (bulk)', () => {
       assets: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ asset_id: `asset-${n}` })),
     };
     softwareByDevice = Object.fromEntries(
-      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`dev-${n}`, [{ name: `App ${n}`, version: '1.0' }]])
+      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`dev-${n}`, [{ name: `App ${n}`, version: '1.0' }, { name: '  ', version: '2' }]])
     );
   });
 
