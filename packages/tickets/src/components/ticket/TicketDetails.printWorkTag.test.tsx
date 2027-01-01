@@ -115,6 +115,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/Label', h.autoMock());
 vi.mock('@alga-psa/ui/components/BackNav', h.autoMock());
 vi.mock('@alga-psa/ui/presence/PresenceBar', h.autoMock());
+vi.mock('@alga-psa/ui/editor', h.autoMock());
 vi.mock('@alga-psa/ui/editor/hasEditorContent', h.autoMock({ hasEditorContent: () => false }));
 
 // ---- other packages ----

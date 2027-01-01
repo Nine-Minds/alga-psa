@@ -10,10 +10,12 @@ import {
   RequestLocalAuthorizationCache,
   createAuthorizationKernel,
   type AuthorizationRecord,
+  type AuthorizationRequestCache,
   type AuthorizationSubject,
   type RelationshipRule,
 } from './kernel';
 import type { AuthorizationKernel } from './kernel';
+import { createClientScopeContext } from './clientScopeAuthorization';
 import {
   authorizationEvaluationSnapshotQuery, bundleNarrowingRuleFromRow, loadAuthorizationEvaluationSnapshot,
   type AuthorizationEvaluationSnapshot,
@@ -61,6 +63,7 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -68,17 +71,28 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
 export async function resolveClientVisibility(
   trx: Conn,
   tenant: string,
-  user: IUserWithRoles,
+  user: Pick<IUserWithRoles, 'user_type' | 'contact_id'>,
+  requestCache?: AuthorizationRequestCache,
 ): Promise<ContactVisibilityContext | null | undefined> {
   // `undefined` = internal principal (no portal narrowing).
   if (isMspPrincipalUserType(user.user_type)) return undefined;
   // `null` = client principal whose visibility cannot be established: deny all.
-  if (!user.contact_id) return null;
-  try {
-    return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, user.contact_id);
-  } catch {
-    return null;
-  }
+  const contactId = user.contact_id;
+  if (!contactId) return null;
+  const load = async () => {
+    try {
+      return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId);
+    } catch {
+      return null;
+    }
+  };
+  if (!requestCache) return load();
+  const key = `portal-contact-visibility:${tenant}:${contactId}`;
+  const cached = requestCache.get<Promise<ContactVisibilityContext | null>>(key);
+  if (cached) return cached;
+  const pending = load();
+  requestCache.set(key, pending);
+  return pending;
 }
 
 interface TicketAuthorizationContext {
@@ -176,6 +190,7 @@ export interface TicketRecordRow {
   board_id: string | null;
   assigned_team_id: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   billing_profile_id?: string | null;
   attributes?: Record<string, unknown> | null;
 }
@@ -195,6 +210,7 @@ async function resolveTicketRecord(
       'board_id',
       'assigned_team_id',
       'contact_name_id',
+      'contact_group_id',
       'billing_profile_id',
       'attributes',
     )) as TicketRecordRow | undefined;
@@ -209,10 +225,46 @@ async function resolveTicketRecord(
  * 403). Returns the resolved row so callers can reuse it.
  */
 /**
- * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
- * invoice its charges land on (its billing profile).
+ * The columns of a ticket that decide where it sits (its client, its board, the contact it is for and the contact
+ * group it is shared with) and which invoice its charges land on (its billing profile).
  */
-export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id'>;
+export type TicketProposedPlacement = Pick<
+  Partial<ITicket>,
+  'client_id' | 'board_id' | 'contact_name_id' | 'contact_group_id' | 'billing_profile_id'
+>;
+
+/**
+ * The refusal of `TicketContactGroupError` (shared/lib/tickets/ticketContactGroup.ts, which this package cannot
+ * import): same code, so a group outside the caller's scope reads exactly like one that does not exist.
+ */
+class TicketContactGroupScopeError extends Error {
+  readonly code = 'TICKET_CONTACT_GROUP_UNAVAILABLE';
+  readonly field = 'contact_group_id';
+  readonly messageKey = 'features/tickets:errors.action.contactGroupUnavailable';
+
+  constructor() {
+    super("This contact group is not available for the ticket's client. Choose another group.");
+    this.name = 'TicketContactGroupError';
+  }
+}
+
+/**
+ * A caller whose client scope is narrowed may only set a contact group of a client in that scope. Whether the group
+ * belongs to the ticket's own client is the writers' own check (`ticketContactGroup.ts`).
+ */
+export async function assertTicketContactGroupInScope(
+  conn: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  groupId: string | null | undefined,
+): Promise<void> {
+  if (!groupId) return;
+  const scope = await createClientScopeContext(conn, tenant, user);
+  if (!(await scope.narrowing('client')).narrowed) return;
+  const group = await tenantScopedTable(conn, tenant, 'client_portal_visibility_groups')
+    .where({ group_id: groupId }).first('client_id');
+  if (!group || !(await scope.permits('client', group.client_id))) throw new TicketContactGroupScopeError();
+}
 
 async function assertProposedPlacementAllowed(
   trx: Conn,
@@ -224,7 +276,7 @@ async function assertProposedPlacementAllowed(
   proposed: TicketProposedPlacement,
 ): Promise<void> {
   const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id'] as const) {
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
   const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
@@ -238,6 +290,11 @@ async function assertProposedPlacementAllowed(
     const contact = await tenantScopedTable(trx, tenant, 'contacts')
       .where({ contact_name_id: proposed.contact_name_id }).first('client_id');
     allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
+  }
+  if (allowed && proposed.contact_group_id && proposed.contact_group_id !== current.contact_group_id) {
+    const group = await tenantScopedTable(trx, tenant, 'client_portal_visibility_groups')
+      .where({ group_id: proposed.contact_group_id }).first('client_id');
+    allowed = Boolean(group && record.clientId && group.client_id === record.clientId);
   }
   if (!allowed) throw new Error('Permission denied: Cannot access ticket');
 
@@ -272,8 +329,8 @@ export async function authorizeTicketRecordAccess(input: {
    * The placement an `update` would leave the ticket in. For a subject a built-in rule resolver governs (a
    * co-managed seat technician) the ticket as the write leaves it must also be allowed, and a contact the write
    * sets must belong to the ticket's client (read from the database). The decision above reads the stored row,
-   * so without this a subject could move a ticket they may work to a board or client they may not. Nothing
-   * else is evaluated, and no statement is issued, for any subject no resolver governs.
+   * so without this a subject could move a ticket they may work to a board or client they may not. For any
+   * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
@@ -316,6 +373,9 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   if (input.action === 'update' && input.proposed) {
+    if (input.proposed.contact_group_id && input.proposed.contact_group_id !== ticket.contact_group_id) {
+      await assertTicketContactGroupInScope(input.trx, input.tenant, input.user, input.proposed.contact_group_id);
+    }
     await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
   }
 
@@ -329,6 +389,144 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   return ticket;
+}
+
+/** The columns of a ticket that name a client, or a record belonging to one. */
+export type TicketDestinationPatch = Pick<
+  Partial<ITicket>,
+  'client_id' | 'contact_name_id' | 'contact_group_id' | 'location_id' | 'billing_profile_id'
+>;
+
+/** Records a ticket points at that must belong to its client. Each column is also its table's id column. */
+const TICKET_CLIENT_RECORDS = [
+  { field: 'contact_name_id', table: 'contacts',
+    message: 'Invalid contact: Contact does not belong to the selected client' },
+  { field: 'location_id', table: 'client_locations',
+    message: 'Invalid location: Location does not belong to the selected client' },
+  { field: 'billing_profile_id', table: 'client_billing_profiles',
+    message: 'Invalid billing profile: Profile does not belong to the selected client' },
+] as const;
+
+export type TicketDestinationClearedFields = Partial<Record<(typeof TICKET_CLIENT_RECORDS)[number]['field'], null>>;
+
+/** A write that would leave the ticket pointing at another client's record. `field` is the request key at fault. */
+export class TicketDestinationOwnershipError extends Error {
+  constructor(readonly field: keyof TicketDestinationPatch, message: string) {
+    super(message);
+    this.name = 'TicketDestinationOwnershipError';
+  }
+}
+
+/**
+ * The destination gate of a ticket update: may this actor put the ticket where the patch leaves it, and do the records
+ * linked to the ticket belong to the client it ends up with? Call it with the locked row, before any write. Issues no
+ * statement when client, contact, location and billing profile are all unchanged, so existing mismatches do not block
+ * unrelated edits. The board is judged as stored: a board move is not a destination change.
+ *
+ * Returns the linked columns the write must also set to null: values the patch omits that belong to another client
+ * once the client changes. The contact group is judged as it will be written (dropped by a client change unless one is
+ * supplied), but validating and clearing it stays with `ticketContactGroup.ts`, which every writer also calls.
+ *
+ * Throws {@link TicketRecordAccessDeniedError} when the destination is outside the actor's scope (checked first, so an
+ * ownership or asset message never tells them about a client they cannot see), and
+ * {@link TicketDestinationOwnershipError} when a linked record belongs to another client.
+ */
+export async function assertTicketDestinationAllowed(input: {
+  trx: Conn;
+  tenant: string;
+  user: IUserWithRoles;
+  current: TicketRecordRow & { location_id?: string | null };
+  /** `undefined` is "not supplied"; an empty string is null. */
+  proposed: TicketDestinationPatch;
+}): Promise<TicketDestinationClearedFields> {
+  const { trx, tenant, user, current, proposed } = input;
+  const next: TicketRecordRow & { location_id?: string | null } = { ...current };
+  const changed = new Set<keyof TicketDestinationPatch>();
+  for (const key of ['client_id', 'contact_name_id', 'location_id', 'billing_profile_id'] as const) {
+    if (proposed[key] === undefined) continue;
+    const value = proposed[key] || null;
+    if (value !== (current[key] ?? null)) changed.add(key);
+    next[key] = value;
+  }
+  if (changed.size === 0) return {};
+  const clientChanged = changed.has('client_id');
+  const clientId = next.client_id ?? null;
+  // The group follows `prepareTicketContactGroupPatch`: the supplied one, otherwise none once the client changes.
+  if (proposed.contact_group_id !== undefined) next.contact_group_id = proposed.contact_group_id || null;
+  else if (clientChanged) next.contact_group_id = null;
+
+  // May the actor choose this destination? The same client and contact scope the pickers apply.
+  const requestCache = new RequestLocalAuthorizationCache();
+  const clientScope = await createClientScopeContext(trx, tenant, user, requestCache);
+  if (clientChanged) {
+    const permitted = clientId
+      ? await clientScope.permits('client', clientId)
+      // A client-restricted actor may not leave a ticket with no client.
+      : !(await clientScope.narrowing('client')).narrowed;
+    if (!permitted) throw new TicketRecordAccessDeniedError();
+  }
+  if (changed.has('contact_name_id') && next.contact_name_id
+    && !(await clientScope.permits('contact', next.contact_name_id))) {
+    throw new TicketRecordAccessDeniedError();
+  }
+
+  // Which linked records would not belong to the resulting client? Decided here, reported only after the scope check,
+  // so that check judges the ticket as the write would leave it.
+  const cleared: TicketDestinationClearedFields = {};
+  let mismatch: TicketDestinationOwnershipError | undefined;
+  for (const { field, table, message } of TICKET_CLIENT_RECORDS) {
+    const supplied = proposed[field] !== undefined;
+    // A supplied value is checked when it changes, or when the client under it does.
+    if (!clientChanged && !changed.has(field)) continue;
+    const id = next[field];
+    if (!id) continue;
+    const row = await tenantScopedTable(trx, tenant, table).where({ [field]: id }).first('client_id');
+    if (row && (row.client_id ?? null) === clientId) continue;
+    if (supplied) mismatch ??= new TicketDestinationOwnershipError(field, message);
+    else {
+      cleared[field] = null;
+      next[field] = null;
+    }
+  }
+
+  // The ticket as the write leaves it must be one the actor may update. This covers bundles that restrict `ticket`
+  // without restricting `client`.
+  const context = await createTicketAuthorizationContext(trx, tenant, user);
+  const decision = await context.authorizationKernel.authorizeMutation({
+    subject: context.authorizationSubject,
+    resource: { type: 'ticket', action: 'update', id: current.ticket_id },
+    record: toTicketAuthorizationRecord(next as Partial<ITicket>),
+    selectedBoardIds: context.selectedBoardIds,
+    contactVisibility: context.contactVisibility,
+    requestCache,
+    knex: trx as Knex,
+  });
+  if (!decision.allowed) throw new TicketRecordAccessDeniedError();
+
+  if (mismatch) throw mismatch;
+
+  if (clientChanged) {
+    // MSP-owned assets are exempt: a loaner can sit on a customer's ticket.
+    const db = tenantDb(trx, tenant);
+    const query = db.table('asset_associations as aa')
+      .where({ 'aa.entity_type': 'ticket', 'aa.entity_id': current.ticket_id, 'a.ownership': 'client' });
+    db.tenantJoin(query, 'assets as a', 'a.asset_id', 'aa.asset_id');
+    if (clientId) {
+      query.where(function otherClients(this: Knex.QueryBuilder) {
+        this.whereNull('a.client_id').orWhere('a.client_id', '<>', clientId);
+      });
+    }
+    const row = await query.countDistinct({ count: 'aa.asset_id' }).first();
+    const count = Number((row as { count?: string | number } | undefined)?.count ?? 0);
+    // A count only: the actor may not be allowed to see the assets.
+    if (count > 0) {
+      throw new TicketDestinationOwnershipError('client_id',
+        `Invalid asset: ${count} linked ${count === 1 ? 'asset belongs' : 'assets belong'} to another client. `
+        + 'Unlink before changing the client.');
+    }
+  }
+
+  return cleared;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

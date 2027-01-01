@@ -22,9 +22,11 @@ import {
   type EffectiveRecurringUnitPricing,
 } from '@alga-psa/shared/billingClients/recurringUnitPricing';
 import {
+  resolveMemberRate,
   selectEffectiveServicePrice,
   type ServicePriceRateRow,
 } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
+import { loadFixedLineRateInputs } from './pricing/loadFixedLineRateInputs';
 import {
   computeRecurringUnitMidPeriodAdjustment,
   computeRecurringUnitMultiSegmentAdjustments,
@@ -148,12 +150,14 @@ async function resolveClientSeatBoundaryOnOrAfter(
   trx: Knex.Transaction,
   tenant: string,
   assignment: { client_id: string; start_date: unknown },
+  contractLineId: string,
   target: string,
 ): Promise<string> {
   const clientSchedule = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
   const schedule = await resolveRecurringLineSchedule(trx, tenant, {
     clientId: assignment.client_id,
     clientCycle: clientSchedule.billingCycle,
+    contractLineId,
   });
   const { billingCycle } = schedule;
   const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);
@@ -245,7 +249,7 @@ export async function resolveNextUnbilledSeatBoundary(params: {
       // cycle change. Their stored frequency can also be a legacy mismatch:
       // the client's schedule, not that label, determines the next boundary.
       const target = boundary.toString() > today ? boundary.toString() : today;
-      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, target);
+      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, contractLineId, target);
     }
     const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
     const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
@@ -254,6 +258,106 @@ export async function resolveNextUnbilledSeatBoundary(params: {
     return boundary.toString();
   }
   return toBoundaryDay(nextUnbilled.service_period_start);
+}
+
+/**
+ * The date saved unit pricing should be read at for display. Normally `asOf`.
+ * A line that has never billed can have its first service period start after
+ * `asOf` (a later client billing cycle or line start date); the save writes its
+ * revision there, and no earlier rate will ever bill, so read at that boundary.
+ * A line with billed history keeps `asOf`: a scheduled rate is not yet current.
+ */
+export async function resolveUnitPricingViewDate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  asOf: string;
+}): Promise<string> {
+  const { trx, tenant, contractLineId, asOf } = params;
+  const laterRevision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where({ contract_line_id: contractLineId })
+    .where('effective_period_start', '>', asOf)
+    .first('revision_id');
+  if (!laterRevision) return asOf;
+
+  const billedPeriod = await whereSeatPeriodProtected(
+    tenantScopedTable(trx, tenant, 'recurring_service_periods')
+      .where({ obligation_id: contractLineId }),
+    '',
+  ).first('record_id');
+  if (billedPeriod) return asOf;
+
+  const firstBoundary = await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
+  return firstBoundary && firstBoundary > asOf ? firstBoundary : asOf;
+}
+
+/**
+ * The next unit rate saved on a line that is not yet in effect at `viewDate`:
+ * the first later line-wide revision whose resolved rate differs from the rate
+ * in force at `viewDate`, priced by the invoice engine's member resolver.
+ * Catalog price movements under an unchanged catalog policy are not reported.
+ * A current rate that cannot be priced differs from any known later rate.
+ * Returns null when there is no such change, or when the later rate to be
+ * reported cannot be priced. Display only.
+ */
+export async function resolveUpcomingUnitRate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  serviceId: string;
+  configId: string;
+  kind: RecurringUnitKind;
+  viewDate: string;
+}): Promise<{ rateCents: number; effectiveDate: string } | null> {
+  const { trx, tenant, contractLineId, serviceId, configId, kind, viewDate } = params;
+  const laterRevisions: Array<{ effective_period_start: unknown }> = await tenantScopedTable(
+    trx, tenant, 'contract_line_unit_pricing_revisions',
+  )
+    .where({ contract_line_id: contractLineId, service_id: serviceId, config_id: configId })
+    .where('effective_period_start', '>', viewDate)
+    .orderBy('effective_period_start', 'asc')
+    .select('effective_period_start');
+  if (laterRevisions.length === 0) return null;
+
+  const bundle = (await loadFixedLineRateInputs(trx, tenant, [contractLineId])).get(contractLineId);
+  const member = bundle?.planServices.find(
+    (candidate) => candidate.service_id === serviceId && candidate.config_id === configId,
+  );
+  if (!bundle || !member) return null;
+
+  const rateAt = (date: string) => {
+    const input = {
+      period: { start: date, end: date },
+      currency: bundle.currency,
+      revisions: bundle.revisions,
+      catalogPrices: bundle.catalogPrices,
+      tenantDefaultCurrency: bundle.tenantDefaultCurrency,
+    };
+    const resolved = resolveMemberRate(input, member);
+    // No source at all means no override, so the member follows the catalog.
+    const isCatalog = resolved.pricePolicy === 'catalog'
+      || resolved.source === null
+      || resolved.source === 'catalog'
+      || resolved.source === 'catalog_legacy';
+    // The engine bills a catalog-policy product revision from the currency
+    // price only, never the legacy `default_rate`.
+    const rateCents = kind === 'product' && resolved.pricePolicy === 'catalog'
+      ? resolveMemberRate(input, { ...member, default_rate: null }).rateCents
+      : resolved.rateCents;
+    return { rateCents, isCatalog };
+  };
+
+  const current = rateAt(viewDate);
+  for (const revision of laterRevisions) {
+    const effectiveDate = toBoundaryDay(revision.effective_period_start);
+    const later = rateAt(effectiveDate);
+    if (current.isCatalog && later.isCatalog) continue;
+    if (later.rateCents === null) return null;
+    if (later.rateCents !== current.rateCents) {
+      return { rateCents: later.rateCents, effectiveDate };
+    }
+  }
+  return null;
 }
 
 async function hasMultipleActiveAssignments(
@@ -520,7 +624,7 @@ export async function validateProspectivePricingBoundary(
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
-    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, boundary) !== boundary) {
+    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, lineId, boundary) !== boundary) {
       return 'Choose a canonical service-period boundary for this contract cadence.';
     }
     return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
@@ -573,6 +677,7 @@ async function resolveClientAssignmentServicePeriodForDate(params: {
     const schedule = await resolveRecurringLineSchedule(trx, tenant, {
       clientId: assignment.client_id,
       clientCycle: clientSchedule.billingCycle,
+      contractLineId,
     });
     const { billingCycle } = schedule;
     const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);

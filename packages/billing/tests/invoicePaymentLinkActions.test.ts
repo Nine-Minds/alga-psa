@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   allowed: true,
   tenantFilter: vi.fn(),
   delegation: null as null | Record<string, unknown>,
+  processing: null as null | 'card' | 'bank',
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -21,12 +22,20 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
-  getConnection: vi.fn(async () => ({})),
+  getConnection: vi.fn(async () => ({
+    // This CE fixture has a provider bridge but no persisted EE collection tables.
+    raw: vi.fn(async (_sql: string, [table]: string[]) => ({
+      rows: [{ exists: mocks.processing !== null && table === 'public.invoice_autopay_attempts' }],
+    })),
+  })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
-      return { where: () => ({ first: async () => mocks.invoice }) };
+      return { where: (filter: { is_ach?: boolean }) => ({
+        first: async () => name !== 'invoice_autopay_attempts' ? mocks.invoice
+          : (filter.is_ach ? mocks.processing === 'bank' : mocks.processing) ? { attempt_id: 'attempt-1' } : undefined,
+      }) };
     },
   }),
 }));
@@ -64,6 +73,7 @@ describe('getInvoicePaymentLinkAction', () => {
     mocks.origin = 'https://app.example.test';
     mocks.allowed = true;
     mocks.delegation = null;
+    mocks.processing = null;
     mocks.tenantFilter.mockClear();
     mocks.paymentService = {
       hasEnabledProvider: vi.fn(async () => true),
@@ -95,11 +105,26 @@ describe('getInvoicePaymentLinkAction', () => {
     ['unfinalized', { status: 'draft', finalized_at: null }, 'invoice-not-finalized'],
     ['credit note', { invoice_type: 'credit_note' }, 'credit-note'],
     ['offline payment method', { payment_method: 'check' }, 'offline-payment-method'],
+    // alga-2026-0002746: the checkout would quote the provisional number.
+    ['number-pending (Xero)', { invoice_number_source: 'pending_external' }, 'invoice-number-pending'],
   ])('returns a reason and no URL for a %s invoice', async (_label, patch, reason) => {
     mocks.invoice = { ...openInvoice, ...patch };
     const result: any = await getInvoicePaymentLinkAction('inv-1');
     expect(result.reason).toBe(reason);
     expect(result.message).toEqual(expect.any(String));
+    expect(result.url).toBeUndefined();
+  });
+
+  it('offers the link again once Xero has numbered the invoice', async () => {
+    mocks.invoice = { ...openInvoice, invoice_number_source: 'external' };
+    const result: any = await getInvoicePaymentLinkAction('inv-1');
+    expect(result.url).toMatch(/^https:\/\/app\.example\.test\/pay\/tok\./);
+  });
+
+  it.each([['bank', 'algapay-payment-pending'], ['card', 'link-unavailable']] as const)('withholds the link while a %s charge is processing', async (kind, reason) => {
+    mocks.processing = kind;
+    const result: any = await getInvoicePaymentLinkAction('inv-1');
+    expect(result.reason).toBe(reason);
     expect(result.url).toBeUndefined();
   });
 

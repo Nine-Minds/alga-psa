@@ -136,15 +136,16 @@ export async function initiateCalendarOAuthImpl(
       return { success: false, error: 'Forbidden: calendar integrations are not available in the client portal' };
     }
 
-    if (params.calendarProviderId) {
-      const owned = await getOwnedCalendarProviderOrNull({
-        tenant,
-        userId: user.user_id,
-        calendarProviderId: params.calendarProviderId,
-        includeSecrets: true,
-      });
-      if (!owned) return { success: false, error: 'Forbidden: calendar provider not found or not owned by user' };
+    if (!params.calendarProviderId) {
+      return { success: false, error: 'A calendar provider is required to start authorization' };
     }
+    const owned = await getOwnedCalendarProviderOrNull({
+      tenant,
+      userId: user.user_id,
+      calendarProviderId: params.calendarProviderId,
+      includeSecrets: true,
+    });
+    if (!owned) return { success: false, error: 'Forbidden: calendar provider not found or not owned by user' };
 
     const { provider, calendarProviderId, redirectUri: requestedRedirectUri, isPopup } = params;
     const secretProvider = await getSecretProviderInstance();
@@ -200,6 +201,7 @@ export async function initiateCalendarOAuthImpl(
 
     const state = {
       tenant,
+      userId: user.user_id,
       provider,
       calendarProviderId,
       nonce: generateCalendarNonce(),

@@ -1,3 +1,5 @@
+import type { BillingCycleType } from '@alga-psa/types';
+
 /**
  * The one place that knows what a billing frequency means under CLIENT cadence.
  *
@@ -77,6 +79,17 @@ export function canonicalCadenceName(value: string | null | undefined): string |
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
+/** Every cycle a client or a billing profile can bill on. */
+export const BILLING_CYCLES: readonly BillingCycleType[] = [
+  'weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually',
+];
+
+/** The cycle a billing profile sets, or null to inherit. Unknown legacy text inherits. */
+export function profileBillingCycle(value: string | null | undefined): BillingCycleType | null {
+  const canonical = canonicalCadenceName(value);
+  return BILLING_CYCLES.find((cycle) => cycle === canonical) ?? null;
+}
+
 /**
  * {@link canonicalCadenceName} as SQL, for the queries that must fold a cadence
  * spelling in the database: the mismatch audit (so it returns the mismatching
@@ -99,6 +112,32 @@ export const canonicalCadenceSql = (expression: string): string => {
     .map(([alias, canonical]) => `when '${alias}' then '${canonical}'`)
     .join(' ');
   return `(case ${normalized} ${whens} else ${normalized} end)`;
+};
+
+/**
+ * The cycle a client-cadence line bills on, for a query that has joined the
+ * client and its billing profiles: `buildLineInvoiceProfileResolver`'s rule in
+ * SQL. Each argument is a table alias of `client_billing_profiles`; `clientCycle`
+ * is a column. A profile's unknown legacy text inherits, as in
+ * `profileBillingCycle`. Pass only trusted SQL.
+ */
+export const lineBillingCycleSql = (aliases: {
+  lineProfile: string;
+  contractProfile: string;
+  defaultProfile: string;
+  clientCycle: string;
+}): string => {
+  const { lineProfile, contractProfile, defaultProfile, clientCycle } = aliases;
+  const cycleOf = (profile: string) => {
+    const cycle = canonicalCadenceSql(`${profile}.billing_cycle`);
+    return `(CASE WHEN ${cycle} IN (${BILLING_CYCLES.map((name) => `'${name}'`).join(', ')}) THEN ${cycle} END)`;
+  };
+  return `COALESCE(CASE
+    WHEN ${lineProfile}.billing_profile_id IS NOT NULL
+      AND NOT (${lineProfile}.is_active AND ${lineProfile}.bills_separately) THEN ${cycleOf(defaultProfile)}
+    WHEN ${lineProfile}.billing_profile_id IS NOT NULL THEN ${cycleOf(lineProfile)}
+    WHEN ${contractProfile}.is_active AND ${contractProfile}.bills_separately THEN ${cycleOf(contractProfile)}
+    ELSE ${cycleOf(defaultProfile)} END, ${clientCycle})`;
 };
 
 /** True when a line frequency and a client billing cycle name the same cadence. */
@@ -125,6 +164,9 @@ export function isSupportedContractCadenceFrequency(value: string | null | undef
  * so the stored frequency is not what gets charged. A reader that prints the
  * stored value next to the rate tells the customer the wrong period; one that
  * steps a ledger by it simulates invoices nobody will receive.
+ *
+ * A billing profile can set its own cycle for the lines it invoices: pass that
+ * one (`loadLineCycleOverrides`) in place of the client's where it applies.
  */
 export function effectiveBillingCadence(
   line: { cadence_owner?: string | null; billing_frequency?: string | null },
@@ -208,7 +250,7 @@ export function clientCadenceFrequencyNotAllowedMessage(
   clientBillingCycle: string,
 ): string {
   return (
-    `This line invoices on the client billing schedule (${clientBillingCycle}), so its rate is charged once per ` +
+    `This line's billing cycle is ${clientBillingCycle}, so its rate is charged once per ` +
     `${clientBillingCycle} period and the ${authoredFrequency} frequency would be ignored. ` +
     `Either price the line per ${clientBillingCycle} period, or switch it to the contract's own schedule to bill ${authoredFrequency}.`
   );
@@ -219,9 +261,9 @@ export function unsupportedContractCadenceFrequencyMessage(
   clientBillingCycle: string,
 ): string {
   return (
-    `The ${authoredFrequency} frequency cannot be billed here: the client's billing schedule is ${clientBillingCycle}, ` +
+    `The ${authoredFrequency} frequency cannot be billed here: this line's billing cycle is ${clientBillingCycle}, ` +
     `and the contract's own schedule supports ${supportedFrequenciesInEnglish()} billing frequencies only. ` +
-    `Price the line per ${clientBillingCycle} period, or change the client's billing schedule.`
+    `Price the line per ${clientBillingCycle} period, or change that billing cycle.`
   );
 }
 

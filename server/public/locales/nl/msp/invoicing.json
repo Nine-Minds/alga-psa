@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecteer bovenliggende groepen of individuele rijen om het genereren van facturen te beheren.",
       "filterPlaceholder": "Filter gereed-voor-factuurrijen",
       "dateRange": "Factuurvenster",
-      "search": "Zoeken",
       "groupedPreviewUnavailable": "Preview ondersteunt gegroepeerde selecties; direct \"Genereren uit voorbeeld\" blijft slechts een enkele selectie.",
       "selectionHintCombined": "1 factuur als ouder is geselecteerd",
       "selectionHintSeparate": "Selecteer artikelen afzonderlijk",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog niet verschuldigd"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster open",
       "charge": "Type",
       "currency": "Valuta",
-      "any": "alle",
-      "clear": "Wissen",
+      "any": "Alle",
       "countSummary": "{{groups}} groep(en) · {{obligations}} post(en)"
     },
     "lateTime": {
@@ -344,6 +341,15 @@
       },
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
       "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
+    },
+    "inactiveLineWork": {
+      "title": "Niet gefactureerd: werk op inactieve contractregels",
+      "description": "Deze goedgekeurde tijd en dit verbruik zijn nooit gefactureerd en de contractregel is verwijderd of gedeactiveerd. Zolang de regel inactief is, komen ze op geen enkele factuur.",
+      "columns": {
+        "contractLine": "Contractregel",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u"
     },
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
@@ -392,7 +398,7 @@
       "all": "Regels"
     },
     "actions": {
-      "addCharge": "Voeg kosten toe",
+      "addCharge": "Kosten toevoegen",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
       "processing": "Verwerken...",
@@ -432,6 +438,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Het standaardbelastingtarief kan niet op deze klant worden toegepast. Controleer het standaardtarief en de belastinginstellingen van de klant en probeer het opnieuw.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
       "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
@@ -673,7 +680,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Terugkerende serviceperioden",
     "description": "Bekijk de periodieke factuurdekkingsperioden voor een klantcontractregel, los op waarom werk wel of niet moet worden gedaan, en inspecteer de factuurgeschiedenis die is gekoppeld aan factuurdetailrijen.",
     "fields": {
       "scheduleSelect": "Kies een schema",
@@ -768,6 +774,8 @@
       "integrity_repair": "Gerepareerd voor integriteit",
       "invoice_linkage_repair": "Hersteld na correctie van factuurkoppeling",
       "admin_correction": "Administratief gecorrigeerd",
+      "contract_line_inactive": "Contractregel was inactief",
+      "contract_line_fee_discarded": "Bedrag vervallen bij het verwijderen van de contractregel",
       "initial_materialization": "Gegenereerd op basis van broncadans",
       "backfill_materialization": "Gegenereerd tijdens het aanvullen",
       "hourly_usage_arrears_repair": "Omgezet naar facturering achteraf (uur- en verbruiksregels worden achteraf gefactureerd)",
@@ -817,12 +825,9 @@
     }
   },
   "billingCycles": {
-    "title": "Factureringscycli",
-    "tooltip": "Configureer factureringsschema's voor klanten en bekijk een voorbeeld van de factuurvensters die ze creëren voor terugkerende services op basis van klantfrequentie.",
-    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
+    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Een facturatieprofiel kan een eigen cyclus hebben; deze lijst toont de cyclus waarop het standaardprofiel van de klant wordt gefactureerd. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
-    "search": "Zoeken",
     "loading": "Factureringscycli laden",
     "errors": {
       "loadFailed": "Kan gegevens niet ophalen. Probeer het later opnieuw."
@@ -989,6 +994,7 @@
         "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
         "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
         "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "invoice-number-pending": "Deze factuur wacht nog op het factuurnummer van Xero. Exporteer de factuur naar Xero voordat u een betaallink deelt.",
         "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
         "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
@@ -1139,7 +1145,6 @@
     }
   },
   "templates": {
-    "title": "Factuurlay-outs",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Type",
@@ -1157,7 +1162,7 @@
       "setDefault": "Instellen als standaard",
       "delete": "Verwijderen",
       "openMenu": "Menu openen",
-      "create": "Maak een nieuwe lay-out"
+      "create": "Nieuwe lay-out"
     },
     "loading": "Factuurlay-outs laden",
     "values": {
@@ -1316,7 +1321,9 @@
       "notConfigured": "Er is geen e-mailadres geconfigureerd voor deze client.",
       "billingProfile": "Factureringsprofiel",
       "billingProfileNamed": "Factureringsprofiel: {{name}}",
-      "billingProfileDefault": "het standaardprofiel van de klant"
+      "billingProfileDefault": "het standaardprofiel van de klant",
+      "onlyCopies_one": "Geen hoofdontvanger. {{count}} persoon is ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig.",
+      "onlyCopies_other": "Geen hoofdontvanger. {{count}} personen zijn ingesteld om een kopie te krijgen, maar voor de factuur is eerst een contactpersoon voor facturering of een facturerings-e-mailadres nodig."
     },
     "fields": {
       "due": "Vervaldatum",
@@ -1431,7 +1438,6 @@
       "descriptionOptional": "Beschrijving (optional)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling voor toekomstige diensten"
     },
     "errors": {
@@ -1461,7 +1467,6 @@
     }
   },
   "hub": {
-    "title": "Facturatie",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Concepten",
@@ -1484,7 +1489,8 @@
       "viewInQuickBooks": "Bekijken in QuickBooks",
       "viewInXero": "Bekijken in Xero",
       "xeroNumberPrefix": "Xero-nr. "
-    }
+    },
+    "numberPending": "Nummer van Xero in afwachting"
   },
   "templateManager": {
     "title": "Factuursjabloonbeheerder",
@@ -1958,7 +1964,7 @@
         "defaultLabel": "Bijlage",
         "title": "Titel",
         "items": "Items",
-        "add": "Toevoegen",
+        "add": "Bijlage toevoegen",
         "empty": "Geen bijlagen gedefinieerd."
       },
       "media": {
@@ -3415,10 +3421,10 @@
       "pipeline": {
         "title": "Transformatieketen",
         "description": "Bewerkingen worden van boven naar beneden uitgevoerd.",
-        "addFilter": "+ Filter toevoegen",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Groep",
-        "addAggregate": "+ Aggregatie",
+        "addFilter": "Filter toevoegen",
+        "addSort": "Sortering toevoegen",
+        "addGroup": "Groep toevoegen",
+        "addAggregate": "Aggregatie toevoegen",
         "empty": "Voeg bewerkingen toe om de transformatieketen op te bouwen.",
         "moveUp": "{{operation}} omhoog verplaatsen",
         "moveDown": "{{operation}} omlaag verplaatsen",
@@ -3437,13 +3443,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwijderen",
         "direction": "Richting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Sorteersleutel toevoegen",
         "groupField": "Groeperingsveld",
         "groupLabel": "Label (optioneel)",
         "aggregation": "Aggregatie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregatie toevoegen"
+        "addAggregation": "Aggregatie toevoegen"
       },
       "output": {
         "title": "Uitvoervoorbeeld",
@@ -3553,7 +3559,7 @@
       },
       "columns": {
         "title": "Tabelkolommen",
-        "add": "+ Kolom",
+        "add": "Kolom toevoegen",
         "quickAdd": "Snel toevoegen:",
         "newColumnHeader": "Nieuwe kolom",
         "empty": "Er zijn geen kolommen gedefinieerd. Voeg ten minste één kolom toe.",
@@ -3567,13 +3573,13 @@
         "type": "Type",
         "width": "Breedte",
         "stackedLines": "Gestapelde regels",
-        "addLine": "+ Regel",
+        "addLine": "Regel toevoegen",
         "clearLines": "Enkele regel",
         "stackedLinesHint": "Elke niet-lege regel wordt op een eigen rij weergegeven. Wanneer alle regels leeg zijn, wordt de hierboven vermelde bindingssleutel van de kolom weergegeven.",
         "removeLine": "Regel {{index}} verwijderen",
         "valueLabels": "Tekst voor waarden",
-        "addKnownValues": "+ Bekende waarden",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Bekende waarden toevoegen",
+        "addValueLabel": "Waarde toevoegen",
         "valueLabelsHint": "Kies de woorden die voor een waarde worden afgedrukt, bijvoorbeeld true → Inbegrepen. Een leeg label drukt niets af.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",
@@ -3677,7 +3683,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Indelingen voor {{type}}",
-    "description": "Ontwerp de indelingen waarmee pdf’s en voorbeelden voor {{type}} worden weergegeven.",
     "availableLayouts": "Beschikbare indelingen",
     "actions": {
       "newLayout": "Nieuwe indeling",
@@ -3841,6 +3846,7 @@
       "emailNotConfigured": "E-mail is niet geconfigureerd. Configureer de e-mailinstellingen bij Instellingen voordat u facturen verstuurt.",
       "schedulePdfFailed": "Het genereren van factuur-pdf’s kon niet worden gestart. Probeer het opnieuw.",
       "scheduleEmailFailed": "Het e-mailen van facturen kon niet worden gestart. Probeer het opnieuw.",
+      "invoiceNumberPending": "Deze factuur wacht op haar factuurnummer van Xero. Exporteer de factuur naar Xero, of wacht op de volgende synchronisatie, voordat u hem verzendt.",
       "recipientFailed": "De ontvangergegevens voor deze factuur konden niet worden geladen.",
       "sendFailed": "De factuur kon niet per e-mail worden verzonden. Probeer het opnieuw."
     },

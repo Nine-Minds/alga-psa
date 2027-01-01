@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function SecretsSettingsRoute() {
   return (
-    <SettingsTab tabId="secrets">
+    <SettingsTab tabId="secrets" ownFrame>
       <SecretsManagement />
     </SettingsTab>
   );

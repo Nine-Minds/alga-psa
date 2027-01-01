@@ -44,6 +44,46 @@ interface PersistAttachmentInput {
   maxAttachmentBytes?: number | null;
 }
 
+/**
+ * Where a persisted buffer came from, which decides the types its content may be. Required so that
+ * no path reaches the ingest without saying whether a sender chose the bytes.
+ */
+type InboundArtifactPolicy =
+  /** A file the sender attached: the storage upload policy. */
+  | { origin: 'attachment'; allowedMimeTypes: string[] }
+  /** An image from the body (CID or data URL). The sender chose its bytes and label too. */
+  | { origin: 'embedded-image'; allowedMimeTypes: string[] }
+  /** The `.eml` archive, whose type product code chose: the only origin that is not sniffed. */
+  | { origin: 'original-email' };
+
+/** Image types kept inline even when the upload policy does not list them. */
+const EMBEDDED_RASTER_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+  'image/heic',
+];
+
+function embeddedImageAllowedMimeTypes(policyMimeTypes: string[]): string[] {
+  const policyImageTypes = policyMimeTypes
+    .map((entry) => entry.trim().toLowerCase())
+    .map((entry) => (entry === '*/*' ? 'image/*' : entry))
+    .filter((entry) => entry.startsWith('image/'));
+  return [...EMBEDDED_RASTER_MIME_TYPES, ...policyImageTypes];
+}
+
+async function resolveInboundArtifactPolicy(
+  origin: 'attachment' | 'embedded-image'
+): Promise<InboundArtifactPolicy> {
+  const { getUploadPolicy } = await import('@alga-psa/storage/config/storage');
+  const { allowedMimeTypes } = await getUploadPolicy();
+  return origin === 'attachment'
+    ? { origin, allowedMimeTypes }
+    : { origin, allowedMimeTypes: embeddedImageAllowedMimeTypes(allowedMimeTypes) };
+}
+
 interface PersistOriginalEmailInput {
   tenantId: string;
   providerId: string;
@@ -317,9 +357,9 @@ async function validateInboundAttachmentUpload(input: {
 }
 
 /**
- * Validate a product-generated artifact (the original `.eml`, synthetic
- * embedded images) against the shared size ceiling only — the tenant
- * attachment allow-list never applies. Same runtime-safe subpath as the
+ * Check the shared size ceiling only; no type is judged here. For the original
+ * `.eml`, which the attachment allow-list never applies to, and for embedded
+ * images, whose content the ingest judges. Same runtime-safe subpath as the
  * user-upload validator.
  */
 async function validateInboundSystemArtifact(fileSize: number): Promise<StoragePolicyCheck> {
@@ -910,8 +950,17 @@ async function persistDocumentForBuffer(args: {
   fileName: string;
   mimeType: string;
   buffer: Buffer;
+  policy: InboundArtifactPolicy;
   clientVisibleOverride?: boolean;
-}): Promise<{ success: boolean; message?: string; documentId?: string; fileId?: string }> {
+}): Promise<{
+  success: boolean;
+  skipped?: boolean;
+  reason?: 'type_not_allowed' | 'too_large';
+  message?: string;
+  documentId?: string;
+  fileId?: string;
+  contentType?: string;
+}> {
   const storageModule: any = await import('@alga-psa/storage/StorageProviderFactory');
   const StorageProviderFactory = storageModule.StorageProviderFactory;
   const generateStoragePath = storageModule.generateStoragePath;
@@ -921,8 +970,8 @@ async function persistDocumentForBuffer(args: {
   const storagePath = generateStoragePath(args.tenantId, '', safeFileName);
 
   // The buffer goes through the streaming ingest so the byte guard, the write session and the
-  // content hash live in one place. The type was already judged by validateInbound* above (the
-  // allowlist does not apply to product-generated artifacts), so the ingest skips its own type check.
+  // content hash live in one place. The checks above judged only the sender's label and the size;
+  // the ingest sniffs the content against the origin's allowlist.
   let uploadResult: { path: string };
   let contentSha256: string;
   let storedSize: number;
@@ -930,17 +979,55 @@ async function persistDocumentForBuffer(args: {
   let storedMime: string;
   try {
     const { ingestToWriteSession } = await import('@alga-psa/storage/ingest/pipeline');
+    const { isUploadContentTypeError } = await import('@alga-psa/storage/ingest/errors');
     const { Readable } = await import('node:stream');
-    const ingested = await ingestToWriteSession(Readable.from(args.buffer), storageProvider, storagePath, {
-      maxFileSize: await resolveInboundMaxAttachmentBytes(),
-      declaredMime: args.mimeType,
-      allowedMimeTypes: null,
-    });
+    const maxFileSize = await resolveInboundMaxAttachmentBytes();
+    const allowedMimeTypes = args.policy.origin === 'original-email' ? null : args.policy.allowedMimeTypes;
+    const ingest = (declaredMime: string) =>
+      // A fresh stream each time: a rejected attempt has consumed its own, and stored nothing.
+      ingestToWriteSession(Readable.from(args.buffer), storageProvider, storagePath, {
+        maxFileSize,
+        declaredMime,
+        allowedMimeTypes,
+      });
+
+    let ingested: Awaited<ReturnType<typeof ingest>>;
+    try {
+      ingested = await ingest(args.mimeType);
+    } catch (error) {
+      if (args.policy.origin !== 'attachment' || !isUploadContentTypeError(error)) throw error;
+      // Mislabelled or malformed files are kept as opaque bytes when the policy allows that. The
+      // retry sniffs the content against the same list.
+      ingested = await ingest('application/octet-stream');
+    }
     uploadResult = { path: ingested.upload.path };
     contentSha256 = ingested.sha256;
     storedSize = ingested.size;
     storedMime = ingested.mime;
   } catch (uploadErr: any) {
+    // A policy rejection is final. Anything else stays `failed`, which the artifact worker retries.
+    const { isUploadContentTypeError, isUploadSizeLimitError } = await import(
+      '@alga-psa/storage/ingest/errors'
+    );
+    const rejection = isUploadContentTypeError(uploadErr)
+      ? {
+          reason: 'type_not_allowed' as const,
+          message: `attachment_type_not_allowed:${uploadErr.detectedMime ?? args.mimeType}`,
+        }
+      : isUploadSizeLimitError(uploadErr)
+        ? { reason: 'too_large' as const, message: `attachment_too_large:${args.buffer.length}` }
+        : null;
+    if (rejection) {
+      await markProcessedAttachment(args.knex, {
+        tenantId: args.tenantId,
+        providerId: args.providerId,
+        emailId: args.emailId,
+        attachmentId: args.attachmentId,
+        status: 'skipped',
+        errorMessage: rejection.message,
+      });
+      return { success: true, skipped: true, ...rejection };
+    }
     await markProcessedAttachment(args.knex, {
       tenantId: args.tenantId,
       providerId: args.providerId,
@@ -1024,7 +1111,7 @@ async function persistDocumentForBuffer(args: {
         });
     });
 
-    return { success: true, documentId, fileId };
+    return { success: true, documentId, fileId, contentType: storedMime };
   } catch (dbErr: any) {
     await markProcessedAttachment(args.knex, {
       tenantId: args.tenantId,
@@ -1297,9 +1384,8 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
   }
 
   if (allowInlineProcessing) {
-    // Synthetic embedded images are product-generated (extracted from the
-    // body), so the tenant attachment allow-list does not apply — only the
-    // size ceiling does. This keeps inline image embedding working for
+    // Only the size is judged here. The ingest checks the content against the
+    // embedded-image list, which keeps common raster images working for
     // tenants with a restrictive upload policy.
     const artifactCheck = await validateInboundSystemArtifact(buffer.length);
     if (isStorageInfrastructureError(artifactCheck)) {
@@ -1375,8 +1461,25 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     return { success: true, skipped: true, reason: 'non_image_embedded' };
   }
 
+  let policy: InboundArtifactPolicy;
+  try {
+    policy = await resolveInboundArtifactPolicy(allowInlineProcessing ? 'embedded-image' : 'attachment');
+  } catch (error) {
+    const message = errorMessage(error);
+    await markProcessedAttachment(knex, {
+      tenantId: input.tenantId,
+      providerId: input.providerId,
+      emailId: input.emailId,
+      attachmentId: input.attachmentId,
+      status: 'failed',
+      errorMessage: message,
+    });
+    return { success: false, message };
+  }
+
   const persistResult = await persistDocumentForBuffer({
     knex,
+    policy,
     tenantId: input.tenantId,
     providerId: input.providerId,
     emailId: input.emailId,
@@ -1396,6 +1499,7 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
   if (!persistResult.success) {
     return { success: false, message: persistResult.message || 'Failed to persist attachment' };
   }
+  if (persistResult.skipped) return persistResult;
 
   return {
     success: true,
@@ -1403,7 +1507,7 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     fileId: persistResult.fileId,
     fileName: sanitizeGeneratedFileName(resolvedFileName),
     fileSize: buffer.length,
-    contentType: resolvedMimeType,
+    contentType: persistResult.contentType,
   };
 }
 
@@ -1531,6 +1635,7 @@ async function persistInboundOriginalEmail(input: PersistOriginalEmailInput): Pr
     fileName,
     mimeType: contentType,
     buffer,
+    policy: { origin: 'original-email' },
     clientVisibleOverride: input.staffOnly ? false : undefined,
   });
   if (!persistResult.success) {
@@ -1539,6 +1644,7 @@ async function persistInboundOriginalEmail(input: PersistOriginalEmailInput): Pr
       message: persistResult.message || 'Failed to persist original email attachment',
     };
   }
+  if (persistResult.skipped) return { ...persistResult, fileName, fileSize: buffer.length, contentType };
 
   return {
     success: true,

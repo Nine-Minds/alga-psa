@@ -14,7 +14,8 @@
     "visibleInPortal": "Visible en el portal del cliente",
     "hiddenFromPortal": "Oculta en el portal del cliente",
     "folderPathPlaceholder": "{{folder}} o {{nested}}",
-    "unsaved": "sin guardar"
+    "unsaved": "sin guardar",
+    "addFolder": "Agregar carpeta"
   },
   "title": "Documentos",
   "noDocuments": "No hay documentos adjuntos",
@@ -28,7 +29,7 @@
   "downloadToPlay": "Descargar para reproducir",
   "delete": "Eliminar",
   "previewUnavailable": "Vista previa no disponible",
-  "newDocument": "Nuevo documento",
+  "newDocument": "Agregar documento",
   "uploadFile": "Subir archivo",
   "deleteTitle": "Eliminar documento",
   "deleteMessage": "¿Seguro que deseas eliminar \"{{name}}\"? Esta acción no se puede deshacer.",
@@ -267,9 +268,9 @@
     "no": "No",
     "feedbackThanks": "¡Gracias por sus comentarios!",
     "feedbackError": "Error al enviar los comentarios",
-    "filterByTags": "Filtrar por etiquetas...",
     "showCategories": "Mostrar categorías",
-    "collapseCategories": "Contraer categorías"
+    "collapseCategories": "Contraer categorías",
+    "tags": "Etiquetas"
   },
   "visibility": {
     "cascadeTitle": "Actualizar visibilidad de documentos",
@@ -330,7 +331,8 @@
     "edit": "Editar",
     "upload": "Subir",
     "closePreview": "Cerrar vista previa",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Cerrar"
   },
   "card": {
     "noDate": "Sin fecha",
@@ -349,6 +351,7 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
+      "reconnecting": "Reconectando",
       "disconnected": "Desconectado",
       "restoreFailed": "No se pudo restablecer la edición colaborativa. Compruebe su conexión y el acceso al documento y, a continuación, vuelva a cargar el editor."
     },
@@ -377,6 +380,11 @@
       "notAnImage": "Solo se pueden insertar archivos de imagen en el editor",
       "noSession": "Vuelva a iniciar sesión para subir imágenes"
     }
+  },
+  "viewer": {
+    "empty": "Este documento está vacío.",
+    "degraded": "Algunas partes de este documento no se pueden mostrar. Se muestra el texto que se pudo leer.",
+    "unreadable": "Este documento no se puede mostrar. El texto que se pudo leer aparece a continuación."
   },
   "form": {
     "errorsHeading": "Corrija los siguientes errores:",
@@ -439,7 +447,7 @@
     "limitDownloads": "Limitar descargas",
     "maxDownloadsPlaceholder": "Máximo de descargas",
     "create": "Crear enlace",
-    "createNew": "Crear nuevo enlace para compartir"
+    "createNew": "Agregar enlace para compartir"
   },
   "offlineManualSave": "Sin conexión: guardado manual"
 }

@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Servicetypen beheren",
         "import": "Importeren uit standaard",
-        "add": "Nieuw toevoegen",
+        "add": "Servicetype toevoegen",
         "confirmAdd": "Servicetype toevoegen"
       },
       "noteLabel": "Opmerking:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Sla eerst het huidige teamlid op",
-      "addAnother": "Nog een teamlid toevoegen"
+      "addAnother": "Teamlid toevoegen"
     },
     "unsaved": {
       "title": "Onopgeslagen teamlid",
@@ -531,7 +531,7 @@
       "tip": "Klik op de ster in de kolom Standaard om te wijzigen welk bord standaard is.",
       "actions": {
         "import": "Importeren uit standaard",
-        "add": "Nieuw bord toevoegen",
+        "add": "Bord toevoegen",
         "confirmAdd": "Bord toevoegen"
       },
       "addForm": {
@@ -613,7 +613,7 @@
       "description": "Categorieën helpen tickets te organiseren per soort probleem of verzoek. U kunt bovenliggende categorieën maken met subcategorieën voor betere organisatie. Voorbeelden zijn Technische ondersteuning (met subcategorieën zoals Hardware, Software, Netwerk) of Serviceverzoeken.",
       "actions": {
         "import": "Importeren uit standaard",
-        "add": "Nieuwe categorie toevoegen",
+        "add": "Categorie toevoegen",
         "confirmAdd": "Categorie toevoegen"
       },
       "addForm": {
@@ -681,7 +681,7 @@
       "noBoardWarning": "Maak of importeer een bord voordat u statussen configureert. Elk bord heeft zijn eigen open standaardstatus nodig.",
       "actions": {
         "import": "Importeren uit standaard",
-        "add": "Nieuwe status toevoegen",
+        "add": "Status toevoegen",
         "confirmAdd": "Status toevoegen"
       },
       "addForm": {
@@ -756,7 +756,7 @@
       "description": "Prioriteiten helpen de urgentie van tickets en service level agreements (SLA's) te bepalen. Elke prioriteit heeft een kleur voor snelle visuele herkenning. Typische prioriteiten zijn Kritiek (rood), Hoog (oranje), Gemiddeld (blauw) en Laag (groen).",
       "actions": {
         "import": "Importeren uit standaard",
-        "add": "Nieuwe prioriteit toevoegen",
+        "add": "Prioriteit toevoegen",
         "confirmAdd": "Prioriteit toevoegen"
       },
       "addForm": {

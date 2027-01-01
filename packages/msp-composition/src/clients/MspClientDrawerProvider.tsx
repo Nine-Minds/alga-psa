@@ -13,7 +13,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
     if (!clientId) return;
 
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">{t('clientDrawer.loading', { defaultValue: 'Loading...' })}</div>,
+      <div className="text-sm text-gray-600">{t('clientDrawer.loading', { defaultValue: 'Loading...' })}</div>,
       undefined,
       undefined,
       '900px'
@@ -26,7 +26,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
       ]);
       if (!data) {
         replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
+          <div className="text-sm text-gray-600">{t('clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>,
           undefined,
           '900px'
         );
@@ -40,7 +40,7 @@ export function MspClientDrawerProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Error fetching client details:', err);
       replaceDrawer(
-        <div className="p-4 text-sm text-red-600">{t('clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>,
+        <div className="text-sm text-red-600">{t('clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>,
         undefined,
         '900px'
       );

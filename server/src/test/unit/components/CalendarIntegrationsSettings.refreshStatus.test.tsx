@@ -41,6 +41,7 @@ describe('calendar integration refresh status', () => {
     renderWithProviders(<CalendarIntegrationsSettings />);
     const status = await screen.findByText(/Create a new secret in Azure/);
     expect(status.textContent).toBe(failure.message);
+    expect(status.classList.contains('whitespace-pre-line')).toBe(true);
     if (hasWarning) {
       expect(status.textContent).toContain(warning);
     } else {

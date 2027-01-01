@@ -171,7 +171,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
 
   const footer =
     step === 'configure' ? (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         <Button
           id="export-tasks-cancel-btn"
           variant="outline"
@@ -183,7 +183,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
           id="export-tasks-btn"
           onClick={() => void handleExport()}
           disabled={(!isSelectionMode && noPhasesSelected) || noFieldsSelected}
-          className="flex items-center gap-2"
+          className="flex items-center gap-toolbar"
         >
           <Download className="h-4 w-4" />
           {exportT('exportTasks', 'Export tasks')}
@@ -210,7 +210,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
     >
       <DialogContent>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -220,7 +220,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
           <div>
             {/* Selection-mode notice */}
             {isSelectionMode && (
-              <div className="mb-4 rounded-lg border border-primary-200 bg-primary-50 dark:border-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-900))] p-3">
+              <div className="mb-block rounded-lg border border-primary-200 bg-primary-50 dark:border-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-900))] p-tile">
                 <p className="text-sm text-primary-700 dark:text-[rgb(var(--color-primary-200))]">
                   {exportT('selectedTasksNotice', 'Exporting {{count}} selected tasks.', {
                     count: selectedTaskIds!.size,
@@ -231,8 +231,8 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
 
             {/* Phase selection */}
             {!isSelectionMode && (
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
+            <div className="mb-field">
+              <div className="flex items-center justify-between mb-head">
                 <h3 className="text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                   {exportT('phasesToExport', 'Phases to export')}
                 </h3>
@@ -247,7 +247,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 p-3">
+                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {phases.map((phase) => (
                     <Checkbox
                       key={phase.phase_id}
@@ -261,7 +261,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                   ))}
                 </div>
               </div>
-              <p className="mt-1.5 text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
                 {exportT('phasesSelected', '{{selected}} of {{total}} phases selected', {
                   count: phases.length,
                   selected: selectedPhaseIds.size,
@@ -273,7 +273,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
 
             {/* Field selection */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-head">
                 <h3 className="text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                   {exportT('fieldsToExport', 'Fields to export')}
                 </h3>
@@ -288,7 +288,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 p-3">
+                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {EXPORT_FIELDS.map((field) => (
                     <Checkbox
                       key={field.key}
@@ -314,7 +314,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                   ))}
                 </div>
               </div>
-              <p className="mt-1.5 text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
                 {exportT('fieldsSelected', '{{selected}} of {{total}} fields selected', {
                   selected: selectedFields.size,
                   total: EXPORT_FIELDS.length,
@@ -327,19 +327,19 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
 
         {/* Step 2: Exporting */}
         {step === 'exporting' && (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4" />
+          <div className="text-center py-empty">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-block" />
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{exportT('exporting', 'Exporting tasks...')}</p>
           </div>
         )}
 
         {/* Step 3: Complete */}
         {step === 'complete' && (
-          <div className="text-center py-8">
-            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+          <div className="text-center py-empty">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-head">
               <Check className="h-6 w-6 text-green-600" />
             </div>
-            <h3 className="text-lg font-medium mb-2">{exportT('completeTitle', 'Export complete')}</h3>
+            <h3 className="text-lg font-medium mb-title">{exportT('completeTitle', 'Export complete')}</h3>
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {exportT('success', 'Successfully exported {{count}} tasks to CSV.', {
                 count: exportedCount,

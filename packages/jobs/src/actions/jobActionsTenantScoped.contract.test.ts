@@ -7,7 +7,7 @@ describe('job actions tenant-scoped query contract', () => {
     const source = readFileSync(resolve(__dirname, 'job-actions.ts'), 'utf8');
     expect(source).toContain('tenantDb(conn, tenant).table(table)');
     expect(source).not.toContain('createTenantScopedQuery');
-    expect(source).toContain("tenantScopedTable(knex, 'jobs', tenant)");
+    expect(source).toContain("tenantScopedTable(conn, 'jobs', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'job_details', tenant)");
 
     expect(source).not.toContain('.where({ tenant })');
