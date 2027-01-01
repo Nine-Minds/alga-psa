@@ -26,7 +26,7 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
-import { deferWhileExternalRefundHeld } from './externalRefundHold';
+import { deferWhileExternalRefundHeld } from './externalRefundDeferral';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,

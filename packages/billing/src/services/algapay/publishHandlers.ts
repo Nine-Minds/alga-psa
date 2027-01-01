@@ -28,7 +28,7 @@ import {
 } from './publishPolicy';
 import { buildDelegationPatchFromRemoteRequest } from './delegationMutationGuard';
 import { sanitizeSyncErrorCode } from './syncPolicy';
-import { deferWhileExternalRefundHeld } from './externalRefundHold';
+import { deferWhileExternalRefundHeld } from './externalRefundDeferral';
 import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,

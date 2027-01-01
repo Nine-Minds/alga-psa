@@ -1,6 +1,5 @@
 import type { Knex } from 'knex';
 import { algapayTables } from '@alga-psa/db';
-import type { AlgaPayCommandExecutionResult, AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
 /**
  * A refund issued outside Alga holds collection on its invoice until finance
@@ -31,21 +30,4 @@ export async function hasAlgaPayExternalRefundHold(
     .where('dedupe_key', 'like', `${EXTERNAL_REFUND_DEDUPE_PREFIX}%`)
     .whereNot('status', 'resolved')
     .first('discrepancy_id'));
-}
-
-const HELD_COMMAND_RETRY_MS = 60_000;
-
-/**
- * Keeps a publish, amend or renew queued, unsent, while its invoice is held so
- * AlgaPay is never asked for the restored amount. Returns null when not held.
- */
-export async function deferWhileExternalRefundHeld(
-  ctx: AlgaPayCommandHandlerContext,
-  invoiceId: string,
-): Promise<AlgaPayCommandExecutionResult | null> {
-  const held = await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx =>
-    tx.knexTx ? hasAlgaPayExternalRefundHold(tx.knexTx, ctx.tenant, invoiceId) : false);
-  return held
-    ? { outcome: 'defer', errorCode: 'external_refund_held', delayMs: HELD_COMMAND_RETRY_MS }
-    : null;
 }
