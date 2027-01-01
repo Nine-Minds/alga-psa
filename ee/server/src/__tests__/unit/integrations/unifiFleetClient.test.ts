@@ -479,12 +479,15 @@ describe('UniFiFleetClient: a local controller beside Site Manager keys', () => 
         where: () => builder,
         whereNotNull: () => builder,
         andWhere: () => builder,
+        forUpdate: () => builder,
+        first: async () => (table === 'rmm_integrations' ? { integration_id: 'int-1' } : undefined),
         select: async () => (table === 'rmm_organization_mappings' ? mapped : []),
         update: async () => 1,
       };
       return builder;
     };
     knex.fn = { now: () => new Date() };
+    knex.transaction = (write: (trx: unknown) => unknown) => write(knex);
     return {
       knex,
       client,
