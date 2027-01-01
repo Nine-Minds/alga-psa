@@ -1,23 +1,10 @@
 'use server';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { projectedPeopleForCaller, projectedUsers } from '../lib/seatPeople';
+import { findMentionUsers, type MentionUser as FoundMentionUser } from '../lib/mentionUsers';
 
-export interface MentionUser {
-  user_id: string;
-  username: string;
-  display_name: string;
-  email: string;
-  avatar_url: string | null;
-}
-
-interface MentionUserRow {
-  user_id: string;
-  username: string | null;
-  display_name: string;
-  email: string;
-}
+export type MentionUser = FoundMentionUser;
 
 /**
  * Search for users to mention in comments
@@ -32,62 +19,7 @@ export const searchUsersForMentions = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    // A seat technician mentions the people projection (staff and technicians; a contact is not a mention
-    // target), by name for MSP staff. `email` and `username` are empty for staff, never derived. Like every
-    // other mention suggestion, no avatar is read here.
-    const projected = await projectedPeopleForCaller(knex, tenant, currentUser, {
-      search: query, kinds: ['msp_staff', 'client_technician'], limit: 10,
-    });
-    if (projected) {
-      return projectedUsers(projected).map((person): MentionUser => ({
-        user_id: person.userId,
-        username: person.username ?? '',
-        display_name: person.displayName,
-        email: person.email ?? '',
-        avatar_url: null,
-      }));
-    }
-
-    console.log('[searchUsersForMentions] Searching with query:', query);
-    const searchPattern = `%${query.toLowerCase()}%`;
-
-    let queryBuilder = tenantDb(knex, tenant)
-      .table('users')
-      .select(
-        'user_id',
-        'username',
-        knex.raw("CONCAT(first_name, ' ', last_name) as display_name"),
-        'email'
-      )
-      .andWhere('user_type', 'internal') // Only internal MSP users can be mentioned
-      .andWhere('is_inactive', false); // Only active users
-
-    // Add search filter if query is provided
-    if (query && query.trim()) {
-      queryBuilder = queryBuilder.andWhere(function() {
-        this.whereRaw('LOWER(username) LIKE ?', [searchPattern])
-          .orWhereRaw('LOWER(first_name) LIKE ?', [searchPattern])
-          .orWhereRaw('LOWER(last_name) LIKE ?', [searchPattern])
-          .orWhereRaw("LOWER(CONCAT(first_name, ' ', last_name)) LIKE ?", [searchPattern]);
-      });
-    }
-
-    const users = await queryBuilder
-      .orderBy('first_name')
-      .limit(10) as unknown as MentionUserRow[];
-
-    console.log('[searchUsersForMentions] Found users:', users.length);
-
-    const results = users.map(user => ({
-      user_id: user.user_id,
-      username: user.username || user.email.split('@')[0], // Fallback to email prefix if no username
-      display_name: user.display_name,
-      email: user.email,
-      avatar_url: null // TODO: Add avatar support when implemented
-    }));
-
-    console.log('[searchUsersForMentions] Returning results:', results);
-    return results;
+    return await findMentionUsers(knex, tenant, currentUser, query);
   } catch (error) {
     console.error('[searchUsersForMentions] Error:', error);
     throw error;

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { AssetTypeField } from '@alga-psa/types';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -37,15 +38,13 @@ export function CustomTypeFieldsPanel({
     switch (field.kind) {
       case 'number':
         return (
-          <Input
+          <NumericInput
             id={fieldId}
-            type="number"
-            value={typeof value === 'number' ? String(value) : ''}
-            onChange={(e) =>
-              onChange(field.key, e.target.value === '' ? undefined : Number(e.target.value))
-            }
             className={`mt-1 ${errorClass}`}
             disabled={disabled}
+            maxDecimals={20}
+            value={typeof value === 'number' ? value : undefined}
+            onChange={(next) => onChange(field.key, next)}
           />
         );
       case 'date':
@@ -96,7 +95,7 @@ export function CustomTypeFieldsPanel({
   };
 
   return (
-    <div id={`${idPrefix}-fields`} className="space-y-4">
+    <div id={`${idPrefix}-fields`} className="space-y-field">
       {fields.map((field) => {
         const fieldId = `${idPrefix}-field-${field.key}`;
         const error = errors[field.key];

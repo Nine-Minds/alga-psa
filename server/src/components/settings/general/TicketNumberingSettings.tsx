@@ -9,6 +9,7 @@ import {
   updateLastNumber,
   updatePaddingLength
 } from '@alga-psa/tickets/actions/ticket-number-actions/ticketNumberActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -66,11 +67,8 @@ const TicketNumberingSettings = () => {
     init();
   }, []);
 
-  const handleInputChange = (field: keyof TicketNumberSettings, value: string) => {
-    setFormState(prev => ({
-      ...prev,
-      [field]: field === 'prefix' ? value : parseInt(value, 10) || 0
-    }));
+  const handleInputChange = (patch: Partial<TicketNumberSettings>) => {
+    setFormState(prev => ({ ...prev, ...patch }));
   };
 
   const handleSave = async () => {
@@ -181,7 +179,7 @@ const TicketNumberingSettings = () => {
             <Input
               id="ticket-prefix-input"
               value={isEditing ? (formState.prefix ?? '') : (settings.prefix ?? '')}
-              onChange={(e) => handleInputChange('prefix', e.target.value)}
+              onChange={(e) => handleInputChange({ prefix: e.target.value })}
               disabled={!isEditing}
               className="!w-48"
               placeholder={t('ticketing.numbering.fields.prefix.placeholder')}
@@ -208,15 +206,15 @@ const TicketNumberingSettings = () => {
             <InfoTooltip text={t('ticketing.numbering.fields.minimumDigits.help')} />
           </div>
           <div className="flex items-center space-x-2">
-            <Input
+            <NumericInput
               id="ticket-padding-length-input"
-              type="number"
-              value={isEditing ? formState.padding_length : settings.padding_length ?? 6}
-              onChange={(e) => handleInputChange('padding_length', e.target.value)}
               disabled={!isEditing}
               className="!w-48"
+              maxDecimals={0}
               min={0}
               max={10}
+              value={isEditing ? formState.padding_length : settings.padding_length ?? 6}
+              onChange={(value) => handleInputChange({ padding_length: value ?? 0 })}
             />
           </div>
         </div>
@@ -231,15 +229,14 @@ const TicketNumberingSettings = () => {
               <InfoTooltip text={t('ticketing.numbering.fields.initialValue.help')} />
             </div>
             <div className="flex items-center space-x-2">
-              <Input
+              <NumericInput
                 id="ticket-initial-value-input"
-                type="number"
-                value={isEditing ? (formState.initial_value ?? '') : ''}
-                onChange={(e) => handleInputChange('initial_value', e.target.value)}
                 disabled={!isEditing}
                 className="!w-48"
+                maxDecimals={0}
                 min={1}
-                placeholder={t('ticketing.numbering.fields.initialValue.placeholder')}
+                value={isEditing ? formState.initial_value : undefined}
+                onChange={(value) => handleInputChange({ initial_value: value ?? null })}
               />
             </div>
           </div>
@@ -254,14 +251,14 @@ const TicketNumberingSettings = () => {
             <InfoTooltip text={t('ticketing.numbering.fields.lastUsedNumber.help')} />
           </div>
           <div className="flex items-center space-x-2">
-            <Input
+            <NumericInput
               id="ticket-last-number-input"
-              type="number"
-              value={isEditing ? formState.last_number : settings.last_number}
-              onChange={(e) => handleInputChange('last_number', e.target.value)}
               disabled={!isEditing}
               className="!w-48"
+              maxDecimals={0}
               min={settings.initial_value ?? 1}
+              value={isEditing ? formState.last_number : settings.last_number}
+              onChange={(value) => handleInputChange({ last_number: value })}
             />
           </div>
         </div>
@@ -275,7 +272,7 @@ const TicketNumberingSettings = () => {
             <p className="text-xs text-gray-500 mt-1">{t('ticketing.numbering.fields.nextPreview.help')}</p>
           </div>
           <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-            <span className="text-2xl font-mono font-semibold text-gray-900">{previewNumber}</span>
+            <span className="text-2xl font-identifier font-semibold text-gray-900">{previewNumber}</span>
           </div>
         </div>
 

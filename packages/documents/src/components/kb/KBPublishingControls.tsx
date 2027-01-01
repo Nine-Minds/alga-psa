@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   useFormatArticleAudience,
@@ -63,7 +63,7 @@ export default function KBPublishingControls({
     setIsPublishing(true);
     try {
       const result = await publishArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.publishError', { defaultValue: 'Failed to publish article' }));
         return;
       }
@@ -81,7 +81,7 @@ export default function KBPublishingControls({
     setIsArchiving(true);
     try {
       const result = await archiveArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.archiveError', { defaultValue: 'Failed to archive article' }));
         return;
       }
@@ -99,7 +99,7 @@ export default function KBPublishingControls({
     setIsDeleting(true);
     try {
       const result = await deleteArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
         return;
       }
@@ -226,7 +226,7 @@ export default function KBPublishingControls({
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium">{t('publishing.title', { defaultValue: 'Publishing' })}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {/* Current Status */}
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">{t('publishing.currentStatus', { defaultValue: 'Current status' })}</span>

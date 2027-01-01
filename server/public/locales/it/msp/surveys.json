@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Sondaggi di soddisfazione del cliente",
-    "description": "Monitora la qualità delle risposte, analizza le tendenze di soddisfazione e dai seguito ai feedback.",
-    "badge": "Analisi della soddisfazione",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Risposte",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Tutti i modelli",
-        "allTechnicians": "Tutti i tecnici",
-        "allClients": "Tutti i clienti"
+        "allTechnicians": "Tutti i tecnici"
       },
       "actions": {
-        "apply": "Applica",
         "reset": "Reimposta"
       }
     },
     "page": {
-      "filterTitle": "Filtra risposte",
       "loading": "Aggiornamento risposte...",
       "error": "Impossibile caricare le risposte al sondaggio. Riprovi.",
       "pageSizeOptions": {

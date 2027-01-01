@@ -8,6 +8,6 @@ describe('AlgaDesk email settings composition', () => {
     const source = fs.readFileSync(settingsPagePath, 'utf8');
 
     expect(source).toContain("import { EmailProviderConfiguration } from '@alga-psa/integrations/components/email/EmailProviderConfiguration';");
-    expect(source).toContain('{isAlgaDesk ? <EmailProviderConfiguration /> : <EmailSettings />}');
+    expect(source).toContain('isAlgaDesk ? <EmailProviderConfiguration /> : <EmailSettings />');
   });
 });

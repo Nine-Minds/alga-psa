@@ -14,8 +14,9 @@ import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Link, Lock, Plus, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
+import { Link, Lock, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -650,10 +651,10 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   };
 
   return (
-    <div className="mt-6">
-      <div className="flex items-center justify-between mb-2">
+    <div className="mt-field">
+      <div className="flex items-center justify-between mb-head">
         <h3 className="font-semibold">{linkT('title', 'Associated tickets')}</h3>
-        <div className="flex space-x-2">
+        <div className="flex space-x-toolbar">
           <Button
             id="show-link-dialog-button"
             type="button"
@@ -669,21 +670,18 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             <Link className="h-4 w-4 mr-1" />
             {linkT('linkTicket', 'Link ticket')}
           </Button>
-          <Button
+          <CreateButton
             id="show-create-dialog-button"
             type="button"
             variant="soft"
             onClick={handleCreateTicket}
-            className="flex items-center"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            {linkT('createTicket', 'Create ticket')}
-          </Button>
+            label={linkT('createTicket', 'Add ticket')}
+          />
         </div>
       </div>
 
 
-      <div className="space-y-2">
+      <div className="space-y-board-card">
         {(taskTicketLinks || []).map((link): React.JSX.Element => (
           <div key={link.link_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
             <div className="flex flex-col">
@@ -705,7 +703,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                 </span>
               )}
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               {link.bill_under_project === false && (
                 <span className="text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-700">
                   {linkT('billingOffBadge', 'Billed at client level')}
@@ -760,7 +758,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           title={linkT('linkExistingTitle', 'Link existing ticket')}
           className="max-w-xl"
           footer={
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button id="cancel-link-dialog-button" variant="ghost" onClick={() => setShowLinkTicketDialog(false)}>
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
@@ -773,16 +771,16 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           <DialogContent>
             <div className="relative">
               <div className="[&_select]:z-[200] [&_[role=listbox]]:z-[200] [&_[role=presentation]]:z-[200] [&_.radix-select-content]:z-[200] [&_.radix-select-portal]:z-[200] [&_.radix-select-viewport]:z-[200]">
-                  <div className="space-y-4">
+                  <div className="space-y-field">
                     {/* Top Section - Search and Category on same line */}
-                    <div className="flex gap-4">
+                    <div className="flex gap-toolbar">
                       <div className="flex-1">
                         <SearchInput
                           placeholder={linkT('searchTicketsPlaceholder', 'Search tickets...')}
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           onClear={() => setSearchTerm('')}
-                          className="w-full h-9 text-sm"
+                          className="w-full text-sm"
                         />
                       </div>
                       <div className="flex-1">
@@ -798,10 +796,10 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </div>
 
                     {/* Rest of the filters */}
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                      <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-x-field gap-y-field">
+                      <div className="space-y-field">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('assignedToLabel', 'Assigned to')}
                           </label>
                           <UserPicker
@@ -813,7 +811,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('boardLabel', 'Board')}
                           </label>
                           <BoardPicker
@@ -827,9 +825,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                         </div>
                       </div>
 
-                      <div className="space-y-4">
+                      <div className="space-y-field">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('statusLabel', 'Status')}
                           </label>
                           <CustomSelect
@@ -840,7 +838,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('priorityLabel', 'Priority')}
                           </label>
                           <CustomSelect
@@ -854,11 +852,11 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </div>
 
                     {/* Active Filters */}
-                    <div className="mt-4 mb-2">
+                    <div className="mt-block mb-2">
                       {(searchTerm || selectedCategories.length > 0 || selectedUser || 
                         selectedBoard || selectedTicketStatus !== 'all' || 
                         (selectedPriority && selectedPriority !== 'all')) && (
-                        <div className="flex flex-wrap gap-2 mb-4">
+                        <div className="flex flex-wrap gap-toolbar mb-head">
                           {searchTerm && (
                             <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                               {linkT('searchFilterLabel', 'Search: {{value}}', { value: searchTerm })}
@@ -934,12 +932,12 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                       checked={billUnderProject}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBillUnderProject(e.target.checked)}
                       label={linkT('billUnderProjectLabel', "Bill this ticket's time as project time")}
-                      containerClassName="mt-4"
+                      containerClassName="mt-field"
                     />
 
                     {/* Tickets Dropdown */}
-                    <div className="mt-6">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <div className="mt-field">
+                      <label className="block text-sm font-medium text-gray-700 mb-label">
                         {linkT('selectTicket', 'Select ticket')}
                       </label>
                       <TicketSelect

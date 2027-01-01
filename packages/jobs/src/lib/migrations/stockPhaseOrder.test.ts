@@ -45,3 +45,16 @@ describe('history that cannot be changed after it is written (AMP 2.8)', () => {
     expect(Object.values(columns).filter(column => !edges.includes(column))).toEqual([]);
   });
 });
+
+describe('contract templates (AMP 2.11)', () => {
+  const index = (entity: AmpEntityType) => MIGRATION_PHASE_ORDER.indexOf(entity);
+
+  it('writes parents that only the database asks for before their children', () => {
+    // The configuration of a service hangs on its line service, and a price on its price set; no reference says so.
+    expect(index('contract_template_service_configs')).toBeGreaterThan(index('contract_template_line_services'));
+    expect(index('contract_template_prices')).toBeGreaterThan(index('contract_template_price_sets'));
+    // The contract line whose identity a template line takes, and the template a contract names.
+    expect(index('contract_template_lines')).toBeGreaterThan(index('contract_lines'));
+    expect(index('client_contracts')).toBeGreaterThan(index('contract_templates'));
+  });
+});

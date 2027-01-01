@@ -163,7 +163,10 @@ export const initializeScheduler = async (storageService?: StorageService) => {
     jobScheduler.registerJobHandler<MigrationApplyJobData>('migration_apply', handleMigrationApplyJob);
 
     // Self-serve tenant data export
-    jobScheduler.registerJobHandler<TenantExportJobData>(TENANT_EXPORT_JOB_NAME, job => handleTenantExportJob(job));
+    jobScheduler.registerJobHandler<TenantExportJobData>(TENANT_EXPORT_JOB_NAME, async job => {
+      await import('@alga-psa/billing/services/invoicePdfExportRenderer');
+      await handleTenantExportJob(job);
+    });
     
     jobScheduler.registerJobHandler<ProjectDateReadinessJobData>(PROJECT_DATE_READINESS_JOB, async (job: Job<ProjectDateReadinessJobData>) => {
       await projectDateReadinessHandler(job.data);

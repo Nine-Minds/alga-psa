@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import {
-  algapayAdjustmentTables, tenantDb,
+  algapayAdjustmentTables, algapayTables, tenantDb,
   type AlgapayAdjustmentComponentRow, type AlgapayAdjustmentEffectRow,
 } from '@alga-psa/db';
 import type { PriorAdjustmentLine } from '../../lib/invoiceAdjustmentAllocation';
@@ -37,7 +37,7 @@ function readComponentMoney(component: Pick<AlgapayAdjustmentComponentRow,
     && sumMinor(taxes.map(tax => tax.amount)) === minor(component.tax_minor, 'prior tax'),
   'Reconcile the tax components of a prior adjustment.');
   return {
-    gross: minor(component.gross_minor, 'prior line gross', 1),
+    gross: minor(component.gross_minor, 'prior line gross'),
     revenue: minor(component.discounted_base_minor, 'prior line base'),
     discount: minor(component.discount_minor, 'prior discount'),
     taxes,
@@ -90,7 +90,7 @@ export async function readAdjustmentCommitments(
         if (!replacement) break;
         requireEvidence(leg.state === 'replaced' && !effects.some(row => row.leg_id === leg.leg_id)
           && minor(replacement.reserved_minor, 'replacement reservation', 1) === amount
-          && (mode !== 'repayment' || replacement.kind === 'cash'),
+          && mode !== 'repayment',
         'Reconcile conflicting financial evidence on a replaced leg.');
         leg = replacement;
       }
@@ -158,11 +158,13 @@ export async function readAdjustmentCommitments(
         requireEvidence(remaining <= amount && !tracking.is_expired, 'Reconcile the remaining refund-derived credit.');
         availableFutureCredit = sumMinor([availableFutureCredit, remaining]);
       }
-      for (const attempt of attempts.filter(row => row.leg_id === leg.leg_id)) {
+      const legAttempts = attempts.filter(row => row.leg_id === leg.leg_id);
+      const latestNumber = Math.max(0, ...legAttempts.map(row => row.attempt_number));
+      for (const attempt of legAttempts) {
         if (!attempt.command_id) continue;
         requireEvidence(leg.kind === 'cash', 'Reconcile a refund command attached to a credit leg.');
         commands.set(attempt.command_id, {
-          source, amount, legId: leg.leg_id, canAwaitIngestion: !success,
+          source, amount, legId: leg.leg_id, canAwaitIngestion: !success && attempt.attempt_number === latestNumber && attempt.state !== 'failed',
           postedReversal: cash?.attempt_id === attempt.attempt_id
             ? reversals.get(cash.reversal_payment_id ?? '') : undefined,
         });
@@ -208,14 +210,15 @@ export async function readAdjustmentCommitments(
       && sumMinor(prior.flatMap(line => line.taxes.map(tax => tax.amount))) === minor(adjustment.tax_minor, 'prior tax'),
     'Resolve missing or inconsistent original line components on a prior adjustment.');
     requireEvidence(mode === 'repayment' ? !allocations.length : roots.every(root =>
-      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross', 1)))
+      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross')))
         === minor(root.reserved_minor, 'reservation', 1)),
     'Reconcile incomplete original component allocations.');
     corrections.push(...prior);
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {
-      // An unlinked refund stays a price correction against the invoice.
+      // An unlinked refund uses invoice compensation capacity even when its
+      // historical posting only reverses the payment.
       commitments.push({
         id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
         restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',
@@ -223,4 +226,23 @@ export async function readAdjustmentCommitments(
     }
   }
   return { commitments, corrections, commands, linkedReversals, cashTransactions, consumedCredit, availableFutureCredit };
+}
+
+/** Read under the invoice lock. Posted cash effects are the source of the protected principal. */
+export async function readOutstandingRepaymentAmount(trx: Knex.Transaction, tenant: string, invoiceId: string): Promise<number> {
+  const delegation = await algapayTables(trx, tenant).invoiceDelegations()
+    .where({ invoice_id: invoiceId }).first('coordination_state');
+  const outstanding = delegation?.coordination_state?.repayment_outstanding_minor;
+  if (outstanding !== undefined) return outstanding;
+  // A hold posted before this field was introduced has only reversal effects.
+  const db = tenantDb(trx, tenant);
+  const effects = db.table('algapay_adjustment_effects as effect');
+  db.tenantJoin(effects, 'algapay_adjustments as adjustment', 'adjustment.adjustment_id', 'effect.adjustment_id');
+  const sum = await effects
+    .where('adjustment.source_invoice_id', invoiceId)
+    .where('adjustment.mode', 'repayment')
+    .where('effect.effect_kind', 'cash_reversal')
+    .sum('effect.amount_minor as total')
+    .first();
+  return Number(sum?.total ?? 0);
 }

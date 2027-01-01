@@ -10,8 +10,9 @@ Older packages stay readable, and what is not carried yet stays declared
 | --- | --- | --- | --- |
 | 1, done | AMP 2.8 | `suppliers`, `stock`, `purchasing`, `sales_orders`, `materials`, `billing_layouts`, and the product catalog | |
 | 2, done | AMP 2.9 | `contract_pricing` (11 tables), `usage_totals` (3), `discounts` (3), `special_tax_rules` (3), `external_tax` (1), `billing_access` (2) | Part 1: services that are products |
-| 3 | next free minor | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
-| 4 | next free minor, Enterprise | `marketplace_pricing` (12), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
+| 3, done | AMP 2.11 | `contract_templates` (23) | Part 2: a template copies buckets, prepaid blocks and discounts |
+| 4, done | AMP 2.12, Enterprise | `marketplace_pricing` (11 of 12) with offers and costs that have no connection (2), and `marketplace_renewals` (1) from the areas below | Part 2: unit pricing revisions |
+| Audit log, done | AMP 2.13 | `audit_logs`. It was in no area: the fixture of `workspaceTableCoverage.test.ts` listed it as a log | |
 
 `price_list_drafts` (`catalog_price_book_staged_prices`) stays behind and stays declared: the prices belong to a price
 book import that is still open at the source, with its file, matches and reviewer.
@@ -73,7 +74,6 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 
 | Column | Part |
 | --- | --- |
-| `client_contracts.template_contract_id` | 3 |
 | `credit_tracking.refund_origin_leg_id`, `invoices.refund_origin_leg_id`, `transactions.refund_origin_leg_id` | never: state of the payment provider |
 
 ## How to add a part
@@ -84,15 +84,76 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 2. `migration-sdk`: a row in the version gates of `validator.ts` and `builder.ts`.
 3. `jobs`: the mapping, the matching rules for rows a new tenant can already hold, a decision per table in
    `tenantImportFreshness.ts`, totals beside `reconcileCommerce.ts`, and what a package of the previous
-   minor may lack in `workspaceTransferPreflight.ts`.
+   minor may lack in `workspaceTransferPreflight.ts`. Tables that only Enterprise has also go into
+   `AMP_OPTIONAL_DOMAIN_TABLES`.
 4. Move the area from `BLOCKING_AREAS` to `RETIRED_AREAS`, so that older exports still read.
 5. Labels in every locale, the dictionary, and a database suite that compares every row.
 
-## Open for part 4
+## Open for the first marketplace provider
 
-- Policies, bindings and quantity links point at marketplace connections, offers and subject mappings, which
-  are made anew at the destination on purpose. Decide how a restored rule finds its connection. What cannot be
-  bound stays declared with that reason.
+No provider can be connected yet (`registry.ts` has none), so this could not be tested against a real one.
+
+- **Link held rules again.** An imported rule or quantity link that names a provider's offer or subscription is
+  `inactive`, with `metadata.held_by_import.waits_for`. The names in it are the unique key of
+  `marketplace_external_identities` without the connection. When a feed brings an offer or a subscription mapping with
+  these names, find the rules that wait for it.
+- **Switching them on.** `held_by_import.status_at_source` says whether the rule was active. Switch it on only after the
+  product's own checks for overlaps and billing holds, and remove the note. Until this exists, the admin sets the
+  offer or subscription again by hand, and the held row stays inactive.
+- **Rules that name no offer.** `waits_for.offer.implied` marks a rule that calculates from the offer its product is
+  linked to. Link the provider's offer to the product and switch the rule on, but set no offer on the rule: at the source
+  it followed the product.
+- **Links with `procured` or `assigned` quantity.** `marketplace_contract_bindings_subject_required_check` takes none
+  without a subject mapping, whatever its status. To hold them like the others, the check has to allow a row that is not
+  active. Then `marketplace_quantity_applications` and the issues of such links can travel too.
+- **The operator command refuses what is left out.** Every group of marketplace records that stays behind is declared like
+  billing data. That includes renewal rules for one connection, which were acceptable before 2.12. Decide which of them
+  an operator may accept, or a workspace with a provider cannot be moved by command.
+
+## Open after the audit log
+
+- **Changes nobody records.** Roles and role assignments, users, invoices edited in the app, payments and applied credits,
+  contracts, clients and tax settings leave no entry (list in `docs/reference/amp/workspace-import.md`). An auditor will ask
+  for them. A card of its own has to add the writers.
+- **Role changes are lost.** `PermissionRoleService.logAuditEvent` writes to `access_control_audit_log`, which no migration
+  creates, and does nothing when the table is missing.
+- **Restored price books.** `priceBooks.ts` rebuilds the published rates of a book from its `price_book_row_detached`
+  entries by ids of the source. After an import it finds none, before and after this part.
+- **Size of the CSV ZIP.** Files over `DEFLATE_MAX_BYTES` are stored uncompressed: 243 MB for 300,000 entries. Compressing
+  in chunks in `ZipFileWriter` would shrink that a lot, if tenants come near the storage limit per file.
+
+## Found while building the audit log
+
+- Measured with 300,000 entries that travel and 300,000 that stay: 30 s for both formats, heap 176 MB (147 MB without),
+  831 MB resident, package 315 MB, ZIP 243 MB. Reading uses the primary key, 20 to 45 ms per page of 2,000. Import: 20,000
+  entries in 125 s.
+- A record type that is read page by page belongs in `STREAMED_EXPORT_ENTITIES`. The estimate, the memory guard and the
+  generic loop all skip it.
+- `document_folders`, `document_links` and `asset_links` may point at every record type, which made a cycle with entries
+  that are applied last. An audit entry is no link target (`AMP_LINK_TARGETS`).
+- The import of workflow history names the importing admin as the user of its audit rows. Not changed here.
+
+## Found while building part 4
+
+- Offers and costs from a price list have no connection. They were neither carried nor declared before. Costs entered for
+  an offer of a connected provider are declared now.
+- An active quantity link without cost evidence holds charges back from the invoice
+  (`evaluateContractItemBillingHoldPure`), so the import must never restore one switched on with its offer missing.
+- `marketplace_invoice_evidence_snapshot_segments` has no foreign keys, but takes no empty service, client, contract or
+  quantity link. A row whose record is gone names itself there, as revisions do since part 2 (`NAMES_ITSELF`).
+- The version stamps of draft invoice evidence are hashes of ids of the source, so finalizing would fail with them.
+- Every other missing table stops an import. `AMP_OPTIONAL_DOMAIN_TABLES` is the exception, and a part that adds an
+  Enterprise table has to put it there, or no Community installation can import a package of that minor.
+- One product can have one active rule, and a rule that names no offer needs a product with exactly one linked offer
+  (`resolveSelectedOfferForEvaluation`). So a matched product takes the source's rules, offers and costs whole. Its own are
+  switched off, unlinked or superseded (`replaceMarketplacePricing`), or the charge would be held back.
+- A rule can depend on a provider without naming it. The export follows the evaluation order of the product at every
+  moment something changes (`providerOffers`) and names the offer as `implied`, so such a rule arrives switched off too.
+- `content_fingerprint` of a cost is text with the ids of its offer and author, not a hash, and the key of a typed-in offer
+  holds its vendor. They are mapped (`COMPOSED_TEXTS`). A test fixture with invented fingerprints hid that.
+- `workspaceJsonWriters.test.ts` reads the code that writes the documents and finds keys that hold an identity. Four keys of
+  marketplace documents were found only that way.
+- The Citus suites build the Community tables only, so the new suite is not among them.
 
 ## Found while building part 1 of the areas outside billing
 
@@ -111,12 +172,30 @@ invitations (part 4) and asset acceptance requests (part 5). The answers and dec
 - `slaTimerHandler` reads `is_24x7` from `sla_policies`, which has no such column. In Community the SLA timer therefore
   fails for every running ticket and sends no threshold notices. Not changed here.
 
+## Found while building part 3
+
+- The template wizard makes a template line and a contract line with one id, and the product finds the second by the id
+  of the first. The importer gives both the same new id; reconciliation checks it.
+- `contract_template_prices.slot_key` is made of the ids of the line, service and bucket. It is made again on import and
+  has to be named in `COLUMNS_LEFT_BEHIND`, or every template with a second currency is declared as incomplete.
+- A price can disagree with its own key. Nothing in the product finds it then, but it is an amount somebody typed, so it
+  is declared (`unmatched_prices`). A price whose service or bucket was deleted is left out like other leftovers.
+- `contract_template_prices` and `contract_line_preset_services` have no foreign key on the service, so deleting a service
+  leaves their rows behind.
+- A default discount in `template_metadata` can name a deleted line or service. An empty value there reads as a discount
+  that was never filled in, so the zero id takes its place and the result counts it.
+- A template bucket keeps the id of a deleted calendar, and a check wants a calendar whenever there is an after-hours
+  multiplier. The exporter clears both.
+- Presets have no currency. Their amounts are plain integers in the format, not money of a currency.
+- `contract_templates` is both an area of older packages and an entity now. A statement about an entity of such a name
+  needs `fields`, or the screens show it as the whole area.
+
 ## Found while building part 2
 
 - Tables without a tenant column go through `ownRows` everywhere a loop reads or writes any mapped table. That
   includes the count in the export dialog (`tenantExportActions.ts`): when it fails, nobody can start an export.
 - `adjustment_source_id`, `revision_id` and the authors of revisions name a record of one of several types, or a
-  plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export; part 3 has the same authors.
+  plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export.
 - The database takes no contract block without its purchase or period, so that link cannot be deferred: the
   purchase's links to blocks are. For packages before 2.9 the import adds a finished purchase.
 - A client's first billing profile has to be the default one after every record, not only at the end. An import

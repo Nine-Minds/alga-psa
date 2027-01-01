@@ -1,4 +1,6 @@
 import { createAssetReadContext, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { createQuoteActionAuthorizer } from '@alga-psa/authorization/quoteActionAuthorization';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import { Knex } from 'knex';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
@@ -296,7 +298,7 @@ export async function projectApiResourceRead<T extends Record<string, any>>(
   input: ApiResourceReadInput<T>
 ): Promise<AuthorizedProjection<T> | null> {
   const kind = API_READ_KINDS[input.kind];
-  const recordContext = input.recordContext ?? kind.context?.(input.record);
+  const recordContext: AuthorizationRecord | undefined = input.recordContext ?? kind.context?.(input.record);
   if (!recordContext) {
     throw new Error(`projectApiResourceRead: a recordContext is required for kind "${input.kind}"`);
   }
@@ -321,7 +323,15 @@ export async function projectApiResourceRead<T extends Record<string, any>>(
       ...evaluation,
       resource: { ...evaluation.resource, action: 'update' },
     })).allowed) return null;
-    const decision = await kernel.authorizeResource(evaluation);
+    const decision = input.kind === 'quote'
+      ? await createQuoteActionAuthorizer(input.knex, subject,
+        (resource, action) => hasPermission({
+          tenant: subject.tenant, user_id: subject.userId, user_type: subject.userType,
+        }, resource, action, input.knex), requestCache)('read', {
+          quote_id: recordContext.id, client_id: recordContext.clientId, created_by: recordContext.ownerUserId,
+          status: typeof recordContext.status === 'string' ? recordContext.status : null,
+        })
+      : await kernel.authorizeResource(evaluation);
     if (!decision.allowed) {
       return null;
     }

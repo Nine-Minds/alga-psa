@@ -200,8 +200,8 @@ describe('resolveTicketRawDescription', () => {
 
   it('falls back to the oldest comment only when asked (email-ingested tickets)', async () => {
     const first = vi.fn().mockResolvedValue({ note: 'inbound email body' });
-    const query: any = { select: () => query, where: () => query, orderBy: () => query, first };
-    const db: any = vi.fn().mockReturnValue(query);
+    const query: any = { select: () => query, where: () => query, whereRaw: () => query, orderBy: () => query, first };
+    const db: any = Object.assign(vi.fn().mockReturnValue(query), { raw: (sql: string) => sql });
 
     expect(await resolveTicketRawDescription({ ticket_id: 'ticket-1', attributes: {} }))
       .toBe('');

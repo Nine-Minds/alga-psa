@@ -164,3 +164,35 @@ it('stops waiting when the run is cancelled', async () => {
   setTimeout(() => controller.abort(), 20);
   await expect(client.getCompany('1')).rejects.toMatchObject({ code: 'cancelled' });
 });
+
+describe('opportunities and quotes', () => {
+  it('reads one page of opportunities, newest change first', async () => {
+    const { client, requests } = harness([ok({ results: [{ id: 'o1' }, { name: 'no id' }], total: 1 })]);
+    await expect(client.listOpportunityPage(100)).resolves.toEqual([{ id: 'o1' }]);
+    const url = new URL(requests[0].url);
+    expect([url.pathname, url.searchParams.get('sort'), url.searchParams.get('from')]).toEqual(['/public-api/opportunity', '-updatedDate', '100']);
+  });
+
+  it('wins and loses by our identifier, without a body', async () => {
+    const { client, requests } = harness([ok(null), ok(null)]);
+    await client.closeOpportunityByExt('alga-1', 'won');
+    await client.closeOpportunityByExt('alga-1', 'lost');
+    expect(requests.map(({ method, url, body }) => [method, new URL(url).pathname, body])).toEqual([
+      ['POST', '/public-api/opportunity/ext/alga-1/win', undefined], ['POST', '/public-api/opportunity/ext/alga-1/lose', undefined],
+    ]);
+  });
+
+  it('reads approved quotes in a window, from a bare list, and stops when nothing new comes', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({ id: `q${index}` }));
+    const { client, requests } = harness([ok(page), ok(page)]);
+    await expect(client.listApprovedQuotes(new Date('2026-12-01T00:00:00Z'), new Date('2026-12-02T00:00:00Z'))).resolves.toHaveLength(100);
+    expect(new URL(requests[0].url).searchParams.get('filters')).toBe('approvedAt:2026-12-01T00:00:00.000Z|2026-12-02T00:00:00.000Z');
+    expect(requests).toHaveLength(2);
+  });
+
+  it('reports an order on its quote', async () => {
+    const { client, requests } = harness([ok(null)]);
+    await client.reportQuoteState('q1', { state: 'ok', error: '', externalIdentifier: 'alga-1' });
+    expect(requests[0]).toMatchObject({ method: 'PUT', url: 'https://acme.salesbuildr.com/public-api/sync-state/quote/q1' });
+  });
+});

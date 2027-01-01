@@ -26,6 +26,9 @@ COPY scripts/ /app/scripts/
 COPY server/migrations/ /app/server/migrations/
 COPY server/seeds/ /app/server/seeds/
 COPY ee/server/migrations/ /app/ee/server/migrations/
+# Staged where the catalog loader does not look, so Community runs of this image
+# keep the Community catalog; entrypoint.sh adds it to the Enterprise migrations.
+COPY ee/server/permission-catalog/ /app/ee/setup/permission-catalog/
 RUN chmod +x ./entrypoint.sh
 
 USER node

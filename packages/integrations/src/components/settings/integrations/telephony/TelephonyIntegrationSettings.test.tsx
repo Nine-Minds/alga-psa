@@ -22,6 +22,7 @@ vi.mock('../../../../actions/integrations/telephonyActions', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => ({ get: (key: string) => mocks.searchParams[key] ?? null }),
 }));
 
@@ -72,7 +73,7 @@ function overview(overrides: Partial<TelephonyOverview> = {}): TelephonyOverview
  * reach the DOM here — the source scan below guards those instead.
  */
 async function configure() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Configure / }));
 }
 
 describe('TelephonyIntegrationSettings', () => {
@@ -131,7 +132,7 @@ describe('TelephonyIntegrationSettings', () => {
     expect(window.location.search).toContain('telephony_provider=teams-phone');
   });
 
-  it('T007: Choose another returns to the provider cards', async () => {
+  it('T007: the back arrow returns to the provider list', async () => {
     mocks.getOverview.mockResolvedValue(overview());
 
     const { container } = render(<TelephonyIntegrationSettings />);
@@ -139,7 +140,7 @@ describe('TelephonyIntegrationSettings', () => {
     await configure();
     await waitFor(() => expect(container.querySelector('#teams-phone-integration-settings')).toBeTruthy());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose another' }));
+    fireEvent.click(screen.getByRole('button', { name: /telephonyProviders/ }));
 
     await waitFor(() => expect(container.querySelector('#telephony-provider-card-teams-phone')).toBeTruthy());
     expect(container.querySelector('#teams-phone-integration-settings')).toBeNull();
@@ -309,7 +310,7 @@ describe('TelephonyIntegrationSettings', () => {
 
     expect(await screen.findByText('Telephony integrations are not enabled for this tenant.')).toBeTruthy();
     expect(screen.queryByText('Teams Phone')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Configure / })).toBeNull();
   });
 
   it('T105: on CE the section renders the unavailable card and no 3CX card', async () => {
@@ -389,7 +390,7 @@ describe('TelephonyIntegrationSettings', () => {
       fs.readFileSync(path.resolve(__dirname, file), 'utf8'),
     );
     for (const source of sources) {
-      const controls = source.match(/<(Button|Switch)\b[^>]*>/g) ?? [];
+      const controls = source.match(/<(Button|Switch|SettingsSwitchField|ProviderListRow)\b[^>]*>/g) ?? [];
       expect(controls.length).toBeGreaterThan(0);
       for (const control of controls) {
         // Static ids, or template-literal ids with a kebab-case prefix per provider.
@@ -398,8 +399,8 @@ describe('TelephonyIntegrationSettings', () => {
         expect(id![1]).toMatch(/^[a-z0-9-]+$/);
       }
     }
-    expect(sources[0]).toContain('id={`telephony-provider-configure-${provider.provider}`}');
-    expect(sources[0]).toContain('id="telephony-integration-change-provider"');
+    expect(sources[0]).toContain('id: `telephony-provider-configure-${provider.provider}`');
+    expect(sources[0]).toContain("id: 'telephony-integration-change-provider'");
     expect(sources[1]).toContain('id="telephony-provider-toggle-teams-phone"');
   });
 });

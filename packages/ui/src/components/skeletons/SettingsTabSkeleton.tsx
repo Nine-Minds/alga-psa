@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../Card';
+import { SettingsSection } from '../SettingsSection';
 import LoadingIndicator from '../LoadingIndicator';
 
 interface SettingsTabSkeletonProps {
@@ -121,7 +121,7 @@ const SettingsTabSkeleton = ({
   if (noCard) {
     return (
       <div className="animate-pulse">
-        <div className="space-y-6">
+        <div className="space-y-field">
           {content}
         </div>
       </div>
@@ -130,25 +130,12 @@ const SettingsTabSkeleton = ({
 
   return (
     <div className="animate-pulse">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>
-                <span className="block h-6 skeleton-fill rounded w-40"></span>
-              </CardTitle>
-              <CardDescription>
-                <span className="block h-4 skeleton-fill rounded w-64 mt-2"></span>
-              </CardDescription>
-            </div>
-            <div className="h-control skeleton-fill rounded w-24"></div>
-          </div>
-        </CardHeader>
-        
-        <CardContent className="space-y-6">
-          {content}
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={<span className="block h-6 skeleton-fill rounded w-40" />}
+        description={<span className="mt-2 block h-4 skeleton-fill rounded w-64 max-w-full" />}
+      >
+        {content}
+      </SettingsSection>
     </div>
   );
 };

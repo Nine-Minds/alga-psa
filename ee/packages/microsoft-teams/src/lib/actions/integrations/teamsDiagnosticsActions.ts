@@ -39,6 +39,13 @@ import {
   type TeamsDiscoveredChannel,
 } from '../../teams/teamsChannelDiscovery';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
+import {
+  RECORDING_CAPTURE_HEALTH_WINDOW_MS,
+  summarizeRecordingCaptureHealth,
+  type RecordingCaptureHealth,
+  type RecordingCaptureProblem,
+  type RecordingCaptureRow,
+} from '../../meetings/recordingCaptureHealth';
 
 type TeamsTestMessageSkipReason =
   | 'integration_inactive'
@@ -127,6 +134,40 @@ const MESSAGE_BOT_RECOMMENDATION = 'Open the AlgaPSA bot in Teams and send it an
 const ACTIVATE_INTEGRATION_RECOMMENDATION = 'Activate the Teams integration in settings.';
 const BOT_PROFILE_MANIFEST_RECOMMENDATION =
   'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.';
+
+// Plain words for what Microsoft refuses. The settings page translates both
+// strings, by `data.reason` and by the exact recommendation text.
+const RECORDING_CAPTURE_PROBLEMS: Record<RecordingCaptureProblem, { detail: string; recommendation: string }> = {
+  transcript_access_disabled: {
+    detail: 'Microsoft refuses meeting transcripts because "Microsoft Graph access" is turned off in the Teams admin center. Recordings are still saved.',
+    recommendation: 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".',
+  },
+  speaker_attribution_disabled: {
+    detail: 'Meeting transcripts are saved without speaker names because "Include speaker attribution" is turned off in the Teams admin center.',
+    recommendation: 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on "Include speaker attribution".',
+  },
+  transcript_permission_denied: {
+    detail: 'Microsoft denies AlgaPSA access to meeting transcripts.',
+    recommendation: 'Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.',
+  },
+  recording_permission_denied: {
+    detail: 'Microsoft denies AlgaPSA access to meeting recordings.',
+    recommendation: 'Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.',
+  },
+};
+
+async function getRecordingCaptureHealth(knex: any, tenant: string): Promise<RecordingCaptureHealth | null> {
+  const now = new Date();
+  const rows: RecordingCaptureRow[] = await tenantDb(knex, tenant).table('online_meetings')
+    .where({ provider: 'teams' })
+    // Cancelled and failed rows carry creation/cleanup codes, not a fetch result.
+    .whereIn('status', ['recording_pending', 'recording_ready', 'no_recording'])
+    .andWhere('last_fetch_at', '>=', new Date(now.getTime() - RECORDING_CAPTURE_HEALTH_WINDOW_MS))
+    .orderBy('last_fetch_at', 'desc')
+    .limit(200)
+    .select('error_code', 'last_fetch_at');
+  return summarizeRecordingCaptureHealth(rows, now);
+}
 
 function credentialSourceLabel(source: BotCredentialSource): string {
   return source === 'profile' ? 'Microsoft profile' : 'environment';
@@ -669,6 +710,17 @@ export async function runTeamsDiagnosticsImpl(
         detail: 'The Teams meeting organizer object id is missing. Save the organizer in Teams settings so recording and transcript capture can address Graph by object id.',
         data: { recordingsAvailable: false, reason: 'missing_organizer_object_id', organizerUpn },
         recommendations: ['Save the default Teams meeting organizer again so AlgaPSA can resolve its Microsoft Entra object id.'],
+      };
+    }
+
+    const captureHealth = await getRecordingCaptureHealth(knex, tenant);
+    if (captureHealth) {
+      const problem = RECORDING_CAPTURE_PROBLEMS[captureHealth.reason];
+      return {
+        status: 'warn',
+        detail: `${problem.detail} Meetings affected in the last 7 days: ${captureHealth.affectedMeetings}.`,
+        data: { recordingsAvailable: true, organizerUpn, organizerObjectId, ...captureHealth },
+        recommendations: [problem.recommendation],
       };
     }
 

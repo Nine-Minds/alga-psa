@@ -1,9 +1,10 @@
-/** Webhook bodies for deleted tasks and task comments, built from the events the real writes publish. */
+/** Webhook bodies for deleted tasks, checklists and task comments, built from the events the real writes publish. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
+  seedChecklist,
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
@@ -18,7 +19,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 import { withTransaction } from '@alga-psa/db';
 import { buildWorkflowPayload, EventSchemas } from '@alga-psa/event-schemas';
 import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
-import { createProjectTask, deleteProjectTasks, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { createProjectTask, deleteProjectTasks, saveProjectTaskChecklist, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { buildProjectTaskWebhookPayload } from '@/lib/eventBus/subscribers/webhook/webhookProjectPayload';
 import {
   createTaskCommentWithDb,
@@ -74,6 +75,25 @@ describe('project task webhook payloads from real writes', () => {
         task_name: 'New', status_name: 'Done', is_closed: true, assigned_to: world.bob, assigned_to_name: 'Bob Hatter',
       });
     }
+  });
+
+  it('describes the checklist as the save left it, naming what the save touched', async () => {
+    const taskId = await seedProjectTask(db, world);
+    const [kept, dropped] = await seedChecklist(db, world, taskId, [{ item_name: 'Buy paint' }, { item_name: 'Buy brushes' }]);
+    await withTransaction(db, (trx) => saveProjectTaskChecklist(trx, world.tenant, { userId: world.alice }, {
+      taskId,
+      items: [{ item_name: 'Mix the paint', order_number: 1 }, { checklist_item_id: kept, item_name: 'Buy paint', completed: true, order_number: 2 }],
+    }));
+    const body = await deliver('PROJECT_TASK_CHECKLIST_UPDATED');
+    const [added] = body!.checklist!.added;
+    expect(body).toMatchObject({
+      task_id: taskId, project_id: world.projectId, task_name: 'Paint the roses',
+      checklist: { added: [added], changed: [kept], completed: [kept], removed: [dropped] },
+    });
+    expect(body!.checklist_items).toEqual([
+      { checklist_item_id: added, item_name: 'Mix the paint', description: null, assigned_to: null, completed: false, due_date: null, order_number: 1 },
+      { checklist_item_id: kept, item_name: 'Buy paint', description: null, assigned_to: null, completed: true, due_date: null, order_number: 2 },
+    ]);
   });
 
   it('delivers a comment, its edit and its deletion', async () => {

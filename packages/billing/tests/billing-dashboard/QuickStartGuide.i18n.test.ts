@@ -39,7 +39,7 @@ describe('QuickStartGuide i18n wiring contract', () => {
       'quickStart.actions.showGuide',
       'quickStart.actions.minimize',
       'quickStart.actions.dismiss',
-      'quickStart.actions.createFirstContract',
+      'contractsList.actions.createContract',
       'quickStart.steps.createContract.title',
       'quickStart.steps.createContract.description',
       'quickStart.steps.createContract.requiredFields',
