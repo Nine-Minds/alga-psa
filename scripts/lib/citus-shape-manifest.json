@@ -126,6 +126,7 @@
     "canned_responses": "distributed",
     "catalog_price_book_staged_prices": "distributed",
     "catalog_price_books": "distributed",
+    "catalog_rate_revisions": "distributed",
     "categories": "distributed",
     "chats": "distributed",
     "checklist_template_apply_rules": "distributed",
