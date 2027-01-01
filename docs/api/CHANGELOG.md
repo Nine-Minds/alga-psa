@@ -6,13 +6,27 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 
 **Affected:** outbound webhook events `project.created`, `project.updated`, `project.status_changed`, `project.assigned`, `project.closed` and `project.completed`
 
-These events were lost whenever a webhook subscribed to them received the full payload or had `phases` in its `payload_fields`, and then no other webhook subscribed to the same event received it either. They are delivered now. Task events were not affected.
+These events were lost whenever a webhook subscribed to them asked for the project's phases, and then no other webhook subscribed to the same event received it either. The full payload, which is the default, includes phases, and so does a `payload_fields` list with `phases` in it. The events are delivered now. Task events were not affected.
 
 **Changes:**
 
 - **Phase status.** In `phases`, `status_name` is the phase's status as it is stored, for example `In Progress`, and `status_id` is always `null`.
 
-**Migration note:** Webhooks subscribed to these events will start to receive them. Events that were missed before are not sent again.
+**Migration note:** Webhooks that exist today and are subscribed to these events will start to receive them, with no change on your side. Events that were missed before are not sent again.
+
+## 2026-12-31 — Service principals can manage ticket links and custom external systems
+
+**Affected endpoints:** `/api/v1/tickets/{id}/external-links`, `/api/v1/tickets/{id}/external-links/{linkId}`, `GET /api/v1/tickets/by-external-link`
+
+Only MSP staff could use external links; the API key of a service principal was refused whatever its role allowed.
+
+**Changes:**
+
+- **Ticket links.** A service principal can read links with `ticket:read` and add, change and remove them with `ticket:update`.
+- **Custom external systems.** `ticket:update` also lets a service principal add, change and delete the tenant's own external systems, as it does for staff. These have no REST endpoint.
+- **Client users** are still refused.
+
+**Migration note:** A service principal that already has a role with these permissions gains this access without further setup. Remove `ticket:update` from the role if it should not change links.
 
 ## 2026-12-31 — External links on projects and project tasks
 
@@ -25,9 +39,9 @@ A project, a project task or a task comment can now be linked to a record in ano
 - **Link endpoints.** `GET`, `POST`, `PATCH` and `DELETE` work as on tickets, with the same fields and the same `409` codes: `duplicate_external_link`, `origin_exists` and, on the lookups, `ambiguous_external_link`. Reading needs `project:read`, changing `project:update`. To link a task comment, send `entity_type: project_task_comment` with `comment_id` to the task's endpoint.
 - **Creating a task.** `POST /projects/{id}/phases/{phaseId}/tasks` accepts `external_links`. If a link is refused, the task is not created.
 - **List filters.** Project and task lists accept `external_system`, `external_id` and `external_realm`. All that are sent must match the same link.
-- **Service principals.** API keys of service principals can use the link endpoints of tickets, projects and tasks within the permissions of their role. The ticket endpoints used to refuse them.
-- **Outbound webhooks.** New events `ticket.external_link.*`, `project.external_link.*` and `project.task.external_link.*`, each with `added`, `updated` and `removed`. Their `external_link` block carries the system, `realm`, `url` and `external_status`; see [External Link Events](api-rate-limiting-and-webhooks.md#external-link-events).
-- **Inbound webhooks.** The action that creates a project task accepts `external_system`, `external_realm`, `external_url` and `external_status`. When `external_system` is mapped next to `external_id`, the task gets a visible `origin` link. The action that updates a task's status accepts `external_status` and keeps it current on that link. When the record is already the `origin` or `mirror` of another task, the event is refused and no task is created.
+- **Service principals.** API keys of service principals can use these endpoints within the permissions of their role.
+- **Outbound webhooks.** New events `ticket.external_link.*`, `project.external_link.*` and `project.task.external_link.*`, each with `added`, `updated` and `removed`. Their `external_link` block carries the system, `realm`, `url` and `external_status`; see [External Link Events](api-rate-limiting-and-webhooks.md#external-link-events). A change of `last_synced_at` alone sends no `updated` event.
+- **Inbound webhooks.** The action that creates a project task accepts `external_system`, `external_realm`, `external_url` and `external_status`. When `external_system` is mapped next to `external_id`, the task gets a visible `origin` link. The action that updates a task's status accepts `external_status` and keeps it current on that link. When the same webhook delivers a record it has already created a task for, it answers with success and creates nothing. When the record is the `origin` or `mirror` of any other task, the event is refused and no task is created.
 - **Search.** Global search finds a project or a task by the id of its origin or mirror link, for example `OPS-42`. Client portal users cannot find or see these ids.
 - **Built-in systems.** `trello`, `asana`, `linear` and `azure_devops` are new system keys. Send a `url` with an Azure DevOps work item: no address is generated for it.
 
