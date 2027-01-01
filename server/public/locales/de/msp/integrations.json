@@ -3053,6 +3053,7 @@
         },
         "preview": {
           "summary": "Für das verbundene Unternehmen wurden {{total}} QuickBooks-Artikel gefunden (Realm {{realm}}): {{create}} werden erstellt, {{update}} aktualisiert, {{link}} verknüpft und {{skip}} übersprungen. Es wurden noch keine Daten geschrieben.",
+          "costsHidden": "Aufgrund Ihrer Berechtigungen werden Kosteninformationen in dieser Vorschau ausgeblendet.",
           "groups": {
             "create": "Werden erstellt",
             "update": "Werden aktualisiert",

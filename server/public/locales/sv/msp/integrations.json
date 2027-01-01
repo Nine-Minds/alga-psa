@@ -3076,6 +3076,7 @@
         },
         "preview": {
           "summary": "Hittade {{total}} QuickBooks-artiklar för det anslutna företaget (realm {{realm}}): {{create}} att skapa, {{update}} att uppdatera, {{link}} att länka, {{skip}} överhoppade. Inget har skrivits ännu.",
+          "costsHidden": "Dina behörigheter gör att kostnadsinformationen döljs i förhandsvisningen.",
           "groups": {
             "create": "Kommer att skapas",
             "update": "Kommer att uppdateras",

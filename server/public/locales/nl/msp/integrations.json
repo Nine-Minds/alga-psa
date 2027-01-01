@@ -3053,6 +3053,7 @@
         },
         "preview": {
           "summary": "Er zijn {{total}} QuickBooks-artikelen gevonden voor het verbonden bedrijf (realm {{realm}}): {{create}} om te maken, {{update}} om bij te werken, {{link}} om te koppelen en {{skip}} om over te slaan. Er zijn nog geen gegevens geschreven.",
+          "costsHidden": "Door je machtigingen is kosteninformatie verborgen in dit voorbeeld.",
           "groups": {
             "create": "Te maken",
             "update": "Bij te werken",

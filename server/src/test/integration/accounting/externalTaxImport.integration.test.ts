@@ -11,6 +11,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { TestContext } from '../../../../test-utils/testContext';
 import { createTestService } from '../../../../test-utils/billingTestHelpers';
+import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { ExternalInvoiceFetchResult } from '@alga-psa/types';
 import { XeroClientService } from '@alga-psa/integrations/lib/xero/xeroClientService';
 
@@ -81,6 +82,7 @@ describe('External Tax Import', () => {
   async function createInvoiceWithPendingExternalTax(chargeAmounts: number[]): Promise<{
     invoiceId: string;
     chargeIds: string[];
+    serviceId: string;
   }> {
     const invoiceId = uuidv4();
     const now = new Date().toISOString();
@@ -130,7 +132,7 @@ describe('External Tax Import', () => {
       });
     }
 
-    return { invoiceId, chargeIds };
+    return { invoiceId, chargeIds, serviceId };
   }
 
   /**
@@ -276,33 +278,56 @@ describe('External Tax Import', () => {
     expect(imported.imports).toHaveLength(1);
   });
 
-  it('rejects unlink during fetch and continues the batch with another live invoice', async () => {
+  it('rejects an independently committed unlink during fetch and continues with another live invoice', async () => {
     const unlinked = await createInvoiceWithPendingExternalTax([10000]);
     const live = await createInvoiceWithPendingExternalTax([10000]);
     await createExternalMapping(unlinked.invoiceId, 'remote-unlinked');
     await createExternalMapping(live.invoiceId, 'remote-live');
     const before = await financialState(unlinked.invoiceId);
-    const fetch = vi.spyOn(service.adapters.get('quickbooks_online'), 'fetchExternalInvoice');
-    fetch.mockImplementation(async (externalId: string) => {
-      if (externalId === 'remote-unlinked') {
-        await mappingRows(unlinked.invoiceId).update({ deleted_at: new Date(), sync_status: 'unlinked' });
-      }
-      return { success: true, invoice: { externalInvoiceId: externalId, externalInvoiceRef: externalId,
-        totalTax: 500, totalAmount: 10500, currency: 'USD', status: 'synced', charges: [] } };
-    });
+    // Publish the fixtures so the unlink can commit through a separate pool
+    // while the service is waiting for the provider response.
+    await ctx.transaction!.commit();
+    await ctx.finishTestTransaction();
+    testDb = ctx.db;
+    let writer: Awaited<ReturnType<typeof createTestDbConnection>> | undefined;
+    try {
+      writer = await createTestDbConnection({ recreate: false });
+      const unlinkDb = writer;
+      const fetch = vi.spyOn(service.adapters.get('quickbooks_online'), 'fetchExternalInvoice');
+      fetch.mockImplementation(async (externalId: string) => {
+        if (externalId === 'remote-unlinked') {
+          await unlinkDb('tenant_external_entity_mappings')
+            .where({ tenant: ctx.tenantId, alga_entity_id: unlinked.invoiceId })
+            .update({ deleted_at: new Date(), sync_status: 'unlinked' });
+        }
+        return { success: true, invoice: { externalInvoiceId: externalId, externalInvoiceRef: externalId,
+          totalTax: 500, totalAmount: 10500, currency: 'USD', status: 'synced', charges: [] } };
+      });
 
-    const result = await service.batchImportPendingTaxes();
-    expect(result.results).toEqual(expect.arrayContaining([
-      expect.objectContaining({ invoiceId: unlinked.invoiceId, success: false, error: 'The external mapping changed during tax import' }),
-      expect.objectContaining({ invoiceId: live.invoiceId, success: true, importedTax: 500 }),
-    ]));
-    expect(fetch).toHaveBeenCalledWith('remote-unlinked', 'test-realm-123', { invoiceId: unlinked.invoiceId, metadata: null });
-    expect(await financialState(unlinked.invoiceId)).toEqual(before);
-    const imported = await financialState(live.invoiceId);
-    expect(imported.invoice.tax_source).toBe('external');
-    expect(Number(imported.invoice.total_amount)).toBe(10500);
-    expect(Number(imported.charges[0].tax_amount)).toBe(500);
-    expect(imported.imports).toHaveLength(1);
+      const result = await service.batchImportPendingTaxes();
+      expect(result.results).toEqual(expect.arrayContaining([
+        expect.objectContaining({ invoiceId: unlinked.invoiceId, success: false, error: 'The external mapping changed during tax import' }),
+        expect.objectContaining({ invoiceId: live.invoiceId, success: true, importedTax: 500 }),
+      ]));
+      expect(fetch).toHaveBeenCalledWith('remote-unlinked', 'test-realm-123', { invoiceId: unlinked.invoiceId, metadata: null });
+      expect(await financialState(unlinked.invoiceId)).toEqual(before);
+      const imported = await financialState(live.invoiceId);
+      expect(imported.invoice.tax_source).toBe('external');
+      expect(Number(imported.invoice.total_amount)).toBe(10500);
+      expect(Number(imported.charges[0].tax_amount)).toBe(500);
+      expect(imported.imports).toHaveLength(1);
+    } finally {
+      await writer?.destroy();
+      await ctx.db.transaction(async (trx) => {
+        const invoices = [unlinked.invoiceId, live.invoiceId];
+        const tenant = ctx.tenantId;
+        await trx('external_tax_imports').where({ tenant }).whereIn('invoice_id', invoices).delete();
+        await trx('tenant_external_entity_mappings').where({ tenant }).whereIn('alga_entity_id', invoices).delete();
+        await trx('invoice_charges').where({ tenant }).whereIn('invoice_id', invoices).delete();
+        await trx('invoices').where({ tenant }).whereIn('invoice_id', invoices).delete();
+        await trx('service_catalog').where({ tenant }).whereIn('service_id', [unlinked.serviceId, live.serviceId]).delete();
+      });
+    }
   });
 
   describe('importing tax from external accounting system', () => {

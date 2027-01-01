@@ -3076,6 +3076,7 @@
         },
         "preview": {
           "summary": "QuickBooks-items gevind: {{total}} vir die gekoppelde maatskappy (realm {{realm}}). Om te skep: {{create}}, om by te werk: {{update}}, om te koppel: {{link}}, oorgeslaan: {{skip}}. Niks is nog geskryf nie.",
+          "costsHidden": "Jou toestemmings versteek koste-inligting in hierdie voorskou.",
           "groups": {
             "create": "Sal geskep word",
             "update": "Sal bygewerk word",

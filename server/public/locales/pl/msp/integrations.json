@@ -3061,6 +3061,7 @@
         },
         "preview": {
           "summary": "Znaleziono pozycje QuickBooks dla połączonej firmy (realm {{realm}}). Łącznie: {{total}}; do utworzenia: {{create}}; do aktualizacji: {{update}}; do powiązania: {{link}}; do pominięcia: {{skip}}. Nie zapisano jeszcze żadnych danych.",
+          "costsHidden": "Twoje uprawnienia ukrywają informacje o kosztach w tym podglądzie.",
           "groups": {
             "create": "Do utworzenia",
             "update": "Do aktualizacji",
