@@ -1087,7 +1087,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         dedupe_key: `external_refund:${refund.transaction_id}`,
       });
       expect(review.detail).toContain('collection on this invoice is on hold');
-      expect(review.detail).toContain('10000 USD');
+      expect(review.detail).toContain('100.00 USD');
+      expect(review.detail).not.toContain('minor units');
       // No price reduction, credit note, grant or adjustment effect.
       expect(Number((await db('invoices').where({ tenant: f.tenant, invoice_id: f.invoiceId }).first()).credit_applied)).toBe(0);
       expect(await db('invoices').where({ tenant: f.tenant, invoice_type: 'credit_note' })).toEqual([]);
@@ -1358,6 +1359,21 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
     const failRefundCall = (status: number, code: string) => control('algapay/faults/operation-fault/arm', {
       operation: 'POST /refunds', status, code, remaining: 1,
+    });
+
+    it('shows a zero-decimal refund amount without decimals in the review item', async () => {
+      const f = await scenario();
+      const { command, external } = await claimedByLegacyCommand(f);
+      // The claim review takes its currency from the stored identity.
+      await db('algapay_transaction_identities')
+        .where({ tenant: f.tenant, connection_id: f.connectionId, transaction_id: external.transaction_id })
+        .update({ currency_code: 'JPY' });
+
+      await failRefundCall(404, 'not_found');
+      await command.dispatch();
+
+      const [review] = await reviews(f);
+      expect(review.detail).toContain('Refund made outside Alga: 10000 JPY was returned');
     });
 
     it.each([

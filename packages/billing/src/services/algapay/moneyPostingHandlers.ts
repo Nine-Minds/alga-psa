@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import {
   algapayAdjustmentTables,
   algapayTables,
@@ -604,15 +605,16 @@ async function recordExternalRefundReviewInTx(
   tenant: string,
   connectionId: string,
   input: Pick<RecordDiscrepancyInput,
-    'delegationId' | 'invoiceId' | 'eventId' | 'allocationId' | 'originalTransactionId' | 'actualAmountMinor' | 'actualCurrency'>
-    & { transactionId: string },
+    'delegationId' | 'invoiceId' | 'eventId' | 'allocationId' | 'originalTransactionId'>
+    & { transactionId: string; actualAmountMinor: number; actualCurrency: string },
   now: Date,
 ): Promise<void> {
+  const amount = minorUnitsToPlainDecimalText(input.actualAmountMinor, 'en-US', input.actualCurrency);
   await recordReconciliationDiscrepancyInTx(trx, tenant, connectionId, {
     ...input,
     dedupeKey: externalRefundDedupeKey(input.transactionId),
     conflictKind: EXTERNAL_REFUND_CONFLICT_KIND,
-    detail: `Refund made outside Alga: ${input.actualAmountMinor} ${input.actualCurrency} (minor units) was returned and `
+    detail: `Refund made outside Alga: ${amount} ${input.actualCurrency} was returned and `
       + 'posted as a payment reversal. No price reduction or credit was applied, and collection on this invoice is on hold. '
       + 'Decide whether the client still owes this amount, correct the invoice or add credit if not, then resolve this item to release the hold.',
     historyAction: 'external_refund_detected',
