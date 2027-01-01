@@ -23,7 +23,7 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
+import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
@@ -31,10 +31,11 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { getClientByIdForBilling } from '../../../actions/billingClientsActions';
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
+import type { ProjectedConversionPreview } from './projectedConversionPreview';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
-import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { addQuoteItem, approveQuote, cancelQuote, createQuoteForOpportunity, createQuoteFromTemplateForOpportunity, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, saveQuoteWithItems, sendQuote, sendQuoteReminder, submitQuoteForApproval } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
@@ -54,7 +55,7 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, draftBaseItemId, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildQuoteItemWritePayload, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, createDraftQuoteItemsFromTemplate, detachTemplateRows, draftBaseItemId, formatDraftQuoteMoney, resolveDraftHiddenTotals, templateLineReference, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
@@ -195,45 +196,6 @@ const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 /**
- * Fields every persisted item write shares — the per-item create/update calls
- * and the create-from-template item override. `appliesToItemId` is resolved by
- * the caller, which owns the local-id → persisted-id mapping.
- */
-const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: string | null) => ({
-  description: item.description,
-  quantity: item.quantity,
-  unit_price: item.unit_price,
-  needs_price: item.needs_price,
-  unit_of_measure: item.unit_of_measure ?? null,
-  unit_code: item.unit_code ?? null,
-  phase: item.phase ?? null,
-  is_optional: item.is_optional,
-  is_selected: item.is_selected,
-  is_recurring: item.is_recurring,
-  billing_frequency: item.billing_frequency ?? null,
-  billing_method: item.billing_method ?? null,
-  is_discount: item.is_discount ?? false,
-  discount_type: item.discount_type ?? null,
-  discount_percentage: item.discount_percentage ?? null,
-  applies_to_item_id: appliesToItemId,
-  applies_to_service_id: item.applies_to_service_id ?? null,
-  // Sent as-is: an omitted value lets the server derive the treatment
-  // from the service's tax configuration instead of forcing `true`.
-  is_taxable: item.is_taxable,
-  tax_region: item.tax_region ?? null,
-  tax_rate: item.tax_rate ?? null,
-  location_id: item.location_id ?? null,
-  cost: item.cost ?? null,
-  cost_currency: item.cost_currency ?? null,
-  // Explicit product-description write: only for lines the user edited or
-  // refreshed. Leaving the key out always means "no change".
-  ...(item.catalog_description_dirty
-    ? { catalog_description: normalizeCatalogDescription(item.catalog_description) }
-    : {}),
-  image_choice: item.image_choice,
-});
-
-/**
  * Where the currently displayed quote currency came from. This is transient
  * presentation state — `quotes.currency_code` remains authoritative — and the
  * union makes each source explicit instead of inferring it from string
@@ -350,7 +312,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [sendMessage, setSendMessage] = useState('');
   const [approvalDialogMode, setApprovalDialogMode] = useState<'approve' | 'changes' | null>(null);
   const [approvalComment, setApprovalComment] = useState('');
-  const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
+  const [conversionPreview, setConversionPreview] = useState<ProjectedConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
@@ -785,6 +747,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         // visible) must not leave a dangling id: clear it so submit falls back
         // to a plain createQuote and the user still gets a blank quote.
         handleChange('source_template_id', '');
+        setLineItems(detachTemplateRows);
         return;
       }
 
@@ -813,38 +776,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setTermsEditorKey((key) => key + 1);
 
       if (template.quote_items?.length) {
-        // Fresh local ids, because these drafts are new rows. An item-targeted
-        // discount must follow its base row onto the new id: the drafts are
-        // submitted as the create-from-template item override, so a target
-        // left pointing at the template's row id would dangle.
-        const localIdByTemplateItemId = new Map<string, string>(
-          template.quote_items.map((item) => [item.quote_item_id, buildDraftLocalId()]),
-        );
-        setLineItems(template.quote_items.map((item) => ({
-          ...createDraftQuoteItemFromQuoteItem(item),
-          local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
-          quote_item_id: undefined,
-          // These drafts replace the template's rows on create, so the server
-          // would recapture the live catalog text. A template line the author
-          // edited must keep that wording: send it as an explicit write (the
-          // server re-derives the flag). Unedited lines keep recapturing.
-          catalog_description_dirty: Boolean(item.catalog_description_edited && item.service_id),
-          // A new line follows its product, so only the choice to show no picture is passed on.
-          image_choice: item.image_hidden ? 'none' as const : undefined,
-          // An unmatched target keeps its original id so the discount stays
-          // item-scoped (resolving to zero) rather than widening to the quote.
-          applies_to_item_id: item.applies_to_item_id
-            ? (localIdByTemplateItemId.get(item.applies_to_item_id) ?? item.applies_to_item_id)
-            : null,
-          // Templates may originate from a different client — drop the
-          // template's location_id so the primary-location auto-assign
-          // effect can pick the correct one for the new client.
-          location_id: null,
-        })));
+        setLineItems(createDraftQuoteItemsFromTemplate(template.quote_items));
+      } else {
+        setLineItems(detachTemplateRows);
       }
     } catch (err) {
       console.error('Failed to load template:', err);
       handleChange('source_template_id', '');
+      setLineItems(detachTemplateRows);
     }
   };
 
@@ -895,7 +834,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         tax: 0,
         total_amount: 0,
         currency_code: form.currency_code,
-        opportunity_id: initialContext?.opportunityId ?? quote?.opportunity_id ?? null,
         is_template: isTemplate,
         template_id: documentTemplateId || null,
       };
@@ -903,22 +841,39 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       let result: IQuote | { permissionError: string } | null;
 
       if (isEditMode && quoteId) {
-        result = await updateQuote(quoteId, payload as Partial<IQuote>);
+        // Header and lines go together: a client change is only valid with the
+        // re-sited lines, and a failed save must leave the quote as it was.
+        const keptItemIds = new Set(lineItems.map((item) => item.quote_item_id));
+        result = await saveQuoteWithItems(quoteId, {
+          quote: payload as Partial<IQuote>,
+          items: lineItems.map((item) => ({
+            ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            ...(item.quote_item_id ? { quote_item_id: item.quote_item_id } : { service_id: item.service_id ?? null }),
+            local_id: item.local_id,
+          })),
+          removed_item_ids: persistedQuoteItemIds.filter((itemId) => !keptItemIds.has(itemId)),
+        });
       } else if (form.source_template_id) {
         // Send the editor's current drafts as the item override so pre-save
         // edits — above all the per-item location choices — are what gets
         // created, instead of the template's own rows (whose locations may
         // belong to an entirely different client).
-        result = await createQuoteFromTemplate(form.source_template_id, {
+        const templateInput = {
           ...payload,
           items: lineItems.map((item) => ({
             ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            ...templateLineReference(item),
             service_id: item.service_id ?? null,
             local_id: item.local_id,
           })),
-        } as any);
+        } as any;
+        result = initialContext?.opportunityId
+          ? await createQuoteFromTemplateForOpportunity(initialContext.opportunityId, form.source_template_id, templateInput)
+          : await createQuoteFromTemplate(form.source_template_id, templateInput);
       } else {
-        result = await createQuote(payload as any);
+        result = initialContext?.opportunityId
+          ? await createQuoteForOpportunity(initialContext.opportunityId, payload as any)
+          : await createQuote(payload as any);
       }
 
       if (!result || isReturnedActionError(result)) {
@@ -929,34 +884,16 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         );
       }
 
-      // When creating from a template, the server already created all line items.
-      // Skip client-side item persistence to avoid duplicates.
-      const createdFromTemplate = !isEditMode && Boolean(form.source_template_id);
+      // An edit save and a create-from-template both write the lines on the
+      // server. Skip client-side item persistence to avoid duplicates.
+      const linesSavedByServer = isEditMode || Boolean(form.source_template_id);
 
-      // The client changed: every saved line not reported as kept is resolved
-      // again, from the location it now has, so its old area must not be written
-      // back. Kept in state too: a retry after a failed line write is no longer a
-      // client change and would otherwise send the old area as the user's own.
-      let draftLines = lineItems;
-      const areaChanges = isEditMode ? (result as IQuote).tax_area_changes : undefined;
-      if (areaChanges) {
-        const kept = new Set(areaChanges.kept.map((line) => line.quote_item_id));
-        draftLines = lineItems.map((item) => item.quote_item_id && !kept.has(item.quote_item_id)
-          ? { ...item, tax_region: null }
-          : item);
-        setLineItems(draftLines);
-      }
-
-      let nextLineItems = createdFromTemplate
+      let nextLineItems = linesSavedByServer
         ? (result.quote_items || []).map(createDraftQuoteItemFromQuoteItem)
-        : draftLines;
+        : lineItems;
 
-      if (!createdFromTemplate) {
-        const quoteItemIdMap = new Map<string, string>(
-          draftLines
-            .filter((item) => Boolean(item.quote_item_id))
-            .map((item) => [item.local_id, item.quote_item_id as string])
-        );
+      if (!linesSavedByServer) {
+        const quoteItemIdMap = new Map<string, string>();
 
         const persistItem = async (item: DraftQuoteItem) => {
           const sharedPayload = buildQuoteItemWritePayload(
@@ -964,24 +901,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             item.applies_to_item_id ? (quoteItemIdMap.get(item.applies_to_item_id) ?? item.applies_to_item_id) : null,
           );
 
-          if (item.quote_item_id) {
-            const updatedItem = await updateQuoteItem(item.quote_item_id, sharedPayload);
-            if (isReturnedActionError(updatedItem)) {
-              throw new Error(getErrorMessage(updatedItem));
-            }
-
-            nextLineItems = nextLineItems.map((draftItem) => draftItem.local_id === item.local_id ? {
-              ...draftItem,
-              ...createDraftQuoteItemFromQuoteItem(updatedItem),
-            } : draftItem);
-            quoteItemIdMap.set(item.local_id, updatedItem.quote_item_id);
-            return;
-          }
-
           const createdItem = await addQuoteItem({
             quote_id: result.quote_id,
             service_id: item.service_id ?? null,
             ...sharedPayload,
+            // Only template rows can hide a price, and a plain create has none.
+            unit_price: item.unit_price!,
           });
 
           if (isReturnedActionError(createdItem)) {
@@ -1002,8 +927,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           quoteItemIdMap.set(item.local_id, createdItem.quote_item_id);
         };
 
-        const nonDiscountItems = draftLines.filter((item) => !item.is_discount);
-        const discountItems = draftLines.filter((item) => item.is_discount);
+        const nonDiscountItems = lineItems.filter((item) => !item.is_discount);
+        const discountItems = lineItems.filter((item) => item.is_discount);
 
         for (const item of nonDiscountItems) {
           await persistItem(item);
@@ -1016,17 +941,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const currentQuoteItemIds = nextLineItems
           .map((item) => item.quote_item_id)
           .filter((value): value is string => Boolean(value));
-
-        const removedQuoteItemIds = persistedQuoteItemIds.filter((itemId) => !currentQuoteItemIds.includes(itemId));
-        for (const removedQuoteItemId of removedQuoteItemIds) {
-          const removalResult = await removeQuoteItem(removedQuoteItemId);
-          if (isReturnedActionError(removalResult)) {
-            throw new Error(getErrorMessage(removalResult));
-          }
-          if (typeof removalResult !== 'boolean') {
-            throw new Error(t('quoteForm.errors.removeItem', { defaultValue: 'Failed to remove quote item' }));
-          }
-        }
 
         if (currentQuoteItemIds.length > 0) {
           const reorderedItems = await reorderQuoteItems(result.quote_id, currentQuoteItemIds);
@@ -1041,7 +955,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setPersistedQuoteItemIds(nextLineItems.map((item) => item.quote_item_id).filter((value): value is string => Boolean(value)));
       setLastSavedAt(new Date().toISOString());
 
-      onSaved(result.quote_id);
+      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (submitError) {
       console.error('Error saving quote:', submitError);
       setError(
@@ -1264,7 +1178,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     if (!quote) return;
     const result = await runWorkflowAction(
       t('quoteForm.errorActions.cancelQuote', { defaultValue: 'cancel quote' }),
-      () => updateQuote(quote.quote_id, { status: 'cancelled' }),
+      () => cancelQuote(quote.quote_id),
     );
     if (result) {
       setNotice(t('quoteForm.notices.cancelled', { defaultValue: 'Quote cancelled.' }));
@@ -1394,9 +1308,18 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     try {
       setIsWorking(true);
       setError(null);
-      if (mode === 'contract') {
-        const result = await convertQuoteToContract(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      const { target, result } = mode === 'contract'
+        ? { target: mode, result: await convertQuoteToContract(quote.quote_id) }
+        : mode === 'invoice'
+          ? { target: mode, result: await convertQuoteToInvoice(quote.quote_id) }
+          : { target: mode, result: await convertQuoteToSalesOrder(quote.quote_id) };
+      if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+
+      if ('converted' in result) {
+        const updatedQuote = await getQuote(quote.quote_id);
+        setQuote(updatedQuote && !isActionPermissionError(updatedQuote) ? updatedQuote : null);
+        setNotice(t('quoteForm.alerts.converted', { defaultValue: 'Quote converted' }));
+      } else if (target === 'contract') {
         setQuote(result.quote);
         setNotice(
           t('quoteForm.notices.createdDraftContract', {
@@ -1404,9 +1327,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             name: result.contract.contract_name,
           }),
         );
-      } else if (mode === 'invoice') {
-        const result = await convertQuoteToInvoice(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      } else if (target === 'invoice') {
         setQuote(result.quote);
         const message = t('quoteForm.notices.createdDraftInvoice', {
           defaultValue: 'Created draft invoice {{name}}.',
@@ -1414,9 +1335,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         });
         setNotice(message);
         toast.success(message);
-      } else if (mode === 'sales_order') {
-        const result = await convertQuoteToSalesOrder(quote.quote_id);
-        if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
+      } else {
         setQuote(result.quote);
         setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
@@ -1439,8 +1358,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
-  const formatCurrency = (minorUnits: number) =>
-    formatLocalizedCurrency((minorUnits || 0) / 100, form.currency_code || 'USD');
+  const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
+
+  // A missing amount is one the user cannot read; only a real number is money.
+  const formatCurrency = (minorUnits: number | null | undefined) =>
+    minorUnits == null
+      ? hiddenAmountLabel
+      : formatLocalizedCurrency(minorUnits / 100, form.currency_code || 'USD');
 
   const isReadOnly = isEditMode && !isTemplate && quoteStatus !== 'draft';
 
@@ -1731,7 +1655,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   if (isLoading) {
     return (
       <LoadingIndicator
-        className="py-12 text-muted-foreground"
+        className="py-empty text-muted-foreground"
         layout="stacked"
         spinnerProps={{ size: 'md' }}
         text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
@@ -1745,33 +1669,42 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // ---------------------------------------------------------------------------
 
   const PENDING_TAX_PLACEHOLDER = '—';
-  // Until there is a usable engine result (none yet, or the last call failed)
-  // engine figures show the placeholder; a failure also shows an alert.
-  const formatEngineMoney = (minorUnits: number | undefined, prefix = ''): string =>
-    draftTotals && minorUnits !== undefined
-      ? `${prefix}${formatDraftQuoteMoney(minorUnits, form.currency_code)}`
+  // A figure resting on a price the user cannot read shows as hidden, whatever
+  // the engine returned for it. Otherwise, until there is a usable engine result
+  // (none yet, or the last call failed) engine figures show the placeholder; a
+  // failure also shows an alert.
+  const hiddenTotals = resolveDraftHiddenTotals(lineItems);
+  const formatEngineMoney = (figure: keyof typeof hiddenTotals, prefix = ''): string => {
+    if (hiddenTotals[figure]) return hiddenAmountLabel;
+    return draftTotals
+      ? `${prefix}${formatDraftQuoteMoney(draftTotals[figure], form.currency_code)}`
       : PENDING_TAX_PLACEHOLDER;
-  const formattedTotal = formatEngineMoney(draftTotals?.total_amount);
-  const formattedSubtotal = formatEngineMoney(draftTotals?.subtotal);
+  };
+  const formatDraftFigure = (minorUnits: number | null) =>
+    minorUnits === null ? hiddenAmountLabel : formatDraftQuoteMoney(minorUnits, form.currency_code);
+  const hasFigure = (minorUnits: number | null) => minorUnits === null || minorUnits > 0;
+
+  const formattedTotal = formatEngineMoney('total_amount');
+  const formattedSubtotal = formatEngineMoney('subtotal');
   const formattedDiscount = formatEngineMoney(
-    draftTotals?.discount_total,
+    'discount_total',
     draftTotals && draftTotals.discount_total > 0 ? '−' : '',
   );
-  const formattedTax = formatEngineMoney(draftTotals?.tax);
-  const formattedRecurringMonthly = recurringMonthlySubtotal > 0
-    ? formatDraftQuoteMoney(recurringMonthlySubtotal, form.currency_code)
+  const formattedTax = formatEngineMoney('tax');
+  const formattedRecurringMonthly = hasFigure(recurringMonthlySubtotal)
+    ? formatDraftFigure(recurringMonthlySubtotal)
     : null;
   // No row at all (rather than a placeholder) without a usable result or optional total.
-  const formattedOptionalTotal = draftTotals && draftTotals.optional_total > 0
-    ? formatEngineMoney(draftTotals.optional_total)
+  const formattedOptionalTotal = hiddenTotals.optional_total || (draftTotals && draftTotals.optional_total > 0)
+    ? formatEngineMoney('optional_total')
     : null;
   const formattedCadenceSummary = cadenceSummary
-    .filter((entry) => entry.net > 0)
+    .filter((entry) => hasFigure(entry.net))
     .map((entry) => ({
       cadence_key: entry.cadence_key,
       name: entry.name,
       labelKey: CADENCE_SIDEBAR_LABEL_KEYS[entry.cadence_key] ?? null,
-      amount: formatDraftQuoteMoney(entry.net, form.currency_code),
+      amount: formatDraftFigure(entry.net),
     }));
 
   const headerTitle = isTemplate
@@ -1817,7 +1750,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
           <label className="flex flex-col gap-label text-sm font-medium md:col-span-3">
             {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / scope' })}
-            <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={4} disabled={isReadOnly} />
+            <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={2} disabled={isReadOnly} />
             <span className="text-xs font-normal text-muted-foreground">
               {t('quoteForm.essentials.descriptionHelp', { defaultValue: 'A short paragraph that appears just under the title on the PDF.' })}
             </span>
@@ -2044,7 +1977,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         <div className="grid gap-field">
           <label className="flex flex-col gap-label text-sm font-medium">
             {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (optional)' })}
-            <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={3} disabled={isReadOnly} />
+            <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={2} disabled={isReadOnly} />
           </label>
 
           <div className="flex flex-col gap-label text-sm font-medium">
@@ -2059,7 +1992,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 emptyFallback="—"
               />
             ) : (
-              <div id="quote-terms-editor" className="rounded-md border border-border bg-background">
+              <div id="quote-terms-editor">
                 <TextEditor
                   key={`quote-terms-editor-${termsEditorKey}`}
                   id="quote-terms-editor-input"
@@ -2100,7 +2033,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {isMoreDetailsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
           {isMoreDetailsOpen && (
-            <div className="mt-block grid gap-field border-t border-border pt-block md:grid-cols-2">
+            <div className="mt-tile-head grid gap-field md:grid-cols-2">
               <label className="flex flex-col gap-label text-sm font-medium">
                 {t('quoteForm.moreDetails.poNumber', { defaultValue: 'PO number' })}
                 <Input value={form.po_number} onChange={(event) => handleChange('po_number', event.target.value)} disabled={isReadOnly} />
@@ -2132,7 +2065,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       )}
 
       {/* --- Footer row --- */}
-      <div className="flex flex-col gap-toolbar border-t border-border pt-block md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
           {lastSavedAt
             ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t, formatDate) ?? '' })
@@ -2181,7 +2114,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {formattedTotal}
           </div>
           {draftTaxFailed && (
-            <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-line">
+            <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-head">
               <AlertDescription>
                 {t('quoteForm.sidebar.totalsError', {
                   defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload.',
@@ -2190,11 +2123,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </Alert>
           )}
           {formattedRecurringMonthly && (
-            <div className="mt-line text-sm text-muted-foreground">
+            <div className="mt-title text-sm text-muted-foreground">
               {t('quoteForm.sidebar.recurringPerMonth', { defaultValue: '{{amount}} recurring / month', amount: formattedRecurringMonthly })}
             </div>
           )}
-          <dl className="mt-block space-y-line text-sm">
+          <dl className="mt-head space-y-fact text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">{t('quoteForm.sidebar.subtotal', { defaultValue: 'Subtotal' })}</dt>
               <dd>{formattedSubtotal}</dd>
@@ -2255,7 +2188,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {t('quoteForm.sidebar.approvalMessage', { defaultValue: 'Quotes need sales lead approval before sending.' })}
           </p>
           {isSoleApprover && (
-            <div className="mt-block">
+            <div className="mt-head">
               <QuoteSoleApproverNotice
                 id="quote-form-sole-approver-notice"
                 context={quoteStatus === 'pending_approval' ? 'pending' : 'draft'}
@@ -2267,7 +2200,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               id="quote-form-sidebar-submit-approval"
               variant="outline"
               size="sm"
-              className="mt-block w-full"
+              className="mt-head w-full"
               onClick={() => void handleSubmitForApproval()}
               disabled={isWorking}
             >
@@ -2297,7 +2230,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             id="quote-form-sidebar-change-layout"
             variant="outline"
             size="sm"
-            className="mt-block self-start"
+            className="mt-head self-start"
             onClick={openMoreDetails}
             disabled={isReadOnly}
           >
@@ -2442,7 +2375,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         onClose={() => setIsSendDialogOpen(false)}
         title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-send-cancel" variant="outline" onClick={() => setIsSendDialogOpen(false)} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2461,9 +2394,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 'This will email the quote to the client\'s billing contacts and change its status to "Sent".',
             })}
           </DialogDescription>
-          <div className="space-y-3 py-2">
-            {quoteSenders.length > 1 && <div className="space-y-1"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' }))} /></div>}
-            <label className="flex flex-col gap-1 text-sm font-medium">
+          <div className="space-y-field">
+            {quoteSenders.length > 1 && <div className="space-y-label"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' }))} /></div>}
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}
               <QuoteSendRecipientsField
                 id="quote-form-send-recipients"
@@ -2472,7 +2405,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 onChange={setSendRecipients}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.additionalEmails', {
                 defaultValue: 'Additional email addresses (comma-separated)',
               })}
@@ -2485,7 +2418,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 })}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.messageOptional', { defaultValue: 'Message (optional)' })}
               <TextArea
                 id="quote-form-send-message"
@@ -2533,7 +2466,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('quoteForm.dialogs.approval.approveTitle', { defaultValue: 'Approve quote' })
           : t('quoteForm.dialogs.approval.changesTitle', { defaultValue: 'Request changes' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-approval-cancel" variant="outline" onClick={() => { setApprovalDialogMode(null); setApprovalComment(''); }} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2568,8 +2501,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               })}
             </p>
           ) : null}
-          <div className="space-y-3 py-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+          <div className="space-y-field">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {approvalDialogMode === 'approve'
                 ? t('quoteForm.dialogs.approval.approveComment', {
                   defaultValue: 'Comment (optional)',
@@ -2601,7 +2534,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         isOpen={isConversionDialogOpen}
         onClose={() => setIsConversionDialogOpen(false)}
         footer={(
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-conversion-cancel" variant="outline" onClick={() => setIsConversionDialogOpen(false)} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2641,7 +2574,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </DialogDescription>
           </DialogHeader>
           {conversionPreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {conversionPreview.invoice_error && (
                 <Alert variant="destructive">
                   <AlertDescription>{conversionPreview.invoice_error}</AlertDescription>
@@ -2660,7 +2593,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </Alert>
               )}
               {conversionPreview.sales_order_items.length > 0 ? (
-                <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                <div className="rounded-lg border border-border bg-muted/40 p-tile text-sm text-muted-foreground">
                   {conversionPreview.existing_sales_order
                     ? t('quoteConversion.salesOrder.existingNote', {
                         defaultValue: 'This quote was already converted to sales order {{soNumber}}.',
@@ -2672,26 +2605,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       })}
                 </div>
               ) : null}
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="rounded-lg border border-border p-3">
+              <div className="grid gap-block md:grid-cols-4">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.contract_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.contract_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales order lines' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
                 </div>
               </div>
               {conversionPreview.sales_order_items.length > 0 && (
-                <section className="space-y-2 rounded-lg border border-border p-4">
+                <section className="space-y-head rounded-lg border border-border p-tile">
                   <h3 className="text-base font-semibold">
                     {conversionPreview.existing_sales_order
                       ? t('quoteConversion.sections.onSalesOrder', {
@@ -2701,9 +2634,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will become sales order lines' })}
                   </h3>
                   {conversionPreview.sales_order_items.length ? (
-                    <div className="space-y-2">
+                    <div className="space-y-toolbar">
                       {conversionPreview.sales_order_items.map((item) => (
-                        <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                        <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
                             {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
@@ -2724,12 +2657,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   )}
                 </section>
               )}
-              <section className="space-y-2 rounded-lg border border-border p-4">
+              <section className="space-y-head rounded-lg border border-border p-tile">
                 <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will become contract lines' })}</h3>
                 {conversionPreview.contract_items.length ? (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.contract_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
@@ -2745,15 +2678,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </p>
                 )}
                 {conversionPreview.contract_discounts.length > 0 && (
-                  <div className="space-y-2" data-testid="quote-conversion-contract-discounts">
+                  <div className="space-y-head" data-testid="quote-conversion-contract-discounts">
                     <h4 className="text-sm font-semibold">{t('quoteConversion.sections.carriedDiscounts', { defaultValue: 'Discounts carried onto contract lines' })}</h4>
                     {conversionPreview.contract_discounts.map((discount) => (
-                      <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-3">
+                      <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{discount.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
+                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage != null
                             ? `${discount.percentage}%`
-                            : `-${formatCurrency(discount.amount)}`}
+                            : `${discount.amount == null ? '' : '-'}${formatCurrency(discount.amount)}`}
                         </div>
                       </div>
                     ))}
@@ -2765,12 +2698,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </div>
                 )}
               </section>
-              <section className="space-y-2 rounded-lg border border-border p-4">
+              <section className="space-y-head rounded-lg border border-border p-tile">
                 <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will become invoice charges' })}</h3>
                 {conversionPreview.invoice_items.length ? (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.invoice_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
@@ -2794,11 +2727,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 )}
               </section>
               {conversionPreview.excluded_items.length > 0 && (
-                <section className="space-y-2 rounded-lg border border-border p-4">
+                <section className="space-y-head rounded-lg border border-border p-tile">
                   <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from conversion' })}</h3>
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.excluded_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {item.reason || t('quoteConversion.summary.notConverted', { defaultValue: 'Not converted' })}
@@ -2810,7 +2743,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               )}
             </div>
           ) : (
-            <div className="flex items-center justify-center py-10">
+            <div className="flex items-center justify-center py-empty">
               <LoadingIndicator
                 text={t('quoteConversion.loading', { defaultValue: 'Loading conversion preview...' })}
                 spinnerProps={{ size: 'sm' }}

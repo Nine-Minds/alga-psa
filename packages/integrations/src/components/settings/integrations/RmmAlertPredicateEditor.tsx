@@ -7,6 +7,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Code } from '@alga-psa/ui/components/Code';
 
 export interface PredicateFieldDescriptor {
   path: string;
@@ -96,7 +97,7 @@ export default function RmmAlertPredicateEditor({ value, fields, onChange, disab
         {renderGroup(node, childPath, true)}
       </div>;
       const clause = node as Clause;
-      if (clause.path === '__legacyMessagePattern') return <div key={childPath.join('-')} className="flex items-center gap-2 rounded border p-2 text-sm"><span>{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <code>{String(clause.value ?? '')}</code></span><Button id={`rmm-predicate-remove-${childPath.join('-')}`} type="button" variant="outline" onClick={()=>onChange({ ...root, ...removeAt(root, childPath) })} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>;
+      if (clause.path === '__legacyMessagePattern') return <div key={childPath.join('-')} className="flex items-center gap-2 rounded border p-2 text-sm"><span>{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <Code>{String(clause.value ?? '')}</Code></span><Button id={`rmm-predicate-remove-${childPath.join('-')}`} type="button" variant="outline" onClick={()=>onChange({ ...root, ...removeAt(root, childPath) })} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>;
       const field = fields.find(item => item.path === clause.path) ?? fields[0];
       if (!field) return null;
       const operators = field.operators;
@@ -143,7 +144,7 @@ export default function RmmAlertPredicateEditor({ value, fields, onChange, disab
   </fieldset>;
 
   return <div className="space-y-3">
-    {root.legacyMessagePattern !== undefined && <div className="rounded border p-2 text-sm">{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <code>{root.legacyMessagePattern}</code><Button className="ml-2" id="rmm-predicate-remove-legacy-regex" type="button" variant="outline" disabled={disabled} onClick={() => { const { legacyMessagePattern: _, ...rest } = root; onChange(rest); }}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>}
+    {root.legacyMessagePattern !== undefined && <div className="rounded border p-2 text-sm">{t('integrations.rmm.alertAutomation.predicate.legacyRegex','Legacy message regex')}: <Code>{root.legacyMessagePattern}</Code><Button className="ml-2" id="rmm-predicate-remove-legacy-regex" type="button" variant="outline" disabled={disabled} onClick={() => { const { legacyMessagePattern: _, ...rest } = root; onChange(rest); }}>{t('integrations.rmm.alertAutomation.predicate.remove','Remove')}</Button></div>}
     {renderGroup(root, [], false)}
   </div>;
 }

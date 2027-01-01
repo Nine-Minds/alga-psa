@@ -15,7 +15,7 @@ export function repositoryTestFiles(root) {
 // They remain mandatory repository candidates, but must not be attributed to
 // PostgreSQL integration shards that exclude them in Vitest configuration.
 export function isCitusOwnedIntegrationTest(file) {
-  return /^server\/src\/test\/integration\/.*\.citus\.integration\.test\.[cm]?[jt]sx?$/.test(file);
+  return /^(server\/src\/test\/integration|ee\/temporal-workflows\/src\/__tests__\/integration)\/.*\.citus\.integration\.test\.[cm]?[jt]sx?$/.test(file);
 }
 
 export function isPostgresIntegrationTest(file) {

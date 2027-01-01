@@ -1,3 +1,4 @@
+import { registerConversationInboundAtBoot } from "./conversationInboundBoot.js";
 import { Worker, NativeConnection, Runtime, bundleWorkflowCode } from "@temporalio/worker";
 import { createLogger, format, transports } from "winston";
 import * as activities from "./activities/non-authored-index.js";
@@ -231,6 +232,8 @@ async function main(): Promise<void> {
     // the admin notifications (same hand-off as MAINTENANCE_JOB_REQUESTED).
     registerInboundAuthPauseEventPublisher();
     assertInboundAuthPauseNotifierRegistered("ee/temporal-workflows/worker");
+
+    await registerConversationInboundAtBoot();
 
     // Same hand-off for quarantined inbound email (row persisted in-process).
     registerInboundQuarantineEventPublisher();

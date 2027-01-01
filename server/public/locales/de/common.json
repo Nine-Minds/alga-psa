@@ -925,7 +925,8 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "close": "Schließen"
     },
     "viewMode": {
       "grid": "Raster",
@@ -1648,12 +1649,42 @@
     "selectedCount": "{{count}} ausgewählt",
     "clearAll": "Alle löschen"
   },
+  "datePicker": {
+    "clear": "Leeren",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "yesterday": "Gestern",
+    "selectToday": "Heute auswählen",
+    "openCalendar": "Kalender öffnen",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "monthAndYear": "Monat und Jahr auswählen",
+    "format": {
+      "day": "TT",
+      "month": "MM",
+      "year": "JJJJ"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Schließen",
+    "empty": "leer",
+    "footerBoth": "Mit einem Tag geht es weiter, mit einer Uhrzeit wird gespeichert und geschlossen",
+    "footerDateOnly": "Ein Klick auf einen Tag speichert und schließt",
+    "footerTimeOnly": "Ein Klick auf eine Uhrzeit speichert und schließt",
+    "invalidDate": "Kein Datum – Wert bleibt: {{value}}",
+    "invalidTime": "Keine Uhrzeit – Wert bleibt: {{value}}",
+    "unavailableDate": "Dieser Tag ist nicht wählbar – Wert bleibt: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Uhrzeit auswählen",
-    "hour": "Stunde",
-    "minute": "Minute",
-    "period": "Zeitraum",
-    "open": "Zeitauswahl öffnen"
+    "open": "Zeitauswahl öffnen",
+    "heading": "Uhrzeit",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Zeitzone auswählen...",
@@ -2650,7 +2681,9 @@
     "boards": "Zurück zu den Boards",
     "clients": "Zurück zu den Kunden",
     "contacts": "Zurück zu den Kontakten",
+    "contact": "Zurück zum Kontakt",
     "assets": "Zurück zu den Vermögenswerten",
+    "asset": "Zurück zum Asset",
     "siteAudits": "Zurück zu den Standortinventuren",
     "licenses": "Zurück zu den Lizenzen",
     "projects": "Zurück zu den Projekten",
@@ -2676,6 +2709,8 @@
     "taxRates": "Zurück zu den Steuersätzen",
     "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
     "serviceRequests": "Zurück zu den Serviceanfragen",
+    "serviceRequest": "Zurück zur Serviceanfrage",
+    "surveyTemplates": "Zurück zu den Umfragevorlagen",
     "myRequests": "Zurück zu Meine Anfragen",
     "knowledgeBase": "Zurück zur Wissensdatenbank",
     "articles": "Zurück zu den Artikeln",

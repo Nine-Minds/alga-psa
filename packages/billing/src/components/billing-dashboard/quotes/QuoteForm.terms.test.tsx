@@ -75,6 +75,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuoteItem: vi.fn(),

@@ -50,6 +50,7 @@ export interface FieldInputControlProps {
   /** Multi-select / option lists need wording that the registry must not own. */
   labels?: {
     selectPlaceholder?: string;
+    /** Only where an empty date means something, e.g. "No default answer". */
     datePlaceholder?: string;
   };
   /** A rating element's marks, scale and per-score wording. */

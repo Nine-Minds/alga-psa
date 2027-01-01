@@ -331,7 +331,8 @@
     "edit": "Editar",
     "upload": "Subir",
     "closePreview": "Cerrar vista previa",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Cerrar"
   },
   "card": {
     "noDate": "Sin fecha",
@@ -350,6 +351,7 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
+      "reconnecting": "Reconectando",
       "disconnected": "Desconectado",
       "restoreFailed": "No se pudo restablecer la edición colaborativa. Compruebe su conexión y el acceso al documento y, a continuación, vuelva a cargar el editor."
     },
@@ -378,6 +380,11 @@
       "notAnImage": "Solo se pueden insertar archivos de imagen en el editor",
       "noSession": "Vuelva a iniciar sesión para subir imágenes"
     }
+  },
+  "viewer": {
+    "empty": "Este documento está vacío.",
+    "degraded": "Algunas partes de este documento no se pueden mostrar. Se muestra el texto que se pudo leer.",
+    "unreadable": "Este documento no se puede mostrar. El texto que se pudo leer aparece a continuación."
   },
   "form": {
     "errorsHeading": "Corrija los siguientes errores:",

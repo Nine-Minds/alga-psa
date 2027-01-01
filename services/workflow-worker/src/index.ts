@@ -1,3 +1,4 @@
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 /**
  * Workflow Worker Entry Point
  *
@@ -13,6 +14,7 @@ dotenv.config();
 import {
   initializeWorkflowRuntimeV2,
   registerWorkflowDocumentPreviewGenerator,
+  registerWorkflowQuotePublication,
   registerWorkflowEmailProvider,
   registerWorkflowInAppNotificationEventPublisher,
 } from '@alga-psa/workflows/runtime/worker';
@@ -93,6 +95,7 @@ async function startServices() {
     } catch {
       // never block boot
     }
+    registerWorkflowQuotePublication(onQuoteSent);
     registerWorkflowEmailProvider({
       TenantEmailService: Object.assign(TenantEmailService, { resolveOutboundSenderForTenant: TenantEmailService.resolveOutboundSenderForTenant }) as any,
       StaticTemplateProcessor: StaticTemplateProcessor as any,

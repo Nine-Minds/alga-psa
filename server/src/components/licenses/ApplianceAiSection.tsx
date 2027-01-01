@@ -247,7 +247,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                 <SettingsFacts>
                   {consent?.termsVersion ? (
                     <SettingsFact label={t("aiConsent.termsVersion", { defaultValue: "Terms version" })}>
-                      <span id="appliance-ai-consent-terms-version" className="font-mono">
+                      <span id="appliance-ai-consent-terms-version" className="font-identifier">
                         {consent.termsVersion}
                       </span>
                     </SettingsFact>
@@ -267,7 +267,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     variant="outline"
                     onClick={() => setShowRevokeDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.revoke", { defaultValue: "Revoke consent" })}
@@ -277,7 +277,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     id="appliance-ai-consent-accept"
                     onClick={() => setShowAcceptDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
@@ -313,7 +313,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.acceptDialog.confirm", { defaultValue: "I agree, enable AI" })
         }
         message={
-          <div className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.acceptDialog.body", {
                 defaultValue:
@@ -345,7 +345,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.revokeDialog.confirm", { defaultValue: "Revoke consent" })
         }
         message={
-          <div className="space-y-2 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-text text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.revokeDialog.body", {
                 defaultValue:

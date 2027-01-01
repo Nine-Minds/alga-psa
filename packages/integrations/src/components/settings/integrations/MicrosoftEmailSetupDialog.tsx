@@ -251,7 +251,7 @@ export function MicrosoftEmailSetupDialog({
       </Button>
     </div>
   ) : step === 'complete' ? (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className="flex flex-wrap justify-end gap-toolbar">
       {adminConsentUrl && !adminConsentGranted && (
         <Button
           id="microsoft-email-copy-admin-approval-link-button"
@@ -275,7 +275,7 @@ export function MicrosoftEmailSetupDialog({
       </Button>
     </div>
   ) : (
-    <div className="flex justify-between gap-2">
+    <div className="flex justify-between gap-toolbar">
       <Button id="microsoft-email-setup-back-button" type="button" variant="outline" onClick={() => { setStep('choose'); setError(null); }} disabled={working}>
         {t('integrations.microsoft.emailSetup.actions.back', { defaultValue: 'Back' })}
       </Button>
@@ -314,7 +314,7 @@ export function MicrosoftEmailSetupDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-5">
+        <div className="space-y-field">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-700))]">
               {platformServesCalendar
@@ -330,20 +330,20 @@ export function MicrosoftEmailSetupDialog({
           )}
 
           {loading ? (
-            <div className="space-y-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+            <div className="space-y-block"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
           ) : step === 'choose' ? (
-            <div className="grid gap-3">
+            <div className="grid gap-block">
               {options?.emailSetup?.platformOffered && (
                 <button
                   id="microsoft-email-choose-platform-button"
                   type="button"
-                  className="rounded-lg border bg-[rgb(var(--color-card))] p-4 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                  className="rounded-lg border bg-[rgb(var(--color-card))] p-tile text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                   onClick={() => choosePath('platform')}
                 >
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-toolbar">
                     <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 font-medium">
+                    <div className="min-w-0 space-y-fact">
+                      <div className="flex flex-wrap items-center gap-toolbar font-medium">
                         {t('integrations.microsoft.emailSetup.platform.title', { defaultValue: 'Use the app provided by AlgaPSA' })}
                         <Badge variant="success">{t('integrations.microsoft.emailSetup.recommended', { defaultValue: 'Recommended' })}</Badge>
                       </div>
@@ -358,14 +358,14 @@ export function MicrosoftEmailSetupDialog({
               <button
                 id="microsoft-email-choose-automated-button"
                 type="button"
-                className="rounded-lg border bg-[rgb(var(--color-card))] p-4 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg border bg-[rgb(var(--color-card))] p-tile text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={!options?.automatedCreationAvailable}
                 onClick={() => choosePath('automated')}
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 items-start gap-toolbar">
                   <WandSparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <div className="min-w-0 space-y-fact">
+                    <div className="flex flex-wrap items-center gap-toolbar font-medium">
                       {t('integrations.microsoft.emailSetup.automated.title', { defaultValue: 'Create an app in your Microsoft organization' })}
                       {!options?.automatedCreationAvailable && <Badge variant="secondary">{t('integrations.microsoft.emailSetup.unavailable', { defaultValue: 'Unavailable' })}</Badge>}
                     </div>
@@ -379,13 +379,13 @@ export function MicrosoftEmailSetupDialog({
               <button
                 id="microsoft-email-choose-manual-button"
                 type="button"
-                className="rounded-lg border bg-[rgb(var(--color-card))] p-4 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                className="rounded-lg border bg-[rgb(var(--color-card))] p-tile text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                 onClick={() => choosePath('manual')}
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 items-start gap-toolbar">
                   <Settings2 className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <div className="min-w-0 space-y-fact">
+                    <div className="flex flex-wrap items-center gap-toolbar font-medium">
                       {t('integrations.microsoft.emailSetup.manual.title', { defaultValue: 'Enter an existing app manually' })}
                       <Badge variant="secondary">{t('integrations.microsoft.emailSetup.advanced', { defaultValue: 'Advanced' })}</Badge>
                     </div>
@@ -395,44 +395,44 @@ export function MicrosoftEmailSetupDialog({
               </button>
             </div>
           ) : step === 'platform' || step === 'automated' ? (
-            <div className="space-y-4">
-              <div className="space-y-2">
+            <div className="space-y-field">
+              <div className="space-y-label">
                 <Label htmlFor="microsoft-email-setup-display-name-input">{t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}</Label>
                 <Input id="microsoft-email-setup-display-name-input" aria-label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
               </div>
               {step === 'platform' && (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="microsoft-email-setup-tenant-input">{t('integrations.microsoft.emailSetup.fields.microsoftTenant', { defaultValue: 'Microsoft tenant ID or verified domain' })}</Label>
                   <Input id="microsoft-email-setup-tenant-input" aria-label={t('integrations.microsoft.emailSetup.fields.microsoftTenant', { defaultValue: 'Microsoft tenant ID or verified domain' })} value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
                 </div>
               )}
             </div>
           ) : step === 'manual' ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2 md:col-span-2">
+            <div className="grid gap-field md:grid-cols-2">
+              <div className="space-y-label md:col-span-2">
                 <Label htmlFor="microsoft-email-manual-display-name-input">{t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}</Label>
                 <Input id="microsoft-email-manual-display-name-input" aria-label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="microsoft-email-manual-client-id-input">{t('integrations.microsoft.emailSetup.fields.clientId', { defaultValue: 'Client ID' })}</Label>
                 <Input id="microsoft-email-manual-client-id-input" aria-label={t('integrations.microsoft.emailSetup.fields.clientId', { defaultValue: 'Client ID' })} value={clientId} onChange={(event) => setClientId(event.target.value)} />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="microsoft-email-manual-tenant-id-input">{t('integrations.microsoft.emailSetup.fields.tenantId', { defaultValue: 'Microsoft tenant ID' })}</Label>
                 <Input id="microsoft-email-manual-tenant-id-input" aria-label={t('integrations.microsoft.emailSetup.fields.tenantId', { defaultValue: 'Microsoft tenant ID' })} value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
               </div>
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-label md:col-span-2">
                 <Label htmlFor="microsoft-email-manual-client-secret-input">{t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })}</Label>
                 <Input id="microsoft-email-manual-client-secret-input" aria-label={t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })} type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} />
               </div>
-              <div className="space-y-3 md:col-span-2">
+              <div className="space-y-field md:col-span-2">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.microsoft.emailSetup.fields.redirectUrisHelp', {
                     defaultValue: 'Register both Web redirect URIs in your Microsoft Entra app before continuing.',
                   })}
                 </p>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-field">
+                  <div className="flex items-center justify-between gap-toolbar">
                     <Label htmlFor="microsoft-email-manual-redirect-uri-input">
                       {t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' })}
                     </Label>
@@ -444,7 +444,7 @@ export function MicrosoftEmailSetupDialog({
                       onClick={() => void copyValue(options?.callbackUri || '', t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' }))}
                       disabled={!options?.callbackUri}
                     >
-                      <Copy className="mr-2 h-3.5 w-3.5" />
+                      <Copy className="mr-toolbar h-3.5 w-3.5" />
                       {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
                     </Button>
                   </div>
@@ -455,8 +455,8 @@ export function MicrosoftEmailSetupDialog({
                     readOnly
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-field">
+                  <div className="flex items-center justify-between gap-toolbar">
                     <Label htmlFor="microsoft-email-manual-setup-redirect-uri-input">
                       {t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' })}
                     </Label>
@@ -468,7 +468,7 @@ export function MicrosoftEmailSetupDialog({
                       onClick={() => void copyValue(options?.setupCallbackUri || '', t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' }))}
                       disabled={!options?.setupCallbackUri}
                     >
-                      <Copy className="mr-2 h-3.5 w-3.5" />
+                      <Copy className="mr-toolbar h-3.5 w-3.5" />
                       {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
                     </Button>
                   </div>
@@ -482,7 +482,7 @@ export function MicrosoftEmailSetupDialog({
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-block">
               <Alert variant={adminConsentGranted ? 'success' : 'warning'}>
                 <AlertDescription>
                   <div className="font-medium">
@@ -490,7 +490,7 @@ export function MicrosoftEmailSetupDialog({
                       ? t('integrations.microsoft.emailSetup.complete.ready', { defaultValue: 'Microsoft is ready' })
                       : t('integrations.microsoft.emailSetup.complete.waiting', { defaultValue: 'Waiting for admin approval' })}
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-fact text-sm text-muted-foreground">
                     {adminConsentGranted
                       ? (calendarWording
                         ? t('integrations.microsoft.emailSetup.complete.consentDoneCalendar', { defaultValue: 'Approved by your Microsoft 365 administrator. You can now connect a mailbox or a calendar.' })

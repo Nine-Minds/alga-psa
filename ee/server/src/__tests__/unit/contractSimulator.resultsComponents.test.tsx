@@ -183,7 +183,10 @@ describe("contract simulator result components", () => {
           status: "paid",
           period_start: periods[0].period_start,
           period_end: periods[0].period_end,
-          lines: [{ ...invoiceLine, total: 30000 }],
+          lines: [
+            { ...invoiceLine, total: 29900 },
+            { ...invoiceLine, line_key: "fee", service_name: "Service fee", total: 100 },
+          ],
           subtotal: 27000,
           tax: 3000,
           total: 30000,
@@ -210,6 +213,10 @@ describe("contract simulator result components", () => {
       ).not.toBeNull();
     }
     expect(screen.getByText(/Issued invoice INV-1/)).toBeInTheDocument();
+    const replayGrid = screen.getByText("$299.00 issued").parentElement;
+    expect(replayGrid).toHaveClass("grid");
+    expect(screen.getByText("$1.00 issued").parentElement).toBe(replayGrid);
+    expect(replayGrid?.querySelectorAll(".text-right.tabular-nums")).toHaveLength(6);
     expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText(/Billed in arrears/)).toBeInTheDocument();
     expect(screen.getByText(/Aug 1, 2026 – Aug 31, 2026/)).toBeInTheDocument();

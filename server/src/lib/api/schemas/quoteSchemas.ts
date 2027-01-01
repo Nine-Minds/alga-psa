@@ -104,7 +104,6 @@ const quoteApiBaseSchema = z.object({
   po_number: z.string().trim().max(255).optional().nullable(),
   recurring_section_title: z.string().trim().max(255).optional().nullable().transform((value) => value || null),
   onetime_section_title: z.string().trim().max(255).optional().nullable().transform((value) => value || null),
-  opportunity_id: uuidSchema.optional().nullable(),
   internal_notes: z.string().optional().nullable(),
   client_notes: z.string().optional().nullable(),
   terms_and_conditions: z.string().optional().nullable(),

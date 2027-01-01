@@ -15,6 +15,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { AlertCircle, Pencil, Percent, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -400,7 +402,7 @@ function ContractDiscountDialog({
       )}
     >
       <DialogContent>
-        <form id="contract-discount-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="contract-discount-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -421,7 +423,7 @@ function ContractDiscountDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-type">
                 {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
@@ -462,16 +464,16 @@ function ContractDiscountDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-start-date">
                 {t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="contract-discount-start-date"
-                type="date"
-                value={form.start_date}
-                onChange={(e) => update('start_date', e.target.value)}
+                clearable
+                value={dateFromString(form.start_date)}
+                onChange={(date) => update('start_date', dateToString(date))}
                 required
               />
             </div>
@@ -479,11 +481,11 @@ function ContractDiscountDialog({
               <Label htmlFor="contract-discount-end-date">
                 {t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="contract-discount-end-date"
-                type="date"
-                value={form.end_date}
-                onChange={(e) => update('end_date', e.target.value)}
+                clearable
+                value={dateFromString(form.end_date)}
+                onChange={(date) => update('end_date', dateToString(date))}
               />
             </div>
           </div>
@@ -509,7 +511,7 @@ function ContractDiscountDialog({
             </p>}
           </div>}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-scope">
                 {t('contractDiscounts.fields.scope', { defaultValue: 'Scope' })}
@@ -562,7 +564,7 @@ function ContractDiscountDialog({
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex items-center justify-between border-t pt-field">
             <Label htmlFor="contract-discount-active">
               {t('contractDiscounts.fields.active', { defaultValue: 'Active' })}
             </Label>

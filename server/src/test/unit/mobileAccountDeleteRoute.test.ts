@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // --- Hoisted mock state ----------------------------------------------------
 //
-// Per-test control over: api-key auth result, tenant row, other-internal-user
-// count, Apple identity rows the deletion loop sees, and whether/how the
+// Per-test control over: api-key auth result, tenant row, role-floor verdict,
+// other-internal-user count, Apple identity rows the deletion loop sees, and whether/how the
 // Apple revoke call behaves. We also capture the tenant-deletion-workflow
 // input so tests can assert whether it was triggered.
 
@@ -13,6 +13,11 @@ const mockState = vi.hoisted(() => ({
     | { tenant: string; billing_source: string | null; plan: string | null }
     | null,
   otherInternalUserCount: 0,
+  floorRejects: false,
+  floorCalls: [] as unknown[][],
+  // Order of the floor call, headcount and writes; `trx` marks in-transaction.
+  events: [] as string[],
+  webhookCleanups: [] as unknown[][],
   appleIdentities: [] as {
     apple_user_id: string;
     apple_refresh_token_enc: string | null;
@@ -90,10 +95,31 @@ vi.mock('@ee/lib/tenant-management/workflowClient', () => ({
   }),
 }));
 
+// Only the floor decision is faked; its rules are covered against real Postgres
+// in mobileAccountDeleteRoleFloor.integration.test.ts.
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  assertUserRoleFloor: vi.fn(async (...args: unknown[]) => {
+    mockState.floorCalls.push(args);
+    mockState.events.push('floor');
+    return mockState.floorRejects
+      ? { ok: false, violation: 'last_msp_admin', message: 'A tenant must keep at least one active MSP Admin user.' }
+      : { ok: true };
+  }),
+}));
+
+vi.mock('@/lib/webhooks/ownerLifecycle', () => ({
+  deleteMcpWebhooksForOwner: vi.fn(async (...args: unknown[]) => {
+    mockState.webhookCleanups.push(args);
+    return 0;
+  }),
+}));
+
 // Minimal knex-like builder. Shared by the top-level `knex` and the `trx`
 // passed into knex.transaction(...). Only implements the surface the route
 // actually calls.
-function makeFakeKnex() {
+function makeFakeKnex(inTransaction = false) {
+  const scope = inTransaction ? 'trx' : 'root';
   const builder = {
     _table: '',
     _where: [] as Record<string, unknown>[],
@@ -117,6 +143,7 @@ function makeFakeKnex() {
     },
     count(_col: string) {
       if (this._table === 'users') {
+        mockState.events.push(`${scope}:count`);
         return Promise.resolve([{ count: String(mockState.otherInternalUserCount) }]);
       }
       return Promise.resolve([{ count: '0' }]);
@@ -129,6 +156,7 @@ function makeFakeKnex() {
     },
     update(patch: Record<string, unknown>) {
       const whereClause = Object.assign({}, ...this._where);
+      mockState.events.push(`${scope}:update:${this._table}`);
       if (this._table === 'users') {
         mockState.userUpdates.push({ where: whereClause, update: patch });
       } else if (this._table === 'api_keys') {
@@ -155,11 +183,18 @@ function makeFakeKnex() {
   (client as unknown as {
     transaction: (cb: (trx: unknown) => Promise<unknown>) => Promise<unknown>;
   }).transaction = async (cb) => {
-    // The route doesn't rely on real atomicity — just pass a trx that speaks
-    // the same surface as knex itself.
-    const trx = makeFakeKnex();
-    return cb(trx);
+    // Writes made inside the callback are discarded when it throws.
+    const userUpdates = [...mockState.userUpdates];
+    const apiKeyUpdates = [...mockState.apiKeyUpdates];
+    try {
+      return await cb(makeFakeKnex(true));
+    } catch (error) {
+      mockState.userUpdates = userUpdates;
+      mockState.apiKeyUpdates = apiKeyUpdates;
+      throw error;
+    }
   };
+  (client as unknown as { isTransaction: boolean }).isTransaction = inTransaction;
 
   return client;
 }
@@ -189,6 +224,10 @@ beforeEach(() => {
     plan: 'solo_monthly',
   };
   mockState.otherInternalUserCount = 0;
+  mockState.floorRejects = false;
+  mockState.floorCalls = [];
+  mockState.events = [];
+  mockState.webhookCleanups = [];
   mockState.appleIdentities = [];
   mockState.userUpdates = [];
   mockState.apiKeyUpdates = [];
@@ -329,6 +368,7 @@ describe('POST /api/v1/mobile/account/delete — soft-delete and Apple revoke', 
 
 describe('POST /api/v1/mobile/account/delete — tenant lifecycle', () => {
   it('starts the tenant-deletion workflow when the caller was the last internal user on an apple_iap tenant', async () => {
+    mockState.floorRejects = true;
     mockState.otherInternalUserCount = 0;
     mockState.tenantRow = { tenant: 'tenant-1', billing_source: 'apple_iap', plan: 'solo_monthly' };
 
@@ -365,29 +405,72 @@ describe('POST /api/v1/mobile/account/delete — tenant lifecycle', () => {
     expect((await res.json()).tenantDeleted).toBe(false);
   });
 
-  it('does not start the workflow when the tenant is Stripe-billed, even if last user', async () => {
-    mockState.otherInternalUserCount = 0;
-    mockState.tenantRow = { tenant: 'tenant-1', billing_source: 'stripe', plan: 'pro' };
-
+  async function postWithAppleIdentity() {
+    mockState.appleIdentities = [
+      { apple_user_id: '001234.user', apple_refresh_token_enc: 'enc:apple-refresh-xyz' },
+    ];
     const route = await import('@/app/api/v1/mobile/account/delete/route');
     const res = await route.POST(makeRequest() as never);
+    return { status: res.status, body: await res.json() };
+  }
 
-    expect(res.status).toBe(200);
+  function expectNothingChanged() {
+    expect(mockState.userUpdates).toEqual([]);
+    expect(mockState.apiKeyUpdates).toEqual([]);
+    expect(mockState.webhookCleanups).toEqual([]);
+    expect(mockState.revokeCalls).toEqual([]);
+    expect(mockState.appleIdentityDeletes).toEqual([]);
+  }
+
+  it.each([
+    { name: 'other internal users exist on an apple_iap tenant', billing: 'apple_iap', others: 1 },
+    { name: 'the caller is the only user of a non-Apple tenant', billing: 'stripe', others: 0 },
+  ])('refuses the last admin with 409 and no side effects when $name', async ({ billing, others }) => {
+    mockState.floorRejects = true;
+    mockState.otherInternalUserCount = others;
+    mockState.tenantRow = { tenant: 'tenant-1', billing_source: billing, plan: 'pro' };
+
+    const { status, body } = await postWithAppleIdentity();
+
+    expect(status).toBe(409);
+    expect(body.error).toMatchObject({ code: 'CONFLICT', details: { reason: 'last_msp_admin' } });
+    expectNothingChanged();
     expect(mockState.workflowCalls).toEqual([]);
-    expect((await res.json()).tenantDeleted).toBe(false);
   });
 
-  it('records tenantDeleted=false when the workflow client reports it is unavailable', async () => {
-    mockState.otherInternalUserCount = 0;
+  it('returns a retryable 503 and rolls back when the workflow client is unavailable', async () => {
+    mockState.floorRejects = true;
     mockState.workflowResult = { available: false };
 
-    const route = await import('@/app/api/v1/mobile/account/delete/route');
-    const res = await route.POST(makeRequest() as never);
+    const { status, body } = await postWithAppleIdentity();
 
-    expect(res.status).toBe(200);
-    const body = await res.json();
+    expect(status).toBe(503);
+    expect(body.error.code).toBe('TENANT_DELETION_UNAVAILABLE');
+    expect(mockState.workflowCalls).toHaveLength(1);
+    // The writes were attempted inside the transaction, then discarded.
+    expect(mockState.events).toContain('trx:update:users');
+    expectNothingChanged();
+  });
+
+  it('never starts tenant deletion when the floor passes, even with no other internal users', async () => {
+    const { status, body } = await postWithAppleIdentity();
+
+    expect(status).toBe(200);
     expect(body.tenantDeleted).toBe(false);
-    expect(body.tenantDeletionWorkflowId).toBeNull();
+    expect(mockState.userUpdates).toHaveLength(1);
+    expect(mockState.workflowCalls).toEqual([]);
+  });
+
+  it('asks the floor inside the transaction, before the headcount and any write', async () => {
+    mockState.floorRejects = true;
+
+    const { status } = await postWithAppleIdentity();
+
+    expect(status).toBe(200);
+    expect(mockState.floorCalls).toEqual([
+      [expect.objectContaining({ isTransaction: true }), 'tenant-1', { kind: 'deactivate_user', userId: 'user-1' }],
+    ]);
+    expect(mockState.events).toEqual(['floor', 'trx:count', 'trx:update:users', 'trx:update:api_keys']);
   });
 
   it('returns ok:true deleted:false when the tenant row cannot be found', async () => {

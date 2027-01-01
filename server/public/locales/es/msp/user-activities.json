@@ -366,6 +366,7 @@
       "workflowTask": "Tareas de flujo de trabajo"
     },
     "placeholders": {
+      "loadingOptions": "Cargando…",
       "search": "Buscar actividades...",
       "searchBoards": "Buscar tableros...",
       "searchStatuses": "Buscar estados...",

@@ -21,7 +21,7 @@ export const HoursProgressBar: React.FC<HoursProgressBarProps> = ({
   const progressBar = (
     <div className="flex flex-col">
       {label && (
-        <div className="text-xs text-gray-600 dark:text-gray-400 mb-1">{label}</div>
+        <div className="text-xs text-gray-600 dark:text-gray-400 mb-label">{label}</div>
       )}
       <div className="relative w-full bg-info/15 rounded-full overflow-hidden" style={{ width: `${width}px`, height: `${height}px` }}>
         <div 

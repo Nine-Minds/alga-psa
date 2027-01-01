@@ -925,7 +925,8 @@
       "edit": "Modifier",
       "upload": "Téléverser",
       "closePreview": "Fermer l’aperçu",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "close": "Fermer"
     },
     "viewMode": {
       "grid": "Grille",
@@ -1649,12 +1650,42 @@
     "selectedCount": "{{count}} sélectionné(s)",
     "clearAll": "Tout effacer"
   },
+  "datePicker": {
+    "clear": "Effacer",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "yesterday": "Hier",
+    "selectToday": "Sélectionner aujourd'hui",
+    "openCalendar": "Ouvrir le calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "monthAndYear": "Sélectionner le mois et l'année",
+    "format": {
+      "day": "jj",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Fermer",
+    "empty": "vide",
+    "footerBoth": "Choisissez un jour pour continuer, une heure pour enregistrer et fermer",
+    "footerDateOnly": "Choisissez un jour pour enregistrer et fermer",
+    "footerTimeOnly": "Choisissez une heure pour enregistrer et fermer",
+    "invalidDate": "Date non valide, valeur conservée : {{value}}",
+    "invalidTime": "Heure non valide, valeur conservée : {{value}}",
+    "unavailableDate": "Ce jour ne peut pas être choisi, valeur conservée : {{value}}"
+  },
   "timePicker": {
     "placeholder": "Sélectionner une heure",
-    "hour": "Heure",
-    "minute": "Minute",
-    "period": "Période",
-    "open": "Ouvrir le sélecteur d'heure"
+    "open": "Ouvrir le sélecteur d'heure",
+    "heading": "Heure",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Sélectionner un fuseau horaire...",
@@ -2653,7 +2684,9 @@
     "boards": "Retour aux tableaux",
     "clients": "Retour aux clients",
     "contacts": "Retour aux contacts",
+    "contact": "Retour au contact",
     "assets": "Retour aux actifs",
+    "asset": "Retour à l’actif",
     "siteAudits": "Retour aux audits sur site",
     "licenses": "Retour aux licences",
     "projects": "Retour aux projets",
@@ -2679,6 +2712,8 @@
     "taxRates": "Retour aux taux d'imposition",
     "quickBooksSettings": "Retour aux paramètres QuickBooks",
     "serviceRequests": "Retour aux demandes de service",
+    "serviceRequest": "Retour à la demande de service",
+    "surveyTemplates": "Retour aux modèles d'enquête",
     "myRequests": "Retour à mes demandes",
     "knowledgeBase": "Retour à la base de connaissances",
     "articles": "Retour aux articles",

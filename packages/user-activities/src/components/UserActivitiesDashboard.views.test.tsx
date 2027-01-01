@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   table: null as any,
   cards: {} as Record<string, any>,
   options: { priorities: [], projects: [], boards: [], ticketStatuses: [], ticketTags: [], projectTaskTags: [] } as any,
+  /** When true the option hook is the real one, reading the shared reference-list cache (alga-2026-0003109). */
+  realOptions: false,
+  loadReferenceLists: vi.fn(),
   actions: { listListViews: vi.fn(), createListView: vi.fn(), updateListView: vi.fn(), deleteListView: vi.fn(), getListView: vi.fn(), setMyDefaultListView: vi.fn() },
   t: (key: string, options?: any) => {
     const text = String((typeof options === 'string' ? options : options?.defaultValue) ?? key);
@@ -55,7 +58,16 @@ vi.mock('@alga-psa/user-composition/hooks', async () => {
 vi.mock('../../../list-views/src/actions/listViewActions', () => mocks.actions);
 vi.mock('../actions/activityServerActions', () => ({ fetchActivities: mocks.fetch }));
 vi.mock('@alga-psa/user-activities/actions', () => ({ fetchActivities: mocks.fetch, getUserActivityGroups: vi.fn(async () => []), createAdHocActivity: vi.fn() }));
-vi.mock('../hooks/useActivityFilterOptions', () => ({ useActivityFilterOptions: () => mocks.options }));
+vi.mock('../hooks/useActivityFilterOptions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useActivityFilterOptions')>();
+  return {
+    useActivityFilterOptions: (types: any) => {
+      // Always call the real hook (stable hook order); use its result only when a test asks for it.
+      const real = actual.useActivityFilterOptions(types);
+      return mocks.realOptions ? real : mocks.options;
+    },
+  };
+});
 vi.mock('../hooks/useViewableUsers', () => ({ useViewableUsers: () => ({ canViewOthers: false, viewableUsers: [] }) }));
 vi.mock('./ActivityDrawerProvider', () => ({ useActivityDrawer: () => ({ openActivityDrawer: vi.fn() }) }));
 vi.mock('./MyActivityGroupsProvider', () => ({ useMyActivityGroups: () => ({ groups: [], status: 'ready', refresh: vi.fn(async () => []) }) }));
@@ -84,6 +96,8 @@ vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({
 
 import { toast } from 'react-hot-toast';
 import { ClientPickerSearchProvider } from '@alga-psa/ui/context';
+import { SWRConfig } from 'swr';
+import { ReferenceDataProvider } from '@alga-psa/ui/lib/referenceData';
 import { UserActivitiesDashboard } from './UserActivitiesDashboard';
 import { DEFAULT_TABLE_TYPES } from './constants';
 
@@ -124,11 +138,18 @@ async function open(search: string, { views = [two, closed] as any[], start = nu
   const id = new URLSearchParams(search).get('view');
   const view = views.find((candidate) => candidate.view_id === id) ?? null;
   const loaded = { collection: { views, defaultViewId: start, canShare: true }, view, invalidView: Boolean(id && id !== 'none' && !view), ...asked };
-  const page = () => (
+  // A new element on every call: a re-render must reach the dashboard, which reads the address.
+  const dashboard = () => (
     <ClientPickerSearchProvider value={{ searchClients: searchClients as any }}>
       <UserActivitiesDashboard initialListViews={mayUse ? loaded : undefined} />
     </ClientPickerSearchProvider>
   );
+  const cache = new Map();
+  const page = () => mocks.realOptions ? (
+    <SWRConfig value={{ provider: () => cache as Map<string, never> }}>
+      <ReferenceDataProvider load={mocks.loadReferenceLists} scope="tenant-1:user-1">{dashboard()}</ReferenceDataProvider>
+    </SWRConfig>
+  ) : dashboard();
   const rendered = render(page());
   container = rendered.container;
   rerender = () => rendered.rerender(page());
@@ -147,6 +168,8 @@ const pick = async (selector: string) => {
 };
 
 beforeEach(() => {
+  mocks.realOptions = false;
+  mocks.loadReferenceLists.mockReset();
   mocks.prefs = {};
   mocks.saved = [];
   mocks.table = null;
@@ -212,6 +235,57 @@ describe('what a visit opens with', () => {
     expect(loadedFilters()).toEqual([{ types: DEFAULT_TABLE_TYPES, isClosed: false }]);
     expect(isDotted()).toBe(false);
     expect(address().toString()).toBe('');
+  });
+});
+
+// #4217 on the list-controller bar. The guarantee: the first data request carries the saved filter or
+// view and never waits for a reference list. (Whether the list batch is requested before or after that
+// request depends on how the page was opened, so the order is not asserted.)
+describe('option lists never gate the first request', () => {
+  beforeEach(() => {
+    mocks.realOptions = true;
+    // The batched load never settles, so every list control is still loading.
+    mocks.loadReferenceLists.mockImplementation(() => new Promise(() => {}));
+  });
+
+  /** The lists were asked for once, in one combined call; priorities may follow for a single prioritized type. */
+  const expectListsRequestedButPending = () => {
+    const [first, ...later] = mocks.loadReferenceLists.mock.calls.map(([keys]) => keys);
+    expect(first).toEqual(['boards', 'ticketStatuses', 'ticketTags', 'projectTaskTags', 'projectsWithPhases']);
+    for (const keys of later) expect(keys).toEqual(['priorities:ticket']);
+  };
+
+  it('a saved filter is in the single first request while every list is pending', async () => {
+    mocks.prefs = { activitiesTableFilters: { types: ['ticket'], isClosed: false, clientIds: ['c1'], ticketStatusIds: ['s9'] } };
+    await open('');
+    expect(loadedFilters()).toEqual([{ types: ['ticket'], isClosed: false, clientIds: ['c1'], ticketStatusIds: ['s9'] }]);
+    expectListsRequestedButPending();
+    expect(mocks.saved).toEqual([]);
+  });
+
+  it('the start view is in the single first request while every list is pending', async () => {
+    await open('', { start: 'two' });
+    expect(loadedFilters()).toEqual([TWO]);
+    expect(mocks.fetch.mock.calls[0]).toEqual([expect.objectContaining({ sortBy: 'clientName', sortDirection: 'desc' }), 1, 25]);
+    expect(button().textContent).toBe('View two');
+    expectListsRequestedButPending();
+  });
+
+  it('a saved view opened by address is in the single first request while every list is pending', async () => {
+    mocks.prefs = { activitiesTableFilters: LEFT, activitiesAppliedListView: { viewId: null, changed: true } };
+    await open('?view=two', { start: 'closed' });
+    expect(loadedFilters()).toEqual([TWO]);
+    expect(mocks.fetch.mock.calls[0]).toEqual([expect.objectContaining({ sortBy: 'clientName', sortDirection: 'desc' }), 1, 25]);
+    expect(button().textContent).toBe('View two');
+    expect(mocks.loadReferenceLists).toHaveBeenCalled();
+    expect(mocks.saved).toEqual([]);
+  });
+
+  it('the list controls of the bar are loading meanwhile, and the view button stays usable', async () => {
+    await open('', { start: 'two' });
+    expect($('[data-list-filter="boards"] button')!.textContent).toContain('Loading…');
+    expect($('[data-list-filter="boards"] button')!.hasAttribute('disabled')).toBe(true);
+    expect(button().hasAttribute('disabled')).toBe(false);
   });
 });
 

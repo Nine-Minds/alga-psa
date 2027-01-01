@@ -103,7 +103,7 @@ function ContractSimulatorSkeleton() {
     <BentoTile id="contract-simulator-loading">
       <LoadingIndicator
         layout="stacked"
-        className="py-8"
+        className="py-empty"
         text={t('contractDetail.simulatorLoading', { defaultValue: 'Loading simulator...' })}
         spinnerProps={{ size: 'sm' }}
       />
@@ -898,7 +898,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   const handleOpenClientDrawer = async (clientId: string) => {
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.loading', { defaultValue: 'Loading…' })}</div>,
+      <div className="text-sm text-gray-600">{t('contractDetail.clientDrawer.loading', { defaultValue: 'Loading…' })}</div>,
       undefined,
       undefined,
       '900px'
@@ -906,18 +906,18 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     try {
       const clientData = await getClientByIdForBilling(clientId);
       if (isReturnedActionError(clientData)) {
-        replaceDrawer(<div className="p-4 text-sm text-gray-600">{getErrorMessage(clientData)}</div>);
+        replaceDrawer(<div className="text-sm text-gray-600">{getErrorMessage(clientData)}</div>);
         return;
       }
       if (!clientData) {
-        replaceDrawer(<div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>);
+        replaceDrawer(<div className="text-sm text-gray-600">{t('contractDetail.clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>);
         return;
       }
       replaceDrawer(
         renderClientDetails
           ? renderClientDetails({ id: 'contract-client-details', client: clientData })
           : (
-              <div className="p-4 space-y-3">
+              <div className="space-y-head">
                 <div className="text-lg font-semibold">{clientData.client_name}</div>
                 <Button
                   id="contract-open-client"
@@ -934,7 +934,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       );
     } catch (error) {
       console.error('Error fetching client details:', error);
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{t('contractDetail.clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>);
+      replaceDrawer(<div className="text-sm text-red-600">{t('contractDetail.clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>);
     }
   };
 
@@ -1275,7 +1275,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
     if (!defaultTemplateId) {
       openDrawer(
-        <div className="p-4 text-sm text-red-600">
+        <div className="text-sm text-red-600">
           {t('contractDetail.invoices.noTemplatesAvailable', {
             defaultValue: 'No invoice templates are available for preview.',
           })}
@@ -2151,9 +2151,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                       )
                                     }
                                     className="w-full"
-                                    placeholder={t('contractDetail.clientAssignment.selectStartDate', {
-                                      defaultValue: 'Select start date',
-                                    })}
                                     label={t('contractDetail.clientAssignment.startDateLabel', {
                                       defaultValue: 'Assignment start date',
                                     })}
@@ -2564,14 +2561,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 icon={<Package className="h-4 w-4" />}
                 title={t('contractDetail.quickActions.title', { defaultValue: 'Quick actions' })}
               >
-                <div className="flex flex-wrap gap-block">
+                <div className="flex flex-wrap gap-toolbar">
                   <Button
                     id="edit-manage-lines"
                     variant="outline"
                     onClick={() => handleTabChange('lines')}
                     disabled={isSystemManagedDefault}
                   >
-                    <Layers3 className="mr-2 h-4 w-4" />
+                    <Layers3 className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.manageContractLines', {
                       defaultValue: 'Manage contract lines',
                     })}
@@ -2582,17 +2579,17 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     onClick={() => handleTabChange('pricing')}
                     disabled={isSystemManagedDefault}
                   >
-                    <CalendarClock className="mr-2 h-4 w-4" />
+                    <CalendarClock className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.managePricingSchedules', {
                       defaultValue: 'Manage pricing schedules',
                     })}
                   </Button>
                   <Button id="edit-view-documents" variant="outline" onClick={() => handleTabChange('documents')}>
-                    <File className="mr-2 h-4 w-4" />
+                    <File className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.viewDocuments', { defaultValue: 'View documents' })}
                   </Button>
                   <Button id="edit-view-invoices" variant="outline" onClick={() => handleTabChange('invoices')}>
-                    <FileText className="mr-2 h-4 w-4" />
+                    <FileText className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.viewInvoices', { defaultValue: 'View invoices' })}
                   </Button>
                   {!isSystemManagedDefault ? (
@@ -2601,7 +2598,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       variant="destructive"
                       onClick={() => setShowDeleteConfirm(true)}
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="mr-toolbar h-4 w-4" />
                       {t('contractDetail.quickActions.deleteContract', {
                         defaultValue: 'Delete contract',
                       })}
@@ -2610,7 +2607,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 </div>
               </BentoTile>
 
-              <div className="flex justify-end gap-block">
+              <div className="flex justify-end gap-toolbar">
                 <Button
                   id="cancel-edit-contract-btn"
                   type="button"
@@ -2636,7 +2633,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         ? `${t('common:actions.saveChanges')} *`
                         : t('common:actions.saveChanges')}
                   </span>
-                  {!isSaving && <Save className="ml-2 h-4 w-4" />}
+                  {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
                 </Button>
               </div>
             </form>
@@ -2726,14 +2723,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               )}
 
               {isLoadingInvoices ? (
-                <div className="py-10">
+                <div className="py-empty">
                   <LoadingIndicator
                     text={t('contractDetail.invoices.loading', { defaultValue: 'Loading invoices...' })}
                     spinnerProps={{ size: 'sm' }}
                   />
                 </div>
               ) : contractInvoices.length === 0 ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
+                <div className="py-empty text-center text-sm text-muted-foreground">
                   {t('contractDetail.invoices.empty', {
                     defaultValue: 'No invoices found for this contract.',
                   })}

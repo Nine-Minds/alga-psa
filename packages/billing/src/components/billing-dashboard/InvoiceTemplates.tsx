@@ -239,7 +239,7 @@ const InvoiceTemplates: React.FC = () => {
       dataIndex: 'name',
       kind: 'name',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.isStandard ? (
             <>
               <FileTextIcon className="w-4 h-4" /> {value}
@@ -290,7 +290,7 @@ const InvoiceTemplates: React.FC = () => {
             <Button
               id="invoice-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">

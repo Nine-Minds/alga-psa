@@ -20,9 +20,9 @@ export function TemplateBasicsStep({
 }: TemplateBasicsStepProps) {
   const { t } = useTranslation(['features/projects']);
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Label htmlFor="template_name" className="flex items-center gap-2">
+    <div className="space-y-field">
+      <div className="space-y-label">
+        <Label htmlFor="template_name" className="flex items-center gap-toolbar">
           <FileText className="w-4 h-4" />
           {t('templates.wizard.basics.nameLabel', 'Template name *')}
         </Label>
@@ -38,8 +38,8 @@ export function TemplateBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="description" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="description" className="flex items-center gap-toolbar">
           <FileText className="w-4 h-4" />
           {t('templates.wizard.basics.descriptionLabel', 'Description')}
         </Label>
@@ -55,8 +55,8 @@ export function TemplateBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="category" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="category" className="flex items-center gap-toolbar">
           <FolderTree className="w-4 h-4" />
           {t('templates.wizard.basics.categoryLabel', 'Category')}
         </Label>

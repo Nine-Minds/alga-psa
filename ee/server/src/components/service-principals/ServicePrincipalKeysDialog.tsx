@@ -142,7 +142,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
         sortable: false,
         render: (_: string, record: ServicePrincipalKeyListItem) =>
           record.active ? (
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               {canIssue && (
                 <Button
                   id={`service-principal-key-rotate-${record.api_key_id}`}
@@ -180,9 +180,9 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
         title={t('servicePrincipals.keys.title', { defaultValue: 'API keys for {{name}}', name: principal?.name ?? '' })}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {canIssue && (
-              <div className="flex items-end gap-2">
+              <div className="flex items-end gap-toolbar">
                 <div className="flex-1">
                   <Input
                     id="service-principal-key-description"

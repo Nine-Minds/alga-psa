@@ -26,6 +26,8 @@ interface TagFilterProps {
   align?: 'start' | 'center' | 'end';
   /** Shown at the left of the popover footer once something is selected (e.g. a match-mode switch). */
   footerContent?: React.ReactNode;
+  /** Renders the trigger inert (e.g. while the tag list is still loading). */
+  disabled?: boolean;
 }
 
 export function TagFilter({
@@ -43,6 +45,7 @@ export function TagFilter({
   modal = false,
   align = 'center',
   footerContent,
+  disabled = false,
 }: TagFilterProps) {
   const { t } = useTranslation();
   const resolvedPlaceholder = placeholder ?? t('tagFilter.placeholder', { defaultValue: 'Filter by tags...' });
@@ -52,12 +55,12 @@ export function TagFilter({
   const filteredTags = filterTagsByText(tags, searchQuery);
 
   return (
-    <Popover.Root open={isOpen} onOpenChange={(open) => {
+    <Popover.Root open={isOpen && !disabled} onOpenChange={(open) => {
         setIsOpen(open);
         if (open) onOpen?.();
       }} modal={modal}>
       <Popover.Trigger asChild>
-        <Button id={`${id}-trigger`} variant="outline" className={`gap-2 whitespace-nowrap ${triggerClassName}`}>
+        <Button id={`${id}-trigger`} variant="outline" disabled={disabled} className={`gap-2 whitespace-nowrap ${triggerClassName}`}>
           <TagIcon className="h-4 w-4 shrink-0" />
           <span className="min-w-0 truncate">
             {selectedTags.length > 0
@@ -68,11 +71,11 @@ export function TagFilter({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={`w-[300px] p-4 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
+          className={`w-[300px] p-card bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
           sideOffset={5}
           align={align}
         >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Input
               placeholder={resolvedPlaceholder}
               value={searchQuery}

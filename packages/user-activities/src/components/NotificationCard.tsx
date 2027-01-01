@@ -105,7 +105,7 @@ export function NotificationCard({ activity, onViewDetails, onActionComplete }: 
   const isLow = priority === ActivityPriority.LOW;
 
   const cardClassName = [
-    'p-4 transition-shadow cursor-pointer',
+    'p-tile transition-shadow cursor-pointer',
     !notification.isRead ? 'bg-primary-50' : 'bg-white',
     isHigh ? 'shadow-md hover:shadow-lg' : 'shadow-sm hover:shadow-md',
     isLow ? 'opacity-60 hover:opacity-100' : '',
@@ -123,15 +123,15 @@ export function NotificationCard({ activity, onViewDetails, onActionComplete }: 
       onClick={handleClick}
       id={`notification-card-${notification.id}`}
     >
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2 truncate">
+      <div className="flex items-center justify-between mb-head">
+        <div className="flex items-center gap-toolbar truncate">
           {getNotificationIcon(notification.status)}
           <h3 className="font-medium text-gray-900 truncate">{notification.title}</h3>
           {!notification.isRead && (
             <div className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0" title={t('table.values.unread', { defaultValue: 'Unread' })} />
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div onClick={(e) => e.stopPropagation()}>
             <ActivityActionMenu
               activity={activity}
@@ -142,12 +142,12 @@ export function NotificationCard({ activity, onViewDetails, onActionComplete }: 
         </div>
       </div>
 
-      <div className="mb-3 text-sm text-gray-500 line-clamp-2">
+      <div className="mb-block text-sm text-gray-500 line-clamp-2">
         {notification.message || notification.description || t('card.noMessage', { defaultValue: 'No message' })}
       </div>
 
       <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span className="inline-flex items-center gap-1 text-gray-600" title={t('sections.notifications.priority.label', { defaultValue: 'Priority' })}>
             <span
               className="w-2 h-2 rounded-full flex-shrink-0"

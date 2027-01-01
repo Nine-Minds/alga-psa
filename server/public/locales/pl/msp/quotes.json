@@ -394,7 +394,8 @@
       "customLayout": "Niestandardowy",
       "tenantDefault": "Domyślny dla organizacji",
       "changeLayout": "Zmień",
-      "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę."
+      "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę.",
+      "hidden": "Ukryte"
     },
     "sectionTitles": {
       "title": "Tytuły sekcji oferty grupowanej",
@@ -565,10 +566,12 @@
         "viewed": "Wyświetlono",
         "contractDeleted": "Usunięto przekształconą umowę"
       }
+    },
+    "banners": {
+      "convertedTitle": "Wycena przekonwertowana"
     }
   },
   "quoteLineItems": {
-    "title": "Elementy zamówienia",
     "actions": {
       "addDiscount": "Dodaj rabat",
       "collapse": "Zawalić się",
@@ -608,7 +611,8 @@
       "itemCount_one": "{{count}} pozycja",
       "itemCount_few": "{{count}} pozycje",
       "itemCount_many": "{{count}} pozycji",
-      "itemCount_other": "{{count}} pozycji"
+      "itemCount_other": "{{count}} pozycji",
+      "hidden": "Ukryte"
     },
     "placeholders": {
       "phaseSection": "np. Odkrycie, wdrożenie, w toku",
@@ -983,6 +987,7 @@
       "formInvalid": "Formularz oferty zawiera nieprawidłowe wartości. Sprawdź go i spróbuj ponownie.",
       "notFoundRefresh": "Nie znaleziono oferty. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
       "itemNotFoundRefresh": "Nie znaleziono pozycji oferty. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
+      "linesChangedRefresh": "Pozycje oferty zmieniły się od czasu jej wczytania. Odśwież stronę i spróbuj ponownie.",
       "templateNotFoundRefresh": "Nie znaleziono szablonu oferty. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "invalidValue": "Jedna z wybranych wartości oferty jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrana oferta, klient, kontakt lub usługa już nie istnieje. Odśwież stronę i spróbuj ponownie.",
@@ -992,7 +997,11 @@
       "missingFieldNamed": "Brakuje wymaganego pola oferty: {{field}}.",
       "templateCannotBeAccepted": "Szablonów wycen nie można oznaczyć jako zaakceptowanych",
       "onlySentCanBeAccepted": "Jako zaakceptowane można oznaczyć tylko wysłane wyceny",
-      "priceRequired": "Przed zapisaniem podaj jawną cenę pozycji w walucie oferty. Wpisz 0, jeśli cena zero jest zamierzona."
+      "priceRequired": "Przed zapisaniem podaj jawną cenę pozycji w walucie oferty. Wpisz 0, jeśli cena zero jest zamierzona.",
+      "hiddenPriceNotEditable": "Cena lub koszt w tej ofercie są przed Tobą ukryte, więc nie można ich zmienić. Odśwież stronę i zapisz ponownie.",
+      "hiddenPriceTemplateUnmatched": "Niektóre ceny lub koszty w tym szablonie są przed Tobą ukryte, a tych pozycji nie można z nim powiązać. Odśwież stronę i ponownie wybierz szablon. Jeśli problem się powtarza, poproś o utworzenie oferty osobę, która je widzi.",
+      "templateLinesMismatch": "Te pozycje nie odpowiadają już szablonowi. Odśwież stronę i ponownie wybierz szablon.",
+      "hiddenPriceCurrency": "Ceny w tym szablonie są przed Tobą ukryte, więc nie można ich skopiować do tej waluty. Użyj waluty szablonu lub poproś o utworzenie oferty osobę, która widzi ceny."
     },
     "emailLinkReview": {
       "invalidLifetime": "Czas ważności linku musi być liczbą całkowitą godzin od 24 do 2160"

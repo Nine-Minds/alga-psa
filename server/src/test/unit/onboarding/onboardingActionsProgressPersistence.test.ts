@@ -48,6 +48,13 @@ vi.mock('@alga-psa/auth', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: vi.fn(async () => ({
+    narrowing: async () => ({ narrowed: false, apply: <T>(query: T) => query }),
+    permits: async () => true,
+  })),
+}));
+
 vi.mock('@alga-psa/tenancy/server', () => ({
   persistTenantOnboardingProgress: mocks.persistTenantOnboardingProgress,
 }));

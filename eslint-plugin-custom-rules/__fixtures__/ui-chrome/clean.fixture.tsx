@@ -13,12 +13,15 @@ import {
   ListToolbarRow,
   ListToolbarSearchInput,
 } from '@alga-psa/ui/components/ListToolbar';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { Radio, RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -69,7 +72,15 @@ export function Clean({ t, dateNavigator, density, rows, row, id, errors, start,
       <Input id="code" inputMode="numeric" type={row.hidden ? 'password' : 'text'} onChange={(event) => setName(event.target.value)} />
       <input type="range" onChange={(event) => setHours(event.target.valueAsNumber / 100)} />
       <PolarAngleAxis type="number" />
-      <Input id="open" type="checkbox" onChange={(event) => setOpen(Number(event.target.checked))} />
+      <Checkbox id="open" onChange={(event) => setOpen(Number(event.target.checked))} />
+      <RadioGroup name="plan" options={[{ value: 'radio', label: 'checkbox' }]} />
+      <td><Radio name="default" /></td>
+      <Code boxed>{row.path}</Code>
+      <CodeBlock>{JSON.stringify(row)}</CodeBlock>
+      <td className="font-identifier">{row.sku}</td>
+      <Input id="expression" className={cn('font-code', 'font-medium font-[600] font-sans')} style={{ fontFamily: 'inherit' }} />
+      <input type={`text`} className={`font-code${row.hidden ? ' hidden' : ''}`} style={{ fontFamily: `inherit` }} />
+      <p style={{ '--font-mono': 'var(--font-mono)' }}>font-mono</p>
       <CreateButton id="new-ticket" label={t('newTicket')} />
       <Button id="invite-user"><UserPlus /> {t('invite')}</Button>
       <DropdownMenuItem><Plus /> {t('newTicket')}</DropdownMenuItem>
@@ -78,6 +89,7 @@ export function Clean({ t, dateNavigator, density, rows, row, id, errors, start,
       <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
       <div className="bg-white h-6" />
+      <div className={cn('p-card sm:p-card-header !p-tile', 'pt-card-y gap-tile-x mb-card-head')} />
       <SettingsSections>
         <SettingsSection title="Currency" description={t('currency.description')}>
           <SettingsPart title="Rounding" />

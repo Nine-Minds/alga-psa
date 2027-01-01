@@ -340,8 +340,9 @@ describe('ClientDocumentsPage', () => {
     fireEvent.click(document.getElementById('client-docs-view-document-doc-3')!);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/client-portal/documents/doc-3/file?disposition=inline', { credentials: 'include' }));
     const body = await screen.findByText(/server rebooted at 02:00/);
-    expect(body.tagName).toBe('PRE');
-    expect(body).toHaveTextContent('all clear');
+    expect(body).toHaveClass('whitespace-pre-wrap', 'break-words');
+    expect(body.closest('pre, .font-code')).toBeNull();
+    expect(body.textContent).toBe('server rebooted at 02:00\nall clear');
     expect(screen.queryByText('Preview is not available for this file type.')).not.toBeInTheDocument();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });

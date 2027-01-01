@@ -158,7 +158,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
           : null,
       ]}
     >
-      <div className="flex gap-6 mb-head">
+      <div className="flex gap-block mb-head">
         <BentoStat value={data.openCount} label={t('clientCommandCenter.service.open', { defaultValue: 'open tickets' })} />
         <BentoStat
           value={data.oldestOpenDays != null ? `${data.oldestOpenDays}d` : '—'}
@@ -174,7 +174,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
         <BentoRowList>
           {data.topOpen.map((ticket) => (
             <BentoRow key={ticket.ticket_id} stacked>
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-toolbar">
                 {ticket.priority_name && (
                   <BentoChip
                     style={{
@@ -200,7 +200,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
               </div>
               {/* Ownership + SLA (W1/W3) — rendered only when the pulse carries them. */}
               {(ticket.assigned_to_name !== undefined || ticket.sla) && (
-                <div className="mt-0.5 flex items-center gap-2 text-xs">
+                <div className="mt-0.5 flex items-center gap-toolbar text-xs">
                   {ticket.assigned_to_name !== undefined && (
                     ticket.assigned_to_name ? (
                       <span className="text-[rgb(var(--color-text-500))] truncate">{ticket.assigned_to_name}</span>
@@ -244,7 +244,7 @@ function CurrencyAging({ data, formatMoney, t }: {
   const maxCents = Math.max(...buckets.map((bucket) => bucket.cents), 1);
   return (
     <>
-      <div className="flex items-end gap-2 h-16 mt-block border-b border-[rgb(var(--color-border-200))]">
+      <div className="flex items-end gap-toolbar h-16 mt-block border-b border-[rgb(var(--color-border-200))]">
         {buckets.map((bucket) => (
           <div
             key={bucket.key}
@@ -265,7 +265,7 @@ function CurrencyAging({ data, formatMoney, t }: {
           </div>
         ))}
       </div>
-      <div className="mb-fact flex gap-2">
+      <div className="mb-fact flex gap-toolbar">
         {buckets.map((bucket) => (
           <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
         ))}
@@ -441,7 +441,7 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudit
           : null,
       ]}
     >
-      <div className="flex gap-6 mb-head">
+      <div className="flex gap-block mb-head">
         {data.managedAssetCount != null && (
           <BentoStat value={data.managedAssetCount} label={t('clientCommandCenter.installBase.assets', { defaultValue: 'managed assets' })} />
         )}
@@ -882,7 +882,7 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
     >
       <BentoRowList>
         {rows.map((row) => (
-          <BentoRow key={row.key} className="gap-3">
+          <BentoRow key={row.key} className="gap-field">
             <span className="text-[rgb(var(--color-text-600))]">{row.label}</span>
             {row.value && row.onClick ? (
               <button
