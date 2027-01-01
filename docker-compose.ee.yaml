@@ -40,6 +40,7 @@ services:
       NODE_ENV: ${APP_ENV:-development}
       APP_EDITION: ${APP_EDITION:-enterprise}
       NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-enterprise}
+      STRIPE_PLATFORM_ACCOUNT_ID: ${STRIPE_PLATFORM_ACCOUNT_ID:-}
       HOST: ${HOST}
       VERIFY_EMAIL_ENABLED: ${VERIFY_EMAIL_ENABLED:-false}
       REDIS_HOST: ${REDIS_HOST_DOCKER:-redis}
@@ -571,6 +572,7 @@ services:
     command: ["node", "dist/ee/temporal-workflows/src/worker.js"]
     environment:
       - LOG_LEVEL=INFO
+      - STRIPE_PLATFORM_ACCOUNT_ID=${STRIPE_PLATFORM_ACCOUNT_ID:-}
       - SECRET_READ_CHAIN=${SECRET_READ_CHAIN:-filesystem,env}
       - SECRET_WRITE_PROVIDER=${SECRET_WRITE_PROVIDER:-filesystem}
       - APPLICATION_URL=${APPLICATION_URL:-http://localhost:3000}

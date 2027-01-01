@@ -77,6 +77,12 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
         : submission.submitted_at,
     created_ticket_id: submission.created_ticket_id,
     ticket_number: submission.ticket_number,
+    ticket_status_name: submission.ticket_status_name,
+    ticket_status_is_closed: submission.ticket_status_is_closed,
+    ticket_updated_at: submission.ticket_updated_at instanceof Date
+      ? submission.ticket_updated_at.toISOString()
+      : submission.ticket_updated_at,
+    can_view_ticket_link: submission.can_view_ticket_link,
   }));
 
   return (
@@ -121,14 +127,16 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
                 })}
               </p>
             ) : <p>{submittedRequestName}</p>}
-            {submittedSummary.created_ticket_id && (
+            {submittedSummary.created_ticket_id && (submittedSummary.can_view_ticket_link || submittedSummary.ticket_number) && (
               <p>
                 {t('ticketReference.label')}{' '}
-                <ServiceRequestTicketLink
-                  ticketId={submittedSummary.created_ticket_id}
-                  ticketNumber={submittedSummary.ticket_number}
-                  labels={{ viewTicket: t('ticketReference.viewTicket') }}
-                />
+                {submittedSummary.can_view_ticket_link ? (
+                  <ServiceRequestTicketLink
+                    ticketId={submittedSummary.created_ticket_id}
+                    ticketNumber={submittedSummary.ticket_number}
+                    labels={{ viewTicket: t('ticketReference.viewTicket') }}
+                  />
+                ) : <span>#{submittedSummary.ticket_number}</span>}
               </p>
             )}
           </AlertDescription>
@@ -213,6 +221,8 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
               view: t('myRequests.view'),
               viewTicket: t('ticketReference.viewTicket'),
               unknownDate: t('myRequests.unknownDate'),
+              lastUpdated: t('myRequests.columns.lastUpdated'),
+              unknownTicketStatus: t('myRequests.unknownTicketStatus'),
               statuses: {
                 pending: t('myRequests.statuses.pending'),
                 succeeded: t('myRequests.statuses.succeeded'),

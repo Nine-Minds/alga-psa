@@ -3,6 +3,7 @@
 import { Knex } from 'knex';
 import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
@@ -204,15 +205,26 @@ async function assertClientInScope(trx: Knex.Transaction, tenant: string, user: 
   }
 }
 
-/** Shared shape of the profile writes: permission, client scope, one transaction, expected refusals as values. */
+/**
+ * Shared shape of the profile writes: permission, client scope, one transaction, expected refusals as values.
+ * Profiles are billing settings, so a write needs `billing:update` besides `client:update`; only a caller
+ * that stores nothing may pass `writesNothing`.
+ */
 async function runProfileWrite<T>(
   user: any,
   tenant: string,
   clientId: string,
   write: (trx: Knex.Transaction) => Promise<T>,
+  options: { writesNothing?: boolean } = {},
 ): Promise<T | ClientBillingProfileActionError> {
   try {
     await assertCanUpdate(user);
+    if (!options.writesNothing) {
+      await assertMspPermission(
+        user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+        'Permission denied: Cannot manage billing profiles',
+      );
+    }
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertClientInScope(trx, tenant, user, clientId);
@@ -550,7 +562,7 @@ export const previewClientBillingProfileCadenceChange = withAuth(async (
     // The amount is a contract rate, which client permissions alone do not open.
     if (!impact || await hasMspPermission(user, 'billing', 'read')) return impact;
     return { ...impact, exampleLinePeriodCents: null };
-  }));
+  }, { writesNothing: true }));
 
 /** The client's billing profiles that bill on their own cycle, for the text beside the client's own schedule. */
 export const getClientBillingProfileCycles = withAuth(async (

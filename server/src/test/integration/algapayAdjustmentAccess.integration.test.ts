@@ -109,7 +109,8 @@ async function settlement(trx: Knex.Transaction, tenant: string, amount = 50000,
   });
   await db.table('algapay_connections').insert({
     tenant, connection_id: connectionId, installation_ref: connectionId, tenant_ref: tenant, status: 'ready',
-    grants: { granted: ['refunds:write'] }, capabilities: { enabled: { refunds: true }, writer_generation: 1 },
+    grants: { granted: ['refunds:write', 'payment_requests:read', 'payment_requests:write'] },
+    capabilities: { enabled: { refunds: true }, writer_generation: 1 },
   });
   await db.table('algapay_merchant_mappings').insert({
     tenant, mapping_id: mappingId, connection_id: connectionId, merchant_ref: mappingId, provider: 'algapay',
@@ -990,6 +991,22 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expectInert();
   });
 
+  it.each(['payment_requests:read', 'payment_requests:write'])(
+    'refuses a repayment, and only a repayment, without %s', async missing => {
+      const { tenant, source } = fixture;
+      const original = await request(quoteInput(fixture, 'repayment'));
+      await algapayTables(db, tenant).connections().where({ connection_id: source.connectionId }).update({
+        grants: { granted: ['refunds:write', 'payment_requests:read', 'payment_requests:write']
+          .filter(grant => grant !== missing) },
+      });
+      const before = await rows();
+      expect(await submitAlgaPayAdjustmentAction(original))
+        .toHaveProperty('messageKey', `${key}.missingRequestGrant`);
+      expect(await rows()).toEqual(before);
+      expect(await quoteAlgaPayAdjustmentAction(quoteInput(fixture))).not.toHaveProperty('messageKey');
+      expectInert();
+    });
+
   it('T004 enforces the settled payment and allocation limit even when the invoice has headroom', async () => {
     const { tenant } = fixture;
     const partial = await db.transaction(trx => settlement(trx, tenant, 12000));
@@ -1580,6 +1597,40 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     });
     expect(stale).toHaveProperty('messageKey', `${key}.staleQuote`);
     expect((await rows()).adjustments).toEqual([]);
+  });
+
+  it('accepts and reserves a new repayment once when admission is open', async () => {
+    const original = await request(quoteInput(fixture, 'repayment'));
+    const outside = await outsideLedger();
+    const receipt = await submitAlgaPayAdjustmentAction(original);
+    expect(receipt).toMatchObject({ kind: 'reserved', legs: [{ kind: 'cash', amount: 15000 }] });
+    const stored = await rows();
+    expect(stored.adjustments).toHaveLength(1);
+    expect(stored.legs).toMatchObject([{ kind: 'cash' }]);
+    expect(stored.attempts).toHaveLength(1);
+    expect(stored.commands).toMatchObject([{ operation: 'refund.create', idempotency_key: stored.legs[0].leg_id }]);
+
+    expect(await submitAlgaPayAdjustmentAction(original)).toEqual(receipt);
+    expect(await submitAlgaPayAdjustmentAction({ ...original, reason: 'Changed reason' }))
+      .toHaveProperty('messageKey', `${key}.submissionConflict`);
+    if (!('kind' in receipt) || receipt.kind !== 'reserved') throw new Error('Expected a repayment reservation');
+    expect(await authorizeAlgaPayAdjustmentOperation(db, user, fixture.tenant, {
+      kind: 'convert', adjustmentId: receipt.adjustmentId, legId: receipt.legs[0].legId,
+    })).toBe(false);
+    expect(await rows()).toEqual(stored);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
+  it('refuses a new repayment and writes nothing while admission is closed', async () => {
+    const original = await request(quoteInput(fixture, 'repayment'));
+    const before = await rows();
+    const outside = await outsideLedger();
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
+    expect(await rows()).toEqual(before);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
   });
 
   it('requires live staff scope and both permissions to convert the current definitively failed cash attempt', async () => {
