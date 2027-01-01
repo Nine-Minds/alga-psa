@@ -20,7 +20,7 @@ import type {
   ChargeProfileAssignments,
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
-import { resolveHourlyMinutes } from "./hourlyTerms";
+import { resolveConfiguredHourlyRate, resolveHourlyMinutes } from "./hourlyTerms";
 import { blockNoteToPlainText } from "@alga-psa/formatting/blocknoteUtils";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 import { explicitNonTaxableFields } from "./explicitTaxExemption";
@@ -110,17 +110,6 @@ export interface HourlyContractTerms {
   roundUpMinutes: number;
   /** The contract's own rate for the service, when it has one. */
   contractRate: number | undefined;
-}
-
-const positiveOrUndefined = (value: unknown): number | undefined => {
-  if (value == null) return undefined;
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
-};
-
-/** A zero or unset contract rate leaves pricing to the next source. */
-export function resolveConfiguredHourlyRate(config?: Pick<HourlyServiceConfigEntry["config"], "hourly_rate" | "custom_rate">): number | undefined {
-  return positiveOrUndefined(config?.hourly_rate) ?? positiveOrUndefined(config?.custom_rate);
 }
 
 type AfterHoursTerms = { enable_after_hours_rate?: boolean | null; after_hours_multiplier?: number | string | null };

@@ -14,7 +14,7 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
-import { resolveConfiguredHourlyRate } from '@alga-psa/billing/lib/billing/compute';
+import { resolveConfiguredHourlyRate } from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
 import { scenarioUsageRateCents } from './scenarioUnitPricing';
 import type {
   HourlyServiceConfigEntry,
