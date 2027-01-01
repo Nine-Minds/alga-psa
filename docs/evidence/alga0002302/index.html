@@ -190,8 +190,20 @@ NODE_OPTIONS=--max-old-space-size=9216 node_modules/.bin/tsc --noEmit \
     <ul>
       <li><strong>Catch-all pool ledger.</strong> The earlier "awaiting draw" row-existence rule could still lose time when another configured service created the period's pool row first. It is replaced by a guarantee: before the engine reads hourly time and pool usage for a window where a repaired configuration is in effect on a pooled line, <code>reconcileRepairedPoolDraws</code> (<code>shared/billingClients/bucketUsageService.ts</code>) rebuilds the pool period from time entries using the same period-aware configured-service set as <code>reconcileBucketUsageRecord</code>, under the billing lock. Rows that are already consistent are not touched, periods before the start date are not reconciled, and the simulator treats repaired members as pool-covered exactly when billing reconciles them. The extended migrated-PostgreSQL test has a second configured service create the post-repair pool row first, and asserts hourly minutes plus pool minutes equal the recorded minutes before repair, after repair, after other saves and after a rerun, with invoice, simulator and display matching. It failed on 67b836431a (ledger 30 instead of 150). Note for review: settling writes pool rows even when the engine runs for a preview.</li>
       <li><strong>Correction 1 and 3 comparisons.</strong> Migrated-PostgreSQL integration tests compare Overview, Lines, simulator and the generated invoice: the legacy Fixed line with a USD 75 base and USD 100 override, then cleared across the USD 125 and USD 150 periods; and the Usage line with authored and pool-only rows in both ID orders, including the row the Lines editor saves to.</li>
-      <li><strong>Fixed period before the start date.</strong> The earlier period is refused with <code>FIXED_LINE_NO_SERVICES</code> exactly as before the repair; the blocker code is unchanged from 5a9b9b151b and a test asserts it before and after repair. The client's Hourly line in the same period still invoices. The captain question stays open: skip the blocked line and show it as not charged instead?</li>
+      <li><strong>Fixed period before the start date.</strong> Superseded in repair round 2: the period is now skipped, not refused. See "Repair round 2".</li>
       <li><strong>Lines editor.</strong> An Hourly service on a non-Hourly line now opens at the effective hourly rate the display shows. Saving an untouched value does not store an override.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Repair round 2</h2>
+    <ul>
+      <li><strong>Fixed period before the start date is skipped, not refused.</strong> When a Fixed line has no billable service only because its repaired configuration starts after the period start, the line adds no charge and changes no other amount. Preview, generation and the simulator each show a localized reason: not charged, because the period is before the start date. The decision is one function in <code>shared/billingClients/repairCutover.ts</code>, used by the billing engine and the simulator. A genuine missing service or rate still refuses. A line staff authored, or edited so the repair marker is cleared, bills normally.</li>
+      <li><strong>Pool reconciliation is scoped to the billed client,</strong> so two clients sharing a line each use only their own time.</li>
+      <li><strong>Rollover corrections carry forward</strong> to later open periods only. Invoiced periods never change, and a second reconciliation writes nothing.</li>
+      <li><strong>Copy.</strong> The note now says earlier periods keep their previous charges.</li>
+      <li><strong>Simulator rate display</strong> uses the line's own dates.</li>
+      <li><strong>Migrations re-dated</strong> to <code>20270101100000</code>, <code>20270101110000</code> and <code>20270101120000</code> so they sort after main's newest.</li>
+      <li>The live walkthrough for this round is still pending. To sign in for it, provision the QA account with <code>node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa</code>.</li>
     </ul>
   </section>
   <section>
