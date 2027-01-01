@@ -121,6 +121,10 @@
       "types": "./src/lib/tax-provider/registerCalculateHandler.ts",
       "import": "./dist/lib/tax-provider/registerCalculateHandler.mjs"
     },
+    "./lib/tax-provider/calculateAfterCommit": {
+      "types": "./src/lib/tax-provider/calculateAfterCommit.ts",
+      "import": "./dist/lib/tax-provider/calculateAfterCommit.mjs"
+    },
     "./lib/tax-provider/remarkInvoiceTax": {
       "types": "./src/lib/tax-provider/remarkInvoiceTax.ts",
       "import": "./dist/lib/tax-provider/remarkInvoiceTax.mjs"

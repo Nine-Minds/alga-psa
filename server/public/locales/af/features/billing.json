@@ -578,6 +578,42 @@
       "transferred": "Oorgedra",
       "transaction": "Krediettransaksie",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Kredietsaldo en terugbetalings",
+      "policyAutomatic": "Krediet word outomaties op kwalifiserende fakture gebruik.",
+      "policyStaff": "U verskaffer se personeel wend u krediet op fakture aan.",
+      "refundCredit": "Terugbetalingskrediet (verval nooit)",
+      "neverExpires": "Verval nooit",
+      "includesNeverExpires": "Sluit {{amount}} krediet in wat nooit verval nie",
+      "held": "{{amount}} teruggehou, nie nou beskikbaar nie",
+      "onHold": "Teruggehou",
+      "none": "Geen beskikbare krediet nie",
+      "repaymentDue": "Nuwe betaling verskuldig",
+      "amountDue": "Bedrag nou verskuldig: {{amount}}",
+      "remaining": "{{amount}} oor",
+      "remainingHeld": "{{amount}} oor, teruggehou",
+      "fromInvoice": "Van faktuur",
+      "usedOnInvoice": "Gebruik op faktuur",
+      "restoredFromInvoice": "Herstel van faktuur",
+      "creditNote": "Kredietnota",
+      "invoiceHistory": "Terugbetalings en krediet vir hierdie faktuur",
+      "historyFailed": "Kredietgeskiedenis kon nie gelaai word nie.",
+      "method": {
+        "card": "oorspronklike kaart",
+        "bankAccount": "oorspronklike bankrekening",
+        "original": "oorspronklike betaalmetode"
+      },
+      "event": {
+        "cashReturned": "Terugbetaal: {{method}}",
+        "repayment": "Herbetaling: terugbetaal na {{method}}",
+        "cashInProgress": "Terugbetaling aan die gang: {{method}}",
+        "cashNotCompleted": "Terugbetaling nie voltooi nie: {{method}}",
+        "refundCreditIssued": "Terugbetalingskrediet uitgereik",
+        "creditIssued": "Krediet uitgereik",
+        "creditApplied": "Krediet gebruik",
+        "creditRestored": "Krediet herstel"
+      }
     }
   },
   "dashboard": {

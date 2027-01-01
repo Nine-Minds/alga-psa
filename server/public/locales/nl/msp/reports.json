@@ -144,6 +144,7 @@
       "timeByUser": "Tijd per gebruiker",
       "billableHoursByService": "Factureerbare uren per service",
       "entriesByWorkType": "Registraties per werktype",
+      "ticketEntriesDrillDown": "Het aantal bij Ticket telt tijdregistraties. Open de link om elk ticket dat u mag lezen één keer te zien.",
       "contractRevenue": "Contractomzet",
       "upcomingRenewals": "Aankomende vernieuwingen",
       "bucketUsage": "Bundelgebruik",
@@ -1020,6 +1021,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} overschreden",
+    "measuredTickets": "{{count}} gemeten",
     "title": "SLA-overtredingspercentage",
     "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, elk ten opzichte van de tickets waarvan de klok echt liep.",
     "notMeasured": "Niet gemeten",

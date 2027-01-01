@@ -1,3 +1,4 @@
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -91,18 +92,13 @@ export interface SubmitPortalServiceRequestInput {
   deferExecution?: boolean;
 }
 
-/** Every value service_request_submissions_execution_status_check admits. */
-export type ServiceRequestSubmissionExecutionStatus =
-  | 'pending'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled';
+export type { ServiceRequestSubmissionExecutionStatus };
 
 export interface SubmitPortalServiceRequestResult {
   submissionId: string;
   /**
-   * A fresh submission settles as pending/succeeded/failed; 'cancelled' only comes back
-   * from an idempotent replay of a submission the MSP has since retired.
+   * A fresh submission settles as pending/awaiting_payment/succeeded/failed; 'unpaid' and
+   * 'cancelled' only come back from an idempotent replay of an earlier submission.
    */
   executionStatus: ServiceRequestSubmissionExecutionStatus;
   createdTicketId?: string;

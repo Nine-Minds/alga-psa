@@ -16,6 +16,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { assertCanCreateTicketDocument } from '../services/documents/ticketDocumentCreateGate';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
@@ -1569,9 +1570,12 @@ export class ApiTicketController extends ApiBaseController {
 
         return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const knex = await getConnection(apiRequest.context!.tenant);
+          // Before the ticket lookup and the body read: a caller without a create
+          // grant learns nothing about the ticket and uploads nothing.
+          await assertCanCreateTicketDocument(apiRequest.context!, knex);
 
           const ticketId = await this.extractIdFromPath(apiRequest);
-          const knex = await getConnection(apiRequest.context!.tenant);
           const ticketGate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
           const formData = await req.formData();
           const file = formData.get('file');

@@ -339,7 +339,9 @@
         "pending": "Hangende",
         "succeeded": "Suksesvol",
         "failed": "Misluk",
-        "cancelled": "Gekanselleer"
+        "cancelled": "Gekanselleer",
+        "awaiting_payment": "Wag vir betaling",
+        "unpaid": "Nie betaal nie"
       },
       "requesterUser": "Gebruiker wat die versoek rig",
       "client": "Kliënt",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Indiening gekanselleer",
         "service_request_submission_mapping_applied": "Antwoordkartering toegepas",
         "service_request_submission_mapping_field_applied": "Gekarteerde veld bygewerk",
-        "service_request_submission_mapping_field_failed": "Bywerking van gekarteerde veld het misluk"
+        "service_request_submission_mapping_field_failed": "Bywerking van gekarteerde veld het misluk",
+        "service_request_submission_awaiting_payment": "Wag vir betaling",
+        "service_request_submission_payment_not_completed": "Betaling is nie voltooi nie"
       },
       "mapping": {
         "title": "Antwoordkartering",
@@ -1024,6 +1028,11 @@
     "failedTitle": "Versoek gestoor, maar verwerking het misluk",
     "failedBody": "Die versoek is gestoor, maar die verwerking het misluk. Sien die versoek se indieningsbesonderhede vir die rede.",
     "pendingTitle": "Versoek gestoor",
-    "pendingBody": "Die versoek is gestoor en word steeds verwerk."
+    "pendingBody": "Die versoek is gestoor en word steeds verwerk.",
+    "awaitingPaymentTitle": "Versoek gestoor, wag vir betaling",
+    "awaitingPaymentBody": "Die bestelling is eers voltooi wanneer die kliënt betaal het en die lisensie uitgereik is.",
+    "unpaidTitle": "Versoek gestoor, nie betaal nie",
+    "unpaidBody": "Die betaalproses het sonder betaling geëindig. Die versoek kan weer ingedien word.",
+    "cancelledTitle": "Hierdie versoek is gekanselleer"
   }
 }

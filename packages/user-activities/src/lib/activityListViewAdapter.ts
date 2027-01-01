@@ -41,10 +41,10 @@ export interface KnownActivityReferences {
   missingClientIds?: ReadonlySet<string>;
   boardIds?: readonly string[];
   ticketStatusIds?: readonly string[];
-  ticketTagIds?: readonly string[];
+  /** Tags that were looked up and are gone. */
+  missingTagIds?: ReadonlySet<string>;
   /** `project:<id>`, `phase:<id>` and `status:<id>`. */
   projectNodes?: readonly string[];
-  taskTagIds?: readonly string[];
   /** Tickets and project tasks have priorities of their own. */
   priorities?: { type: string; ids: readonly string[] };
 }
@@ -114,20 +114,21 @@ export function createActivityListViewAdapter(
       const collector = new DroppedReferenceCollector();
       const { filters, sort } = settings;
       const types = filters?.types?.filter((type) => (Object.values(ActivityType) as string[]).includes(type));
-      const { missingClientIds, priorities } = known;
+      const { missingClientIds, missingTagIds, priorities } = known;
+      const present = (ids: readonly string[] | undefined, missing: ReadonlySet<string> | undefined) =>
+        missing && new Set(ids?.filter((id) => !missing.has(id)));
       const knownFilters = filters && withoutUndefined<UserActivityListViewFilters>({
         ...filters,
         // Only an empty list that was saved so means every type.
         types: types?.length || filters.types?.length === 0 ? types : undefined,
-        clientIds: collector.keepList('clientIds', filters.clientIds,
-          missingClientIds && new Set(filters.clientIds?.filter((id) => !missingClientIds.has(id)))),
+        clientIds: collector.keepList('clientIds', filters.clientIds, present(filters.clientIds, missingClientIds)),
         priorityId: collector.keepScalar('priorityId', filters.priorityId,
           types?.length === 1 && types[0] === priorities?.type ? setOf(priorities.ids) : undefined),
         boards: collector.keepList('boards', filters.boards, signedSetOf(known.boardIds)),
         ticketStatuses: collector.keepList('ticketStatuses', filters.ticketStatuses, signedSetOf(known.ticketStatusIds)),
-        ticketTags: collector.keepList('ticketTags', filters.ticketTags, setOf(known.ticketTagIds)),
+        ticketTags: collector.keepList('ticketTags', filters.ticketTags, present(filters.ticketTags, missingTagIds)),
         projects: collector.keepList('projects', filters.projects, signedSetOf(known.projectNodes)),
-        taskTags: collector.keepList('taskTags', filters.taskTags, setOf(known.taskTagIds)),
+        taskTags: collector.keepList('taskTags', filters.taskTags, present(filters.taskTags, missingTagIds)),
       });
       return {
         settings: withoutUndefined({ ...settings, filters: knownFilters, sort: sort && SORTS.includes(sort.by) ? sort : undefined }),

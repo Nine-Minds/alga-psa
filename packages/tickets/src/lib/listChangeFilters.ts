@@ -48,6 +48,8 @@ export function matchesTicketListChange(
   currentUserId = '',
 ): boolean | null {
   if (!change.ticketId || !change.statusId || !Array.isArray(change.assigneeIds)) return null;
+  // Report membership and a quick stat are decided by the list query (access, roster, SLA clock).
+  if (filters.reportScope || filters.quickStat) return null;
   // Use the list query's codec rather than maintaining a second set of
   // board/status/assignment/date/category rules for live events.
   const record: Record<string, unknown> = {

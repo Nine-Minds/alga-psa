@@ -678,7 +678,9 @@
       "protectedEndDate": "Die einddatum moet op of ná {{boundary}} wees om die beskermde diensgeskiedenis in te sluit.",
       "protectedCadenceOwner": "Hierdie kontrakreël is reeds gefaktureer of opgeëis. Die faktureringskedule kan dus nie verander nie. U kan steeds die reël se faktureringsiklus as die faktureringsfrekwensie bevestig.",
       "cannotEditWithInvoices": "Die kontrakreël kan nie gewysig word nie. Daar is reeds fakture vir hierdie kontrak. Sodra fakture gegenereer is, kan kontrakreëls nie meer gewysig word nie.",
-      "reloadLatest": "Herlaai jongste weergawe"
+      "reloadLatest": "Herlaai jongste weergawe",
+      "ignoredRatesChanged": "Die geïgnoreerde dienspryse het verander sedert hulle gewys is. Niks is verander nie. Gaan hulle na en probeer weer.",
+      "failedToClearIgnoredRates": "Kon nie die geïgnoreerde dienspryse uitvee nie"
     },
     "loading": {
       "contractLines": "Laai kontrakreëls",
@@ -808,6 +810,12 @@
     "inactive": "Onaktief",
     "marketplaceBinding": {
       "openPanel": "Markplek-koppeling, prysreëls en impakvoorskou"
+    },
+    "ignoredRates": {
+      "notice": "Fakturering ignoreer hierdie pasgemaakte pryse op dienste in die bondel. Om hulle uit te vee, verander nie die faktuur nie. Totdat hulle uitgevee is, kan hierdie reël nie hernu of gekopieer word nie.",
+      "clear": "Vee geïgnoreerde pryse uit",
+      "resetIntro": "Ná die terugstelling ignoreer fakturering hierdie pasgemaakte pryse op dienste in die bondel. Om hulle uit te vee, verander nie die faktuur nie.",
+      "alsoClear": "Vee ook hierdie pryse uit"
     }
   },
   "contractLineEdit": {
