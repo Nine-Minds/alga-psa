@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import {
-  algapayAdjustmentTables, tenantDb,
+  algapayAdjustmentTables, algapayTables, tenantDb,
   type AlgapayAdjustmentAttemptRow, type AlgapayAdjustmentComponentRow, type AlgapayAdjustmentEffectRow,
 } from '@alga-psa/db';
 import { retainedCorrectionQuantity, type PriorAdjustmentLine } from '../../lib/invoiceAdjustmentAllocation';
@@ -286,4 +286,23 @@ export async function readAdjustmentCommitments(
     commitments, corrections, commands, linkedReversals, cashTransactions,
     consumedCredit, availableFutureCredit, contradictoryRefunds,
   };
+}
+
+/** Read under the invoice lock. Posted cash effects are the source of the protected principal. */
+export async function readOutstandingRepaymentAmount(trx: Knex.Transaction, tenant: string, invoiceId: string): Promise<number> {
+  const delegation = await algapayTables(trx, tenant).invoiceDelegations()
+    .where({ invoice_id: invoiceId }).first('coordination_state');
+  const outstanding = delegation?.coordination_state?.repayment_outstanding_minor;
+  if (outstanding !== undefined) return outstanding;
+  // A hold posted before this field was introduced has only reversal effects.
+  const db = tenantDb(trx, tenant);
+  const effects = db.table('algapay_adjustment_effects as effect');
+  db.tenantJoin(effects, 'algapay_adjustments as adjustment', 'adjustment.adjustment_id', 'effect.adjustment_id');
+  const sum = await effects
+    .where('adjustment.source_invoice_id', invoiceId)
+    .where('adjustment.mode', 'repayment')
+    .where('effect.effect_kind', 'cash_reversal')
+    .sum('effect.amount_minor as total')
+    .first();
+  return Number(sum?.total ?? 0);
 }

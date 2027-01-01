@@ -59,6 +59,15 @@ export function acknowledgedRefundIdentity(payload: RefundCreateCommandPayload, 
   };
 }
 
+/**
+ * A released repayment hold rotates the delegation to a new request. Refunds of
+ * earlier payments still name the retired one, which remains this delegation's.
+ */
+export function refundRequestId(delegation: AlgapayInvoiceDelegationRow | null | undefined, requestId: string | null) {
+  return requestId && delegation?.coordination_state?.repayment_retired_request_ids?.includes(requestId)
+    ? requestId : delegation?.remote_request_id;
+}
+
 /** The provider reversal is stable within a tenant and connection, even when a row changes. */
 export function refundSnapshotReversalIdentity(evidence: RefundEvidence) {
   if (!evidence.snapshotReversalId) return;
@@ -283,7 +292,7 @@ export async function correlateAdjustmentRefund(
             payload.remote_transaction_id === evidence.transactionId &&
             payload.remote_allocation_id === evidence.allocationId &&
             (!evidence.refundId || payload.remote_refund_id === evidence.refundId) &&
-            (!evidence.requestId || (payload.remote_request_id ?? delegation?.remote_request_id) === evidence.requestId) &&
+            (!evidence.requestId || (payload.remote_request_id ?? refundRequestId(delegation, evidence.requestId)) === evidence.requestId) &&
             (!evidence.externalReference || payload.remote_external_reference === evidence.externalReference) &&
             (!delegation || command.delegation_id === delegation.delegation_id) &&
             payload.payment_id === evidence.paymentId && payload.original_transaction_id === evidence.originalTransactionId &&
@@ -320,7 +329,8 @@ export async function correlateAdjustmentRefund(
       transaction_kind: 'payment', currency_code: evidence.currency,
     }).first();
     if (!settlement?.applied_at || !settlement.delegation_id || settlement.original_transaction_id ||
-      settlement.metadata?.status !== 'succeeded' || settlement.metadata?.payment_id !== evidence.paymentId) {
+      settlement.metadata?.status !== 'succeeded' || settlement.metadata?.payment_id !== evidence.paymentId ||
+      (evidence.requestId && settlement.metadata?.request_id && settlement.metadata.request_id !== evidence.requestId)) {
       return { kind: 'conflict' };
     }
 
@@ -329,7 +339,8 @@ export async function correlateAdjustmentRefund(
     }).first();
     if (!originalDelegation ||
       (delegation && delegation.delegation_id !== originalDelegation.delegation_id) ||
-      (evidence.requestId && originalDelegation.remote_request_id && evidence.requestId !== originalDelegation.remote_request_id) ||
+      (evidence.requestId && originalDelegation.remote_request_id &&
+        evidence.requestId !== refundRequestId(originalDelegation, evidence.requestId)) ||
       (evidence.externalReference && evidence.externalReference !== originalDelegation.invoice_id &&
         evidence.externalReference !== originalDelegation.delegation_id &&
         evidence.externalReference !== externalReferenceResolver?.(originalDelegation))) {
@@ -364,7 +375,7 @@ export async function correlateAdjustmentRefund(
 
   const [{ command, attempt, payload }] = claims;
   if (!payload.remote_refund_id || payload.remote_transaction_id !== evidence.transactionId ||
-    !compatibleRefundIdentity(acknowledgedRefundIdentity(payload, delegation?.remote_request_id), evidence) ||
+    !compatibleRefundIdentity(acknowledgedRefundIdentity(payload, refundRequestId(delegation, evidence.requestId)), evidence) ||
     command.idempotency_key !== adjustmentRefundCommandKey(attempt) || payload.initiator_reference !== command.idempotency_key ||
     evidence.transactionId === evidence.originalTransactionId || !Number.isSafeInteger(evidence.amount) ||
     evidence.amount <= 0) {
@@ -373,17 +384,23 @@ export async function correlateAdjustmentRefund(
   // Command replay may see the same incomplete envelope after acknowledgment.
   // Keep it deferred until evidence supplies a request to validate.
   if (!evidence.requestId) return deferAgainstOriginalSettlement(claims, attempt);
-  if (!delegation || (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId)) {
+  const pinnedRequestId = refundRequestId(delegation, evidence.requestId);
+  if (!delegation || (pinnedRequestId && pinnedRequestId !== evidence.requestId)) {
     return { kind: 'conflict' };
   }
 
   const adjustment = await ledger.adjustments().findOne({ adjustment_id: attempt.adjustment_id, connection_id: connectionId });
   if (!adjustment || adjustment.mode === 'credit' || command.delegation_id !== delegation.delegation_id ||
-    (payload.remote_request_id ?? delegation.remote_request_id) !== evidence.requestId ||
+    (payload.remote_request_id ?? pinnedRequestId) !== evidence.requestId ||
     payload.invoice_id !== adjustment.source_invoice_id || payload.invoice_id !== delegation.invoice_id ||
     adjustment.source_transaction_id !== evidence.originalTransactionId ||
     adjustment.source_allocation_id === evidence.allocationId || Number(adjustment.cash_minor) !== evidence.amount ||
     adjustment.currency_code !== evidence.currency) return { kind: 'conflict' };
+
+  const source = await pay.transactionIdentities().where({
+    connection_id: connectionId, transaction_id: evidence.originalTransactionId,
+  }).first('metadata');
+  if (source?.metadata?.request_id && source.metadata.request_id !== evidence.requestId) return { kind: 'conflict' };
 
   const duplicateCommand = await pay.commandOutbox().where({
     connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE,
