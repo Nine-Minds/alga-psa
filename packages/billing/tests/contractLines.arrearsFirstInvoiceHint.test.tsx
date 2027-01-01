@@ -301,7 +301,7 @@ describe('ContractLines arrears first-invoice hint', () => {
     it('offers the confirm choice and no cadence control', async () => {
       await billedQuarterlyLine();
 
-      expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+      expect(screen.getByText('Confirm the rate is per monthly billing period')).toBeTruthy();
       expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
       // Locked terms stay locked.
       expect(document.getElementById('cadence-owner-line-1')).toBeNull();
@@ -311,7 +311,7 @@ describe('ContractLines arrears first-invoice hint', () => {
     it('sends only the confirmed frequency with the narrow invoice edit', async () => {
       await billedQuarterlyLine();
 
-      fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+      fireEvent.click(screen.getByText('Confirm the rate is per monthly billing period'));
       fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
       await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
@@ -361,6 +361,17 @@ describe('ContractLines arrears first-invoice hint', () => {
 
     fireEvent.change(timingSelect(), { target: { value: 'arrears' } });
     await waitFor(() => expect(hint()).not.toBeNull());
+  });
+
+  it('names the period of the billing profile when the line bills on its cycle', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([line({ billing_frequency: 'quarterly', profile_billing_cycle: 'quarterly' })]);
+    renderLines();
+    await expandAndEdit();
+
+    await waitFor(() => expect(hint()).not.toBeNull());
+    expect(hint()!.textContent).toContain('the 2027-01-01 invoice covers 2026-10-20 – 2026-12-31');
+    // The rate is per quarter of the profile, so a monthly client is no mismatch.
+    expect(screen.queryByTestId('contract-line-frequency-mismatch-line-1')).toBeNull();
   });
 
   it('follows the pending Cadence Owner select too (contract cadence is never mid-period)', async () => {

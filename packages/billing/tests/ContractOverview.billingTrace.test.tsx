@@ -61,7 +61,7 @@ const fields = (): ContractBillingTrace['fields'] => [
   { key: 'po_number', label: 'PO number', value: 'PO-7', source: 'profile' },
   { key: 'currency', label: 'Currency', value: 'USD', source: 'contract' },
   { key: 'cadence', label: 'Billing cadence', value: 'monthly', source: 'contract' },
-  { key: 'profile_billing_cycle', label: 'Profile billing cycle', value: 'weekly', source: 'profile', applied: false },
+  { key: 'profile_billing_cycle', label: 'Profile billing cycle', value: 'weekly', source: 'profile' },
 ];
 
 const self = (billingProfileId: string, name: string, isDefault = false) => ({ billingProfileId, name, isActive: true, isDefault });
@@ -145,7 +145,7 @@ describe('ContractOverview billing terms section', () => {
     expect(await screen.findByTestId('billing-terms-value')).toHaveTextContent('Net 14');
   });
 
-  it('gives every disclosed row a source, and never presents the profile cycle as applied', async () => {
+  it('gives every disclosed row a source', async () => {
     actionMocks.getContractOverview.mockResolvedValue(overviewWith(singleTrace));
     render(<ContractOverview contractId="c1" />);
     fireEvent.click(await screen.findByText('Other billing details'));
@@ -158,7 +158,7 @@ describe('ContractOverview billing terms section', () => {
     expect(screen.getByTestId('billing-field-value-tax_region')).toHaveTextContent(
       'Service region, then contract-line location, then client default',
     );
-    expect(screen.getByText('Profile billing cycle (not yet applied)')).toBeInTheDocument();
+    expect(screen.getByText('Profile billing cycle')).toBeInTheDocument();
     expect(screen.getByTestId('billing-field-value-payment_method')).toHaveTextContent('check');
   });
 

@@ -1,7 +1,7 @@
-import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { catalogCostPolicyForApi } from './catalogCostPolicy';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { normalizeGtin } from '@alga-psa/core';
-import { advanceCatalogRateRevision, BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
+import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import {
@@ -11,7 +11,7 @@ import {
 } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { isServiceCatalogPricingError } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
-import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
+import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import { ListOptions } from '../controllers/types';
 import { publishServiceCatalogSearchEvent } from './ServiceCatalogService';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -170,12 +170,13 @@ export class ProductCatalogService extends BaseService<IService> {
     // Current price per currency in `prices`; future-dated rows in
     // `scheduled_prices` (same split as the service catalog and the model read
     // paths) so an API consumer cannot read a not-yet-effective rate.
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
     let products = productsData.map((service: any) => {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
       const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
-      return { ...service, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled };
+      return costPolicy.project({ ...service, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled });
     });
 
     // Post-filter by is_license if specified
@@ -216,7 +217,8 @@ export class ProductCatalogService extends BaseService<IService> {
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
     const primary = current.find((price: any) => Number(price.display_order ?? 0) === 0);
-    return { ...product, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled } as IService;
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
+    return costPolicy.project({ ...product, ...(primary ? { default_rate: Number(primary.rate) } : {}), prices: current, scheduled_prices: scheduled } as IService);
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {
@@ -306,14 +308,15 @@ export class ProductCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    await withTransaction(knex, async (trx) => {
-      await lockTenantBilling(trx, tenant);
-      const removed = await tenantDb(trx, tenant).table('service_catalog')
-        .where('service_id', id)
-        .delete();
-      if (removed > 0) await advanceCatalogRateRevision(trx, tenant);
-      await detachProductDocuments(trx, tenant, id);
-    });
+    const result = await deleteServiceWithValidation(knex, tenant, id, context.userId, 'product');
+    if (result.code === 'NOT_FOUND') {
+      throw new NotFoundError('Product not found');
+    }
+    if (!result.deleted) {
+      throw new ConflictError(result.message ?? 'Cannot delete product', {
+        dependencies: result.dependencies.filter((dependency) => dependency.blocking !== false),
+      });
+    }
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,

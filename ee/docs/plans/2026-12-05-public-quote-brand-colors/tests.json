@@ -1,0 +1,6 @@
+[
+  {"id": "T001", "description": "Render test: with a tenant primary color, the page output carries the generated primary CSS variables and the accept button uses the primary token", "implemented": true, "featureIds": ["F001"]},
+  {"id": "T002", "description": "Render test: with no branding colors (and with portalFollowsTheme) no branding style element is emitted", "implemented": true, "featureIds": ["F003"]},
+  {"id": "T003", "description": "Unit: an invalid stored color never reaches the emitted CSS", "implemented": true, "featureIds": ["F001"]},
+  {"id": "T004", "description": "Render test: decided quote outcome view carries the same branding CSS", "implemented": true, "featureIds": ["F002"]}
+]

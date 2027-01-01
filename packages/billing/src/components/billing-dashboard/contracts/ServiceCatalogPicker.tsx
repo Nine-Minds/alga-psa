@@ -257,7 +257,7 @@ export function ServiceCatalogPicker({
         return (
           <button
             type="button"
-            className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors ${trimmed ? 'hover:bg-[rgb(var(--color-border-100))] cursor-pointer' : 'opacity-50 cursor-default'}`}
+            className={`flex w-full items-center gap-toolbar px-3 py-2.5 text-left text-sm transition-colors ${trimmed ? 'hover:bg-[rgb(var(--color-border-100))] cursor-pointer' : 'opacity-50 cursor-default'}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (!trimmed) return;

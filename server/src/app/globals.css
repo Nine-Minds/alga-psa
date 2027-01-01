@@ -113,6 +113,7 @@
     --ui-control-height-sm: 2.125rem;
     --ui-control-height: 2.125rem;
     --ui-control-height-lg: 2.5rem;
+    --ui-short-control-width: 20rem;
     --ui-space-control-x: 0.75rem;
     --ui-space-control-x-sm: 0.75rem;
     --ui-space-tab-y: 0.25rem;
@@ -138,7 +139,7 @@
     --ui-space-line: 0.375rem;
     --ui-space-fact: 0.25rem;
 
-    --ui-space-dialog-x: 1rem;
+    --ui-space-dialog-x: 1.25rem;
     --ui-space-dialog-y: 0.75rem;
 
     --ui-space-field: 0.75rem;
@@ -150,6 +151,11 @@
     --ui-space-list-row: 0.5rem;
     --ui-space-comment-name: 0.25rem;
     --ui-space-comment: 0.75rem;
+
+    --ui-space-board-card: 0.5rem;
+    --ui-space-text: 0.75rem;
+    --ui-space-text-head: 1rem;
+    --ui-space-empty: 1.5rem;
 }
 
 /* A finger needs a larger target than a pointer. */
@@ -404,6 +410,13 @@ html[data-theme-pair="high-contrast"] .chip-danger    { background-color: rgb(va
 ::placeholder,
 [data-placeholder] {
     color: rgb(var(--color-text-400)) !important;
+}
+
+/* The field value may be code, but its hint is product text. */
+.font-code::placeholder,
+.font-identifier::placeholder,
+.expression-editor-placeholder {
+    @apply font-sans;
 }
 
 /* High contrast compresses the text ramp onto the ink, so text-400 lands a
@@ -3374,10 +3387,12 @@ html.dark[data-theme-pair="high-contrast"] .editor-paper {
 }
 
 
-/* Wider drawer for ticket documents */
-.ticket-document-drawer {
-  min-width: 40vw !important;
-  max-width: 60vw !important;
+/* Wider drawer for ticket documents. In a phone window it fills the window, as every drawer does. */
+@media (min-width: 640px) {
+  .ticket-document-drawer {
+    min-width: 40vw !important;
+    max-width: 60vw !important;
+  }
 }
 
 /* Smooth focus treatment for custom checkboxes */

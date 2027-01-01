@@ -68,10 +68,6 @@ export {
   type UpdateMappingData
 } from './externalMappingActions';
 export {
-  configureGmailProvider,
-  type ConfigureGmailProviderResult
-} from './email-actions/configureGmailProvider';
-export {
   getEmailProviders,
   upsertEmailProvider,
   createEmailProvider,
@@ -130,9 +126,6 @@ export {
   getAvailableStatuses,
   getCategoriesByBoard
 } from './email-actions/ticketFieldOptionsActions';
-export {
-  setupPubSub
-} from './email-actions/setupPubSub';
 export {
   initiateEmailOAuth
 } from './email-actions/oauthActions';
@@ -222,6 +215,13 @@ export {
   getTeamsAppPackageStatus,
 } from './integrations/teamsPackageActions';
 export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './integrations/teamsBrandingActions';
+export {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
   type CreateTelephonyCallIntentResult,
@@ -252,9 +252,11 @@ export {
   discoverEntraManagedTenants,
   getEntraMappingPreview,
   listEntraMappingGroups,
+  listEntraClientPortalRoles,
   confirmEntraMappings,
   skipEntraTenantMapping,
   importEntraTenantAsClient,
+  inspectEntraMappingAffectedLinks,
   unmapEntraTenant,
   remapEntraTenant,
   startEntraSync,
@@ -264,6 +266,16 @@ export {
   type EntraStatusResponse,
   type EntraMappingPreviewResponse,
   type EntraMappingGroupOption,
+  type EntraClientPortalRoleOption,
+  type EntraUnmapLinkReconciliation,
+  type EntraRemapLinkReconciliation,
+  type EntraMappingAffectedLink,
+  type EntraInspectMappingAffectedLinksResponse,
+  type EntraMappingAmbiguousTransferCandidate,
+  type EntraMappingAmbiguousTransferItem,
+  type EntraUnmapMappingInput,
+  type EntraRemapMappingInput,
+  type EntraProposedPreflightMappingInput,
   type EntraSyncHistoryRun,
   type EntraSyncHistoryResponse,
   type EntraSyncRunDetail,
@@ -361,6 +373,8 @@ export {
   getXeroItems,
   getXeroTaxRates,
   getXeroTrackingCategories,
+  getXeroInvoiceNumberingMode,
+  setXeroInvoiceNumberingMode,
   type XeroConnectionStatus,
   type XeroAccountOption,
   type XeroItemOption,

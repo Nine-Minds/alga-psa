@@ -36,7 +36,9 @@ vi.mock('@alga-psa/db', () => {
         rows = rows.filter((row) => values.includes(row[column]));
         return builder;
       },
-      whereRaw: (_sql: string, [values]: [string[]]) => {
+      whereRaw: (sql: string, [values]: [string[]]) => {
+        // The main-stream predicate: every row here is main stream.
+        if (sql === '?') return builder;
         rows = rows.filter((row) => values.includes(String(row.email).toLowerCase()));
         return builder;
       },

@@ -61,6 +61,15 @@ describe('halopsa-rest', () => {
     }
   });
 
+  it('keeps first-column lookups for repeated columns in Items.csv', async () => {
+    const { byId } = await convert({
+      'Items.csv': 'id,name,baseprice,sales_currency_code_name,name,baseprice\n51,First label,13.40,USD,Last label,99.00\n',
+      'ItemSuppliers.csv': null,
+    });
+    expect(byId('products', '51')).toMatchObject({ name: 'First label' });
+    expect(byId('catalog_prices', '51')).toMatchObject({ rate_minor: 1340, currency: 'USD' });
+  });
+
   it('produces a conforming package with the expected rows', async () => {
     const { outputPath, rowCounts, tables } = await convert();
     expect(rowCounts).toMatchObject(EXPECTED_COUNTS);

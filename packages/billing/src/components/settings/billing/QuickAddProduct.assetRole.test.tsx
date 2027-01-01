@@ -80,6 +80,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   handleError: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, values: any = {}) =>
       String(values.defaultValue ?? '').replace(/{{(\w+)}}/g, (_m: string, key: string) => values[key]),

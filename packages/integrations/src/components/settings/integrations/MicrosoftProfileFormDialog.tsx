@@ -114,7 +114,7 @@ export interface MicrosoftProfileFormDialogProps {
   /** Initial value for the set-as-default switch on create. */
   initialSetAsDefault?: boolean;
   /** Guidance rows (redirect URI, scopes) rendered inside the dialog. */
-  guidance?: Array<{ label: string; value: string }>;
+  guidance?: Array<{ label: string; value: string | null }>;
   /** Whether the Teams capability checkbox is offered. */
   showTeamsUi?: boolean;
   onOpenChange(open: boolean): void;
@@ -281,7 +281,7 @@ export function MicrosoftProfileFormDialog({
       onClose={() => onOpenChange(false)}
       title={dialogTitle}
       footer={
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-toolbar">
           <Button
             id="microsoft-profile-cancel"
             type="button"
@@ -311,18 +311,20 @@ export function MicrosoftProfileFormDialog({
         </DialogHeader>
 
         {guidance && guidance.length > 0 && (
-          <div id="microsoft-profile-dialog-guidance" className="space-y-2 rounded-lg border bg-muted/10 p-3">
+          <div id="microsoft-profile-dialog-guidance" className="space-y-fact rounded-lg border bg-muted/10 p-tile">
             {guidance.map((item) => (
               <div key={item.label}>
                 <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
-                <div className="mt-1 break-all font-mono text-xs">{item.value}</div>
+                <div className={`mt-fact text-xs ${item.value ? 'break-all font-identifier' : ''}`}>
+                  {item.value || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+                </div>
               </div>
             ))}
           </div>
         )}
 
-        <div className="grid gap-4 py-2 md:grid-cols-2">
-          <div className="space-y-2 md:col-span-2">
+        <div className="grid gap-field md:grid-cols-2">
+          <div className="space-y-label md:col-span-2">
             <Label htmlFor="microsoft-profile-display-name">{t('integrations.microsoft.settings.dialog.displayName', { defaultValue: 'Display name' })}</Label>
             <Input
               id="microsoft-profile-display-name"
@@ -332,7 +334,7 @@ export function MicrosoftProfileFormDialog({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="microsoft-profile-client-id">{t('integrations.microsoft.settings.dialog.clientId', { defaultValue: 'Client ID' })}</Label>
             <Input
               id="microsoft-profile-client-id"
@@ -346,7 +348,7 @@ export function MicrosoftProfileFormDialog({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="microsoft-profile-tenant-id">{t('integrations.microsoft.settings.dialog.tenantId', { defaultValue: 'Microsoft tenant ID' })}</Label>
             <Input
               id="microsoft-profile-tenant-id"
@@ -360,7 +362,7 @@ export function MicrosoftProfileFormDialog({
             />
           </div>
 
-          <div className="space-y-2 md:col-span-2">
+          <div className="space-y-label md:col-span-2">
             <Label htmlFor="microsoft-profile-client-secret">{t('integrations.microsoft.settings.dialog.clientSecret', { defaultValue: 'Client secret' })}</Label>
             <Input
               id="microsoft-profile-client-secret"
@@ -385,36 +387,36 @@ export function MicrosoftProfileFormDialog({
           </div>
 
           {mode === 'create' && (
-            <div className="rounded-lg border bg-muted/10 p-3 md:col-span-2">
+            <div className="rounded-lg border bg-muted/10 p-tile md:col-span-2">
               <Switch
                 id="microsoft-profile-set-default"
                 checked={formState.setAsDefault}
                 onCheckedChange={(checked) => setFormValue('setAsDefault', checked)}
                 label={t('integrations.microsoft.settings.dialog.setDefault', { defaultValue: 'Set this as the default Microsoft app' })}
               />
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-help text-xs text-muted-foreground">
                 {t('integrations.microsoft.settings.dialog.setDefaultHelp', { defaultValue: 'Some setup flows still need a default app. Service choices above decide which app each service uses.' })}
               </p>
             </div>
           )}
 
-          <div className="space-y-3 md:col-span-2">
+          <div className="space-y-field md:col-span-2">
             <div>
               <Label>{t('integrations.microsoft.settings.dialog.capabilities', { defaultValue: 'Services this app can handle' })}</Label>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-label text-xs text-muted-foreground">
                 {t('integrations.microsoft.settings.dialog.capabilitiesHelp', { defaultValue: 'Only checked services can use this Microsoft app.' })}
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-field sm:grid-cols-2">
               {capabilityDescriptors.map((capability) => (
-                <div key={capability.consumerType} className="rounded-lg border bg-muted/10 p-3">
+                <div key={capability.consumerType} className="rounded-lg border bg-muted/10 p-tile">
                   <Checkbox
                     id={`microsoft-profile-capability-${capability.consumerType}`}
                     checked={formState.capabilities.includes(capability.consumerType)}
                     onChange={(event) => toggleCapability(capability.consumerType, event.currentTarget.checked)}
                     label={capability.consumerLabel}
                   />
-                  <p className="mt-2 text-xs text-muted-foreground">{capability.description}</p>
+                  <p className="mt-help text-xs text-muted-foreground">{capability.description}</p>
                 </div>
               ))}
             </div>

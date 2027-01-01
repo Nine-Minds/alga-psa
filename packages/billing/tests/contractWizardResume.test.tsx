@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     formatCurrency: (value: number) => `$${value}`,
   };
   return {
+    useOptionalI18n: () => undefined,
     useTranslation: () => translation,
     useFormatters: () => formatters,
   };
@@ -760,7 +761,7 @@ describe('ContractWizard resume behavior', () => {
     });
 
     await waitFor(() => {
-      expect(getContractTemplateLinesForClientWizard).toHaveBeenCalledWith('template-1', 'client-1');
+      expect(getContractTemplateLinesForClientWizard).toHaveBeenCalledWith('template-1', 'client-1', null);
     });
 
     // Template mode collapses the per-type steps into one per-line step.
@@ -1058,7 +1059,7 @@ describe('ContractWizard resume behavior', () => {
 
     // This file's t() mock returns the raw default, placeholders included; the
     // interpolated sentence is asserted in clientCadenceFrequencyAuthoring.ui.
-    expect(screen.getByText(/Choose what the .* lines bill on the .* client billing schedule\./)).toBeInTheDocument();
+    expect(screen.getByText(/Choose what the .* lines bill on the .* billing cycle\./)).toBeInTheDocument();
     expect(screen.getByTestId('step-contract-basics')).toBeInTheDocument();
     expect(createClientContractFromWizard).not.toHaveBeenCalled();
   });

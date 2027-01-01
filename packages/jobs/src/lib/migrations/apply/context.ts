@@ -52,7 +52,7 @@ export class ApplierContext {
 
   private replacedRows: Map<string, string> | undefined;
 
-  /** The row here that this packaged product, vendor or stock location replaces, when the admin agreed to it. */
+  /** The row here that this packaged product, vendor, stock location or supplier offer replaces, when the admin agreed to it. */
   replacedRow(entity: string, packageRecordId: string): string | undefined {
     this.replacedRows ??= new Map(tenantImportScope(this.targetPolicies)?.replaces?.records.map(row => [`${row.entity}:${row.packageRecordId}`, row.id]));
     return this.replacedRows.get(`${entity}:${packageRecordId}`);

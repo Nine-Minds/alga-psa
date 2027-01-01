@@ -1,4 +1,6 @@
-import type { IQuote, IQuoteItem } from '@alga-psa/types';
+import type { IQuote, IQuoteItem, QuoteViewModel } from '@alga-psa/types';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- Type only: the portal serves the signed quote view that billing builds.
+import type { PublicQuoteView } from '@alga-psa/billing/services';
 
 /**
  * What the signed-in portal sends to the browser for a quote.
@@ -59,12 +61,14 @@ export type ClientQuoteListItem = Pick<IQuote, (typeof CLIENT_QUOTE_LIST_FIELDS)
 export type ClientQuoteItem = Pick<IQuoteItem, (typeof CLIENT_QUOTE_ITEM_FIELDS)[number]>;
 export type ClientQuoteDetail = Pick<IQuote, (typeof CLIENT_QUOTE_DETAIL_FIELDS)[number]> & {
   quote_items: ClientQuoteItem[];
+  snapshotLocations?: Array<Omit<PublicQuoteView['locations'][number], 'publicRef'> & { location_id: string }>;
 };
 
-function pick<T extends object, K extends keyof T>(source: T, keys: ReadonlyArray<K>): Pick<T, K> {
-  const out = {} as Pick<T, K>;
+function pick<T extends object, K extends PropertyKey>(source: T, keys: ReadonlyArray<K>): Pick<T, Extract<K, keyof T>> {
+  const out = {} as Pick<T, Extract<K, keyof T>>;
   for (const key of keys) {
-    if (source[key] !== undefined) out[key] = source[key];
+    const field = key as Extract<K, keyof T>;
+    if (source[field] !== undefined) out[field] = source[field];
   }
   return out;
 }
@@ -77,5 +81,30 @@ export function projectClientQuoteDetail(quote: IQuote): ClientQuoteDetail {
   return {
     ...pick(quote, CLIENT_QUOTE_DETAIL_FIELDS),
     quote_items: (quote.quote_items ?? []).map((item) => pick(item, CLIENT_QUOTE_ITEM_FIELDS)),
+  };
+}
+
+export function projectClientQuoteSnapshotLocations(locations: PublicQuoteView['locations']) {
+  return locations.map(({ publicRef, ...location }) => ({ ...location, location_id: publicRef }));
+}
+
+export function projectClientQuoteSnapshot(
+  quote: Pick<IQuote, 'quote_id' | 'status'>,
+  view: PublicQuoteView,
+  lines: QuoteViewModel['line_items'],
+  rejectionReason: string | null,
+): ClientQuoteDetail {
+  return {
+    ...pick(view.quote, CLIENT_QUOTE_DETAIL_FIELDS),
+    quote_id: quote.quote_id,
+    status: quote.status,
+    rejection_reason: rejectionReason,
+    quote_items: view.items.map(({ publicRef, locationRef, ...item }, index) => ({
+      ...pick(item, CLIENT_QUOTE_ITEM_FIELDS),
+      quote_item_id: publicRef,
+      location_id: locationRef,
+      is_recurring: lines[index]?.is_recurring ?? false,
+    })),
+    snapshotLocations: projectClientQuoteSnapshotLocations(view.locations),
   };
 }

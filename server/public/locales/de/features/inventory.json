@@ -25,7 +25,6 @@
     "runReport": "Bericht ausführen",
     "running": "Wird ausgeführt…",
     "saveFailed": "Speichern fehlgeschlagen",
-    "search": "Suchen",
     "status": "Status",
     "to": "Bis",
     "today": "Heute",
@@ -925,7 +924,8 @@
     "actions": {
       "addComponent": "Komponente hinzufügen",
       "createKit": "Kit erstellen",
-      "createSalesOrder": "Kundenauftrag erstellen",
+      "newKit": "Neues Kit",
+      "createSalesOrder": "Neuer Kundenauftrag",
       "productSettings": "Produkteinstellungen öffnen",
       "updateQuantity": "Menge aktualisieren",
       "viewSalesOrders": "Kundenaufträge anzeigen"
@@ -1092,8 +1092,6 @@
       "overdueSuffix": " · {{n}} überfällig"
     },
     "filter": {
-      "label": "Anzeigen",
-      "all": "Alle Leihgeräte",
       "overdue": "Nur überfällige"
     },
     "empty": {
@@ -1122,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Standort hinzufügen",
+    "newLocation": "Neuer Standort",
     "addressLabel": "Adresse (optional)",
     "assignedPlaceholder": "Wem gehört dieser Standort?",
     "cityPlaceholder": "Stadt",
@@ -1271,6 +1270,7 @@
       "submit": "Einreichen"
     },
     "addPurchaseOrder": "Bestellung hinzufügen",
+    "newPurchaseOrder": "Neue Bestellung",
     "allVendors": "Alle Lieferanten",
     "amountOnOrder": "{{amount}} bestellt",
     "mixedCurrencyOnOrder": "{{count}} Bestellungen über mehrere Währungen hinweg bestellt",
@@ -1419,9 +1419,6 @@
       "repaired": "Repariert"
     },
     "ageAtVendor": "seit {{days}} T beim Lieferanten",
-    "filters": {
-      "statusActive": "RMA-Fälle mit Status {{status}} werden angezeigt."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-Referenz",
@@ -1560,7 +1557,7 @@
       "confirmShipment": "Versand bestätigen",
       "confirming": "Wird bestätigt…",
       "createBackorderPo": "Entwurfs-PO für Rückstand erstellen",
-      "createDropShipPo": "Direktversand-PO erstellen",
+      "createDropShipPo": "Direktversand-PO hinzufügen",
       "createPo": "PO erstellen",
       "creating": "Wird erstellt…",
       "document": "Dokument",
@@ -1578,6 +1575,7 @@
       "printLabel": "Etikett drucken"
     },
     "addSalesOrder": "Kundenauftrag hinzufügen",
+    "newSalesOrder": "Neuer Kundenauftrag",
     "allocationMode": {
       "hard": "Fest",
       "soft": "Weich"
@@ -1676,8 +1674,8 @@
       "unitPriceIn": "Stückpreis ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Kundenaufträge mit {{kit}} werden angezeigt.",
-      "invoiceableActive": "Kundenaufträge mit ausgelieferten, nicht abgerechneten Artikeln werden angezeigt."
+      "invoiceable": "Erfüllt, nicht abgerechnet",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {
@@ -2047,7 +2045,7 @@
       "open": "Öffnen",
       "void": "Stornieren"
     },
-    "addBill": "Rechnung hinzufügen",
+    "addBill": "Neue Rechnung",
     "allStatuses": "Alle Status",
     "billCreated": "Rechnung erstellt (Entwurf).",
     "billLoadError": "Die Rechnung konnte nicht geladen werden.",
@@ -2145,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Lieferant hinzufügen",
+    "newVendor": "Neuer Lieferant",
     "columns": {
       "contact": "Kontakt",
       "email": "E-Mail",

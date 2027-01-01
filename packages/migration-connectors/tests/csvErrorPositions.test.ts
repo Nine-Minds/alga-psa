@@ -22,7 +22,10 @@ describe('streamed CSV quote diagnostics', () => {
         await expect((async () => {
           const sheet = await streamSpreadsheet(path);
           for await (const _ of sheet.rows) { /* consume */ }
-        })()).rejects.toThrow(`${first.message} (data row ${first.row! + 1})`);
+        })()).rejects.toMatchObject({
+          code: 'csv_unclosed_quote', detail: { row: first.row! + 1 },
+          message: `Invalid CSV quoting in row ${first.row! + 1}.`,
+        });
       } finally { await rm(dir, { recursive: true, force: true }); }
     });
   }

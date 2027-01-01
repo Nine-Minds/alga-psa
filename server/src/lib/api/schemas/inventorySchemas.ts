@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencyCodeSchema } from '@alga-psa/validation';
 
 const uuidSchema = z.string().guid();
 const nullableDateSchema = z.union([z.string(), z.date()]).nullable().optional();
@@ -218,6 +219,72 @@ export const inventoryPurchaseOrderListQuerySchema = paginationQuerySchema.exten
   }).optional(),
 });
 
+const poCurrencySchema = z.string().trim().regex(/^[A-Z]{3}$/);
+const poDateSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+const poLineFields = z.object({
+  quantity_ordered: z.number().int().positive().max(2_147_483_647),
+  unit_cost: z.number().int().nonnegative().optional(),
+  cost_currency: poCurrencySchema.optional(),
+});
+
+export const inventoryPoLineAddSchema = poLineFields.extend({
+  service_id: uuidSchema,
+  unit_cost: poLineFields.shape.unit_cost.nullable(),
+}).strict();
+
+export const inventoryPoLineUpdateSchema = poLineFields.partial().strict()
+  .refine((input) => Object.keys(input).length > 0, 'Provide at least one line field to update');
+
+export const inventoryPurchaseOrderCreateSchema = z.strictObject({
+  vendor_id: uuidSchema,
+  currency_code: poCurrencySchema.optional(),
+  order_date: poDateSchema.nullish(),
+  expected_date: poDateSchema.nullish(),
+  ship_to_location_id: uuidSchema.nullish(),
+  notes: z.string().nullish(),
+  lines: z.array(inventoryPoLineAddSchema).optional(),
+});
+
+const poResponseTimestamp = z.iso.datetime().nullable();
+export const inventoryPurchaseOrderResponseSchema = z.object({
+  data: z.object({
+    tenant: uuidSchema,
+    po_id: uuidSchema,
+    po_number: z.string(),
+    vendor_id: uuidSchema,
+    vendor_name: z.string().nullable(),
+    status: purchaseOrderStatusSchema,
+    order_date: poResponseTimestamp,
+    expected_date: poResponseTimestamp,
+    ship_to_location_id: uuidSchema.nullable(),
+    is_drop_ship: z.boolean(),
+    drop_ship_client_id: uuidSchema.nullable(),
+    drop_ship_address: z.record(z.string(), z.unknown()).nullable(),
+    currency_code: z.string(),
+    notes: z.string().nullable(),
+    created_by: uuidSchema.nullable(),
+    created_at: poResponseTimestamp,
+    updated_at: poResponseTimestamp,
+    lines: z.array(z.object({
+      tenant: uuidSchema,
+      po_line_id: uuidSchema,
+      po_id: uuidSchema,
+      service_id: uuidSchema,
+      service_name: z.string().nullable(),
+      sku: z.string().nullable(),
+      is_serialized: z.boolean(),
+      quantity_ordered: z.number().int(),
+      quantity_received: z.number().int(),
+      unit_cost: z.number().int(),
+      cost_currency: z.string(),
+      vendor_sku: z.string().nullable(),
+      source_so_line_id: uuidSchema.nullable(),
+      created_at: poResponseTimestamp,
+      updated_at: poResponseTimestamp,
+    })),
+  }),
+});
+
 export const inventoryPoLineReceiveSchema = z.object({
   quantity: z.number().int().positive(),
   location_id: uuidSchema.optional(),
@@ -232,14 +299,93 @@ export const inventoryTransferListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(['dispatched', 'received', 'cancelled']).optional(),
 });
 
+const vendorBillStatusSchema = z.enum(['draft', 'open', 'paid', 'void']);
+const vendorBillDateSchema = z.union([z.iso.date(), z.iso.datetime({ offset: true })]).nullish();
+
+export const inventoryVendorBillListQuerySchema = paginationQuerySchema.extend({
+  status: vendorBillStatusSchema.optional(),
+  vendor_id: optionalUuidQuery,
+  po_id: optionalUuidQuery,
+});
+
+export const inventoryVendorBillFromPoSchema = z.object({
+  bill_number: z.string().trim().min(1),
+  bill_date: vendorBillDateSchema,
+  due_date: vendorBillDateSchema,
+  currency_code: currencyCodeSchema.optional(),
+  notes: z.string().nullish(),
+});
+
+export const inventoryVendorBillCreateSchema = inventoryVendorBillFromPoSchema.extend({
+  vendor_id: uuidSchema,
+  po_id: uuidSchema.nullish(),
+  lines: z.array(z.object({
+    service_id: uuidSchema.nullish(),
+    description: z.string().nullish(),
+    quantity: z.number().int().positive().max(2_147_483_647),
+    unit_cost: z.number().int().nonnegative(),
+  })).optional(),
+});
+
+export const inventoryVendorBillStatusSchema = z.object({ status: vendorBillStatusSchema });
+export const inventoryVendorBillParamsSchema = z.object({ billId: uuidSchema });
+
 export const inventoryIdParamsSchema = z.object({
   unitId: uuidSchema.optional(),
   sessionId: uuidSchema.optional(),
   poId: uuidSchema.optional(),
   lineId: uuidSchema.optional(),
   transferId: uuidSchema.optional(),
+  vendorId: uuidSchema.optional(),
+  serviceId: uuidSchema.optional(),
+  billId: inventoryVendorBillParamsSchema.shape.billId.optional(),
 });
 
+const vendorTextField = z.string().trim().max(255).nullable().optional();
+
+const vendorFieldsShape = {
+  contact_name: vendorTextField,
+  email: vendorTextField,
+  phone: vendorTextField,
+  website: vendorTextField,
+  payment_terms: vendorTextField,
+  account_number: vendorTextField,
+  notes: z.string().trim().max(5000).nullable().optional(),
+};
+
+export const inventoryVendorListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).max(255).optional(),
+  include_inactive: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+});
+
+export const inventoryVendorCreateSchema = z.object({
+  vendor_name: z.string().trim().min(1).max(255),
+  ...vendorFieldsShape,
+});
+
+/** `is_active` lets a caller reactivate a vendor, as the MSP UI does. */
+export const inventoryVendorUpdateSchema = z.object({
+  vendor_name: z.string().trim().min(1).max(255).optional(),
+  ...vendorFieldsShape,
+  is_active: z.boolean().optional(),
+}).refine((value) => Object.keys(value).length > 0, { message: 'At least one field is required' });
+
+/**
+ * The vendor and product come from the path. Omitted and null stay distinct (no defaults here):
+ * the core keeps an omitted field on an existing entry and clears an explicit null.
+ */
+export const inventoryVendorProductUpsertSchema = z.object({
+  vendor_sku: z.string().trim().max(255).nullable().optional(),
+  unit_cost: z.number().int().min(0).nullable().optional(),
+  cost_currency: z.string().trim().regex(/^[A-Za-z]{3}$/, 'cost_currency must be a 3-letter currency code').transform((value) => value.toUpperCase()).optional(),
+  lead_time_days: z.number().int().min(0).nullable().optional(),
+  is_preferred: z.boolean().optional(),
+});
+
+export type InventoryVendorListQuery = z.infer<typeof inventoryVendorListQuerySchema>;
+export type InventoryVendorCreateApi = z.infer<typeof inventoryVendorCreateSchema>;
+export type InventoryVendorUpdateApi = z.infer<typeof inventoryVendorUpdateSchema>;
+export type InventoryVendorProductUpsertApi = z.infer<typeof inventoryVendorProductUpsertSchema>;
 export type InventoryReceiptApi = z.infer<typeof inventoryReceiptSchema>;
 export type InventoryAdjustmentApi = z.infer<typeof inventoryAdjustmentSchema>;
 export type InventoryStockListQuery = z.infer<typeof inventoryStockListQuerySchema>;
@@ -250,3 +396,8 @@ export type InventoryPurchaseOrderListQuery = z.infer<typeof inventoryPurchaseOr
 export type InventoryPoLineReceiveApi = z.infer<typeof inventoryPoLineReceiveSchema>;
 export type InventoryTransferListQuery = z.infer<typeof inventoryTransferListQuerySchema>;
 export type InventoryLookupResult = z.infer<typeof inventoryLookupResultSchema>;
+
+export type InventoryVendorBillListQuery = z.infer<typeof inventoryVendorBillListQuerySchema>;
+export type InventoryPurchaseOrderCreateApi = z.infer<typeof inventoryPurchaseOrderCreateSchema>;
+export type InventoryPoLineAddApi = z.infer<typeof inventoryPoLineAddSchema>;
+export type InventoryPoLineUpdateApi = z.infer<typeof inventoryPoLineUpdateSchema>;

@@ -89,6 +89,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   handleError: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, values: any = {}) =>
       String(values.defaultValue ?? '').replace(/{{(\w+)}}/g, (_m: string, key: string) => values[key]),
@@ -240,7 +241,7 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     fireEvent.click(document.getElementById('quick-add-product-inventory-toggle-section')!);
     await waitFor(() => expect(screen.getByLabelText('OS type')).toHaveValue('windows'));
     expect(screen.getByLabelText('Storage type')).toHaveValue('ssd');
-    expect(screen.getByLabelText('CPU cores')).toHaveValue(8);
+    expect(screen.getByLabelText('CPU cores')).toHaveValue('8');
     fireEvent.change(screen.getByLabelText('RAM (GB)'), { target: { value: '64' } });
     fireEvent.blur(screen.getByLabelText('RAM (GB)'));
     await waitFor(() => expect(mocks.updateInventorySettings).toHaveBeenCalledWith('prod-1', {
@@ -250,6 +251,6 @@ describe('QuickAddProduct edit-mode tax selection', () => {
     await waitFor(() => expect(mocks.updateInventorySettings).toHaveBeenCalledWith('prod-1', {
       default_asset_type: 'server', default_asset_metadata: null,
     }));
-    expect(screen.getByLabelText('RAM (GB)')).toHaveValue(null);
+    expect(screen.getByLabelText('RAM (GB)')).toHaveValue('');
   });
 });

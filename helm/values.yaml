@@ -155,6 +155,12 @@ correlationPathsJson: ""
 imap:
   privateTargetAllowlist: ""
 
+# Exact deployment-owned hosts/IPs that tenant Keycloak (OIDC) settings may
+# reach at a private address. Empty keeps private destinations denied. Only the
+# application server reads it.
+oidc:
+  privateTargetAllowlist: ""
+
 # Development Pod Configuration
 devPod:
   enabled: false

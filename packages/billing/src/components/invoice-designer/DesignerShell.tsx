@@ -37,6 +37,9 @@ import { AlignmentGuide, resolveFlexPadding } from './utils/layout';
 import { getDefinition } from './constants/componentCatalog';
 import { getPresetById } from './constants/presets';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -674,34 +677,32 @@ const CustomPageSizeFields: React.FC<{ size: CustomPageSize; onChange: (next: Cu
     }
   };
   return (
-    <div className="space-y-1" data-automation-id="designer-custom-page-size">
-      <div className="grid grid-cols-3 gap-2">
+    <div className="space-y-help" data-automation-id="designer-custom-page-size">
+      <div className="grid grid-cols-3 gap-field">
         <div>
           <label htmlFor="designer-custom-width-input" className="text-xs text-slate-500 block">
             {t('designer.pageSetup.customWidth', { defaultValue: 'Width' })}
           </label>
-          <Input
+          <NumericInput
             id="designer-custom-width-input"
-            type="number"
+            onBlur={() => commit(draft)}
             min={0}
             step={0.01}
-            value={draft.width}
-            onChange={(event) => setDraft({ ...draft, width: event.target.value })}
-            onBlur={() => commit(draft)}
+            value={textToNumber(draft.width)}
+            onChange={(width) => setDraft({ ...draft, width: numberToText(width) })}
           />
         </div>
         <div>
           <label htmlFor="designer-custom-height-input" className="text-xs text-slate-500 block">
             {t('designer.pageSetup.customHeight', { defaultValue: 'Height' })}
           </label>
-          <Input
+          <NumericInput
             id="designer-custom-height-input"
-            type="number"
+            onBlur={() => commit(draft)}
             min={0}
             step={0.01}
-            value={draft.height}
-            onChange={(event) => setDraft({ ...draft, height: event.target.value })}
-            onBlur={() => commit(draft)}
+            value={textToNumber(draft.height)}
+            onChange={(height) => setDraft({ ...draft, height: numberToText(height) })}
           />
         </div>
         <div>
@@ -1351,7 +1352,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   type="button"
                   onClick={() => onSelect(option.value)}
                   className={clsx(
-                    'min-h-8 py-1 rounded border transition-colors inline-flex flex-col items-center justify-center gap-0.5',
+                    'min-h-control py-1 rounded border transition-colors inline-flex flex-col items-center justify-center gap-0.5',
                     isSelected
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                       : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -1497,7 +1498,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
       const id = `designer-size-${path.slice('style.'.length)}`;
       return (
         <div>
-          <label htmlFor={id} className="block text-[10px] text-slate-500 mb-0.5">{label}</label>
+          <label htmlFor={id} className="block text-[10px] text-slate-500 mb-label">{label}</label>
           <Input
             id={id}
             key={`${id}-${selectedNode.id}-${value}`}
@@ -1682,17 +1683,12 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
       setNodeProp(selectedNode.id, 'style.flexBasis', trimmed, commit);
     };
 
-    const applyFlexNumber = (path: 'style.flexGrow' | 'style.flexShrink', raw: string, commit: boolean) => {
-      const trimmed = raw.trim();
-      if (trimmed.length === 0) {
+    const applyFlexNumber = (path: 'style.flexGrow' | 'style.flexShrink', value: number | undefined, commit: boolean) => {
+      if (value === undefined) {
         unsetNodeProp(selectedNode.id, path, commit);
         return;
       }
-      const numeric = Number(trimmed);
-      if (!Number.isFinite(numeric)) {
-        return;
-      }
-      setNodeProp(selectedNode.id, path, numeric, commit);
+      setNodeProp(selectedNode.id, path, value, commit);
     };
 
     return (
@@ -1700,7 +1696,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
         data-automation-id="designer-flex-item-controls"
       >
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex item' })}</p>
           <p className="text-[11px] text-slate-500">
             {selectedParentFlexLayout.flexDirection === 'row'
@@ -1729,7 +1725,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   data-automation-id={`designer-flex-item-preset-${option.value}`}
                 >
                   <div className="text-xs font-medium">{option.label}</div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{option.description}</div>
+                  <div className="mt-fact text-[11px] text-slate-500 dark:text-slate-400">{option.description}</div>
                 </button>
               );
             })}
@@ -1744,31 +1740,31 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           <summary className="cursor-pointer text-xs font-medium text-slate-600 dark:text-slate-300">
             {t('designer.shell.advancedFlexValues', { defaultValue: 'Advanced flex values' })}
           </summary>
-          <div className="mt-2 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="mt-head space-y-field">
+            <div className="grid grid-cols-2 gap-field">
               <div>
-                <label className="text-[10px] text-slate-500 block mb-1">{t('designer.shell.flexGrow', { defaultValue: 'Take extra space' })}</label>
-                <Input
-                  value={String(currentFlexGrow)}
-                  placeholder="0"
-                  onChange={(event) => applyFlexNumber('style.flexGrow', event.target.value, false)}
-                  onBlur={(event) => applyFlexNumber('style.flexGrow', event.target.value, true)}
+                <label className="text-[10px] text-slate-500 block mb-label">{t('designer.shell.flexGrow', { defaultValue: 'Take extra space' })}</label>
+                <NumericInput
+                  min={0}
+                  value={currentFlexGrow}
+                  onChange={(value) => applyFlexNumber('style.flexGrow', value, false)}
+                  onBlur={() => applyFlexNumber('style.flexGrow', selectedSizingStyle?.flexGrow == null ? undefined : currentFlexGrow, true)}
                   data-automation-id="designer-flex-grow-input"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-slate-500 block mb-1">{t('designer.shell.flexShrink', { defaultValue: 'Allow shrinking' })}</label>
-                <Input
-                  value={String(currentFlexShrink)}
-                  placeholder="1"
-                  onChange={(event) => applyFlexNumber('style.flexShrink', event.target.value, false)}
-                  onBlur={(event) => applyFlexNumber('style.flexShrink', event.target.value, true)}
+                <label className="text-[10px] text-slate-500 block mb-label">{t('designer.shell.flexShrink', { defaultValue: 'Allow shrinking' })}</label>
+                <NumericInput
+                  min={0}
+                  value={currentFlexShrink}
+                  onChange={(value) => applyFlexNumber('style.flexShrink', value, false)}
+                  onBlur={() => applyFlexNumber('style.flexShrink', selectedSizingStyle?.flexShrink == null ? undefined : currentFlexShrink, true)}
                   data-automation-id="designer-flex-shrink-input"
                 />
               </div>
             </div>
             <div>
-              <label className="text-[10px] text-slate-500 block mb-1">{t('designer.shell.flexBasis', { defaultValue: 'Preferred {{axis}} size', axis: mainAxisNoun })}</label>
+              <label className="text-[10px] text-slate-500 block mb-label">{t('designer.shell.flexBasis', { defaultValue: 'Preferred {{axis}} size', axis: mainAxisNoun })}</label>
               <Input
                 value={currentFlexBasis}
                 placeholder="auto | 240px | 50%"
@@ -1817,7 +1813,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
         data-automation-id="designer-field-display-controls"
       >
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.displayFormat', { defaultValue: 'Display format' })}</p>
           <p className="text-[11px] text-slate-500">
             {fieldDefinition.description} {t('designer.shell.displayFormat.onlyDataField', { defaultValue: 'This only applies to Data field nodes.' })}
@@ -1842,7 +1838,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 data-automation-id={`designer-field-display-format-${option}`}
               >
                 <div className="text-xs font-medium">{optionLabels[option]}</div>
-                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{optionDescriptions[option]}</div>
+                <div className="mt-fact text-[11px] text-slate-500 dark:text-slate-400">{optionDescriptions[option]}</div>
               </button>
             );
           })}
@@ -1889,7 +1885,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.attachments', { defaultValue: 'Attachments' })}</p>
           <div>
-            <label className="text-xs text-slate-500 block mb-1">{t('designer.shell.attachments.title', { defaultValue: 'Title' })}</label>
+            <label className="text-xs text-slate-500 block mb-label">{t('designer.shell.attachments.title', { defaultValue: 'Title' })}</label>
             <Input
               id="designer-attachments-title"
               value={metadata.title ?? 'Attachments'}
@@ -1899,13 +1895,17 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span>{t('designer.shell.attachments.items', { defaultValue: 'Items' })}</span>
-            <Button id="designer-attachment-add" variant="outline" size="xs" onClick={addItem}>
-              {t('designer.shell.attachments.add', { defaultValue: 'Add' })}
-            </Button>
+            <CreateButton
+              id="designer-attachment-add"
+              variant="outline"
+              size="xs"
+              onClick={addItem}
+              label={t('designer.shell.attachments.add', { defaultValue: 'Add attachment' })}
+            />
           </div>
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (
-            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-2 space-y-2 bg-slate-50 dark:bg-[rgb(var(--color-background))]">
+            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-2 space-y-toolbar bg-slate-50 dark:bg-[rgb(var(--color-background))]">
               <div className="flex items-center justify-between">
                 <Input
                   id={`attachment-label-${item.id}`}
@@ -1953,10 +1953,10 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         applyMetadata({ symbology: next }, true);
       };
       return (
-        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
+        <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-field">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.barcode', { defaultValue: 'Barcode' })}</p>
           <div>
-            <label htmlFor="designer-barcode-symbology" className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+            <label htmlFor="designer-barcode-symbology" className="text-xs text-slate-500 dark:text-slate-400 block mb-label">
               {t('designer.inspector.barcodeSymbology', { defaultValue: 'Type' })}
             </label>
             <CustomSelect
@@ -1971,7 +1971,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             />
           </div>
           <div>
-            <label htmlFor="designer-barcode-value" className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+            <label htmlFor="designer-barcode-value" className="text-xs text-slate-500 dark:text-slate-400 block mb-label">
               {t('designer.inspector.barcodeValue', { defaultValue: 'Value' })}
             </label>
             <Input
@@ -1982,7 +1982,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               onBlur={(event) => applyMetadata({ value: event.target.value }, true)}
               className="text-xs"
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-help text-[11px] text-slate-500 dark:text-slate-400">
               {documentKind === 'work-tag'
                 ? t('designer.inspector.barcodeHintWorkTag', {
                     defaultValue:
@@ -2050,7 +2050,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                     aria-checked={isActive}
                     id={`designer-media-source-${value}`}
                     className={clsx(
-                      'h-8 rounded border text-xs transition-colors',
+                      'h-control rounded border text-xs transition-colors',
                       isActive
                         ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -2080,7 +2080,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             </p>
           ) : (
 	          <div>
-            <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">{t('designer.inspector.mediaSourceUrl', { defaultValue: 'Source URL' })}</label>
+            <label className="text-xs text-slate-500 dark:text-slate-400 block mb-label">{t('designer.inspector.mediaSourceUrl', { defaultValue: 'Source URL' })}</label>
             <Input
               id="designer-media-src"
               value={metadata.src ?? metadata.url ?? ''}
@@ -2096,7 +2096,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           )}
           <div>
-            <label className="text-xs text-slate-500 block mb-1">{t('designer.shell.media.altText', { defaultValue: 'Alt text' })}</label>
+            <label className="text-xs text-slate-500 block mb-label">{t('designer.shell.media.altText', { defaultValue: 'Alt text' })}</label>
             <Input
               id="designer-media-alt"
               value={metadata.alt ?? ''}
@@ -2136,7 +2136,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               )}
             </div>
             <div>
-              <label className="text-xs text-slate-500 block mb-1">{t('designer.shell.media.aspectRatio', { defaultValue: 'Aspect ratio' })}</label>
+              <label className="text-xs text-slate-500 block mb-label">{t('designer.shell.media.aspectRatio', { defaultValue: 'Aspect ratio' })}</label>
 	              <Input
 	                id="designer-media-aspect-ratio"
 	                value={getNodeStyle(selectedNode)?.aspectRatio ?? ''}
@@ -2145,7 +2145,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 	                onBlur={(event) => applyAspectRatio(event.target.value, true)}
 	              />
 	            </div>
-		          <div className="pt-2 border-t border-slate-100 space-y-1">
+		          <div className="pt-2 border-t border-slate-100 space-y-fact">
 	            <Button
 	              id="designer-fit-parent-section-to-media"
 	              variant="outline"
@@ -2510,11 +2510,6 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
     });
   };
 
-  const handleMarginDraftChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const nextValue = event.target.value;
-    setPrintMarginDraft(nextValue);
-  };
-
   const commitMarginDraft = () => {
     if (printMarginDraft.trim().length === 0) {
       setPrintMarginDraft(`${currentPrintSettings.marginMm}`);
@@ -2535,14 +2530,13 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
   };
 
   return (
-    // Sized so the editor page fits the window: the page never scrolls, so nothing
-    // shifts under the pointer while editing (panels scroll inside themselves).
-    // In focus mode, or under a host that measured the room it has, the shell fills
-    // what it is given instead of budgeting for chrome that is no longer there.
+    // Fills what it is given: the window in focus mode, else the room its host measured.
+    // The page then never scrolls, so nothing shifts under the pointer while editing (panels
+    // scroll inside themselves). The fixed height stands only until the host has measured.
     <div
       className={clsx(
         'relative flex flex-col border border-slate-200 rounded-lg overflow-hidden',
-        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[calc(100vh-24.75rem)] min-h-[480px]'
+        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[480px]'
       )}
     >
       <DesignerToolbar
@@ -2561,7 +2555,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         onRedo={redo}
         onGridSizeChange={setGridSize}
       />
-      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 py-1.5 text-xs text-slate-600 dark:text-slate-400">
+      <div className="border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-1.5 text-xs text-slate-600 dark:text-slate-400">
         <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.shell.selectedLabel', { defaultValue: 'Selected:' })}</span>{' '}
         {selectedNode ? (
           <span data-automation-id="designer-selected-context">
@@ -2590,7 +2584,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 	        // Floats over the designer: an in-flow banner would push the canvas down and back.
 	        <div
 	          className={clsx(
-            'pointer-events-none absolute left-1/2 top-28 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-xs shadow-md',
+            'pointer-events-none absolute left-1/2 top-28 z-50 -translate-x-1/2 rounded-md border px-tile-x py-2 text-xs shadow-md',
             dropFeedback.tone === 'error'
               ? 'border-destructive/30 bg-[rgb(var(--color-card))] text-destructive'
               : 'border-primary/30 bg-[rgb(var(--color-card))] text-primary'
@@ -2657,7 +2651,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
 	          />
           <aside
             ref={inspectorPanelRef}
-            className="w-80 shrink-0 min-h-0 overflow-y-auto border-l border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] p-4 space-y-4"
+            className="w-80 shrink-0 min-h-0 overflow-y-auto border-l border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] p-tile space-y-field"
             data-automation-id="designer-shell-inspector-panel"
             onKeyDown={(event) => {
               // Text inputs swallow editor shortcuts, so Escape there just leaves the field.
@@ -2669,10 +2663,10 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           >
             <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200 uppercase tracking-wide">{t('designer.inspector.title', { defaultValue: 'Inspector' })}</h3>
           {selectedNode ? (
-            <div className="space-y-3">
+            <div className="space-y-field">
               {renderArrangeControls()}
               <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
+                <div className="mb-fact flex items-center justify-between gap-toolbar">
                   <label htmlFor="selected-name" className="text-xs text-slate-500">{t('designer.inspector.layerName', { defaultValue: 'Layer name' })}</label>
                   <span
                     className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300"
@@ -2695,7 +2689,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 />
                 {renameSuggestion && renameSuggestion.nodeId === selectedNode.id && (
                   <div
-                    className="mt-1 flex items-center justify-between gap-2 rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 text-[11px] text-blue-700 dark:text-blue-300"
+                    className="mt-1 flex items-center justify-between gap-toolbar rounded border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 text-[11px] text-blue-700 dark:text-blue-300"
                     data-automation-id="designer-inner-rename-suggestion"
                   >
                     <span className="min-w-0 truncate">
@@ -2706,7 +2700,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         to: renameSuggestion.plan[0].to,
                       })}
                     </span>
-                    <span className="flex shrink-0 gap-2">
+                    <span className="flex shrink-0 gap-toolbar">
                       <button type="button" id="designer-inner-rename-apply" className="font-medium underline" onClick={applyInnerLayerRename}>
                         {t('designer.inspector.renameInnerApply', { defaultValue: 'Rename' })}
                       </button>
@@ -2746,12 +2740,12 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   );
                 })}
               </div>
-              <div className="space-y-3" role="tabpanel" aria-labelledby={`designer-inspector-tab-${activeInspectorTab}`}>
+              <div className="space-y-block" role="tabpanel" aria-labelledby={`designer-inspector-tab-${activeInspectorTab}`}>
                 {activeInspectorTab === 'content' && (
                   <>
                     {selectedFieldType && (
                       <div
-                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-1"
+                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-fact"
                         data-automation-id="designer-selected-field-type-panel"
                       >
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.inspector.fieldTypeLabel', { defaultValue: 'Field type' })}</p>
@@ -2778,7 +2772,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                     {renderSizeControls()}
                     {renderFlexItemControls()}
                     {selectedNode.type === 'section' && (
-                      <div className="space-y-1">
+                      <div className="space-y-fact">
                         <Button
                           id="designer-fit-section-to-contents"
                           variant="outline"
@@ -2794,7 +2788,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   </>
                 )}
                 {selectedPreset && (
-                  <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                  <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-slate-600 dark:text-slate-400 space-y-fact">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutPreset', { defaultValue: 'Layout preset' })}</span>
                       <button
@@ -2812,18 +2806,18 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div
-                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-3 space-y-3"
+                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-tile-y space-y-field"
                 data-automation-id="designer-page-setup-panel"
               >
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.pageSetup.title', { defaultValue: 'Page setup' })}</p>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
                     {t('designer.pageSetup.description', { defaultValue: 'Choose a paper preset and page margin without selecting the hidden page node.' })}
                   </p>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <label htmlFor="designer-paper-preset-select" className="text-xs text-slate-500 block">
                     {t('designer.pageSetup.paperPreset', { defaultValue: 'Paper preset' })}
                   </label>
@@ -2856,20 +2850,19 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                     onChange={(next) => applyPrintSettings({ customPageSize: next })}
                   />
                 )}
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <label htmlFor="designer-margin-mm-input" className="text-xs text-slate-500 block">
                     {t('designer.pageSetup.marginMm', { defaultValue: 'Margin (mm)' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="designer-margin-mm-input"
-                    type="number"
+                    onBlur={commitMarginDraft}
+                    data-automation-id="designer-margin-mm-input"
                     min={0}
                     max={50}
                     step={0.1}
-                    value={printMarginDraft}
-                    onChange={handleMarginDraftChange}
-                    onBlur={commitMarginDraft}
-                    data-automation-id="designer-margin-mm-input"
+                    value={textToNumber(printMarginDraft)}
+                    onChange={(margin) => setPrintMarginDraft(numberToText(margin))}
                   />
                 </div>
               </div>
@@ -3029,7 +3022,7 @@ const DesignerBreadcrumbs: React.FC<DesignerBreadcrumbsProps> = ({ nodes, select
 
   if (breadcrumbs.length === 0) {
     return (
-      <div className="flex h-9 items-center border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex h-9 items-center border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-500 dark:text-slate-400">
         {t('designer.breadcrumbs.emptyHelp', { defaultValue: 'Select a component on the canvas to view its hierarchy.' })}
       </div>
     );
@@ -3037,7 +3030,7 @@ const DesignerBreadcrumbs: React.FC<DesignerBreadcrumbsProps> = ({ nodes, select
 
   return (
     // Same height with or without a selection, so selecting never shifts the canvas.
-    <div className="h-9 overflow-hidden border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
+    <div className="h-9 overflow-hidden border-t border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
       <span className="font-semibold text-slate-700 dark:text-slate-300 mr-1">{t('designer.breadcrumbs.hierarchy', { defaultValue: 'Hierarchy' })}</span>
       {breadcrumbs.map((node, index) => {
         const isActive = index === breadcrumbs.length - 1;
