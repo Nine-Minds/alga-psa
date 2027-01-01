@@ -160,7 +160,20 @@ async function creditOrigins(conn: Conn, tenant: string, creditIds: string[]) {
   return origins;
 }
 
-/** Posted credit ledger rows in scope. A reversal takes its application's profile. */
+/** A row's profile: its own, else that of the credit row it came from. */
+const LEDGER_PROFILE = 'coalesce(t.billing_profile_id, original.billing_profile_id)';
+
+/**
+ * Expiries and reversals can be stored with the column's default currency, so
+ * they take the original row's where there is one.
+ */
+const LEDGER_CURRENCY = `case when t.type = 'credit_expiration' or t.metadata->>'reversal_of' is not null
+  then coalesce(original.currency_code, t.currency_code) else t.currency_code end`;
+
+/**
+ * Posted credit ledger rows in scope. `original` is the one row of the same
+ * client that a reversal, or else a related row, points back to.
+ */
 function ledgerQuery(conn: Conn, tenant: string, scope: ClientCreditScope): Knex.QueryBuilder {
   const db = tenantDb(conn, tenant);
   const query = db.table('transactions as t');
@@ -168,7 +181,8 @@ function ledgerQuery(conn: Conn, tenant: string, scope: ClientCreditScope): Knex
     type: 'left',
     rootTenantColumn: 't.tenant',
     on(join) {
-      join.andOn(conn.raw("original.transaction_id::text = t.metadata->>'reversal_of'"));
+      join.andOn(conn.raw(
+        "original.transaction_id::text = coalesce(t.metadata->>'reversal_of', t.related_transaction_id::text)"));
     },
   });
   const issuance = db.table('algapay_adjustment_effects as posted')
@@ -187,9 +201,9 @@ function ledgerQuery(conn: Conn, tenant: string, scope: ClientCreditScope): Knex
         .orWhereExists(issuance);
     })
     .where((profiles) => {
-      profiles.whereRaw('coalesce(t.billing_profile_id, original.billing_profile_id) = any(?::uuid[])', [scope.profileIds]);
+      profiles.whereRaw(`${LEDGER_PROFILE} = any(?::uuid[])`, [scope.profileIds]);
       if (scope.includesDefault) {
-        profiles.orWhereRaw('coalesce(t.billing_profile_id, original.billing_profile_id) is null');
+        profiles.orWhereRaw(`${LEDGER_PROFILE} is null`);
       }
     });
 }
@@ -324,9 +338,10 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
   if (ledgerIds.length) {
     const query = ledgerQuery(conn, tenant, scope).whereIn('t.transaction_id', ledgerIds);
     ledgerRows = await query.select(
-      't.transaction_id', 't.type', 't.amount', 't.currency_code', 't.created_at', 't.invoice_id',
+      't.transaction_id', 't.type', 't.amount', 't.created_at', 't.invoice_id',
       't.description', 't.metadata', 't.refund_origin_leg_id',
-      conn.raw('coalesce(t.billing_profile_id, original.billing_profile_id) as effective_profile_id'),
+      conn.raw(`${LEDGER_CURRENCY} as currency_code`),
+      conn.raw(`${LEDGER_PROFILE} as effective_profile_id`),
     );
     issuedCredits = await db.table('credit_tracking')
       .where({ client_id: scope.clientId })
@@ -660,7 +675,7 @@ export async function listScopedClientCreditLedger(conn: Conn, tenant: string, s
     .orderBy([{ column: 't.created_at', order: 'desc' }, { column: 't.transaction_id', order: 'desc' }])
     .limit(limit)
     .select('t.transaction_id', 't.type', 't.description', 't.amount', 't.created_at', 't.invoice_id',
-      't.currency_code', 't.refund_origin_leg_id');
+      conn.raw(`${LEDGER_CURRENCY} as currency_code`), 't.refund_origin_leg_id');
   const refs = await openableInvoices(conn, tenant, scope, unique(rows.map((row) => row.invoice_id)));
   const withheld = await externallyNumbered(conn, tenant, rows.map((row) => row.invoice_id));
   return rows.map((row) => {

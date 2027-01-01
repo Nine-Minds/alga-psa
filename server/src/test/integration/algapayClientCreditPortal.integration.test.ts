@@ -6,7 +6,10 @@ import '../../../test-utils/nextApiMock';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createTenant } from '../../../test-utils/testDataFactory';
 import { algapayAdjustmentTables, runWithTenant, tenantDb } from '@alga-psa/db';
-import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { applyCreditToInvoiceInternal, manuallyExpireCredit, transferCredit } from '@alga-psa/billing/actions/creditActions';
+import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { postNegativeInvoiceCredit } from '@alga-psa/billing/lib/negativeInvoiceCredit';
+import { expiredCreditsHandler } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
 import { reverseCreditApplicationsForInvoice } from '@alga-psa/billing/lib/creditReversal';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { postConsumedRefundCorrection } from '@alga-psa/billing/services/algapay/consumedRefundCorrection';
@@ -730,6 +733,119 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
         expect(history.map((entry) => entry.invoice_number)).not.toContain(provisional);
       }
     }
+  });
+
+  it('resolves profile and currency of credit history rows', async () => {
+    const other = await createOrdinaryCreditClient();
+    const { clientId, profiles } = other;
+    const branchOnly = await createPortalUser(clientId, 'Branch contact', world.roleId);
+    await table('client_portal_user_billing_profiles').insert({
+      tenant: context.tenant, user_id: branchOnly.user_id, billing_profile_id: profiles.branch,
+    });
+    as(other.restricted);
+    const headBefore = await allHistory(50);
+
+    // Opens the per-invoice section for the owning profile.
+    await createRefund(
+      { ...world, clientId, profiles },
+      { profile: 'branch', currency: 'CAD', mode: 'refund', cash: 500 },
+    );
+    const [target] = await table('clients').insert({
+      tenant: context.tenant, client_name: `Transfer target ${randomUUID().slice(0, 8)}`,
+      billing_cycle: 'monthly', default_currency_code: 'CAD',
+    }).returning('client_id');
+    await table('client_billing_profiles').insert({
+      tenant: context.tenant, client_id: target.client_id, name: 'Target default', is_default: true,
+    });
+
+    // Staff with the permissions the real writers ask for.
+    const staffRole = randomUUID();
+    await table('roles').insert({
+      tenant: context.tenant, role_id: staffRole, role_name: 'Credit staff', msp: true, client: false,
+    });
+    for (const [resource, action] of [['credit', 'update'], ['credit', 'transfer'], ['invoice', 'void']]) {
+      const permissionId = randomUUID();
+      await table('permissions').insert({
+        tenant: context.tenant, permission_id: permissionId, resource, action, msp: true, client: false,
+      });
+      await table('role_permissions').insert({ tenant: context.tenant, role_id: staffRole, permission_id: permissionId });
+    }
+    await table('user_roles').insert({ tenant: context.tenant, user_id: world.actor, role_id: staffRole });
+    const staff = { user_id: world.actor, tenant: context.tenant, user_type: 'internal', roles: [] };
+
+    const branchCredit = async (description: string) => {
+      await addOrdinaryCredit(clientId, profiles.branch, 'CAD', 400, description);
+      const transaction = await table('transactions').where({ client_id: clientId, description }).first();
+      const credit = await table('credit_tracking').where({ transaction_id: transaction.transaction_id }).first();
+      return { creditId: credit.credit_id as string, transactionId: transaction.transaction_id as string };
+    };
+    const lapsed = await branchCredit('Lapsed credit');
+    const expired = await branchCredit('Expired by staff');
+    const moved = await branchCredit('Moved credit');
+    await table('credit_tracking').where({ credit_id: lapsed.creditId })
+      .update({ expiration_date: '2020-01-01T00:00:00Z' });
+    const creditNote = (await insertInvoice(clientId, profiles.branch, 'CAD', -250)).invoiceId;
+    const note = await table('invoices').where({ invoice_id: creditNote }).first();
+    await context.db.transaction(trx => postNegativeInvoiceCredit(
+      trx, context.tenant, note, async () => '2030-06-30T00:00:00Z',
+    ));
+
+    const idsBefore = await table('transactions').where({ client_id: clientId }).pluck('transaction_id');
+    await expiredCreditsHandler({ tenantId: context.tenant, clientId });
+    as(staff);
+    ok(await manuallyExpireCredit(expired.creditId, world.actor));
+    ok(await transferCredit(moved.creditId, target.client_id, 100, world.actor));
+    expect(await voidInvoice(creditNote, 'Issued in error')).toMatchObject({ success: true });
+
+    // A row carrying both links follows the reversal link.
+    const headIssue = await table('transactions')
+      .where({ client_id: clientId, type: 'credit_issuance', billing_profile_id: profiles.head }).first();
+    await table('transactions').insert({
+      tenant: context.tenant, client_id: clientId, type: 'credit_adjustment', status: 'completed', amount: -1,
+      related_transaction_id: headIssue.transaction_id, metadata: { reversal_of: expired.transactionId },
+    });
+
+    const written: any[] = await table('transactions')
+      .where({ client_id: clientId }).whereNotIn('transaction_id', idsBefore)
+      // The void also posts the cancellation itself, which is not a credit row.
+      .whereNot('type', 'invoice_cancelled');
+    const ids = written.map(row => row.transaction_id as string).sort();
+    expect(written.map(row => row.type).sort()).toEqual(
+      ['credit_adjustment', 'credit_adjustment', 'credit_expiration', 'credit_expiration', 'credit_transfer']);
+    expect(written.map(row => row.billing_profile_id)).toEqual(written.map(() => null));
+    const newest = (rows: Array<{ id: string; profile?: string | null; currency: string | null }>) =>
+      rows.filter(row => ids.includes(row.id)).sort((a, b) => a.id.localeCompare(b.id));
+    const eventRows = (events: any[]) => newest(events.map(event => ({
+      id: event.eventId, profile: event.billingProfileName, currency: event.currencyCode,
+    })));
+
+    as(other.restricted);
+    const head = await allHistory(50);
+    expect(head.total).toBe(headBefore.total);
+    expect(eventRows(head.events)).toEqual([]);
+    expect(newest(ok(await getClientCreditHistory()).map(row => (
+      { id: row.transaction_id, currency: row.currency_code })))).toEqual([]);
+
+    for (const user of [branchOnly, other.unrestricted]) {
+      as(user);
+      expect(eventRows((await allHistory(50)).events))
+        .toEqual(ids.map(id => ({ id, profile: 'Branch', currency: 'CAD' })));
+      expect(newest(ok(await getClientCreditHistory()).map(row => (
+        { id: row.transaction_id, currency: row.currency_code }))))
+        .toEqual(ids.map(id => ({ id, currency: 'CAD' })));
+      const invoiceHistory: any = ok(await getClientInvoiceCreditHistory({ invoiceId: creditNote }));
+      const clawback = written.find(row => row.invoice_id === creditNote).transaction_id;
+      expect(invoiceHistory.events.filter((event: any) => event.eventId === clawback)).toEqual([
+        expect.objectContaining({ currencyCode: 'CAD', billingProfileName: 'Branch' }),
+      ]);
+    }
+
+    // With the flag off the older history reports the rows as stored.
+    context.flag = false;
+    as(other.restricted);
+    expect(newest(ok(await getClientCreditHistory()).map(row => (
+      { id: row.transaction_id, currency: row.currency_code }))))
+      .toEqual(ids.map(id => ({ id, currency: written.find(row => row.transaction_id === id).currency_code })));
   });
 
   it('denies every invoice action for a sibling profile exactly like a missing invoice', async () => {
