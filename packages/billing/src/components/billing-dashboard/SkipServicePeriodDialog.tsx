@@ -55,7 +55,7 @@ export const SkipServicePeriodDialog: React.FC<SkipServicePeriodDialogProps> = (
       )}
     >
       <DialogContent>
-        <div className="space-y-3 text-sm" data-testid="skip-period-dialog-content">
+        <div className="space-y-block text-sm" data-testid="skip-period-dialog-content">
           <p className="text-muted-foreground">
             {t('automaticInvoices.skip.dialogDescription', {
               defaultValue:
@@ -63,20 +63,20 @@ export const SkipServicePeriodDialog: React.FC<SkipServicePeriodDialogProps> = (
             })}
           </p>
           {target ? (
-            <dl className="space-y-1.5 rounded-md border border-border bg-[rgb(var(--color-card))] p-3">
-              <div className="flex justify-between gap-4">
+            <dl className="space-y-fact rounded-md border border-border bg-[rgb(var(--color-card))] p-card">
+              <div className="flex justify-between gap-card-x">
                 <dt className="text-muted-foreground">
                   {t('automaticInvoices.skip.labels.client', { defaultValue: 'Client' })}
                 </dt>
                 <dd className="font-medium text-right">{target.clientName}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex justify-between gap-card-x">
                 <dt className="text-muted-foreground">
                   {t('automaticInvoices.skip.labels.contractLine', { defaultValue: 'Contract line' })}
                 </dt>
                 <dd className="font-medium text-right">{target.contractLineLabel}</dd>
               </div>
-              <div className="flex justify-between gap-4">
+              <div className="flex justify-between gap-card-x">
                 <dt className="text-muted-foreground">
                   {t('automaticInvoices.skip.labels.period', { defaultValue: 'Service period' })}
                 </dt>

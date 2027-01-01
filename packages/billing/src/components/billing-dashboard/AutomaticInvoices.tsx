@@ -2740,7 +2740,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           : 'Errors occurred while finalizing invoices:',
                   })}
                 </h4>
-                <ul className="list-disc pl-5 space-y-1">
+                <ul className="list-disc pl-5 space-y-fact">
                   {Object.entries(errors).map(([client, errorMessage], index): React.JSX.Element => {
                     const skipTarget = generateFailureSkipTargets[client];
                     return (
@@ -2750,8 +2750,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           <Button
                             id={`error-skip-period-button-${index}`}
                             variant="outline"
-                            size="sm"
-                            className="ml-2 h-7 text-xs"
+                            size="xs"
+                            className="ml-toolbar"
                             onClick={() => openSkipPeriodDialog(skipTarget)}
                           >
                             {t('automaticInvoices.skip.action', { defaultValue: 'Skip period' })}
@@ -3276,8 +3276,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         <Button
                           id={`skip-period-${record.group.parentSummary.parentGroupKey}`}
                           variant="outline"
-                          size="sm"
-                          className="mt-1 h-7 text-xs font-medium"
+                          size="xs"
+                          className="mt-label font-medium"
                           onClick={(event) => {
                             event.stopPropagation();
                             openSkipPeriodDialog(rowSkipTarget);
