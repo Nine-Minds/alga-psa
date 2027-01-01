@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
       "priceRequired": "This item has no catalog price. Enter a rate before saving.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "The default tax rate cannot be applied to this client. Review the default tax rate and the client's tax settings, then try again.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
       "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
@@ -993,6 +994,7 @@
         "invoice-voided": "This invoice has been voided, so it has no payment link.",
         "invoice-paid": "This invoice is already paid, so it has no payment link.",
         "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "invoice-number-pending": "This invoice is waiting for its invoice number from Xero. Export it to Xero before sharing a payment link.",
         "credit-note": "A credit note has nothing to pay, so it has no payment link.",
         "nothing-due": "This invoice has no balance due, so it has no payment link.",
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
@@ -1487,7 +1489,8 @@
       "viewInQuickBooks": "View in QuickBooks",
       "viewInXero": "View in Xero",
       "xeroNumberPrefix": "Xero #"
-    }
+    },
+    "numberPending": "Number pending from Xero"
   },
   "templateManager": {
     "title": "Invoice template manager",
@@ -3167,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Rich ticket description",
         "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
+      },
+      "label_ownershipNote": {
+        "label": "Ownership note",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
@@ -3830,7 +3837,8 @@
       "missingFieldNamed": "Missing required invoice field: {{field}}.",
       "billingProfileUnavailable": "The selected billing profile is not available for this client.",
       "deleteNotDraft": "Only draft invoices can be deleted; void the invoice instead.",
-      "deleteHasPayments": "Invoices with recorded payments cannot be deleted."
+      "deleteHasPayments": "Invoices with recorded payments cannot be deleted.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund or return on record. It cannot be unfinalized or deleted."
     },
     "billingCycle": {
       "notFoundRefresh": "Billing cycle not found. It may have been updated or deleted. Please refresh and try again.",
@@ -3843,6 +3851,7 @@
       "emailNotConfigured": "Email is not configured. Please configure email settings in Settings before sending invoices.",
       "schedulePdfFailed": "Failed to start invoice PDF generation. Please try again.",
       "scheduleEmailFailed": "Failed to start invoice email sending. Please try again.",
+      "invoiceNumberPending": "This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.",
       "recipientFailed": "Failed to load recipient information for this invoice.",
       "sendFailed": "Failed to send invoice email. Please try again."
     },
@@ -3877,7 +3886,9 @@
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
       "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
       "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
-      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding.",
+      "linkedRefundNote": "This credit note records an AlgaPay refund correction. It cannot be voided, deleted, unfinalized or changed.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund correction that is posted or still in progress. Voiding it would count the refund twice."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",

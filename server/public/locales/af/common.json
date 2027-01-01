@@ -1157,7 +1157,8 @@
       "edit": "Wysig",
       "upload": "Laai op",
       "closePreview": "Sluit voorskou",
-      "cancel": "Kanselleer"
+      "cancel": "Kanselleer",
+      "close": "Sluit"
     },
     "viewMode": {
       "grid": "Rooster",

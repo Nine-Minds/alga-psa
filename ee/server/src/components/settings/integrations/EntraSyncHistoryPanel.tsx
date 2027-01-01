@@ -200,6 +200,20 @@ export default function EntraSyncHistoryPanel() {
                         })}
                       </p>
                     ) : null}
+                    {typeof details.run?.summary?.conflict === 'number' && details.run.summary.conflict > 0 ? (
+                      <p className="text-xs text-muted-foreground" id={`entra-sync-run-conflict-${run.runId}`}>
+                        {t('integrations.entra.syncHistory.details.summaryConflict', {
+                          count: details.run.summary.conflict,
+                        })}
+                      </p>
+                    ) : null}
+                    {typeof details.run?.summary?.dismissed === 'number' && details.run.summary.dismissed > 0 ? (
+                      <p className="text-xs text-muted-foreground" id={`entra-sync-run-dismissed-${run.runId}`}>
+                        {t('integrations.entra.syncHistory.details.summaryDismissed', {
+                          count: details.run.summary.dismissed,
+                        })}
+                      </p>
+                    ) : null}
                     {details.tenantResults.length === 0 ? (
                       <p className="text-xs text-muted-foreground">{t('integrations.entra.syncHistory.details.noResults')}</p>
                     ) : (

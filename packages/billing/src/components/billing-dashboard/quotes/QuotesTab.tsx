@@ -85,6 +85,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   onDelete,
 }) => {
   const { t } = useTranslation('msp/quotes');
+  const selectedQuote = quotes.find((q) => q.quote_id === selectedQuoteId);
   const { formatCurrency, formatCalendarDate } = useFormatters();
   const [tableKey, setTableKey] = useState(0);
 
@@ -306,7 +307,8 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
             key={`preview-${selectedQuoteId}`}
             quoteId={selectedQuoteId}
             templates={templates}
-            selectedTemplateId={quotes.find((q) => q.quote_id === selectedQuoteId)?.template_id ?? null}
+            selectedTemplateId={selectedQuote?.template_id ?? null}
+            layoutLocked={Boolean(selectedQuote && !selectedQuote.is_template && selectedQuote.status !== 'draft')}
             onOpen={() => selectedQuoteId && onEdit(selectedQuoteId)}
             onDownload={onDownload}
           />

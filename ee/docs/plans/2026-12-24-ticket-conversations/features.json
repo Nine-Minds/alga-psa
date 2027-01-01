@@ -615,7 +615,7 @@
     "id": "F069",
     "area": "Board policy",
     "description": "Pro: a board option, off by default, applies the existing reopen policy to email conversations",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -624,7 +624,7 @@
     "id": "F070",
     "area": "Board policy",
     "description": "Pro: a reply inside the cutoff reopens the ticket under the same rules as a customer reply",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -633,7 +633,7 @@
     "id": "F071",
     "area": "Board policy",
     "description": "Pro: a reply past the cutoff creates one linked follow-up ticket with an equivalent conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

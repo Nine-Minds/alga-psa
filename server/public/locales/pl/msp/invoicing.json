@@ -458,6 +458,7 @@
       "INVALID_QUANTITY": "Ilość musi być większa od zera.",
       "priceRequired": "Ta pozycja nie ma ceny katalogowej. Wprowadź stawkę przed zapisaniem.",
       "NO_TAX_RATE": "Nie znaleziono aktywnej stawki podatku dla regionu {{region}} w dniu {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Nie można zastosować domyślnej stawki podatku do tego klienta. Sprawdź domyślną stawkę i ustawienia podatkowe klienta, a następnie spróbuj ponownie.",
       "DISCOUNT_TARGET_NOT_FOUND": "Nie znaleziono usługi {{serviceId}} dla tego rabatu.",
       "INVALID_PAYMENT_TERM": "Ten termin płatności jest niedostępny. Odśwież stronę i wybierz aktywny termin.",
       "INVOICE_NUMBER_CONFLICT": "Ten numer faktury jest już używany.",
@@ -1023,6 +1024,7 @@
         "invoice-voided": "Ta faktura została anulowana, więc nie ma linku do płatności.",
         "invoice-paid": "Ta faktura jest już opłacona, więc nie ma linku do płatności.",
         "invoice-not-finalized": "Ta faktura nie została jeszcze sfinalizowana, więc nie ma linku do płatności.",
+        "invoice-number-pending": "Ta faktura czeka na numer faktury z Xero. Wyeksportuj ją do Xero, zanim udostępnisz link do płatności.",
         "credit-note": "Nota kredytowa nie ma nic do zapłaty, więc nie ma linku do płatności.",
         "nothing-due": "Ta faktura nie ma salda do zapłaty, więc nie ma linku do płatności.",
         "offline-payment-method": "Ta faktura jest rozliczana metodą, której nie płaci się online, więc nie ma linku do płatności.",
@@ -1543,7 +1545,8 @@
       "viewInQuickBooks": "Wyświetl w QuickBooks",
       "viewInXero": "Wyświetl w Xero",
       "xeroNumberPrefix": "Nr Xero "
-    }
+    },
+    "numberPending": "Numer oczekuje na Xero"
   },
   "templateManager": {
     "title": "Menedżer szablonów faktur",
@@ -3223,6 +3226,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Sformatowany opis zgłoszenia",
         "description": "Ustrukturyzowany opis zgłoszenia dla elementów tekstu sformatowanego na całostronicowych kartach pracy klienta."
+      },
+      "label_ownershipNote": {
+        "label": "Informacja o własności",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
@@ -3888,7 +3895,8 @@
       "missingFieldNamed": "Brakuje wymaganego pola faktury: {{field}}.",
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta.",
       "deleteNotDraft": "Można usuwać tylko faktury robocze; zamiast tego unieważnij fakturę.",
-      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami."
+      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami.",
+      "linkedAdjustmentSource": "Dla tej faktury zarejestrowano zwrot AlgaPay. Nie można cofnąć jej zatwierdzenia ani jej usunąć."
     },
     "billingCycle": {
       "notFoundRefresh": "Nie znaleziono cyklu rozliczeniowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
@@ -3901,6 +3909,7 @@
       "emailNotConfigured": "E-mail nie jest skonfigurowany. Skonfiguruj ustawienia e-mail w Ustawieniach przed wysłaniem faktur.",
       "schedulePdfFailed": "Nie udało się rozpocząć generowania plików PDF faktur. Spróbuj ponownie.",
       "scheduleEmailFailed": "Nie udało się rozpocząć wysyłania faktur e-mailem. Spróbuj ponownie.",
+      "invoiceNumberPending": "Ta faktura czeka na numer faktury z Xero. Wyeksportuj ją do Xero lub poczekaj na następną synchronizację, zanim ją wyślesz.",
       "recipientFailed": "Nie udało się wczytać informacji o odbiorcy tej faktury.",
       "sendFailed": "Nie udało się wysłać faktury e-mailem. Spróbuj ponownie."
     },
@@ -3935,7 +3944,9 @@
       "paymentsRecordedMixed": "Wycofaj płatności na tej fakturze ({{sources}}) przed jej anulowaniem.",
       "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem.",
       "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
-      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem."
+      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem.",
+      "linkedRefundNote": "Ta faktura korygująca dokumentuje korektę zwrotu AlgaPay. Nie można jej anulować, usunąć, cofnąć jej zatwierdzenia ani zmienić.",
+      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",

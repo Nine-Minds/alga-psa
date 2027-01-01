@@ -42,6 +42,7 @@ import ClientPortalConfigEditor from './ClientPortalConfigEditor';
 import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectDetailsEditProps {
   initialProject: IProject;
@@ -189,6 +190,8 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         handleError(getErrorMessage(updatedProject));
         return;
       }
+
+      invalidateReferenceList('projectsWithPhases');
 
       toast.success(t('projectEdit.updatedSuccess', 'Project updated successfully'));
       if ((updatedProject.products_moved_to_hold ?? 0) > 0) {

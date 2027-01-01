@@ -39,6 +39,10 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   returns: { table: 'rma_cases', details: { check_out: ['custody_id'] } },
   // Which template a generated PDF was made from. The file itself travels.
   documents: { table: 'documents', details: { document_template: ['source_template_id', 'source_template_version'] } },
+  // Whether Xero assigns the number (alga-2026-0002746). The Xero connection does not travel, so a restored
+  // invoice is always numbered by Alga: one that was still waiting for Xero's number keeps its provisional number
+  // and arrives with the default source `alga`, never as `pending_external` (which no destination could settle).
+  invoices: { table: 'invoices', details: { invoice_numbering: ['invoice_number_source'] } },
   workspaces: { table: 'tenant_settings', details: { settings: ['settings'] } },
   checklist_rules: { table: 'checklist_template_apply_rules', details: { service_request: ['service_request_definition_id', 'where'] } },
 };

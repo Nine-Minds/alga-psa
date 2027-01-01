@@ -751,6 +751,8 @@
           "portalSelectable": "Kundportalanvändare kan välja denna status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Tillämpa policyn för återöppning på e-postkonversationer",
+          "emailConversationsHelp": "Gäller bara när återöppning av stängda ärenden vid inkommande svar är aktiverad.",
           "enabledLabel": "Öppna stängda ärenden igen vid inkommande svar",
           "enabledHelp": "Gäller trådade svar som matchas mot redan stängda ärenden på tavlan.",
           "cutoffHoursLabel": "Tidsgräns för återöppning (timmar)",
@@ -2956,6 +2958,7 @@
         "settings": "visningsinställningar och standardvärden",
         "conditions": "villkor",
         "opportunity": "länkad affärsmöjlighet",
+        "invoice_numbering": "vem som tilldelade fakturanumret (ett nummer som fortfarande väntar på Xero kommer som ett vanligt fakturanummer, med det preliminära numret det hade)",
         "additional_fields": "ytterligare fält",
         "billing_layout": "vald layout",
         "contract_template": "ursprunglig avtalsmall",
@@ -2970,6 +2973,7 @@
         "catalog_information": "uppgifter om tillverkare, leverantör, streckkod och licens",
         "record_links": "vissa länkar till andra poster",
         "unmatched_prices": "belopp som inte motsvarar något i sin mall",
+        "signed_content": "oskadat signerat offertinnehåll",
         "work_link": "koppling till den interaktion, mötesförfrågan eller det affärsmöjlighetssteg de hör till",
         "check_out": "koppling till utlåningen eller förvaringen av tillgången",
         "asset_holder": "vem som har dem",
@@ -4549,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Återkommande faktureringsperioder och fakturorna de pekar på stämmer inte överens. Rätta dem i den exporterade arbetsytan och exportera igen.",
         "TRANSFER_PERIOD_UNSUPPORTED": "En återkommande faktureringsperiod har en form som den här versionen inte kan läsa. Uppdatera båda installationerna till samma version och exportera igen.",
         "TRANSFER_USAGE_QUANTITY": "En förbrukningspost saknar giltig kvantitet. Rätta den i den exporterade arbetsytan och exportera igen.",
+        "TRANSFER_SNAPSHOT_INVALID": "En signerad offertpost stämmer inte med det som signerades. Ladda upp exporten exakt som den skapades. Om det fortfarande misslyckas är posten skadad i den exporterade arbetsytan.",
         "TRANSFER_CREDIT_HISTORY": "Tillgodohavanden och fakturorna de användes på stämmer inte överens. Rätta historiken för tillgodohavanden i den exporterade arbetsytan och exportera igen.",
         "TRANSFER_PRICING_MISSING": "Priser på tjänster i ett avtal saknas eller är skadade i paketet. Exportera arbetsytan igen.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: vissa poster saknar kund, och här behöver varje post en. Koppla dem till en kund i den exporterade arbetsytan och exportera igen.",

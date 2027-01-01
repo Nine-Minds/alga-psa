@@ -1,3 +1,6 @@
+import {
+  createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, quoteRenderRecordSource, type QuoteClientEmailSource,
+} from '@alga-psa/authorization/recordProjectionDescriptors';
 import type { IQuote, QuoteViewModel, QuoteViewModelCadenceGroup, QuoteViewModelLineItem, QuoteViewModelLocation, QuoteViewModelLocationGroup, QuoteViewModelParty, QuoteViewModelPhase } from '@alga-psa/types';
 import { getClientDocumentLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import type { Knex } from 'knex';
@@ -201,9 +204,10 @@ const buildLocationGroups = (
 async function fetchQuoteItemLocations(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
+  clientId: string | null | undefined,
   locationIds: string[],
 ): Promise<QuoteViewModelLocation[]> {
-  if (locationIds.length === 0) return [];
+  if (!clientId || locationIds.length === 0) return [];
   const rows = await tenantDb(knexOrTrx, tenant).table('client_locations')
     .select(
       'location_id as id',
@@ -218,7 +222,7 @@ async function fetchQuoteItemLocations(
       'country_name',
       'region_code',
     )
-    .whereIn('location_id', locationIds);
+    .where({ client_id: clientId }).whereIn('location_id', locationIds);
 
   return rows.map((row: Record<string, unknown>) => {
     const base: QuoteViewModelLocation = {
@@ -518,11 +522,22 @@ function buildCadenceGroups(
   };
 }
 
+/** Internal provenance is stored with the render snapshot and stripped before serialization. */
+export type QuoteRenderViewModel = QuoteViewModel & { clientEmailSource?: QuoteClientEmailSource };
+
+export function projectQuoteViewModel(
+  viewModel: QuoteRenderViewModel, redactedFields: readonly string[] = [],
+): QuoteViewModel | null {
+  const { clientEmailSource, ...record } = viewModel;
+  return createRecordProjectionPolicy(redactedFields, QUOTE_RECORD_SOURCE)
+    .project(record, quoteRenderRecordSource(clientEmailSource)) as QuoteViewModel | null;
+}
+
 async function fetchClientParty(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientId?: string | null
-): Promise<QuoteViewModelParty | null> {
+): Promise<{ party: QuoteViewModelParty; emailSource: QuoteClientEmailSource } | null> {
   if (!clientId) {
     return null;
   }
@@ -563,12 +578,16 @@ async function fetchClientParty(
 
   const logoUrl = await getClientDocumentLogoUrl(clientId, tenant).catch(() => null);
 
+  const billingEmail = asTrimmedString(client.billing_email);
   return {
-    name: asTrimmedString(client.client_name) || 'Client',
-    address: buildAddress(client),
-    email: asTrimmedString(client.billing_email) || asTrimmedString(client.email) || null,
-    phone: asTrimmedString(client.phone) || null,
-    logo_url: logoUrl || null,
+    emailSource: billingEmail ? 'billing' : 'location',
+    party: {
+      name: asTrimmedString(client.client_name) || 'Client',
+      address: buildAddress(client),
+      email: billingEmail || asTrimmedString(client.email) || null,
+      phone: asTrimmedString(client.phone) || null,
+      logo_url: logoUrl || null,
+    },
   };
 }
 
@@ -698,7 +717,7 @@ export async function mapLoadedQuoteToViewModel(
   tenant: string,
   quote: IQuote,
   options: { acceptance?: QuoteAcceptanceDetails | null } = {}
-): Promise<QuoteViewModel> {
+): Promise<QuoteRenderViewModel> {
   // `acceptance` stamps the signed copy; only the signed-copy render passes it.
   // Every other render still names the signer: the recorded decision is the
   // only place a contact who accepted through an emailed link appears.
@@ -722,7 +741,7 @@ export async function mapLoadedQuoteToViewModel(
       signerName: signer?.signerName,
       signerContactId: signer?.signerContactId,
     }),
-    fetchQuoteItemLocations(knexOrTrx, tenant, locationIds),
+    fetchQuoteItemLocations(knexOrTrx, tenant, quote.client_id, locationIds),
   ]);
 
   const locationsById = new Map<string, QuoteViewModelLocation>();
@@ -831,7 +850,8 @@ export async function mapLoadedQuoteToViewModel(
     client_notes: quote.client_notes ?? null,
     client_id: quote.client_id ?? null,
     contact_id: quote.contact_id ?? null,
-    client,
+    client: client?.party ?? null,
+    clientEmailSource: client?.emailSource,
     contact,
     tenant: tenantParty,
     line_items: lineItems,
@@ -870,7 +890,7 @@ export async function mapDbQuoteToViewModel(
   tenant: string,
   quoteId: string,
   options: { acceptance?: QuoteAcceptanceDetails | null } = {}
-): Promise<QuoteViewModel | null> {
+): Promise<QuoteRenderViewModel | null> {
   const quote = await Quote.getById(knexOrTrx, tenant, quoteId);
 
   if (!quote) {

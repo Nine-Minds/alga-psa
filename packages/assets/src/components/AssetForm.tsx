@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useContext } from 'react';
 import { useSWRConfig } from 'swr';
 import Link from 'next/link';
 import type {
@@ -68,6 +68,8 @@ import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUI
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { UnsavedChangesContext } from '@alga-psa/ui/context/UnsavedChangesContext';
+import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 
 interface AssetFormProps {
   assetId?: string;
@@ -83,6 +85,11 @@ interface AssetFormProps {
    * going back navigates away from the page behind it.
    */
   onCancel?: () => void;
+  /**
+   * The Assets list's state as the edit link carried it (decoded once). Save, Cancel and Back go to
+   * the asset with it, so the way back from there shows the same list.
+   */
+  returnFilters?: string;
   /**
    * The edit drawer names the form in its title bar and pins Save and Cancel in
    * its own footer, so the form drops its heading row and its trailing action
@@ -114,7 +121,7 @@ function emptyBuiltinTypeFields(type: string): Partial<AssetFormData> {
 
 
 
-export default function AssetForm({ assetId, createMode = false, onSaved, onCancel, hideActions, onSavingChange }: AssetFormProps) {
+export default function AssetForm({ assetId, createMode = false, onSaved, onCancel, hideActions, onSavingChange, returnFilters }: AssetFormProps) {
   const { t } = useTranslation('msp/assets');
   const [asset, setAsset] = useState<Asset | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1533,7 +1540,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         onSaved();
         router.refresh();
       } else {
-        router.push(`/msp/assets/${assetId}`);
+        router.push(withReturnFilters(`/msp/assets/${assetId}`, returnFilters));
         router.refresh();
       }
     } catch (error) {
@@ -1545,6 +1552,15 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     } finally {
       setSaving(false);
     }
+  };
+
+  const unsavedChanges = useContext(UnsavedChangesContext);
+  // One click on Back returns to the Assets list as the user left it, not to the asset detail page.
+  // Callers that pass onBack skip BackNav's unsaved-changes check, so the guard is repeated here.
+  const goBackToAssets = () => {
+    const go = () => router.push(assetListHref(returnFilters));
+    if (unsavedChanges) unsavedChanges.confirmNavigation(go);
+    else go();
   };
 
   if (loading) {
@@ -1573,7 +1589,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       {!createMode && !hideActions && (
         <RecordHeading
           id="asset-form-header"
-          back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="asset" />}
+          back={<BackNav id="asset-form-back" backTo="assets" onBack={goBackToAssets} />}
           title={asset.name}
           subtitle={t('assetForm.heading', { defaultValue: 'Edit asset' })}
         />
@@ -2096,7 +2112,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               id="cancel-button"
               type="button"
               variant="outline"
-              onClick={() => (onCancel ? onCancel() : router.back())}
+              onClick={() => {
+                if (onCancel) onCancel();
+                else if (returnFilters && !createMode && assetId) router.push(withReturnFilters(`/msp/assets/${assetId}`, returnFilters));
+                else router.back();
+              }}
               disabled={saving}
             >
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}

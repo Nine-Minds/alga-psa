@@ -55,6 +55,7 @@ import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
 import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
 import { toast } from 'react-hot-toast';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import {
   getErrorMessage,
   handleError,
@@ -72,6 +73,10 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  EmailConversationReopenSetting,
+  useEmailConversationReopenAvailability,
+} from '@enterprise/components/settings/boards/EmailConversationReopenSetting';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -525,6 +530,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     manager_user_id: '',
     sla_policy_id: '',
     inbound_reply_reopen_enabled: false,
+    inbound_reply_reopen_email_conversations_enabled: false,
     inbound_reply_reopen_cutoff_hours: 168,
     inbound_reply_reopen_status_id: '',
     inbound_reply_ai_ack_suppression_enabled: false,
@@ -657,6 +663,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
+  const emailConversationReopenAvailable = useEmailConversationReopenAvailability(showAddEditDialog);
   const [editingBoard, setEditingBoard] = useState<IBoard | null>(null);
   const [formData, setFormData] = useState(createEmptyFormData);
   const [ticketSenderOptions, setTicketSenderOptions] = useState<Array<{ value: string; label: string }>>([]);
@@ -859,6 +866,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       console.error('Error fetching boards:', error);
       setError(t('ticketing.boards.messages.error.fetchFailed'));
     }
+  };
+
+  // Board and ticket-status changes (statuses are board-scoped and saved with the board) also feed
+  // the shared reference-list cache behind the User Activities filters.
+  const refreshBoardsAfterChange = async () => {
+    invalidateReferenceList(['boards', 'ticketStatuses']);
+    await fetchBoards();
   };
 
   const fetchUsers = async () => {
@@ -1089,6 +1103,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       manager_user_id: board.manager_user_id || '',
       sla_policy_id: board.sla_policy_id || '',
       inbound_reply_reopen_enabled: board.inbound_reply_reopen_enabled ?? false,
+      inbound_reply_reopen_email_conversations_enabled: board.inbound_reply_reopen_email_conversations_enabled ?? false,
       inbound_reply_reopen_cutoff_hours: board.inbound_reply_reopen_cutoff_hours ?? 168,
       inbound_reply_reopen_status_id: board.inbound_reply_reopen_status_id || '',
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,
@@ -1201,7 +1216,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }
         toast.success(messages.join(' '));
         setDeleteDialog({ isOpen: false, boardId: '', boardName: '' });
-        await fetchBoards();
+        await refreshBoardsAfterChange();
         return;
       }
 
@@ -1466,6 +1481,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           manager_user_id: formData.manager_user_id || null,
           sla_policy_id: formData.sla_policy_id || null,
           inbound_reply_reopen_enabled: formData.inbound_reply_reopen_enabled,
+          ...(emailConversationReopenAvailable && {
+            inbound_reply_reopen_email_conversations_enabled: formData.inbound_reply_reopen_email_conversations_enabled,
+          }),
           inbound_reply_reopen_cutoff_hours: Math.max(1, Number(formData.inbound_reply_reopen_cutoff_hours) || 168),
           inbound_reply_reopen_status_id: formData.inbound_reply_reopen_status_id || null,
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
@@ -1535,7 +1553,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         // refresh the list/stats, then re-baseline the dirty state from what was
         // actually persisted so the unsaved indicators clear without navigating away.
         setEditingBoard((prev) => (prev ? { ...prev, board_name: formData.board_name, description: formData.description } : prev));
-        await fetchBoards();
+        await refreshBoardsAfterChange();
         setFormSnapshot(null);
         await reloadBoardEditorData(editingBoard);
         return;
@@ -1554,6 +1572,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           manager_user_id: formData.manager_user_id || null,
           sla_policy_id: formData.sla_policy_id || null,
           inbound_reply_reopen_enabled: formData.inbound_reply_reopen_enabled,
+          ...(emailConversationReopenAvailable && {
+            inbound_reply_reopen_email_conversations_enabled: formData.inbound_reply_reopen_email_conversations_enabled,
+          }),
           inbound_reply_reopen_cutoff_hours: Math.max(1, Number(formData.inbound_reply_reopen_cutoff_hours) || 168),
           // The copied/inline statuses are (re)created server-side with fresh ids, so any
           // status id chosen here would dangle to another board. Reopen falls back to the
@@ -1590,7 +1611,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               copy_ticket_statuses_from_board_id: '',
             }));
             setFormSnapshot(null);
-            await fetchBoards();
+            await refreshBoardsAfterChange();
             await reloadBoardEditorData(createdBoard);
             failInSection('notifications', message);
           };
@@ -1644,7 +1665,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setShowAddEditDialog(false);
       setEditingBoard(null);
       setFormData(createEmptyFormData());
-      await fetchBoards();
+      await refreshBoardsAfterChange();
     } catch (error) {
       console.error('Error saving board:', error);
       setDialogError(error instanceof Error ? error.message : t('ticketing.boards.messages.error.saveFailed'));
@@ -1738,7 +1759,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setImportBoardItilSettings({});
       setImportConflicts([]);
       setConflictResolutions({});
-      await fetchBoards();
+      await refreshBoardsAfterChange();
     } catch (error) {
       handleError(error, t('ticketing.boards.messages.error.importFailed'));
     }
@@ -1827,6 +1848,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     automation: JSON.stringify({ rules: autoCloseRulesForm, removed: removedAutoCloseRuleIds }),
     inbound: JSON.stringify({
       enabled: formData.inbound_reply_reopen_enabled,
+      emailConversations: formData.inbound_reply_reopen_email_conversations_enabled,
       cutoff: formData.inbound_reply_reopen_cutoff_hours,
       status: formData.inbound_reply_reopen_status_id,
       suppress: formData.inbound_reply_ai_ack_suppression_enabled,
@@ -2671,6 +2693,17 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   }
                 />
               </div>
+
+              {emailConversationReopenAvailable && (
+                <EmailConversationReopenSetting
+                  checked={formData.inbound_reply_reopen_email_conversations_enabled}
+                  disabled={!formData.inbound_reply_reopen_enabled}
+                  onCheckedChange={(checked) => setFormData((previous) => ({
+                    ...previous,
+                    inbound_reply_reopen_email_conversations_enabled: checked,
+                  }))}
+                />
+              )}
 
               <div>
                 <Label htmlFor="inbound_reply_reopen_cutoff_hours">{t('ticketing.boards.fields.inboundReplyReopen.cutoffHoursLabel')}</Label>

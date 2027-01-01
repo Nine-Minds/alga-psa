@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { createPortal } from 'react-dom';
-import { Paperclip, Plus, Link, FileText, File, Download, X, ChevronRight, ChevronDown } from 'lucide-react';
+import { Paperclip, Plus, Link, FileText, File, X, ChevronRight, ChevronDown } from 'lucide-react';
 import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -12,7 +12,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer, { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
-import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
+import { TextEditor } from '@alga-psa/ui/editor';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import { toast } from 'react-hot-toast';
 import {
@@ -79,12 +79,10 @@ export default function TaskDocumentsSimple({
     getDocumentsByEntity,
     removeDocumentAssociations,
     ensureEntityFolders,
-    getBlockContent,
-    updateBlockContent,
+    getDocument,
     createBlockDocument,
-    updateDocument,
-    downloadDocumentInBrowser,
     downloadDocument,
+    renderDocuments,
     renderDocumentUpload,
     renderDocumentSelector,
     renderFolderSelectorModal,
@@ -108,20 +106,18 @@ export default function TaskDocumentsSimple({
     pendingDocsRef.current = pendingDocuments || [];
   }, [pendingDocuments]);
   
-  // Drawer states for viewing/editing documents
-  const [selectedDocument, setSelectedDocument] = useState<IDocument | null>(null);
+  // The document open in the shared documents drawer (reading first, Edit when the server allows it)
+  const [openDocument, setOpenDocument] = useState<IDocument | null>(null);
+
+  // Drawer states for writing a new document
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [documentName, setDocumentName] = useState('');
   const [currentContent, setCurrentContent] = useState<PartialBlock[]>(DEFAULT_BLOCKS);
   const [hasContentChanged, setHasContentChanged] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isLoadingContent, setIsLoadingContent] = useState(false);
   const editorRef = useRef<BlockNoteEditor | null>(null);
   
   // New document states
   const [newDocumentName, setNewDocumentName] = useState('');
-  const [isCreatingNew, setIsCreatingNew] = useState(false);
 
   // Folder selection for new documents
   const [showFolderModal, setShowFolderModal] = useState(false);
@@ -219,44 +215,20 @@ export default function TaskDocumentsSimple({
   const handleDocumentClick = async (document: IDocument) => {
     // For uploaded files, download directly (preview is handled by DocumentStorageCard)
     if (document.file_id) {
-      await handleDownload({ stopPropagation: () => {} } as React.MouseEvent, document);
+      await handleDownload(document);
       return;
     }
-    
-    // For in-app documents, open in drawer for editing
-    setSelectedDocument(document);
-    setDocumentName(document.document_name);
-    setIsCreatingNew(false);
-    setIsEditMode(true); // Always open in edit mode
-    setIsDrawerOpen(true);
-    
-    // Load content for block document
-    setIsLoadingContent(true);
-    try {
-      const content = await getBlockContent(document.document_id);
-      if (isDocumentActionError(content)) {
-        handleError(content, getErrorMessage(content));
-        return;
-      }
-      if (content?.block_data) {
-        try {
-          const parsedContent = typeof content.block_data === 'string'
-            ? JSON.parse(content.block_data)
-            : content.block_data;
-          setCurrentContent(parsedContent);
-        } catch (error) {
-          console.error('Error parsing content:', error);
-          setCurrentContent(DEFAULT_BLOCKS);
-        }
-      } else {
-        setCurrentContent(DEFAULT_BLOCKS);
-      }
-    } catch (error) {
-      handleError(error, docT('loadContentFailed', 'Failed to load document content'));
-      setCurrentContent(DEFAULT_BLOCKS);
-    } finally {
-      setIsLoadingContent(false);
-    }
+
+    setOpenDocument(document);
+  };
+
+  // A document that is still pending is listed by the name it was given; pick up a rename.
+  const refreshPendingDocument = async (documentId: string) => {
+    const document = await getDocument(documentId);
+    if (!document || isDocumentActionError(document)) return;
+    onPendingDocumentsChange?.(pendingDocsRef.current.map(pending =>
+      pending.document_id === documentId ? { ...pending, document_name: document.document_name } : pending
+    ));
   };
 
   const handleCreateNew = async () => {
@@ -282,11 +254,8 @@ export default function TaskDocumentsSimple({
     setShowFolderModal(false);
 
     // Now open the drawer to create the document
-    setIsCreatingNew(true);
     setNewDocumentName('');
     setCurrentContent(DEFAULT_BLOCKS);
-    setSelectedDocument(null);
-    setIsEditMode(true);
     setIsDrawerOpen(true);
   };
 
@@ -340,52 +309,21 @@ export default function TaskDocumentsSimple({
         await handleDocumentMutation();
       }
 
-      // Persistence succeeded; close without treating the saved draft as unsaved.
+      // Persistence succeeded; close without treating the saved draft as unsaved,
+      // and show what was saved.
       executeDrawerClose();
+      setOpenDocument({
+        document_id: result.document_id,
+        document_name: newDocumentName,
+        type_id: null,
+        user_id: user.user_id,
+        created_by: user.user_id,
+        order_number: 0,
+        tenant: user.tenant,
+      });
       setSelectedFolderPath(null); // Reset folder selection
     } catch (error) {
       handleError(error, docT('createFailed', 'Failed to create document'));
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleSaveChanges = async () => {
-    if (!selectedDocument) return;
-    
-    // Fetch user if not already loaded
-    const user = await fetchUser();
-    if (!user) {
-      toast.error(docT('loginToSaveError', 'Please log in to save documents'));
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-
-      // Update document name
-      await updateDocument(selectedDocument.document_id, {
-        document_name: documentName
-      });
-
-      // Update content if changed
-      if (hasContentChanged) {
-        const contentResult = await updateBlockContent(selectedDocument.document_id, {
-          block_data: JSON.stringify(currentContent),
-          user_id: user.user_id
-        });
-        if (isDocumentActionError(contentResult)) {
-          handleError(contentResult, getErrorMessage(contentResult));
-          return;
-        }
-      }
-
-      toast.success(docT('updatedSuccess', 'Document updated successfully'));
-      await handleDocumentMutation();
-      setHasContentChanged(false);
-      setIsEditMode(false);
-    } catch (error) {
-      handleError(error, docT('saveFailed', 'Failed to save document'));
     } finally {
       setIsSaving(false);
     }
@@ -397,16 +335,7 @@ export default function TaskDocumentsSimple({
   };
 
   // Track unsaved document changes
-  const hasUnsavedDocumentChanges = useMemo(() => {
-    if (!isDrawerOpen) return false;
-    if (isCreatingNew) {
-      return hasContentChanged || newDocumentName.trim() !== '';
-    }
-    if (isEditMode && selectedDocument) {
-      return hasContentChanged || documentName !== selectedDocument.document_name;
-    }
-    return false;
-  }, [isDrawerOpen, isCreatingNew, hasContentChanged, newDocumentName, isEditMode, selectedDocument, documentName]);
+  const hasUnsavedDocumentChanges = isDrawerOpen && (hasContentChanged || newDocumentName.trim() !== '');
 
   // Register with UnsavedChangesContext for navigation protection
   useRegisterUnsavedChanges('task-document-editor', hasUnsavedDocumentChanges);
@@ -425,12 +354,8 @@ export default function TaskDocumentsSimple({
     // Small delay to allow editor cleanup
     setTimeout(() => {
       setIsDrawerOpen(false);
-      setIsEditMode(false);
-      setIsCreatingNew(false);
-      setSelectedDocument(null);
       setCurrentContent(DEFAULT_BLOCKS);
       setHasContentChanged(false);
-      setDocumentName('');
       setNewDocumentName('');
       setIsClosing(false);
     }, 100);
@@ -445,32 +370,13 @@ export default function TaskDocumentsSimple({
     }
   }, [hasUnsavedDocumentChanges, executeDrawerClose]);
 
-  const handleDownload = async (e: React.MouseEvent, document: IDocument) => {
-    e.stopPropagation();
+  const handleDownload = async (document: IDocument) => {
     try {
-      // For in-app documents, download as PDF
-      if (!document.file_id) {
-        const downloadUrl = `/api/documents/download/${document.document_id}?format=pdf`;
-        const filename = `${document.document_name || docT('documentFallbackName', 'document')}.pdf`;
-        await downloadDocument(downloadUrl, filename, true);
-      } else {
-        // For uploaded files, use the enhanced download with file picker
-        const downloadUrl = `/api/documents/download/${document.document_id}`;
-        const filename = document.document_name || docT('downloadFallbackName', 'download');
-        await downloadDocument(downloadUrl, filename, true);
-      }
-    } catch (error) {
-      handleError(error, docT('downloadFailed', 'Failed to download document'));
-    }
-  };
-
-  const handlePDFExport = async (document: IDocument) => {
-    try {
-      const downloadUrl = `/api/documents/download/${document.document_id}?format=pdf`;
-      const filename = `${document.document_name || docT('documentFallbackName', 'document')}.pdf`;
+      const downloadUrl = `/api/documents/download/${document.document_id}`;
+      const filename = document.document_name || docT('downloadFallbackName', 'download');
       await downloadDocument(downloadUrl, filename, true);
     } catch (error) {
-      handleError(error, docT('exportPdfFailed', 'Failed to export PDF'));
+      handleError(error, docT('downloadFailed', 'Failed to download document'));
     }
   };
 
@@ -711,7 +617,23 @@ export default function TaskDocumentsSimple({
           onClose: () => setShowSelector(false),
       })}
 
-      {/* Document viewer/editor drawer */}
+      {/* Existing documents open in the shared documents drawer, as everywhere else */}
+      {openDocument && renderDocuments({
+        id: 'task-document',
+        documents,
+        userId: currentUser?.user_id || '',
+        entityId: taskId,
+        entityType: 'project_task',
+        documentToOpen: openDocument,
+        drawerOnly: true,
+        isInDrawer: true,
+        onDocumentClosed: () => setOpenDocument(null),
+        onDocumentCreated: isPendingMode
+          ? () => refreshPendingDocument(openDocument.document_id)
+          : handleDocumentMutation,
+      })}
+
+      {/* New document drawer */}
       <Drawer
         id="task-document-drawer"
         isOpen={isDrawerOpen}
@@ -721,38 +643,7 @@ export default function TaskDocumentsSimple({
         drawerVariant="document"
       >
         <div className="flex flex-col h-full">
-          <DrawerHeader
-            title={isCreatingNew
-            ? docT('newDocumentTitle', 'New document')
-            : (isEditMode
-              ? docT('editDocumentTitle', 'Edit document')
-              : docT('viewDocumentTitle', 'View document'))}
-            actions={
-              selectedDocument && !selectedDocument.file_id && (
-                <>
-                  <Button
-                    id="task-document-pdf-btn"
-                    onClick={() => handlePDFExport(selectedDocument)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <Download className="h-4 w-4" />
-                    {docT('pdfLabel', 'PDF')}
-                  </Button>
-                  {!isEditMode && (
-                    <Button
-                      id="task-document-edit-btn"
-                      onClick={() => setIsEditMode(true)}
-                      variant="outline"
-                      size="sm"
-                    >
-                      {t('common:actions.edit', 'Edit')}
-                    </Button>
-                  )}
-                </>
-              )
-            }
-          />
+          <DrawerHeader title={docT('newDocumentTitle', 'New document')} />
 
           {/* Document name */}
           <div className="mb-block">
@@ -760,88 +651,37 @@ export default function TaskDocumentsSimple({
               id="task-document-name-input"
               type="text"
               placeholder={docT('documentNamePlaceholder', 'Document name')}
-              value={isCreatingNew ? newDocumentName : documentName}
-              onChange={(e) => {
-                if (isCreatingNew) {
-                  setNewDocumentName(e.target.value);
-                } else if (isEditMode) {
-                  setDocumentName(e.target.value);
-                }
-              }}
-              readOnly={!isCreatingNew && !isEditMode}
-              className={(!isCreatingNew && !isEditMode) ? "bg-gray-100" : ""}
+              value={newDocumentName}
+              onChange={(e) => setNewDocumentName(e.target.value)}
             />
           </div>
 
           {/* Content area */}
           <div className="flex-1 overflow-y-auto">
-            {selectedDocument?.file_id ? (
-              // File document - show download link
-              <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                <div className="mb-block"><File className="h-12 w-12" /></div>
-                <p className="mb-block">{docT('fileAttachment', 'This is a file attachment')}</p>
-                <Button
-                  id="task-document-download-file-btn"
-                  onClick={async () => {
-                    try {
-                      const result = await downloadDocumentInBrowser(selectedDocument.document_id, selectedDocument.document_name);
-                      if (!result.success) {
-                        throw new Error(result.error || docT('downloadFailedGeneric', 'Download failed'));
-                      }
-                    } catch (error) {
-                      handleError(error, docT('downloadFailed', 'Failed to download document'));
-                    }
-                  }}
-                  variant="default"
-                >
-                  <Download className="h-4 w-4" />
-                  {docT('downloadFile', 'Download file')}
-                </Button>
-              </div>
-            ) : isLoadingContent ? (
-              <div className="flex justify-center items-center h-full">
-                <Spinner size="sm" />
-              </div>
-            ) : (isCreatingNew || isEditMode) && !isClosing ? (
+            {!isClosing && (
               <TextEditor
-                key={selectedDocument?.document_id || 'new'}
+                key="new"
                 id="task-document-editor"
                 initialContent={currentContent}
                 onContentChange={handleContentChange}
                 editorRef={editorRef}
               />
-            ) : !isClosing ? (
-              <RichTextViewer
-                id="task-document-viewer"
-                content={currentContent}
-              />
-            ) : null}
+            )}
           </div>
 
           {/* Actions */}
-          {(isCreatingNew || isEditMode) && (
-            <DrawerFooter>
-              <FormActions
-                id="task-document"
-                cancelId="task-document-cancel-btn"
-                saveId="task-document-save-btn"
-                mode={isCreatingNew ? 'create' : 'edit'}
-                isSaving={isSaving}
-                saveDisabled={isCreatingNew && !newDocumentName.trim()}
-                onCancel={() => {
-                  if (isCreatingNew) {
-                    handleCloseDrawer();
-                  } else {
-                    setIsEditMode(false);
-                    setHasContentChanged(false);
-                    // Reload original content
-                    handleDocumentClick(selectedDocument!);
-                  }
-                }}
-                onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-              />
-            </DrawerFooter>
-          )}
+          <DrawerFooter>
+            <FormActions
+              id="task-document"
+              cancelId="task-document-cancel-btn"
+              saveId="task-document-save-btn"
+              mode="create"
+              isSaving={isSaving}
+              saveDisabled={!newDocumentName.trim()}
+              onCancel={handleCloseDrawer}
+              onSave={handleSaveNewDocument}
+            />
+          </DrawerFooter>
         </div>
       </Drawer>
 

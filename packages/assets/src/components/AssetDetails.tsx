@@ -2,6 +2,8 @@
 
 import { useAssetStatusLabel } from '../lib/assetStatus';
 import React from 'react';
+import { useSearchParams } from 'next/navigation';
+import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 import { Card } from '@alga-psa/ui/components/Card';
 import type { Asset, AssetMaintenanceReport, AssetRelationship, NetworkDeviceAsset } from '@alga-psa/types';
 import { getAssetMaintenanceReport } from '../actions/assetActions';
@@ -56,6 +58,7 @@ interface AssetDetailsProps {
 }
 
 export default function AssetDetails({ asset, maintenanceReport: initialMaintenanceReport }: AssetDetailsProps) {
+  const returnFilters = useSearchParams()?.get('returnFilters') ?? null;
   const { t } = useTranslation('msp/assets');
   const notProvided = t('assetDetailDrawer.typeDetails.notProvided', { defaultValue: 'Not provided' });
   const { renderDocuments } = useDocumentsCrossFeature();
@@ -742,7 +745,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </div>
         <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-toolbar">
           <CreateTicketFromAssetButton asset={asset} />
-          <Link href={`/msp/assets/${asset.asset_id}/edit`}>
+          <Link href={withReturnFilters(`/msp/assets/${asset.asset_id}/edit`, returnFilters)}>
             <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center">
               <Edit className="h-4 w-4" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
@@ -751,7 +754,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           <DeleteAssetButton
             assetId={asset.asset_id}
             assetName={asset.name}
-            redirectTo="/msp/assets"
+            redirectTo={assetListHref(returnFilters)}
           />
         </div>
       </div>

@@ -70,6 +70,8 @@ interface AssetDetailDrawerClientProps {
   onClose: () => void;
   onTabChange: (tab: AssetDrawerTab) => void;
   defaultBoardId?: string;
+  /** Adds the list's state to the link to the record, so Back from there shows the same list. */
+  recordHref?: (href: string) => string;
 }
 
 type TranslationFn = (key: string, options?: Record<string, unknown>) => string;
@@ -103,6 +105,7 @@ export function AssetDetailDrawerClient({
   onClose,
   onTabChange,
   defaultBoardId,
+  recordHref,
 }: AssetDetailDrawerClientProps) {
   const { t } = useTranslation('msp/assets');
   const router = useRouter();
@@ -206,6 +209,7 @@ export function AssetDetailDrawerClient({
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
+          recordHref,
           statusBadge,
           statusLabel: translateStatus(asset.status),
           onClose,
@@ -244,6 +248,7 @@ export function AssetDetailDrawerClient({
     history,
     maintenanceHistory,
     maintenanceReport,
+    recordHref,
     router,
     shouldShowSkeleton,
     statusBadge,
@@ -298,6 +303,7 @@ type OverviewTabProps = {
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
+  recordHref?: (href: string) => string;
   statusBadge: ReactNode;
   statusLabel: string;
   onClose: () => void;
@@ -307,7 +313,7 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, recordHref, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
     <div className="space-y-field">
       <div className="flex flex-col gap-field md:flex-row md:items-start md:justify-between">
@@ -342,7 +348,7 @@ function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, route
           )}
         </div>
         <div className="flex flex-wrap gap-toolbar">
-          <Button id="asset-drawer-open-record" variant="default" size="sm" onClick={() => router.push(`/msp/assets/${asset.asset_id}`)}>
+          <Button id="asset-drawer-open-record" variant="default" size="sm" onClick={() => router.push(recordHref ? recordHref(`/msp/assets/${asset.asset_id}`) : `/msp/assets/${asset.asset_id}`)}>
             <FileText className="h-4 w-4" />
             {t('assetDetailDrawer.actions.openAssetRecord', { defaultValue: 'Open asset record' })}
           </Button>

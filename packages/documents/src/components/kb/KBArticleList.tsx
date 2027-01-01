@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
+import { BulkActionBar, type BulkActionBarAction } from '@alga-psa/ui/components/BulkActionBar';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
@@ -18,6 +18,7 @@ import {
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import Pagination from '@alga-psa/ui/components/Pagination';
 import { toast } from 'react-hot-toast';
+import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import {
@@ -47,7 +48,7 @@ import {
   ArticleType,
 } from '../../actions/kbArticleActions';
 import { TagManager } from '@alga-psa/tags/components';
-import type { ITag } from '@alga-psa/types';
+import type { IKnowledgeBasePermissions, ITag } from '@alga-psa/types';
 
 const STATUS_COLORS: Record<ArticleStatus, string> = {
   draft: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
@@ -82,6 +83,9 @@ interface KBArticleListProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onRefresh: () => void;
+  /** What the current user may do, from the server. Without it only reading is offered. */
+  permissions?: IKnowledgeBasePermissions | null;
+  onOpen?: (article: IKBArticleWithDocument) => void;
   onEdit?: (article: IKBArticleWithDocument) => void;
   /** Drives the empty-state create affordance only; the page header owns the primary "New Article" button. */
   onCreateNew?: () => void;
@@ -102,6 +106,8 @@ export default function KBArticleList({
   onPageChange,
   onPageSizeChange,
   onRefresh,
+  permissions,
+  onOpen,
   onEdit,
   onCreateNew,
   onSubmitForReview,
@@ -199,7 +205,7 @@ export default function KBArticleList({
       for (const article of articlesToArchive) {
         try {
           const result = await archiveArticle(article.article_id);
-          if (typeof result === 'object' && 'code' in result) failed += 1;
+          if (isActionPermissionError(result) || isActionMessageError(result)) failed += 1;
           else archivedIds.add(article.article_id);
         } catch {
           failed += 1;
@@ -279,7 +285,7 @@ export default function KBArticleList({
       for (const article of articlesToDelete) {
         try {
           const result = await deleteArticle(article.article_id);
-          if (typeof result === 'object' && 'code' in result) failed += 1;
+          if (isActionPermissionError(result) || isActionMessageError(result)) failed += 1;
           else deletedIds.add(article.article_id);
         } catch {
           failed += 1;
@@ -321,6 +327,28 @@ export default function KBArticleList({
 
   const selectedArticleList = articles.filter((article) => selectedArticles.has(article.article_id));
 
+  const bulkActions: BulkActionBarAction[] = [
+    ...(permissions?.canUpdate
+      ? [{
+          id: 'archive',
+          label: t('list.bulk.actionBar.archive', { defaultValue: 'Archive' }),
+          icon: <Archive className="w-4 h-4" />,
+          onClick: () => confirmArchive(selectedArticleList),
+        }]
+      : []),
+    ...(permissions?.canDelete
+      ? [{
+          id: 'delete',
+          label: t('list.bulk.actionBar.delete', { defaultValue: 'Delete' }),
+          icon: <Trash2 className="w-4 h-4" />,
+          onClick: () => confirmDelete(selectedArticleList),
+          destructive: true,
+        }]
+      : []),
+  ];
+  // Selecting serves only the bulk actions.
+  const isSelectable = bulkActions.length > 0;
+
   const toggleSelectAll = () => {
     if (selectedArticles.size === articles.length) {
       setSelectedArticles(new Set());
@@ -358,13 +386,15 @@ export default function KBArticleList({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12">
-                  <Checkbox
-                    id="kb-select-all"
-                    checked={selectedArticles.size === articles.length && articles.length > 0}
-                    onChange={toggleSelectAll}
-                  />
-                </TableHead>
+                {isSelectable && (
+                  <TableHead className="w-12">
+                    <Checkbox
+                      id="kb-select-all"
+                      checked={selectedArticles.size === articles.length && articles.length > 0}
+                      onChange={toggleSelectAll}
+                    />
+                  </TableHead>
+                )}
                 <TableHead>{t('list.table.title', { defaultValue: 'Title' })}</TableHead>
                 <TableHead>{t('list.table.type', { defaultValue: 'Type' })}</TableHead>
                 <TableHead>{t('list.table.audience', { defaultValue: 'Audience' })}</TableHead>
@@ -380,23 +410,25 @@ export default function KBArticleList({
                 <TableRow
                   key={article.article_id}
                   className="cursor-pointer hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]"
-                  onClick={() => onEdit?.(article)}
+                  onClick={() => onOpen?.(article)}
                 >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      id={`kb-checkbox-${article.article_id}`}
-                      checked={rangeSelect.isSelected(article.article_id)}
-                      onClick={(event: React.MouseEvent<HTMLInputElement>) => {
-                        event.stopPropagation();
-                        const isChecked = rangeSelect.isSelected(article.article_id);
-                        rangeSelect.handleSelect(article.article_id, {
-                          shiftKey: event.shiftKey,
-                          selected: !isChecked,
-                        });
-                      }}
-                      onChange={() => { /* controlled via onClick for shift-range support */ }}
-                    />
-                  </TableCell>
+                  {isSelectable && (
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        id={`kb-checkbox-${article.article_id}`}
+                        checked={rangeSelect.isSelected(article.article_id)}
+                        onClick={(event: React.MouseEvent<HTMLInputElement>) => {
+                          event.stopPropagation();
+                          const isChecked = rangeSelect.isSelected(article.article_id);
+                          rangeSelect.handleSelect(article.article_id, {
+                            shiftKey: event.shiftKey,
+                            selected: !isChecked,
+                          });
+                        }}
+                        onChange={() => { /* controlled via onClick for shift-range support */ }}
+                      />
+                    </TableCell>
+                  )}
                   <TableCell>
                     <div className="flex items-center gap-toolbar">
                       <BookOpen className="w-4 h-4 text-gray-400" />
@@ -480,8 +512,14 @@ export default function KBArticleList({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        {onEdit && (
-                          <DropdownMenuItem onClick={() => onEdit(article)}>
+                        {onOpen && (
+                          <DropdownMenuItem id={`kb-article-open-${article.article_id}`} onClick={() => onOpen(article)}>
+                            <Eye className="w-4 h-4 mr-toolbar" />
+                            {t('list.actions.open', { defaultValue: 'Open' })}
+                          </DropdownMenuItem>
+                        )}
+                        {permissions?.canUpdate && onEdit && (
+                          <DropdownMenuItem id={`kb-article-edit-${article.article_id}`} onClick={() => onEdit(article)}>
                             <Pencil className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.edit', { defaultValue: 'Edit' })}
                           </DropdownMenuItem>
@@ -498,8 +536,9 @@ export default function KBArticleList({
                             {t('list.actions.publish', { defaultValue: 'Publish' })}
                           </DropdownMenuItem>
                         )}
-                        {article.status !== 'archived' && (
+                        {permissions?.canUpdate && article.status !== 'archived' && (
                           <DropdownMenuItem
+                            id={`kb-article-archive-${article.article_id}`}
                             onClick={() => confirmArchive([article])}
                             className="text-destructive focus:text-destructive"
                           >
@@ -507,7 +546,7 @@ export default function KBArticleList({
                             {t('list.actions.archive', { defaultValue: 'Archive' })}
                           </DropdownMenuItem>
                         )}
-                        {(article.status === 'draft' || article.status === 'archived') && (
+                        {permissions?.canDelete && isDeletable(article) && (
                           <DropdownMenuItem
                             id={`kb-article-delete-${article.article_id}`}
                             onClick={() => confirmDelete([article])}
@@ -617,21 +656,7 @@ export default function KBArticleList({
           defaultValue: '{{count}} selected',
           count: selectedArticleList.length,
         })}
-        actions={[
-          {
-            id: 'archive',
-            label: t('list.bulk.actionBar.archive', { defaultValue: 'Archive' }),
-            icon: <Archive className="w-4 h-4" />,
-            onClick: () => confirmArchive(selectedArticleList),
-          },
-          {
-            id: 'delete',
-            label: t('list.bulk.actionBar.delete', { defaultValue: 'Delete' }),
-            icon: <Trash2 className="w-4 h-4" />,
-            onClick: () => confirmDelete(selectedArticleList),
-            destructive: true,
-          },
-        ]}
+        actions={bulkActions}
         onClear={() => setSelectedArticles(new Set())}
         clearLabel={t('list.bulk.actionBar.clear', { defaultValue: 'Clear' })}
       />
