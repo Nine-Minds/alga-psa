@@ -128,7 +128,7 @@ export const getTicketLayoutPreference = withAuth(
 
     const { knex } = await createTenantKnex(tenant);
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCurrentUserExists(trx, tenant, user.user_id);
 
       const layoutPreference = await UserPreferences.get(trx, user.user_id, LAYOUT_SETTING);
@@ -179,7 +179,7 @@ export const setTicketLayoutPreference = withAuth(
 
     const { knex } = await createTenantKnex(tenant);
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCurrentUserExists(trx, tenant, user.user_id);
 
       if (prefs.layout !== undefined) {
