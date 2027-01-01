@@ -142,6 +142,17 @@ describe('SlaDashboardView hosted in the reports hub', () => {
       expect(screen.getByText('Report not available for your role.')).toBeTruthy();
     });
   });
+
+  it('shows the ticket-access refusal as a plain message, not an error state', async () => {
+    const refusal = 'Permission denied: Ticket reports are unavailable when your access policy hides ticket fields.';
+    getSlaOverview.mockResolvedValue({ permissionError: refusal });
+
+    render(<SlaDashboardView hostedRange={{ from: '2026-01-01', to: '2026-01-31' }} />);
+
+    const message = await screen.findByText(refusal);
+    expect(message.id).toBe('sla-dashboard-no-access');
+    expect(message.className).not.toContain('destructive');
+  });
 });
 
 it('keeps links to tracked, at-risk and paused populations when all three counts are zero', async () => {

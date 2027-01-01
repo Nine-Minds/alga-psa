@@ -2,7 +2,7 @@
 
 import { reportBucketLabel, reportPersonName } from '@alga-psa/reporting/lib/reportLabels';
 import { useEffect, useMemo, useState } from 'react';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -14,6 +14,7 @@ import {
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
+  ReportNoAccess,
 } from '../reportPrimitives';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
@@ -28,15 +29,17 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
   const formatDay = useFormatDay();
   const [report, setReport] = useState<TeamPerformanceReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setReport(null);
     setError(null);
+    setNoAccess(null);
     getTeamPerformanceReport(range)
       .then((data) => {
         if (isReportActionError(data)) {
-          if (!cancelled) setError(getErrorMessage(data));
+          if (!cancelled) (isActionPermissionError(data) ? setNoAccess : setError)(getErrorMessage(data));
           return;
         }
         if (cancelled) return;
@@ -55,6 +58,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
   // Export exactly the payload on screen, for the window the server echoed back.
   useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
+  if (noAccess) return <ReportNoAccess id="team-performance-no-access" message={noAccess} />;
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
 

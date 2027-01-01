@@ -192,6 +192,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   // The window is the hub's, which also carries the title, Print and Export CSV — so this report draws
@@ -209,11 +210,12 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
     let cancelled = false;
     setReport(null);
     setError(null);
+    setNoAccess(null);
     setExpanded(new Set());
     getSlaBreachRateReport({ dimension, range })
       .then((data) => {
         if (isReportActionError(data)) {
-          if (!cancelled) setError(getErrorMessage(data));
+          if (!cancelled) (isActionPermissionError(data) ? setNoAccess : setError)(getErrorMessage(data));
           return;
         }
         if (!cancelled) setReport(data as SlaBreachRateReportPayload);
@@ -296,6 +298,15 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
   );
 
   const emptyMessage = t('slaBreach.empty.noRows', { defaultValue: 'No SLA outcomes recorded in this window.' });
+
+  // A reader the access rules refuse gets a sentence, not the styling of a fault.
+  if (noAccess) {
+    return (
+      <p id="sla-breach-no-access" className="text-sm text-[rgb(var(--color-text-600))]">
+        {noAccess}
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-block">

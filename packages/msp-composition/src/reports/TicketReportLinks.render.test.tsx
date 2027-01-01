@@ -9,13 +9,17 @@ import EmailChannelHealthView, { buildCsv as buildEmailCsv } from './modules/Ema
 import TimeUtilizationView from './modules/TimeUtilizationReport';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import TeamPerformanceView from './modules/TeamPerformanceReport';
+import TicketWorkloadView from './modules/TicketWorkloadReport';
+import TicketAgingView from './modules/TicketAgingReport';
 import SlaBreachRateReport from '@alga-psa/sla/components/reports/SlaBreachRateReport';
-import { getEmailChannelHealthReport, getTeamPerformanceReport, getTimeUtilizationReport } from '@alga-psa/reporting/actions/helpdeskReportActions';
+import { getEmailChannelHealthReport, getTeamPerformanceReport, getTicketAgingReport, getTicketWorkloadReport, getTimeUtilizationReport } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import { getSlaBreachRateReport } from '@alga-psa/sla/actions/slaBreachReportActions';
 
 vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
   getEmailChannelHealthReport: vi.fn(),
   getTeamPerformanceReport: vi.fn(),
+  getTicketAgingReport: vi.fn(),
+  getTicketWorkloadReport: vi.fn(),
   getTimeUtilizationReport: vi.fn(),
 }));
 vi.mock('@alga-psa/sla/actions/slaBreachReportActions', () => ({
@@ -223,4 +227,20 @@ it('links SLA breach percentages to the matching measured count for both dimensi
     expect(within(second).queryByRole('link', { name: 'Not measured' })).toBeNull();
     if (dimension === 'technician') fireEvent.click(screen.getByRole('button', { name: 'Client' }));
   }
+});
+
+const refusal = 'Permission denied: Ticket reports are unavailable when your access policy hides ticket fields.';
+
+it.each([
+  ['ticket-workload-no-access', getTicketWorkloadReport, () => <TicketWorkloadView range={30} />],
+  ['ticket-aging-no-access', getTicketAgingReport, () => <TicketAgingView range={30} />],
+  ['team-performance-no-access', getTeamPerformanceReport, () => <TeamPerformanceView range={30} />],
+  ['sla-breach-no-access', getSlaBreachRateReport, () => <SlaBreachRateReport range={30} />],
+] as const)('shows a refused reader a plain message, not an error state (%s)', async (id, action, view) => {
+  vi.mocked(action).mockResolvedValue({ permissionError: refusal });
+  const { container } = render(view());
+  const message = await screen.findByText(refusal);
+  expect(message.id).toBe(id);
+  expect(message.className).not.toContain('destructive');
+  expect(container.querySelector('table')).toBeNull();
 });

@@ -8,6 +8,11 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 export const isReportActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
+/** A reader the access rules refuse gets a sentence, not the styling of a fault. */
+export function ReportNoAccess({ id, message }: { id: string; message: string }) {
+  return <p id={id} className="text-sm text-[rgb(var(--color-text-600))]">{message}</p>;
+}
+
 export function formatHours(value: number): string {
   return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}h`;
 }
