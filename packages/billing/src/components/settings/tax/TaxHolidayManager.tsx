@@ -454,7 +454,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           />
         }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-holiday-form">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-holiday-form" noValidate>
           <div className="grid grid-cols-2 gap-field">
             <div className="space-y-label">
               <Label htmlFor="tax-holiday-start-date-field">
@@ -467,7 +467,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
                   <DatePicker
                     id="tax-holiday-start-date-field"
                     label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
-                    placeholder={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
+                    required
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -494,7 +494,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
                   <DatePicker
                     id="tax-holiday-end-date-field"
                     label={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
-                    placeholder={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
+                    required
                     clearable
                     className="w-full"
                     disabled={isSubmitting}

@@ -2151,9 +2151,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                       )
                                     }
                                     className="w-full"
-                                    placeholder={t('contractDetail.clientAssignment.selectStartDate', {
-                                      defaultValue: 'Select start date',
-                                    })}
                                     label={t('contractDetail.clientAssignment.startDateLabel', {
                                       defaultValue: 'Assignment start date',
                                     })}
