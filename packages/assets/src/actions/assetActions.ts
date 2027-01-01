@@ -3599,6 +3599,12 @@ export const linkAssetToTicket = withAuth(async (
     }
 });
 
+/**
+ * Removes one asset association. The linked ticket or project always needs its record-level update decision.
+ * `asset:delete` then decides the asset side. Without it, an internal user may still unlink an asset from a ticket
+ * they work: `ticket:update` plus the record-level read of the asset, as `linkAssetToTicket` decides the link. Ticket
+ * staff need this to move a ticket to another client, which is refused while the old client's assets are linked.
+ */
 export const removeAssetAssociation = withAuth(async (
     user,
     { tenant },
@@ -3608,26 +3614,30 @@ export const removeAssetAssociation = withAuth(async (
 ): Promise<void | AssetActionError> => {
     const { knex } = await createTenantKnex();
 
-    // Check permission for asset deletion
-    if (!await hasPermission(user, 'asset', 'delete')) {
-        return expectedAssetActionError(new Error('Permission denied: Cannot remove asset associations'))!;
-    }
-
     try {
-        await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const announce = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            const mayDeleteAssets = await hasPermission(user, 'asset', 'delete', trx);
+            if (!mayDeleteAssets && (entity_type !== 'ticket' || user.user_type !== 'internal'
+                || !await hasPermission(user, 'asset', 'read', trx)
+                || !await hasPermission(user, 'ticket', 'update', trx))) {
+                throw new Error('Permission denied: Cannot remove asset associations');
+            }
             await authorizeAssetLinkedRecord(trx, tenant, user, {
-                assetId: asset_id, assetAction: 'delete', entityType: entity_type,
+                assetId: asset_id, assetAction: mayDeleteAssets ? 'delete' : 'read', entityType: entity_type,
                 entityId: entity_id, entityAction: 'update',
             });
 
-            await tenantScopedTable(trx, 'asset_associations', tenant)
+            const removed = await tenantScopedTable(trx, 'asset_associations', tenant)
                 .where({
                     asset_id,
                     entity_id,
                     entity_type
                 })
                 .delete();
+            // Without `asset:delete`, a link that was not there announces nothing.
+            return mayDeleteAssets || removed > 0;
         });
+        if (!announce) return;
 
         const occurredAt = new Date().toISOString();
         await publishWorkflowEvent({
