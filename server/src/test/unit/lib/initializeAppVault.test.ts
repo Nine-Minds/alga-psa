@@ -27,7 +27,10 @@ vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', () => ({}));
 vi.mock('server/src/lib/jobs', () => ({}));
 vi.mock('../../../lib/validation/emailConfigValidation', () => ({ validateEmailConfiguration: () => ({ warnings: [] }) }));
 vi.mock('../../../lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ initializeNotificationAccumulator: vi.fn() }));
-vi.mock('@alga-psa/email', () => ({ TenantEmailService: {} }));
+vi.mock('@alga-psa/email', () => ({
+  TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
+  sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
+}));
 vi.mock('@alga-psa/tenancy/server', () => ({ buildTenantPortalUrl: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({}));
 vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({}));

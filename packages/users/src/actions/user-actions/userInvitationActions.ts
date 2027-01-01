@@ -3,6 +3,7 @@
 import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext } from '@alga-psa/db';
 import { UserInvitationService } from '../../services/UserInvitationService';
 import { getSystemEmailService, TenantEmailService, sendTeamInvitationEmail } from '@alga-psa/email';
+import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
 import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
 import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { withAuth, type AuthContext } from '@alga-psa/auth';

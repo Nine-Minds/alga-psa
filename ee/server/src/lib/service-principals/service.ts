@@ -1,5 +1,6 @@
 import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import crypto from 'node:crypto';
+import { lockClientPortalMutations } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { servicePrincipalDb as tenantDb } from './tables';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -322,6 +323,7 @@ export async function updateServicePrincipal(
     const db = tenantDb(trx, tenant);
     if (input.roleIds !== undefined) {
       await lockTenantPrincipals(trx, tenant);
+      await lockClientPortalMutations(trx, tenant);
       const roleIds = await validateMspRoleIds(db, input.roleIds);
       await assertMspRoleGrantsWithinActorPermissions(actorUserId, tenant, trx, roleIds, userId);
       await db.table('user_roles').where({ user_id: userId }).del();

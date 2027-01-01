@@ -15,6 +15,7 @@ vi.mock('@alga-psa/db', () => ({
       const query = {
         where: () => query,
         whereRaw: () => query,
+        whereNot: () => query,
         forUpdate: () => query,
         first: async () => name === 'users' ? fixture.existingUser : fixture.pending,
         update: fixture.update,

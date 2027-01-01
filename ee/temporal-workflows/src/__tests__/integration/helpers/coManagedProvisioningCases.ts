@@ -347,7 +347,17 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       expect(attempts.filter(result => result.success)).toHaveLength(1);
       expect(attempts.find(result => !result.success)).toMatchObject({ errorCode: 'CO_MANAGED_SEAT_LIMIT' });
       const pending = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
-      expect((await completeUserInvitationSetup(pending.token, 'ValidPassword!2026')).success).toBe(true);
+      const refresh = () => invite(` ${pending.email.toUpperCase()} `);
+      delivery.send.mockRejectedValueOnce(new Error('test transport unavailable'));
+      expect(await refresh()).toMatchObject({ success: false });
+      const afterFailure = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
+      expect(afterFailure.token).not.toBe(pending.token);
+      expect(afterFailure.used_at).toBeNull();
+      expect(await refresh()).toMatchObject({ success: true, invitationId: next.invitationId });
+      const refreshed = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
+      expect(refreshed.token).not.toBe(afterFailure.token);
+      expect((await completeUserInvitationSetup(pending.token, 'ValidPassword!2026')).success).toBe(false);
+      expect((await completeUserInvitationSetup(refreshed.token, 'ValidPassword!2026')).success).toBe(true);
       expect(await customer.table('users').where({ user_type: 'internal', is_inactive: false })).toHaveLength(2);
       expect(appliance.check).not.toHaveBeenCalled();
       expect(rolloutFlag).not.toHaveBeenCalled();

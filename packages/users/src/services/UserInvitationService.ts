@@ -114,6 +114,15 @@ export class UserInvitationService {
             expires_at: expiresAt
           });
 
+        // A legacy address can have several pending rows. Keep the refreshed
+        // reservation and invalidate older ordinary invitations for that identity.
+        await tenantDb(trx, tenant).table('user_invitations')
+          .where({ email_normalized: normalizedEmail, used_at: null })
+          .whereNot('invitation_id', existingInvitation.invitation_id)
+          .where('expires_at', '>', trx.fn.now())
+          .whereRaw("metadata->>'co_managed_seat_assignment_id' IS NULL AND metadata->>'co_managed_initial_admin' IS NULL")
+          .update({ used_at: trx.fn.now() });
+
         return {
           success: true,
           invitationId: existingInvitation.invitation_id,
