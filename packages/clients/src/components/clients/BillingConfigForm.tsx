@@ -262,7 +262,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                 <CustomSelect
                     id="client-invoice-template-select"
                     label={t('billingConfigForm.invoiceTemplate', { defaultValue: 'Invoice template' })}
-                    value={billingConfig.invoice_template_id || (defaultTemplate?.template_id || '')}
+                    value={billingConfig.invoice_template_id ?? ''}
+                    allowClear
                     placeholder={!billingConfig.invoice_template_id && defaultTemplate 
                         ? t('billingConfigForm.usingDefaultTemplate', { defaultValue: 'Using default template: {{name}}', name: defaultTemplate.name })
                         : t('billingConfigForm.invoiceTemplateHelp', { defaultValue: 'Select a template or use default' })}

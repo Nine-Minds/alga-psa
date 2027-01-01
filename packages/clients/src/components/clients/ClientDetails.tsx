@@ -68,6 +68,7 @@ import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
+  UserFacingError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -1250,7 +1251,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     try {
       const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
       if (isClientActionError(updatedClient)) {
-        throw new Error(getErrorMessage(updatedClient));
+        throw new UserFacingError(getErrorMessage(updatedClient));
       }
 
       setEditedClient(prevClient => {

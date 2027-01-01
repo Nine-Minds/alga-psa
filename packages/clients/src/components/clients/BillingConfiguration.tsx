@@ -44,6 +44,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
@@ -59,23 +60,34 @@ interface BillingConfigurationProps {
 const isReturnedActionError = (value: unknown) =>
     isActionMessageError(value) || isActionPermissionError(value);
 
-const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, contacts = [] }) => {
+const normalizeGeneralBillingFields = (fields: Partial<IClient>) => ({
+    // Legacy free text follows the tenant default, matching due-date calculation.
+    payment_terms: paymentTermIdSchema.safeParse(fields.payment_terms).data ?? '',
+    preferred_payment_method: fields.preferred_payment_method || '',
+    auto_invoice: fields.auto_invoice || false,
+    invoice_delivery_method: fields.invoice_delivery_method || '',
+    billing_contact_id: fields.billing_contact_id || '',
+    billing_email: fields.billing_email || '',
+    region_code: fields.region_code || null,
+    default_currency_code: fields.default_currency_code || 'USD',
+});
+
+const normalizeTemplateId = (templateId?: string | null) => templateId?.trim() || null;
+
+// A different target gets a fresh draft and saved baselines.
+const BillingConfiguration: React.FC<BillingConfigurationProps> = (props) => (
+    <ClientBillingConfiguration key={props.client.client_id} {...props} />
+);
+
+const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, contacts = [] }) => {
     const { t } = useTranslation('msp/clients');
     const [activeTab, setActiveTab] = useState('general');
-    const [billingConfig, setBillingConfig] = useState({
-        // '' = unset: follows the tenant default. Legacy free text is treated as unset,
-        // matching due-date calculation, and is replaced with '' on save.
-        payment_terms: paymentTermIdSchema.safeParse(client.payment_terms).data ?? '',
-        credit_limit: client.credit_limit || 0,
-        preferred_payment_method: client.preferred_payment_method || '',
-        auto_invoice: client.auto_invoice || false,
-        invoice_delivery_method: client.invoice_delivery_method || '',
-        invoice_template_id: client.invoice_template_id || '',
-        billing_contact_id: client.billing_contact_id || '',
-        billing_email: client.billing_email || '',
-        region_code: client.region_code || null,
-        default_currency_code: client.default_currency_code || 'USD',
-    });
+    const [savedGeneralFields, setSavedGeneralFields] = useState(() => normalizeGeneralBillingFields(client));
+    const [savedTemplateId, setSavedTemplateId] = useState(() => normalizeTemplateId(client.invoice_template_id));
+    const [billingConfig, setBillingConfig] = useState(() => ({
+        ...savedGeneralFields,
+        invoice_template_id: savedTemplateId ?? '',
+    }));
 
     const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -198,18 +210,12 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             return;
         }
         setIsSavingBillingConfig(true);
+        setErrorMessage(null);
         try {
-            const {
-                payment_terms,
-                preferred_payment_method,
-                auto_invoice,
-                invoice_delivery_method,
-                billing_contact_id,
-                billing_email,
-                invoice_template_id,
-                region_code,
-                default_currency_code,
-            } = billingConfig;
+            const generalFields = normalizeGeneralBillingFields(billingConfig);
+            const generalFieldsChanged = (Object.keys(generalFields) as (keyof typeof generalFields)[])
+                .some((field) => generalFields[field] !== savedGeneralFields[field]);
+            const templateId = normalizeTemplateId(billingConfig.invoice_template_id);
 
             // First, because the server can refuse it: nothing else is saved when it does.
             if (copyRecipients && copyRecipientsChanged) {
@@ -225,30 +231,24 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 setCopyRecipientsChanged(false);
             }
 
-            if (canUpdateBilling && invoice_template_id !== client.invoice_template_id) {
-                const result = await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
+            if (templateId !== savedTemplateId) {
+                const result = await setClientTemplateAsync(client.client_id, templateId);
                 if (isReturnedActionError(result)) {
                     setErrorMessage(getErrorMessage(result));
                     return;
                 }
+                setSavedTemplateId(templateId);
             }
 
-            await onSave({
-                payment_terms,
-                preferred_payment_method,
-                auto_invoice,
-                invoice_delivery_method,
-                billing_contact_id,
-                billing_email,
-                region_code,
-                default_currency_code
-            });
-
-
+            if (generalFieldsChanged) {
+                await onSave(generalFields);
+                setSavedGeneralFields(generalFields);
+            }
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
         } catch (error) {
-            const message = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
+            const fallback = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
+            const message = userFacingErrorMessage(error, fallback);
             setErrorMessage(message);
             handleError(error, message);
         } finally {
