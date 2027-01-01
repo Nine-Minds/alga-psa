@@ -94,6 +94,7 @@ vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview',
   UnresolvedChargeReview: () => null,
 }));
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickViewTags: vi.fn(async () => []),
   getProjectClientQuickView: vi.fn(),
   getProjectClientQuickViewContacts: vi.fn(),
   getProjectClientLocationsQuickView: vi.fn(),

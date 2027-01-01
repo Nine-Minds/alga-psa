@@ -14,6 +14,7 @@ import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import {
   getProjectClientQuickView,
+  getProjectClientQuickViewTags,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
@@ -85,6 +86,7 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
       loadClientQuickViewContacts: loadQuickViewContacts,
       loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
       updateClientQuickView: updateProjectClientQuickView,

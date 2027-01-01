@@ -15,13 +15,12 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { TagManager } from '@alga-psa/tags/components';
-import { searchProjectClientsForPicker, getProjectEditAccess, updateProject, getProjectStatuses } from '../actions/projectActions';
+import { searchProjectClientsForPicker, getProjectEditAccess, getProjectContactOptions, updateProject, getProjectStatuses } from '../actions/projectActions';
 import { releaseAllProjectStaging } from '../actions/stagingActions';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { loadServiceOptions } from '../lib/serviceOptions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
-import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { findTagsByEntityId, isTagActionError } from '@alga-psa/tags/actions';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { toast } from 'react-hot-toast';
@@ -67,7 +66,6 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   onCancel,
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
-  const { getContactsByClient, getAllContacts } = useClientIntegration();
   // Initialize tag permissions for project tags
   useTagPermissions(['project']);
   
@@ -78,7 +76,9 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   const restrictedFields = editAccess?.projectId === initialProject.project_id ? editAccess.restrictedFields : null;
   const isRestricted = (field: keyof IProject) => !restrictedFields || restrictedFields.includes(field);
   const isVisible = (field: typeof EDITABLE_PROJECT_FIELDS[number]) => Object.hasOwn(initialProject, field);
-  const showContact = canSelectClient && isVisible('contact_name_id');
+  // Edit access describes the assignment field. Detail hydration may omit the current contact.
+  const canEditContact = canSelectClient && !isRestricted('contact_name_id');
+  const showContact = canSelectClient && (canEditContact || isVisible('contact_name_id'));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -145,23 +145,22 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   }, [initialProject.project_id]);
 
   useEffect(() => {
-    if (!canSelectClient) return;
-    const fetchContacts = async () => {
+    setContacts([]);
+    if (!canEditContact || !project.client_id) return;
+    let cancelled = false;
+    void (async () => {
       try {
-        const contactsData = project.client_id 
-          ? await getContactsByClient(project.client_id)
-          : await getAllContacts();
-          setContacts(contactsData.map((contact): { value: string; label: string } => ({
-            value: contact.contact_name_id,
-            label: contact.full_name
+        const options = await getProjectContactOptions(project.client_id);
+        if (!cancelled) setContacts(options.map(({ contact_name_id, full_name }) => ({
+          value: contact_name_id,
+          label: full_name,
         })));
       } catch (error) {
-        console.error('Error fetching contacts:', error);
-        setContacts([]);
+        if (!cancelled) console.error('Error fetching contacts:', error);
       }
-    };
-    if (showContact) fetchContacts();
-  }, [project.client_id, showContact, getContactsByClient, getAllContacts]);
+    })();
+    return () => { cancelled = true; };
+  }, [project.client_id, canEditContact]);
 
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
@@ -196,7 +195,9 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
     try {
       const patch = Object.fromEntries(EDITABLE_PROJECT_FIELDS
-        .filter((field) => isVisible(field) && !isRestricted(field) && !Object.is(project[field], initialProject[field]))
+        .filter((field) => !isRestricted(field)
+          && (field === 'contact_name_id' ? canEditContact : isVisible(field))
+          && !Object.is(project[field], initialProject[field]))
         .map((field) => [field, project[field]]));
       const statusChanges = statusSettingsRef.current?.getPendingChanges();
       const updatedProject = await updateProject(project.project_id, patch, statusChanges);
@@ -269,7 +270,8 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       ...prev,
       client_id: clientId || '',
       // Reset contact when client changes
-      ...(showContact ? { contact_name_id: null, contact_name: null } : {}),
+      ...(canEditContact && prev.contact_name_id !== undefined
+        ? { contact_name_id: null, contact_name: null } : {}),
     }));
     setHasChanges(true);
     clearErrorIfSubmitted();
@@ -366,14 +368,14 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           {showContact && (<div>
             <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.contactLabel', 'Contact')}</label>
             <CustomSelect
-              value={project.contact_name_id || ''}
+              value={project.contact_name_id}
               disabled={isRestricted('contact_name_id')}
               onValueChange={(value) => {
-                setProject(prev => ({ ...prev, contact_name_id: value }));
+                setProject(prev => ({ ...prev, contact_name_id: value || null }));
                 setHasChanges(true);
                 clearErrorIfSubmitted();
               }}
-              options={contacts}
+              options={[{ value: '', label: t('projectList.noContact', 'No contact') }, ...contacts]}
               placeholder={t('projectEdit.contactPlaceholder', 'Select contact')}
             />
           </div>)}

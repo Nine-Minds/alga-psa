@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import type { IClient, IClientLocation, ClientLocationView, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
+import type { ClientQuickViewContactOption, IClient, IClientLocation, ClientLocationView, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TagManager } from '@alga-psa/tags/components';
@@ -23,7 +23,7 @@ import { FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
 import ClientDefaultContactGroupField from './contact-groups/ClientDefaultContactGroupField';
@@ -182,9 +182,9 @@ export interface ClientDetailsTabContentProps {
   tags: ITag[];
   internalUsers: IUser[];
   isLoadingUsers: boolean;
-  clientActiveContacts: IContact[];
+  clientActiveContacts: ClientQuickViewContactOption[];
   quickViewDefaultContactId?: string;
-  setDefaultContactOptions: React.Dispatch<React.SetStateAction<IContact[]>>;
+  setDefaultContactOptions?: React.Dispatch<React.SetStateAction<IContact[]>>;
   fieldErrors: Record<string, string>;
   /** Plausibility warnings; rendered beneath fields and never gating the save. */
   fieldWarnings?: Record<string, string[]>;
@@ -221,7 +221,7 @@ export interface ClientDetailsTabContentProps {
   onToggleInboundDomainAutoCreate: (domainId: string, enabled: boolean) => void | Promise<void>;
   onAddClientNameAlias: () => void | Promise<void>;
   onRemoveClientNameAlias: (aliasId: string) => void | Promise<void>;
-  onTagsChange: (updatedTags: ITag[]) => void;
+  onTagsChange?: (updatedTags: ITag[]) => void;
   onManageLocations: () => void;
   onSave: () => void | Promise<void>;
   contactGroupsRevision?: number;
@@ -292,6 +292,7 @@ export function ClientDetailsTabContent({
   }, [editedClient.client_id, loadQuickViewLocations]);
   const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
   const readFields = editedClient.quickViewAccess?.redactedFields ?? [];
+  const showTags = !enforceQuickViewAccess || Boolean(editedClient.quickViewAccess && !isClientTagFieldHidden(readFields));
   const writeFields = enforceQuickViewAccess ? editedClient.quickViewAccess?.writeRestrictedFields ?? [] : [];
   const isFieldDisabled = (field: string) => isClientQuickViewFieldHidden(readFields, field)
     || isClientQuickViewFieldHidden(writeFields, field);
@@ -352,7 +353,7 @@ export function ClientDetailsTabContent({
               value={editedClient.properties?.primary_contact_id ?? quickViewDefaultContactId ?? ''}
               onValueChange={onDefaultContactChange}
               disabled={isDefaultContactDisabled}
-              clientId={editedClient.client_id}
+              clientId={enforceQuickViewAccess ? undefined : editedClient.client_id}
               label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
               placeholder={clientActiveContacts.length
                 ? t('clientDetails.selectDefaultContact', { defaultValue: 'Select default contact' })
@@ -370,7 +371,7 @@ export function ClientDetailsTabContent({
                   setIsQuickAddContactOpen(false);
                   return;
                 }
-                setDefaultContactOptions((prevContacts) => {
+                setDefaultContactOptions?.((prevContacts) => {
                   const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
                   if (existingIndex >= 0) {
                     const nextContacts = [...prevContacts];
@@ -723,7 +724,7 @@ export function ClientDetailsTabContent({
             </div>
           </div>
 
-          <div className="space-y-label">
+          {showTags && <div className="space-y-label">
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{t('clientDetails.tags', {
               defaultValue: 'Tags',
             })}</label>
@@ -734,8 +735,9 @@ export function ClientDetailsTabContent({
               initialTags={tags}
               onTagsChange={onTagsChange}
               useInlineInput={isInDrawer}
+              readOnly={enforceQuickViewAccess && (!quickViewCanUpdate || isClientTagFieldHidden(writeFields))}
             />
-          </div>
+          </div>}
         </fieldset>
 
         <div className="space-y-field">

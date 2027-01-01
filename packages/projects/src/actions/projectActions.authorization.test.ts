@@ -638,10 +638,11 @@ describe('project action authorization boundaries', () => {
     const options = await getProjectClientQuickViewContacts('c1');
 
     expect(options).toEqual([{
-      contact_name_id: 'contact-1', full_name: 'Visible contact', email: 'contact@example.test', client_id: 'c1', is_inactive: false,
+      contact_name_id: 'contact-1', full_name: 'Visible contact', email: 'contact@example.test',
     }]);
     expect(JSON.stringify(options)).not.toContain('CLIENT-NAME-CANARY');
     expect(JSON.stringify(options)).not.toContain('CLIENT-LOGO-CANARY');
+    expect(JSON.stringify(options)).not.toContain('PRIVATE-CANARY');
     expect(state.logoUrls).not.toHaveBeenCalled();
     expect(state.getQuickViewClient).not.toHaveBeenCalled();
   });

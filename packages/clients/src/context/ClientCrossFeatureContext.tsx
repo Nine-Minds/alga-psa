@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
-import type { ClientLocationContact, ClientLocationMutation, IClient, IClientLocation, ClientLocationView, IClientWithLocation, ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
+import type { ClientQuickViewContactOption, ClientLocationContact, ClientLocationMutation, IClient, IClientLocation, ClientLocationView, IClientWithLocation, ITicket, ITicketCategory, IBoard, IUser, ITag, ISlaPolicy, SurveyClientSatisfactionSummary, IOnlineMeeting } from '@alga-psa/types';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ClientSoftwareSummaryParams, ClientSoftwareSummaryResponse } from '@alga-psa/types';
 
@@ -196,12 +196,12 @@ export interface ClientCoManagedIntegrationProps {
 export type RenderClientCoManagedIntegration = (props: ClientCoManagedIntegrationProps) => ReactNode;
 
 export interface ClientCrossFeatureCallbacks {
+  /** Read this client's tags under the drawer's client and source-project policies. */
+  loadClientQuickViewTags?: (clientId: string, sourceProjectId?: string) => Promise<ITag[] | ActionMessageError | ActionPermissionError>;
   /** Server boundary for client quick-view reads; checks client and optional source-project access and masks fields. */
   loadClientQuickView?: (clientId: string, sourceProjectId?: string) => Promise<IClientWithLocation | null>;
   /** Minimal, scoped contact options for the quick-view default-contact picker. */
-  loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<Array<{
-    contact_name_id: string; full_name: string; email: string | null; client_id: string; is_inactive: boolean; isDefault?: true;
-  }>>;
+  loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<ClientQuickViewContactOption[]>;
   /** Server boundary for partial quick-view updates; preserves hidden fields and returns a masked row. */
   updateClientQuickView?: (
     clientId: string,

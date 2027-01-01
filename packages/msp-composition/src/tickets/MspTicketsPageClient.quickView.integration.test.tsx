@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import React from 'react';
+import type { IProject, ITag } from '@alga-psa/types';
+import type { ClientDetailsTabContentProps } from '../../../clients/src/components/clients/ClientDetailsTabContent';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
   loadClient: vi.fn(),
+  loadTags: vi.fn(),
+  loadUnscopedTags: vi.fn(),
+  loadTagCatalog: vi.fn(),
+  openDrawer: vi.fn(),
+  replaceDrawer: vi.fn(),
+  renderDetailsForm: false,
   checkContactPermission: vi.fn(),
   fetchContacts: vi.fn(),
   updateClient: vi.fn(),
@@ -16,6 +24,7 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickViewTags: actions.loadTags,
   getProjectClientQuickView: (...args: any[]) => actions.loadClient(...args),
   getProjectClientLocationsQuickView: (...args: any[]) => actions.loadLocations(...args),
   updateProjectClientQuickView: (...args: any[]) => actions.updateClient(...args),
@@ -23,6 +32,7 @@ vi.mock('@alga-psa/projects/actions/projectActions', () => ({
   mutateProjectClientLocationQuickView: (...args: any[]) => actions.mutateLocation(...args),
 }));
 vi.mock('@alga-psa/sla/actions/slaActions', () => ({ getSlaPolicies: vi.fn(async () => []) }));
+vi.mock('@alga-psa/surveys/components/ClientSurveySummaryCard', () => ({ default: () => null }));
 vi.mock('@alga-psa/tickets/components/TicketingDashboardContainer', () => ({
   default: function TicketDashboardHarness(props: any) {
     const [drawer, setDrawer] = React.useState<React.ReactNode>(null);
@@ -30,17 +40,22 @@ vi.mock('@alga-psa/tickets/components/TicketingDashboardContainer', () => ({
   },
 }));
 
-// Keep ClientQuickView real; stub only its large details form and locations UI.
-vi.mock('../../../clients/src/components/clients/ClientDetailsTabContent', () => ({
-  ClientDetailsTabContent: (props: any) => <section>
-    <output data-testid="hydrated-client">{JSON.stringify(props.editedClient)}</output>
-    <button onClick={() => props.onFieldChange('client_name', 'Authorized edit')}>Edit client</button>
-    <button onClick={() => props.onFieldChange('properties.industry', 'Updated industry')}>Edit industry</button>
-    <button onClick={props.onSave}>Save client</button>
-    <button onClick={props.onManageLocations}>Manage locations</button>
-    <button onClick={props.onAddTicket}>Add ticket</button>
-  </section>,
-}));
+// Keep edit and location tests focused on the provider. Tag tests mount the details form.
+vi.mock('../../../clients/src/components/clients/ClientDetailsTabContent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../clients/src/components/clients/ClientDetailsTabContent')>();
+  return {
+    ClientDetailsTabContent: (props: ClientDetailsTabContentProps) => actions.renderDetailsForm
+      ? <actual.ClientDetailsTabContent {...props} />
+      : <section>
+          <output data-testid="hydrated-client">{JSON.stringify(props.editedClient)}</output>
+          <button onClick={() => props.onFieldChange('client_name', 'Authorized edit')}>Edit client</button>
+          <button onClick={() => props.onFieldChange('properties.industry', 'Updated industry')}>Edit industry</button>
+          <button onClick={props.onSave}>Save client</button>
+          <button onClick={props.onManageLocations}>Manage locations</button>
+          <button onClick={props.onAddTicket}>Add ticket</button>
+        </section>,
+  };
+});
 vi.mock('../../../clients/src/components/clients/ClientLocations', () => ({
   default: function ClientLocationsProbe({ loadLocations, mutateLocation }: any) {
     React.useEffect(() => { void loadLocations(); }, [loadLocations]);
@@ -49,7 +64,12 @@ vi.mock('../../../clients/src/components/clients/ClientLocations', () => ({
 }));
 vi.mock('@alga-psa/clients/components/contacts/ContactDetailsView', () => ({ default: () => null }));
 
-vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityId: vi.fn(async () => []) }));
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityId: actions.loadUnscopedTags }));
+vi.mock('@alga-psa/tags/actions', () => ({
+  getAllTags: actions.loadTagCatalog,
+  checkTagPermissions: async () => ({ canAddExisting: false, canCreateNew: false }),
+  isTagActionError: () => false,
+}));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('../../../clients/src/lib/usersHelpers', () => ({ getAllUsersBasicAsync: vi.fn(async () => []) }));
 vi.mock('@shared/interfaces/user.interfaces', () => ({}));
@@ -70,7 +90,14 @@ vi.mock('@alga-psa/clients/actions/clientNameAliasActions', () => ({
 }));
 vi.mock('@alga-psa/clients/actions/inboundTicketDestinationActions', () => ({ listInboundTicketDestinationOptions: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions/entraClientSyncActions', () => ({ startClientEntraSync: vi.fn() }));
-vi.mock('@alga-psa/ui', () => ({ handleError: vi.fn(), useDrawer: () => ({}), DeleteEntityDialog: () => null }));
+vi.mock('@alga-psa/ui', () => {
+  const ClientDrawerContext = React.createContext<React.ContextType<typeof import('@alga-psa/ui').ClientDrawerContext>>(undefined);
+  return {
+    handleError: vi.fn(), DeleteEntityDialog: () => null, ClientDrawerContext,
+    useDrawer: () => ({ openDrawer: actions.openDrawer, replaceDrawer: actions.replaceDrawer }),
+    useClientDrawer: () => React.useContext(ClientDrawerContext),
+  };
+});
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: (error: any) => String(error), isActionMessageError: () => false, isActionPermissionError: () => false,
 }));
@@ -79,7 +106,8 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({ default: ({ tabs }: any) => <>{tabs.map((tab: any) => <div key={tab.id}>{tab.content}</div>)}</> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, title }: any) => isOpen ? <section aria-label={title}>{children}</section> : null,
-  DialogContent: ({ children }: any) => <div>{children}</div>,
+  DialogContent: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogFooter: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/EntityImageUpload', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
@@ -91,17 +119,61 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: act
 vi.mock('@alga-psa/ui/hooks', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionContainer: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
-vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
+vi.mock('@alga-psa/user-composition/actions', () => ({ getUserAvatarUrlsBatchAction: vi.fn() }));
+vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
+vi.mock('@alga-psa/ui/components/FieldWarnings', () => ({ FieldWarnings: () => null }));
+vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
+vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
+vi.mock('../../../clients/src/components/clients/ClientLanguagePreference', () => ({ ClientLanguagePreference: () => null }));
+vi.mock('../../../clients/src/components/clients/contact-groups/ClientDefaultContactGroupField', () => ({ default: () => null }));
+vi.mock('../../../clients/src/components/clients/contact-groups/ClientContactGroupsTab', () => ({ default: () => null }));
+// Projects mounts the full provider. Stub feature modules unrelated to the client drawer.
+vi.mock('./renderQuickAddAssetPicker', () => ({ renderQuickAddAssetPicker: () => null }));
+vi.mock('../clients/useTicketDetailsDrawer', () => ({ useTicketDetailsDrawer: () => vi.fn() }));
+vi.mock('../clients/useOpportunityDetailsDrawer', () => ({ useOpportunityDetailsDrawer: () => vi.fn() }));
+vi.mock('../clients/MspQuickViewLocationEquipment', () => ({ default: () => null }));
+vi.mock('@alga-psa/tickets/actions/optimizedTicketActions', () => ({ getTicketFormOptions: vi.fn() }));
+vi.mock('@alga-psa/scheduling/actions/appointmentRequestManagementActions', () => ({ getTeamsMeetingCapability: vi.fn() }));
+vi.mock('@alga-psa/scheduling/actions/onlineMeetingSchedulingActions', () => ({ scheduleTeamsMeeting: vi.fn() }));
+vi.mock('@alga-psa/scheduling/actions/onlineMeetingArtifactActions', () => ({ refreshMeetingRecordings: vi.fn() }));
+vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getClientSoftwareSummary: vi.fn() }));
+vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({ hasAssetAuditReadAccess: vi.fn() }));
+vi.mock('@alga-psa/reporting/actions/clientServiceSummaryActions', () => ({ hasClientServiceSummaryAccess: vi.fn() }));
+vi.mock('@alga-psa/ui/components/ClientNameCell', () => ({ default: ({ children }: React.PropsWithChildren) => <>{children}</> }));
 vi.mock('@radix-ui/themes', () => ({ Heading: ({ children }: any) => <h1>{children}</h1> }));
 vi.mock('../../../clients/src/components/clients/useEntraSyncPermission', () => ({ useEntraSyncPermission: () => ({ canManage: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: actions.routerPush }) }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() }, toast: { success: vi.fn(), error: vi.fn() } }));
 
 import MspTicketsPageClient from './MspTicketsPageClient';
+import { MspClientDrawerProvider } from '../clients/MspClientDrawerProvider';
+import { ProjectClientCell } from '../../../projects/src/components/ProjectClientCell';
+import { useClientDrawer } from '@alga-psa/ui';
+import { TagProvider } from '@alga-psa/tags/context';
+
+const ticketsPageProps = {
+  consolidatedData: {
+    options: {
+      statusOptions: [], priorityOptions: [], boardOptions: [], agentOptions: [], categories: [],
+      categoryAliases: {}, retainedCategoryIds: [], users: [], contactTagDefinitions: [],
+      clientTagDefinitions: [], tags: [],
+    },
+    tickets: [], totalCount: 0,
+  },
+  currentUser: {
+    user_id: 'reader-1', first_name: 'Drawer', last_name: 'Reader', email: 'reader@example.invalid', tenant: 'tenant-1',
+  },
+} satisfies React.ComponentProps<typeof MspTicketsPageClient>;
 
 describe('MSP tickets client drawer integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actions.renderDetailsForm = false;
+    actions.loadTags.mockResolvedValue([]);
+    actions.loadUnscopedTags.mockResolvedValue([]);
+    actions.loadTagCatalog.mockResolvedValue([]);
     actions.checkContactPermission.mockReturnValue(new Promise(() => {}));
     actions.fetchContacts.mockResolvedValue({ ok: true, json: async () => [] });
     vi.stubGlobal('fetch', actions.fetchContacts);
@@ -121,7 +193,7 @@ describe('MSP tickets client drawer integration', () => {
   it('keeps secure edit, location and ticket actions available while the contact HTTP request is pending', async () => {
     const pendingContacts = new Promise<Response>(() => {});
     actions.fetchContacts.mockReturnValue(pendingContacts);
-    render(<MspTicketsPageClient {...({} as any)} />);
+    render(<MspTicketsPageClient {...ticketsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
 
     const client = await screen.findByTestId('hydrated-client');
@@ -151,7 +223,7 @@ describe('MSP tickets client drawer integration', () => {
       client_id: 'client-selected-by-ticket', client_name: 'Readonly client', client_type: 'company', properties: {},
       quickViewAccess: { redactedFields: [], canUpdate: false, canDelete: false, canManageLocations: false, canCreateTicket: false },
     });
-    render(<MspTicketsPageClient {...({} as any)} />);
+    render(<MspTicketsPageClient {...ticketsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
 
     expect((await screen.findByTestId('hydrated-client')).textContent).toContain('Readonly client');
@@ -174,7 +246,7 @@ describe('MSP tickets client drawer integration', () => {
       client_id: 'client-selected-by-ticket', client_name: null, client_type: 'company', properties: { industry: 'Updated industry' },
       quickViewAccess: { redactedFields: ['client_name'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true },
     });
-    render(<MspTicketsPageClient {...({} as any)} />);
+    render(<MspTicketsPageClient {...ticketsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
 
     const hydratedClient = await screen.findByTestId('hydrated-client');
@@ -196,4 +268,65 @@ describe('MSP tickets client drawer integration', () => {
     expect((await screen.findByTestId('hydrated-client')).textContent).toContain('"client_name":null');
     expect(screen.getByTestId('hydrated-client').textContent).not.toContain('Stored client name');
   });
+
+  it.each([
+    { host: 'Projects', restricted: true },
+    { host: 'Projects', restricted: false },
+    { host: 'Tickets', restricted: true },
+    { host: 'Tickets', restricted: false },
+  ])('enforces tag visibility in the $host drawer with restricted tags $restricted', async ({ host, restricted }) => {
+    const tag: ITag = {
+      tagged_id: 'client-selected-by-ticket', tag_id: 'mapping-1', tagged_type: 'client',
+      tenant: 'tenant-1', tag_text: 'Tag visibility canary',
+    };
+    actions.renderDetailsForm = true;
+    const client = {
+      client_id: tag.tagged_id, client_name: 'Authorized client', client_type: 'company', properties: {},
+      quickViewAccess: { redactedFields: restricted ? ['fields.clients.tags'] : [], canUpdate: true },
+    };
+    actions.loadClient.mockResolvedValue(client);
+    actions.loadTags.mockResolvedValue(restricted ? [] : [tag]);
+    // A general tag requester with a stale result must never populate this drawer.
+    actions.loadUnscopedTags.mockResolvedValue([tag]);
+
+    if (host === 'Projects') {
+      render(<MspClientDrawerProvider><ProjectClientEntry /></MspClientDrawerProvider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Authorized client' }));
+      await waitFor(() => expect(actions.replaceDrawer).toHaveBeenCalledOnce());
+      render(<TagProvider>{actions.replaceDrawer.mock.calls[0][0]}</TagProvider>);
+    } else {
+      render(<TagProvider><MspTicketsPageClient {...ticketsPageProps} /></TagProvider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
+    }
+
+    await screen.findByDisplayValue('Authorized client');
+    expect(JSON.stringify(await actions.loadClient.mock.results[0].value)).not.toContain(tag.tag_text);
+    if (restricted) {
+      expect.soft(screen.queryByText(tag.tag_text)).toBeNull();
+      expect.soft(screen.queryByText('Tags', { exact: true })).toBeNull();
+      expect(actions.loadTags).not.toHaveBeenCalled();
+      expect(actions.loadTagCatalog).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText(tag.tag_text)).toBeTruthy();
+      expect(actions.loadTags).toHaveBeenCalledWith(tag.tagged_id, host === 'Projects' ? 'project-1' : undefined);
+      expect(JSON.stringify(await actions.loadTags.mock.results[0].value)).toContain(tag.tag_text);
+    }
+    expect(actions.loadUnscopedTags).not.toHaveBeenCalled();
+  });
 });
+
+
+function ProjectClientEntry() {
+  const drawer = useClientDrawer();
+  const project = {
+    project_id: 'project-1', project_name: 'Project one',
+    client_id: 'client-selected-by-ticket', client_name: 'Authorized client',
+    description: null, start_date: null, end_date: null, created_at: new Date(), updated_at: new Date(),
+    wbs_code: 'TEST', project_number: 'TEST-1', status: 'open', is_inactive: false, tenant: 'tenant-1',
+  } satisfies IProject;
+  return <ProjectClientCell
+    project={project}
+    clients={[{ client_id: project.client_id, client_name: project.client_name, client_type: 'company', is_inactive: false, logoUrl: null }]}
+    onOpenClient={(clientId, projectId) => drawer?.openClientDrawer(clientId, { projectId })}
+  />;
+}

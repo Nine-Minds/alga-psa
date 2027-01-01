@@ -5,7 +5,7 @@ import knexLib, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
-import { getProject } from '../actions/projectActions';
+import { getProject, getProjectMetadata } from '../actions/projectActions';
 import ProjectModel from '../models/project';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 
@@ -58,7 +58,7 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOrigina
 vi.mock('../actions/projectActions', async (importOriginal) => {
   const actions = await importOriginal<typeof import('../actions/projectActions')>();
   state.update.mockImplementation(actions.updateProject);
-  return { ...actions, updateProject: state.update, getProjectStatuses: async () => [], getProjectMetadata: async () => ({ phases: [] }) };
+  return { ...actions, updateProject: state.update, getProjectStatuses: async () => [] };
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
@@ -69,14 +69,8 @@ vi.mock('../lib/serviceOptions', () => ({ loadServiceOptions: async () => [] }))
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityId: async () => [], isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsersBasic: async () => [], findUserById: async () => null }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: async () => [], getUserAvatarUrlsBatchAction: vi.fn() }));
-vi.mock('../context/ClientIntegrationContext', () => ({
-  useClientIntegration: () => ({
-    getContactsByClient: async (clientId: string) => state.db!('contacts')
-      .where({ tenant: state.tenant, client_id: clientId }).select('contact_name_id', 'full_name'),
-    getAllContacts: async () => [],
-  }),
-}));
 vi.mock('./ClientPortalConfigEditor', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/QuickAddStatus', () => ({ QuickAddStatus: () => null }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
@@ -208,11 +202,11 @@ it.each([true, false])('saves and reopens a second-page selection with client re
   expect(await screen.findByText(authorized ? 'Paging Branch 25' : 'Paging Branch 00')).toBeTruthy();
 });
 
-async function assignSourceContact() {
+async function assignSourceContact(isInactive = false) {
   const contactId = randomUUID();
   await fixture('contacts').insert({
     tenant: state.tenant, contact_name_id: contactId, client_id: sourceId,
-    full_name: 'Source-only contact', email: 'source-contact@example.invalid',
+    is_inactive: isInactive, full_name: 'Source-only contact', email: 'source-contact@example.invalid',
   });
   await fixture('projects').where({ tenant: state.tenant, project_id: projectId }).update({ contact_name_id: contactId });
   return contactId;
@@ -313,10 +307,14 @@ const readStoredOrder = () => db('project_status_mappings')
   .where({ tenant: state.tenant, project_id: projectId })
   .whereNull('phase_id').orderBy('display_order').pluck('project_status_mapping_id');
 
+async function loadDetailProject() {
+  const metadata = await getProjectMetadata(projectId);
+  if (!('project' in metadata)) throw new Error('Could not load project metadata');
+  return metadata.project;
+}
+
 async function renderAndReorder(firstMappingId: string) {
-  const project = await getProject(projectId);
-  if (!project || !('project_id' in project)) throw new Error('Could not load project');
-  const initial = project;
+  const initial = await loadDetailProject();
   const onSave = vi.fn();
   function Editor() {
     const [open, setOpen] = React.useState(true);
@@ -345,7 +343,7 @@ async function saveEditor() {
 }
 
 it('keeps committed column order and the editor draft on rejected reassignment, then saves the corrected draft', async () => {
-  const contactId = await assignSourceContact();
+  const contactId = await assignSourceContact(true);
   state.hideProjectContact = true;
   const order = await commitStatusFixture();
   const onSave = await renderAndReorder(order[0]);
@@ -388,8 +386,8 @@ it('saves a status-only reorder with the existing client and contact intact', as
   expect(onSave).toHaveBeenCalledTimes(1);
 });
 
-it('saves a compatible replacement contact and the reordered columns together', async () => {
-  await assignSourceContact();
+it.each([false, true])('saves a compatible replacement and reordered columns with an inactive source contact %s', async (inactive) => {
+  await assignSourceContact(inactive);
   const destinationContact = randomUUID();
   await fixture('contacts').insert({
     tenant: state.tenant, contact_name_id: destinationContact, client_id: destinationId,
@@ -406,6 +404,32 @@ it('saves a compatible replacement contact and the reordered columns together', 
   expect(await readStoredOrder()).toEqual([...order].reverse());
   expect(await readStoredProject()).toEqual({ client_id: destinationId, contact_name_id: destinationContact, description: null });
   expect(onSave).toHaveBeenCalledTimes(1);
+  expect(await loadDetailProject()).toMatchObject({ client_id: destinationId, contact_name_id: destinationContact });
+});
+
+it('can clear an inactive assignment and move the project from its detail editor', async () => {
+  const inactiveContact = await assignSourceContact(true);
+  const initial = await loadDetailProject();
+  expect(JSON.stringify(initial)).not.toContain(inactiveContact);
+  const onSave = vi.fn();
+  const editor = render(<ProjectDetailsEdit initialProject={initial} onSave={onSave} onCancel={vi.fn()} />);
+
+  const picker = await screen.findByRole('combobox', { name: /select contact/i });
+  await waitFor(() => expect(picker).toHaveProperty('disabled', false));
+  fireEvent.keyDown(picker, { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'No contact' }));
+  await selectDestinationClient();
+  await saveEditor();
+
+  expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, {
+    client_id: destinationId, contact_name_id: null,
+  }, undefined);
+  expect(onSave).toHaveBeenCalledOnce();
+  editor.unmount();
+  const reopened = await loadDetailProject();
+  expect(reopened).toMatchObject({ client_id: destinationId, contact_name_id: null });
+  render(<ProjectDetailsEdit initialProject={reopened} onSave={vi.fn()} onCancel={vi.fn()} />);
+  expect(await screen.findByText('Paging Branch 25')).toBeTruthy();
 });
 
 it('rejects a newly restricted project field without committing the reordered columns', async () => {

@@ -21,6 +21,7 @@ import {
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import {
   getProjectClientQuickView,
+  getProjectClientQuickViewTags,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
@@ -100,6 +101,7 @@ export function AlgaDeskClientCrossFeatureProvider({ children }: { children: Rea
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
       loadClientQuickViewContacts: loadQuickViewContacts,
       loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
       updateClientQuickView: updateProjectClientQuickView,

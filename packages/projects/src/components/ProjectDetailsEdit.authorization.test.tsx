@@ -18,7 +18,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../actions/projectActions', () => ({
   updateProject: state.update,
   searchProjectClientsForPicker: state.searchClients,
-  getProjectEditAccess: state.editAccess,
+  getProjectContactOptions: state.contacts, getProjectEditAccess: state.editAccess,
   getProjectStatuses: async () => [{ status_id: 'open', name: 'Open' }, { status_id: 'ready', name: 'Ready' }],
 }));
 vi.mock('../actions/stagingActions', () => ({ releaseAllProjectStaging: vi.fn() }));
@@ -29,9 +29,6 @@ vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityId: async () => [], i
 vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: async () => [], getUserAvatarUrlsBatchAction: vi.fn() }));
-vi.mock('../context/ClientIntegrationContext', () => ({
-  useClientIntegration: () => ({ getContactsByClient: state.contacts, getAllContacts: state.contacts }),
-}));
 vi.mock('./settings/projects/ProjectTaskStatusSettings', () => ({ ProjectTaskStatusSettings: () => null }));
 vi.mock('./ClientPortalConfigEditor', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));

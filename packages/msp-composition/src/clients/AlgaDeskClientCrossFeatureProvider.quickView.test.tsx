@@ -12,6 +12,7 @@ const quickViewActions = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
   mutateProjectClientLocationQuickView: vi.fn(async () => undefined),
+  getProjectClientQuickViewTags: vi.fn(async () => []),
   getProjectClientQuickView: (...args: Parameters<typeof quickViewActions.loadClient>) => quickViewActions.loadClient(...args),
   getProjectClientQuickViewContacts: vi.fn(async () => []),
   updateProjectClientQuickView: (...args: Parameters<typeof quickViewActions.updateClient>) => quickViewActions.updateClient(...args),

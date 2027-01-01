@@ -16,6 +16,7 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectClientQuickViewTags: vi.fn(async () => []),
   getProjectClientQuickView: vi.fn(),
   getProjectClientLocationsQuickView: vi.fn(),
   updateProjectClientQuickView: vi.fn(),

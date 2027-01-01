@@ -35,6 +35,7 @@ import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActi
 import QuickViewLocationEquipment from './MspQuickViewLocationEquipment';
 import {
   getProjectClientQuickView,
+  getProjectClientQuickViewTags,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
@@ -255,6 +256,7 @@ export function MspClientCrossFeatureProvider({
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewTags: getProjectClientQuickViewTags,
       loadClientQuickViewContacts: loadQuickViewContacts,
       loadClientQuickViewLocationContacts: loadQuickViewLocationContacts,
       updateClientQuickView: updateProjectClientQuickView,

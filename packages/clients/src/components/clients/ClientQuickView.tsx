@@ -1,9 +1,8 @@
 'use client';
 
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
-import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
-import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
+import type { ClientQuickViewContactOption, ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
+import { isClientQuickViewFieldHidden, isClientTagFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
 import { IUser } from '@shared/interfaces/user.interfaces';
@@ -131,6 +130,7 @@ function ClientQuickViewContent({
     getSlaPolicies,
     loadClientQuickView,
     loadClientQuickViewContacts,
+    loadClientQuickViewTags,
     updateClientQuickView,
     loadClientQuickViewLocations,
     updateClientQuickViewLocation,
@@ -143,12 +143,13 @@ function ClientQuickViewContent({
   const savedClientRef = useRef<IClient | null>(null);
   const [editedClient, setEditedClient] = useState<IClient | null>(null);
   const access = editedClient?.quickViewAccess;
+  const canReadTags = Boolean(access && !isClientTagFieldHidden(access.redactedFields));
   const [loading, setLoading] = useState(Boolean(resolvedClientId));
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
-  const [defaultContactOptions, setDefaultContactOptions] = useState<Array<IContact & { isDefault?: true }>>([]);
+  const [defaultContactOptions, setDefaultContactOptions] = useState<ClientQuickViewContactOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [slaPolicies, setSlaPolicies] = useState<ISlaPolicy[]>([]);
@@ -270,7 +271,7 @@ function ClientQuickViewContent({
     (async () => {
       try {
         const contacts = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
-        if (!cancelled) setDefaultContactOptions(contacts as Array<IContact & { isDefault?: true }>);
+        if (!cancelled) setDefaultContactOptions(contacts);
       } catch (err) {
         if (cancelled) return;
         console.error('Failed to load client contacts:', err);
@@ -297,11 +298,12 @@ function ClientQuickViewContent({
   }, [internalUsers.length]);
 
   useEffect(() => {
-    if (!editedClient?.client_id) return;
+    setTags([]);
+    if (!editedClient?.client_id || !canReadTags || !loadClientQuickViewTags) return;
     let cancelled = false;
     (async () => {
       try {
-        const clientTags = await findTagsByEntityId(editedClient.client_id, 'client');
+        const clientTags = await loadClientQuickViewTags(editedClient.client_id, sourceProjectId);
         if (isTagActionError(clientTags)) {
           console.error('Error fetching tags:', clientTags);
           return;
@@ -316,7 +318,7 @@ function ClientQuickViewContent({
     return () => {
       cancelled = true;
     };
-  }, [editedClient?.client_id]);
+  }, [client, editedClient?.client_id, canReadTags, loadClientQuickViewTags, sourceProjectId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -413,10 +415,6 @@ function ClientQuickViewContent({
       cancelled = true;
     };
   }, [editedClient?.client_id]);
-
-  const clientActiveContacts = useMemo(() => {
-    return (defaultContactOptions ?? []).filter((contact) => !contact?.is_inactive);
-  }, [defaultContactOptions]);
 
   const updateUnsavedState = useCallback((nextClient: IClient) => {
     setHasUnsavedChanges(JSON.stringify(nextClient) !== JSON.stringify(client));
@@ -624,10 +622,7 @@ function ClientQuickViewContent({
     });
   }, [handleDirectMarkInactive, handleDirectReactivate, updateUnsavedState]);
 
-  const handleDefaultContactChange = useCallback((contactId: string) => {
-    const selected = contactId ? clientActiveContacts.find((contact) => contact.contact_name_id === contactId) : undefined;
-    const selectedName = contactId ? (selected?.full_name ?? '') : '';
-
+  const setDefaultContact = useCallback((contactId: string, selectedName: string) => {
     setEditedClient((prevClient) => {
       if (!prevClient) return prevClient;
       const updatedClient = JSON.parse(JSON.stringify(prevClient)) as IClient;
@@ -637,21 +632,25 @@ function ClientQuickViewContent({
       updateUnsavedState(updatedClient);
       return updatedClient;
     });
-  }, [clientActiveContacts, updateUnsavedState]);
+  }, [updateUnsavedState]);
+
+  const handleDefaultContactChange = useCallback((contactId: string) => {
+    const selected = defaultContactOptions.find((contact) => contact.contact_name_id === contactId);
+    if (selected || !contactId) setDefaultContact(contactId, selected?.full_name ?? '');
+  }, [defaultContactOptions, setDefaultContact]);
 
   const handleQuickViewContactAdded = useCallback(async (contactId: string) => {
     if (!editedClient?.client_id || !loadClientQuickViewContacts) return;
     try {
       const options = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
-      setDefaultContactOptions(options as Array<IContact & { isDefault?: true }>);
-      if (options.some((option) => option.contact_name_id === contactId)) {
-        handleDefaultContactChange(contactId);
-      }
+      setDefaultContactOptions(options);
+      const selected = options.find((option) => option.contact_name_id === contactId);
+      if (selected) setDefaultContact(selected.contact_name_id, selected.full_name);
     } catch (error) {
       setDefaultContactOptions([]);
       handleError(error, 'The contact was created. Reopen the drawer to reload the contact list.');
     }
-  }, [editedClient?.client_id, handleDefaultContactChange, loadClientQuickViewContacts, sourceProjectId]);
+  }, [editedClient?.client_id, loadClientQuickViewContacts, setDefaultContact, sourceProjectId]);
 
   const editedClientRef = useRef(editedClient);
   editedClientRef.current = editedClient;
@@ -1186,12 +1185,11 @@ function ClientQuickViewContent({
                 id={id}
                 enforceQuickViewAccess
                 editedClient={editedClient}
-                tags={tags}
+                tags={canReadTags ? tags : []}
                 internalUsers={internalUsers}
                 isLoadingUsers={isLoadingUsers}
-                clientActiveContacts={clientActiveContacts}
+                clientActiveContacts={defaultContactOptions}
                 quickViewDefaultContactId={defaultContactOptions.find((contact) => contact.isDefault)?.contact_name_id}
-                setDefaultContactOptions={setDefaultContactOptions}
                 fieldErrors={fieldErrors}
                 hasAttemptedSubmit={hasAttemptedSubmit}
                 slaPolicies={slaPolicies}
@@ -1222,7 +1220,7 @@ function ClientQuickViewContent({
                 onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}
                 onAddClientNameAlias={handleAddClientNameAlias}
                 onRemoveClientNameAlias={handleRemoveClientNameAlias}
-                onTagsChange={setTags}
+                onTagsChange={canReadTags ? setTags : undefined}
                 onManageLocations={() => { if (access?.canManageLocations === true) setIsLocationsDialogOpen(true); }}
                 onSave={handleSave}
                 contactGroupsRevision={contactGroupsRevision}

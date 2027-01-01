@@ -9,12 +9,9 @@ const h = vi.hoisted(() => ({
   getContacts: vi.fn(async () => []),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback: string) => fallback ?? key }) }));
-vi.mock('../actions/projectActions', () => ({ updateProject: h.update, getProjectStatuses: async () => [], getProjectEditAccess: async () => ({ restrictedFields: [] }), searchProjectClientsForPicker: vi.fn() }));
+vi.mock('../actions/projectActions', () => ({ updateProject: h.update, getProjectStatuses: async () => [], getProjectContactOptions: h.getContacts, getProjectEditAccess: async () => ({ restrictedFields: [] }), searchProjectClientsForPicker: vi.fn() }));
 vi.mock('../actions/stagingActions', () => ({ releaseAllProjectStaging: vi.fn() }));
 vi.mock('../lib/serviceOptions', () => ({ loadServiceOptions: async () => [] }));
-vi.mock('../context/ClientIntegrationContext', () => ({
-  useClientIntegration: () => ({ getContactsByClient: h.getContacts, getAllContacts: h.getContacts }),
-}));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getAllUsersBasic: async () => [], getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityId: async () => [], isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));

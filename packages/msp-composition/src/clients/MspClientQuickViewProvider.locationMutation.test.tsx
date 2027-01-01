@@ -6,6 +6,7 @@ import type { ClientLocationMutation } from '@alga-psa/clients/context/ClientCro
 import type { ClientLocationView } from '@alga-psa/types';
 
 const secureActions = vi.hoisted(() => ({
+  getProjectClientQuickViewTags: vi.fn(async () => []),
   getProjectClientQuickView: vi.fn(),
   getProjectClientQuickViewContacts: vi.fn(async () => []),
   getProjectClientLocationsQuickView: vi.fn(),

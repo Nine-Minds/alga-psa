@@ -34,6 +34,11 @@ export function isClientQuickViewFieldHidden(redactedFields: readonly string[], 
     ], includeDescendants);
 }
 
+export function isClientTagFieldHidden(redactedFields: readonly string[]): boolean {
+  return isClientQuickViewFieldHidden(redactedFields, 'tags')
+    || isClientQuickViewFieldHidden(redactedFields, 'displayTags');
+}
+
 /** Whether the properties object itself is hidden, excluding redactions of individual aliases inside it. */
 export function isClientQuickViewPropertiesHidden(redactedFields: readonly string[]): boolean {
   return isClientQuickViewFieldHidden(redactedFields, 'properties', false);
