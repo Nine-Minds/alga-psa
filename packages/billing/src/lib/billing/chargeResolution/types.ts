@@ -104,14 +104,6 @@ export interface PoolPeriodState {
 export interface PooledTimeExclusion {
   serviceIds: string[];
   attributedOnly: true;
-  /**
-   * Pooled services whose coverage comes from a row the contract line service
-   * repair created. Time recorded before the repair has no pool draw yet, so it
-   * stays on the hourly charge until a draw covering its date exists: every
-   * recorded minute is on the hourly charge or in the pool ledger, never
-   * neither. See `repairCutover.ts`.
-   */
-  awaitingDrawServiceIds?: string[];
 }
 
 /* ------------------------------------------------------------------ */

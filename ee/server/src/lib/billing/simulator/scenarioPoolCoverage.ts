@@ -44,22 +44,3 @@ export function lineOwnedBucketPoolForService(
   );
   return pools.find((pool) => pool.pool_id === coverage?.poolId);
 }
-
-/**
- * Repaired pooled services whose time is already recorded in the period with
- * no pool draw covering it. Billing keeps that time on the hourly charge until
- * a draw exists; the pool neither absorbs nor charges it.
- */
-export function servicesAwaitingDraw(
-  line: ScenarioLine,
-  timing: { servicePeriodStart: string; servicePeriodEndExclusive: string },
-): Set<string> {
-  if (!line.undrawn_time?.length) return new Set();
-  const start = timing.servicePeriodStart.slice(0, 10);
-  const end = timing.servicePeriodEndExclusive.slice(0, 10);
-  return new Set(
-    (line.undrawn_time ?? [])
-      .filter((entry) => entry.date >= start && entry.date < end)
-      .map((entry) => entry.service_id),
-  );
-}

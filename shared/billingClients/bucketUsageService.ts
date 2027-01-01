@@ -1565,3 +1565,81 @@ export async function computePoolContributionsByService(
     return Array.from(contributions.entries())
         .map(([serviceId, weightedMinutes]) => ({ serviceId, weightedMinutes }));
 }
+
+/**
+ * Settle the pool ledger for time that belongs to a repaired configuration.
+ *
+ * The contract line service repair makes a service count as configured from
+ * its start date. Time entered for it before the repair was never drawn from a
+ * pool, and a pool row another service created in the same period holds only
+ * that service's minutes. Billing takes the repaired service's time off the
+ * hourly charge once a pool covers it, so the pool period must hold it first:
+ * every recorded minute is on the hourly charge or in the ledger, never
+ * neither and never both.
+ *
+ * For each repaired service's entries inside the window this finds or creates
+ * the pool period row the save path would have used, then rebuilds that row
+ * from the recorded time with `calculateBucketUsageRecord`: the same
+ * period-aware configured-service set and weighting as any other
+ * reconciliation. A row that already matches is not written. The caller passes
+ * only repaired services whose repair is in effect for the period, so earlier
+ * periods are never reconciled into the new behaviour.
+ *
+ * Returns the usage ids whose stored totals changed.
+ */
+export async function reconcileRepairedPoolDraws(
+    trx: Knex.Transaction,
+    tenant: string,
+    opts: {
+        clientId: string;
+        contractLineId: string;
+        repairedServiceIds: readonly string[];
+        periodStart: Date;
+        periodEndExclusive: Date;
+    },
+): Promise<string[]> {
+    if (opts.repairedServiceIds.length === 0) return [];
+    const db = tenantDb(trx, tenant);
+    const entries = await db.table('time_entries')
+        .where({ tenant, contract_line_id: opts.contractLineId })
+        .whereRaw(commercialTimeEntrySql('time_entries'))
+        .whereIn('service_id', [...opts.repairedServiceIds])
+        .where('start_time', '>=', opts.periodStart)
+        .where('start_time', '<', opts.periodEndExclusive)
+        .where('billable_duration', '>', 0)
+        .select('service_id', 'start_time');
+
+    const usageIds = new Set<string>();
+    const seen = new Set<string>();
+    for (const entry of entries) {
+        const instant = entry.start_time instanceof Date ? entry.start_time : new Date(String(entry.start_time));
+        const key = `${entry.service_id}:${instant.toISOString().slice(0, 10)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        try {
+            const record = await findOrCreateCurrentBucketUsageRecord(
+                trx, opts.clientId, entry.service_id, instant.toISOString(), opts.contractLineId, tenant,
+            );
+            usageIds.add(record.usage_id);
+        } catch (error) {
+            // A service no pool covers has no ledger to settle.
+            if (error instanceof BucketUsageError && error.code === 'NO_ACTIVE_CONTRACT_LINE') continue;
+            throw error;
+        }
+    }
+
+    const changed: string[] = [];
+    for (const usageId of usageIds) {
+        const stored = await db.table('bucket_usage').where({ usage_id: usageId })
+            .first<{ minutes_used: DbNumeric; overage_minutes: DbNumeric }>('minutes_used', 'overage_minutes');
+        const calculated = await calculateBucketUsageRecord(trx, usageId, tenant);
+        if (
+            stored
+            && toBucketNumber(stored.minutes_used, 'bucket_usage.minutes_used') === calculated.minutesUsed
+            && toBucketNumber(stored.overage_minutes, 'bucket_usage.overage_minutes') === calculated.overageMinutes
+        ) continue;
+        await reconcileBucketUsageRecord(trx, usageId, tenant);
+        changed.push(usageId);
+    }
+    return changed;
+}

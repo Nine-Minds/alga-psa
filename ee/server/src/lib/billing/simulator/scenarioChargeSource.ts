@@ -67,7 +67,7 @@ import {
   resolveScenarioHourlyPricing,
   resolveScenarioUsagePricing,
 } from "./scenarioServicePricing";
-import { configuredScenarioServiceIds, lineOwnedBucketPools, scenarioPoolDefinition, servicesAwaitingDraw } from "./scenarioPoolCoverage";
+import { configuredScenarioServiceIds, lineOwnedBucketPools, scenarioPoolDefinition } from "./scenarioPoolCoverage";
 import {
   baselineFixedRateCents,
   isUnitPricingResolved,
@@ -263,7 +263,6 @@ export class ScenarioChargeSource implements ContractChargeSource {
 
     // Every service the pool absorbs burns its assumed activity into it,
     // weighted by its membership multiplier (1x for a catch-all non-member).
-    const awaitingDraw = servicesAwaitingDraw(line, timing);
     const contributors: Array<{
       service: ScenarioLineService;
       weightedMinutes: number;
@@ -272,8 +271,6 @@ export class ScenarioChargeSource implements ContractChargeSource {
     for (const service of line.services) {
       if (isProductService(service) || seen.has(service.service_id)) continue;
       seen.add(service.service_id);
-      // Time already recorded with no draw yet is on the hourly charge, not in the pool.
-      if (awaitingDraw.has(service.service_id)) continue;
       if (
         resolvePoolForService(definitions, configured, service.service_id)
           ?.poolId !== pool.poolId
@@ -638,10 +635,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
   ): Promise<SuppliedCharge<"hourly"> | null> {
     const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
-    // Repaired coverage with time already recorded and no draw: billing keeps
-    // that time on the hourly charge until a draw exists, so the preview does too.
-    const awaitingDraw = servicesAwaitingDraw(line, timing);
-    const pooled = new Set((exclusion?.serviceIds ?? []).filter((id) => !awaitingDraw.has(id)));
+    const pooled = new Set(exclusion?.serviceIds ?? []);
     const hourlyServices = line.services.filter(
       (service) =>
         !isProductService(service) &&

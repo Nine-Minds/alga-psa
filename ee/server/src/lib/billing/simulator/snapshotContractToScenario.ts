@@ -31,7 +31,6 @@ import type {
 import { loadScenarioUnitPricing } from "./loadScenarioUnitPricing";
 import { toCalendarDateString, toISODate, toPlainDate } from "@alga-psa/core";
 import { tenantDb } from "@alga-psa/db";
-import { commercialTimeEntrySql } from "@alga-psa/types";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
 import { loadClientInvoiceSchedule, loadLineInvoiceSchedules } from "./clientInvoiceSchedule";
@@ -801,10 +800,6 @@ async function buildScenarioLineWithRepairViews(
   }));
   const boundaries = repairBoundaries(anchored);
   if (boundaries.length === 0) return line;
-  const undrawn_time = await loadUndrawnRepairedTime(
-    rest[2], lineRow.contract_line_id,
-    anchored.flatMap(({ config, repair_effective_from }) => repair_effective_from ? [config.serviceId] : []),
-  );
 
   const mainByConfiguration = new Map(
     line.services.flatMap((service) => service.configuration_id ? [[service.configuration_id, service] as const] : []),
@@ -829,49 +824,7 @@ async function buildScenarioLineWithRepairViews(
       },
     });
   }
-  return { ...line, repair_views, ...(undrawn_time.length > 0 ? { undrawn_time } : {}) };
-}
-
-/**
- * Time already recorded for repaired services that no pool draw covers: the
- * days billing keeps on the hourly charge until the draw exists. Both sides
- * match a draw to an entry the same way: the entry's UTC day inside the draw's
- * window, on a pool that covers the service or the line's catch-all pool.
- */
-async function loadUndrawnRepairedTime(
-  db: ReturnType<typeof tenantDb>,
-  contractLineId: string,
-  repairedServiceIds: string[],
-): Promise<Array<{ service_id: string; date: string }>> {
-  if (repairedServiceIds.length === 0) return [];
-  const rows = await db.table("time_entries")
-    .where({ contract_line_id: contractLineId })
-    .whereIn("service_id", repairedServiceIds)
-    .whereRaw(commercialTimeEntrySql("time_entries"))
-    .whereNotExists(function (this: Knex.QueryBuilder) {
-      this.select(1).from("bucket_usage as bu")
-        .whereRaw("bu.tenant = time_entries.tenant")
-        .whereRaw("bu.contract_line_id = time_entries.contract_line_id")
-        .whereRaw("(time_entries.start_time AT TIME ZONE 'UTC')::date between bu.period_start and bu.period_end")
-        .where(function (this: Knex.QueryBuilder) {
-          this.whereIn("bu.bucket_id", function (this: Knex.QueryBuilder) {
-            this.select("clbs.bucket_id").from("contract_line_bucket_services as clbs")
-              .whereRaw("clbs.tenant = time_entries.tenant")
-              .whereRaw("clbs.contract_line_id = time_entries.contract_line_id")
-              .whereRaw("clbs.service_id = time_entries.service_id");
-          }).orWhereIn("bu.bucket_id", function (this: Knex.QueryBuilder) {
-            this.select("clb.bucket_id").from("contract_line_buckets as clb")
-              .whereRaw("clb.tenant = time_entries.tenant")
-              .whereRaw("clb.contract_line_id = time_entries.contract_line_id")
-              .where("clb.covers_all_services", true);
-          });
-        });
-    })
-    .select("service_id", "start_time");
-  return rows.map((row: { service_id: string; start_time: Date | string }) => ({
-    service_id: row.service_id,
-    date: new Date(row.start_time).toISOString().slice(0, 10),
-  }));
+  return { ...line, repair_views };
 }
 
 async function buildScenarioLine(
