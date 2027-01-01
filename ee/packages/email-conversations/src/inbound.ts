@@ -42,6 +42,31 @@ function replay(receipt: Receipt, digest: string | undefined) {
   return digest === receipt.source_sha256 ? accepted : identityConflict;
 }
 
+/** Resolve the deepest conversation named by evidence, and require all other
+ * evidence to be on its ancestor path. A missing ancestor in the headers is OK. */
+async function resolveFollowUpLineage(trx: Knex.Transaction, tenant: string, ids: string[]) {
+  const db = tenantDb(trx, tenant);
+  let lineage: string[] = [];
+  for (const id of ids) {
+    if (lineage.includes(id)) continue;
+    const head = lineage.at(-1);
+    const path: string[] = [];
+    const seen = new Set<string>();
+    let current: string | undefined = id;
+    while (current && current !== head) {
+      if (seen.has(current)) return null;
+      seen.add(current);
+      path.push(current);
+      const parent: Pick<FollowUp, 'source_conversation_id'> | undefined = await db.table<FollowUp>(FOLLOW_UPS).where({ destination_conversation_id: current })
+        .first('source_conversation_id');
+      current = parent?.source_conversation_id;
+    }
+    if (head && current !== head) return null;
+    lineage = [...lineage, ...path.reverse()];
+  }
+  return lineage;
+}
+
 export function createInboundMatcher(
   publish: ReturnType<typeof bindInboundConversationPublisher>,
 ): TicketConversationInboundMatcher['match'] {
@@ -94,15 +119,10 @@ export function createInboundMatcher(
       const target = evidence[0];
       if (!target || evidence.some(({ mailboxId }) => mailboxId !== target.mailboxId)) return invalidEvidence;
 
-      // Only a recorded source/destination pair may reconcile different conversation IDs.
-      // The source also anchors lock ordering when the headers identify only the follow-up.
       const ids = [...new Set(evidence.map(({ conversationId }) => conversationId))];
-      if (ids.length > 2) return invalidEvidence;
-      const links = await db.table<FollowUp>(FOLLOW_UPS).whereIn('destination_conversation_id', ids);
-      const explicitFollowUp = links[0];
-      if (links.length > 1 || (ids.length > 1 && (!explicitFollowUp ||
-        !ids.includes(explicitFollowUp.source_conversation_id)))) return invalidEvidence;
-      const sourceId = explicitFollowUp?.source_conversation_id ?? target.conversationId;
+      const lineage = await resolveFollowUpLineage(trx, tenantId, ids);
+      if (!lineage?.length) return invalidEvidence;
+      const sourceId = lineage[lineage.length - 1];
       if (!sender.success || !auth) return unauthenticated;
       const digest = await loadDigest();
       if (!isRfc822RoutingId(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
@@ -120,38 +140,58 @@ export function createInboundMatcher(
           .where({ conversation_id: conversationId, kind: 'email', owner_type: 'ticket' })
           .first('conversation_id', 'owner_id', 'name', 'audience', 'created_by', 'kind', 'owner_type');
       const source = await loadConversation(trx, sourceId);
-      if (!source) return explicitFollowUp ? followUpUnavailable : invalidEvidence;
-      const policyTicketId = explicitFollowUp?.destination_ticket_id ?? source.owner_id;
+      if (!source) return lineage.length > 1 ? followUpUnavailable : invalidEvidence;
       // Classification can call an AI model. Complete it before taking any row locks.
       const decide = await prepareConversationReplyReopen(trx, input,
-        { ticketId: policyTicketId, sender: sender.data, text: body });
+        { ticketId: source.owner_id, sender: sender.data, text: body });
 
-      let routeToFollowUp = Boolean(explicitFollowUp);
+      let routeToFollowUp = lineage.length > 1;
       try {
         return await withSavepoint(trx, async (writeTrx) => {
           const scoped = tenantDb(writeTrx, tenantId);
-          // Ticket first (also the send/deletion order), then source and destination
-          // channels, then provider. All workers for a pair start at the source ticket.
-          const sourceTicket = await lockConversationTicket(writeTrx, tenantId, source.owner_id);
-          const link = await scoped.table<FollowUp>(FOLLOW_UPS).where({ source_conversation_id: sourceId }).forUpdate().first();
+          // Lock tickets root to leaf, then channels in the same order, then the mailbox.
+          // An original reply and a reply to any descendant take their common locks in the same order.
+          const owners = [];
+          for (const conversationId of lineage) {
+            const conversation = await loadConversation(writeTrx, conversationId);
+            const ticket = conversation && await lockConversationTicket(writeTrx, tenantId, conversation.owner_id);
+            if (!conversation || !ticket) return routeToFollowUp ? followUpUnavailable : invalidEvidence;
+            owners.push({ conversation, ticket });
+          }
+          const { conversation: currentSource, ticket: sourceTicket } = owners[owners.length - 1];
+          if (sourceTicket.ticket_id !== source.owner_id) return invalidEvidence;
+
+          const links = await scoped.table<FollowUp>(FOLLOW_UPS).whereIn('source_conversation_id', lineage)
+            .forUpdate().select('*');
+          const bySource = new Map(links.map((link) => [link.source_conversation_id, link]));
+          const link = bySource.get(sourceId);
           const linkedTicket = link && await lockConversationTicket(writeTrx, tenantId, link.destination_ticket_id);
           const lockChannel = (conversationId: string) => scoped.table<EmailChannel>(CHANNELS)
             .where({ conversation_id: conversationId, mailbox_id: target.mailboxId })
             .forUpdate().first('conversation_id', 'mailbox_id', 'subject', 'root_message_id', 'reference_chain', 'revision');
+
+          for (let index = 0; index < owners.length - 1; index++) {
+            const parent = owners[index];
+            const child = owners[index + 1];
+            const edge = bySource.get(parent.conversation.conversation_id);
+            if (!edge || edge.source_ticket_id !== parent.ticket.ticket_id ||
+              edge.destination_conversation_id !== child.conversation.conversation_id ||
+              edge.destination_ticket_id !== child.ticket.ticket_id ||
+              child.ticket.client_id !== parent.ticket.client_id || child.ticket.board_id !== parent.ticket.board_id ||
+              child.ticket.billing_profile_id !== parent.ticket.billing_profile_id ||
+              child.conversation.audience !== parent.conversation.audience ||
+              !await lockChannel(parent.conversation.conversation_id)) return followUpUnavailable;
+          }
           const sourceChannel = await lockChannel(sourceId);
+          if (!sourceChannel) return routeToFollowUp ? followUpUnavailable : invalidEvidence;
           const linkedChannel = link && await lockChannel(link.destination_conversation_id);
+          const sendingMailbox = await scoped.table('email_sender_addresses').where({ sender_id: target.mailboxId })
+            .forShare().first('email_address');
           const provider = await scoped.table('email_providers').where({ id: providerId }).forUpdate()
             .first('mailbox', 'provider_type');
-          const sendingMailbox = await scoped.table('email_sender_addresses').where({ sender_id: target.mailboxId })
-            .first('email_address');
-          const currentSource = await loadConversation(writeTrx, sourceId);
           const receivingAddress = mailboxAddress.safeParse(provider?.mailbox);
           if (!receivingAddress.success || provider.provider_type !== emailData.provider
             || receivingAddress.data !== sendingMailbox?.email_address?.trim().toLowerCase()) return invalidEvidence;
-          if (!sourceTicket || !currentSource || !sourceChannel || currentSource.owner_id !== sourceTicket.ticket_id) {
-            return explicitFollowUp ? followUpUnavailable : invalidEvidence;
-          }
-
           const now = new Date();
           const operationId = randomUUID();
           const addresses = [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
@@ -175,7 +215,6 @@ export function createInboundMatcher(
           const resolveLinkedDestination = async () => {
             const conversation = link && await loadConversation(writeTrx, link.destination_conversation_id);
             if (!link || link.source_ticket_id !== sourceTicket.ticket_id ||
-              (explicitFollowUp && link.destination_conversation_id !== explicitFollowUp.destination_conversation_id) ||
               !linkedChannel || !linkedTicket || !conversation || conversation.owner_id !== linkedTicket.ticket_id ||
               linkedTicket.client_id !== sourceTicket.client_id || linkedTicket.board_id !== sourceTicket.board_id ||
               linkedTicket.billing_profile_id !== sourceTicket.billing_profile_id ||
@@ -185,11 +224,9 @@ export function createInboundMatcher(
             return { conversation, channel: linkedChannel };
           };
 
-          let destination = explicitFollowUp
-            ? await resolveLinkedDestination()
-            : { conversation: currentSource, channel: sourceChannel };
+          let destination = { conversation: currentSource, channel: sourceChannel };
           const policy = await decide(writeTrx, receivingAddress.data);
-          if (policy?.pastCutoff && !explicitFollowUp) {
+          if (policy?.pastCutoff) {
             routeToFollowUp = true;
             destination = link ? await resolveLinkedDestination()
               : await createConversationFollowUp(writeTrx, tenantId, sourceTicket, currentSource, sourceChannel, now);

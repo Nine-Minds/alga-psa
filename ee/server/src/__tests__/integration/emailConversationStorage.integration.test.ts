@@ -1884,7 +1884,7 @@ describe('S25 inbound email conversations', () => {
   const enabled = { outcome: 'conversation_accepted' };
   const invalid = { outcome: 'quarantined', reason: 'conversation_reply_evidence_invalid' };
 
-  async function world() {
+  async function world(audience: 'organization_private' | 'shared_it' = 'organization_private') {
     // This is the same Enterprise boot entry called by Next instrumentation.
     removeMatcher = registerEmailConversationInboundRuntime();
     const f = await fixture();
@@ -1892,7 +1892,13 @@ describe('S25 inbound email conversations', () => {
     const provider = await table('email_providers').where({ id: f.sender.providerId }).first('mailbox');
     await table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
       .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
-    const first = await f.create();
+    if (audience === 'shared_it') {
+      await table('co_managed_seat_arrangements').insert({
+        tenant: f.tenant, client_id: f.clientId, arrangement_id: randomUUID(),
+        allocation_id: randomUUID(), state: 'active',
+      });
+    }
+    const first = await f.create({ ...f.input(), audience });
     const second = await f.create(f.input(f.sender.mailboxId, 'Second vendor'));
     const issue = async (conversationId: string) => {
       const operationId = randomUUID();
@@ -1917,7 +1923,7 @@ describe('S25 inbound email conversations', () => {
       await table('email_providers').where({ id: f.sender.providerId }).update({ conversation_routes_issued_at: now });
       return { conversationId, operationId, issued, alias, token };
     };
-    return { ...f, table, address: provider.mailbox as string, a: await issue(first.conversationId), b: await issue(second.conversationId) };
+    return { ...f, table, issue, address: provider.mailbox as string, a: await issue(first.conversationId), b: await issue(second.conversationId) };
   }
 
   type Receiver = Pick<Awaited<ReturnType<typeof fixture>>, 'tenant' | 'sender'> & { address: string };
@@ -2342,8 +2348,8 @@ describe('S25 inbound email conversations', () => {
     const held = { outcome: 'quarantined', reason: 'conversation_reply_follow_up_unavailable' };
     const hour = 3_600_000;
 
-    async function closedWorld(board: Record<string, unknown> = {}) {
-      const f = await world();
+    async function closedWorld(board: Record<string, unknown> = {}, audience?: Parameters<typeof world>[0]) {
+      const f = await world(audience);
       const boardId = randomUUID();
       const openStatusId = randomUUID();
       const closedStatusId = randomUUID();
@@ -2578,6 +2584,72 @@ describe('S25 inbound email conversations', () => {
       expect(await f.table('comments')).toHaveLength(3);
       expect(await f.table('conversations')).toHaveLength(4);
       expect(f.attempts()).toBe(0);
+      await f.assertClosed();
+    });
+
+    it.each(['disabled SMTP transport', 'removed seat arrangement'] as const)(
+      'holds follow-up creation after a %s', async (failure) => {
+        const f = await closedWorld({}, failure === 'removed seat arrangement' ? 'shared_it' : 'organization_private');
+        await f.close(new Date(Date.now() - 48 * hour));
+        if (failure === 'disabled SMTP transport') {
+          await f.transport('smtp', false);
+        } else {
+          await f.table('co_managed_seat_arrangements').where({ client_id: f.clientId }).delete();
+        }
+
+        const legacy = await message(f, { token: f.a.token });
+        expect(await processInboundEmailInApp(legacy.input)).toMatchObject(held);
+        const durable = await stage(f, await message(f, { references: [f.a.issued] }));
+        expect(await dispatch(f, durable.inbox_id)).toMatchObject({ disposition: 'ack', ...held });
+        expect(await f.table('inbound_email_quarantine').select('reason')).toEqual([
+          { reason: held.reason }, { reason: held.reason },
+        ]);
+        expect(await f.table('tickets')).toHaveLength(1);
+        expect(await f.table('conversations')).toHaveLength(2);
+        expect(await f.table(channels)).toHaveLength(2);
+        for (const table of [followUps, receipts, 'comments', 'conversation_message_publications']) {
+          expect(await f.table(table)).toHaveLength(0);
+        }
+        await f.assertClosed();
+      },
+    );
+
+    it('creates a follow-up for a closed follow-up and agrees on evidence across its ancestry', async () => {
+      const f = await closedWorld();
+      const closedAt = new Date(Date.now() - 48 * hour);
+      await f.close(closedAt);
+      const first = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', first);
+      const firstLink = await f.table(followUps).where({ source_conversation_id: f.a.conversationId }).first();
+
+      const secondRoute = await f.issue(firstLink.destination_conversation_id);
+      const firstTicket = () => f.table('tickets').where({ ticket_id: firstLink.destination_ticket_id });
+      const sourceTicket = await f.ticket();
+      await firstTicket().update({ is_closed: true, status_id: sourceTicket.status_id, closed_at: closedAt });
+      const second = await message(f, { token: secondRoute.token, references: [f.a.issued, first.id, secondRoute.issued] });
+      await deliver(f, 'durable', second);
+      const secondLink = await f.table(followUps).where({ source_conversation_id: secondRoute.conversationId }).first();
+      expect(secondLink).toMatchObject({ source_ticket_id: firstLink.destination_ticket_id });
+      await f.assertLanded(second.id, secondLink.destination_conversation_id, secondLink.destination_ticket_id);
+      expect(await firstTicket().first('is_closed')).toEqual({ is_closed: true });
+
+      const continuation = await message(f, { references: [second.id, f.a.issued, first.id] });
+      await deliver(f, 'legacy', continuation);
+      await f.assertLanded(continuation.id, secondLink.destination_conversation_id, secondLink.destination_ticket_id);
+      const sparse = await message(f, { references: [f.a.issued, second.id] });
+      await deliver(f, 'legacy', sparse);
+      await f.assertLanded(sparse.id, secondLink.destination_conversation_id, secondLink.destination_ticket_id);
+
+      const original = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', original);
+      await f.assertLanded(original.id, firstLink.destination_conversation_id, firstLink.destination_ticket_id);
+      await deliver(f, 'legacy', first);
+      await deliver(f, 'legacy', second);
+      const unrelated = await message(f, { token: f.b.token, references: [f.a.issued, second.id] });
+      expect(await processInboundEmailInApp(unrelated.input)).toMatchObject(invalid);
+      expect(await f.table(followUps)).toHaveLength(2);
+      expect(await f.table('tickets')).toHaveLength(3);
+      expect(await f.table('comments')).toHaveLength(5);
       await f.assertClosed();
     });
 

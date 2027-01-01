@@ -4,7 +4,9 @@ import { tenantDb } from '@alga-psa/db';
 import { CONVERSATION_AUDIENCES } from '@alga-psa/conversations/server';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { hasLiveTicketSeatArrangement } from '@alga-psa/tickets/lib/conversations/seatEligibility';
 import { isTicketSharedAcrossTenants } from '@alga-psa/tickets/lib/conversations/sharedTicket';
+import { resolveMailboxSender, validateMailboxReadiness } from './mailbox';
 import { CHANNELS } from './storage';
 
 export const FOLLOW_UPS = 'email_conversation_follow_ups';
@@ -67,6 +69,14 @@ export async function createConversationFollowUp(
     || await isTicketSharedAcrossTenants(trx, { tenant, ticketId: ticket.ticket_id, boardId })) {
     throw new Error('Invalid source for email conversation follow-up');
   }
+
+  const owner = { tenant, ownerType: 'ticket', ownerId: ticket.ticket_id };
+  if (source.audience === 'shared_it' && !await hasLiveTicketSeatArrangement(trx, owner, ticket.client_id, true)) {
+    throw new Error('Email conversation follow-up requires a live seat arrangement');
+  }
+  // Validate configured send and receive readiness using the inbound transaction.
+  const sender = await resolveMailboxSender(trx, tenant, channel.mailbox_id);
+  await validateMailboxReadiness(trx, tenant, sender, 'configuration');
 
   // Use the board's default among its open statuses, or its first open status.
   const status = await db.table('statuses')
