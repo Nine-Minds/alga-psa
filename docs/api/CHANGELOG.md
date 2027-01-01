@@ -2,6 +2,14 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — CORS headers are sent to configured origins only
+
+**Affected endpoints:** all
+
+Responses used to echo any request `Origin` with `Access-Control-Allow-Credentials: true`. They now carry CORS headers only when the origin is the `NEXTAUTH_URL` origin or the origin the request itself arrived on. Outside production, `localhost` and `127.0.0.1` on ports 3000 and 3001 are also allowed.
+
+**Migration note:** JavaScript on another website can no longer read API responses, even with a valid API key. Make the calls from a server. Server-to-server and native clients are not affected. For extensions, see "Cross-origin access for extensions" in the configuration guide.
+
 ## 2026-12-31 — Vendors and vendor price lists
 
 **New endpoints:** `GET`/`POST /api/v1/inventory/vendors`, `GET`/`PUT /api/v1/inventory/vendors/{vendorId}`, `POST /api/v1/inventory/vendors/{vendorId}/deactivate`, `GET /api/v1/inventory/vendors/{vendorId}/products`, `PUT`/`DELETE /api/v1/inventory/vendors/{vendorId}/products/{serviceId}`

@@ -91,6 +91,19 @@ NEXTAUTH_SESSION_EXPIRES=86400  # Required: Number greater than 0
 - Development: both use `http://localhost:3000`
 - Production: both use `https://your-domain.com`
 
+#### Cross-origin access for extensions
+```
+RUNNER_PUBLIC_BASE=https://runner.example.com   # The runner's origin is allowed automatically when this is an absolute URL
+EXT_GATEWAY_ALLOWED_ORIGINS=                    # Optional: more origins for /api/ext/, comma-separated
+EXT_PROXY_ALLOWED_ORIGINS=                      # Optional: more origins for /api/ext-proxy/, comma-separated
+```
+
+The server sends CORS headers only to the `NEXTAUTH_URL` origin and to the origin a
+request arrived on. The settings above add origins for the two extension paths and
+for nothing else. Each entry is an exact origin (`https://host[:port]`); wildcards are
+not supported. A relative `RUNNER_PUBLIC_BASE` such as `/runner` adds no origin,
+because the extension is then served from the application's own origin.
+
 #### Reverse proxy host trust (TRUST_FORWARDED_HOST)
 ```
 TRUST_FORWARDED_HOST=false  # Optional: set to true only behind a proxy that rewrites Host
