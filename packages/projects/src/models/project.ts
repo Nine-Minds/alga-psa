@@ -13,7 +13,7 @@ import type { Knex } from 'knex';
 import type { IProject, IProjectPhase, IProjectStatusMapping, IProjectTask, IStatus, IStandardStatus, ItemType } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
+import { coManagedHiddenColumns, coManagedProjectFamilyMask, selectCoManagedColumn, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
 import { addPhase, generateNextWbsCode, getByIdRecord, getPhaseById, getPhases } from './projectStructure';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
@@ -258,7 +258,7 @@ const ProjectModel = {
       return [];
     }
 
-    const hidden = coManagedHiddenColumns(redactedFields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+    const hidden = coManagedHiddenColumns(redactedFields, CO_MANAGED_PROJECT_COLUMNS);
     // Fail closed: only the columns listed here are ever emitted, each through the hidden check. A column
     // added to `projects` later is not emitted until it is listed (and so given a redaction alias).
     const column = (name: string) => {
@@ -268,14 +268,14 @@ const ProjectModel = {
       return isHidden ? knexOrTrx.raw('CASE WHEN FALSE THEN ?? END as ??', [`projects.${name}`, name]) : `projects.${name}`;
     };
     const nullable = (name: string, expression: string, type: string) =>
-      hidden.has(name) ? knexOrTrx.raw(`NULL::${type} as ??`, [name]) : knexOrTrx.raw(`${expression} as ??`, [name]);
+      selectCoManagedColumn(knexOrTrx, hidden, name, type, expression);
     const db = tenantDb(knexOrTrx, tenant);
     const query = tenantScopedTable(knexOrTrx, 'projects', tenant)
       .select(
         ...PROJECT_MASKED_ROW_COLUMNS.map(column),
         nullable('client_name', 'clients.client_name', 'text'),
-        hidden.has('manager_name') ? knexOrTrx.raw('NULL::text as assigned_to_first_name') : 'users.first_name as assigned_to_first_name',
-        hidden.has('manager_name') ? knexOrTrx.raw('NULL::text as assigned_to_last_name') : 'users.last_name as assigned_to_last_name',
+        nullable('assigned_to_first_name', 'users.first_name', 'text'),
+        nullable('assigned_to_last_name', 'users.last_name', 'text'),
         nullable('contact_name', 'contacts.full_name', 'text'),
         nullable('status_name', 's.name', 'text'),
         nullable('is_closed', 's.is_closed', 'boolean')

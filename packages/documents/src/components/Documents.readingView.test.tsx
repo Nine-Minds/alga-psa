@@ -63,7 +63,15 @@ vi.mock('./FolderSelectorModal', () => ({
 vi.mock('./DocumentsPagination', () => ({ default: () => null }));
 vi.mock('./DocumentsPageSkeleton', () => ({ DocumentsGridSkeleton: () => null }));
 vi.mock('./CollaborativeEditor', () => ({
-  CollaborativeEditor: function CollaborativeEditorMock({ onConnectionStatusChange }: any) {
+  CollaborativeEditor: function CollaborativeEditorMock({ onConnectionStatusChange, editorRef }: any) {
+    React.useEffect(() => {
+      editorRef.current = {
+        getJSON: () => ({ type: 'doc', content: [] }),
+        loadedCleanly: () => true,
+        hasSynced: () => true,
+        hasUnsavedEdits: () => false,
+      };
+    }, [editorRef]);
     React.useEffect(() => { onConnectionStatusChange?.('connected'); }, [onConnectionStatusChange]);
     return <div data-testid="collab-editor" />;
   },

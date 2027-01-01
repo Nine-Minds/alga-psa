@@ -19,14 +19,18 @@ import {
   bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signIn, signOut, stagingKey,
   type ExtensionAuthHarness,
 } from './helpers/extensionAuthHarness';
+import { bundle, tarEntry, tarFiller } from '../unit/helpers/bundleFixtures';
 
 let h: ExtensionAuthHarness;
 
-const form = (content = 'bundle') => {
+/** A small valid bundle, different on every call. */
+const uniqueBundle = () => bundle(tarEntry('ui/index.html', randomUUID()));
+
+const form = (content: string | Buffer = 'bundle') => {
   const data = new FormData();
   data.set('filename', 'bundle.tar.zst');
-  data.set('size', String(content.length));
-  data.set('file', new File([content], 'bundle.tar.zst'));
+  data.set('size', String(Buffer.byteLength(content)));
+  data.set('file', new File([new Uint8Array(Buffer.from(content))], 'bundle.tar.zst'));
   return data;
 };
 
@@ -84,7 +88,7 @@ describe('extFinalizeUpload result mode', () => {
   it.each(['result', 'throw'] as const)('reports a read-only co-managed workspace as a failure (%s)', async (responseMode) => {
     signIn(h.publisher);
     const key = stagingKey(h.tenant);
-    bucket.objects.set(key, Buffer.from('bundle'));
+    bucket.objects.set(key, uniqueBundle());
     const upsert = vi.spyOn(registry, 'upsertVersionFromManifest').mockRejectedValue(
       new CoManagedLifecycleError({ state: 'read_only', canWrite: false, graceEndsAt: null }));
     try {
@@ -116,10 +120,10 @@ describe('bundle actions tenant isolation', () => {
 describe('in-app installer as an authorized user', () => {
   it('uploads, finalizes and installs under the caller\'s tenant', async () => {
     signIn(h.publisher);
-    const content = `bundle ${randomUUID()}`;
+    const content = uniqueBundle();
     const { upload } = await extUploadProxy(form(content));
     expect(upload.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
-    expect(bucket.objects.get(upload.key)?.toString()).toBe(content);
+    expect(bucket.objects.get(upload.key)?.equals(content)).toBe(true);
 
     const finalized = await extFinalizeUpload({ key: upload.key, manifestJson: manifest(), responseMode: 'result' });
     if (!finalized.success) throw new Error(JSON.stringify(finalized));
@@ -137,7 +141,7 @@ describe('in-app installer as an authorized user', () => {
     signIn(h.publisher);
     const name = `ext-${randomUUID()}`;
     const publish = async (version: string) => {
-      const { upload } = await extUploadProxy(form(`bundle ${name} ${version}`));
+      const { upload } = await extUploadProxy(form(uniqueBundle()));
       return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, { version }) });
     };
     const first = await publish('1.0.0');
@@ -151,6 +155,17 @@ describe('in-app installer as an authorized user', () => {
       .toMatchObject({ tenant_id: h.tenant, version_id: second.version.id });
   });
 
+  it('is refused a bundle that expands past the limit, and nothing is published', async () => {
+    signIn(h.publisher);
+    const { upload } = await extUploadProxy(form(bundle(tarFiller('ui/bomb.bin', 600 * 1024 * 1024))));
+    const before = await registryCounts(h.db);
+
+    expect(await extFinalizeUpload({ key: upload.key, manifestJson: manifest(), responseMode: 'result' }))
+      .toMatchObject({ success: false, error: { code: 'BUNDLE_LIMIT_EXCEEDED', details: { limit: 'expandedBytes' } } });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()]).toEqual([upload.key]);
+  });
+
   it('aborts a staged upload', async () => {
     signIn(h.publisher);
     const { upload } = await extUploadProxy(form());
@@ -161,7 +176,7 @@ describe('in-app installer as an authorized user', () => {
 
 describe('publishing a name that is already in use', () => {
   const finalize = async (name: string, overrides?: { version?: string; publisher?: string }) => {
-    const { upload } = await extUploadProxy(form(`bundle ${randomUUID()}`));
+    const { upload } = await extUploadProxy(form(uniqueBundle()));
     return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, overrides), responseMode: 'result' });
   };
 

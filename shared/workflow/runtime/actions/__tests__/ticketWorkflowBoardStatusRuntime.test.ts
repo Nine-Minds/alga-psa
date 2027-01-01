@@ -67,6 +67,19 @@ vi.mock('../../../../models/ticketModel', async (importOriginal) => {
   };
 });
 
+// The shared small-writer reads and updates through the fake trx so the close patch lands in the tables.
+vi.mock('../../../../lib/ticketActivity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/ticketActivity')>();
+  return {
+    ...actual,
+    applyTicketPatch: async (_trx: unknown, input: { ticketId: string; patch: Record<string, any> }) => {
+      const trx = runtimeState.currentTenantTx!.trx;
+      await trx('tickets').where({ ticket_id: input.ticketId }).update(input.patch);
+      return { before: {}, after: {}, auditId: null };
+    },
+  };
+});
+
 vi.mock('../../../../services/tickets/createTicketWithSideEffects', () => ({
   createTicketWithSideEffects: runtimeState.createWithEffectsMock,
 }));

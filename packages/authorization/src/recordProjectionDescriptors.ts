@@ -465,10 +465,23 @@ export const TICKET_EXTERNAL_LINK_LOOKUP_SOURCE: RedactableRecordSource = {
   children: { link: TICKET_EXTERNAL_LINK_SOURCE },
 };
 
+const quoteSensitiveFields = {
+  cost: ids('internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost', 'margin'),
+  cost_currency: ids('internal_cost', 'billing.internal_cost', 'quotes.internal_cost', 'quote_items.internal_cost', 'margin'),
+  unit_price: ids('margin', 'billing.margin', 'quotes.margin', 'quote_items.margin'),
+  net_amount: ids('margin', 'billing.margin', 'quotes.margin', 'quote_items.margin'),
+  internal_cost: ids('cost', 'quote_items.cost', 'margin'),
+  margin: ids('margin_amount', 'margin_percent', 'margin_percentage', 'gross_margin', 'internal_cost'),
+  margin_amount: ids('margin', 'internal_cost'),
+  margin_percent: ids('margin', 'internal_cost'),
+  margin_percentage: ids('margin', 'internal_cost'),
+  gross_margin: ids('margin', 'internal_cost'),
+};
+
 export const QUOTE_LINE_RECORD_SOURCE: RedactableRecordSource = {
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
-  fields: {},
+  fields: quoteSensitiveFields,
   derived: {
     // Line endpoints repeat the parent quote's client label; keep its source policy after detaching the row.
     client_name: ids('quotes.client_name'),
@@ -480,17 +493,22 @@ export const QUOTE_LINE_RECORD_SOURCE: RedactableRecordSource = {
   },
 };
 
-/** Quote-conversion preview lines preserve the quote-item source and its calculated price dependencies. */
+/**
+ * Quote-conversion preview lines preserve the quote-item source and its calculated price dependencies.
+ * `policySource` carries redaction scopes only, so the preview sources repeat the sensitive field graph:
+ * without it a price here would not follow `unit_price` to margin and internal cost.
+ */
 export const QUOTE_CONVERSION_PREVIEW_ITEM_SOURCE: RedactableRecordSource = {
   policySource: QUOTE_LINE_RECORD_SOURCE,
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
   fields: {
+    ...quoteSensitiveFields,
     // Discount preview rows can rebuild unit_price from allocated quote discount amounts.
-    unit_price: quoteItemSources(
+    unit_price: [...quoteSensitiveFields.unit_price, ...quoteItemSources(
       'unit_price', 'quantity', 'is_optional', 'is_selected', 'is_recurring', 'is_discount',
       'discount_type', 'discount_percentage', 'applies_to_item_id', 'applies_to_service_id', 'service_id',
-    ),
+    )],
   },
   derived: {
     client_name: ids('quotes.client_name'),
@@ -510,7 +528,7 @@ export const QUOTE_CONVERSION_PREVIEW_DISCOUNT_SOURCE: RedactableRecordSource = 
   policySource: QUOTE_LINE_RECORD_SOURCE,
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'line_quote_item_id', 'quote_items.quote_item_id'),
-  fields: {},
+  fields: quoteSensitiveFields,
   derived: {
     description: quoteItemSources('description', 'service_name'),
     line_description: quoteItemSources('description', 'service_name'),
@@ -549,10 +567,60 @@ const QUOTE_TAX_AREA_CHANGES_SOURCE: RedactableRecordSource = {
   children: { changed: QUOTE_TAX_AREA_LINE_SOURCE, kept: QUOTE_TAX_AREA_LINE_SOURCE },
 };
 
-const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
+const quoteRecipientValueAliases = (alias: string) => [alias, `values.${alias}`];
+const quoteRecipientFieldAliases = (field: string) =>
+  [field, `quotes.${field}`, `billing.${field}`].flatMap(quoteRecipientValueAliases);
+
+// Staff and workflow deliveries can combine explicit addresses with the quote
+// contact, billing contact, billing email and billing/default location email.
+// The stored outcome has no field-level provenance for individual addresses.
+const QUOTE_RECIPIENT_SOURCES = [
+  ...ids(
+    'client_id', 'contact_id', 'billing_contact_id', 'billing_address', 'billing_location_id',
+    'location_id', 'location_email', 'email', 'recipient_email', 'contact_email', 'billing_email',
+  ).flatMap(quoteRecipientFieldAliases),
+  ...ids(
+    'clients', 'clients.client_id', 'clients.billing_contact_id', 'clients.billing_address', 'clients.billing_email',
+    'contacts', 'contacts.contact_name_id', 'contacts.email',
+    'client_locations', 'client_locations.location_id', 'client_locations.email',
+    'client_locations.is_billing_address', 'client_locations.is_default',
+  ).flatMap(quoteRecipientValueAliases),
+];
+
+// Resolve recipient aliases against their own columns. Activity metadata can
+// contain several of these names at once, so resolving against the metadata
+// itself would repeatedly traverse the same copied fields.
+const QUOTE_RECIPIENT_SOURCE: RedactableRecordSource = {
+  resource: ['quotes', 'billing'],
+  identifier: [],
+  fields: { recipients: QUOTE_RECIPIENT_SOURCES },
+  derived: {},
+};
+const quoteRecipients: readonly RecordFieldReference[] = [
+  { source: QUOTE_RECIPIENT_SOURCE, field: 'recipients' },
+];
+
+const QUOTE_STATUS_SOURCES = ids('status', 'quotes.status', 'billing.status', 'values.status');
+const QUOTE_ACTIVITY_RECIPIENT_FIELDS = ids(
+  'email', 'recipient', 'recipient_email', 'error', 'recipients', 'failed_recipients',
+  'deliveries', 'email_sent', 'message_id',
+);
+const QUOTE_ACTIVITY_METADATA_COLUMNS: RedactableRecordSource = {
   resource: [],
   identifier: [],
-  fields: { comment: [] },
+  fields: {},
+  derived: {},
+};
+const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
+  ...QUOTE_ACTIVITY_METADATA_COLUMNS,
+  fields: {
+    ...Object.fromEntries(QUOTE_ACTIVITY_RECIPIENT_FIELDS.map(field => [field, quoteRecipients])),
+    status: QUOTE_STATUS_SOURCES,
+    previous_status: QUOTE_STATUS_SOURCES,
+    next_status: QUOTE_STATUS_SOURCES,
+    new_status: QUOTE_STATUS_SOURCES,
+    status_reverted: QUOTE_STATUS_SOURCES,
+  },
   derived: {},
   children: {
     tax_area_changes: QUOTE_TAX_AREA_CHANGES_SOURCE,
@@ -560,14 +628,32 @@ const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
   },
 };
 
-/** Quote audit rows keep the activity table namespace; approval comments are copied into both metadata and description. */
-export const QUOTE_ACTIVITY_SOURCE: RedactableRecordSource = {
+const QUOTE_ACTIVITY_COLUMNS: RedactableRecordSource = {
   resource: ['quote_activities'],
   identifier: ids('activity_id', 'quote_activities.activity_id'),
   fields: {},
+  derived: {},
+  children: { metadata: QUOTE_ACTIVITY_METADATA_COLUMNS },
+};
+
+/** Audit descriptions copy approval comments, recipients and transition states into free text. */
+export const QUOTE_ACTIVITY_SOURCE: RedactableRecordSource = {
+  ...QUOTE_ACTIVITY_COLUMNS,
+  fields: {
+    activity_type: QUOTE_STATUS_SOURCES,
+  },
   derived: {
-    metadata: ids('description', 'quote_activities.description'),
-    description: ids('metadata', 'metadata.comment', 'quote_activities.metadata.comment'),
+    // Preserve an explicit description restriction without carrying its copied
+    // values back into every sibling of the metadata field.
+    metadata: [{ source: QUOTE_ACTIVITY_COLUMNS, field: 'description' }],
+    description: [
+      'metadata', 'metadata.comment', 'quote_activities.metadata.comment',
+      ...quoteRecipients,
+      // Explicit metadata redactions still hide copied descriptions. Check the raw column
+      // aliases here so each copy does not expand the common recipient policy again.
+      ...QUOTE_ACTIVITY_RECIPIENT_FIELDS.map(field => ({ source: QUOTE_ACTIVITY_COLUMNS, field: `metadata.${field}` })),
+      'metadata.previous_status', 'metadata.next_status', 'metadata.new_status', 'metadata.status',
+    ],
   },
   children: { metadata: QUOTE_ACTIVITY_METADATA_SOURCE },
 };
@@ -576,7 +662,11 @@ export const QUOTE_ACTIVITY_SOURCE: RedactableRecordSource = {
 export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
   resource: ['quotes', 'billing'],
   identifier: QUOTE_IDENTITY_ALIASES,
-  fields: {},
+  fields: {
+    ...quoteSensitiveFields,
+    recipients: quoteRecipients,
+    email_delivery: [...quoteRecipients, 'email_sent'],
+  },
   derived: {
     client_name: ids('client_id', 'clients', 'clients.client_name'),
     contact_name: ids('contact_id', 'contacts'),
@@ -767,3 +857,99 @@ export function isRecordFieldReadable(
 }
 
 export * from './recordProjection';
+
+const QUOTE_RENDER_GROUP_SOURCE: RedactableRecordSource = {
+  resource: ['quote_items'],
+  identifier: [],
+  fields: {},
+  derived: {
+    subtotal: ids('total_price'),
+    tax: ids('tax_amount'),
+    total: ids('total_price', 'tax_amount'),
+    optional_subtotal: ids('total_price'),
+    optional_tax: ids('tax_amount'),
+    optional_total: ids('total_price', 'tax_amount'),
+  },
+  children: { items: QUOTE_LINE_RECORD_SOURCE, optional_items: QUOTE_LINE_RECORD_SOURCE },
+};
+
+export type QuoteClientEmailSource = 'billing' | 'location';
+
+const QUOTE_RENDER_BILLING_EMAIL_SOURCES = ids(
+  ...quoteRecipientFieldAliases('billing_email'), 'clients', 'clients.billing_email', 'values.clients.billing_email', 'clients.client_id',
+);
+const QUOTE_RENDER_LOCATION_EMAIL_SOURCES = ids(
+  ...quoteRecipientFieldAliases('location_email'), 'client_locations', 'client_locations.email',
+  'values.client_locations.email', 'client_locations.location_id',
+);
+
+function quoteRenderClientSource(emailSources: readonly string[]): RedactableRecordSource {
+  return {
+    resource: ['clients'],
+    identifier: [],
+    fields: { email: emailSources },
+    derived: {},
+  };
+}
+
+const QUOTE_RENDER_CONTACT_SOURCE: RedactableRecordSource = {
+  resource: ['contacts'],
+  identifier: [],
+  fields: { email: ids(...quoteRecipientFieldAliases('contact_email'), 'values.contacts.email', 'contacts.contact_name_id') },
+  derived: {},
+};
+
+const QUOTE_RENDER_ACCEPTANCE_SOURCE: RedactableRecordSource = {
+  resource: ['quote_decisions'],
+  identifier: [],
+  fields: { signer_email: quoteRecipients },
+  derived: {},
+};
+
+/** Alternate item collections and groups in the document model share the source policy. */
+export const QUOTE_RENDER_RECORD_SOURCE: RedactableRecordSource = {
+  ...QUOTE_RECORD_SOURCE,
+  policySource: QUOTE_RECORD_SOURCE,
+  derived: {
+    ...QUOTE_RECORD_SOURCE.derived,
+    ...Object.fromEntries(['recurring', 'onetime', 'service', 'product'].flatMap((kind) => [
+      [`${kind}_subtotal`, ids('quote_items.total_price')],
+      [`${kind}_tax`, ids('quote_items.tax_amount')],
+      [`${kind}_total`, ids('quote_items.total_price', 'quote_items.tax_amount')],
+    ])),
+    scope_of_work: ids('description'),
+    terms_and_conditions_rich: ids('terms_and_conditions', 'terms_and_conditions_block'),
+  },
+  children: {
+    ...QUOTE_RECORD_SOURCE.children,
+    // Older decision snapshots have no provenance. Honor either source restriction.
+    client: quoteRenderClientSource([...QUOTE_RENDER_BILLING_EMAIL_SOURCES, ...QUOTE_RENDER_LOCATION_EMAIL_SOURCES]),
+    contact: QUOTE_RENDER_CONTACT_SOURCE,
+    acceptance: QUOTE_RENDER_ACCEPTANCE_SOURCE,
+    line_items: QUOTE_LINE_RECORD_SOURCE,
+    recurring_items: QUOTE_LINE_RECORD_SOURCE,
+    onetime_items: QUOTE_LINE_RECORD_SOURCE,
+    service_items: QUOTE_LINE_RECORD_SOURCE,
+    product_items: QUOTE_LINE_RECORD_SOURCE,
+    phases: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_location: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_cadence: QUOTE_RENDER_GROUP_SOURCE,
+    groups_by_cadence_with_optionals: QUOTE_RENDER_GROUP_SOURCE,
+  },
+};
+
+const QUOTE_RENDER_BY_CLIENT_EMAIL_SOURCE = {
+  billing: {
+    ...QUOTE_RENDER_RECORD_SOURCE,
+    children: { ...QUOTE_RENDER_RECORD_SOURCE.children, client: quoteRenderClientSource(QUOTE_RENDER_BILLING_EMAIL_SOURCES) },
+  },
+  location: {
+    ...QUOTE_RENDER_RECORD_SOURCE,
+    children: { ...QUOTE_RENDER_RECORD_SOURCE.children, client: quoteRenderClientSource(QUOTE_RENDER_LOCATION_EMAIL_SOURCES) },
+  },
+} satisfies Record<QuoteClientEmailSource, RedactableRecordSource>;
+
+export function quoteRenderRecordSource(emailSource?: QuoteClientEmailSource): RedactableRecordSource {
+  if (emailSource === 'billing' || emailSource === 'location') return QUOTE_RENDER_BY_CLIENT_EMAIL_SOURCE[emailSource];
+  return QUOTE_RENDER_RECORD_SOURCE;
+}

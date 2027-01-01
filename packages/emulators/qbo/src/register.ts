@@ -39,6 +39,7 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
     description: 'Create a QBO Item (product/service catalog entry)',
     params: z.object({
       name: z.string(),
+      id: z.string().optional(),
       type: z.enum(['Service', 'NonInventory', 'Inventory', 'Category']),
       sku: z.string().optional(),
       description: z.string().optional(),

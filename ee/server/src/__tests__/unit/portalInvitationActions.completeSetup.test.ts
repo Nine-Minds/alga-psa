@@ -70,6 +70,10 @@ vi.mock('@alga-psa/tenancy/server', () => ({
 vi.mock('../../../../../packages/portal-shared/src/services/PortalInvitationService', () => ({
   PortalInvitationService: {
     verifyToken: verifyTokenMock,
+    verifyTokenForCompletion: async (_trx: unknown, _tenant: string, _contactId: string, token: string) => {
+      const verified = await verifyTokenMock(token);
+      return { ...verified, invitation: { ...verified.invitation, token } };
+    },
     markTokenAsUsed: markTokenAsUsedMock,
     cleanupExpiredTokens: cleanupExpiredTokensMock,
   },
@@ -239,6 +243,7 @@ function buildKnexHarness(params: {
 
     throw new Error(`Unexpected table ${table}`);
   });
+  transactionMock.mockImplementation(async (callback: (trx: any) => Promise<unknown>) => callback(knexMock));
   knexMock.transaction = transactionMock;
   knexMock.raw = vi.fn((sql: string, bindings?: unknown[]) => {
     if (sql.includes('pg_advisory_xact_lock')) {
@@ -272,7 +277,7 @@ describe('completePortalSetup', () => {
     createTenantKnexMock.mockReset();
     runWithTenantMock.mockReset();
     verifyTokenMock.mockReset();
-    markTokenAsUsedMock.mockReset();
+    markTokenAsUsedMock.mockReset().mockResolvedValue(true);
     cleanupExpiredTokensMock.mockReset();
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
     portalRoleFixture.initialRoleId = 'client-user-role';
@@ -319,7 +324,7 @@ describe('completePortalSetup', () => {
       error: 'An account already exists for this email address. Sign in instead, or reset your password from the sign-in page.',
       errorCode: 'PORTAL_USER_ALREADY_EXISTS',
     });
-    expect(harness.transactionMock).not.toHaveBeenCalled();
+    expect(harness.transactionMock).toHaveBeenCalledOnce();
     expect(harness.usersInsertMock).not.toHaveBeenCalled();
     expect(markTokenAsUsedMock).not.toHaveBeenCalled();
   });
@@ -368,10 +373,10 @@ describe('completePortalSetup', () => {
       expect.objectContaining({ contact_id: 'contact-1' })
     );
     expect(harness.usersUpdateMock).toHaveBeenCalledWith(
-      { user_id: 'orphan-user-1' },
+      { user_id: 'orphan-user-1', contact_id: 'contact-1' },
       expect.objectContaining({ hashed_password: 'hashed:ruby-slippers-1', is_inactive: false })
     );
-    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-1');
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith(expect.any(Function), 'tenant-1', expect.objectContaining({ token: 'token-1' }));
     // The relink moved users.contact_id without writing a role, so the flag of
     // the contact it now points at is re-derived from the roles the adopted
     // account already holds (alga-2026-0003347).
@@ -578,7 +583,7 @@ describe('completePortalSetup', () => {
       })
     );
     expect(harness.oauthMergeMock.mock.calls[0][0]).not.toHaveProperty('metadata');
-    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-legacy-upgrade');
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith(expect.any(Function), 'tenant-1', expect.objectContaining({ token: 'token-legacy-upgrade' }));
   });
 
   it('S9: allows idempotent same-OID refresh on existing user regardless of casing', async () => {
@@ -629,7 +634,7 @@ describe('completePortalSetup', () => {
         provider_account_id: 'oid-same-case',
       })
     );
-    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-same-oid');
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith(expect.any(Function), 'tenant-1', expect.objectContaining({ token: 'token-same-oid' }));
   });
 
   it('S9: refuses case-insensitive reverse Microsoft OAuth conflict on existing-user path without mutating users or token', async () => {
@@ -788,10 +793,10 @@ describe('completePortalSetup', () => {
         provider_account_id: 'oid-fresh-new',
       })
     );
-    expect(markTokenAsUsedMock).toHaveBeenCalledWith('token-fresh-new');
+    expect(markTokenAsUsedMock).toHaveBeenCalledWith(expect.any(Function), 'tenant-1', expect.objectContaining({ token: 'token-fresh-new' }));
   });
 
-  it('S9: rejects a whitespace-only Microsoft prelink when no password is provided without entering tenant setup or mutating state', async () => {
+  it('S9: rejects a whitespace-only Microsoft prelink when no password is provided without mutating state', async () => {
     const harness = buildKnexHarness({
       existingContactUser: null,
       emailOwner: null,
@@ -826,8 +831,7 @@ describe('completePortalSetup', () => {
       error: 'Token and password are required',
       errorCode: 'TOKEN_AND_PASSWORD_REQUIRED',
     });
-    expect(runWithTenantMock).not.toHaveBeenCalled();
-    expect(harness.transactionMock).not.toHaveBeenCalled();
+    expect(harness.transactionMock).toHaveBeenCalledOnce();
     expect(harness.usersInsertMock).not.toHaveBeenCalled();
     expect(harness.usersUpdateMock).not.toHaveBeenCalled();
     expect(harness.oauthInsertMock).not.toHaveBeenCalled();
