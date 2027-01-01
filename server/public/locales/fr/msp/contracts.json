@@ -712,7 +712,7 @@
       "shareOfLineFee": "Part du tarif de la ligne",
       "title": "Services ({{count}})",
       "typeLabel": "Service {{type}}",
-      "usagePoolOnly": "Usage couvert uniquement par le forfait",
+      "usagePoolOnly": "Usage facturé tel qu'enregistré, sauf s'il est couvert par un forfait",
       "unitOfMeasure": "Unité de mesure",
       "unitPlaceholder": "unité",
       "unitRate": "Tarif unitaire",

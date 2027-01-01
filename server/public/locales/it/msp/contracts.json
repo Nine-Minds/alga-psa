@@ -712,7 +712,7 @@
       "shareOfLineFee": "Quota del canone della riga",
       "title": "Servizi ({{count}})",
       "typeLabel": "Servizio {{type}}",
-      "usagePoolOnly": "Utilizzo coperto solo dal monte unità",
+      "usagePoolOnly": "Utilizzo, fatturato come registrato salvo che un monte unità lo copra",
       "unitOfMeasure": "Unità di misura",
       "unitPlaceholder": "unità",
       "unitRate": "Tariffa unitaria",

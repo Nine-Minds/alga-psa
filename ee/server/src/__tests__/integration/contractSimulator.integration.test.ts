@@ -1,5 +1,7 @@
 import { reconcileRepairedPoolDraws } from "@alga-psa/shared/billingClients/bucketUsageService";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { translateManualInvoiceFailure } from "@alga-psa/billing/components/billing-dashboard/manualInvoiceErrorTranslation";
 import { createRequire } from "node:module";
 import { runWithTenant } from "@alga-psa/db";
 import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
@@ -1056,6 +1058,72 @@ describe("Contract simulator – migrated-schema integration", () => {
       // Exactly the Hourly line's $50, as if the Fixed line were not there.
       expect(await totalOf(invoice)).toBe(5000);
       expect(await generate(fixture, line, "Fixed", periods[1])).toBe(10000);
+    }, 180_000);
+
+    it("surfaces the localized skip reason in the preview of a window that holds only the skipped Fixed line", async () => {
+      const { db, tenantId: tenant } = context;
+      const { fixture, line } = await seedRepairedFixed();
+      await repairMemberships(db, tenant, { today: REPAIRED_ON });
+
+      const invoicesBefore = await db("invoices").where({ tenant }).count({ count: "*" }).first();
+      const shown = await preview(fixture, line, periods[0]) as { success: boolean; code?: string; error?: string; params?: Record<string, string> };
+      expect(shown).toMatchObject({ success: false, code: "FIXED_LINE_REPAIR_NOT_IN_EFFECT" });
+      expect(shown.params).toMatchObject({ date: REPAIRED_ON, count: "1", lineIds: line });
+      expect(shown.params?.lines).toBeTruthy();
+      expect(shown.error).toContain(REPAIRED_ON);
+      // The preview screen translates the coded failure with the English invoicing strings.
+      const invoicing = JSON.parse(readFileSync(resolve(__dirname, "../../../../../server/public/locales/en/msp/invoicing.json"), "utf8"));
+      const translated = translateManualInvoiceFailure((key, options) => {
+        const template = key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], invoicing) as string | undefined;
+        expect(template, key).toBeTruthy();
+        return template!.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String((options as Record<string, unknown>)[name] ?? ""));
+      }, shown as never);
+      expect(translated).toContain(shown.params!.lines);
+      expect(translated).toContain(REPAIRED_ON);
+      expect(translated).not.toContain("{{");
+      expect(translated).not.toBe(shown.error);
+      // Nothing was written by previewing.
+      expect(await db("invoices").where({ tenant }).count({ count: "*" }).first()).toEqual(invoicesBefore);
+    }, 180_000);
+
+    it("keeps the Hourly amount of the same client unchanged when a Fixed line skips in the same earlier period", async () => {
+      const { db, tenantId: tenant } = context;
+      const { fixture, line } = await seedRepairedFixed();
+      await repairMemberships(db, tenant, { today: REPAIRED_ON });
+      const hourly = fixture.lines.hourly;
+
+      // Hourly alone: the reference for "unchanged".
+      const alone = await previewGroup(fixture, [hourly], periods[0]) as { success: boolean; previews: Array<{ fixedLineSkips?: unknown[]; data: Record<string, unknown> }> };
+      expect(alone).toMatchObject({ success: true });
+      expect(alone.previews[0].fixedLineSkips ?? []).toEqual([]);
+      // Priced rows and totals, without the random per-preview row ids.
+      const chargeRows = (entry: { data: Record<string, unknown> }) => {
+        const data = entry.data as { items: Array<Record<string, unknown>>; subtotal: number; tax: number; total: number };
+        return JSON.stringify({
+          items: data.items.map(({ description, quantity, unitPrice, total, servicePeriodStart, servicePeriodEnd }) =>
+            ({ description, quantity, unitPrice, total, servicePeriodStart, servicePeriodEnd })),
+          subtotal: data.subtotal, tax: data.tax, total: data.total,
+        });
+      };
+
+      const mixed = await previewGroup(fixture, [line, hourly], periods[0]) as typeof alone;
+      expect(mixed).toMatchObject({ success: true });
+      // The preview carries the skip, and every priced row is the Hourly one, as without the Fixed line.
+      expect(mixed.previews[0].fixedLineSkips).toEqual([expect.objectContaining({
+        code: "FIXED_LINE_REPAIR_NOT_IN_EFFECT", contractLineId: line, effectiveFrom: REPAIRED_ON,
+      })]);
+      expect(chargeRows(mixed.previews[0])).toBe(chargeRows(alone.previews[0]));
+
+      // Generation: $50 exactly, no row for the Fixed line, and the skip is reported.
+      const skips: Array<Record<string, unknown>> = [];
+      const invoice = await generateInvoice(fixture, [line, hourly], periods[0], skips);
+      expect(skips).toEqual([expect.objectContaining({ contractLineId: line })]);
+      expect(await totalOf(invoice)).toBe(5000);
+      const rows = await db("invoice_charges").where({ tenant, invoice_id: invoice!.invoice_id }).whereNot({ is_discount: true })
+        .select("service_id", "net_amount");
+      expect(rows.map((row) => Number(row.net_amount))).toEqual(expect.arrayContaining([5000]));
+      expect(rows.some((row) => row.service_id === fixture.services.fixed)).toBe(false);
+      expect(sum(rows.map((row) => Number(row.net_amount)))).toBe(5000);
     }, 180_000);
 
     it("bills the fee for an earlier period when staff authored the settings or cleared the repair marker", async () => {

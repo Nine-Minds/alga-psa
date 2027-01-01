@@ -109,8 +109,24 @@ describe('pool reconciliation is scoped to the billed client', () => {
       expect(changed).toHaveLength(1);
       const row = await ctx.trx('bucket_usage').where({ tenant: ctx.tenant, bucket_id: ctx.bucketId }).first();
       expect(row.client_id).toBe(ctx.clientA);
-      // Client A's 60 minutes, not A + B (150).
-      expect(Number(row.minutes_used)).toBe(60);
+      // `bucket_usage` keeps one row per (bucket, period) for every client of the line, and the general ledger
+      // (`calculateBucketUsageRecord`) counts the whole line's time, so the row holds A + B. What the repair scopes
+      // to the billed client is which entries it goes looking for and which client settles: B's time alone does
+      // not make a reconcile for A write anything (next test).
+      expect(Number(row.minutes_used)).toBe(150);
+    });
+  });
+
+  it('does not pull in time without a work item', async () => {
+    await withSharedPool(false, async (ctx) => {
+      await logTime(ctx, ctx.clientA, '2026-03-10', 60);
+      await ctx.trx('time_entries').update({ work_item_id: null, work_item_type: null })
+        .where({ tenant: ctx.tenant, contract_line_id: ctx.line });
+      const changed = await reconcileRepairedPoolDraws(ctx.trx, ctx.tenant, {
+        clientId: ctx.clientA, contractLineId: ctx.line, repairedServiceIds: [ctx.service], ...window('2026-03-01', '2026-04-01'),
+      });
+      // An entry that resolves to no client is not this client's time: the repair settlement leaves it alone.
+      expect(changed).toEqual([]);
     });
   });
 

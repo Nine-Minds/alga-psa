@@ -17,7 +17,7 @@ import type { Knex } from "knex";
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import type { IBillingPeriod, IClientContractLine } from "@alga-psa/types";
-import { computePoolContributionsByService, excludeOtherClientsTimeEntries, reconcileRepairedPoolDraws } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { computePoolContributionsByService, includeOnlyClientTimeEntries, reconcileRepairedPoolDraws } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { lockTenantBilling } from "../billingMutationLock";
 import { commercialTimeEntrySql } from "@alga-psa/types";
 import type {
@@ -426,7 +426,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
       .where("start_time", "<", window.periodEndExclusive)
       .where("billable_duration", ">", 0);
     // The billed client's time only: another client's time on a shared line is not pending here.
-    excludeOtherClientsTimeEntries(pendingDb, pendingQuery, this.input.clientId);
+    includeOnlyClientTimeEntries(pendingDb, pendingQuery, this.input.clientId);
     const pending = await pendingQuery.first("entry_id");
     if (!pending) return;
     await host.knex.transaction(async (trx) => {

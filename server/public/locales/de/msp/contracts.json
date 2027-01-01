@@ -712,7 +712,7 @@
       "shareOfLineFee": "Anteil am Positionspreis",
       "title": "Dienste ({{count}})",
       "typeLabel": "{{type}}-Service",
-      "usagePoolOnly": "Nutzung nur über Kontingent",
+      "usagePoolOnly": "Nutzung, wie erfasst abgerechnet, sofern kein Kontingent sie abdeckt",
       "unitOfMeasure": "Maßeinheit",
       "unitPlaceholder": "Einheit",
       "unitRate": "Einheitstarif",

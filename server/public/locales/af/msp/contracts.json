@@ -712,7 +712,7 @@
       "shareOfLineFee": "Aandeel van reëlfooi",
       "title": "Dienste ({{count}})",
       "typeLabel": "Diens van tipe {{type}}",
-      "usagePoolOnly": "Gebruik slegs uit die poel",
+      "usagePoolOnly": "Gebruik, gefaktureer soos aangeteken tensy 'n poel dit dek",
       "unitOfMeasure": "Maateenheid",
       "unitPlaceholder": "eenheid",
       "unitRate": "Eenheidstarief",

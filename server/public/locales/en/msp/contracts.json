@@ -712,7 +712,7 @@
       "shareOfLineFee": "Share of line fee",
       "title": "Services ({{count}})",
       "typeLabel": "{{type}} service",
-      "usagePoolOnly": "Pool-only usage",
+      "usagePoolOnly": "Usage, billed as recorded unless a pool covers it",
       "unitOfMeasure": "Unit of measure",
       "unitPlaceholder": "unit",
       "unitRate": "Unit rate",
