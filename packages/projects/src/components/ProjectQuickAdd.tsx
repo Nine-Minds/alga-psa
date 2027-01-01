@@ -380,7 +380,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
+                    label={t('quickAdd.startDateLabel', 'Start date')}
                   />
                 </div>
                 <div>
@@ -388,7 +388,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
-                    placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
+                    label={t('quickAdd.endDateLabel', 'End date')}
                   />
                 </div>
               </div>

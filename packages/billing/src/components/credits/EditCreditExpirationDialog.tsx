@@ -99,11 +99,13 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
             </div>
 
             <div>
-              <div className="mt-1">
+              <Label htmlFor="edit-credit-expiration-date" className="text-sm font-medium">
+                {t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
+              </Label>
+              <div className="mt-label">
                 <DatePicker
                   id="edit-credit-expiration-date"
                   label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}
                   onChange={setExpirationDate}

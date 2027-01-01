@@ -14,6 +14,9 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormBuilderTranslation } from './i18n';
 import {
   FieldInputControl,
@@ -711,11 +714,24 @@ export function FormBuilderInspector({
                 value={validation[rule] as number | undefined}
                 onChange={(value) => setValidation({ [rule]: value }, `rule.${element.key}.${rule}`)}
               />
+            ) : rule === 'minDate' || rule === 'maxDate' ? (
+              <FormField
+                key={rule}
+                label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
+                  defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
+                })}
+              >
+                <DatePicker
+                  id={`service-request-form-builder-rule-${rule}`}
+                  clearable
+                  value={dateFromString(validation[rule] as string | undefined)}
+                  onChange={(date) => setValidation({ [rule]: dateToString(date) }, `rule.${element.key}.${rule}`)}
+                />
+              </FormField>
             ) : (
               <Input
                 key={rule}
                 id={`service-request-form-builder-rule-${rule}`}
-                type={rule === 'minDate' || rule === 'maxDate' ? 'date' : 'text'}
                 label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
                   defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
                 })}

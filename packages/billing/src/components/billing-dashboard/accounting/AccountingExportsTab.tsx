@@ -777,7 +777,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 <DatePicker
                   id="accounting-export-start-date"
                   label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(startDate)}
@@ -791,7 +790,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 <DatePicker
                   id="accounting-export-end-date"
                   label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(endDate)}

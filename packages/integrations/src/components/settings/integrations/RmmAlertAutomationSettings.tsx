@@ -984,9 +984,6 @@ function WindowEditorDialog({
               <DateTimePicker
                 id="win-starts-at"
                 label={t("integrations.rmm.alertAutomation.schedule.startsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.startsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.startsAt)}
@@ -1003,9 +1000,6 @@ function WindowEditorDialog({
               <DateTimePicker
                 id="win-ends-at"
                 label={t("integrations.rmm.alertAutomation.schedule.endsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.endsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.endsAt)}

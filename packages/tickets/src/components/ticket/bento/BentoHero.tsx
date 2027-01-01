@@ -1171,7 +1171,6 @@ export function BentoHero({
                 onChange={handleDueDateChange}
                 placeholder={t('bento.hero.noDueDate', 'No due date')}
                 disabled={isFrozen('due_date')}
-                collapsible
               />
             ))}
           </HeroField>

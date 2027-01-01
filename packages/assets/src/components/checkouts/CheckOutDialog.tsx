@@ -394,9 +394,6 @@ export function CheckOutDialog({
                 }}
                 clearable={true}
                 disabled={saving}
-                placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
-                  defaultValue: 'Optional return date',
-                })}
               />
             </div>
           ) : null}

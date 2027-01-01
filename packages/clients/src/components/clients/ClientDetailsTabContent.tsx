@@ -588,7 +588,6 @@ export function ClientDetailsTabContent({
             <DatePicker
               id="client-since-picker"
               label={t('clientDetails.clientSince', { defaultValue: 'Client since' })}
-              placeholder={t('clientDetails.clientSincePlaceholder', { defaultValue: 'Date this client was added' })}
               clearable
               className="w-full"
               value={dateFromString(clientSinceInputValue(editedClient.client_since))}
