@@ -113,6 +113,12 @@ vi.mock('@alga-psa/workflow-streams', () => ({
   buildMediaProcessingSucceededPayload: (p: unknown) => p,
 }));
 vi.mock('pdf2pic', () => ({ fromPath: vi.fn() }));
+// The renderer's "is gm installed?" probe shells out to the host. Stub it like pdf2pic so these tests
+// never depend on GraphicsMagick being on PATH (CI runners have none); keep the real error class.
+vi.mock('./graphicsMagickProbe', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./graphicsMagickProbe')>()),
+  isGraphicsMagickMissing: vi.fn(async () => false),
+}));
 vi.mock('./documentPreviewProvenance', () => ({
   validateDocumentPreviewProvenance: async (_k: unknown, _t: string, documentId: string, refs: Row) => {
     for (const id of [refs.thumbnail_file_id, refs.preview_file_id].filter(Boolean)) {
@@ -344,6 +350,19 @@ describe('generatePreviewsForDocument', () => {
     expect(renderedFrom).not.toBe('');
     expect(fs.existsSync(renderedFrom)).toBe(false);
     expect(fs.existsSync(path.dirname(renderedFrom))).toBe(false);
+  });
+
+  it('a PDF render that fails on a host without gm reports the renderer as unavailable', async () => {
+    seedDocument('application/pdf');
+    h.source.stream = () => Readable.from([Buffer.from('%PDF-1.4 fake')]);
+    const pdf2pic = await import('pdf2pic');
+    (pdf2pic.fromPath as any).mockImplementation(() => async () => { throw new Error('spawn gm ENOENT'); });
+    const probe = await import('./graphicsMagickProbe');
+    vi.mocked(probe.isGraphicsMagickMissing).mockResolvedValueOnce(true);
+    const { generatePreviewsForDocument } = await import('./documentPreviewGenerator');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(generatePreviewsForDocument(DOC)).rejects.toThrow(/PDF page renderer unavailable: GraphicsMagick/);
   });
 
   /** The ffmpeg the generator itself will run; video tests never skip — CI fails on skipped tests. */
