@@ -26,7 +26,7 @@ export interface AccountingExportAdapterCapabilities {
 }
 
 /** Entity kinds reported by change polling */
-export type AccountingExternalChangeEntity = 'Customer' | 'Payment' | 'Invoice' | 'CreditMemo' | 'RefundReceipt';
+export type AccountingExternalChangeEntity = 'Customer' | 'Payment' | 'Invoice' | 'CreditMemo' | 'RefundReceipt' | 'JournalEntry';
 
 /** Provider-neutral allocation of an external payment/credit to an invoice. */
 export interface NormalizedExternalPaymentAllocation {
@@ -47,6 +47,11 @@ export interface NormalizedExternalPaymentPayload {
   totalCents?: number;
   unappliedCents?: number;
   allocations: NormalizedExternalPaymentAllocation[];
+  /**
+   * Amounts this system's own verified corrections moved from an invoice to a
+   * correcting record. They are no longer in `allocations`.
+   */
+  correctionAllocations?: NormalizedExternalPaymentAllocation[];
   /** True when the provider records this as a credit application rather than cash. */
   isCreditApplication: boolean;
   /** Opaque provider fields preserved for diagnostics and historical metadata. */

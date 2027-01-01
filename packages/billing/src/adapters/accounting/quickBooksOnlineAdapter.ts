@@ -304,7 +304,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const changeSet = await qboClient.fetchChanges(since);
     const changes = await attributeQboAdjustmentChanges(
       changeSet.changes.map((change) => normalizeQboChange(change)),
-      { tenantId, targetRealm, readCreditMemo: (id) => qboClient.read<Record<string, any>>('CreditMemo', id) }
+      { tenantId, targetRealm, read: (entityType, id) => qboClient.read<Record<string, any>>(entityType, id) }
     );
 
     // No nextCursor: QBO's CDC cap is per-entity and the shared timestamp

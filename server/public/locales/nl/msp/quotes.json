@@ -390,6 +390,7 @@
       "customLayout": "Aangepast",
       "tenantDefault": "Tenant-standaard",
       "changeLayout": "Wijzigen",
+      "savedTotalReason": "Opgeslagen totaal: {{amount}}. Bij opslaan wordt deze offerte opnieuw berekend met de huidige regels en belastingtarieven.",
       "totalsError": "Belasting en totalen konden niet worden berekend en blijven verborgen tot de volgende geslaagde update: pas de regels opnieuw aan of laad de pagina opnieuw.",
       "hidden": "Verborgen"
     },

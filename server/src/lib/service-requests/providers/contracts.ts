@@ -33,7 +33,10 @@ export interface ServiceRequestExecutionContext {
 }
 
 export interface ServiceRequestExecutionResult {
-  status: 'succeeded' | 'failed';
+  /** `awaiting_payment`: the work is not done until the customer pays. */
+  status: 'succeeded' | 'failed' | 'awaiting_payment';
+  /** For `awaiting_payment`: when the recovery sweep next asks the provider about it. */
+  nextCheckAt?: Date;
   createdTicketId?: string;
   workflowExecutionId?: string;
   /** Where the portal should send the user next (e.g. a Stripe Checkout URL). Transient. */
@@ -65,7 +68,22 @@ export interface ServiceRequestRecoveryContext {
 /** How an interrupted submission ends when it is not run again. */
 export type ServiceRequestInterruptedOutcome =
   | { status: 'succeeded' }
-  | { status: 'failed'; errorSummary: string };
+  | { status: 'failed'; errorSummary: string }
+  /** Checked with the provider at `nextCheckAt`, or straight away when omitted. */
+  | { status: 'awaiting_payment'; nextCheckAt?: Date };
+
+export interface ServiceRequestAwaitingPaymentContext {
+  knex: Knex;
+  tenant: string;
+  submissionId: string;
+  workflowExecutionId: string | null;
+}
+
+export type ServiceRequestAwaitingPaymentOutcome =
+  | { status: 'succeeded' }
+  | { status: 'failed'; errorSummary: string }
+  | { status: 'unpaid' }
+  | { status: 'awaiting_payment'; nextCheckAt: Date };
 
 export interface ServiceRequestSubmissionDeleteContext {
   tenant: string;
@@ -103,6 +121,13 @@ export interface ServiceRequestExecutionProvider {
    * behind how an interrupted submission ends. `execute` is then not called again.
    */
   settleInterrupted?(context: ServiceRequestRecoveryContext): ServiceRequestInterruptedOutcome;
+  /**
+   * For a provider that returns `awaiting_payment`: asks how the payment stands, without
+   * repeating the side effect. `execute` is never called for such a row.
+   */
+  checkAwaitingPayment?(
+    context: ServiceRequestAwaitingPaymentContext
+  ): Promise<ServiceRequestAwaitingPaymentOutcome>;
   /**
    * Refuse to destroy one of this provider's submissions. A provider whose execution left
    * state the submission row is the only in-app record of — a payment still to correlate, an

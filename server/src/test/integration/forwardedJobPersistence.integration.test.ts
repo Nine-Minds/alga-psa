@@ -4,13 +4,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { tenantDb } from '@alga-psa/db';
+import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { Document as DocumentModel } from '@alga-psa/documents/models';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
 import { JobStatus } from '../../types/job';
 import { InvoiceZipJobHandler } from '../../lib/jobs/handlers/invoiceZipHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { createUser } from '../../../test-utils/testDataFactory';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 
 describe('forwarded job persistence', () => {
   let db: Knex;
@@ -33,6 +35,9 @@ describe('forwarded job persistence', () => {
     if (db) {
       await tenantTable('job_details').where({ tenant }).del();
       await tenantTable('jobs').where({ tenant }).del();
+      for (const table of ['user_roles', 'role_permissions', 'roles', 'permissions', 'users']) {
+        await tenantTable(table).where({ tenant }).del();
+      }
       await tenantDb(db, '__test_tenant_fixture__')
         .unscoped('tenants', 'forwarded job persistence cleanup')
         .where({ tenant }).del();
@@ -127,16 +132,20 @@ describe('forwarded job persistence', () => {
       return zipPath;
     };
 
+    const requesterId = await createUser(db, tenant);
+    await grantUserPermissions(db, tenant, requesterId, [{ resource: 'billing', action: 'read' }]);
+    const requester = await getUserWithRoles(requesterId, tenant);
+
     try {
       await (handler as any).executeInvoiceZipJob(jobId, {
         jobServiceId: jobId,
         forwardedExecutionId: executionId,
         tenantId: tenant,
-        requesterId: uuidv4(),
+        requesterId,
         invoiceIds: [],
         steps: [{ stepName: 'Create ZIP', type: 'zip', metadata: { tenantId: tenant } }],
-        metadata: { user_id: uuidv4(), invoice_count: 0, tenantId: tenant },
-      });
+        metadata: { user_id: requesterId, invoice_count: 0, tenantId: tenant },
+      }, requester);
 
       expect(uploadSpy).toHaveBeenCalledOnce();
       expect(documentInsertSpy).toHaveBeenCalledOnce();

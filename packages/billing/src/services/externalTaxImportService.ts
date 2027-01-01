@@ -3,6 +3,7 @@ import { v4 as uuid4 } from 'uuid';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, lockInvoiceForExternalSync, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import {
   assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
   isAlgaPayDelegationBlockedError,
@@ -448,6 +449,9 @@ export class ExternalTaxImportService {
       if (!result.success) {
         return result;
       }
+
+      // Normally nothing to do: an imported invoice's tax is not a provider's.
+      await calculateTaxAfterCommit(knex, tenant, invoiceId);
 
       logger.info('[ExternalTaxImportService] Successfully imported tax for invoice', {
         invoiceId,

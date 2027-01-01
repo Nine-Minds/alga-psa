@@ -576,7 +576,7 @@ function identityMatches(
 }
 
 function recordMatches(record: AdjustmentAccountingRemoteRecord, request: AdjustmentAccountingStepRequest) {
-  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt'].includes(record.entityType) &&
+  return identityMatches(record, request) && ['Invoice', 'Payment', 'CreditMemo', 'RefundReceipt', 'JournalEntry'].includes(record.entityType) &&
     typeof record.remoteId === 'string' && Boolean(record.remoteId.trim()) &&
     typeof record.version === 'string' && Boolean(record.version.trim());
 }
