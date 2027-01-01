@@ -200,9 +200,11 @@ type Conn = Knex | Knex.Transaction;
 
 /**
  * Batch-load the price terms of the given Prepaid Block lines (tenant-scoped):
- * their block configuration, their line-scoped pricing schedules, and the
- * published catalog prices of their sold-as services. Lines without a block
- * configuration are absent from the map.
+ * their block configuration, their line-scoped pricing schedules, and, for
+ * blocks that follow the catalog, the contract currency and the published
+ * catalog prices of their sold-as services. Blocks with a stored price get no
+ * catalog data (they never read it). Lines without a block configuration are
+ * absent from the map.
  */
 export async function loadPrepaidBlockPriceTerms(
   conn: Conn,
@@ -231,10 +233,20 @@ export async function loadPrepaidBlockPriceTerms(
     .whereIn("contract_line_id", ids)
     .select("schedule_id", "contract_line_id", "effective_date", "end_date", "custom_rate")) as any[];
 
-  const lineRows = (await db
-    .table("contract_lines")
-    .whereIn("contract_line_id", ids)
-    .select("contract_line_id", "contract_id")) as Array<{ contract_line_id: string; contract_id: string }>;
+  // Only a block that follows the catalog reads the currency and the catalog;
+  // a stored price (or a line schedule) prices the others on its own.
+  const catalogConfigs = configs.filter((config) => {
+    const storedPrice = toWholeCents(config.block_price);
+    return prepaidBlockFollowsCatalog(storedPrice, normalizeProvenance(config.block_price_provenance, storedPrice));
+  });
+  const catalogLineIds = catalogConfigs.map((config) => String(config.contract_line_id));
+
+  const lineRows = catalogLineIds.length > 0
+    ? ((await db
+        .table("contract_lines")
+        .whereIn("contract_line_id", catalogLineIds)
+        .select("contract_line_id", "contract_id")) as Array<{ contract_line_id: string; contract_id: string }>)
+    : [];
   const contractIds = [...new Set(lineRows.map((row) => String(row.contract_id)))];
   const contractRows = contractIds.length > 0
     ? ((await db
@@ -246,11 +258,13 @@ export async function loadPrepaidBlockPriceTerms(
     contractRows.map((row) => [String(row.contract_id), String(row.currency_code ?? "").trim() || null] as const),
   );
   const contractIdByLine = new Map(lineRows.map((row) => [String(row.contract_line_id), String(row.contract_id)] as const));
-  const settings = await db.table("default_billing_settings").first("default_currency_code");
+  const settings = catalogConfigs.length > 0
+    ? await db.table("default_billing_settings").first("default_currency_code")
+    : undefined;
   const tenantDefaultCurrency = String(settings?.default_currency_code ?? "").trim() || "USD";
 
   const serviceIds = [
-    ...new Set(configs.map((row) => row.sold_as_service_id).filter((id): id is string => Boolean(id))),
+    ...new Set(catalogConfigs.map((row) => row.sold_as_service_id).filter((id): id is string => Boolean(id))),
   ];
   const priceRows =
     serviceIds.length > 0
