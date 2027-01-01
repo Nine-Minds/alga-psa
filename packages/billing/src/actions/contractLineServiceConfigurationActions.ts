@@ -462,7 +462,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
             measurement_mode: payload.measurement_mode,
           },
         });
-        if (!transition.ok) {
+        if (transition.ok === false) {
           // Refused transition on a fresh configuration: throw so the
           // creation rolls back with it rather than leaving a config in the
           // wrong mode (a return would commit the transaction).

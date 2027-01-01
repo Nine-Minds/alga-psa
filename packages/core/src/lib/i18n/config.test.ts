@@ -47,6 +47,13 @@ describe('filterPseudoLocales', () => {
     expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('sv');
   });
 
+  it('exposes af as a production locale (no longer withheld)', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('af');
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('af');
+  });
+
   it('labels pt as Brazilian Portuguese', () => {
     expect(LOCALE_CONFIG.localeNames.pt).toBe('Português (Brasil)');
   });
@@ -57,13 +64,14 @@ describe('filterPseudoLocales', () => {
     ]);
     expect(LOCALE_CONFIG.localeNames.sv).toBe('Svenska');
     expect(LOCALE_CONFIG.localeNames.af).toBe('Afrikaans');
-    expect(INCOMPLETE_LOCALES).toContain('af');
+    expect(INCOMPLETE_LOCALES).not.toContain('af');
+    expect(PREVIEW_LOCALES).not.toContain('af');
   });
 
   it('keeps production locales untouched', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toEqual([
-      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv',
+      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af',
     ]);
   });
 });
@@ -135,12 +143,16 @@ describe('normalizeLocale', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(getBestMatchingLocale(['xx', 'en'])).toBe('en');
     expect(getBestMatchingLocale(['xx'])).toBe(LOCALE_CONFIG.defaultLocale);
-    expect(getBestMatchingLocale(['af-ZA', 'fr'])).toBe('fr');
   });
 
   it('matches Swedish from Accept-Language in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(getBestMatchingLocale(['sv-SE', 'en'])).toBe('sv');
+  });
+
+  it('matches Afrikaans from Accept-Language in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(getBestMatchingLocale(['af-ZA', 'en'])).toBe('af');
   });
 
   it('normalizes an explicitly stored Swedish preference', () => {

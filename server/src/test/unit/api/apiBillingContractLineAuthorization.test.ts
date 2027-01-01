@@ -76,6 +76,7 @@ const primaryOperations = {
   getById: ['read', 'GET', 'getByIdWithOptions'],
   getCombinedFixedPlanConfig: ['read', 'GET', 'getCombinedFixedPlanConfig'],
   getContract: ['read', 'GET', 'getContract'],
+  getContractBillingTrace: ['read', 'GET', 'getContractBillingTrace'],
   getContractAssignment: ['read', 'GET', 'listContractAssignments'],
   getContractTemplate: ['read', 'GET', 'getContractTemplate'],
   getContractTemplateLine: ['read', 'GET', 'getContractTemplateLine'],
@@ -185,6 +186,7 @@ const routeOperations: Record<string, Partial<Record<string, Operation>>> = {
   },
   'contracts': { GET: 'listContracts', POST: 'createContract' },
   'contracts/[contractId]': { GET: 'getContract', PUT: 'updateContract', PATCH: 'updateContract', DELETE: 'deleteContract' },
+  'contracts/[contractId]/billing-trace': { GET: 'getContractBillingTrace' },
   'contracts/[contractId]/assignments': { GET: 'listContractAssignments', POST: 'createContractAssignment' },
   'contracts/[contractId]/assignments/[clientContractId]': {
     GET: 'getContractAssignment', PUT: 'updateContractAssignment', PATCH: 'updateContractAssignment', DELETE: 'deleteContractAssignment',

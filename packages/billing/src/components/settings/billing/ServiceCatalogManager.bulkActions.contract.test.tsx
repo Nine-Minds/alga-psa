@@ -46,6 +46,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({
   default: toastMock,
   toast: toastMock,
@@ -272,6 +276,9 @@ async function renderCatalog() {
   render(<ServiceCatalogManager />);
   await screen.findByTestId('data-row-svc-1');
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ServiceCatalogManager bulk selection', () => {
   it('ticks one row into the selection without opening the edit dialog', async () => {

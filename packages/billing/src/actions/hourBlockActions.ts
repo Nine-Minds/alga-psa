@@ -26,7 +26,6 @@ import {
 import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import {
@@ -36,6 +35,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type HourBlockActionError = ActionMessageError | ActionPermissionError;
 
@@ -53,6 +53,10 @@ function isActionError(value: unknown): value is HourBlockActionError {
 }
 
 function hourBlockActionErrorFrom(error: unknown): HourBlockActionError | null {
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) {
       return permissionError(error.message);
@@ -209,8 +213,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
       }
 
       const currencyCode = client.default_currency_code || 'USD';
-      const currentDate = (await resolveTenantToday(trx, tenant)).toString();
-      const billingTerms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate);
       const taxSource = await getInitialInvoiceTaxSource(clientId);
       if (isActionError(taxSource)) throw new Error(getErrorMessage(taxSource));
 
@@ -227,9 +229,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
         client,
         service,
         currencyCode,
-        billingTerms,
-        dueDate: billingTerms.dueDate,
-        invoiceDate: currentDate,
         taxSource,
         invoiceNumber: await generateInvoiceNumber(),
         createdBy: user.user_id,

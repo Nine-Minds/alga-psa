@@ -7,8 +7,8 @@ import { TICKET_COLUMNS } from './ticketColumnCatalog';
 /**
  * Column ordering had no authoring surface anywhere before board-level view
  * configuration: on-screen order was the catalog's declaration order, full stop.
- * These cases pin the two halves of the new contract — a stored order moves the
- * columns it may move, and cannot move the ones it may not.
+ * These cases pin the contract: a stored order moves every column on screen, the
+ * title too, and an order that does not name the title leaves it first.
  */
 
 const baseOptions = {
@@ -40,33 +40,28 @@ describe('createTicketColumns column ordering', () => {
     expect(columns.indexOf('status_name')).toBeLessThan(columns.indexOf('priority_name'));
   });
 
-  it('keeps the fixed title column first no matter what the stored order says', () => {
-    // Sorting the whole column array instead of only the reorderable slots would
-    // let a stored order drag the hero cell out of first position, producing an
-    // arrangement the row renderer cannot actually express.
+  it('puts the title where the stored order has it', () => {
     const columns = keysOf(createTicketColumns({
       ...baseOptions,
       columnOrder: ['client', 'status', 'title'],
     }));
 
-    expect(columns[0]).toBe('title');
+    expect(columns.slice(0, 3)).toEqual(['client_name', 'status_name', 'title']);
   });
 
-  it('does not reorder folded or tags columns', () => {
-    const nonOptional = TICKET_COLUMNS
-      .filter((column) => column.kind !== 'optional')
-      .map((column) => column.dataIndex);
-
-    const withOrder = keysOf(createTicketColumns({
+  it('keeps the title first when the stored order does not name it', () => {
+    const columns = keysOf(createTicketColumns({
       ...baseOptions,
       columnOrder: ['due_date', 'client', 'status'],
     }));
-    const withoutOrder = keysOf(createTicketColumns({ ...baseOptions }));
 
-    for (const dataIndex of nonOptional) {
-      // Folded columns are not emitted on screen at all; whichever of them do
-      // appear must sit at exactly the index they sat at before.
-      expect(withOrder.indexOf(dataIndex)).toBe(withoutOrder.indexOf(dataIndex));
+    expect(columns.slice(0, 4)).toEqual(['title', 'due_date', 'client_name', 'status_name']);
+  });
+
+  it('never shows a folded column or the tags as a column of their own', () => {
+    const columns = keysOf(createTicketColumns({ ...baseOptions, columnOrder: TICKET_COLUMNS.map((c) => c.id) }));
+    for (const { kind, dataIndex } of TICKET_COLUMNS) {
+      if (kind === 'folded' || kind === 'tags') expect(columns).not.toContain(dataIndex);
     }
   });
 

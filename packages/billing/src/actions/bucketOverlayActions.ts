@@ -1,6 +1,10 @@
 'use server';
 
 import { assertContractLineMutationById, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 
 import type { Knex } from 'knex';
 import { deleteBucketOverlayInTransaction, upsertBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
@@ -52,6 +56,10 @@ type BucketOverlayConfigRow = {
 export type BucketOverlayActionError = ActionMessageError | ActionPermissionError;
 
 function bucketOverlayActionErrorFrom(error: unknown): BucketOverlayActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);

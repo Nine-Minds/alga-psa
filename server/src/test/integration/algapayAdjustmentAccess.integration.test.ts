@@ -12,17 +12,19 @@ import {
   createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import {
-  discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction,
+  convertAlgaPayAdjustmentLegAction, discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction, readAlgaPayAdjustmentAction, retryAlgaPayAdjustmentLegAction,
 } from '@alga-psa/billing/actions/algapayAdjustmentActions';
-import { getAlgaPayInvoiceTimelineAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
+import { getAlgaPayInvoiceTimelineAction, getAlgaPayOperationsOverviewAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
 import { adjustmentQuoteInput } from '@alga-psa/billing/services/algapay/adjustmentActionInput';
 import {
   ALGAPAY_ADJUSTMENTS_FLAG, authorizeAlgaPayAdjustmentOperation,
 } from '@alga-psa/billing/services/algapay/adjustmentAuthorization';
 import { quoteAlgaPayAdjustment } from '@alga-psa/billing/services/algapay/adjustmentQuote';
+import { runAdjustmentCreditWorker } from '@alga-psa/billing/services/algapay/adjustmentCreditWorker';
 import {
   createAlgaPayRefundCreateHandler, RefundCreateCommandPayloadSchema,
 } from '@alga-psa/billing/services/algapay/refundHandlers';
+import { getAlgaPayInvoiceTimeline, getAlgaPayOperationsOverview } from '@alga-psa/billing/services/algapay/operationsReadModel';
 import { createKnexAlgaPaySyncStore } from '@alga-psa/billing/services/algapay/syncStore';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -32,6 +34,7 @@ const context = vi.hoisted(() => ({
   user: null as IUserWithRoles | null,
   trx: null as Knex | null,
   base: vi.fn<(key: string) => Promise<boolean>>(),
+  main: vi.fn<(key: string, context: { tenantId: string; userId: string }) => Promise<{ status: 'evaluated' | 'unavailable'; enabled: boolean }>>(),
   admission: vi.fn<(key: string) => Promise<{ status: 'evaluated' | 'unavailable'; enabled: boolean }>>(),
   connect: vi.fn(),
   dispatch: vi.fn(),
@@ -48,7 +51,11 @@ vi.mock('../../../../packages/auth/src/lib/getCurrentUser', async original => ({
 }));
 vi.mock('@alga-psa/core/server', async original => ({
   ...await original<object>(),
-  featureFlags: { isEnabled: context.base, evaluate: context.admission },
+  featureFlags: {
+    isEnabled: context.base,
+    evaluate: (flag: string, actor: { tenantId: string; userId: string }) =>
+      flag === 'alga-pay' ? context.main(flag, actor) : context.admission(flag),
+  },
 }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<object>(),
@@ -223,6 +230,7 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     context.dispatch.mockClear();
     context.publish.mockClear();
     context.base.mockReset().mockImplementation(async flag => flag === 'alga-pay');
+    context.main.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: await context.base(flag) }));
     context.admission.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: flag === ALGAPAY_ADJUSTMENTS_FLAG }));
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
   });
@@ -254,9 +262,12 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const result of await requestAll(fixture)) {
       expect(result).toEqual({ actionError: expect.not.stringContaining('provider diagnostic'), messageKey: `${key}.disabled` });
     }
-    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'true');
     context.admission.mockClear();
-    for (const result of await requestAll(fixture)) expect(result).toHaveProperty('messageKey', `${key}.disabled`);
+    for (const env of ['DISABLE_FEATURE_FLAGS', 'NEXT_PUBLIC_DISABLE_FEATURE_FLAGS'] as const) {
+      vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+      vi.stubEnv(env, 'true');
+      for (const result of await requestAll(fixture)) expect(result).toHaveProperty('messageKey', `${key}.disabled`);
+    }
     expect(context.admission).not.toHaveBeenCalled();
     expect(context.connect).not.toHaveBeenCalled();
   });
@@ -264,6 +275,11 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
   it('rejects unauthenticated requests and portal users with the relevant rights', async () => {
     const results = await Promise.allSettled([...discover(fixture), quoteAlgaPayAdjustmentAction(quoteInput(fixture))]);
     for (const result of results) expect(result).toMatchObject({ status: 'rejected', reason: { name: 'AuthenticationError' } });
+
+    expect(await readAlgaPayAdjustmentAction({ invoiceId: fixture.source.invoiceId, submissionKey: randomUUID() }))
+      .toEqual({ kind: 'rejected', code: 'permission_denied' });
+    expect(await getAlgaPayInvoiceTimelineAction(fixture.source.invoiceId)).toHaveProperty('permissionError');
+    expect(await getAlgaPayOperationsOverviewAction()).toHaveProperty('permissionError');
 
     const user = await grant(true, true, 'client');
     expect(await hasPermission(user, 'algapay', 'refund', trx)).toBe(true);
@@ -285,7 +301,7 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const result of await Promise.all(discover(fixture))) {
       if (modes.length) {
         expect(result).toMatchObject({ kind: 'settlements', settlements: [{
-          source: fixture.source, method: 'card', settledAt: date.toISOString(),
+          source: fixture.source, method: 'card', maskedMethodLabel: null, settledAt: date.toISOString(),
           choices: modes.map(mode => ({ mode, maximumGross: 50000, unavailableMessageKey: null })),
         }] });
         expect(JSON.stringify(result)).not.toContain(fixture.remotePaymentId);
@@ -296,7 +312,10 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const mode of ['refund', 'credit', 'split', 'repayment'] as const) {
       const result = await quoteAlgaPayAdjustmentAction(quoteInput(fixture, mode));
       if ((modes as readonly Mode[]).includes(mode)) {
-        expect(result).toMatchObject({ kind: 'quoted', quote: { mode } });
+        expect(result).toMatchObject({
+          kind: 'quoted', quote: { mode },
+          choices: modes.map(choice => ({ mode: choice, maximumGross: 50000, unavailableMessageKey: null })),
+        });
       } else {
         expect(result).toEqual(denial);
       }
@@ -386,6 +405,63 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     }
   });
 
+  it('maps identical settlements to the payment references in both staff source records', async () => {
+    await grant(true, true);
+    const first = await settledPayment(trx, tenant, { ...fixture.source, delegationId: fixture.delegationId }, 12500);
+    const second = await settledPayment(trx, tenant, { ...fixture.source, delegationId: fixture.delegationId }, 12500);
+    await tenantDb(trx, tenant).table('invoice_payments').where({ payment_id: fixture.source.paymentId }).update({ amount: 25000 });
+    await algapayTables(trx, tenant).transactionIdentities().where({ transaction_id: fixture.transactionReference }).update({ amount_minor: 25000 });
+    await algapayTables(trx, tenant).allocationIdentities().where({ allocation_id: fixture.source.allocationId }).update({ amount_minor: 25000 });
+
+    const { invoiceId } = fixture.source;
+    const [invoice, timeline, overview] = await Promise.all([
+      discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId }),
+      getAlgaPayInvoiceTimeline(trx, tenant, invoiceId),
+      getAlgaPayOperationsOverview(trx, tenant),
+    ]);
+    if (!('kind' in invoice) || invoice.kind !== 'settlements') throw new Error('Expected production discovery');
+    const references = [];
+    for (const payment of [first, second]) {
+      const item = invoice.settlements.find(item => item.source.allocationId === payment.source.allocationId);
+      expect(item).toMatchObject({
+        source: { ...payment.source, allocated: 12500 }, method: 'card', maskedMethodLabel: null, settledAt: date.toISOString(),
+      });
+      const reference = item?.paymentDisplayReference;
+      expect(reference).toMatch(/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
+      references.push(reference);
+      expect(timeline?.timeline.find(event => event.kind === 'payment_settled' && event.reference === payment.remotePaymentId))
+        .toMatchObject({ paymentDisplayReference: reference });
+      expect(timeline?.refundablePayments.find(row => row.paymentId === payment.remotePaymentId))
+        .toMatchObject({ paymentDisplayReference: reference, transactionId: payment.transactionReference });
+      expect(overview.collections.find(row => row.transactionReference === payment.transactionReference))
+        .toMatchObject({ paymentDisplayReference: reference });
+      expect(await discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference: payment.transactionReference }))
+        .toMatchObject({ settlements: [item] });
+    }
+    expect(new Set(references).size).toBe(2);
+  });
+
+  it.each([[0, 'noCapacity'], [1, 'splitMinimum']] as const)(
+    'reports split eligibility with %i minor units remaining on both staff surfaces',
+    async (remaining, reason) => {
+      await grant(true, true);
+      const commandId = randomUUID();
+      await tenantDb(trx, tenant).table('algapay_command_outbox').insert({
+        tenant, command_id: commandId, connection_id: fixture.source.connectionId, delegation_id: fixture.delegationId,
+        operation: 'refund.create', idempotency_key: commandId, status: 'pending',
+        payload: { invoice_id: fixture.source.invoiceId, original_transaction_id: fixture.transactionReference,
+          payment_id: fixture.remotePaymentId, amount: 50000 - remaining, currency: 'USD' },
+      });
+      for (const result of await Promise.all(discover(fixture))) {
+        expect(result).toMatchObject({ kind: 'settlements', settlements: [{ choices: expect.arrayContaining([
+          { mode: 'split', maximumGross: remaining, unavailableMessageKey: `${key}.${reason}`, capacity: expect.any(Object) },
+          { mode: 'credit', maximumGross: remaining, unavailableMessageKey: remaining ? null : `${key}.noCapacity`,
+            capacity: expect.any(Object) },
+        ]) }] });
+      }
+    },
+  );
+
   it('preserves the S3 quote and keeps the three text fields separate and out of the response', async () => {
     await grant(true, true);
     const input = quoteInput(fixture, 'split');
@@ -415,6 +491,17 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
       version: s3.quote.version, policy: s3.quote.policy, capacity: s3.quote.capacity,
       current: s3.quote.current, projected: s3.quote.projected, amounts: s3.quote.amounts,
     } });
+    for (const discovery of await Promise.all(discover(fixture))) {
+      expect(discovery).toMatchObject({ kind: 'settlements' });
+      if (!('kind' in discovery) || discovery.kind !== 'settlements') throw new Error('Expected settlement discovery');
+      const [{ choices, lineLimits }] = discovery.settlements;
+      expect(choices).toHaveLength(4);
+      expect(choices.every(choice => choice.maximumGross === 45000)).toBe(true);
+      expect(result).toMatchObject({ choices, quote: {
+        lineLimits: lineLimits.map(({ lineId, gross, quantity }) => ({ lineId, gross, quantity })),
+        projectedLineLimits: [{ gross: 35000 }],
+      } });
+    }
     expect(s3.quote.capacity.allocation).toMatchObject({ pending: 5000, remaining: 45000 });
     expect(s3.quote.projected).toMatchObject({ netPaid: 40000, amountDue: 0, availableFutureCredit: 5000 });
     for (const privateValue of [input.reason, staffNotes, clientSafeText, fixture.remotePaymentId, fixture.transactionReference]) {
@@ -593,6 +680,7 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     context.dispatch.mockClear();
     context.publish.mockClear();
     context.base.mockReset().mockImplementation(async flag => flag === 'alga-pay');
+    context.main.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: await context.base(flag) }));
     context.admission.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: flag === ALGAPAY_ADJUSTMENTS_FLAG }));
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
   });
@@ -603,7 +691,7 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
   });
 
   async function request(
-    input: Parameters<typeof quoteAlgaPayAdjustmentAction>[0] = quoteInput(fixture, 'split'),
+    input: ReturnType<typeof quoteInput> = quoteInput(fixture, 'split'),
     submissionKey = randomUUID(),
   ) {
     const preview = await quoteAlgaPayAdjustmentAction(input);
@@ -692,12 +780,14 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await refundAlgaPayPaymentAction(ambiguous)).toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
     expect(await refundAlgaPayPaymentAction({ ...legacyInput(1000), paymentId: 'stale-payment' }))
       .toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
+    expect(await refundAlgaPayPaymentAction({ ...legacyInput(1000), transactionId: 'stale-transaction' }))
+      .toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
     expect(await refundAlgaPayPaymentAction(legacyInput(35001))).toHaveProperty('messageKey', `${refundErrors}.refundExceedsRemaining`);
     expect(await outsideLedger()).toEqual(before);
     expect(await refundCommands()).toEqual(reservedCommands);
     expectInert();
 
-    const accepted = await refundAlgaPayPaymentAction(legacyInput(35000));
+    const accepted = await refundAlgaPayPaymentAction({ ...legacyInput(35000), transactionId: fixture.transactionReference });
     expect(accepted).toMatchObject({ amountMinor: 35000, remainingRefundableMinor: 0 });
     if (!('commandId' in accepted)) throw new Error('Expected a durable legacy refund');
     expect(await tenantDb(db, fixture.tenant).table('audit_logs').where({
@@ -1115,6 +1205,65 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(persisted.attempts).toHaveLength(1);
   });
 
+  it('recovers the original settlement after a changed retry races its delayed commit', async () => {
+    const { source, transactionReference } = fixture;
+    const original = await request(quoteInput(fixture, 'refund'));
+    const changed = await request({ ...quoteInput(fixture, 'repayment'), gross: 10000, cash: 10000 }, original.submissionKey);
+    const outside = await outsideLedger();
+    const locator = { invoiceId: source.invoiceId, transactionReference, submissionKey: original.submissionKey };
+    const transaction = db.transaction.bind(db);
+    let staged!: (pid: number) => void;
+    const stagedOriginal = new Promise<number>(resolve => { staged = resolve; });
+    let release!: () => void;
+    const holdCommit = new Promise<void>(resolve => { release = resolve; });
+    const delayCommit = (
+      run: (trx: Knex.Transaction) => Promise<unknown>, config?: Knex.TransactionConfig,
+    ) => transaction(async trx => {
+      const result = await run(trx);
+      const { rows: [{ pid }] } = await trx.raw('select pg_backend_pid() as pid');
+      staged(pid);
+      await holdCommit;
+      return result;
+    }, config);
+    vi.spyOn(db, 'transaction').mockImplementationOnce(delayCommit as Knex['transaction']);
+
+    const pending = submitAlgaPayAdjustmentAction(original);
+    let retry: ReturnType<typeof submitAlgaPayAdjustmentAction> | undefined;
+    try {
+      const pid = await Promise.race([
+        stagedOriginal,
+        pending.then(() => { throw new Error('Original submission finished before its commit was delayed'); }),
+      ]);
+      expect(await readAlgaPayAdjustmentAction(locator)).toEqual({ kind: 'rejected', code: 'permission_denied' });
+      retry = submitAlgaPayAdjustmentAction(changed);
+      await vi.waitFor(async () => {
+        const waiting = await db.raw(`
+          SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND ? = ANY(pg_blocking_pids(pid))
+        `, [pid]);
+        expect(waiting.rows).toHaveLength(1);
+      }, { timeout: 5000, interval: 25 });
+    } finally {
+      release();
+      await Promise.allSettled(retry ? [pending, retry] : [pending]);
+    }
+    expect(await pending).toMatchObject({ kind: 'reserved', mode: 'refund', gross: original.gross });
+    expect(await retry).toHaveProperty('messageKey', `${key}.submissionConflict`);
+
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject({
+      kind: 'adjustment', source: { ...source, transactionId: transactionReference },
+      mode: 'refund', gross: original.gross, cash: original.cash, currency: 'USD',
+    });
+    const persisted = await rows();
+    expect(persisted.adjustments).toMatchObject([{ submission_key: original.submissionKey }]);
+    expect(persisted.commands).toMatchObject([{ operation: 'refund.create', payload: { amount: original.cash } }]);
+    expect(persisted.legs).toHaveLength(1);
+    expect(persisted.attempts).toHaveLength(1);
+    expect(persisted.effects).toEqual([]);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
   it('T009 rolls back the receipt, components, reservations and work and accepts the same key on retry', async () => {
     const original = await request();
     const before = await rows();
@@ -1155,6 +1304,214 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await outsideLedger()).toEqual(outside);
     expectInert();
   });
+
+  it('quotes an exact quantity and recovers the accepted receipt using its original submission key', async () => {
+    const { source, lineId, tenant } = fixture;
+    await tenantDb(db, tenant).table('invoice_charges').where({ item_id: lineId }).update({ quantity: 5 });
+    const draft = {
+      source, mode: 'split' as const, cash: 8000, reason: 'Partial service adjustment',
+      selection: { kind: 'lines' as const, lines: [{ lineId, kind: 'quantity' as const, quantity: '1.5' }] },
+    };
+    const preview = await quoteAlgaPayAdjustmentAction(draft);
+    if (!('kind' in preview) || preview.kind !== 'quoted') throw new Error(JSON.stringify(preview));
+    expect(preview.quote.amounts).toMatchObject({ gross: 15000, cash: 8000, futureCredit: 7000 });
+    const submissionKey = randomUUID();
+    const accepted = await submitAlgaPayAdjustmentAction({
+      ...draft, gross: 15000, futureCredit: 7000, submissionKey, expectedQuoteRevision: preview.quote.version,
+    });
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error(JSON.stringify(accepted));
+
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    const locator = { invoiceId: source.invoiceId, submissionKey };
+    expect(await readAlgaPayAdjustmentAction(locator))
+      .toMatchObject({ adjustmentId: accepted.adjustmentId, outcome: 'pending' });
+    expect(await readAlgaPayAdjustmentAction({ ...locator, invoiceId: randomUUID() }))
+      .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
+    const otherStaff = await db.transaction(async trx => (await staff(trx, tenant, true, true)).user);
+    expect(await submissionActor.run(otherStaff, () => readAlgaPayAdjustmentAction(locator)))
+      .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
+    expectInert();
+  });
+
+  it.each([
+    ['disabled with admission open', { status: 'evaluated', enabled: false }, true, false],
+    ['disabled with the global bypass', { status: 'evaluated', enabled: false }, true, true],
+    ['unresolved with an enabled fallback', { status: 'unavailable', enabled: true }, true, false],
+    ['failed evaluation', null, true, false],
+    ['enabled with closed admission', { status: 'evaluated', enabled: true }, false, false],
+    ['enabled with open admission', { status: 'evaluated', enabled: true }, true, false],
+    ['enabled with the global bypass', { status: 'evaluated', enabled: true }, true, true],
+  ] as const)('gates persisted submission-key reads when alga-pay is %s', async (_name, main, admission, bypass) => {
+    const original = await request(quoteInput(fixture, 'refund'));
+    const accepted = await submitAlgaPayAdjustmentAction(original);
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected a refund reservation');
+    const before = await rows();
+    expect(before.commands).toHaveLength(1);
+    expect(before.legs).toHaveLength(1);
+    context.main.mockClear();
+    if (main) context.main.mockResolvedValue(main);
+    else context.main.mockRejectedValue(new Error('Flag evaluation failed'));
+    context.admission.mockReset().mockResolvedValue({ status: 'evaluated', enabled: admission });
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+    vi.stubEnv('DISABLE_FEATURE_FLAGS', String(bypass));
+
+    const locator = { invoiceId: fixture.source.invoiceId, submissionKey: original.submissionKey };
+    const allowed = main?.status === 'evaluated' && main.enabled;
+    expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject(allowed
+      ? { kind: 'adjustment', adjustmentId: accepted.adjustmentId, outcome: 'pending' }
+      : { kind: 'rejected', code: 'permission_denied' });
+    expect(context.main).toHaveBeenCalledWith('alga-pay', { tenantId: fixture.tenant, userId: user.user_id });
+    if (bypass) expect(context.admission).not.toHaveBeenCalled();
+    expect(await readAlgaPayAdjustmentAction({ adjustmentId: accepted.adjustmentId }))
+      .toMatchObject({ kind: 'adjustment', adjustmentId: accepted.adjustmentId, outcome: 'pending' });
+    expect(await rows()).toEqual(before);
+    expectInert();
+  });
+
+  it('reads two pending receipts after admission closes without adding reservations or commands', async () => {
+    const { tenant, delegationId, source: { invoiceId, connectionId, paymentId, allocationId }, transactionReference } = fixture;
+    const second = await db.transaction(async trx => {
+      await tenantDb(trx, tenant).table('invoice_payments').where({ payment_id: paymentId }).update({ amount: 25000 });
+      await algapayTables(trx, tenant).transactionIdentities().where({ transaction_id: transactionReference }).update({ amount_minor: 25000 });
+      await algapayTables(trx, tenant).allocationIdentities().where({ allocation_id: allocationId }).update({ amount_minor: 25000 });
+      return settledPayment(trx, tenant, { invoiceId, connectionId, delegationId }, 25000);
+    });
+    const firstInput = await request(quoteInput(fixture, 'refund'));
+    const first = await submitAlgaPayAdjustmentAction(firstInput);
+    const secondInput = await request({ ...quoteInput({ ...fixture, ...second }, 'repayment'), gross: 7500, cash: 7500 });
+    const other = await submitAlgaPayAdjustmentAction(secondInput);
+    expect([first, other]).toMatchObject([{ kind: 'reserved' }, { kind: 'reserved' }]);
+    const before = await rows();
+    expect(before.adjustments).toHaveLength(2);
+    expect(before.legs).toHaveLength(2);
+    const commands = () => algapayTables(db, tenant).commandOutbox().where({ operation: 'refund.create' });
+    const priorCommands = await commands();
+    expect(priorCommands).toHaveLength(2);
+
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+    vi.stubEnv('DISABLE_FEATURE_FLAGS', 'true');
+    expect(await discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId })).toMatchObject({ messageKey: `${key}.disabled` });
+    for (const [input, transactionId] of [[firstInput, transactionReference], [secondInput, second.transactionReference]] as const) {
+      const locator = { invoiceId, submissionKey: input.submissionKey };
+      const expected = { source: { ...input.source, transactionId }, mode: input.mode, gross: input.gross, currency: 'USD', outcome: 'pending' };
+      expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject(expected);
+      expect(await readAlgaPayAdjustmentAction({ ...locator, transactionReference: transactionId })).toMatchObject(expected);
+      const mismatched = transactionId === transactionReference ? second.transactionReference : transactionReference;
+      expect(await readAlgaPayAdjustmentAction({ ...locator, transactionReference: mismatched }))
+        .toEqual({ kind: 'rejected', code: 'permission_denied' });
+    }
+    expect(await rows()).toEqual(before);
+    expect(await commands()).toEqual(priorCommands);
+    expect(context.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('scopes S14 detail and recovery to the original invoice and live operation right', async () => {
+    const accepted = await submitAlgaPayAdjustmentAction(await request(quoteInput(fixture, 'credit')));
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected a credit reservation');
+    const { adjustmentId } = accepted;
+    const [leg] = accepted.legs;
+    const retry = { adjustmentId, legId: leg.legId, failedAttemptId: leg.workId };
+    const { tenant } = fixture;
+    const ledger = algapayAdjustmentTables(db, tenant);
+    expect(await readAlgaPayAdjustmentAction({ adjustmentId })).toMatchObject({ outcome: 'pending' });
+    expect(await retryAlgaPayAdjustmentLegAction(retry)).toMatchObject({ code: 'ineligible' });
+    const ids = { adjustment_id: adjustmentId, leg_id: leg.legId };
+    const attempt = { ...ids, attempt_id: leg.workId };
+    await ledger.attempts().update(attempt, { state: 'unknown' });
+    await ledger.legs().update(ids, { state: 'unknown' });
+    expect(await retryAlgaPayAdjustmentLegAction(retry)).toMatchObject({ code: 'ineligible' });
+
+    // Seed completed rollback evidence to isolate authorization from worker behavior.
+    const resolved = { state: 'failed' as const, resolved_at: new Date() };
+    await ledger.attempts().update(attempt, {
+      ...resolved, failure_code: 'credit_issuance_failed',
+      outcome_evidence: { status: 'failed', kind: 'local_rollback' },
+    });
+    await ledger.legs().update(ids, resolved);
+    const foreignTenant = await createTenant(db, 'Foreign adjustment scope');
+    const foreign = (await staff(db, foreignTenant, true, true)).user;
+    const portal = (await staff(db, tenant, true, true, 'client')).user;
+    const denied = { kind: 'rejected', code: 'permission_denied' };
+    for (const actor of [foreign, portal]) {
+      expect(await submissionActor.run(actor, () => readAlgaPayAdjustmentAction({ adjustmentId }))).toEqual(denied);
+      expect(await submissionActor.run(actor, () => retryAlgaPayAdjustmentLegAction(retry))).toEqual(denied);
+    }
+    const refundOnly = (await staff(db, tenant, true, false)).user;
+    expect(await submissionActor.run(refundOnly, () => retryAlgaPayAdjustmentLegAction(retry))).toEqual(denied);
+
+    const restricted = (await staff(db, tenant, false, true)).user;
+    const otherClient = await createClient(db, tenant, 'Outside recovery scope');
+    const bundle = await createAuthorizationBundle(db, { tenant, name: 'Recovery scope', actorUserId: user.user_id });
+    await upsertBundleRule(db, {
+      tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'client', action: 'read',
+      templateKey: 'selected_clients', config: { selectedClientIds: [otherClient] }, actorUserId: user.user_id,
+    });
+    await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: user.user_id });
+    await createBundleAssignment(db, {
+      tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: restricted.user_id, actorUserId: user.user_id,
+    });
+    expect(await submissionActor.run(restricted, () => readAlgaPayAdjustmentAction({ adjustmentId }))).toEqual(denied);
+    expect(await submissionActor.run(restricted, () => retryAlgaPayAdjustmentLegAction(retry))).toEqual(denied);
+
+    context.admission.mockResolvedValueOnce({ status: 'evaluated', enabled: false });
+    expect(await readAlgaPayAdjustmentAction({ adjustmentId })).toMatchObject({
+      outcome: 'failed_action_required',
+      legs: [{ retry: null, attempts: [{ failureCode: 'credit_issuance_failed' }] }],
+    });
+    const [rejected] = await behindInvoiceLock([() => retryAlgaPayAdjustmentLegAction(retry)], async trx => {
+      await tenantDb(trx, tenant).table('user_roles').where({ user_id: user.user_id }).delete();
+    });
+    expect(rejected).toEqual(denied);
+    expect(await ledger.attempts().findMany(ids)).toHaveLength(1);
+
+    const creditOnly = (await staff(db, tenant, false, true)).user;
+    expect(await submissionActor.run(creditOnly, () => retryAlgaPayAdjustmentLegAction(retry)))
+      .toMatchObject({ kind: 'retry_accepted' });
+    await runAdjustmentCreditWorker(db, tenant);
+    expect(await submissionActor.run(creditOnly, () => readAlgaPayAdjustmentAction({ adjustmentId }))).toMatchObject({
+      outcome: 'complete', cash: 0, futureCredit: 15000,
+    });
+  });
+
+  it.each(['refund', 'repayment', 'credit', 'split'] as const)(
+    'reads a persisted %s receipt only with current permission for a leg',
+    async mode => {
+      const original = await request(quoteInput(fixture, mode));
+      const accepted = await submitAlgaPayAdjustmentAction(original);
+      if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected an adjustment reservation');
+
+      const locator = {
+        invoiceId: fixture.source.invoiceId,
+        submissionKey: original.submissionKey,
+        transactionReference: fixture.transactionReference,
+      };
+      const read = () => readAlgaPayAdjustmentAction(locator);
+      const receipt = await read();
+      expect(receipt).toMatchObject({ kind: 'adjustment', mode, adjustmentId: accepted.adjustmentId });
+      const persisted = await rows();
+      expect(persisted.adjustments).toMatchObject([{ submission_key: original.submissionKey }]);
+
+      const scoped = tenantDb(db, fixture.tenant);
+      const roleId = user.roles[0].role_id;
+      const permissions = scoped.table('role_permissions').where({ role_id: roleId });
+      const [refund, credit] = await Promise.all([
+        scoped.table('permissions').where({ resource: 'algapay', action: 'refund', msp: true }).first('permission_id'),
+        scoped.table('permissions').where({ resource: 'credit', action: 'create', msp: true }).first('permission_id'),
+      ]);
+      const denied = { kind: 'rejected', code: 'permission_denied' };
+      await permissions.clone().where(refund).delete();
+      expect(await read()).toEqual(mode === 'credit' || mode === 'split' ? receipt : denied);
+
+      await permissions.clone().where(credit).delete();
+      expect(await read()).toEqual(denied);
+      await scoped.table('role_permissions').insert({ tenant: fixture.tenant, role_id: roleId, ...refund });
+      expect(await read()).toEqual(mode === 'credit' ? denied : receipt);
+
+      await scoped.table('role_permissions').insert({ tenant: fixture.tenant, role_id: roleId, ...credit });
+      expect(await read()).toEqual(receipt);
+      expect(await rows()).toEqual(persisted);
+    },
+  );
 
   it('rechecks current user rights after waiting for the invoice lock, including on replay', async () => {
     const original = await request();
@@ -1225,8 +1582,95 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect((await rows()).adjustments).toEqual([]);
   });
 
+  it('requires live staff scope and both permissions to convert the current definitively failed cash attempt', async () => {
+    const accepted = await submitAlgaPayAdjustmentAction(await request(quoteInput(fixture, 'refund')));
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected a refund reservation');
+    const { adjustmentId } = accepted;
+    const [cash] = accepted.legs;
+    const input = { adjustmentId, legId: cash.legId, failedAttemptId: cash.workId };
+    const { tenant, source } = fixture;
+    const ledger = algapayAdjustmentTables(db, tenant);
+    const ids = { adjustment_id: adjustmentId, leg_id: cash.legId };
+    const attempt = { ...ids, attempt_id: cash.workId };
+    const denied = { kind: 'rejected', code: 'permission_denied' };
+    const foreignTenant = await createTenant(db, 'Foreign conversion scope');
+    const foreign = (await staff(db, foreignTenant, true, true)).user;
+    const portal = (await staff(db, tenant, true, true, 'client')).user;
+    const refundOnly = (await staff(db, tenant, true, false)).user;
+    const creditOnly = (await staff(db, tenant, false, true)).user;
+    const restricted = (await staff(db, tenant, true, true)).user;
+    const otherClient = await createClient(db, tenant, 'Outside conversion scope');
+    const bundle = await createAuthorizationBundle(db, { tenant, name: 'Conversion scope', actorUserId: user.user_id });
+    await upsertBundleRule(db, {
+      tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'client', action: 'read',
+      templateKey: 'selected_clients', config: { selectedClientIds: [otherClient] }, actorUserId: user.user_id,
+    });
+    await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: user.user_id });
+    await createBundleAssignment(db, {
+      tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: restricted.user_id, actorUserId: user.user_id,
+    });
+
+    for (const state of ['reserved', 'processing', 'unknown', 'succeeded', 'failed'] as const) {
+      await ledger.legs().update(ids, { state });
+      await ledger.attempts().update(attempt, { state });
+      expect(await convertAlgaPayAdjustmentLegAction(input)).toMatchObject({ code: 'ineligible' });
+    }
+
+    const now = new Date();
+    const refundId = randomUUID();
+    const transactionId = randomUUID();
+    const command = await refundCommands().first();
+    await refundCommands().where({ command_id: command.command_id }).update({
+      status: 'succeeded', payload: { ...command.payload, remote_refund_id: refundId, remote_transaction_id: transactionId },
+    });
+    const original = await algapayTables(db, tenant).transactionIdentities()
+      .where({ connection_id: source.connectionId, transaction_id: command.payload.original_transaction_id }).first();
+    await tenantDb(db, tenant).table('algapay_transaction_identities').insert({
+      tenant, connection_id: source.connectionId, transaction_id: transactionId,
+      delegation_id: original?.delegation_id, original_transaction_id: command.payload.original_transaction_id,
+      transaction_kind: 'refund_failed', amount_minor: 15000, currency_code: 'USD', applied_at: now,
+      metadata: { refund_id: refundId, payment_id: command.payload.payment_id, status: 'failed' },
+    });
+    await ledger.legs().update(ids, { resolved_at: now });
+    await ledger.attempts().update(attempt, {
+      resolved_at: now, failure_code: 'refund_failed', remote_ref: refundId,
+      outcome_evidence: { status: 'failed', refund_id: refundId, transaction_id: transactionId },
+    });
+    const stored = await rows();
+    const outside = await outsideLedger();
+    for (const actor of [foreign, portal, refundOnly, creditOnly, restricted]) {
+      expect(await submissionActor.run(actor, () => convertAlgaPayAdjustmentLegAction(input))).toEqual(denied);
+    }
+    expect(await convertAlgaPayAdjustmentLegAction({ ...input, adjustmentId: randomUUID() })).toEqual(denied);
+    expect(await convertAlgaPayAdjustmentLegAction({ ...input, legId: randomUUID() })).toEqual(denied);
+    expect(await convertAlgaPayAdjustmentLegAction({ ...input, failedAttemptId: randomUUID() })).toMatchObject({ code: 'stale_attempt' });
+    const forged = { ...input, amount: 1, tenant: foreignTenant };
+    expect(await convertAlgaPayAdjustmentLegAction(forged)).toMatchObject({ code: 'invalid_input' });
+
+    context.admission.mockResolvedValueOnce({ status: 'evaluated', enabled: false });
+    expect(await convertAlgaPayAdjustmentLegAction(input)).toMatchObject({ code: 'disabled' });
+    context.base.mockResolvedValueOnce(false);
+    expect(await convertAlgaPayAdjustmentLegAction(input)).toMatchObject({ code: 'disabled' });
+    const [rejected] = await behindInvoiceLock([() => convertAlgaPayAdjustmentLegAction(input)], async trx => {
+      await tenantDb(trx, tenant).table('user_roles').where({ user_id: user.user_id }).delete();
+    });
+    expect(rejected).toEqual(denied);
+    expect(await rows()).toEqual(stored);
+    expect(await outsideLedger()).toEqual(outside);
+
+    const authorized = (await staff(db, tenant, true, true)).user;
+    const converted = await submissionActor.run(authorized, () => convertAlgaPayAdjustmentLegAction(input));
+    expect(converted).toMatchObject({ kind: 'conversion_accepted' });
+    expect(await submissionActor.run(authorized, () => convertAlgaPayAdjustmentLegAction(input))).toEqual(converted);
+    expect(await convertAlgaPayAdjustmentLegAction(input)).toEqual(denied);
+    expectInert();
+  });
+
   it('keeps repayment reserved without price or tax correction and checks admission on replay', async () => {
     const original = await request(quoteInput(fixture, 'repayment'));
+    const splitRepayment = { ...original, cash: 10000, futureCredit: 5000 };
+    expect(await quoteAlgaPayAdjustmentAction(splitRepayment)).toHaveProperty('messageKey', `${key}.invalidInput`);
+    expect(await submitAlgaPayAdjustmentAction(splitRepayment)).toHaveProperty('messageKey', `${key}.invalidSubmission`);
     expect(await submitAlgaPayAdjustmentAction(original)).toMatchObject({
       kind: 'reserved', legs: [{ kind: 'cash', amount: 15000 }],
     });

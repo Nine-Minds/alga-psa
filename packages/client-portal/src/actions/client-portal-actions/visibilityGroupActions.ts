@@ -3,7 +3,7 @@
 import { auditLog, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { readContactGroupUsage, removeContactGroup } from '@alga-psa/core/server';
+import { isContactGroupInUse, readContactGroupUsage, removeContactGroup, type ContactGroupUsage } from '@alga-psa/core/server';
 import {
   addContactsToGroup,
   countMembersForGroups,
@@ -88,6 +88,8 @@ export type VisibilityGroupDeleteImpact = {
   serviceRequestCount: number;
   /** Tickets shared with the group. */
   ticketCount: number;
+  /** New tickets of the client start with this group; after the delete they start without one. */
+  isClientDefault: boolean;
 };
 
 export type DeleteClientPortalVisibilityGroupResult =
@@ -626,23 +628,27 @@ async function findManagedGroup(
   return group?.client_id === clientId ? group : null;
 }
 
-async function readDeleteImpact(
+async function readDeleteUsage(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   groupId: string
-): Promise<VisibilityGroupDeleteImpact | null> {
+): Promise<ContactGroupUsage | null> {
   const narrowMembers = user.user_type === 'client'
     ? undefined
     : (await (await createClientScopeContext(trx, tenant, user)).narrowing('contact')).apply;
-  const usage = await readContactGroupUsage(trx, { tenant, groupId, narrowMembers });
-  return usage && {
+  return readContactGroupUsage(trx, { tenant, groupId, narrowMembers });
+}
+
+function toDeleteImpact(usage: ContactGroupUsage): VisibilityGroupDeleteImpact {
+  return {
     limitsPortalVisibility: usage.limitsPortalVisibility,
     serviceRequestScope: usage.serviceRequestScope,
     members: usage.members.map(({ contact_name_id, full_name }) => ({ contact_name_id, full_name })),
     hiddenMemberCount: usage.hiddenMemberCount,
     serviceRequestCount: usage.serviceRequests.length,
     ticketCount: usage.ticketCount,
+    isClientDefault: usage.isClientDefault,
   };
 }
 
@@ -655,8 +661,11 @@ export const getClientPortalVisibilityGroupDeleteImpact = withAuth(async (
     visibilityGroupIdSchema.parse({ groupId });
     const { knex } = await createTenantKnex();
 
-    return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      await findManagedGroup(trx, tenant, currentUser, groupId) ? readDeleteImpact(trx, tenant, currentUser, groupId) : null);
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      if (!await findManagedGroup(trx, tenant, currentUser, groupId)) return null;
+      const usage = await readDeleteUsage(trx, tenant, currentUser, groupId);
+      return usage && toDeleteImpact(usage);
+    });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
     if (expected) {
@@ -683,9 +692,9 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
       }
 
       if (options.confirmed !== true) {
-        const impact = await readDeleteImpact(trx, tenant, currentUser, groupId);
-        if (impact && (impact.members.length > 0 || impact.hiddenMemberCount > 0 || impact.serviceRequestCount > 0 || impact.ticketCount > 0)) {
-          return { ok: false, code: 'CONFIRMATION_REQUIRED', impact };
+        const usage = await readDeleteUsage(trx, tenant, currentUser, groupId);
+        if (usage && isContactGroupInUse(usage)) {
+          return { ok: false, code: 'CONFIRMATION_REQUIRED', impact: toDeleteImpact(usage) };
         }
       }
 
@@ -703,6 +712,7 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
           removed_contact_ids: removed.contactIds,
           service_request_definition_ids: removed.serviceRequestDefinitionIds,
           cleared_ticket_count: removed.clearedTicketCount,
+          was_client_default: removed.wasClientDefault,
         },
         details: { group_name: group.name, client_id: group.client_id },
       });

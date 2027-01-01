@@ -4,6 +4,7 @@ import knexLib from 'knex';
 import type { Knex } from 'knex';
 import { evaluatePrepaidBalanceAlertsForTenant } from 'server/src/lib/eventBus/subscribers/prepaidBalanceAlertEvaluator';
 import { replenishOpenPrepaidBalanceAlerts } from 'server/src/lib/eventBus/subscribers/prepaidAutoReplenishment';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 
 // Guarded DB tests for Prepaid Block usage-triggered follow-ons (plan sections
 // 6 and 9): the alert subject, the draft/auto_issue follow-on invoice, the
@@ -133,7 +134,9 @@ afterEach(async () => {
   for (const table of [
     'prepaid_balance_alert_deliveries', 'prepaid_balance_alerts', 'hour_block_time_allocations', 'hour_block_audit',
     'hour_block_service_scopes', 'hour_blocks', 'contract_line_block_issuances', 'transactions', 'invoice_charge_details',
-    'invoice_charges', 'invoices', 'client_billing_cycles', 'client_billing_profiles', 'contract_line_prepaid_blocks', 'contract_line_services', 'client_billing_settings',
+    'invoice_charges', 'invoices', 'client_billing_cycles', 'client_billing_profiles',
+    'bucket_usage', 'contract_line_buckets', 'contract_line_service_bucket_config', 'contract_line_service_configuration',
+    'contract_line_prepaid_blocks', 'contract_line_services', 'client_billing_settings',
     'tenant_settings', 'default_billing_settings', 'contract_lines', 'client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'next_number', 'tenants',
   ]) {
     if (await db.schema.hasTable(table)) await db(table).where({ tenant }).delete();
@@ -343,5 +346,244 @@ describe.runIf(enabled)('issueNextPrepaidBlock', () => {
     expect(await (getContractLinePrepaidBlockSummary as any)(w.lineId)).toMatchObject({ line_is_active: false });
     expect(await (issueNextPrepaidBlock as any)(w.lineId)).toEqual({ actionError: 'Cannot issue a block: the contract line is not active' });
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
+  });
+});
+
+describe.runIf(enabled)('Bucket auto-replenishment across usage periods', () => {
+  it('creates at most one top-up invoice per usage period when a prior period invoice stays unpaid, and paying the first activates its hours once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+
+    db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
+    tenant = uuidv4();
+    userId = uuidv4();
+    const clientId = uuidv4();
+    const typeId = uuidv4();
+    const serviceId = uuidv4();
+    const contractId = uuidv4();
+    const lineId = uuidv4();
+    const clientContractId = uuidv4();
+    const configId = uuidv4();
+    const bucketId = uuidv4();
+    const period1UsageId = uuidv4();
+    const period2UsageId = uuidv4();
+
+    await db('tenants').insert({ tenant, client_name: 'Bucket Replenish Tenant', email: 'bucket@test.local', billing_source: 'test' });
+    await db('clients').insert({
+      tenant,
+      client_id: clientId,
+      client_name: 'Bucket Client',
+      default_currency_code: 'USD',
+      payment_terms: 'net_30',
+    });
+    await db('service_types').insert({ id: typeId, tenant, name: 'Bucket Type', is_active: true, order_number: 1 });
+    await db('service_catalog').insert({
+      service_id: serviceId,
+      tenant,
+      service_name: 'Managed Support',
+      custom_service_type_id: typeId,
+      billing_method: 'hourly',
+      default_rate: 12000,
+      unit_of_measure: 'hour',
+      category_id: null,
+      tax_rate_id: null,
+      item_kind: 'service',
+      is_active: true,
+      is_license: false,
+    });
+    await db('users').insert({
+      user_id: userId,
+      tenant,
+      username: `bkt_${userId.slice(0, 8)}`,
+      hashed_password: 'x',
+      email: `bkt_${userId.slice(0, 8)}@test.local`,
+      user_type: 'internal',
+      first_name: 'B',
+      last_name: 'R',
+    });
+    await db('contracts').insert({
+      tenant,
+      contract_id: contractId,
+      contract_name: 'Bucket Contract',
+      currency_code: 'USD',
+      status: 'active',
+      is_active: true,
+    });
+    await db('client_contracts').insert({
+      tenant,
+      client_contract_id: clientContractId,
+      client_id: clientId,
+      contract_id: contractId,
+      start_date: '2026-01-01',
+      end_date: null,
+      is_active: true,
+    });
+    await db('contract_lines').insert({
+      tenant,
+      contract_line_id: lineId,
+      contract_id: contractId,
+      contract_line_name: 'Support Bucket',
+      contract_line_type: 'Bucket',
+      is_active: true,
+    });
+    await db('contract_line_service_configuration').insert({
+      tenant,
+      config_id: configId,
+      contract_line_id: lineId,
+      service_id: serviceId,
+      configuration_type: 'Bucket',
+    });
+    await db('contract_line_service_bucket_config').insert({
+      tenant,
+      config_id: configId,
+      total_minutes: 600,
+      billing_period: 'monthly',
+      overage_rate: 12000,
+      allow_rollover: false,
+    });
+    await db('contract_line_buckets').insert({
+      tenant,
+      bucket_id: bucketId,
+      contract_line_id: lineId,
+      bucket_name: 'Monthly Support Bucket',
+      total_minutes: 600,
+      overage_rate: 12000,
+      allow_rollover: false,
+      billing_period: 'monthly',
+    });
+    await db('client_billing_settings').insert({
+      tenant,
+      client_id: clientId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      bucket_usage_alert_percent: 80,
+      prepaid_replenishment_tier: 'auto_issue',
+      prepaid_bucket_replenishment_minutes: 300,
+    });
+
+    // Period 1 crosses its 80% threshold (500 / 600 = 83.3%).
+    await db('bucket_usage').insert({
+      tenant,
+      usage_id: period1UsageId,
+      bucket_id: bucketId,
+      contract_line_id: lineId,
+      client_id: clientId,
+      service_catalog_id: serviceId,
+      period_start: '2026-06-01T00:00:00Z',
+      period_end: '2026-06-30T23:59:59Z',
+      minutes_used: 500,
+      overage_minutes: 0,
+      rolled_over_minutes: 0,
+    });
+
+    const eval1 = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, clientId);
+    expect(eval1.bucketAlertsOpened).toBe(1);
+
+    const replenish1 = await replenishOpenPrepaidBalanceAlerts(db, tenant, clientId);
+    expect(replenish1).toMatchObject({ created: 1, autoIssued: 1, failed: 0 });
+
+    const period1Blocks = await db('hour_blocks')
+      .where({ tenant, replenishment_bucket_usage_id: period1UsageId });
+    expect(period1Blocks).toHaveLength(1);
+    expect(period1Blocks[0]).toMatchObject({
+      status: 'pending',
+      total_minutes: 300,
+      remaining_minutes: 300,
+    });
+    const period1InvoiceId = period1Blocks[0].source_invoice_id;
+    const period1Invoice = await db('invoices').where({ tenant, invoice_id: period1InvoiceId }).first();
+    expect(period1Invoice.status).not.toBe('paid');
+    expect(new Date(period1Invoice.invoice_date).toISOString().slice(0, 10)).toBe('2026-06-15');
+    expect(new Date(period1Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-06-15');
+    expect(period1Invoice).toMatchObject({
+      due_date_overridden: true,
+      payment_term_id: 'net_30',
+    });
+
+    // Re-running evaluation and replenishment for period 1 does not create a duplicate invoice.
+    const eval1Again = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, clientId);
+    expect(eval1Again.bucketAlertsOpened).toBe(0);
+    const replenish1Again = await replenishOpenPrepaidBalanceAlerts(db, tenant, clientId);
+    expect(replenish1Again).toMatchObject({ created: 0, failed: 0 });
+    expect(await db('invoices').where({ tenant })).toHaveLength(1);
+    expect(await db('hour_blocks').where({ tenant })).toHaveLength(1);
+
+    // Period 2 starts and crosses its threshold while period 1's top-up invoice is still unpaid.
+    vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
+    await db('bucket_usage').insert({
+      tenant,
+      usage_id: period2UsageId,
+      bucket_id: bucketId,
+      contract_line_id: lineId,
+      client_id: clientId,
+      service_catalog_id: serviceId,
+      period_start: '2026-07-01T00:00:00Z',
+      period_end: '2026-07-31T23:59:59Z',
+      minutes_used: 510,
+      overage_minutes: 0,
+      rolled_over_minutes: 0,
+    });
+
+    const eval2 = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, clientId);
+    expect(eval2.bucketAlertsOpened).toBe(1);
+    expect(eval2.bucketAlertsResolved).toBe(1);
+
+    const replenish2 = await replenishOpenPrepaidBalanceAlerts(db, tenant, clientId);
+    expect(replenish2).toMatchObject({ created: 1, autoIssued: 1, failed: 0 });
+
+    // Re-running for period 2 does not create a duplicate invoice either.
+    await evaluatePrepaidBalanceAlertsForTenant(db, tenant, clientId);
+    const replenish2Again = await replenishOpenPrepaidBalanceAlerts(db, tenant, clientId);
+    expect(replenish2Again).toMatchObject({ created: 0, failed: 0 });
+
+    const allInvoices = await db('invoices').where({ tenant });
+    expect(allInvoices).toHaveLength(2);
+    const period2Blocks = await db('hour_blocks')
+      .where({ tenant, replenishment_bucket_usage_id: period2UsageId });
+    expect(period2Blocks).toHaveLength(1);
+    expect(period2Blocks[0]).toMatchObject({
+      status: 'pending',
+      total_minutes: 300,
+    });
+    const period2InvoiceId = period2Blocks[0].source_invoice_id;
+    expect(period2InvoiceId).not.toBe(period1InvoiceId);
+    const period2Invoice = await db('invoices').where({ tenant, invoice_id: period2InvoiceId }).first();
+    expect(period2Invoice.status).not.toBe('paid');
+    expect(new Date(period2Invoice.invoice_date).toISOString().slice(0, 10)).toBe('2026-07-15');
+    expect(new Date(period2Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-07-15');
+    expect(period2Invoice).toMatchObject({
+      due_date_overridden: true,
+      payment_term_id: 'net_30',
+    });
+
+    // Both blocks remain pending while their invoices are unpaid.
+    expect(await db('hour_blocks').where({ tenant, status: 'pending' })).toHaveLength(2);
+    expect(await db('hour_blocks').where({ tenant, status: 'active' })).toHaveLength(0);
+
+    // Paying/settling period 1's invoice activates its hour block once; period 2 stays pending.
+    await db('invoices')
+      .where({ tenant, invoice_id: period1InvoiceId })
+      .update({ status: 'paid' });
+    await settlePrepaidReplenishmentInvoice(db, tenant, period1InvoiceId, userId);
+
+    const period1AfterPay = await db('hour_blocks').where({ tenant, block_id: period1Blocks[0].block_id }).first();
+    expect(period1AfterPay).toMatchObject({ status: 'active', total_minutes: 300, remaining_minutes: 300 });
+    const period1Audits = await db('hour_block_audit')
+      .where({ tenant, block_id: period1Blocks[0].block_id, type: 'purchase' });
+    expect(period1Audits).toHaveLength(1);
+
+    // Re-running settlement for period 1 is idempotent (no duplicate activation or audit row).
+    await settlePrepaidReplenishmentInvoice(db, tenant, period1InvoiceId, userId);
+    expect(
+      await db('hour_block_audit').where({ tenant, block_id: period1Blocks[0].block_id, type: 'purchase' }),
+    ).toHaveLength(1);
+    expect(await db('hour_blocks').where({ tenant, status: 'active' })).toHaveLength(1);
+
+    // Period 2's unpaid top-up remains unactivated until paid.
+    const period2AfterFirstPay = await db('hour_blocks').where({ tenant, block_id: period2Blocks[0].block_id }).first();
+    expect(period2AfterFirstPay).toMatchObject({ status: 'pending' });
+    expect(
+      await db('hour_block_audit').where({ tenant, block_id: period2Blocks[0].block_id, type: 'purchase' }),
+    ).toHaveLength(0);
   });
 });

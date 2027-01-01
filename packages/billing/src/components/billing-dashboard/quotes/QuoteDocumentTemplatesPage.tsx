@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -161,8 +162,9 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string | null | undefined, record: IQuoteDocumentTemplate) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.isStandard ? (
             <>
               <FileTextIcon className="w-4 h-4" /> {value} ({t('common.badges.standard', { defaultValue: 'Standard' })})
@@ -179,6 +181,8 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'templateSource',
+      kind: 'status',
+      keep: 2,
       render: (value: string | null | undefined, record: IQuoteDocumentTemplate) => record.isStandard
         ? t('common.badges.standard', { defaultValue: 'Standard' })
         : (value || t('templatesPage.labels.custom', { defaultValue: 'Custom' })),
@@ -186,6 +190,8 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      kind: 'status',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_: boolean | null | undefined, record: IQuoteDocumentTemplate) =>
@@ -198,14 +204,15 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_: string | null | undefined, record: IQuoteDocumentTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="quote-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templatesPage.actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -282,9 +289,11 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="quote-document-templates-new" onClick={() => handleNavigateToEditor('new')}>
-          {t('common.actions.newLayout', { defaultValue: 'New layout' })}
-        </Button>
+        <CreateButton
+          id="quote-document-templates-new"
+          onClick={() => handleNavigateToEditor('new')}
+          label={t('common.actions.newLayout', { defaultValue: 'New layout' })}
+        />
       </PageHeaderActions>
 
       {error ? (

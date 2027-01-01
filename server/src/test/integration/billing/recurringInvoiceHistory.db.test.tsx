@@ -58,7 +58,10 @@ vi.mock('@alga-psa/billing/actions/recurringBillingRunActions', () => ({
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodActions', () => ({
   repairAllRecurringServicePeriodsForTenant: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({ DateRangePicker: () => null }));
 // The server test setup normally replaces i18n; this regression needs the real
 // provider, English fallback resources, useFormatters, and formatDateValue.

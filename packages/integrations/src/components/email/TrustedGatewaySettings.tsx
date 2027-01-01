@@ -104,7 +104,6 @@ export function TrustedGatewaySettings({ provider, onSave: save }: TrustedGatewa
           isSaving={saving}
           onSave={onSave}
           size="sm"
-          className="justify-start"
         />
       </SettingsPart>
     </div>

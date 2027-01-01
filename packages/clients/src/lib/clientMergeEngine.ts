@@ -4,6 +4,12 @@ import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  applyClientMergeCadence,
+  planClientMergeCadence,
+  previewClientMergeCadence,
+  type ClientMergeCycleChange,
+} from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
@@ -194,6 +200,8 @@ export interface ClientMergePreview {
   counts: Record<string, number>;
   contacts: MergeContactPreview[];
   contracts: MergeContractPreview[];
+  /** Contract lines that bill on another cycle after the merge, at an unchanged rate per period. */
+  billingCycleChanges: ClientMergeCycleChange[];
   visibilityGroupRenames: Array<{ groupId: string; from: string; to: string }>;
   /** Portal users of the source that currently see every billing profile. */
   unrestrictedPortalUserIds: string[];
@@ -685,6 +693,7 @@ export async function previewClientMerge(
       contacts: [],
       locationsAfterMerge: [],
       contracts: [],
+      billingCycleChanges: [],
       visibilityGroupRenames: [],
       unrestrictedPortalUserIds: [],
       externalMappings: [],
@@ -729,6 +738,9 @@ export async function previewClientMerge(
     .select('name');
 
   const contracts = await readContracts(trx, tenant, source.clientId);
+  const billingCycleChanges = await previewClientMergeCadence(trx, tenant, {
+    sourceClientId: source.clientId, targetClientId: target.clientId,
+  });
   const suggestedCutover = suggestCutoverDate();
 
   const contactIds = contactRows.map((row: any) => row.contact_name_id as string);
@@ -775,11 +787,12 @@ export async function previewClientMerge(
       endDate: contract.endDate,
       billingProfileId: contract.billingProfileId,
       isActive: contract.isActive,
-      // Moving with the original dates changes no billing period, so that is
-      // what is suggested; a cutover is the deliberate choice.
+      // Keeping the original dates is what is suggested; a cutover is the
+      // deliberate choice.
       suggestedChoice: 'original',
       suggestedCutoverDate: suggestedCutover,
     })),
+    billingCycleChanges,
     visibilityGroupRenames: planVisibilityGroupRenames(
       sourceGroups as Array<{ group_id: string; name: string }>,
       (targetGroups as Array<{ name: string }>).map((group) => group.name),
@@ -939,6 +952,11 @@ export async function executeClientMerge(
   const movedProfileIds = plan.moves.map((move) => move.billingProfileId);
   const movedDefaultProfileId = plan.movedDefaultProfileId;
 
+  // Read while the lines still bill as they do today.
+  const cadencePlan = await planClientMergeCadence(trx, tenant, {
+    sourceClientId: source.clientId, targetClientId: target.clientId,
+  });
+
   // --- 1. The profiles themselves ---------------------------------------
   for (const move of plan.moves) {
     await scoped(trx, tenant, 'client_billing_profiles')
@@ -1094,9 +1112,10 @@ export async function executeClientMerge(
       .where({ group_id: rename.groupId })
       .update({ name: rename.to });
   }
+  // The target keeps its own default group, or none: a merge does not start sharing its new tickets.
   counts['visibility group'] = await scoped(trx, tenant, 'client_portal_visibility_groups')
     .where({ client_id: source.clientId })
-    .update({ client_id: target.clientId });
+    .update({ client_id: target.clientId, is_client_default: false });
 
   // --- 5. Work items and the plain client-keyed tables -------------------
 
@@ -1129,6 +1148,10 @@ export async function executeClientMerge(
       billingStrategy,
     );
   }
+
+  // The profiles, contracts and billing settings (cycle anchors) have all moved,
+  // so the periods can be rebuilt for the lines that now bill on another cycle.
+  await applyClientMergeCadence(trx, tenant, target.clientId, cadencePlan);
 
   // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
   // and stock_units have moved, and transfer open client-held asset checkouts

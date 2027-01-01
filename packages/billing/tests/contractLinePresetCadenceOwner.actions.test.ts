@@ -129,6 +129,7 @@ const makeTrx = () => {
       return {
         where: vi.fn().mockReturnThis(),
         forShare: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
         first: vi.fn(async () => ({ owner_client_id: 'owner-client' })),
         select: vi.fn(async () => [{ client_id: 'assigned-client' }]),
       };
@@ -143,12 +144,15 @@ const makeTrx = () => {
       };
     }
 
-    // Owning-client billing cycle lookup: unowned here, so the client-cadence
+    // Billing cycle lookup: no cycle by default, so the client-cadence
     // frequency rule has nothing to normalize against.
-    if (table === 'contracts as ct') {
+    if (table === 'client_billing_profiles') {
+      return { where: vi.fn().mockReturnThis(), select: vi.fn(async () => []) };
+    }
+    if (table === 'clients') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ownerCycle ? { contract_id: 'contract-1', billing_cycle: ownerCycle } : undefined);
+      builder.first = vi.fn(async () => ownerCycle ? { billing_cycle: ownerCycle } : undefined);
       return builder;
     }
 
@@ -226,7 +230,7 @@ describe('contract line cadence_owner action persistence', () => {
     });
     expect(permits).toHaveBeenCalledWith('client', deniedClient);
     expect(lockBilling.mock.invocationCallOrder[0]).toBeLessThan(permits.mock.invocationCallOrder[0]);
-    expect(currentTrx.mock.calls.flat()).not.toContain('contracts as ct');
+    expect(currentTrx.mock.calls.flat()).not.toContain('clients');
     expect(contractLineCreate).not.toHaveBeenCalled();
     expect(fixedConfigUpsert).not.toHaveBeenCalled();
     expect(syncRecurringServicePeriods).not.toHaveBeenCalled();

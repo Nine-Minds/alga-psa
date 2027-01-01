@@ -12,6 +12,7 @@ import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardTitle } from '@alga-psa/ui/components/Card';
 import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
@@ -164,12 +165,11 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
     <Card className="min-w-0 space-y-field p-card">
       {error && <p className="text-accent-500 break-words">{error}</p>}
       {!showAddForm ? (
-        <Button
+        <CreateButton
           id="add-new-team-btn"
           onClick={() => setShowAddForm(true)}
-        >
-          {t('teams.list.addNewTeam')}
-        </Button>
+          label={t('teams.list.addNewTeam')}
+        />
       ) : (
         <div className="space-y-field">
           <Input

@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 export {
   CurrencyFormatProvider,
   useCurrencyFormat,
   type CurrencyFormat,
 } from '@alga-psa/ui/lib';
+import { BentoTile } from '@alga-psa/ui/components/bento';
 
 /**
  * Shared primitives for the inventory dashboard bento tiles
@@ -61,9 +61,8 @@ export function weekdayDate(iso: string): string {
 }
 
 /**
- * Hero/rail tile surface. Matches BentoTile's surface exactly (rounded-lg,
- * border-200, card bg, p-4) but leaves the header to the caller — these tiles
- * lead with an eyebrow + hero numeral instead of the standard icon+title row.
+ * Hero/rail tile: a BentoTile without its title row — these tiles lead with an
+ * eyebrow + hero numeral instead.
  * `accent` tints the border/background for the "unbilled" red treatment.
  */
 export function HeroTile({
@@ -82,9 +81,9 @@ export function HeroTile({
       ? 'border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-900/10'
       : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]';
   return (
-    <section id={id} className={cn('rounded-lg border p-4 flex flex-col min-w-0 h-full', surface, className)}>
+    <BentoTile id={id} className={className} surfaceClassName={surface}>
       {children}
-    </section>
+    </BentoTile>
   );
 }
 
@@ -159,5 +158,5 @@ export function AgePill({ days, prefix = '' }: { days: number | null; prefix?: s
         ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
         : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]';
   const age = t('dashboard.attention.metric.ageDays', '{{days}}d', { days });
-  return <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${cls}`}>{prefix}{age}</span>;
+  return <span className={`rounded px-1.5 py-0.5 tabular-nums text-[11px] ${cls}`}>{prefix}{age}</span>;
 }

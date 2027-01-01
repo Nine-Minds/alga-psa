@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "Wszystkie szablony",
-        "allTechnicians": "Wszyscy technicy",
-        "allClients": "Wszyscy klienci"
+        "allTechnicians": "Wszyscy technicy"
       },
       "actions": {
-        "apply": "Zastosuj",
         "reset": "Resetuj"
       }
     },

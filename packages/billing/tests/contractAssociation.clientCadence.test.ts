@@ -31,12 +31,14 @@ vi.mock('@alga-psa/db', () => ({
       table: (name: string) => {
         const query: any = {
           where: () => query,
+          orderBy: () => query,
           whereNotNull: () => query,
           whereNotIn: () => query,
           // Billed/claimed history and invoice detail rows (the cadence lock).
           select: async () => (name === 'recurring_service_periods' ? state.claims : []),
           first: async () => name === 'contract_templates' ? undefined
-            : name === 'contracts as ct' ? { contract_id: 'contract', billing_cycle: 'monthly' } : { ...state.line },
+            : name === 'contracts' ? { owner_client_id: 'client' }
+            : name === 'clients' ? { billing_cycle: 'monthly' } : { ...state.line },
           update: (payload: any) => {
             state.writes.push(payload);
             Object.assign(state.line, payload);
@@ -182,7 +184,7 @@ describe.each(['attachment action', 'attachment model'] as const)('%s copy frequ
     if (path === 'attachment action') {
       expect(await attach()).toMatchObject({ status: 'unsupported', clientBillingCycle: 'monthly', authoredFrequency: frequency });
     } else {
-      await expect(attach()).rejects.toThrow(/client's billing schedule is monthly.*supports monthly, quarterly, semi-annually, and annual/);
+      await expect(attach()).rejects.toThrow(/this line's billing cycle is monthly.*supports monthly, quarterly, semi-annually, and annual/);
     }
     expect(state.writes).toEqual([]);
   });

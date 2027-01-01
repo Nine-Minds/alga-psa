@@ -16,8 +16,8 @@ const hoisted = vi.hoisted(() => {
     listPendingCleanupMock: vi.fn(async () => []),
     deleteTeamsMeetingWithResultMock: vi.fn(),
     resolveTeamsMeetingGraphConfigMock: vi.fn(),
-    fetchAndPersistMeetingArtifactsMock: vi.fn(async () => ({})),
-    isRecordingFetchDueMock: vi.fn(() => true),
+    captureMeetingArtifactsMock: vi.fn(async () => ({ meeting: {}, failures: [] as Array<Record<string, unknown>> })),
+    loggerWarnMock: vi.fn(),
     buildTeamsArtifactCaptureDepsMock: vi.fn(async () => ({ marker: 'capture-deps' })),
   };
 });
@@ -49,8 +49,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib', () => ({
 }));
 
 vi.mock('@alga-psa/clients/lib/onlineMeetingArtifactCapture', () => ({
-  fetchAndPersistMeetingArtifacts: hoisted.fetchAndPersistMeetingArtifactsMock,
-  isRecordingFetchDue: hoisted.isRecordingFetchDueMock,
+  captureMeetingArtifacts: hoisted.captureMeetingArtifactsMock,
 }));
 
 vi.mock('@alga-psa/scheduling/actions', () => ({
@@ -58,7 +57,7 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  default: { info: vi.fn(), warn: hoisted.loggerWarnMock, error: vi.fn() },
 }));
 
 import { teamsMeetingCleanupHandler } from '@alga-psa/jobs/handlers/teamsMeetingCleanupHandler';
@@ -179,7 +178,6 @@ describe('teamsMeetingSweepHandler', () => {
     hoisted.resolveTeamsMeetingGraphConfigMock.mockResolvedValue({ clientId: 'client-1' });
     hoisted.listPendingRecordingsMock.mockResolvedValue([]);
     hoisted.listPendingCleanupMock.mockResolvedValue([]);
-    hoisted.isRecordingFetchDueMock.mockReturnValue(true);
     hoisted.getByIdMock.mockResolvedValue(meeting());
     hoisted.deleteTeamsMeetingWithResultMock.mockResolvedValue({ status: 'deleted', alreadyDeleted: false });
   });
@@ -190,35 +188,18 @@ describe('teamsMeetingSweepHandler', () => {
     await teamsMeetingSweepHandler({ tenantId: TENANT });
 
     expect(hoisted.listPendingRecordingsMock).not.toHaveBeenCalled();
-    expect(hoisted.fetchAndPersistMeetingArtifactsMock).not.toHaveBeenCalled();
+    expect(hoisted.captureMeetingArtifactsMock).not.toHaveBeenCalled();
   });
 
-  it('T050: fetches artifacts for due recording_pending meetings without any webhook', async () => {
+  it('T050: fetches artifacts for pending meetings the model reports as due, without any webhook', async () => {
     const dueMeeting = meeting({ meeting_id: 'due-1', status: 'recording_pending' });
     hoisted.listPendingRecordingsMock.mockResolvedValue([dueMeeting]);
 
     await teamsMeetingSweepHandler({ tenantId: TENANT });
 
-    expect(hoisted.fetchAndPersistMeetingArtifactsMock).toHaveBeenCalledWith(
+    expect(hoisted.captureMeetingArtifactsMock).toHaveBeenCalledWith(
       { tenantId: TENANT, meetingId: 'due-1' },
       { marker: 'capture-deps' },
-    );
-  });
-
-  it('T051: leaves meetings that are not yet due per the backoff schedule untouched', async () => {
-    const dueMeeting = meeting({ meeting_id: 'due-1', status: 'recording_pending' });
-    const notDueMeeting = meeting({ meeting_id: 'not-due-1', status: 'recording_pending' });
-    hoisted.listPendingRecordingsMock.mockResolvedValue([dueMeeting, notDueMeeting]);
-    hoisted.isRecordingFetchDueMock.mockImplementation(
-      (candidate: any) => candidate.meeting_id === 'due-1',
-    );
-
-    await teamsMeetingSweepHandler({ tenantId: TENANT });
-
-    expect(hoisted.fetchAndPersistMeetingArtifactsMock).toHaveBeenCalledTimes(1);
-    expect(hoisted.fetchAndPersistMeetingArtifactsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ meetingId: 'due-1' }),
-      expect.anything(),
     );
   });
 
@@ -241,11 +222,33 @@ describe('teamsMeetingSweepHandler', () => {
       meeting({ meeting_id: 'boom-1', status: 'recording_pending' }),
       meeting({ meeting_id: 'ok-1', status: 'recording_pending' }),
     ]);
-    hoisted.fetchAndPersistMeetingArtifactsMock
+    hoisted.captureMeetingArtifactsMock
       .mockRejectedValueOnce(new Error('graph down'))
-      .mockResolvedValueOnce({} as any);
+      .mockResolvedValueOnce({ meeting: {}, failures: [] });
 
     await expect(teamsMeetingSweepHandler({ tenantId: TENANT })).resolves.toBeUndefined();
-    expect(hoisted.fetchAndPersistMeetingArtifactsMock).toHaveBeenCalledTimes(2);
+    expect(hoisted.captureMeetingArtifactsMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs a refusal once per sweep, not once per meeting', async () => {
+    hoisted.listPendingRecordingsMock.mockResolvedValue(
+      Array.from({ length: 51 }, (_, index) => meeting({ meeting_id: `refused-${index}`, status: 'recording_pending' })),
+    );
+    hoisted.captureMeetingArtifactsMock.mockResolvedValue({
+      meeting: {},
+      failures: [{ artifactType: 'transcript', code: 'transcript_access_disabled', permanent: true, message: 'refused' }],
+    });
+
+    await teamsMeetingSweepHandler({ tenantId: TENANT });
+    hoisted.captureMeetingArtifactsMock.mockResolvedValue({ meeting: {}, failures: [] });
+
+    expect(hoisted.loggerWarnMock).toHaveBeenCalledTimes(1);
+    expect(hoisted.loggerWarnMock).toHaveBeenCalledWith(expect.any(String), {
+      tenantId: TENANT,
+      reason: 'transcript_access_disabled',
+      error: 'refused',
+      meetings: 51,
+      meetingIds: ['refused-0', 'refused-1', 'refused-2', 'refused-3', 'refused-4'],
+    });
   });
 });

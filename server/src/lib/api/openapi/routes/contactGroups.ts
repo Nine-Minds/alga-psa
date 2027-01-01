@@ -41,6 +41,9 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     service_request_scope: serviceRequestScope().optional().describe(
       'Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility.',
     ),
+    is_client_default: zOpenApi.boolean().optional().describe(
+      'true makes this the group new tickets of the client are shared with when nobody names one; the client\'s previous default stops being it. false clears it if this group is the default. Existing tickets do not change.',
+    ),
     board_ids: zOpenApi.array(uuid()).max(500).optional().describe('Boards whose tickets the group shows. None: the group shows no tickets.'),
   };
   const contactIds = () => zOpenApi.array(uuid()).max(500);
@@ -78,6 +81,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     asset_scope: scope(),
     project_scope: scope(),
     service_request_scope: serviceRequestScope(),
+    is_client_default: zOpenApi.boolean().describe('The group new tickets of the client are shared with when nobody names one. At most one per client.'),
     boards: zOpenApi.array(zOpenApi.object({ board_id: uuid(), board_name: zOpenApi.string() })),
     member_count: zOpenApi.number().int().describe('All members, including contacts the caller may not see.'),
   };
@@ -121,6 +125,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
             left_without_audience: zOpenApi.boolean().describe('true: the form would be offered to nobody once the group is gone.'),
           })),
           ticket_count: zOpenApi.number().int().describe('Tickets shared with the group, open and closed.'),
+          is_client_default: zOpenApi.boolean().describe('true: new tickets of the client are no longer shared with a default group once this one is gone.'),
         }).optional(),
       }),
     }),
@@ -222,7 +227,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: GROUP,
     summary: 'Delete a contact group',
-    description: 'Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.',
+    description: 'Deletes a contact group. A group with members, on tickets, named by a service request audience, or set as the client\'s default is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.',
     params: GroupParams,
     query: DeleteQuery,
     success: { status: 204, description: 'Contact group deleted.', emptyBody: true },

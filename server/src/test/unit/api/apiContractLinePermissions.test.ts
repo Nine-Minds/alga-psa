@@ -36,7 +36,7 @@ const HANDLERS = {
     'list', 'getById', 'getPlanServices', 'getFixedPlanConfig', 'getCombinedFixedPlanConfig', 'getPlanAnalytics',
     'getUsageMetrics', 'listContracts', 'listClientContractLines', 'getBillingOverviewAnalytics',
     'listContractTemplates', 'getContractTemplate', 'getContractTemplateLine', 'getContract',
-    'listContractAssignments', 'getContractAssignment',
+    'getContractBillingTrace', 'listContractAssignments', 'getContractAssignment',
   ],
   create: [
     'create', 'addServiceToPlan', 'bulkAddServicesToPlan', 'copyPlan', 'addContractLine', 'assignPlanToClient', 'createTemplate', 'createFromTemplate',

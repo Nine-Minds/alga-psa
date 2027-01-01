@@ -4,9 +4,12 @@ import React from 'react';
 import { PencilLine } from 'lucide-react';
 import { EntraSection } from './EntraSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { SettingsPart, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getEntraConfirmedMappings,
   runEntraPreflight,
@@ -268,16 +271,22 @@ export function FieldSyncRules({
           <div className="space-y-2">
             {(['memberUsersOnly', 'licensedUsersOnly', 'deactivateExcludedContacts', 'importSharedMailboxes'] as const).map(key => (
               <label key={key} className="flex items-center gap-2 text-sm">
-                <input id={`entra-user-filter-${key}`} type="checkbox" checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
+                <Checkbox id={`entra-user-filter-${key}`} checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
                 {t(`integrations.entra.userImportFilter.${key}`, { defaultValue: key === 'memberUsersOnly' ? 'Members only' : key === 'licensedUsersOnly' ? 'Licensed users only' : 'Deactivate excluded contacts' })}
               </label>
             ))}
           </div>
           <SettingsRow>
             <input id="entra-user-filter-pattern-input" className="min-w-0 flex-1 rounded border bg-background px-2 h-control text-sm" value={patternDraft} onChange={event => setPatternDraft(event.target.value)} placeholder={t('integrations.entra.userImportFilter.patternPlaceholder', { defaultValue: 'Exclusion regular expression' })} />
-            <Button id="entra-user-filter-add-pattern-button" type="button" variant="outline" onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setFeedbackAt('filter'); setMessage(null); setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}>{t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}</Button>
+            <CreateButton
+              id="entra-user-filter-add-pattern-button"
+              type="button"
+              variant="outline"
+              onClick={() => { try { new RegExp(patternDraft, 'i'); setUserFilter(current => ({ ...current, exclusionPatterns: [...new Set([...current.exclusionPatterns, patternDraft])] })); setPatternDraft(''); setError(null); } catch { setFeedbackAt('filter'); setMessage(null); setError(t('integrations.entra.userImportFilter.invalidPattern', { defaultValue: 'Invalid regular expression.' })); } }}
+              label={t('integrations.entra.userImportFilter.addPattern', { defaultValue: 'Add pattern' })}
+            />
           </SettingsRow>
-          {userFilter.exclusionPatterns.length > 0 ? <ul className="space-y-1 text-sm">{userFilter.exclusionPatterns.map(pattern => <li key={pattern} className="flex items-center justify-between"><code>{pattern}</code><button id={`entra-user-filter-remove-pattern-${userFilter.exclusionPatterns.indexOf(pattern)}`} type="button" className="text-destructive" onClick={() => setUserFilter(current => ({ ...current, exclusionPatterns: current.exclusionPatterns.filter(item => item !== pattern) }))}>{t('integrations.entra.userImportFilter.remove', { defaultValue: 'Remove' })}</button></li>)}</ul> : null}
+          {userFilter.exclusionPatterns.length > 0 ? <ul className="space-y-1 text-sm">{userFilter.exclusionPatterns.map(pattern => <li key={pattern} className="flex items-center justify-between"><Code>{pattern}</Code><button id={`entra-user-filter-remove-pattern-${userFilter.exclusionPatterns.indexOf(pattern)}`} type="button" className="text-destructive" onClick={() => setUserFilter(current => ({ ...current, exclusionPatterns: current.exclusionPatterns.filter(item => item !== pattern) }))}>{t('integrations.entra.userImportFilter.remove', { defaultValue: 'Remove' })}</button></li>)}</ul> : null}
           <SettingsRow>
             <Button id="entra-user-filter-save-button" type="button" size="sm" disabled={filterSaving} onClick={() => void saveUserFilter()}>{filterSaving ? t('common:actions.saving') : t('integrations.entra.userImportFilter.save', { defaultValue: 'Save filter' })}</Button>
           </SettingsRow>

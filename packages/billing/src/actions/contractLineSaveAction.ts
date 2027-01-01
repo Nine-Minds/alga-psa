@@ -30,6 +30,7 @@ import type { BucketOverlayInput } from './bucketOverlayActions';
 import { planExistingMemberWrite } from '../lib/billing/contractLineMemberDiff';
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { getAnalyticsAsync } from '../lib/authHelpers';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 /**
  * The user's intent for a whole Contract Lines edit. Storage decisions — the
@@ -453,6 +454,11 @@ export const saveContractLineEdit = withAuth(async (
     console.error(`Error saving contract line edit ${contractLineId}:`, error);
     const expected = contractLineActionErrorFrom(error);
     if (expected) return expected;
+    // A repriced draft could not be taxed; the message says what to configure.
+    if (isTaxConfigurationError(error)) {
+      const key = taxConfigurationMessageKey(error);
+      return actionError(error.message, key, key ? error.params : undefined);
+    }
     // Domain validation throws plain Errors with user-meaningful messages; DB
     // driver errors carry a `code` and are not surfaced verbatim.
     if (error instanceof Error && !(error as { code?: string }).code) {

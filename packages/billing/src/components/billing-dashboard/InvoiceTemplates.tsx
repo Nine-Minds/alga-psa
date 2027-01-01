@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -236,8 +237,9 @@ const InvoiceTemplates: React.FC = () => {
         defaultValue: 'Template name',
       }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.isStandard ? (
             <>
               <FileTextIcon className="w-4 h-4" /> {value}
@@ -257,6 +259,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'isStandard',
+      kind: 'status',
+      keep: 2,
       render: (value) => value
         ? t('templates.types.standard', { defaultValue: 'Standard' })
         : t('templates.types.custom', { defaultValue: 'Custom' }),
@@ -264,6 +268,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      kind: 'status',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_, record) =>
@@ -276,14 +282,15 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="invoice-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -356,14 +363,11 @@ const InvoiceTemplates: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button
+        <CreateButton
           id="create-new-template-button"
           onClick={() => handleNavigateToEditor('new')}
-        >
-          {t('templates.actions.create', {
-            defaultValue: 'Create new layout',
-          })}
-        </Button>
+          label={t('templates.actions.create', { defaultValue: 'New layout' })}
+        />
       </PageHeaderActions>
       {error && (
         <Alert variant="destructive" className="mb-block">

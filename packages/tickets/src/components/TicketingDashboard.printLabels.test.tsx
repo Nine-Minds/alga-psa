@@ -200,13 +200,12 @@ vi.mock('../actions/optimizedTicketActions', h.autoMock({
   loadTicketListItemsByIds: h.loadByIds,
 }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock());
-vi.mock('../actions/clientLookupActions', h.autoMock());
+vi.mock('../actions/clientLookupActions', h.autoMock({ getAllActiveContacts: async () => [] }));
 vi.mock('./BulkBundleDialog', h.autoMock());
 vi.mock('./CategoryPicker', h.autoMock());
 vi.mock('./BoardFilterPicker', h.autoMock());
 vi.mock('./BoardTabStrip', h.autoMock());
 vi.mock('./BoardHeader', h.autoMock());
-vi.mock('./TicketViewMenu', h.autoMock());
 vi.mock('./QuickAddCategory', h.autoMock());
 vi.mock('./ticket/TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => {
@@ -224,22 +223,12 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => {
   const action = { triggerPrint: () => undefined, isPreparing: false };
   return { PrintButton: () => null, usePrintAction: (options: any) => { h.reviewPrint.prepare = options.onBeforePrint; return action; } };
 });
-vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
-  ListPage: ({ children }: any) => <div>{children}</div>,
+vi.mock('@alga-psa/ui/components/ListToolbar', async (importActual) => ({
+  ...await importActual<any>(),
   ListPageActions: () => null,
-  ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
-  ListToolbarRow: ({ children }: any) => <div>{children}</div>,
-  ListToolbarEnd: ({ children }: any) => <div>{children}</div>,
-  ListToolbarSearchInput: (props: any) => <input {...props} />,
-  ListToolbarFiltersToggle: ({ id, label, onToggle }: any) => <button id={id} onClick={onToggle}>{label}</button>,
-  ListToolbarResetButton: ({ id, label, onClick }: any) => <button id={id} onClick={onClick}>{label}</button>,
-  ListFilterPanel: ({ children }: any) => <div>{children}</div>,
-  ListFilterRow: ({ children }: any) => <div>{children}</div>,
-  ListFilterChips: () => null,
-  ListPageHeading: ({ children }: any) => <div>{children}</div>,
-  ListCard: ({ children }: any) => <div>{children}</div>,
+  ListToolbarSearchInput: ({ containerClassName: _c, ...props }: any) => <input {...props} />,
+  ListPageHeading: () => null,
   useDebouncedValue: (value: any) => value,
-  LIST_FILTER_DENSITY_PRESETS: [],
 }));
 vi.mock('../actions/board-actions/boardActions', async () => {
   const actual = await vi.importActual<any>('../actions/board-actions/boardActions');

@@ -196,7 +196,7 @@ export default function ScheduledReportsList() {
     <Card id="reports-scheduled-list" role="region" aria-labelledby="reports-scheduled-title">
       <CardHeader>
         <CardTitle id="reports-scheduled-title">{t('scheduledReports.title', { defaultValue: 'Scheduled reports' })}</CardTitle>
-        <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.description', {
             defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.',
           })}
@@ -204,13 +204,13 @@ export default function ScheduledReportsList() {
         {/* The cadence below is a workspace wall clock; the next/last run beside
             it is formatted in the reader's own zone. Said once, here, rather
             than labelling every row twice. */}
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+        <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.timezoneNote', {
             defaultValue: 'Cadence times are in the workspace timezone; run times are shown in yours.',
           })}
         </p>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-block">
         {error ? (
           <p id="reports-scheduled-error" role="alert" className="text-sm text-[rgb(var(--color-destructive))]">
             {error}
@@ -243,10 +243,10 @@ export default function ScheduledReportsList() {
               const rangeToken = schedule.parameters.rangeToken;
               const busy = busyId === schedule.scheduleId;
               return (
-                <div key={schedule.scheduleId} className="py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                <div key={schedule.scheduleId} className="py-list-row">
+                  <div className="flex flex-wrap items-start justify-between gap-toolbar">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="font-medium text-[rgb(var(--color-text-900))]">{schedule.name}</span>
                         {schedule.isPaused ? (
                           <Badge variant="warning">
@@ -258,7 +258,7 @@ export default function ScheduledReportsList() {
                           </Badge>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                      <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                         {report ? t(report.titleKey, { defaultValue: report.titleDefault }) : schedule.reportId}
                         {' · '}
                         {describeCadence(schedule, t)}
@@ -268,7 +268,7 @@ export default function ScheduledReportsList() {
                             })}`
                           : ''}
                       </p>
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                      <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                         {t('scheduledReports.nextRun', { defaultValue: 'Next run' })}:{' '}
                         {schedule.isPaused
                           ? t('scheduledReports.status.paused', { defaultValue: 'Paused' })
@@ -281,19 +281,19 @@ export default function ScheduledReportsList() {
                           : ''}
                       </p>
                       {schedule.isPaused && schedule.pausedReason ? (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-text-700))]">
+                        <p className="mt-fact text-xs text-[rgb(var(--color-text-700))]">
                           {t(PAUSED_REASON_LABELS[schedule.pausedReason].key, {
                             defaultValue: PAUSED_REASON_LABELS[schedule.pausedReason].defaultValue,
                           })}
                         </p>
                       ) : null}
                       {schedule.lastError ? (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-destructive))]">
+                        <p className="mt-fact text-xs text-[rgb(var(--color-destructive))]">
                           {t('scheduledReports.lastError', { defaultValue: 'Last error' })}: {translateReportMessage(schedule.lastError, t)}
                         </p>
                       ) : null}
                       {schedule.lastRunWarnings.length > 0 ? (
-                        <ul className="mt-1 space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
+                        <ul className="mt-fact space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
                           {schedule.lastRunWarnings.map((warning) => (
                             <li key={`${warning.kind}-${warning.id}`}>
                               {warning.status === 'failed'
@@ -316,7 +316,7 @@ export default function ScheduledReportsList() {
                     </div>
 
                     {schedule.canManage || schedule.canDelete ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         {schedule.canManage ? <>
                         <Button
                           id={`reports-schedule-sendnow-${schedule.scheduleId}`}

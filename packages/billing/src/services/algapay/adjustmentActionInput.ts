@@ -40,6 +40,11 @@ const reference = OpaqueReferenceSchema
   .refine(value => !/[\p{Cc}\p{Cf}\s]/u.test(value) && excludesPaymentDetails(value));
 const privateOrClientText = z.string().trim().min(1).max(maxTextLength).refine(excludesPaymentDetails);
 
+export const adjustmentDetailInput = z.object({ adjustmentId: uuid }).strict();
+export const adjustmentRetryInput = adjustmentDetailInput.extend({ legId: uuid, failedAttemptId: uuid }).strict();
+export const adjustmentConvertInput = adjustmentRetryInput;
+export type AdjustmentRetryInput = z.infer<typeof adjustmentRetryInput>;
+
 export const adjustmentInvoiceInput = z.object({ invoiceId: uuid }).strict();
 export const adjustmentCollectionsInput = adjustmentInvoiceInput.extend({ transactionReference: reference }).strict();
 
@@ -94,5 +99,22 @@ export const adjustmentSubmissionInput = z.union([
   repayment.extend(submissionFields).strict(),
   correction.extend(submissionFields).strict(),
 ]).refine(validLegAmounts);
+
+// Only previews can ask the server to derive the exact selected-line gross.
+export const adjustmentPreviewInput = z.union([
+  adjustmentQuoteInput,
+  correction.omit({ gross: true, cash: true, futureCredit: true }).extend({
+    selection: selection.options[0],
+    cash: positiveMinorUnits.optional(),
+  }).strict().refine(input => (input.mode === 'split') === (input.cash !== undefined)),
+]);
+
+export const adjustmentReceiptInput = z.union([
+  adjustmentDetailInput,
+  adjustmentInvoiceInput.extend({
+    submissionKey: submissionFields.submissionKey,
+    transactionReference: reference.optional(),
+  }).strict(),
+]);
 
 export type AdjustmentSubmission = z.output<typeof adjustmentSubmissionInput>;

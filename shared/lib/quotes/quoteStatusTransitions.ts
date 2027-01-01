@@ -30,3 +30,15 @@ export function canTransitionQuoteStatus(
       true
   );
 }
+
+export const QUOTE_EDITABLE_STATUSES: ReadonlySet<string> = new Set(['draft']);
+export const QUOTE_EXTERNALLY_VIEWABLE_STATUSES: ReadonlySet<string> = new Set([
+  'sent', 'accepted', 'rejected', 'converted',
+]);
+export const QUOTE_LINK_REVOCATION_STATUSES: ReadonlySet<string> = new Set([
+  'cancelled', 'expired', 'archived', 'superseded',
+]);
+
+export function isQuoteExternallyViewable(quote: { status?: string | null; is_template?: boolean | null }): boolean {
+  return !quote.is_template && QUOTE_EXTERNALLY_VIEWABLE_STATUSES.has(quote.status ?? '');
+}

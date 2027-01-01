@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import type { BucketOverlayInput } from '../../actions/bucketOverlayActions';
 import { assertContractLineHasNoPrepaidBlock } from '../../services/prepaidBlockConfigService';
 import { authorizeConfigurationUpsert, findLiveBucketOverlayMember } from './contractLineMembership';
@@ -99,6 +100,9 @@ export async function writeBucketOverlayInTransaction(
 
   // Keep the legacy service record in sync so hourly/usage configs on the
   // (line, service) pair keep their quantity/custom_rate.
+  const storedService = await db.table('contract_line_services')
+    .where({ contract_line_id: contractLineId, service_id: serviceId })
+    .first('custom_rate');
   const membership = db.table('contract_line_services')
     .insert({
       tenant,
@@ -112,6 +116,9 @@ export async function writeBucketOverlayInTransaction(
     await membership.ignore();
   } else {
     await membership.merge({ quantity: quantity ?? null, custom_rate: customRate ?? null });
+  }
+  if (customRate != null && (storedService?.custom_rate == null || Number(storedService.custom_rate) !== Number(customRate))) {
+    await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId, [serviceId]);
   }
 
   return bucketId;

@@ -305,6 +305,25 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
 
       return await runInTicketFrame(async (trx) => {
         const db = tenantDb(trx, context.tenant);
+
+        // Attempts for one submission queue on its row until the ticket (and its stamp) commits,
+        // so a retry, or a slow first attempt, finds that ticket instead of creating another.
+        const submission = await db.table('service_request_submissions')
+          .where({ submission_id: context.submissionId })
+          .forUpdate()
+          .first<{ execution_status: string; created_ticket_id: string | null } | undefined>(
+            'execution_status',
+            'created_ticket_id'
+          );
+        if (submission?.created_ticket_id) {
+          return { status: 'succeeded', createdTicketId: submission.created_ticket_id } as const;
+        }
+        if (submission && submission.execution_status !== 'pending') {
+          return {
+            status: 'failed',
+            errorSummary: 'The request is no longer pending, so no ticket was created.',
+          } as const;
+        }
         const configuredBoardId = getStringConfig(context.config, 'boardId');
         const configuredStatusId = getStringConfig(context.config, 'statusId');
         const configuredPriorityId = getStringConfig(context.config, 'priorityId');
@@ -402,6 +421,9 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             assigned_to: configuredAssignedTo,
             client_id: context.clientId,
             contact_id: context.contactId ?? undefined,
+            // Who else sees a request is the group's own service request scope, not the client's
+            // default contact group.
+            contact_group_id: null,
             itil_impact: configuredItilImpact ?? undefined,
             itil_urgency: configuredItilUrgency ?? undefined,
             entered_by: actorUserId,

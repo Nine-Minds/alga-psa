@@ -327,6 +327,7 @@ const readers = {
   getContractLineServices: () => membership.getContractLineServices(ids.fixed),
   getContractLineServicesWithNames: () => membership.getContractLineServicesWithNames(ids.fixed),
   getContractLineService: () => membership.getContractLineService(ids.fixed, serviceId),
+  getTemplateServicePriceCurrencies: () => membership.getTemplateServicePriceCurrencies(ids.templateLine, serviceId),
   getContractLineServicesWithConfigurations: () => membership.getContractLineServicesWithConfigurations(ids.fixed, 'live'),
   getTemplateLineServicesWithConfigurations: () => membership.getTemplateLineServicesWithConfigurations(ids.templateLine),
   getConfigurationWithDetails: () => configs.getConfigurationWithDetails(ids.fixedConfig),

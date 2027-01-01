@@ -1,3 +1,6 @@
+import { getConnection } from '../../db/db';
+import { projectApiResourceRead } from './authorizationKernel';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ApiBaseController } from './ApiBaseController';
@@ -368,7 +371,13 @@ export class ApiOpportunityController extends ApiBaseController {
           const id = await this.extractIdFromPath(apiRequest);
           const quoteId = await this.extractNestedUuid(apiRequest, 'quoteId');
           const quote = await this.opportunityService.linkQuote(id, quoteId, apiRequest.context);
-          return createSuccessResponse(quote);
+          const { context } = apiRequest;
+          const knex = await getConnection(context.tenant);
+          const projection = await hasApiContextPermission(context, 'billing', 'read', knex)
+            ? await projectApiResourceRead({
+              knex, tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId, kind: 'quote', record: quote,
+            }) : null;
+          return createSuccessResponse(projection);
         });
       } catch (error) {
         return handleApiError(error);

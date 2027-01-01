@@ -82,12 +82,12 @@ export default function UserClientPortfolioEditor({ userId }: { userId: string }
   };
 
   return (
-    <Card id="user-client-portfolio-editor" className="mt-4">
+    <Card id="user-client-portfolio-editor" className="mt-block">
       <CardHeader>
         <CardTitle>{t('policyManagement.portfolio.title')}</CardTitle>
         <CardDescription>{t('policyManagement.portfolio.description')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

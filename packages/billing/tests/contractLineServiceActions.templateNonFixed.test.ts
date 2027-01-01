@@ -134,13 +134,17 @@ describe('template line service management for non-Fixed lines', () => {
     });
   });
 
-  it('keeps Fixed template lines writing only base rows', async () => {
+  it('writes a bundle fixed row for a Fixed template add', async () => {
     seed('Fixed');
     const { addServiceToContractLine } = await import('../src/actions/contractLineServiceActions');
     await addServiceToContractLine('tl-1', 'svc-1', 2);
     expect(rowsOf('contract_template_line_service_configuration')[0]).toMatchObject({
       configuration_type: 'Fixed',
       quantity: 2,
+    });
+    expect(rowsOf('contract_template_line_service_fixed_config')[0]).toMatchObject({
+      pricing_basis: 'bundle',
+      base_rate: null,
     });
     expect(rowsOf('contract_template_line_service_hourly_config')).toHaveLength(0);
     expect(rowsOf('contract_template_line_service_usage_config')).toHaveLength(0);

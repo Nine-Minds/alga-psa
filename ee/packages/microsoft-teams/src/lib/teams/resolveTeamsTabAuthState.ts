@@ -4,6 +4,8 @@ import {
   resolveTeamsMicrosoftProviderConfig,
 } from '@alga-psa/auth';
 import { getTenantIdBySlug, isValidTenantSlug } from '@alga-psa/db';
+import { getTeamsBrandNameForTenant } from './resolveTeamsBrandName';
+import { TEAMS_DEFAULT_BRAND } from './teamsBranding';
 
 type TeamsTabForbiddenReason =
   | 'missing_tenant'
@@ -25,6 +27,8 @@ export type TeamsTabAuthState =
   | {
       status: 'unauthenticated';
       message: string;
+      /** Set when the request names the tenant it is for. */
+      brandName?: string;
     }
   | {
       status: 'forbidden';
@@ -73,9 +77,14 @@ export async function resolveTeamsTabAuthState(
     (process.env.NODE_ENV !== 'production' ? await getSession() : null);
 
   if (!session?.user) {
+    // Nobody is signed in, so only the request can say whose app this is.
+    const brandName = normalizeOptionalString(options.expectedTenantId)
+      ? await getTeamsBrandNameForTenant(options.expectedTenantId)
+      : undefined;
     return {
       status: 'unauthenticated',
-      message: 'Sign in with your MSP account to open AlgaPSA in Teams.',
+      message: `Sign in with your MSP account to open ${brandName ?? TEAMS_DEFAULT_BRAND.appName} in Teams.`,
+      ...(brandName ? { brandName } : {}),
     };
   }
 

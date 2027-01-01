@@ -28,6 +28,7 @@ import {
   type TeamMemberNotCreated,
 } from '../actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { updateTenantDefaultLocaleAction } from '@alga-psa/tenancy/actions';
 import { isSupportedLocale, type SupportedLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -79,6 +80,7 @@ export function OnboardingWizard({
     () => new Set(Array.from({ length: restoredStep }, (_, i) => i))
   );
   const [attemptedSteps, setAttemptedSteps] = useState<Set<number>>(new Set());
+  const [hasExplicitCurrencyChoice, setHasExplicitCurrencyChoice] = useState(false);
   const stepPositionSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const currentOriginalStepIndex = activeStepIndexes[currentStep] ?? activeStepIndexes[0] ?? 0;
   const isAlgaDesk = productCode === 'algadesk';
@@ -112,7 +114,6 @@ export function OnboardingWizard({
     servicePrice: '',
     serviceBillingMode: 'hourly',
     contractLineName: 'hourly',
-    currencyCode: 'USD',
 
     // Ticketing
     boardName: '',
@@ -120,8 +121,9 @@ export function OnboardingWizard({
     supportEmail: '',
     categories: [],
     priorities: [],
-    
+
     ...initialData,
+    currencyCode: initialData.currencyCode?.trim() || 'USD',
   });
 
   useEffect(() => {
@@ -151,6 +153,9 @@ export function OnboardingWizard({
       (data.createdTeamMemberEmails?.length ?? 0) > (wizardData.createdTeamMemberEmails?.length ?? 0) ||
       (data.invitedTeamMemberEmails?.length ?? 0) > (wizardData.invitedTeamMemberEmails?.length ?? 0);
     if (listGrew) setErrors((prev) => ({ ...prev, [1]: '' }));
+    if (typeof data.currencyCode === 'string' && data.currencyCode.trim().length > 0) {
+      setHasExplicitCurrencyChoice(true);
+    }
     setWizardData((prev) => ({ ...prev, ...data }));
   };
 
@@ -348,7 +353,7 @@ export function OnboardingWizard({
                 serviceBillingMode: wizardData.serviceBillingMode,
                 contractLineName: wizardData.contractLineName,
                 serviceTypeId: wizardData.serviceTypeId,
-                currencyCode: wizardData.currencyCode,
+                ...(hasExplicitCurrencyChoice ? { currencyCode: wizardData.currencyCode } : {}),
               });
               if (!billingResult.success) {
                 setErrors(prev => ({ ...prev, [stepIndex]: billingResult.error || t('onboardingWizard.errors.setupBilling', {
@@ -620,13 +625,13 @@ export function OnboardingWizard({
         onStepClick={handleStepClick}
       />
 
-      <div className="mt-8 mb-4">
+      <div className="mt-block mb-block">
         {renderStep()}
       </div>
 
       {debugMode && (
-        <div className="mt-4 p-4 bg-gray-100 rounded text-xs">
-          <p className="font-bold mb-2">
+        <div className="mt-block p-tile bg-gray-100 rounded text-xs">
+          <p className="font-bold mb-head">
             {t('onboardingWizard.debug.title', {
               defaultValue: 'Debug info:'
             })}
@@ -654,21 +659,21 @@ export function OnboardingWizard({
                 : t('common.no', { defaultValue: 'No' })
             })}
           </p>
-          <details className="mt-2">
+          <details className="mt-head">
             <summary className="cursor-pointer">
               {t('onboardingWizard.debug.viewData', {
                 defaultValue: 'View data'
               })}
             </summary>
-            <pre className="mt-2 text-xs overflow-auto">
+            <CodeBlock className="mt-fact">
               {JSON.stringify(wizardData, null, 2)}
-            </pre>
+            </CodeBlock>
           </details>
         </div>
       )}
 
       {errors[currentOriginalStepIndex] && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription className="whitespace-pre-line">{errors[currentOriginalStepIndex]}</AlertDescription>
         </Alert>
       )}
@@ -677,15 +682,15 @@ export function OnboardingWizard({
 
   if (fullPage) {
     return (
-      <div className="min-h-screen bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="mb-8">
+      <div className="min-h-screen bg-white p-page-edge">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-page-head">
             <h1 className="text-3xl font-bold text-gray-900">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskTitle' : 'onboardingWizard.shell.title', {
                 defaultValue: isAlgaDesk ? 'Set up AlgaDesk' : 'Setup your system'
               })}
             </h1>
-            <p className="mt-2 text-lg text-gray-600">
+            <p className="mt-title text-lg text-gray-600">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskDescription' : 'onboardingWizard.shell.description', {
                 defaultValue: isAlgaDesk
                   ? 'Configure your help desk workspace, clients, and ticketing defaults.'
@@ -693,9 +698,9 @@ export function OnboardingWizard({
               })}
             </p>
           </div>
-          <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
+          <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
             {wizardBody}
-            <div className="mt-8 pt-6 border-t">{wizardNavigation}</div>
+            <div className="mt-block border-t pt-block">{wizardNavigation}</div>
           </div>
         </div>
       </div>

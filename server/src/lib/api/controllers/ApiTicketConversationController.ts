@@ -34,7 +34,6 @@ const conversationErrors = {
   INVALID_CONVERSATION_MESSAGE: ValidationError,
   INVALID_CONVERSATION_DRAFT: ValidationError,
   CONVERSATION_DRAFT_CONFLICT: ConflictError,
-  CONVERSATION_DRAFT_FILES_UNSUPPORTED: ValidationError,
   CONVERSATION_DRAFT_COMMENT_NOT_FOUND: NotFoundError,
 } satisfies Record<ConversationErrorCode, typeof NotFoundError | typeof ForbiddenError | typeof ConflictError | typeof ValidationError>;
 

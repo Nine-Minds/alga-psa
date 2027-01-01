@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "⟦Ȧŀŀ ŧḗḿƥŀȧŧḗş⟧",
-        "allTechnicians": "⟦Ȧŀŀ ŧḗƈħƞīƈīȧƞş⟧",
-        "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧"
+        "allTechnicians": "⟦Ȧŀŀ ŧḗƈħƞīƈīȧƞş⟧"
       },
       "actions": {
-        "apply": "⟦Ȧƥƥŀẏ⟧",
         "reset": "⟦Řḗşḗŧ⟧"
       }
     },

@@ -4,6 +4,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FormFieldContext } from '@alga-psa/ui/components/FormFieldContext';
 
 type ChildrenProps = { children?: React.ReactNode };
 type ValuePickerProps = { value: string; onValueChange: (value: string) => void };
@@ -11,15 +12,13 @@ type SelectProps = ValuePickerProps & {
   options: { value: string; textValue?: string; label: React.ReactNode }[];
   placeholder: string;
 };
-type MultiPickerProps = { values: string[]; onValuesChange: (values: string[]) => void; label: string };
-type SwitchProps = { checked: boolean; onCheckedChange: (checked: boolean) => void; label: string };
+type MultiPickerProps = { values: string[]; onValuesChange: (values: string[]) => void };
+type SwitchProps = { checked: boolean; onCheckedChange: (checked: boolean) => void };
 type DatePickerProps = { label: string; value?: Date; onChange: (date?: Date) => void };
 type DialogProps = ChildrenProps & { isOpen: boolean; onClose: () => void; footer: React.ReactNode };
-type ButtonProps = ChildrenProps & {
-  onClick?: React.MouseEventHandler<HTMLButtonElement>;
-  type?: 'button' | 'submit' | 'reset';
-  disabled?: boolean;
-};
+
+/** The name a control takes from the FormField around it. */
+const useFieldLabel = () => React.useContext(FormFieldContext)?.labelText;
 
 const mocks = vi.hoisted(() => ({
   permissions: vi.fn(),
@@ -30,7 +29,8 @@ const mocks = vi.hoisted(() => ({
     getTeamsMeetingCapability: vi.fn(),
     scheduleTeamsMeeting: vi.fn(),
   },
-  t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+  t: (_key: string, options?: string | { defaultValue?: string }) =>
+    (typeof options === 'string' ? options : options?.defaultValue) ?? _key,
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
@@ -79,18 +79,6 @@ vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
   useAutomationIdAndRegister: ({ id }: { id: string }) => ({ automationIdProps: { id }, updateMetadata: () => {} }),
 }));
-vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, onClick, type, disabled }: ButtonProps) => (
-    <button onClick={onClick} type={type} disabled={disabled}>{children}</button>
-  ),
-}));
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-}));
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: ChildrenProps) => <div>{children}</div>,
-  AlertDescription: ({ children }: ChildrenProps) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ value, onValueChange, options, placeholder }: SelectProps) => (
     <select aria-label={placeholder} value={value} onChange={(event) => onValueChange(event.target.value)}>
@@ -107,16 +95,18 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({
-  default: ({ values, onValuesChange, label }: MultiPickerProps) => (
-    <select multiple aria-label={label} value={values}
-      onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
-      <option value="creator">Creator</option><option value="colleague">Colleague</option>
-    </select>
-  ),
+  default: function MultiUserPicker({ values, onValuesChange }: MultiPickerProps) {
+    return (
+      <select multiple aria-label={useFieldLabel()} value={values}
+        onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
+        <option value="creator">Creator</option><option value="colleague">Colleague</option>
+      </select>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
-  Switch: ({ checked, onCheckedChange, label }: SwitchProps) => (
-    <input type="checkbox" aria-label={label} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
+  Switch: ({ checked, onCheckedChange }: SwitchProps) => (
+    <input type="checkbox" aria-label={useFieldLabel()} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
   ),
 }));
 
@@ -164,8 +154,8 @@ async function typeTime(user: ReturnType<typeof userEvent.setup>, label: 'Start 
 
 async function save() {
   fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'call' } });
-  fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Follow-up' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(mocks.addInteraction).toHaveBeenCalledOnce());
   return mocks.addInteraction.mock.calls[0] as [
     { start_time: Date; end_time: Date },
@@ -237,8 +227,8 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
 
     // The picker shows 8:00 AM, so the dialog must hold it (it used to drop it silently).
     expect(timeInput('End time').value).toBe('8:00 AM');
-    expect(screen.getByText('End time must be on or after the start time.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Save interaction' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('textbox', { name: 'Title' }));
+    expect(await screen.findByText('End time must be on or after the start time.')).toBeTruthy();
 
     await pickDay(user, 'Start time', '17');
     await pickRailTime(user, 'Start time', '7:30 AM');

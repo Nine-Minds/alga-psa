@@ -10,6 +10,7 @@ import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { IMMUTABLE_ENTITIES, composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
 import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
+import { packagedQuoteSnapshot } from '../quoteSnapshot';
 import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
@@ -18,6 +19,7 @@ import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { auditHistoryRow } from './auditHistory';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
 import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
+import { DOCUMENT_AUDIENCE_ENTITIES, restoredAudience } from './documentAudience';
 import { nativeOwnerType, settleFolder } from './documentFolders';
 import { arrivingRule } from './marketplaceRules';
 import { freePosition, matchSeededRow } from './seededRowMatching';
@@ -82,10 +84,14 @@ class WorkspaceApplier implements EntityApplier {
     const warnings: string[] = [];
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     const documents = jsonReferenceDocuments(this.entityType);
+    // Refused here when it does not match its signed hash; written with the deferred references.
+    if (this.entityType === 'quote_decisions') packagedQuoteSnapshot(payload);
+    const restoresAudience = DOCUMENT_AUDIENCE_ENTITIES.has(this.entityType);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
-      if (field.deferred) continue;
+      if (field.deferred || (restoresAudience && column === 'audience')
+        || (this.entityType === 'quote_decisions' && column.startsWith('snapshot_'))) continue;
       if (value != null && documents.includes(column)) {
         // Names records that may not exist yet; written with the deferred references. A row nobody may change has them now.
         if (IMMUTABLE_ENTITIES.has(this.entityType)) native[nativeColumn] = JSON.stringify(await nativeJsonDocument(trx, context, column, value));
@@ -93,9 +99,11 @@ class WorkspaceApplier implements EntityApplier {
       }
       // A historical null must not become today's default on a transfer. Several typed references can share one column.
       // A field that a package of its minor could not have yet keeps the default of the database.
+      // So does a NOT NULL column the package holds no value for: a null there would be refused.
       if (value == null) {
         const later = added || AMP_210_COLUMNS[this.entityType]?.includes(column);
-        if (transfer && (later ? column in payload && info[nativeColumn]?.nullable : billing)) native[nativeColumn] ??= null;
+        const nullable = info[nativeColumn]?.nullable !== false;
+        if (transfer && (later ? column in payload && info[nativeColumn]?.nullable : billing && nullable)) native[nativeColumn] ??= null;
         continue;
       }
       if (field.kind === 'reference') {
@@ -105,6 +113,11 @@ class WorkspaceApplier implements EntityApplier {
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
       else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = composedTexts(this.entityType).includes(column) ? await nativeText(trx, context, value) : value;
+    }
+    if (restoresAudience) {
+      const { audience, is_client_visible } = restoredAudience(payload);
+      native.is_client_visible = is_client_visible;
+      if (info.audience) native.audience = audience;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
