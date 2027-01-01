@@ -34,7 +34,8 @@ export async function GET(
     if (denial) return denial;
 
     return await runWithTenant(tenantId, async () => {
-      const canReadDocuments = await canReadDocument(currentUser, documentId);
+      const options = { allowServiceRequestCommentAttachments: true };
+      const canReadDocuments = await canReadDocument(currentUser, documentId, options);
       if (!canReadDocuments) {
         return NextResponse.json(
           { error: 'Forbidden - Cannot read documents' },
@@ -44,12 +45,12 @@ export async function GET(
 
       const { knex } = await createTenantKnex();
       const document = await withTransaction(knex, async (trx) => {
-        const byDocumentId = await getAuthorizedDocumentById(trx, tenantId, currentUser, documentId);
+        const byDocumentId = await getAuthorizedDocumentById(trx, tenantId, currentUser, documentId, options);
         if (byDocumentId) {
           return byDocumentId;
         }
 
-        return getAuthorizedDocumentByFileId(trx, tenantId, currentUser, documentId);
+        return getAuthorizedDocumentByFileId(trx, tenantId, currentUser, documentId, options);
       });
 
       if (!document) {

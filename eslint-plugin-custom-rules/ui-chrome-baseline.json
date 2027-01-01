@@ -399,9 +399,6 @@
     "ui-page-spacing": 4,
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/extensions/InstallerPanel.tsx": {
-    "ui-settings-spacing": 1
-  },
   "ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx": {
     "ui-settings-spacing": 7
   },
@@ -1116,12 +1113,6 @@
   },
   "packages/auth/src/components/PortalSwitchPrompt.tsx": {
     "ui-page-spacing": 2
-  },
-  "packages/auth/src/components/RegisterForm.tsx": {
-    "ui-error-text": 1,
-    "ui-page-spacing": 6,
-    "ui-raw-button": 1,
-    "ui-required-mark": 2
   },
   "packages/auth/src/components/SignOutDialog.tsx": {
     "ui-dialog-footer": 1
@@ -2339,7 +2330,7 @@
   },
   "packages/clients/src/components/clients/ClientBillingSchedule.tsx": {
     "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 6
+    "ui-overlay-spacing": 5
   },
   "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
     "ui-create-button": 1,

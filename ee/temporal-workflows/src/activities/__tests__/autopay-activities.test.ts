@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getTemporalClientMock, getConnectionMock, createServiceMock, reconcileAchMock, resolveOwnerMock, heldMock } = vi.hoisted(() => ({
+const { getTemporalClientMock, getConnectionMock, createServiceMock, reconcileAchMock, resolveOwnerMock, heldMock, loggerErrorMock } = vi.hoisted(() => ({
   getTemporalClientMock: vi.fn(),
   getConnectionMock: vi.fn(),
   createServiceMock: vi.fn(),
   reconcileAchMock: vi.fn(async () => undefined),
-  resolveOwnerMock: vi.fn(async () => ({ owner: 'direct' })),
+  resolveOwnerMock: vi.fn<() => Promise<{ owner: string; reason?: string }>>(async () => ({ owner: 'direct' })),
   heldMock: vi.fn(async (_knex: unknown, _tenant: string) => false),
+  loggerErrorMock: vi.fn(),
 }));
+vi.mock('@alga-psa/core/logger', () => ({ default: { error: loggerErrorMock, warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 vi.mock('@ee/lib/temporal/client', () => ({ getTemporalClient: getTemporalClientMock }));
 vi.mock('@alga-psa/db', () => ({ getConnection: getConnectionMock, tenantDb: vi.fn() }));
@@ -18,30 +20,49 @@ vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', async (importOriginal) => ({
 vi.mock('@ee/lib/payments/AutopayService', () => ({ AutopayService: { create: createServiceMock } }));
 vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', () => ({
   resolveInvoiceCollectionOwner: resolveOwnerMock,
-  ownerPermitsDirectAutopay: (owner: string) => owner === 'direct' || owner === 'none',
+  ownerPermitsDirectAutopay: ({ owner, reason }: { owner: string; reason?: string }) =>
+    owner === 'direct' || (owner === 'none' && reason === 'direct-assumed'),
 }));
 
+import { StripeAutopayPreparationError } from '@ee/lib/payments/stripeAutopayParams';
+import {
+  StripeAccountRefusalError, StripeTenantAccountMismatchError, StripeTenantUnconfiguredError,
+} from '@ee/lib/payments/stripeTenantAccount';
 import { executeAutopayAttempt, finishAutopayWithFallback, listAutopayReconcileWork, prepareInvoiceAutopay, startInvoiceAutopayWorkflow } from '../autopay-activities';
 
 describe('listAutopayReconcileWork', () => {
+  const candidates = [
+    { invoiceId: 'failed', hasOpenAttempt: true },
+    { invoiceId: 'completed', hasOpenAttempt: true },
+    { invoiceId: 'running', hasOpenAttempt: true },
+    { invoiceId: 'missing', hasOpenAttempt: true },
+    { invoiceId: 'cancelled', hasOpenAttempt: true },
+    { invoiceId: 'timed-out', hasOpenAttempt: true },
+    { invoiceId: 'lost-start', hasOpenAttempt: false },
+  ];
+  // Rows each of the three tenant reads returns, and the reads that were made.
+  let rows: Record<string, Array<{ tenant: string }>>;
+  let reads: string[];
+  let existing: string[];
+
   beforeEach(() => {
     vi.clearAllMocks();
     resolveOwnerMock.mockResolvedValue({ owner: 'direct' });
-    const candidates = [
-      { invoiceId: 'failed', hasOpenAttempt: true },
-      { invoiceId: 'completed', hasOpenAttempt: true },
-      { invoiceId: 'running', hasOpenAttempt: true },
-      { invoiceId: 'missing', hasOpenAttempt: true },
-      { invoiceId: 'cancelled', hasOpenAttempt: true },
-      { invoiceId: 'timed-out', hasOpenAttempt: true },
-      { invoiceId: 'lost-start', hasOpenAttempt: false },
-    ];
-    const configQuery: any = {
-      whereExists(callback: (this: any) => void) { callback.call({ select() { return this; }, from() { return this; }, whereRaw() { return this; }, where() { return this; } }); return this; },
-      orWhereExists(callback: (this: any) => void) { return this.whereExists(callback); },
-      select: async () => [{ tenant: 'tenant-1' }],
+    heldMock.mockResolvedValue(false);
+    rows = { payment_provider_configs: [{ tenant: 'tenant-1' }], invoice_autopay_attempts: [] };
+    reads = [];
+    existing = [];
+    const knex: any = (table: string) => {
+      reads.push(table);
+      const query: any = {
+        where: () => query,
+        whereRaw: () => query,
+        distinct: async () => rows[table],
+        whereIn: (_column: string, ids: string[]) => { existing = ids; return query; },
+        select: async () => existing.map((tenant) => ({ tenant })),
+      };
+      return query;
     };
-    const knex: any = Object.assign(() => configQuery, { raw: vi.fn() });
     getConnectionMock.mockResolvedValue(knex);
     createServiceMock.mockReturnValue({ reconcileStripeAchWork: reconcileAchMock, listAutopayReconcileWork: async () => candidates });
     const statuses: Record<string, string> = { failed: 'FAILED', completed: 'COMPLETED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
@@ -52,11 +73,85 @@ describe('listAutopayReconcileWork', () => {
           describe: async () => {
             const invoice = id.split(':').at(-1)!;
             if (invoice === 'missing') throw Object.assign(new Error('not found'), { name: 'WorkflowNotFoundError' });
+            if (invoice === 'unavailable') throw new Error('Temporal is unavailable');
             return { status: { code: 1, name: statuses[invoice] } };
           },
         }),
       },
     });
+  });
+
+  const service = (overrides: Record<string, unknown> = {}) => ({
+    reconcileStripeAchWork: reconcileAchMock,
+    listAutopayReconcileWork: async () => [{ invoiceId: 'inv', hasOpenAttempt: false }],
+    ...overrides,
+  });
+  const boom = () => Promise.reject(Object.assign(new Error('boom'), { code: '0A000' }));
+
+  it('reads each source table on its own and processes every tenant once', async () => {
+    rows = { payment_provider_configs: [{ tenant: 'a' }, { tenant: 'b' }], invoice_autopay_attempts: [{ tenant: 'b' }, { tenant: 'c' }] };
+    createServiceMock.mockImplementation(() => service());
+
+    await listAutopayReconcileWork();
+
+    expect(reads).toEqual(['payment_provider_configs', 'invoice_autopay_attempts', 'tenants']);
+    expect(createServiceMock.mock.calls.map(([tenant]) => tenant)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('does nothing when no tenant qualifies', async () => {
+    rows = { payment_provider_configs: [], invoice_autopay_attempts: [] };
+
+    await expect(listAutopayReconcileWork()).resolves.toEqual([]);
+
+    expect(reads).not.toContain('tenants');
+    expect(createServiceMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['setup', { create: true }],
+    ['ach', { reconcileStripeAchWork: boom }],
+    ['list', { listAutopayReconcileWork: boom }],
+  ] as const)('keeps the other tenants when one fails at the %s stage', async (stage, failure) => {
+    rows.payment_provider_configs = [{ tenant: 'a' }, { tenant: 'b' }, { tenant: 'c' }];
+    createServiceMock.mockImplementation((tenant: string) => {
+      if (tenant !== 'b') return service();
+      return 'create' in failure ? boom() : service(failure);
+    });
+
+    const work = await listAutopayReconcileWork() as Array<{ tenantId: string }>;
+
+    // An ACH failure alone keeps that tenant's invoices.
+    expect(work.map((item) => item.tenantId)).toEqual(stage === 'ach' ? ['a', 'b', 'c'] : ['a', 'c']);
+    expect(loggerErrorMock).toHaveBeenCalledExactlyOnceWith(expect.any(String),
+      { tenantId: 'b', stage, errorCode: '0A000', errorMessage: 'boom' });
+  });
+
+  it('fails when every attempted tenant fails, not counting held tenants', async () => {
+    rows.payment_provider_configs = [{ tenant: 'a' }, { tenant: 'held' }];
+    heldMock.mockImplementation(async (_knex, tenant) => tenant === 'held');
+    createServiceMock.mockImplementation(() => service({ listAutopayReconcileWork: boom }));
+
+    await expect(listAutopayReconcileWork()).rejects.toMatchObject({
+      message: expect.stringContaining('every attempted tenant'), cause: expect.objectContaining({ code: '0A000' }),
+    });
+    expect(loggerErrorMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not count an ACH failure as a tenant failure', async () => {
+    createServiceMock.mockImplementation(() => service({ reconcileStripeAchWork: boom }));
+
+    await expect(listAutopayReconcileWork()).resolves.toEqual([{ invoiceId: 'inv', hasOpenAttempt: false, tenantId: 'tenant-1' }]);
+  });
+
+  it('drops only the item whose workflow cannot be described', async () => {
+    createServiceMock.mockReturnValue(service({ listAutopayReconcileWork: async () => [
+      { invoiceId: 'unavailable', hasOpenAttempt: true }, { invoiceId: 'failed', hasOpenAttempt: true },
+    ] }));
+
+    await expect(listAutopayReconcileWork()).resolves.toEqual([{ invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' }]);
+
+    expect(loggerErrorMock).toHaveBeenCalledExactlyOnceWith(expect.any(String),
+      expect.objectContaining({ tenantId: 'tenant-1', invoiceId: 'unavailable', errorMessage: 'Temporal is unavailable' }));
   });
 
   it('restarts only open attempts whose workflow is closed or missing, and retains lost starts', async () => {
@@ -86,7 +181,7 @@ describe('listAutopayReconcileWork', () => {
     await expect(listAutopayReconcileWork()).resolves.toContainEqual({ invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' });
   });
 
-  it('startInvoiceAutopayWorkflow skips AlgaPay-owned and offline invoices without starting Temporal', async () => {
+  it('startInvoiceAutopayWorkflow skips AlgaPay-owned, repayment-conflicted and offline invoices', async () => {
     const startMock = vi.fn(async () => undefined);
     getTemporalClientMock.mockResolvedValue({ workflow: { start: startMock } });
 
@@ -96,6 +191,10 @@ describe('listAutopayReconcileWork', () => {
     resolveOwnerMock.mockResolvedValueOnce({ owner: 'offline' });
     await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-offline' });
 
+    resolveOwnerMock.mockResolvedValueOnce({ owner: 'none', reason: 'algapay-collection-conflict' });
+    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-repayment' });
+
+    expect(getTemporalClientMock).not.toHaveBeenCalled();
     expect(startMock).not.toHaveBeenCalled();
   });
 
@@ -113,5 +212,34 @@ describe('listAutopayReconcileWork', () => {
         args: [{ tenantId: 'tenant-1', invoiceId: 'inv-direct' }],
       }),
     );
+  });
+});
+
+describe('Stripe refusals and retries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    heldMock.mockResolvedValue(false);
+    getConnectionMock.mockResolvedValue({});
+  });
+
+  const fail = (error: Error) => {
+    createServiceMock.mockReturnValue({ executeAttempt: async () => { throw error; } });
+    return executeAutopayAttempt({ tenantId: 'tenant-1', invoiceId: 'invoice-1', attemptId: 'attempt-1' }).catch((thrown) => thrown);
+  };
+
+  it.each([
+    ['no tenant connection', new StripeTenantUnconfiguredError()],
+    ['a missing platform account ID', new StripeAccountRefusalError('stripe-payment/platform-identity-unavailable', 'set it')],
+    ['a different account', new StripeTenantAccountMismatchError()],
+    ['a wrapped refusal', new StripeAutopayPreparationError(new StripeTenantUnconfiguredError())],
+  ])('does not retry %s', async (_name, error) => {
+    expect(await fail(error)).toMatchObject({ nonRetryable: true, type: 'AutopayValidationError' });
+  });
+
+  it.each([
+    ['a failed Stripe request', Object.assign(new Error('An error occurred with our connection to Stripe.'), { type: 'StripeConnectionError' })],
+    ['a wrapped failed request', new StripeAutopayPreparationError(new Error('Request aborted'))],
+  ])('retries %s', async (_name, error) => {
+    expect(await fail(error)).toBe(error);
   });
 });

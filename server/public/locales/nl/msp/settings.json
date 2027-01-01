@@ -751,6 +751,8 @@
           "portalSelectable": "Gebruikers van het klantenportaal kunnen deze status selecteren"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Heropeningsbeleid toepassen op e-mailgesprekken",
+          "emailConversationsHelp": "Geldt alleen als gesloten tickets bij inkomende antwoorden worden heropend.",
           "enabledLabel": "Gesloten tickets heropenen bij inkomende antwoorden",
           "enabledHelp": "Van toepassing op antwoorden in threads die overeenkomen met reeds gesloten tickets op dit bord.",
           "cutoffHoursLabel": "Heropeningsgrens (uren)",
@@ -1848,7 +1850,24 @@
     },
     "yourCompanyName": "Naam van uw bedrijf",
     "brandingPreviewMode": "Branding-voorbeeldthemamodus",
-    "brandingUpdated": "Branding-instellingen bijgewerkt"
+    "brandingUpdated": "Branding-instellingen bijgewerkt",
+    "notices": {
+      "severity": {
+        "info": "Informatie",
+        "warning": "Waarschuwing",
+        "critical": "Kritiek"
+      },
+      "status": {
+        "live": "Actief",
+        "scheduled": "Gepland",
+        "expired": "Verlopen"
+      },
+      "audience": {
+        "all": "Alle klanten",
+        "clients": "Specifieke klanten",
+        "tags": "Klanten met tags"
+      }
+    }
   },
   "appearance": {
     "title": "Thema",
@@ -2956,6 +2975,7 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
+        "invoice_numbering": "wie het factuurnummer heeft toegekend (een nummer dat nog op Xero wacht, komt aan als gewoon factuurnummer, met het voorlopige nummer dat het had)",
         "additional_fields": "aanvullende velden",
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
@@ -2970,6 +2990,7 @@
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
         "record_links": "enkele koppelingen met andere records",
         "unmatched_prices": "bedragen die met niets in hun sjabloon overeenkomen",
+        "signed_content": "onbeschadigde ondertekende offerte-inhoud",
         "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen",
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
@@ -4549,6 +4570,7 @@
         "TRANSFER_PERIOD_INVOICE": "Terugkerende factureringsperioden en de bijbehorende facturen komen niet overeen. Corrigeer ze in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Een terugkerende factureringsperiode heeft een vorm die deze versie niet kan lezen. Werk beide installaties bij naar dezelfde versie en exporteer opnieuw.",
         "TRANSFER_USAGE_QUANTITY": "Een verbruiksrecord heeft geen geldige hoeveelheid. Corrigeer dit in de geëxporteerde werkruimte en exporteer opnieuw.",
+        "TRANSFER_SNAPSHOT_INVALID": "Een ondertekende offerteregistratie komt niet overeen met wat is ondertekend. Upload de export precies zoals die is gemaakt. Blijft het mislukken, dan is de registratie in de geëxporteerde werkruimte beschadigd.",
         "TRANSFER_CREDIT_HISTORY": "Tegoeden en de facturen waarmee ze zijn verrekend, kloppen niet met elkaar. Corrigeer de tegoedgeschiedenis in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PRICING_MISSING": "Prijzen van services in een contract ontbreken in het pakket of zijn beschadigd. Exporteer de werkruimte opnieuw.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: sommige records hebben geen klant, en hier heeft elk record er een nodig. Wijs ze in de geëxporteerde werkruimte aan een klant toe en exporteer opnieuw.",
@@ -5415,6 +5437,7 @@
         "title": "Tickets met risico"
       },
       "breachChart": {
+        "measured": "{{count}} gemeten",
         "breachRate": "Overschrijdingspercentage",
         "empty": "Geen gegevens over SLA-overschrijdingen beschikbaar",
         "title": "Overschrijdingen per prioriteit"
@@ -5440,6 +5463,8 @@
         "responseSla": "Reactie-SLA"
       },
       "metrics": {
+        "responseMet": "{{count}} gehaald",
+        "responseBreached": "{{count}} overschreden",
         "approachingBreach": "tickets die een SLA-overschrijding naderen",
         "atRisk": "Risico",
         "currentlyPaused": "Momenteel gepauzeerd",
@@ -5457,6 +5482,9 @@
         "unassigned": "Niet toegewezen"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets per dag",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "SLA-overschrijdingen",
         "compliance": "Naleving",
         "compliancePercent": "Naleving %",

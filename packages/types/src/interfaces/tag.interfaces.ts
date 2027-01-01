@@ -14,6 +14,8 @@ export type TaggedEntityType = 'client' | 'contact' | 'ticket' | 'project' | 'pr
  */
 export interface ITag {
   tag_id: string;
+  /** Definition id on a tag assignment whose tag_id identifies the mapping. */
+  definition_tag_id?: string;
   tenant?: string;
   board_id?: string;
   tag_text: string;

@@ -1,3 +1,4 @@
+import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
 import { prepareAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import logger from '@alga-psa/core/logger';
 import {
@@ -752,6 +753,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
+      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -760,8 +762,10 @@ export class AlgaPaySyncEngine {
           client,
           route,
           store: this.deps.store,
+          referenceConfig: this.deps.config,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
+          collectionEnabled,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1169,7 +1173,12 @@ export class AlgaPaySyncEngine {
     discrepancy?: AlgaPaySnapshotDiscrepancyInput,
   ): Promise<void> {
     await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
-      await tx.updateCommand(tenant, connectionId, commandId, patch);
+      const command = await tx.updateCommand(tenant, connectionId, commandId, patch);
+      if (patch.status === 'failed' || patch.status === 'cancelled') {
+        await this.registry.getCommandHandler(command.operation)?.onAbandoned?.(
+          { tenant, connectionId, command, tx, clock: () => this.clock() },
+        );
+      }
       if (delegationId && delegationPatch && Object.keys(delegationPatch).length > 0) {
         await tx.updateDelegationReconciliation(tenant, connectionId, delegationId, delegationPatch);
       }
@@ -1780,7 +1789,31 @@ export class AlgaPaySyncEngine {
     const duplicateRequestIds = new Set<string>();
     const duplicateExternalRefs = new Set<string>();
 
+    const retiredRequests = new Map(delegations.flatMap(d =>
+      (d.coordination_state?.repayment_retired_request_ids ?? []).map(requestId => [requestId, d] as const)));
     for (const req of openRequests) {
+      const retiredOwner = retiredRequests.get(req.request_id);
+      if (retiredOwner) {
+        if (req.state !== 'paid' && req.state !== 'withdrawn') {
+          const updated = await tx.updateDelegationReconciliation(tenant, connectionId, retiredOwner.delegation_id, {
+            hosted_url: null,
+            coordination_state: {
+              ...retiredOwner.coordination_state,
+              reconciliation_required: true,
+              pending_action: 'reconciliation_required',
+              blocked_reason: 'retired_repayment_request_reopened',
+            },
+          });
+          Object.assign(retiredOwner, updated);
+          await tx.insertCommand(tenant, {
+            connectionId, delegationId: retiredOwner.delegation_id,
+            operation: ALGAPAY_WITHDRAW_RETIRED_REPAYMENT,
+            idempotencyKey: `retired-repayment:${req.request_id}:r${req.revision}`,
+            payload: { request_id: req.request_id },
+          });
+        }
+        continue;
+      }
       if (byRequestId.has(req.request_id)) {
         duplicateRequestIds.add(req.request_id);
         recordDiscrepancy({

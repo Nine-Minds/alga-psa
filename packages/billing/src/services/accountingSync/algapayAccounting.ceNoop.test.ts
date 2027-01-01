@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { filterAdjustmentEchoes, planAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting } from './algapayAccounting';
+import { filterAdjustmentEchoes, planAdjustmentSync, reconcileAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting, findAdjustmentVoidHold } from './algapayAccounting';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -14,4 +14,7 @@ it.each(['community', 'ee'])('leaves a CE build inert with EDITION=%s', async ed
   const changes = [{ entityType: 'Payment' as const, externalId: 'payment', deleted: false, syncToken: '1' }];
   await expect(planAdjustmentSync(scope)).resolves.toBeUndefined();
   await expect(filterAdjustmentEchoes(scope, changes)).resolves.toBe(changes);
+  await expect(findAdjustmentVoidHold(scope, 'invoice')).resolves.toBeUndefined();
+  const adapter = new Proxy({}, { get: forbidden }) as Parameters<typeof reconcileAdjustmentSync>[1];
+  await expect(reconcileAdjustmentSync(scope, adapter)).resolves.toBeUndefined();
 });

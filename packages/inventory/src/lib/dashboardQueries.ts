@@ -1,5 +1,9 @@
 import { Knex } from 'knex';
-import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import { queryGhostUsageReport } from './ghostUsage';
+import { ghostTicketNarrowing } from './ghostUsageScope';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { TicketPopulationPermissionError } from '@alga-psa/shared/lib/ticketQuery/ticketPopulationScope';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   checkoutOverdueAt,
   isDateOnlyExpectedCheckin,
@@ -347,6 +351,7 @@ export async function queryPriceCreep(db: Db, tenant: string): Promise<PriceCree
 export interface GhostWeek {
   /** Ghost candidates (closed with no material) in the trailing 7 days. */
   count: number;
+  href?: string;
   /** Median billed-materials value per ticket (90d) — null when no baseline. */
   median: number | null;
   /** count × median; null when no baseline (never fabricate). */
@@ -359,12 +364,16 @@ export interface GhostWeek {
  * falling back to assigned_to). Dollar estimate = median billed ticket_materials
  * value per ticket over the trailing 90 days × count, always labeled "est."
  * by the UI; when no billed baseline exists the estimate is omitted.
- *
- * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
- * here is a client's closed ticket, so the tile has to count the same tickets the
- * report lists, or clicking through to it would show a different number.
  */
-export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
+export async function queryGhostWeek(db: Db, tenant: string, user: IUserWithRoles): Promise<GhostWeek> {
+  const empty: GhostWeek = { count: 0, median: null, est_total: null, techs: [] };
+  if (await reportAccessRefusal(user, tenant, 'inventory-ghost-usage', db)) return empty;
+  const narrow = await ghostTicketNarrowing(db, tenant, user).catch(error => {
+    if (error instanceof TicketPopulationPermissionError) return null;
+    throw error;
+  });
+  if (!narrow) return empty;
+
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
@@ -394,7 +403,8 @@ export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhos
     .slice(0, 4);
 
   const count = report.funnel.candidates;
-  return { count, median, est_total: median != null ? median * count : null, techs };
+  const href = `/msp/inventory/ghost-usage?${new URLSearchParams({ closedFrom: from })}`;
+  return { count, href, median, est_total: median != null ? median * count : null, techs };
 }
 
 /* ------------------------------ D4 unbilled ------------------------------ */
@@ -969,9 +979,20 @@ export interface OverdueAdvanceVendorReturn {
   days_until_due: number;
 }
 
+/** AND the caller's RMA client scope onto a query over `rma_cases as r` joined to `clients as c`. */
+type NarrowRmaCases = (query: Knex.QueryBuilder) => void;
+
 /** Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days. */
-export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, today: string): Promise<OverdueAdvanceVendorReturn[]> {
-  return db('rma_cases as r')
+export async function queryOverdueAdvanceVendorReturns(
+  db: Db,
+  tenant: string,
+  today: string,
+  narrow?: NarrowRmaCases,
+): Promise<OverdueAdvanceVendorReturn[]> {
+  const query = db('rma_cases as r')
+    .leftJoin('clients as c', function () {
+      this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
+    })
     .where({ 'r.tenant': tenant, 'r.rma_type': 'advance_replacement' })
     .whereIn('r.status', ['replaced', 'repaired'])
     .whereNull('r.closed_at')
@@ -988,15 +1009,26 @@ export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, t
       db.raw('( ?::date - r.return_by)::int as overdue_days', [today]),
       db.raw('(r.return_by - ?::date)::int as days_until_due', [today]),
     );
+  narrow?.(query);
+  return query;
 }
 
 /**
  * Units sitting at the vendor age like receivables: everything in
  * status 'sent_to_vendor', aged from the rma_out movement (opened_at fallback),
- * valued at the returned unit's cost.
+ * valued at the returned unit's cost. Totals, age and counts cover only the cases
+ * the caller may read: `narrow` and `readable` are the two halves of that check.
  */
-export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaReceivables> {
-  const rows = await db('rma_cases as r')
+export async function queryRmaReceivables(
+  db: Db,
+  tenant: string,
+  narrow: NarrowRmaCases,
+  readable: <T extends { asset_id: string | null; client_id: string | null; returned_unit_id: string | null }>(rows: T[]) => Promise<T[]>,
+): Promise<RmaReceivables> {
+  const query = db('rma_cases as r')
+    .leftJoin('clients as c', function () {
+      this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
+    })
     .leftJoin('vendors as v', function () {
       this.on('r.vendor_id', '=', 'v.vendor_id').andOn('r.tenant', '=', 'v.tenant');
     })
@@ -1018,12 +1050,17 @@ export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaRe
     .select<any[]>(
       'r.rma_id as rma_id',
       'r.rma_reference as rma_reference',
+      'r.asset_id as asset_id',
+      'r.client_id as client_id',
+      'r.returned_unit_id as returned_unit_id',
       'r.vendor_id as vendor_id',
       'v.vendor_name as vendor_name',
       'sc.service_name as service_name',
       'u.unit_cost as unit_cost',
       db.raw('COALESCE(sent.created_at, r.opened_at) as sent_at'),
     );
+  narrow(query);
+  const rows = await readable<any>(await query);
   const mapped: RmaReceivableRow[] = rows.map((r) => ({
     rma_id: r.rma_id,
     rma_reference: r.rma_reference ?? null,

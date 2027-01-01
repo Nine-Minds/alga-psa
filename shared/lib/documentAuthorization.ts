@@ -14,6 +14,8 @@ import { callClient, joinCallClient, loadMergedClients, type MergedClients } fro
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import { deniedTaskDocuments } from './taskDocumentAuthorization';
 import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
+import { deniedInvoiceDocuments, resolvePortalDocumentInvoiceScope } from './invoiceDocumentAuthorization';
+import { blockedInvoiceDocument } from '../billingClients/portalInvoiceScope';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -431,6 +433,9 @@ async function resolveDocumentAuthorizationRecords(
 }
 
 export type DocumentAuthorizationAction = 'read' | 'update' | 'delete';
+export interface DocumentReadOptions {
+  allowServiceRequestCommentAttachments?: boolean;
+}
 
 export async function authorizeAndRedactDocuments<T extends IDocument>(
   trx: Knex.Transaction,
@@ -438,10 +443,11 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
   user: IUser,
   documents: T[],
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
   return authorizeAndRedactDocumentsForAction(
-    trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides
+    trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides, undefined, options
   );
 }
 
@@ -465,7 +471,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   action: DocumentAuthorizationAction,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
   associationOverrides?: Map<string, DocumentAssociationRow[]>,
-  callInteractionClientId?: string
+  callInteractionClientId?: string,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
   if (documents.length === 0) {
     return [];
@@ -492,14 +499,37 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   const readableTicketIds = new Set<string>();
   const interactionClientId = action === 'read' ? callInteractionClientId : undefined;
   const ticketAccessSubstitute = interactionClientId ? async () => true : verifiedRecipientLifecycleAccess;
+  const allowSubmissionLink = action === 'read' && options?.allowServiceRequestCommentAttachments === true;
+  const attachmentTicketAccess = new Map<string, Promise<boolean>>();
+  const attachmentAccess = new Map<string, Promise<boolean>>();
+  const readCommentAttachment = (documentId: string) => {
+    let access = attachmentAccess.get(documentId);
+    if (!access) {
+      access = canReadCommentAttachment(trx, tenant, user, documentId, attachmentTicketAccess, {
+        allowSubmissionLink,
+      });
+      attachmentAccess.set(documentId, access);
+    }
+    return access;
+  };
+  const linkedAttachmentAccess = allowSubmissionLink && user.user_type === 'client'
+    ? async (documentId: string, ticketId: string) => {
+        const registered = await tenantDb(trx, tenant).table('ticket_comment_attachments')
+          .where({ document_id: documentId, ticket_id: ticketId }).first('attachment_id');
+        return Boolean(registered && await readCommentAttachment(documentId));
+      }
+    : undefined;
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
-    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds)) deniedDocuments.add(id);
+    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds, linkedAttachmentAccess)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
     deniedDocuments.add(id);
   }
-
+  // An invoice of a billing profile the portal contact may not see.
+  for (const id of await deniedInvoiceDocuments(trx, tenant, user, documents.map(doc => doc.document_id), associationOverrides)) {
+    deniedDocuments.add(id);
+  }
 
   const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.
@@ -606,7 +636,7 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
         user.user_type === 'client' && !isOwnedBySubject && !isClientVisible;
       const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) &&
         !restrictedByArticle.has(document.document_id) && !deniedByClientVisibility &&
-        await (verifiedRecipientLifecycleAccess ? verifiedRecipientLifecycleAccess(document.document_id) : canReadCommentAttachment(trx, tenant, user, document.document_id));
+        await (verifiedRecipientLifecycleAccess ? verifiedRecipientLifecycleAccess(document.document_id) : readCommentAttachment(document.document_id));
 
       return {
         allowed,
@@ -943,12 +973,18 @@ export async function resolveDocumentReadScope(
     resourceType: 'document',
   });
   const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
+  // Lists and counts must agree with the per-record invoice restriction.
+  const invoiceScope = await resolvePortalDocumentInvoiceScope(conn, tenant, user);
+  const excludeBlockedInvoices = (query: Knex.QueryBuilder, documentAlias: string) => {
+    if (invoiceScope) query.whereNotExists(blockedInvoiceDocument(documentAlias, tenant, invoiceScope));
+  };
   if (!scope) {
-    if (readerClientIds.length === 0) return null;
+    if (readerClientIds.length === 0 && !invoiceScope) return null;
     // Nothing else narrows this portal subject, so the restriction is the whole clause.
     return {
       apply(query, documentAlias) {
         excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+        excludeBlockedInvoices(query, documentAlias);
       },
       applyToEntityFolders() {
         // A folder is not an article; the restriction says nothing about one.
@@ -972,6 +1008,7 @@ export async function resolveDocumentReadScope(
         }),
       });
       excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+      excludeBlockedInvoices(query, documentAlias);
     },
     applyToEntityFolders(query, folderAlias) {
       const folderAdapter: RelationshipSqlAdapter = {

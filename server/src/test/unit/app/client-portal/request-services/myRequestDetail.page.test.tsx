@@ -67,12 +67,12 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
             common.catalog[key] ?? options.defaultValue ?? key
         : t,
   })),
-  formatDate: (date: Date) => date.toISOString(),
 }));
 
 vi.mock(
   'server/src/app/client-portal/request-services/my-requests/actions',
   () => ({
+    getMyServiceRequestLinkedTicketAction: async () => null,
     getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
       getMyServiceRequestSubmissionDetailActionMock(...args),
   })
@@ -127,6 +127,19 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
 
     expect(screen.getByText('Request Title')).toBeInTheDocument();
     expect(screen.getByText('New Hire Onboarding')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['awaiting_payment', 'Waiting for payment', 'submittedBanner.awaitingPaymentBody'],
+    ['unpaid', 'Not paid', 'submittedBanner.unpaidBody'],
+  ])('explains an order that is %s', async (status, label, noteKey) => {
+    getMyServiceRequestSubmissionDetailActionMock.mockResolvedValue(buildDetail({ execution_status: status }));
+
+    await renderDetailPage();
+
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(screen.getByText(t(noteKey))).toBeInTheDocument();
+    expect(screen.queryByText(t('myRequests.statuses.succeeded'))).not.toBeInTheDocument();
   });
 
   it('renders a translated status badge, attachment names and no internal data', async () => {

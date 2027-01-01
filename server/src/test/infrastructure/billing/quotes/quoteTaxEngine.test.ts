@@ -39,6 +39,7 @@ import { convertQuoteToDraftInvoice } from '../../../../../../packages/billing/s
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../../../packages/billing/src/models/quoteItem';
 import { calculateTaxForAmount, calculateTaxForPeriod } from '../../../../../../shared/billingClients/taxEngine';
+import { resolveQuoteConversionTax } from '../../../../../../shared/billingClients/quoteRowTax';
 import { InvalidDefaultTaxRateError } from '../../../../../../shared/billingClients/defaultTaxRate';
 import { createClientLocation } from '../../../../../test-utils/testDataFactory';
 import { Quote as WorkerQuote, convertQuoteToDraftInvoice as workerConvertQuoteToDraftInvoice } from '../../../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
@@ -465,6 +466,65 @@ describe('One tax engine: quotes and invoices', () => {
     });
   });
 
+  describe('only the quote client supplies a location region', () => {
+    // Client region HOME 2%; a foreign client's site is in AWAY at 8%.
+    async function foreignLocationQuote() {
+      await addRegion('HOME', 'Home');
+      await addRegion('AWAY', 'Away');
+      await addRate({ region_code: 'HOME', tax_percentage: 2 });
+      await addRate({ region_code: 'AWAY', tax_percentage: 8 });
+      await db()('clients').where({ tenant: tenant(), client_id: context.clientId }).update({ region_code: 'HOME' });
+      const otherClientId = randomUUID();
+      await db()('clients').insert({ tenant: tenant(), client_id: otherClientId, client_name: `Other ${otherClientId}` });
+      const foreign = await createClientLocation(db(), otherClientId, tenant(), { region_code: 'AWAY' });
+      const owned = await createClientLocation(db(), context.clientId, tenant(), { region_code: 'AWAY' });
+      const { quoteId, items } = await createQuote([{}, {}, {}], 'accepted');
+      // Written past the authoring guard, as historical rows were. The first line
+      // carries the region an older calculation derived from the foreign site.
+      const place = (index: number, patch: Record<string, unknown>) =>
+        db()('quote_items').where({ tenant: tenant(), quote_item_id: items[index].quote_item_id })
+          .update({ tax_region: null, ...patch });
+      await place(0, { location_id: foreign, tax_region: 'AWAY' });
+      await place(1, { location_id: foreign });
+      await place(2, { location_id: owned });
+      const ids = items.map((item) => item.quote_item_id as string);
+      const rows = await db()('quote_items').where({ tenant: tenant(), quote_id: quoteId });
+      return { quoteId, ids, rows };
+    }
+    const EXPECTED = [{ region: 'HOME', tax: 200 }, { region: 'HOME', tax: 200 }, { region: 'AWAY', tax: 800 }];
+
+    it('for the editor draft totals', async () => {
+      const { quoteId, ids, rows } = await foreignLocationQuote();
+      const draft = await resolveQuoteDraftTax(db(), tenant(), {
+        client_id: context.clientId, quote_id: quoteId, quote_date: QUOTE_DATE, currency_code: 'USD',
+        items: rows.map((row: any) => ({
+          id: row.quote_item_id, quantity: Number(row.quantity), unit_price: Number(row.unit_price),
+          is_taxable: row.is_taxable, tax_region: row.tax_region, location_id: row.location_id,
+        })),
+      });
+      expect(ids.map((id) => ({ region: draft.rows[id].taxRegion, tax: draft.rows[id].taxAmount }))).toEqual(EXPECTED);
+      expect(draft.totals.tax).toBe(1200);
+    });
+
+    it('for the conversion-time resolution', async () => {
+      const { quoteId, ids } = await foreignLocationQuote();
+      const quote = (await Quote.getById(db(), tenant(), quoteId))!;
+      const { rowTaxes, blocker } = await resolveQuoteConversionTax(db(), tenant(), quote as any, quote.quote_items as any);
+      expect(blocker).toBeNull();
+      expect(ids.map((id) => ({ region: rowTaxes.get(id)!.taxRegion, tax: rowTaxes.get(id)!.taxAmountIfIncluded })))
+        .toEqual(EXPECTED);
+    });
+
+    it('for the stored recalculation', async () => {
+      const { quoteId, ids } = await foreignLocationQuote();
+      await recalculateQuoteFinancials(db(), tenant(), quoteId);
+      for (const [index, id] of ids.entries()) {
+        const row = await readItem(id);
+        expect({ region: row.tax_region, tax: Number(row.tax_amount) }).toEqual(EXPECTED[index]);
+      }
+    });
+  });
+
   describe.each([
     ['billing conversion', (quoteId: string) => convertQuoteToDraftInvoice(db(), tenant(), quoteId), false],
     ['workflow worker conversion', (quoteId: string) => workerConvertQuoteToDraftInvoice(db(), tenant(), quoteId), true],
@@ -627,7 +687,11 @@ describe('One tax engine: quotes and invoices', () => {
         await db()('quote_items').where({ tenant: tenant(), quote_id: quoteId })
           .update({ tax_amount: 0, net_amount: 0, tax_unresolved: false });
         await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).update({ tax: 0, total_amount: 0 });
+        // Content is only writable in draft; the quote goes back to accepted for conversion.
+        const setStatus = (status: string) => db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).update({ status });
+        await setStatus('draft');
         await WorkerQuote.update(db(), tenant(), quoteId, { title: 'Renamed by workflow' } as any);
+        await setStatus('accepted');
         const workerRow = await readItem(itemId);
         const workerQuote = await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).first();
         expect({

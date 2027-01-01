@@ -678,7 +678,9 @@
       "protectedEndDate": "Das Enddatum muss am oder nach dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
       "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als ihr Abrechnungszyklus bestätigt werden.",
       "cannotEditWithInvoices": "Vertragslinie kann nicht bearbeitet werden: Zu diesem Vertrag gibt es zugeordnete Rechnungen. Vertragslinien können nicht mehr bearbeitet werden, sobald Rechnungen erstellt wurden.",
-      "reloadLatest": "Aktuelle Version laden"
+      "reloadLatest": "Aktuelle Version laden",
+      "ignoredRatesChanged": "Die ignorierten Servicepreise haben sich seit der Anzeige geändert. Es wurde nichts geändert. Prüfen Sie sie und versuchen Sie es erneut.",
+      "failedToClearIgnoredRates": "Die ignorierten Servicepreise konnten nicht entfernt werden"
     },
     "loading": {
       "contractLines": "Vertragslinien werden geladen",
@@ -805,6 +807,12 @@
     "inactive": "Inaktiv",
     "marketplaceBinding": {
       "openPanel": "Marktplatz-Verknüpfung, Preisregeln & Auswirkungsvorschau"
+    },
+    "ignoredRates": {
+      "notice": "Die Abrechnung ignoriert diese abweichenden Preise für Services im Paket. Ihr Entfernen ändert die Rechnung nicht. Solange sie nicht entfernt sind, kann diese Position weder verlängert noch kopiert werden.",
+      "clear": "Ignorierte Preise entfernen",
+      "resetIntro": "Nach dem Zurücksetzen ignoriert die Abrechnung diese abweichenden Preise für Services im Paket. Ihr Entfernen ändert die Rechnung nicht.",
+      "alsoClear": "Diese Preise ebenfalls entfernen"
     }
   },
   "contractLineEdit": {
@@ -2610,7 +2618,15 @@
       "title": "Angenommene Aktivität",
       "useRecent": "Durchschnitt der letzten 3 Abrechnungszeiträume verwenden",
       "varyByPeriod": "Aktivität je Rechnung festlegen",
-      "zeroActivity": "Dieser Service trägt nichts bei, bis die angenommene Aktivität größer als null ist."
+      "zeroActivity": "Dieser Service trägt nichts bei, bis die angenommene Aktivität größer als null ist.",
+      "advanceTiming": "Im Voraus",
+      "arrearsTiming": "Nachträglich",
+      "entriesPerPeriod": "Einträge je Zeitraum",
+      "afterHoursPercent": "Außerhalb der Geschäftszeiten (%)",
+      "historyLoaded": "Historische Aktivität geladen",
+      "invalidEntries": "Geben Sie eine positive ganze Zahl ein.",
+      "invalidAfterHours": "Geben Sie einen Prozentsatz von 0 bis 100 ein.",
+      "shapeHint": "Die Aufteilung gilt für jeden Zeitraum. Leere Felder verwenden einen Eintrag und den regulären Verbrauchsfaktor des Kontingents."
     },
     "compare": {
       "added": "Hinzugefügt",
@@ -2647,6 +2663,7 @@
       "clientRequired": "Wählen Sie vor der Simulation einen Kunden aus.",
       "historyRequiresClient": "Historische Annahmen benötigen ein Szenario, das an einen echten Kunden gebunden ist. Wählen Sie einen Kunden für diese Simulation und versuchen Sie es erneut.",
       "invalidReplayRange": "Der Wiedergabezeitraum ist ungültig. Wählen Sie einen Zeitraum, der nach seinem Beginn endet und höchstens 120 Abrechnungszeiträume umfasst.",
+      "invalidActivityShape": "Das Aktivitätsmuster ist ungültig. Verwenden Sie für die Einträge je Zeitraum eine positive ganze Zahl und für den Anteil außerhalb der Geschäftszeiten einen Prozentsatz von 0 bis 100.",
       "scenarioInvalid": "Dieses Szenario kann nicht simuliert werden, weil seine Einrichtung unvollständig ist. Laden Sie die Seite neu und versuchen Sie es erneut.",
       "scenarioReferenceInvalid": "Dieses Szenario verweist auf etwas, das nicht mehr verfügbar ist, etwa eine Vertragsposition, Leistung, einen Steuersatz oder Kundenstandort. Laden Sie die Seite neu, um mit dem aktuellen Vertrag zu beginnen.",
       "horizonTooLong": "Eine Simulation kann höchstens {{maxPeriods}} ganze Abrechnungszeiträume umfassen. Wählen Sie einen kürzeren Zeitraum.",
@@ -2864,7 +2881,22 @@
         "hourly": "Stündlich",
         "usage": "Nutzung"
       },
-      "usageRate": "Nutzungssatz"
+      "usageRate": "Nutzungssatz",
+      "editPool": "Inklusivkontingent bearbeiten",
+      "sharedPoolHint": "Diese Bedingungen gelten für alle Leistungen in diesem Kontingent.",
+      "poolOveragePerHour": "Überschreitung pro Stunde ({{currency}})",
+      "poolOveragePerUnit": "Überschreitung pro Einheit ({{currency}})",
+      "poolRollover": "Nicht genutztes Kontingent übertragen",
+      "applyPoolEdit": "Auf Simulation anwenden",
+      "poolEditChanged": "Das Kontingent der ausgewählten Leistung hat sich geändert. Öffnen Sie den Kontingent-Editor erneut.",
+      "poolEditUnavailable": "Das Kontingent dieser Leistung kann hier nicht bearbeitet werden. Prüfen Sie die Kontingentkonfiguration.",
+      "saveScenario": "Szenario speichern",
+      "reloadScenario": "Gespeichertes Szenario laden",
+      "savedInTab": "Szenario in diesem Tab gespeichert.",
+      "saveFailed": "Dieser Browser konnte das Szenario nicht speichern.",
+      "noSavedScenario": "In diesem Tab gibt es kein gespeichertes Szenario für diesen Vertrag.",
+      "reloaded": "Gespeichertes Szenario geladen.",
+      "reloadFailed": "Dieser Browser konnte das gespeicherte Szenario nicht laden."
     },
     "timeline": {
       "deltaDown": "−{{amount}} gegenüber aktuellem Vertrag",

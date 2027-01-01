@@ -521,7 +521,8 @@
         "defaultRequired": "Minstens een bord moet as die verstekbord ingestel word.",
         "defaultUpdate": "Die verstekbord kon nie ingestel word nie.",
         "duplicate": "Die bord bestaan reeds.",
-        "create": "Die bord kon nie geskep word nie. Probeer weer."
+        "create": "Die bord kon nie geskep word nie. Probeer weer.",
+        "createItil": "Kon nie as ITIL-bord geskep word nie."
       },
       "delete": {
         "fallbackEntity": "hierdie bord"
@@ -562,7 +563,11 @@
           "one": "1 bord is suksesvol ingevoer.",
           "other": "{{count}} borde is suksesvol ingevoer."
         },
-        "empty": "Al die standaardborde is reeds ingevoer."
+        "empty": "Al die standaardborde is reeds ingevoer.",
+        "skipped": {
+          "one": "1 bord kon nie ingevoer word nie:",
+          "other": "{{count}} borde kon nie ingevoer word nie:"
+        }
       },
       "table": {
         "headers": {

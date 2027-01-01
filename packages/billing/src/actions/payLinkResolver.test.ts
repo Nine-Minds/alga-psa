@@ -44,7 +44,7 @@ vi.mock('@alga-psa/db', () => ({
     }),
   })),
   algapayTables: vi.fn(() => {
-    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
+    const empty = { where: () => empty, whereIn: () => empty, whereNot: () => empty, first: async () => undefined };
     const readDelegation = {
       forUpdate: () => readDelegation,
       first: async () => {
@@ -56,6 +56,8 @@ vi.mock('@alga-psa/db', () => ({
       invoiceDelegations: () => ({ where: () => readDelegation }),
       attemptReservations: () => empty,
       commandOutbox: () => empty,
+      // No outside-refund review is open in these fixtures.
+      reconciliationDiscrepancies: () => empty,
     };
   }),
 }));
@@ -159,6 +161,16 @@ describe('resolvePayLink', () => {
       expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'fallback', reason: 'not_payable' });
       expect(d.getCheckoutUrl).not.toHaveBeenCalled();
     }
+  });
+
+  it('falls back without creating a session while the invoice waits for its Xero number', async () => {
+    // alga-2026-0002746: the provider keeps the description, which would quote the provisional number.
+    const d = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'pending_external' })) });
+    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
+
+    const settled = deps({ loadInvoice: vi.fn(async () => ({ ...payable, invoice_number_source: 'external' })) });
+    expect(await resolvePayLink(token(), settled)).toMatchObject({ kind: 'redirect' });
   });
 
   it('falls back (not_payable) when the payment service yields no session (balance settled / no provider)', async () => {

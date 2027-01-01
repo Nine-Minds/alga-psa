@@ -10,7 +10,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/google/callback",
     "displayName": "Handle Google OAuth callback",
     "summary": "Handle Google OAuth callback",
-    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler decodes the state to find the tenant and email provider, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Gmail email-provider OAuth flow. Google redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, checks the provider, OAuth client and redirect URI, exchanges the code for Google access and refresh tokens, stores them on the provider configuration, marks the provider connected, and may provision Gmail watch/Pub/Sub resources. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -30,10 +30,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -64,7 +64,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/auth/microsoft/callback",
     "displayName": "Handle Microsoft OAuth callback",
     "summary": "Handle Microsoft OAuth callback",
-    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler decodes tenant/provider context from state, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. This endpoint is public and protected by the OAuth state parameter; it always responds with text/html that posts the success or error payload to the opener window rather than returning JSON.",
+    "description": "Browser popup callback for the Microsoft Graph email-provider OAuth flow. Microsoft redirects here with an authorization code and state. The handler verifies the signed state, consumes its nonce, requires the same signed-in user who started the flow with ticket_settings:update, resolves the tenant Microsoft profile credentials, exchanges the code for Microsoft Graph tokens, stores them on the email provider, marks the provider connected, and best-effort registers a Graph webhook subscription. The route is reachable without authentication middleware but checks the session itself; it always responds with text/html that posts a status-only message to the opener at the application origin rather than returning JSON.",
     "tags": [
       "Auth"
     ],
@@ -84,10 +84,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "state",
         "in": "query",
         "required": false,
-        "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback.",
+        "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes.",
         "schema": {
           "type": "string",
-          "description": "Base64-encoded JSON state object generated when the OAuth flow was initiated. It carries tenant context, providerId, redirectUri, timestamp, and nonce values used to complete the callback."
+          "description": "Opaque signed state issued when the OAuth flow was initiated. Return it unchanged; it is single-use and expires after 10 minutes."
         }
       },
       {
@@ -25548,7 +25548,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/email/oauth/initiate",
     "displayName": "Initiate email OAuth flow",
     "summary": "Initiate email OAuth flow",
-    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie. The handler builds secure OAuth state containing tenant, user, providerId, redirect URI, timestamp, and nonce, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
+    "description": "Starts the OAuth 2.0 authorization flow for a Google email provider. Requires a valid Auth.js session cookie for an internal user with ticket_settings:update, and a providerId. The handler issues signed, single-use state bound to the tenant, user, provider, OAuth client and redirect URI, resolves the provider client ID from configured secrets, and returns the authorization URL for the browser to visit. Microsoft mailbox OAuth is not served by this unsigned route: it must be initiated from the mailbox form with an explicit application selection so the callback receives a signed state token.",
     "tags": [
       "Email"
     ],
@@ -25568,12 +25568,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "redirectUri": {
           "type": "string",
           "format": "uri",
-          "description": "Optional OAuth callback URI. If omitted, the server builds /api/auth/{provider}/callback from the configured base URL."
+          "description": "Optional OAuth callback URI. For Google it must be this deployment's own /api/auth/google/callback, which is also the default."
         },
         "providerId": {
           "type": "string",
           "format": "uuid",
-          "description": "Email provider configuration ID to carry through OAuth state and use during callback token persistence."
+          "description": "Email provider configuration ID. Required for Google, and must be a Google provider in the caller's tenant."
         }
       },
       "required": [
@@ -25605,7 +25605,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "state": {
           "type": "string",
-          "description": "Base64-encoded OAuth state containing tenant, userId, providerId, redirectUri, timestamp, nonce, and hosted flag."
+          "description": "Opaque signed OAuth state. Single-use and expires after 10 minutes. Clients must not decode or modify it."
         }
       },
       "required": [
@@ -33114,7 +33114,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Delete invoice",
     "summary": "Delete invoice",
-    "description": "Deletes one invoice using ApiBaseController.delete().",
+    "description": "Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.",
     "tags": [
       "Invoices"
     ],
@@ -46478,6 +46478,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "description": "Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board's tickets; a stopwatch already running keeps running. Defaults to true."
         },
+        "inbound_reply_reopen_email_conversations_enabled": {
+          "type": "boolean",
+          "description": "Apply the board reopen policy to email conversations when reopening on inbound replies is enabled. Writable in Enterprise for Pro tenants admitted by ticket-conversations. Defaults to false."
+        },
         "client_portal_visible": {
           "type": "boolean"
         },
@@ -46676,8 +46680,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "type": "string",
               "enum": [
                 "pending",
+                "awaiting_payment",
                 "succeeded",
                 "failed",
+                "unpaid",
                 "cancelled"
               ]
             },
@@ -63993,6 +63999,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "is_billable": {
           "type": "boolean",
           "default": true
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       },
       "required": [
@@ -64284,6 +64300,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "is_billable": {
                 "type": "boolean",
                 "default": true
+              },
+              "approval_status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "CHANGES_REQUESTED"
+                ],
+                "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
               }
             },
             "required": [
@@ -64420,6 +64446,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   },
                   "is_billable": {
                     "type": "boolean"
+                  },
+                  "approval_status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "SUBMITTED",
+                      "APPROVED",
+                      "CHANGES_REQUESTED"
+                    ],
+                    "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
                   }
                 }
               }
@@ -65412,6 +65448,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "is_billable": {
           "type": "boolean"
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ],
+          "description": "Accepted and ignored: DRAFT on create, the entry's current status on update. Any other value is rejected; an entry's status is managed by the time-sheet lifecycle and can never be set by a save."
         }
       }
     },
@@ -66523,6 +66569,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               ],
               "format": "uuid"
             },
+            "reversal_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reversed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "reversed_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
             "approved_via_principal_id": {
               "type": [
                 "string",
@@ -67062,9 +67128,9 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "id": "post-_api_v1_timesheets_bulk",
     "method": "post",
     "path": "/api/v1/time-sheets/bulk",
-    "displayName": "Bulk time sheet operation",
-    "summary": "Bulk time sheet operation",
-    "description": "Current route delegates to ApiTimeSheetController.list() (read path) instead of bulk approval/update logic.",
+    "displayName": "Bulk approve time sheets",
+    "summary": "Bulk approve time sheets",
+    "description": "Approves up to 50 submitted time sheets via ApiTimeSheetController.bulkApprove(). Requires `time_sheet:approve`, else 403. Each sheet is approved independently through the locked lifecycle engine and the response is HTTP 200 with a per-sheet `results` array of {success, time_sheet_id, data | error}: a sheet that is refused or not SUBMITTED reports success false with its error and does not affect the others. The caller's own sheet is approved only when no other active internal user can approve that user's time (the sole approver, recorded in the sheet history as self-approved); otherwise it comes back as success false with 'Permission denied: Cannot act on this time sheet' and stays untouched. Another user's sheet also needs `time_sheet:read_all` or being that user's manager, and must pass the approval policy; otherwise it is refused the same way.",
     "tags": [
       "Work Management v1"
     ],
@@ -67084,8 +67150,23 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "time_sheet_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "approval_notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_sheet_ids"
+      ]
     },
     "responseBodySchema": {
       "type": "object",
@@ -67424,6 +67505,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 ],
                 "format": "uuid"
               },
+              "reversal_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reversed_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
               "user_name": {
                 "type": "string"
               },
@@ -67747,7 +67848,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}",
     "displayName": "Update time sheet",
     "summary": "Update time sheet",
-    "description": "Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
+    "description": "Requests a time sheet approval status transition (SUBMITTED, APPROVED or CHANGES_REQUESTED); it is never a direct column write. The request runs through the same locked lifecycle engine as the submit, approve and request-changes routes, with the same permission, subject and self-approval checks, and an unchanged status is a no-op. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
     "tags": [
       "Work Management v1"
     ],
@@ -67839,6 +67940,26 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "format": "date-time"
             },
             "approved_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "reversal_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reversed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "reversed_by": {
               "type": [
                 "string",
                 "null"
@@ -68119,7 +68240,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/comments",
     "displayName": "List time sheet comments",
     "summary": "List time sheet comments",
-    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+    "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager). A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not act for answers 403.",
     "tags": [
       "Work Management v1"
     ],
@@ -68213,7 +68334,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/comments",
     "displayName": "Add time sheet comment",
     "summary": "Add time sheet comment",
-    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+    "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager. A sheet outside the caller's read scope answers 404 (never 403, so its existence is not disclosed); a sheet the caller can read but not comment on answers 403.",
     "tags": [
       "Work Management v1"
     ],
@@ -68563,7 +68684,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}/reject",
     "displayName": "Reject time sheet",
     "summary": "Reject time sheet",
-    "description": "Current route delegates to ApiTimeSheetController.update() instead of reject-specific flow.",
+    "description": "Sends a SUBMITTED time sheet back to its owner (CHANGES_REQUESTED) via ApiTimeSheetController.reject() and TimeSheetService.rejectTimeSheet(). The body accepts only `notes` (required, non-empty); any other field is a 400. Requires `time_sheet:approve`, else 403. For another user's sheet the approver must also hold `time_sheet:read_all` or be that user's manager and pass the approval policy; the approver's own sheet is refused, all with 403. 404 when the sheet does not exist in the caller's tenant; 409 when the sheet is not SUBMITTED. The note is recorded as a sheet comment prefixed \"Rejected: \".",
     "tags": [
       "Work Management v1"
     ],
@@ -68594,8 +68715,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "notes": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "additionalProperties": false
     },
     "responseBodySchema": {
       "type": "object",
@@ -77837,14 +77966,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
         },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
-        },
         "internal_notes": {
           "type": [
             "string",
@@ -78840,7 +78961,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -78938,14 +79059,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
-        },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
         },
         "internal_notes": {
           "type": [
@@ -79337,7 +79450,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines. Needs billing:create, billing:read and billing:update.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -80437,7 +80550,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/resend",
     "displayName": "Resend quote",
     "summary": "Resend quote",
-    "description": "Resends quote via resend().",
+    "description": "Resends quote via resend(). Only a sent quote can be resent; any other status returns 409.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -85060,7 +85173,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/link",
     "displayName": "Link quote",
     "summary": "Link quote",
-    "description": "Links a same-client quote and applies quote lifecycle evidence.",
+    "description": "Links a same-client quote and applies quote lifecycle evidence. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -85123,7 +85236,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/unlink",
     "displayName": "Unlink quote",
     "summary": "Unlink quote",
-    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values.",
+    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -92383,7 +92496,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/inventory/vendors/{vendorId}/products/{serviceId}",
     "displayName": "Create or update a vendor price list entry",
     "summary": "Create or update a vendor price list entry",
-    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency uses the tenant default currency, and its other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
+    "description": "Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry's currency. A new entry with no cost_currency takes the vendor's price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry's other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product's other vendors.",
     "tags": [
       "Inventory v1"
     ],

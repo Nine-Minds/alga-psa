@@ -37,6 +37,9 @@ export type InboundReplyReopenFacts = {
   /** The caller's own switch, on top of the board's reopen option. */
   sideEnabled: boolean;
   receivedAt?: string;
+  /** Automatic mail in the narrow sense (`isAutomaticMail`). It never reopens or opens a ticket. */
+  automaticMail: boolean;
+  /** Any automated signal the caller suppresses a reopen for. Past the cutoff it does not count. */
   automated: boolean;
   senderIsInternal: boolean;
 };
@@ -180,6 +183,8 @@ export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): Inboun
   if (!policy.ticketIsClosed) return 'ticket_open';
   if (!policy.inboundReplyReopenEnabled) return 'reopen_disabled';
   if (!facts.sideEnabled) return 'side_disabled';
+  // Before the cutoff, so that a late bounce or auto-reply never opens a ticket.
+  if (facts.automaticMail) return 'automated';
   if (isClosedTicketBeyondReopenCutoff({
     closedAt: policy.closedAt,
     receivedAt: facts.receivedAt,
@@ -236,9 +241,10 @@ async function resolveBoardReopenStatusTarget(params: {
 
 /**
  * Decide whether an inbound reply reopens its ticket. The order is: ticket closed,
- * board switch, side switch, cutoff, automated mail, internal sender, acknowledgment,
- * rate limit, target status. It writes nothing to the ticket, but it counts a reopen
- * attempt against the ticket's rate limit, so call it once per accepted reply.
+ * board switch, side switch, automatic mail, cutoff, other automated signals,
+ * internal sender, acknowledgment, rate limit, target status. It writes nothing to
+ * the ticket, but it counts a reopen attempt against the ticket's rate limit, so call
+ * it once per accepted reply.
  */
 export async function decideInboundReplyReopen(params: InboundReplyReopenFacts & {
   tenantId: string;
@@ -309,7 +315,7 @@ export async function applyInboundReplyReopenTransition(params: {
       .first();
     const beforeSnapshot = await captureTicketTransitionSnapshot(trx, params.tenantId, params.ticketId);
 
-    await db.table('tickets')
+    const [stamped] = await db.table('tickets')
       .where({ ticket_id: params.ticketId })
       // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
       .update({
@@ -318,9 +324,11 @@ export async function applyInboundReplyReopenTransition(params: {
         is_closed: false,
         closed_at: null,
         closed_by: null,
+        // Timeline: the REOPENED entry below is written at this exact stamp (read back, not re-clocked).
         updated_at: trx.fn.now(),
         updated_by: params.updatedByUserId ?? null,
-      });
+      })
+      .returning('updated_at');
 
     // Reopen activity row. Source is inbound_email even though we don't have
     // an email contact_id here — the reopen was triggered by inbound mail.
@@ -335,6 +343,7 @@ export async function applyInboundReplyReopenTransition(params: {
         userId: params.updatedByUserId ?? null,
       },
       source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
+      occurredAt: stamped?.updated_at ?? undefined,
       changes: {
         status_id: { old: previous?.status_id ?? null, new: params.statusId },
         closed_at: { old: null, new: null },

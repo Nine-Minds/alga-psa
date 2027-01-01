@@ -285,6 +285,7 @@
     "matchMode": "Passing",
     "excludingLabel": "Sluit {{label}} uit",
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
+    "invalidReportLink": "Hierdie verslagskakel is ongeldig. Maak die verslag oop om ’n nuwe skakel te kry.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
     "requesterLocation": "Versoeker se ligging"
@@ -725,6 +726,19 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",
@@ -1004,7 +1018,6 @@
       "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status. Die werkvloeivelde is slegs leesalleen wanneer bywerkings gesinchroniseer word. U kan inkomende antwoorde op dié ondersteuningskaartjies hieronder lees, maar nie wysig nie.",
       "checkingMasters": "Gaan tans bestaande bundels na...",
       "existingMasterSuffix": "(bestaande hoofondersteuningskaartjie)",
-      "existingMasterLocked": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. Dit bly die hoofondersteuningskaartjie en die ander word as ondergeskikte ondersteuningskaartjies bygevoeg.",
       "multipleExistingMasters": "Verskeie geselekteerde ondersteuningskaartjies is reeds hoofondersteuningskaartjies ({{count}}). Hef eers al die bundels behalwe een op.",
       "propagationSummary": "Geselekteerde hoofondersteuningskaartjies met sinchronisasie aan: {{masters}}. Ondergeskikte ondersteuningskaartjies wat gesluit of heropen sal word: {{children}}.",
       "masterSummary": "Ondergeskikte ondersteuningskaartjies: {{children}}",
@@ -1023,7 +1036,11 @@
       "unresolvedSelectedTickets_other": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
       "badgeClosed": "Gesluit",
       "unresolvedSelectedTickets_few": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
-      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie."
+      "unresolvedSelectedTickets_many": "Kon nie {{count}} geselekteerde ondersteuningskaartjies laai nie.",
+      "existingMasterChangeable": "Een van die geselekteerde ondersteuningskaartjies is reeds die hoofondersteuningskaartjie van ’n bundel. As jy ’n ander kaartjie as hoofondersteuningskaartjie kies, word dit die hoofondersteuningskaartjie, skuif die bundel se instellings (modus, heropen by ondergeskikte se antwoord) na dit toe, en word die huidige hoofondersteuningskaartjie ’n ondergeskikte.",
+      "changeMasterSummary": "{{newMaster}} word die hoofondersteuningskaartjie van die bundel en {{oldMaster}} word ’n ondergeskikte. Die bundel se instellings skuif na {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} en {{newMaster}} moet albei oop of albei toe wees voordat {{newMaster}} die hoofondersteuningskaartjie kan word. Heropen of sluit eers een van hulle.",
+      "syncUpdatesKeptHelp": "Die bestaande bundel se modus word behou en skuif na die nuwe hoofondersteuningskaartjie."
     },
     "auth": {
       "moveRequired": "U moet aangemeld wees om ondersteuningskaartjies te skuif.",
@@ -1891,7 +1908,8 @@
       "closedMasterChoiceNotAllowed": "Dié keuse word nie vir hierdie hoofondersteuningskaartjie toegelaat nie. Kies een van die volgende: {{choices}}.",
       "choiceOnOpenMaster": "Dié keuse geld net wanneer die hoofondersteuningskaartjie van die bundel gesluit is.",
       "closeRuleFailed": "Hierdie ondersteuningskaartjie kan nog nie gesluit word nie: {{reason}}",
-      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie."
+      "reopenUnavailable": "Die hoofondersteuningskaartjie kan nie heropen word nie omdat geen status vir oop ondersteuningskaartjies opgestel is nie.",
+      "masterClosedStateMismatch": "Die huidige en die nuwe hoofondersteuningskaartjie moet albei oop of albei toe wees. Heropen of sluit eers een van hulle."
     },
     "ticket": {
       "validationDetails": "Korrigeer die besonderhede van die ondersteuningskaartjie: {{details}}",
@@ -2119,6 +2137,10 @@
       "applyResolutionSwitchHelp": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}} en plaas die hoofondersteuningskaartjie se oplossing as ’n openbare opmerking daarop.",
       "applyResolutionSwitchHelpNoComment": "Sluit elke oop ondergeskikte ondersteuningskaartjie met die status {{status}}. Die hoofondersteuningskaartjie het geen openbare opmerking oor die oplossing om te plaas nie.",
       "reopenMasterSwitchLabel": "Skakel oor en heropen die hoofondersteuningskaartjie",
+      "makeMaster": "Maak hoofondersteuningskaartjie",
+      "promoteConfirmTitle": "Verander die bundel se hoofondersteuningskaartjie?",
+      "promoteConfirmMessage": "Maak {{newMaster}} die hoofondersteuningskaartjie van hierdie bundel? Die bundel se instellings (modus, heropen by ondergeskikte se antwoord) skuif na {{newMaster}}, en die huidige hoofondersteuningskaartjie {{oldMaster}} word ’n ondergeskikte.",
+      "promoteConfirmLabel": "Maak hoofondersteuningskaartjie",
       "modes": {
         "sync_updates": "Sinchroniseer bywerkings",
         "link_only": "Slegs koppel"
@@ -2480,7 +2502,7 @@
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",
-      "fieldCleared": "{{field}} leeggemaak",
+      "fieldCleared": "{{actor}} het {{field}} leeggemaak",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2498,7 +2520,12 @@
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
         "closed_by": "gesluit deur",
-        "url": "URL"
+        "url": "URL",
+        "location": "ligging",
+        "itil_impact": "ITIL-impak",
+        "itil_urgency": "ITIL-dringendheid",
+        "description": "beskrywing",
+        "master_ticket": "bundel-hoofkaartjie"
       },
       "event": {
         "created": "geskep",
@@ -2526,7 +2553,12 @@
         "close_rules_overridden": "sluitingsreëls tersyde gestel",
         "close_rules_bypassed": "sluitingsreëls omseil",
         "auto_close_warning_sent": "waarskuwing oor outomatiese sluiting gestuur",
-        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg"
+        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg",
+        "watcher_added": "dopgehouer bygevoeg",
+        "watcher_paused": "dopgehouer gestaak",
+        "watcher_resumed": "dopgehouer hervat",
+        "watcher_removed": "dopgehouer verwyder",
+        "bundle_membership_changed": "bundellidmaatskap verander"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2544,7 +2576,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ondersteuningskaartjie bygewerk",
       "fieldChanged": "{{actor}} het {{field}} verander: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingestel op {{to}}",
+      "fieldSet": "{{actor}} het {{field}} op {{to}} gestel",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} het die hoofondersteuningskaartjie se status verander (ondergeskikte ondersteuningskaartjies nie bygewerk nie)",
       "bundleStatusClosed": "{{actor}} het die hoofondersteuningskaartjie en die ondergeskikte ondersteuningskaartjies ({{count}}) gesluit.",
@@ -2573,7 +2605,19 @@
       "showAllActivity": "Wys alle aktiwiteit",
       "collapseActivity": "Vou ouer aktiwiteit in",
       "replyingToComment": "Antwoord aan {{name}}",
-      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep."
+      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep.",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "watcherFallback": "'n dopgehouer",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "fieldChangedPlain": "{{actor}} het {{field}} gewysig",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3486,13 +3530,20 @@
       "subcategory": "subkategorie",
       "client": "kliënt",
       "contact": "kontakpersoon",
+      "location": "ligging",
+      "billingProfile": "faktureringsprofiel",
       "contactGroup": "kontakgroep",
       "dueDate": "sperdatum",
       "responseState": "antwoordstatus",
       "closedAt": "sluitingstyd",
       "closedBy": "gesluit deur",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "ligging",
+      "itilImpact": "ITIL-impak",
+      "itilUrgency": "ITIL-dringendheid",
+      "description": "beskrywing",
+      "bundleMaster": "bundel-hoofkaartjie"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3542,6 +3593,17 @@
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "watcherFallback": "'n dopgehouer",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie",
       "contactGroupNotified_one": "Kontakgroep {{group}} in kennis gestel: {{count}} lid",
       "contactGroupNotified_few": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
       "contactGroupNotified_many": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
@@ -3586,6 +3648,7 @@
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
         "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "bundleMembershipChanged": "Bundellidmaatskap verander",
         "contactGroupNotified": "Kontakgroep in kennis gestel"
       },
       "sources": {
@@ -3636,7 +3699,9 @@
     "boardFieldAdjusted": {
       "none": "Geen",
       "unknownValue": "’n waarde wat nie meer bestaan nie"
-    }
+    },
+    "fieldCleared": "het {{field}} uitgevee",
+    "fieldChangedPlain": "het {{field}} gewysig"
   },
   "bundle": {
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
@@ -3858,6 +3923,7 @@
     "messages": {
       "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
+      "filesMissing": "Nie gestoor nie: {{names}}. Vra die sender om dit weer te stuur.",
       "reply": "Antwoord",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",

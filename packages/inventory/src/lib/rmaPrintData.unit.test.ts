@@ -3,7 +3,7 @@ import type { IRmaCase } from '@alga-psa/types';
 
 const whereIn = vi.fn();
 const scope = vi.fn();
-const filter = vi.fn();
+const read = vi.fn();
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
@@ -12,10 +12,9 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/assets/lib/ticketLinkedAssetLabels', () => ({
   serialSuffixOf: (serial?: string | null) => ((serial ?? '').trim().length >= 8 ? (serial as string).trim().slice(-4) : null),
 }));
-vi.mock('./rmaCaseQuery', () => ({ rmaCaseQuery: () => ({ whereIn }) }));
 vi.mock('./rma/rmaReadAccess', () => ({
   resolveRmaReadScope: (...args: unknown[]) => scope(...args),
-  filterReadableRmaCases: (...args: unknown[]) => filter(...args),
+  readRmaCases: (...args: unknown[]) => read(...args),
 }));
 
 import {
@@ -53,24 +52,26 @@ describe('rmaPrintData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     scope.mockResolvedValue({ allowed: true, unitCases: true });
-    filter.mockImplementation(async (_trx, _tenant, _user, rows) => rows);
-    whereIn.mockResolvedValue([assetCase]);
+    read.mockResolvedValue([assetCase]);
   });
 
   it('refuses everything (and never queries) when the caller has neither warranty:read nor inventory:read', async () => {
     scope.mockResolvedValue({ allowed: false, unitCases: false });
     expect(await loadReadableRmaCases({ tenant: 't', user: {} }, [ID])).toEqual([null]);
-    expect(whereIn).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('returns null for missing and for asset-unreadable cases alike, in request order', async () => {
     const other = '22222222-2222-4222-8222-222222222222';
-    whereIn.mockResolvedValue([assetCase, { ...assetCase, rma_id: other }]);
-    filter.mockImplementation(async (_t, _tn, _u, rows: IRmaCase[]) => rows.filter((r) => r.rma_id === ID));
+    // `other` exists but is unreadable, so the authorized read does not return it.
     const missing = '33333333-3333-4333-8333-333333333333';
     const result = await loadReadableRmaCases({ tenant: 't', user: {} }, [other, ID, missing]);
     expect(result.map((r) => r?.rma_id ?? null)).toEqual([null, ID, null]);
-    expect(filter.mock.calls[0][4]).toEqual({ allowed: true, unitCases: true });
+    const [, tenant, , readScope, refine] = read.mock.calls[0];
+    expect(tenant).toBe('t');
+    expect(readScope).toEqual({ allowed: true, unitCases: true });
+    refine({ whereIn });
+    expect(whereIn).toHaveBeenCalledWith('r.rma_id', [other, ID, missing]);
   });
 
   it('builds the RMA tag for a client-asset claim with the canonical RMA URL and a serial suffix only', () => {

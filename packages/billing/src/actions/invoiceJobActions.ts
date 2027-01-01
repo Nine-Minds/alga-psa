@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
+import { isNumberPendingExternal } from '../services/accountingSync/invoiceNumberSource';
 import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
@@ -12,6 +13,7 @@ import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailL
 import Handlebars from 'handlebars';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import {
@@ -29,7 +31,9 @@ import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '../services/algapay/hostedLinkResolver';
+import { authorizeInvoicesForZip } from '../lib/invoiceZipAuthorization';
 import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
   AlgaPayDeliveryOwnerConflictError,
@@ -118,37 +122,48 @@ export const scheduleInvoiceZipAction = withAuth(async (
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
+  // The portal has its own single-invoice download.
+  if (!isMspPrincipalUserType(user.user_type)) {
+    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
+  }
 
   if (!invoiceIds || invoiceIds.length === 0) {
     return actionError('Select at least one invoice to generate PDFs.', 'msp/invoicing:errors.jobs.selectInvoicesPdf');
   }
-  const steps = [
-    ...invoiceIds.map((id, index) => ({
-      stepName: `Process Invoice ${index + 1}`,
-      type: 'invoice_processing',
-      metadata: { invoiceId: id, tenantId: tenant },
-    })),
-    {
-      stepName: 'Create ZIP Archive',
-      type: 'zip_creation',
-      metadata: { tenantId: tenant },
-    },
-  ];
-
-  const jobData: InitialJobData = {
-    requesterId: user.user_id,
-    user_id: user.user_id,
-    tenantId: tenant,
-    invoiceIds,
-    steps,
-    metadata: {
-      user_id: user.user_id,
-      invoice_count: invoiceIds.length,
-      tenantId: tenant,
-    },
-  };
+  const uniqueInvoiceIds = [...new Set(invoiceIds)];
 
   try {
+    const { knex } = await createTenantKnex();
+    if (!await authorizeInvoicesForZip(knex, tenant, user, uniqueInvoiceIds)) {
+      return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
+    }
+
+    const steps = [
+      ...uniqueInvoiceIds.map((id, index) => ({
+        stepName: `Process Invoice ${index + 1}`,
+        type: 'invoice_processing',
+        metadata: { invoiceId: id, tenantId: tenant },
+      })),
+      {
+        stepName: 'Create ZIP Archive',
+        type: 'zip_creation',
+        metadata: { tenantId: tenant },
+      },
+    ];
+
+    const jobData: InitialJobData = {
+      requesterId: user.user_id,
+      user_id: user.user_id,
+      tenantId: tenant,
+      invoiceIds: uniqueInvoiceIds,
+      steps,
+      metadata: {
+        user_id: user.user_id,
+        invoice_count: uniqueInvoiceIds.length,
+        tenantId: tenant,
+      },
+    };
+
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_zip', jobData);
     if (!scheduledJobId) {
       return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
@@ -164,6 +179,11 @@ export const scheduleInvoiceZipAction = withAuth(async (
     return actionError(INVOICE_ZIP_SCHEDULE_FAILURE, 'msp/invoicing:errors.jobs.schedulePdfFailed');
   }
 });
+
+/** Shown when a client-facing send is attempted before Xero has numbered the invoice. */
+const INVOICE_NUMBER_PENDING_SEND_MESSAGE =
+  'This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.';
+const INVOICE_NUMBER_PENDING_SEND_KEY = 'msp/invoicing:errors.jobs.invoiceNumberPending';
 
 export const scheduleInvoiceEmailAction = withAuth(async (
   user,
@@ -192,6 +212,9 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     }
     if (!invoice) {
       return actionError(`Invoice ${invoiceId} was not found.`, 'msp/invoicing:errors.invoice.notFoundNumbered', { invoiceId });
+    }
+    if (isNumberPendingExternal(invoice)) {
+      return actionError(INVOICE_NUMBER_PENDING_SEND_MESSAGE, INVOICE_NUMBER_PENDING_SEND_KEY);
     }
     const client = await getClientById(knex, tenant, invoice.client_id);
     if (!client) {
@@ -330,6 +353,12 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
       }
       if (!invoice || !invoice.invoice_number) {
         errors.push({ invoiceId, error: `Invoice not found` });
+        continue;
+      }
+      // Report it before the user presses Send: sendInvoiceEmailAction refuses it
+      // anyway, and the dialog would otherwise list it as ready to send.
+      if (isNumberPendingExternal(invoice)) {
+        errors.push({ invoiceId, error: INVOICE_NUMBER_PENDING_SEND_MESSAGE, messageKey: INVOICE_NUMBER_PENDING_SEND_KEY });
         continue;
       }
 
@@ -632,6 +661,18 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
 
+      // A provisional number must never reach the client: the PDF issued with it
+      // would be frozen with the wrong number.
+      if (isNumberPendingExternal(invoice)) {
+        results.push({
+          success: false,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: INVOICE_NUMBER_PENDING_SEND_MESSAGE,
+        });
+        continue;
+      }
+
       // A voided invoice documents nothing. Refuse before any PDF is rendered
       // or email logged; there is deliberately no override.
       if ((invoice.status ?? '').toLowerCase() === 'cancelled') {
@@ -666,7 +707,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
       const readCollection = async () => {
-        if (!algaPayEnabled) return null;
+        if (!algaPayEnabled) {
+          if (communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenant, invoiceId)) {
+            throw new Error('Invoice email is suppressed while repayment collection is held.');
+          }
+          return null;
+        }
         const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
         if (collection.reason) {
           throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);

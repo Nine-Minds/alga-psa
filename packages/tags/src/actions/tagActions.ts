@@ -8,18 +8,18 @@ import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import { hasPermissionAsync, throwPermissionErrorAsync } from '../lib/authHelpers';
 import { generateEntityColorAsync } from '../lib/uiHelpers';
 import { resolveTagReadScope } from '../lib/tagReadScope';
+import { loadTagsByType } from '../lib/tagListQueries';
 import {
   assertTagDefinitionManagementAllowed,
   assertTagTargetWritable,
   isTagDefinitionManagementRestricted,
   isTagTextUsable,
   isTagWriteGoverned,
-  applyUsableDefinitionScope,
 } from '../lib/tagWriteScope';
 import { isTagTextValidationFailure, validateTagText } from '../lib/tagTextValidation';
 import { applyTagsToEntity } from '../lib/tagWriteCore';
 import type { Knex } from 'knex';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildTicketUpdatedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import {
@@ -292,6 +292,7 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
+        definition_tag_id: tag.tag_id,
         tenant,
         board_id: tag.board_id || undefined,
         tag_text: tag.tag_text,
@@ -499,6 +500,7 @@ export const createTag = withAuth(async (
       const createdTag: ITag = {
         ...tagWithTenant,
         tag_id: mapping.mapping_id, // Return mapping_id as tag_id for backward compatibility
+        definition_tag_id: definition.tag_id,
         tenant
       };
       return createdTag;
@@ -758,6 +760,7 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
+        definition_tag_id: tag.tag_id,
         tenant,
         board_id: tag.board_id || undefined,
         tag_text: tag.tag_text,
@@ -813,6 +816,41 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
   }
 });
 
+type SavedFilterTagIds = Partial<Record<'ticket' | 'project_task' | 'project', string[]>>;
+
+/** Check saved ids in one query, without using the picker's partial list as evidence of deletion. */
+export const findExistingSavedFilterTagIds = withAuth(async (
+  user: IUserWithRoles,
+  { tenant }: AuthContext,
+  requested: SavedFilterTagIds,
+): Promise<SavedFilterTagIds | TagActionError> => {
+  const types = ['ticket', 'project_task', 'project'] as const;
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+    if (!await hasPermissionAsync(user, 'tag', 'read', trx) || await resolveTagReadScope(trx, tenant, user)) {
+      return permissionError('Permission denied: Cannot verify saved tag definitions');
+    }
+    const found: SavedFilterTagIds = {};
+    const groups = types.flatMap((type) => {
+      if (!requested[type]?.length) return [];
+      const ids: string[] = [];
+      found[type] = ids;
+      return [{ type, ids: requested[type].filter(isUuid) }];
+    });
+    if (groups.length === 0) return found;
+
+    const rows = await tenantDb(trx, tenant).table('tag_definitions')
+      .select('tag_id', 'tagged_type')
+      .where((query) => {
+        for (const group of groups) {
+          query.orWhere((branch) => branch.where('tagged_type', group.type).whereIn('tag_id', group.ids));
+        }
+      }) as Array<{ tag_id: string; tagged_type: (typeof types)[number] }>;
+    for (const row of rows) found[row.tagged_type]?.push(row.tag_id);
+    return found;
+  });
+});
+
 export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | null, ctx: AuthContext | null, entityType: TaggedEntityType): Promise<ITag[] | TagActionError> => {
   try {
     if (!user || !ctx) {
@@ -822,54 +860,7 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
 
     const { knex: db } = await createTenantKnex();
     const { tenant } = ctx;
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Get tag definitions that have at least one mapping or reference (filter out orphans)
-      // Use DISTINCT ON for deduplication by tag_text (PostgreSQL-specific but works with Citus)
-      const scopedDb = tenantDb(trx, tenant);
-      const tagMappingsQuery = scopedDb.table('tag_mappings as tm')
-        .select(trx.raw('1'))
-        .whereRaw('?? = ??', ['tm.tag_id', 'td.tag_id']);
-      scopedDb.tenantWhereColumn(tagMappingsQuery, 'tm.tenant', 'td.tenant');
-
-      // A definition something refers to is listed even with no mappings, so a referrer's tag can
-      // still be picked in filters and settings.
-      const tagReferencesQuery = scopedDb.table('tag_references as tr')
-        .select(trx.raw('1'))
-        .whereRaw('?? = ??', ['tr.tag_id', 'td.tag_id']);
-      scopedDb.tenantWhereColumn(tagReferencesQuery, 'tr.tenant', 'td.tenant');
-
-      // A narrowed subject is offered only tags attached to records it may read (see resolveTagReadScope).
-      const readScope = await resolveTagReadScope(trx, tenant, user);
-      // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
-      // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
-      const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
-      const definitions = await scopedDb.table('tag_definitions as td')
-        .distinctOn('td.tag_text')
-        .select('td.*')
-        .where('td.tagged_type', entityType)
-        .modify((query) => {
-          if (seatChoices && readScope) {
-            applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
-            return;
-          }
-          query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));
-          readScope?.applyToDefinitions(query, 'td');
-        })
-        .orderBy('td.tag_text', 'asc')
-        .orderBy('td.created_at', 'asc');
-
-      // Convert to ITag format (use definition ID as tag_id since these are unique)
-      return definitions.map((def: any) => ({
-        tag_id: def.tag_id,
-        tenant,
-        board_id: def.board_id || undefined,
-        tag_text: def.tag_text,
-        tagged_id: '', // No specific entity for unique tags
-        tagged_type: def.tagged_type,
-        background_color: def.background_color,
-        text_color: def.text_color
-      }));
-    });
+    return await loadTagsByType(db, tenant, user, entityType);
   } catch (error) {
     console.error(`Error finding all tags for type ${entityType}:`, error);
     const expected = tagActionErrorFrom(error);

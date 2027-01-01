@@ -76,6 +76,10 @@ export interface EntraSyncRunSummary {
   linked: number;
   updated: number;
   ambiguous: number;
+  /** Identities skipped because their email belongs to a contact at another client (queued for review). */
+  conflict: number;
+  /** Identities skipped because an operator already dismissed their review item; not waiting for review. */
+  dismissed: number;
   inactivated: number;
   skipped: number;
   /** Contacts that failed to sync, across tenants. */
@@ -110,6 +114,10 @@ export interface EntraTenantSyncResult {
   linked: number;
   updated: number;
   ambiguous: number;
+  /** Optional so results recorded before this counter existed still type-check. */
+  conflict?: number;
+  /** Optional so results recorded before this counter existed still type-check. */
+  dismissed?: number;
   inactivated: number;
   skipped: number;
   /** Contacts that failed to sync for this client. */

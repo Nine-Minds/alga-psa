@@ -46,6 +46,13 @@ async function addPortalUser(db: Knex, w: L4cWorld, options: { permissions?: Arr
   return { userId, sessionId, contactId };
 }
 
+async function visibleMapping(db: Knex, tenant: string, projectId: string, statusId: string, isVisible = true) {
+  const id = randomUUID();
+  await db('project_status_mappings').insert({ tenant, project_id: projectId, status_id: statusId,
+    project_status_mapping_id: id, is_standard: false, is_visible: isVisible, display_order: isVisible ? 1 : 2 });
+  return id;
+}
+
 export function registerCoManagedRequesterTaskCases() {
   describe('CM L4c requester task thread', () => {
     let db: Knex, w: L4cWorld, portal: Portal;
@@ -66,6 +73,8 @@ export function registerCoManagedRequesterTaskCases() {
     beforeEach(async () => {
       w = await seedL4cWorld(db);
       await db('projects').where({ tenant: w.world.customer, project_id: w.project.projectId }).update({ client_portal_config: JSON.stringify({ show_tasks: true }) });
+      const mapping = await visibleMapping(db, w.world.customer, w.project.projectId, w.world.statusId);
+      await db('project_tasks').where({ tenant: w.world.customer, task_id: w.taskId }).update({ project_status_mapping_id: mapping });
       portal = await addPortalUser(db, w);
     }, 180_000);
     afterEach(async () => {
@@ -75,6 +84,47 @@ export function registerCoManagedRequesterTaskCases() {
     });
     afterAll(async () => {
       await db?.destroy().catch(() => undefined);
+    });
+
+    it('T006 and T007 apply the same contact scope and visible-status relation to listing, reading, and commenting', async () => {
+      const { listRequesterSharedTaskIds, getRequesterTaskConversation, createRequesterTaskComment } = await requester();
+      const { mutateCoManagedProjectTaskComment } = await import('@alga-psa/co-managed/projectTaskConversation');
+      const tenant = w.world.customer;
+      const group = randomUUID();
+      const clientWide = await addPortalUser(db, w);
+      const root = await mutateCoManagedProjectTaskComment(db, w.techActor, w.resource, {
+        operationId: randomUUID(), kind: 'create', audience: 'requester',
+        document: [{ type: 'paragraph', content: [{ type: 'text', text: 'Staff-started thread', styles: {} }] }],
+      });
+      const hiddenMapping = await visibleMapping(db, tenant, w.project.projectId, w.world.statusId, false);
+      const hiddenTask = randomUUID();
+      await db('project_tasks').insert({ tenant, task_id: hiddenTask, phase_id: w.project.phaseId,
+        task_name: 'Hidden task', wbs_code: '1.1.99', project_status_mapping_id: hiddenMapping });
+      await db('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: w.world.customerClientId,
+        name: 'Contact projects', ticket_scope: 'client', project_scope: 'contact' });
+      await db('client_portal_visibility_group_contacts').insert({ tenant, group_id: group, contact_name_id: portal.contactId });
+
+      const create = (actor: Portal, taskId: string) => createRequesterTaskComment(db, actorOf(actor),
+        { projectId: w.project.projectId, taskId }, { operationId: randomUUID(), text: 'Requester reply' });
+      await expect(listRequesterSharedTaskIds(db, actorOf(portal), w.project.projectId)).rejects.toThrow();
+      await expect(getRequesterTaskConversation(db, actorOf(portal), target())).rejects.toThrow();
+      await expect(create(portal, w.taskId)).rejects.toThrow();
+
+      expect(await listRequesterSharedTaskIds(db, actorOf(clientWide), w.project.projectId)).toEqual([w.taskId]);
+      expect((await getRequesterTaskConversation(db, actorOf(clientWide), target())).items.map(item => item.commentId)).toContain(root.commentId);
+      await expect(create(clientWide, w.taskId)).resolves.toHaveProperty('commentId');
+
+      await db('projects').where({ tenant, project_id: w.project.projectId }).update({ contact_name_id: portal.contactId });
+      for (const viewer of [portal, clientWide]) {
+        const listed = await listRequesterSharedTaskIds(db, actorOf(viewer), w.project.projectId);
+        expect(listed).toEqual([w.taskId]);
+        for (const taskId of [w.taskId, hiddenTask]) {
+          const admission = getRequesterTaskConversation(db, actorOf(viewer), { projectId: w.project.projectId, taskId });
+          if (listed.includes(taskId)) await expect(admission).resolves.toHaveProperty('items');
+          else await expect(admission).rejects.toThrow();
+        }
+        await expect(create(viewer, hiddenTask)).rejects.toThrow();
+      }
     });
 
     it('a reply is authored by the contact: no user, no actor reference, a requester (non-internal) thread', async () => {
@@ -221,8 +271,9 @@ export function registerCoManagedRequesterTaskCases() {
         await db('projects').insert({ tenant: w.world.sponsor, project_id: native.projectId, project_name: 'Native', status: statusId, wbs_code: 'N1', client_id: w.world.sponsorClientId,
           project_number: `N-${native.projectId.slice(0, 8)}`, client_portal_config: JSON.stringify({ show_tasks: true }) });
         await db('project_phases').insert({ tenant: w.world.sponsor, phase_id: native.phaseId, project_id: native.projectId, phase_name: 'P', status: 'open', order_number: 1, wbs_code: 'N1.1' });
+        const mapping = await visibleMapping(db, w.world.sponsor, native.projectId, statusId);
         for (const [id, n] of [[native.taskA, 'N1.1.1'], [native.taskB, 'N1.1.2']]) {
-          await db('project_tasks').insert({ tenant: w.world.sponsor, task_id: id, phase_id: native.phaseId, task_name: n, wbs_code: n });
+          await db('project_tasks').insert({ tenant: w.world.sponsor, task_id: id, phase_id: native.phaseId, task_name: n, wbs_code: n, project_status_mapping_id: mapping });
         }
         const nativeTarget = (taskId: string) => ({ projectId: native.projectId, taskId });
         await expect(getRequesterTaskConversation(db, sponsorActor, nativeTarget(native.taskA))).rejects.toThrow();

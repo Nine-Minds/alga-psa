@@ -91,6 +91,10 @@ vi.mock('../services/pdfGenerationService', () => ({
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: vi.fn(async () => undefined),
 }));
+vi.mock('../services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/algapay/hostedLinkResolver')>()),
+  hasAlgaPayRepaymentHold: vi.fn(async () => false),
+}));
 vi.mock('./invoiceQueries', () => ({
   getInvoiceForRendering: vi.fn(async (invoiceId: string) => mocks.invoiceById.get(invoiceId)),
 }));
@@ -161,7 +165,8 @@ beforeAll(async () => {
     smtpPort = started.ports['smtp-sink'];
     controlUrl = `http://127.0.0.1:${started.controlPort}`;
   }
-  process.env.EMAIL_ENABLE = 'true';
+  // System email is on whenever credentials are present; the flag stays unset.
+  delete process.env.EMAIL_ENABLE;
   process.env.EMAIL_PROVIDER_TYPE = 'smtp';
   process.env.EMAIL_HOST = '127.0.0.1';
   process.env.EMAIL_PORT = String(smtpPort);

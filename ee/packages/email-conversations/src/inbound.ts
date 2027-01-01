@@ -1,17 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { tenantDb, withAdminTransaction } from '@alga-psa/db';
+import { tenantDb, withAdminTransaction, withSavepoint } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
+import { detectAutomatedInboundMessage, isAutomaticMail } from '@alga-psa/shared/lib/email/automatedMessage';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
+import { listInboundEmailFiles } from '@alga-psa/shared/services/email/inboundEmailArtifactHelpers';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
-import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import {
+  isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher, type TicketConversationMatchInput,
+} from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import {
+  createConversationFollowUp, FOLLOW_UPS, lockConversationTicket,
+  type EmailChannel, type EmailConversation, type FollowUp,
+} from './followUp';
 import { prepareConversationReplyReopen } from './reopen';
 import { addEmailConversationCorrespondents, CHANNELS, mailboxAddress, ROUTES } from './storage';
 
 const RECEIPTS = 'email_conversation_inbound_receipts';
 const invalidEvidence = { outcome: 'quarantined', reason: 'conversation_reply_evidence_invalid' } as const;
 const identityConflict = { outcome: 'quarantined', reason: 'conversation_reply_identity_conflict' } as const;
+const followUpUnavailable = { outcome: 'quarantined', reason: 'conversation_reply_follow_up_unavailable' } as const;
 const accepted = { outcome: 'conversation_accepted' } as const;
 
 type Route = {
@@ -35,6 +44,52 @@ type Receipt = {
 function replay(receipt: Receipt, digest: string | undefined) {
   if (!receipt.publication_id) throw new Error('Incomplete inbound conversation receipt');
   return digest === receipt.source_sha256 ? accepted : identityConflict;
+}
+
+/** The parsed header bag drops structured headers, so a bounce's `Content-Type` and
+ * `Return-Path` are read from the source when the ingestion path kept it. */
+function structuredHeaders(rawMimeBase64: string | undefined): Record<string, string> {
+  if (!rawMimeBase64) return {};
+  const [head] = Buffer.from(rawMimeBase64.slice(0, 87_384), 'base64').toString('latin1').split(/\r?\n\r?\n/, 1);
+  const found: Record<string, string> = {};
+  for (const line of head.replace(/\r?\n[\t ]+/g, ' ').split(/\r?\n/)) {
+    const match = /^(content-type|return-path):(.*)$/i.exec(line);
+    // The topmost occurrence wins; the detector matches unquoted parameters.
+    if (match) found[match[1].toLowerCase()] ??= match[2].replace(/"/g, '').trim();
+  }
+  return found;
+}
+
+/** Decided once per reply, for both the conversation and the ticket. */
+function isAutomatedReply(emailData: TicketConversationMatchInput['emailData']): boolean {
+  return isAutomaticMail(detectAutomatedInboundMessage({
+    headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
+  }));
+}
+
+/** Resolve the deepest conversation named by evidence, and require all other
+ * evidence to be on its ancestor path. A missing ancestor in the headers is OK. */
+async function resolveFollowUpLineage(trx: Knex.Transaction, tenant: string, ids: string[]) {
+  const db = tenantDb(trx, tenant);
+  let lineage: string[] = [];
+  for (const id of ids) {
+    if (lineage.includes(id)) continue;
+    const head = lineage.at(-1);
+    const path: string[] = [];
+    const seen = new Set<string>();
+    let current: string | undefined = id;
+    while (current && current !== head) {
+      if (seen.has(current)) return null;
+      seen.add(current);
+      path.push(current);
+      const parent: Pick<FollowUp, 'source_conversation_id'> | undefined = await db.table<FollowUp>(FOLLOW_UPS).where({ destination_conversation_id: current })
+        .first('source_conversation_id');
+      current = parent?.source_conversation_id;
+    }
+    if (head && current !== head) return null;
+    lineage = [...lineage, ...path.reverse()];
+  }
+  return lineage;
 }
 
 export function createInboundMatcher(
@@ -87,8 +142,12 @@ export function createInboundMatcher(
         ...parents.map((parent) => ({ conversationId: parent.conversation_id, mailboxId: parent.channel_mailbox_id })),
       ];
       const target = evidence[0];
-      if (!target || evidence.some(({ conversationId, mailboxId }) =>
-        conversationId !== target.conversationId || mailboxId !== target.mailboxId)) return invalidEvidence;
+      if (!target || evidence.some(({ mailboxId }) => mailboxId !== target.mailboxId)) return invalidEvidence;
+
+      const ids = [...new Set(evidence.map(({ conversationId }) => conversationId))];
+      const lineage = await resolveFollowUpLineage(trx, tenantId, ids);
+      if (!lineage?.length) return invalidEvidence;
+      const sourceId = lineage[lineage.length - 1];
       if (!sender.success || !auth) return unauthenticated;
       const digest = await loadDigest();
       if (!isRfc822RoutingId(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
@@ -101,57 +160,133 @@ export function createInboundMatcher(
       }, {}, { preserveHtmlEntities: true });
       const clean = (text: string) => text.replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
       const body = clean(sanitizedText) || (sanitizedHtml ? clean(await htmlReplyToPlainText(sanitizedHtml)) : '');
-      // Unlocked on purpose: any AI call happens here. A missing destination is refused below.
-      const ticket = await db.table('conversations').where({
-        conversation_id: target.conversationId, kind: 'email', owner_type: 'ticket',
-      }).first('owner_id');
-      const reopen = ticket && await prepareConversationReplyReopen(trx, input,
-        { ticketId: ticket.owner_id, sender: sender.data, text: body });
+      const loadConversation = (connection: Knex.Transaction, conversationId: string) =>
+        tenantDb(connection, tenantId).table<EmailConversation>('conversations')
+          .where({ conversation_id: conversationId, kind: 'email', owner_type: 'ticket' })
+          .first('conversation_id', 'owner_id', 'name', 'audience', 'created_by', 'kind', 'owner_type');
+      const source = await loadConversation(trx, sourceId);
+      if (!source) return lineage.length > 1 ? followUpUnavailable : invalidEvidence;
+      const automated = isAutomatedReply(emailData);
+      // Classification can call an AI model. Complete it before taking any row locks.
+      const decide = await prepareConversationReplyReopen(trx, input,
+        { ticketId: source.owner_id, sender: sender.data, text: body, automated });
 
-      const channelKey = { conversation_id: target.conversationId, mailbox_id: target.mailboxId };
-      const channel = await db.table(CHANNELS).where(channelKey).forUpdate().first('reference_chain', 'revision');
-      const provider = await db.table('email_providers').where({ id: providerId }).forUpdate().first('mailbox', 'provider_type');
-      const sendingMailbox = await db.table('email_sender_addresses').where({ sender_id: target.mailboxId })
-        .first('email_address');
-      const destination = await db.table('conversations').where({
-        conversation_id: target.conversationId, kind: 'email', owner_type: 'ticket',
-      }).first('owner_id');
-      const receivingAddress = mailboxAddress.safeParse(provider?.mailbox);
-      if (!channel || !destination || !receivingAddress.success || provider.provider_type !== emailData.provider
-        || receivingAddress.data !== sendingMailbox?.email_address?.trim().toLowerCase()) return invalidEvidence;
+      let routeToFollowUp = lineage.length > 1;
+      try {
+        return await withSavepoint(trx, async (writeTrx) => {
+          const scoped = tenantDb(writeTrx, tenantId);
+          // Lock tickets root to leaf, then channels in the same order, then the mailbox.
+          // An original reply and a reply to any descendant take their common locks in the same order.
+          const owners = [];
+          for (const conversationId of lineage) {
+            const conversation = await loadConversation(writeTrx, conversationId);
+            const ticket = conversation && await lockConversationTicket(writeTrx, tenantId, conversation.owner_id);
+            if (!conversation || !ticket) return routeToFollowUp ? followUpUnavailable : invalidEvidence;
+            owners.push({ conversation, ticket });
+          }
+          const { conversation: currentSource, ticket: sourceTicket } = owners[owners.length - 1];
+          if (sourceTicket.ticket_id !== source.owner_id) return invalidEvidence;
 
-      const now = new Date();
-      const operationId = randomUUID();
-      const addresses = [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
-        .map(({ email }) => mailboxAddress.safeParse(email))
-        .flatMap((parsed) => parsed.success ? [parsed.data] : [])])]
-        .filter((address) => address !== receivingAddress.data);
-      const claim = await db.table(RECEIPTS).insert({
-        tenant: tenantId, provider_id: providerId, message_id: messageId,
-        conversation_id: target.conversationId, channel_mailbox_id: target.mailboxId,
-        source_sha256: digest, sender_address: sender.data, reply_addresses: addresses, accepted_at: now,
-      }).onConflict(['tenant', 'provider_id', 'message_id']).ignore().returning('message_id');
-      if (!claim.length) {
-        const existing = await readReceipt(messageId);
-        if (!existing) throw new Error('Inbound conversation receipt disappeared after claim');
-        return replay(existing, digest);
+          const links = await scoped.table<FollowUp>(FOLLOW_UPS).whereIn('source_conversation_id', lineage)
+            .forUpdate().select('*');
+          const bySource = new Map(links.map((link) => [link.source_conversation_id, link]));
+          const link = bySource.get(sourceId);
+          const linkedTicket = link && await lockConversationTicket(writeTrx, tenantId, link.destination_ticket_id);
+          const lockChannel = (conversationId: string) => scoped.table<EmailChannel>(CHANNELS)
+            .where({ conversation_id: conversationId, mailbox_id: target.mailboxId })
+            .forUpdate().first('conversation_id', 'mailbox_id', 'subject', 'root_message_id', 'reference_chain', 'revision');
+
+          for (let index = 0; index < owners.length - 1; index++) {
+            const parent = owners[index];
+            const child = owners[index + 1];
+            const edge = bySource.get(parent.conversation.conversation_id);
+            if (!edge || edge.source_ticket_id !== parent.ticket.ticket_id ||
+              edge.destination_conversation_id !== child.conversation.conversation_id ||
+              edge.destination_ticket_id !== child.ticket.ticket_id ||
+              child.ticket.client_id !== parent.ticket.client_id || child.ticket.board_id !== parent.ticket.board_id ||
+              child.ticket.billing_profile_id !== parent.ticket.billing_profile_id ||
+              child.conversation.audience !== parent.conversation.audience ||
+              !await lockChannel(parent.conversation.conversation_id)) return followUpUnavailable;
+          }
+          const sourceChannel = await lockChannel(sourceId);
+          if (!sourceChannel) return routeToFollowUp ? followUpUnavailable : invalidEvidence;
+          const linkedChannel = link && await lockChannel(link.destination_conversation_id);
+          const sendingMailbox = await scoped.table('email_sender_addresses').where({ sender_id: target.mailboxId })
+            .forShare().first('email_address');
+          const provider = await scoped.table('email_providers').where({ id: providerId }).forUpdate()
+            .first('mailbox', 'provider_type');
+          const receivingAddress = mailboxAddress.safeParse(provider?.mailbox);
+          if (!receivingAddress.success || provider.provider_type !== emailData.provider
+            || receivingAddress.data !== sendingMailbox?.email_address?.trim().toLowerCase()) return invalidEvidence;
+          const now = new Date();
+          const operationId = randomUUID();
+          // A bounce or auto-reply is nobody to reply-all to: it would add mailer-daemon.
+          const addresses = automated ? [] : [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
+            .map(({ email }) => mailboxAddress.safeParse(email))
+            .flatMap((parsed) => parsed.success ? [parsed.data] : [])])]
+            .filter((address) => address !== receivingAddress.data);
+          const writeReceipts = () => scoped.table(RECEIPTS).where({ provider_id: providerId });
+          // Claim before deciding or creating anything. The completed receipt is
+          // moved to its publication's channel within the same savepoint.
+          const claim = await scoped.table(RECEIPTS).insert({
+            tenant: tenantId, provider_id: providerId, message_id: messageId,
+            conversation_id: sourceId, channel_mailbox_id: target.mailboxId,
+            source_sha256: digest, sender_address: sender.data, reply_addresses: addresses, accepted_at: now,
+          }).onConflict(['tenant', 'provider_id', 'message_id']).ignore().returning('message_id');
+          if (!claim.length) {
+            const existing = await writeReceipts().where({ message_id: messageId }).first();
+            if (!existing) throw new Error('Inbound conversation receipt disappeared after claim');
+            return replay(existing, digest);
+          }
+
+          const resolveLinkedDestination = async () => {
+            const conversation = link && await loadConversation(writeTrx, link.destination_conversation_id);
+            if (!link || link.source_ticket_id !== sourceTicket.ticket_id ||
+              !linkedChannel || !linkedTicket || !conversation || conversation.owner_id !== linkedTicket.ticket_id ||
+              linkedTicket.client_id !== sourceTicket.client_id || linkedTicket.board_id !== sourceTicket.board_id ||
+              linkedTicket.billing_profile_id !== sourceTicket.billing_profile_id ||
+              conversation.audience !== currentSource.audience) {
+              throw new Error('Email conversation follow-up destination unavailable');
+            }
+            return { conversation, channel: linkedChannel };
+          };
+
+          let destination = { conversation: currentSource, channel: sourceChannel };
+          const policy = await decide(writeTrx, receivingAddress.data);
+          if (policy?.pastCutoff) {
+            routeToFollowUp = true;
+            destination = link ? await resolveLinkedDestination()
+              : await createConversationFollowUp(writeTrx, tenantId, sourceTicket, currentSource, sourceChannel, now);
+          }
+
+          const content = JSON.stringify(body.split(/\r?\n/).map((text) => ({
+            type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
+          })));
+          const { conversation, channel } = destination;
+          await publish(writeTrx, { tenant: tenantId, ownerType: 'ticket', ownerId: conversation.owner_id },
+            conversation.conversation_id, { operationId, content }, sender.data, automated,
+            // A file name must not carry our reply token into the conversation.
+            listInboundEmailFiles(emailData).map(({ id, name }) => ({ id, name: name.replace(/tc1:[0-9a-f]{64}/gi, '') })));
+          await addEmailConversationCorrespondents(writeTrx, tenantId, conversation.conversation_id, addresses);
+          await scoped.table(CHANNELS).where({ conversation_id: conversation.conversation_id, mailbox_id: channel.mailbox_id })
+            .update({
+              reference_chain: [...new Set([...channel.reference_chain, `<${messageId}>`])],
+              revision: channel.revision + 1, updated_at: now,
+            });
+          await scoped.table('email_providers').where({ id: providerId }).whereNull('conversation_reply_accepted_at')
+            .update({ conversation_reply_accepted_at: now });
+          await writeReceipts().where({ message_id: messageId })
+            .update({ publication_id: operationId, conversation_id: conversation.conversation_id });
+          if (policy && !policy.pastCutoff) await policy.apply();
+          return accepted;
+        });
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (!routeToFollowUp || code === '40P01' || code === '40001') throw error;
+        // The savepoint has already rolled back. The caller persists quarantine
+        // on the viable outer transaction (or a separate legacy transaction).
+        return followUpUnavailable;
       }
-
-      const content = JSON.stringify(body.split(/\r?\n/).map((text) => ({
-        type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
-      })));
-      await publish(trx, { tenant: tenantId, ownerType: 'ticket', ownerId: destination.owner_id },
-        target.conversationId, { operationId, content }, sender.data);
-      await addEmailConversationCorrespondents(trx, tenantId, target.conversationId, addresses);
-      await db.table(CHANNELS).where(channelKey).update({
-        reference_chain: [...new Set([...channel.reference_chain, `<${messageId}>`])],
-        revision: channel.revision + 1, updated_at: now,
-      });
-      await db.table('email_providers').where({ id: providerId }).whereNull('conversation_reply_accepted_at')
-        .update({ conversation_reply_accepted_at: now });
-      await receipts().where({ message_id: messageId }).update({ publication_id: operationId });
-      await reopen?.(receivingAddress.data);
-      return accepted;
     };
     return withAdminTransaction((trx) => match(trx).catch(() => {
       // Knex errors can interpolate the email body, addresses and route keys.

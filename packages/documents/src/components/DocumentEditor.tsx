@@ -38,9 +38,9 @@ export interface DocumentEditorController {
   /**
    * Persists the current content. On success clears the unsaved-changes state
    * (unless the user kept typing while the save was in flight); on failure
-   * rejects and leaves it set.
+   * rejects and leaves it set. Resolves with the JSON that was written.
    */
-  save: () => Promise<void>;
+  save: () => Promise<string>;
   /**
    * True when the user has edited the body since it was loaded or last saved.
    * Read at call time, so it reflects edits made while a save was in flight.
@@ -67,6 +67,11 @@ interface DocumentEditorProps {
   hideSaveButton?: boolean;
   /** Pre-loaded block_data. When provided (even as null), skips the getBlockContent fetch. */
   initialContent?: unknown;
+  /**
+   * Set when this editor replaces one the user was typing in: takes focus at
+   * this place once the content is shown. Read on mount only.
+   */
+  initialSelection?: { from: number; to: number } | null;
   /** Names inline image uploads after the article they were pasted into. */
   imageNamePrefix?: string;
 }
@@ -84,6 +89,7 @@ export function DocumentEditor({
   onUnsavedChangesChange,
   hideSaveButton = false,
   initialContent,
+  initialSelection,
   imageNamePrefix,
 }: DocumentEditorProps) {
   const { t } = useTranslation('features/documents');
@@ -256,6 +262,19 @@ export function DocumentEditor({
     }
   }, [documentId, editor]);
 
+  // Without this, keys typed after the swap go nowhere. Synchronous, because
+  // TipTap's focus command waits for an animation frame. Skipped when the user
+  // has moved to another field in the meantime.
+  const pendingSelectionRef = useRef(initialSelection);
+  useEffect(() => {
+    const selection = pendingSelectionRef.current;
+    if (!selection || isLoading || !editorReady || !editor || editor.isDestroyed) return;
+    pendingSelectionRef.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    editor.commands.setTextSelection(selection);
+    editor.view.focus();
+  }, [editor, editorReady, isLoading]);
+
   // Persist the current content. Throws on failure; clears the unsaved state on
   // success. Shared by the built-in Save button and DocumentEditorController.
   const onUnsavedChangesChangeRef = useRef(onUnsavedChangesChange);
@@ -265,8 +284,9 @@ export function DocumentEditor({
       throw new DocumentContentSaveError('Editor is not ready');
     }
     const revision = editRevisionRef.current;
+    const written = JSON.stringify(editor.getJSON());
     const result = await updateBlockContent(documentId, {
-      block_data: JSON.stringify(editor.getJSON()),
+      block_data: written,
       user_id: userId,
     });
     if (isDocumentActionError(result)) {
@@ -277,6 +297,7 @@ export function DocumentEditor({
       setHasUnsavedChanges(false);
       onUnsavedChangesChangeRef.current?.(false);
     }
+    return written;
   }, [editor, documentId, userId]);
 
   // Save the document content

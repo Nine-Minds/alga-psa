@@ -101,6 +101,10 @@
       "types": "./src/lib/billing/billingMutationLock.ts",
       "import": "./dist/lib/billing/billingMutationLock.mjs"
     },
+    "./lib/quoteDecisionSnapshotIntegrity": {
+      "types": "./src/lib/quoteDecisionSnapshotIntegrity.ts",
+      "import": "./dist/lib/quoteDecisionSnapshotIntegrity.mjs"
+    },
     "./lib/tax-provider/operationWorker": {
       "types": "./src/lib/tax-provider/operationWorker.ts",
       "import": "./dist/lib/tax-provider/operationWorker.mjs"
@@ -112,6 +116,10 @@
     "./lib/tax-provider/registerCalculateHandler": {
       "types": "./src/lib/tax-provider/registerCalculateHandler.ts",
       "import": "./dist/lib/tax-provider/registerCalculateHandler.mjs"
+    },
+    "./lib/tax-provider/calculateAfterCommit": {
+      "types": "./src/lib/tax-provider/calculateAfterCommit.ts",
+      "import": "./dist/lib/tax-provider/calculateAfterCommit.mjs"
     },
     "./lib/tax-provider/remarkInvoiceTax": {
       "types": "./src/lib/tax-provider/remarkInvoiceTax.ts",

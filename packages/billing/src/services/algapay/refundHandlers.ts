@@ -14,12 +14,15 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
+import { closeRepaymentRequest } from './repaymentRequestClosure';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
+  AlgaPayCommandHandlerContext,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+import type { AlgaPaySyncTx } from './syncStore';
 
 /**
  * Outbox command handler for Slice S14 permissioned staff refunds
@@ -156,6 +159,25 @@ export function buildAlgaPayRefundIdempotencyKey(
 }
 
 /**
+ * Settles the refunds an unacknowledged legacy command claimed, in the caller's
+ * transaction. `acknowledgedTransactionId` is null when the command ended without one.
+ */
+async function settleLegacyClaims(
+  tx: AlgaPaySyncTx,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
+  acknowledgedTransactionId: string | null,
+  now: Date,
+): Promise<void> {
+  if (!tx.knexTx) return;
+  const { reconcileLegacyRefundClaimsInTx } = await import('./moneyPostingHandlers');
+  await reconcileLegacyRefundClaimsInTx(
+    tx.knexTx, tenant, connectionId, commandId, acknowledgedTransactionId, now,
+  );
+}
+
+/**
  * `refund.create` — executes `POST /v1/refunds` with `Idempotency-Key` and `X-Writer-Generation`.
  * Does NOT require active collection authority (`requiresUsableAuthority: false`) because refunds
  * target already-settled payments whose delegation may be in terminal `paid` or expired state.
@@ -189,9 +211,21 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           payload.initiator_reference !== ctx.command.idempotency_key)) {
         return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
-      const adjustmentCommand = Boolean(attempt);
       let transactionId = payload.remote_transaction_id;
-      if (!adjustmentCommand || !transactionId || !payload.remote_refund_id) {
+      if (!attempt || !transactionId || !payload.remote_refund_id) {
+        const adjustment = attempt
+          ? await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+            ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).adjustments().findOne({
+              connection_id: ctx.connectionId, adjustment_id: attempt.adjustment_id,
+            })
+            : undefined)
+          : undefined;
+        if (adjustment?.mode === 'repayment') {
+          // Guest checkout uses provider authority, so a local hold alone
+          // cannot protect links already issued to the payer.
+          const waiting = await closeRepaymentRequest(ctx, adjustment, payload.invoice_id);
+          if (waiting) return waiting;
+        }
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,
           amount: payload.amount,
@@ -206,11 +240,12 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         });
 
         const pinnedRequestId = ctx.route.delegation?.remote_request_id;
-        if (adjustmentCommand && (
+        if (attempt && (
           refund.original_transaction_id !== payload.original_transaction_id ||
           refund.transaction_id === payload.original_transaction_id ||
           refund.payment_id !== payload.payment_id || refund.amount !== payload.amount ||
-          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId)
+          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId &&
+            !ctx.route.delegation?.coordination_state?.repayment_retired_request_ids?.includes(refund.request_id))
         )) {
           return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
         }
@@ -222,17 +257,22 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               ...payload,
               remote_refund_id: refund.refund_id,
               remote_transaction_id: refund.transaction_id,
-              ...(adjustmentCommand ? {
+              ...(attempt ? {
                 remote_allocation_id: refund.allocation_id,
                 remote_external_reference: refund.external_reference,
                 remote_request_id: refund.request_id,
               } : {}),
             },
           });
+          // With the IDs, so a stored acknowledgment never leaves claims unsettled.
+          if (!attempt) {
+            await settleLegacyClaims(tx, ctx.tenant, ctx.connectionId, ctx.command.command_id,
+              refund.transaction_id, ctx.clock());
+          }
         });
       }
 
-      if (adjustmentCommand) {
+      if (attempt) {
         const { replayDeferredRefund } = await import('./moneyPostingHandlers');
         // A retry after local posting failure reads the persisted acknowledgment
         // above and replays only local evidence, without another POST.
@@ -241,7 +281,13 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
 
       return { outcome: 'succeeded' };
     },
-    onConflict: async (_ctx, error) => {
+    // A command abandoned without an acknowledgment cannot vouch for a refund it
+    // claimed. Adjustment commands never claim one, so this finds nothing for them.
+    onAbandoned: async ({ tenant, connectionId, command, tx, clock }) => {
+      if (command.payload.remote_transaction_id || command.payload.remote_refund_id) return;
+      await settleLegacyClaims(tx, tenant, connectionId, command.command_id, null, clock());
+    },
+    onConflict: async (ctx, error) => {
       const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
       return {
         outcome: 'park',

@@ -11,9 +11,10 @@ vi.mock('@alga-psa/db', async () => {
     withTransaction: (db: any, work: any) => db.transaction(work) };
 });
 vi.mock('@alga-psa/co-managed/projectTaskGate', () => ({ assertCoManagedProjectWorkServed: async () => undefined }));
-vi.mock('@alga-psa/co-managed/sharedWork', () => ({
+vi.mock('@alga-psa/co-managed/sharedWork', async importOriginal => ({
+  ...(await importOriginal<object>()),
   withCoManagedSharedWork: (db: any, actor: any, resource: any, _action: string, work: any) => db.transaction((trx: any) =>
-    work({ trx, actor, resource, redactedFields: policy.redactedFields, assertCurrent: async () => undefined })),
+    work({ trx, actor, resource, redactedFields: policy.redactedFields, readRedactedFields: policy.redactedFields, updateRedactedFields: policy.redactedFields, assertCurrent: async () => undefined })),
 }));
 vi.mock('@alga-psa/co-managed/sharedWorkAudit', () => ({ recordCoManagedWorkAudit: vi.fn() }));
 
@@ -80,11 +81,11 @@ describe('task field policy across reads and writes', () => {
     expect(writer).not.toHaveBeenCalled();
   });
 
-  it.each(['tasks.*', 'project_tasks.*', 'fields.tasks.*', 'values.*', '*.*'])('hides all editable fields under %s without hiding the resource', async redaction => {
+  it.each(['tasks.*', 'project_tasks.*', 'fields.tasks.*', 'values.*', '*.*'])('refuses snapshots, history and edits when %s hides the identifier', async redaction => {
     policy.redactedFields = [redaction];
     expect(isCoManagedTaskResourceHidden([redaction])).toBe(false);
-    expect((await getCoManagedProjectTaskSnapshot(fixture.db, actor, resource)).values).toEqual({});
-    expect((await listCoManagedProjectTaskHistory(fixture.db, actor, resource))[0].changes).toEqual({});
+    await expect(getCoManagedProjectTaskSnapshot(fixture.db, actor, resource)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
+    await expect(listCoManagedProjectTaskHistory(fixture.db, actor, resource)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
     for (const field of CO_MANAGED_TASK_EDIT_FIELDS) {
       await expect(editCoManagedProjectTask(fixture.db, actor, resource, request(field), writer)).rejects.toBeInstanceOf(CoManagedSharedWorkError);
     }

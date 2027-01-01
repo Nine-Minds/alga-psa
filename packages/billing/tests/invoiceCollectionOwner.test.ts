@@ -167,12 +167,21 @@ describe('resolveInvoiceCollectionOwner', () => {
       expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
       const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ hasDelegation: async () => true }) });
       expect(r.owner).toBe('algapay');
-      expect(ownerPermitsDirectAutopay(r.owner)).toBe(false);
+      expect(ownerPermitsDirectAutopay(r)).toBe(false);
     });
   });
 
-  it('ownerPermitsDirectAutopay only refuses offline/algapay', () => {
-    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, true, false, false]);
+  it('allows undelegated direct autopay and rejects a manual-only repayment even with a direct mandate', async () => {
+    const undelegated = await resolve(base, deps(), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(undelegated)).toBe(true);
+    const ce = await resolve(base, deps({ isEnterpriseBuild: () => false }), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(ce)).toBe(true);
+    const manual = await resolve(base, deps({
+      hasDelegation: async () => ({ manualOnly: true }),
+      hasDirectMandate: async () => true,
+    }), { purpose: 'autopay' });
+    expect(manual).toEqual({ owner: 'none', reason: 'algapay-collection-conflict' });
+    expect(ownerPermitsDirectAutopay(manual)).toBe(false);
   });
 });
 
@@ -226,7 +235,14 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     beforeEach(() => {
       dbMocks.tenantDb.mockReset();
       dbMocks.algapayTables.mockReset();
-      dbMocks.algapayTables.mockImplementation(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }) }));
+      dbMocks.algapayTables.mockImplementation(() => ({
+        invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }),
+        // No outside-refund review is open in these fixtures.
+        reconciliationDiscrepancies: () => {
+          const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+          return query;
+        },
+      }));
       dbMocks.startInvoiceAutopay.mockClear();
       process.env.EDITION = 'ee';
     });

@@ -32,10 +32,8 @@ const SYNC_MARKERS = ['setUserRoles', 'addUserRoles', 'removeUserRoles', 'syncCo
  */
 const SYNCED_WRITERS: Record<string, string> = {
   'packages/auth/src/actions/policyActions.ts': 'addUserRoles',
-  'packages/auth/src/lib/registrationHelpers.ts': 'addUserRoles',
   'packages/db/src/models/user.ts': 'setUserRoles',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'addUserRoles',
-  'packages/users/src/actions/user-actions/registrationActions.ts': 'addUserRoles',
   'packages/users/src/actions/user-actions/userActions.ts': 'setUserRoles',
   'packages/users/src/lib/roleActions.ts': 'removeUserRoles',
   'packages/users/src/services/UserService.ts': 'setUserRoles',
