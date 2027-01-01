@@ -15,6 +15,7 @@ import {
   ExternalInvoiceFetchResult,
   ExternalInvoiceData,
   ExternalInvoiceChargeTax,
+  AdjustmentAccountingProvider,
   NormalizedExternalDocumentPayload,
   NormalizedExternalPaymentPayload,
   PendingTaxImportRecord
@@ -28,9 +29,16 @@ import {
   XeroTaxComponentPayload
 } from '@alga-psa/integrations/lib/xero/xeroClientService';
 import {
-  readXeroServiceTargetKind,
-  XeroServiceTargetKind
-} from '@alga-psa/integrations/lib/xero/xeroServiceMappingTarget';
+  mergeTrackingOptions,
+  normalizeTrackingOptions,
+  resolveXeroServiceTarget,
+  safeString
+} from './xeroLineMapping';
+import {
+  parseXeroAdjustmentReference,
+  xeroAllocationExternalId,
+  xeroAllocationSyncToken
+} from './xeroAdjustmentIdentity';
 import { createHash } from 'node:crypto';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
@@ -185,6 +193,20 @@ export class XeroAdapter implements AccountingExportAdapter {
 
   readonly type = XeroAdapter.TYPE;
   private readonly companyAdapter = new XeroCompanyAdapter();
+
+  /**
+   * AlgaPay refund and credit effects. Enterprise only: the Community stub
+   * supplies no provider. The generic outbound capability flags stay off.
+   */
+  async adjustmentAccounting(
+    tenantId: string,
+    targetRealm: string
+  ): Promise<AdjustmentAccountingProvider | undefined> {
+    const { createXeroAdjustmentProvider } = await import(
+      '@enterprise/lib/billing/accountingSync/xeroAdjustmentProvider'
+    );
+    return createXeroAdjustmentProvider(tenantId, targetRealm);
+  }
 
   capabilities(): AccountingExportAdapterCapabilities {
     return {
@@ -705,45 +727,11 @@ export class XeroAdapter implements AccountingExportAdapter {
 
         const servicePeriod = resolveXeroLineServicePeriod(line);
 
-        // The mapping's target kind is explicit metadata, never inferred from
-        // the shape of the stored code: an Item Code and an Account Code can
-        // hold identical strings, and guessing would silently change the
-        // accounting classification. Legacy mappings without a kind are item
-        // mappings — that is the only semantics they ever had.
-        const targetKind: XeroServiceTargetKind | null = readXeroServiceTargetKind(
-          serviceMapping.metadata ?? null
+        const { targetKind, itemCode, accountCode } = resolveXeroServiceTarget(
+          charge.service_id,
+          serviceMapping,
+          lineResolution
         );
-        if (targetKind === null) {
-          throw new AppError(
-            'XERO_SERVICE_MAPPING_KIND_INVALID',
-            `Service ${charge.service_id} has a Xero mapping with an unrecognised target kind; ` +
-              're-save the mapping as a Xero item or a Xero revenue account.'
-          );
-        }
-
-        let itemCode: string | undefined;
-        let accountCode: string | undefined;
-        if (targetKind === 'account') {
-          // Account-code-only line: AccountCode is sent and ItemCode is
-          // omitted ENTIRELY — an empty ItemCode or a display name would be
-          // rejected by Xero (support case alga0002321).
-          accountCode =
-            safeString(lineResolution.accountCode) ??
-            safeString(serviceMapping.external_entity_id);
-          if (!accountCode) {
-            throw new AppError(
-              'XERO_ACCOUNT_CODE_MISSING',
-              `Service ${charge.service_id} is mapped to a Xero revenue account but no account code is stored.`
-            );
-          }
-        } else {
-          itemCode =
-            safeString(lineResolution.itemCode) ??
-            safeString(serviceMetadata.itemCode) ??
-            safeString(serviceMapping.external_entity_id);
-          accountCode =
-            safeString(lineResolution.accountCode) ?? safeString(serviceMetadata.accountCode);
-        }
 
         const payload: XeroInvoiceLinePayload = {
           lineId: line.line_id,
@@ -1827,13 +1815,6 @@ export class XeroAdapter implements AccountingExportAdapter {
   }
 }
 
-function safeString(value: unknown): string | undefined {
-  if (typeof value === 'string' && value.trim().length > 0) {
-    return value;
-  }
-  return undefined;
-}
-
 function xeroSyncToken(record: Record<string, any> | undefined): string | undefined {
   return record?.UpdatedDateUTC != null ? String(record.UpdatedDateUTC) : undefined;
 }
@@ -1861,6 +1842,11 @@ function xeroDateToIso(value: unknown): string | null {
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
   }
   return null;
+}
+
+function adjustmentReferenceOf(record: Record<string, any>): { adjustmentReference?: string } {
+  const adjustmentReference = parseXeroAdjustmentReference(record?.Reference);
+  return adjustmentReference ? { adjustmentReference } : {};
 }
 
 function xeroStatusIsDeleted(status: unknown): boolean {
@@ -1914,6 +1900,7 @@ function normalizeXeroCreditNote(record: Record<string, any>): AccountingExterna
   return {
     entityType: 'CreditMemo',
     externalId,
+    ...adjustmentReferenceOf(record),
     syncToken: xeroSyncToken(record),
     deleted: typeof status === 'string' && status.toUpperCase() === 'DELETED',
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
@@ -1956,6 +1943,7 @@ function normalizeXeroPayment(record: Record<string, any>): AccountingExternalCh
   return {
     entityType: 'Payment',
     externalId,
+    ...adjustmentReferenceOf(record),
     syncToken: xeroSyncToken(record),
     deleted: typeof record?.Status === 'string' && record.Status.toUpperCase() === 'DELETED',
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
@@ -1988,7 +1976,7 @@ function makeCreditAllocationChange(
   return {
     entityType: 'Payment',
     externalId,
-    syncToken: `${xeroSyncToken(record) ?? ''}:${allocation.amountCents}`,
+    syncToken: xeroAllocationSyncToken(record?.UpdatedDateUTC, allocation.amountCents),
     deleted: false,
     updatedAt: xeroDateToIso(record?.UpdatedDateUTC) ?? undefined,
     payload: record,
@@ -2019,6 +2007,11 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
   const allocations: NormalizedXeroAllocation[] = [];
   const creditNoteCurrency = typeof record?.CurrencyCode === 'string' ? String(record.CurrencyCode) : 'USD';
   for (const allocation of rawAllocations) {
+    // A removed allocation can stay listed. It is not live credit, and leaving
+    // it out is what lets its removal be detected.
+    if (allocation?.IsDeleted === true) {
+      continue;
+    }
     const invoiceId = allocation?.Invoice?.InvoiceID;
     const amountCents = toMinorUnits(Number(allocation?.Amount), 'en-US', creditNoteCurrency);
     if (!invoiceId || !Number.isFinite(amountCents) || amountCents <= 0) {
@@ -2041,7 +2034,7 @@ function normalizeXeroCreditAllocations(record: Record<string, any>): Accounting
     return allocations.map((allocation) =>
       makeCreditAllocationChange(
         record,
-        `creditnote:${creditNoteId}:alloc:${allocation.allocationId}`,
+        xeroAllocationExternalId(creditNoteId, allocation.allocationId!),
         allocation,
         {
           xero_credit_note_id: creditNoteId,
@@ -2104,43 +2097,6 @@ function extractMappingSource(metadata: Record<string, any> | null): string | un
   if (!metadata) return undefined;
   const source = metadata.source ?? metadata.sync_source ?? metadata.origin;
   return typeof source === 'string' ? source : undefined;
-}
-
-function normalizeTrackingOptions(input: unknown): XeroTrackingCategoryOption[] | undefined {
-  if (!input) return undefined;
-  if (Array.isArray(input)) {
-    return input
-      .map((entry) => {
-        if (entry && typeof entry === 'object') {
-          const name = (entry as Record<string, any>).name ?? (entry as Record<string, any>).category;
-          const option = (entry as Record<string, any>).option ?? (entry as Record<string, any>).value;
-          if (typeof name === 'string' && typeof option === 'string') {
-            return { name, option };
-          }
-        }
-        return undefined;
-      })
-      .filter((item): item is XeroTrackingCategoryOption => Boolean(item));
-  }
-  if (typeof input === 'object') {
-    return Object.entries(input as Record<string, any>)
-      .filter(([key, value]) => typeof key === 'string' && typeof value === 'string')
-      .map(([name, option]) => ({ name, option: option as string }));
-  }
-  return undefined;
-}
-
-function mergeTrackingOptions(
-  ...sources: Array<XeroTrackingCategoryOption[] | undefined>
-): XeroTrackingCategoryOption[] | undefined {
-  const merged = new Map<string, XeroTrackingCategoryOption>();
-  for (const source of sources) {
-    if (!source) continue;
-    for (const entry of source) {
-      merged.set(entry.name, entry);
-    }
-  }
-  return merged.size > 0 ? Array.from(merged.values()) : undefined;
 }
 
 function normalizeTaxComponents(input: unknown, currency: string): XeroTaxComponentPayload[] | undefined {
