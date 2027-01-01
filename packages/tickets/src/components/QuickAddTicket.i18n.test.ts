@@ -43,11 +43,9 @@ describe('quick add ticket i18n wiring contract', () => {
     expect(source).toContain("t('quickAdd.statusPlaceholder', 'Select status')");
     expect(source).toContain("t('quickAdd.selectPriority', 'Select priority')");
     expect(source).toContain("t('quickAdd.dueDate', 'Due date')");
-    expect(source).toContain("t('quickAdd.selectDate', 'Select date')");
-    // The due date is one date+time field now, not a date picker beside a time
-    // picker. Its time half hints the locale's own clock format ("09:00",
-    // "9:00 AM") the way the date half hints "mm/dd/yyyy", so the dialog no
-    // longer supplies a word for it.
+    // The due date is one date+time field under its own label. Both halves show
+    // the shape to type ("mm/dd/yyyy", "h:mm am"), so the dialog supplies no words.
+    expect(source).not.toContain("t('quickAdd.selectDate'");
     expect(source).not.toContain("t('quickAdd.timePlaceholder'");
   });
 

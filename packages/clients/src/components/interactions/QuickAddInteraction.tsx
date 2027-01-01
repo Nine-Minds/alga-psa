@@ -1244,7 +1244,6 @@ export function QuickAddInteraction({
                     setDurationMinutes('');
                   }
                 }}
-                placeholder={t('interactions.quickAdd.fields.startTime.placeholder', { defaultValue: 'Select start time' })}
                 clearable
               />
             </FormField>
@@ -1265,7 +1264,6 @@ export function QuickAddInteraction({
                     setDurationMinutes('');
                   }
                 }}
-                placeholder={t('interactions.quickAdd.fields.endTime.placeholder', { defaultValue: 'Select end time' })}
                 minDate={startTime}
                 clearable
               />

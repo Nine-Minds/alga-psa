@@ -589,7 +589,6 @@ export function OpportunityDetailHost({
                   <DatePicker
                     id="opportunity-win-project-start"
                     label={t('opportunities.winDialog.projectStart', 'Start date')}
-                    placeholder={t('opportunities.winDialog.projectStart', 'Start date')}
                     clearable
                     className="w-full"
                     value={dateFromString(winProjectStartDate)}

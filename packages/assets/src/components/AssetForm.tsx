@@ -1936,9 +1936,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         purchase_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectPurchaseDate', {
-                      defaultValue: 'Select purchase date'
-                    })}
                   />
                 </div>
                 <div>
@@ -1956,9 +1953,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         warranty_end_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectWarrantyEndDate', {
-                      defaultValue: 'Select warranty end date'
-                    })}
                   />
                 </div>
               </div>
