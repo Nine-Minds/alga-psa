@@ -200,6 +200,18 @@ afterAll(async () => {
 });
 
 describe('workflow runtime v2 temporal run control integration tests', () => {
+  it('exports at most its own number of rows, whatever the caller asks for, and says when there are more', async () => {
+    await db.raw(`
+      INSERT INTO workflow_runtime_events (tenant, event_id, event_name, created_at)
+      SELECT ?::uuid, gen_random_uuid(), 'EXPORT_LIMIT', now() - n * interval '1 second' FROM generate_series(1, 1005) n`, [tenantId]);
+    const exported = (limit?: unknown) => exportWorkflowEventsAction({ eventName: 'EXPORT_LIMIT', format: 'json', limit });
+    expect(await exported('1000000')).toMatchObject({ rowCount: 1000, truncated: true });
+    expect(await exported()).toMatchObject({ rowCount: 1000, truncated: true });
+    expect(await exported('5')).toMatchObject({ rowCount: 5, truncated: true });
+    expect(await exportWorkflowEventsAction({ eventName: 'EXPORT_NOTHING', format: 'json' })).toMatchObject({ rowCount: 0, truncated: false });
+    await expect(listWorkflowEventsAction({ limit: 1_000_000 })).rejects.toThrow();
+  });
+
   it.each([
     { state: 'closed', rollout: false, existing: false, force: '', visible: false },
     { state: 'admitted', rollout: true, existing: false, force: '', visible: true },

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, StopCircle, Repeat } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { workflowExportNotice } from '../workflow-designer/workflowExportNotice';
 import { mapWorkflowServerError } from '../workflow-designer/workflowServerErrors';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -936,7 +937,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       link.download = result.filename;
       link.click();
       window.URL.revokeObjectURL(url);
-      toast.success(t('runDetails.toasts.logExportReady', { defaultValue: 'Log export ready' }));
+      toast.success(workflowExportNotice(t, result, t('runDetails.toasts.logExportReady', { defaultValue: 'Log export ready' })));
     } catch (error) {
       toast.error(mapWorkflowServerError(t, error, t('runDetails.toasts.exportLogsFailed', { defaultValue: 'Failed to export logs' })));
     }
@@ -1043,7 +1044,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       link.download = result.filename;
       link.click();
       window.URL.revokeObjectURL(url);
-      toast.success(t('runDetails.toasts.auditExportReady', { defaultValue: 'Audit export ready' }));
+      toast.success(workflowExportNotice(t, result, t('runDetails.toasts.auditExportReady', { defaultValue: 'Audit export ready' })));
     } catch (error) {
       toast.error(mapWorkflowServerError(t, error, t('runDetails.toasts.exportAuditLogsFailed', {
               defaultValue: 'Failed to export audit logs',

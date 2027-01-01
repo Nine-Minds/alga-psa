@@ -27,7 +27,8 @@
     "close": "Close",
     "print": "Print",
     "printOptions": "Print options",
-    "printSelected": "Print selected ({{count}})"
+    "printSelected": "Print selected ({{count}})",
+    "exportTruncated": "The file holds only the first {{rows}} rows."
   },
   "runList": {
     "shareTooltip": "Print and export",

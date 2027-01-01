@@ -152,6 +152,12 @@ const EXPORT_EVENTS_LIMIT = 1000;
 const EXPORT_AUDIT_LIMIT = 5000;
 const EXPORT_LOGS_LIMIT = 5000;
 
+/** A caller may ask for fewer rows than an export holds at most, not for more. */
+const exportRowLimit = (asked: unknown, most: number) => (asked === undefined || asked === null || asked === '' ? most : Math.min(Number(asked), most));
+
+/** `truncated`: more rows match than the file holds. */
+const exportedRows = (rows: unknown[], nextCursor: unknown) => ({ rowCount: rows.length, truncated: nextCursor != null });
+
 const extractQuotaPauseSummary = (waits: Array<{ wait_type?: string | null; status?: string | null; payload?: any }>) => {
   const quotaWait = waits.find((wait) => wait.wait_type === 'quota' && wait.status === 'WAITING');
   const payload = quotaWait?.payload;
@@ -2964,7 +2970,7 @@ export async function exportWorkflowRunsAction(input: unknown) {
   const rawInput = (input ?? {}) as Record<string, unknown>;
   const result = await listWorkflowRunsAction({
     ...rawInput,
-    limit: rawInput.limit ?? EXPORT_RUNS_LIMIT,
+    limit: exportRowLimit(rawInput.limit, EXPORT_RUNS_LIMIT),
     cursor: 0
   });
 
@@ -2993,7 +2999,7 @@ export async function exportWorkflowRunsAction(input: unknown) {
   ]);
 
   const csv = buildCsv(headers, rows);
-  return { body: csv, contentType: 'text/csv', filename: 'workflow-runs.csv' };
+  return { body: csv, contentType: 'text/csv', filename: 'workflow-runs.csv', ...exportedRows(result.runs, result.nextCursor) };
 }
 
 export const listWorkflowDeadLetterRunsAction = withAuth(async (user, { tenant }, input: unknown) => {
@@ -3235,7 +3241,7 @@ export async function exportWorkflowRunLogsAction(input: unknown) {
   const rawInput = (input ?? {}) as Record<string, unknown>;
   const parsed = ListWorkflowRunLogsInput.parse({
     ...rawInput,
-    limit: rawInput.limit ?? EXPORT_LOGS_LIMIT,
+    limit: exportRowLimit(rawInput.limit, EXPORT_LOGS_LIMIT),
     cursor: 0
   });
   const result = await listWorkflowRunLogsAction(parsed);
@@ -3254,7 +3260,8 @@ export async function exportWorkflowRunLogsAction(input: unknown) {
   return {
     body: buildCsv(headers, rows),
     contentType: 'text/csv',
-    filename: `workflow-run-${parsed.runId}-logs.csv`
+    filename: `workflow-run-${parsed.runId}-logs.csv`,
+    ...exportedRows(result.logs, result.nextCursor)
   };
 }
 
@@ -3310,7 +3317,7 @@ export async function exportWorkflowAuditLogsAction(input: unknown) {
   const format = String(rawInput.format ?? 'csv').toLowerCase() === 'json' ? 'json' : 'csv';
   const parsed = ListWorkflowAuditLogsInput.parse({
     ...rawInput,
-    limit: rawInput.limit ?? EXPORT_AUDIT_LIMIT,
+    limit: exportRowLimit(rawInput.limit, EXPORT_AUDIT_LIMIT),
     cursor: 0
   });
 
@@ -3322,7 +3329,8 @@ export async function exportWorkflowAuditLogsAction(input: unknown) {
     return {
       body: JSON.stringify(result.logs, null, 2),
       contentType: 'application/json',
-      filename
+      filename,
+      ...exportedRows(result.logs, result.nextCursor)
     };
   }
 
@@ -3385,7 +3393,8 @@ export async function exportWorkflowAuditLogsAction(input: unknown) {
   return {
     body: buildWorkflowAuditCsv(WORKFLOW_AUDIT_CSV_HEADERS, rows),
     contentType: 'text/csv',
-    filename
+    filename,
+    ...exportedRows(result.logs, result.nextCursor)
   };
 }
 
@@ -4345,7 +4354,7 @@ export async function exportWorkflowEventsAction(input: unknown) {
   const format = String(rawInput.format ?? 'csv').toLowerCase() === 'json' ? 'json' : 'csv';
   const result = await listWorkflowEventsAction({
     ...rawInput,
-    limit: rawInput.limit ?? EXPORT_EVENTS_LIMIT,
+    limit: exportRowLimit(rawInput.limit, EXPORT_EVENTS_LIMIT),
     cursor: 0
   });
 
@@ -4353,7 +4362,8 @@ export async function exportWorkflowEventsAction(input: unknown) {
     return {
       body: JSON.stringify(result.events, null, 2),
       contentType: 'application/json',
-      filename: 'workflow-events.json'
+      filename: 'workflow-events.json',
+      ...exportedRows(result.events, result.nextCursor)
     };
   }
 
@@ -4392,7 +4402,8 @@ export async function exportWorkflowEventsAction(input: unknown) {
   return {
     body: buildCsv(headers, rows),
     contentType: 'text/csv',
-    filename: 'workflow-events.csv'
+    filename: 'workflow-events.csv',
+    ...exportedRows(result.events, result.nextCursor)
   };
 }
 

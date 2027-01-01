@@ -51,6 +51,7 @@ import {
   useFormatWorkflowScheduleStatus,
 } from './useWorkflowRunTriggerPresentation';
 import { toRunDialogDateTrigger } from './workflowRunDateTrigger';
+import { workflowExportNotice } from './workflowExportNotice';
 
 type WorkflowDefinitionSummary = {
   workflow_id: string;
@@ -522,7 +523,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
       link.download = result.filename;
       link.click();
       window.URL.revokeObjectURL(url);
-      toast.success(t('runList.toasts.exportReady', { defaultValue: 'Run export ready' }));
+      toast.success(workflowExportNotice(t, result, t('runList.toasts.exportReady', { defaultValue: 'Run export ready' })));
     } catch (error) {
       toast.error(
         error instanceof Error

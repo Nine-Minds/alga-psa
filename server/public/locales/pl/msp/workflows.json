@@ -27,7 +27,8 @@
     "close": "Zamknij",
     "print": "Drukuj",
     "printOptions": "Opcje drukowania",
-    "printSelected": "Drukuj zaznaczone ({{count}})"
+    "printSelected": "Drukuj zaznaczone ({{count}})",
+    "exportTruncated": "Plik zawiera tylko pierwsze wiersze (liczba: {{rows}})."
   },
   "runList": {
     "shareTooltip": "Drukuj i eksportuj",

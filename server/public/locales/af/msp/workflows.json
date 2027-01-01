@@ -27,7 +27,8 @@
     "close": "Sluit",
     "print": "Druk",
     "printOptions": "Drukopsies",
-    "printSelected": "Druk seleksie ({{count}})"
+    "printSelected": "Druk seleksie ({{count}})",
+    "exportTruncated": "Die lêer bevat slegs die eerste {{rows}} rye."
   },
   "runList": {
     "shareTooltip": "Druk en voer uit",

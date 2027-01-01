@@ -19,7 +19,8 @@ export async function GET(req: NextRequest) {
     return new NextResponse(result.body, {
       headers: {
         'Content-Type': result.contentType,
-        'Content-Disposition': `attachment; filename=\"${result.filename}\"`
+        'Content-Disposition': `attachment; filename=\"${result.filename}\"`,
+        ...(result.truncated ? { 'X-Export-Truncated': 'true' } : {})
       }
     });
   } catch (error) {

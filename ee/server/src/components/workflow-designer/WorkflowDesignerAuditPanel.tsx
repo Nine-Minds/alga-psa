@@ -10,6 +10,7 @@ import {
   exportWorkflowAuditLogsAction,
   listWorkflowAuditLogsAction,
 } from '@alga-psa/workflows/actions';
+import { workflowExportNotice } from './workflowExportNotice';
 import { mapWorkflowServerError } from './workflowServerErrors';
 
 type WorkflowAuditLogRecord = {
@@ -102,7 +103,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
       link.download = result.filename;
       link.click();
       window.URL.revokeObjectURL(url);
-      toast.success(t('audit.toasts.exportReady', { defaultValue: 'Audit export ready' }));
+      toast.success(workflowExportNotice(t, result, t('audit.toasts.exportReady', { defaultValue: 'Audit export ready' })));
     } catch (error) {
       toast.error(mapWorkflowServerError(t, error, t('audit.toasts.exportFailed', {
         defaultValue: 'Failed to export audit logs',

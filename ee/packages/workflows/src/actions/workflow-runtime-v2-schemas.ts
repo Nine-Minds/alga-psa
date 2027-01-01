@@ -15,6 +15,13 @@ const optionalPositiveInt = z.preprocess(
   z.number().int().positive().optional()
 );
 
+/** The most rows one list or export request may ask for. */
+export const WORKFLOW_LIST_MAX_ROWS = 5000;
+const rowLimit = z.preprocess(
+  (val) => (val === undefined || val === null || val === '' ? undefined : Number(val)),
+  z.number().int().positive().max(WORKFLOW_LIST_MAX_ROWS).optional()
+);
+
 const optionalNonNegativeInt = z.preprocess(
   (val) => (val === undefined || val === null || val === '' ? undefined : Number(val)),
   z.number().int().nonnegative().optional()
@@ -125,7 +132,7 @@ export const ListWorkflowRunsInput = z.object({
   search: z.string().min(1).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
-  limit: optionalPositiveInt.default(50),
+  limit: rowLimit.default(50),
   cursor: optionalNonNegativeInt.default(0),
   sort: z.enum(['started_at:desc', 'started_at:asc', 'updated_at:desc', 'updated_at:asc']).default('started_at:desc')
 });
@@ -188,7 +195,7 @@ export const ListWorkflowEventsInput = z.object({
   status: z.enum(['matched', 'unmatched', 'error']).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
-  limit: optionalPositiveInt.default(100),
+  limit: rowLimit.default(100),
   cursor: optionalNonNegativeInt.default(0)
 });
 
@@ -221,14 +228,14 @@ export const ListWorkflowRunLogsInput = z.object({
   runId: z.string().min(1),
   level: z.array(z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR'])).optional(),
   search: z.string().min(1).optional(),
-  limit: optionalPositiveInt.default(100),
+  limit: rowLimit.default(100),
   cursor: optionalNonNegativeInt.default(0)
 });
 
 export const ListWorkflowAuditLogsInput = z.object({
   tableName: z.enum(['workflow_definitions', 'workflow_runs']),
   recordId: z.string().min(1),
-  limit: optionalPositiveInt.default(100),
+  limit: rowLimit.default(100),
   cursor: optionalNonNegativeInt.default(0)
 });
 

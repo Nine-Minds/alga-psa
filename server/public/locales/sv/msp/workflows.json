@@ -27,7 +27,8 @@
     "close": "Stäng",
     "print": "Skriv ut",
     "printOptions": "Utskriftsalternativ",
-    "printSelected": "Skriv ut markerade ({{count}})"
+    "printSelected": "Skriv ut markerade ({{count}})",
+    "exportTruncated": "Filen innehåller bara de första {{rows}} raderna."
   },
   "runList": {
     "shareTooltip": "Skriv ut och exportera",

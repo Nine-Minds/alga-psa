@@ -27,7 +27,8 @@
     "close": "Cerrar",
     "print": "Imprimir",
     "printOptions": "Opciones de impresión",
-    "printSelected": "Imprimir seleccionados ({{count}})"
+    "printSelected": "Imprimir seleccionados ({{count}})",
+    "exportTruncated": "El archivo contiene solo las primeras {{rows}} filas."
   },
   "runList": {
     "shareTooltip": "Imprimir y exportar",

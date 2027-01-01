@@ -19,6 +19,7 @@ import {
   WORKFLOW_LAUNCH_SKIP_REASON_LABEL_KEYS,
   isWorkflowLaunchSkipReason
 } from '@alga-psa/workflows/lib/workflowLaunchSkipReasons';
+import { workflowExportNotice } from './workflowExportNotice';
 import { mapWorkflowServerError } from './workflowServerErrors';
 import {
   exportWorkflowEventsAction,
@@ -296,7 +297,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       link.download = result.filename;
       link.click();
       window.URL.revokeObjectURL(url);
-      toast.success(t('eventList.toasts.exportReady', { defaultValue: 'Event export ready' }));
+      toast.success(workflowExportNotice(t, result, t('eventList.toasts.exportReady', { defaultValue: 'Event export ready' })));
     } catch (error) {
       toast.error(mapWorkflowServerError(t, error, t('eventList.toasts.exportFailed', {
         defaultValue: 'Failed to export events',

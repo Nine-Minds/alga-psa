@@ -27,7 +27,8 @@
     "close": "Sluiten",
     "print": "Afdrukken",
     "printOptions": "Afdrukopties",
-    "printSelected": "Geselecteerde afdrukken ({{count}})"
+    "printSelected": "Geselecteerde afdrukken ({{count}})",
+    "exportTruncated": "Het bestand bevat alleen de eerste {{rows}} rijen."
   },
   "runList": {
     "shareTooltip": "Afdrukken en exporteren",
