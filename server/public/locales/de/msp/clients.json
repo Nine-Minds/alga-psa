@@ -1217,6 +1217,7 @@
     "thisClient": "Kunde"
   },
   "clientQuickView": {
+    "saveRetry": "Die Kundendaten konnten nicht gespeichert werden. Versuchen Sie es erneut.",
     "notFound": "Kunde nicht gefunden",
     "loadError": "Kundendetails konnten nicht geladen werden",
     "contactsLoadError": "Kundenkontakte konnten nicht geladen werden",

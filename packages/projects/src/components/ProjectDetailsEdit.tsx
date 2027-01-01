@@ -177,7 +177,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
     // Validate required fields
     const errors: string[] = [];
     if (project.project_name !== initialProject.project_name && !project.project_name?.trim()) {
-      errors.push(t('fields.projectName', 'Project Name'));
+      errors.push(t('fields.projectName', 'Project name'));
     }
     if (project.status !== initialProject.status && !project.status) {
       errors.push(t('fields.status', 'Status'));

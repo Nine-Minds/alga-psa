@@ -2811,6 +2811,7 @@
       "location": "Daar is tans geen toerusting by hierdie ligging nie."
     },
     "errors": {
+      "load": "Die toerusting kon nie gelaai word nie.",
       "permissionDenied": "U het nie toestemming om die toerusting in hierdie houer se besit te bekyk nie."
     },
     "sheet": {

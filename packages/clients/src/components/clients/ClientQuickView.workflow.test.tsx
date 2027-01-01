@@ -326,7 +326,7 @@ describe('ClientQuickView project drawer workflows', () => {
     const name = manager.getByLabelText('Location name');
     expect(name).toBeDisabled();
     expect(name).toHaveValue('');
-    fireEvent.change(manager.getByLabelText(/Address Line 1/), { target: { value: '99 New St' } });
+    fireEvent.change(manager.getByLabelText(/Address line 1/), { target: { value: '99 New St' } });
     fireEvent.change(manager.getByLabelText(/City/), { target: { value: 'Tacoma' } });
     fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
 
@@ -486,7 +486,7 @@ describe('ClientQuickView project drawer workflows', () => {
       expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
     }
     fireEvent.click(manager.getByRole('button', { name: 'Edit location' }));
-    expect(manager.getByLabelText(/Address Line 1/)).toBeDisabled();
+    expect(manager.getByLabelText(/Address line 1/)).toBeDisabled();
     fireEvent.change(manager.getByLabelText('Location name'), { target: { value: 'Updated HQ' } });
     fireEvent.click(manager.getByRole('button', { name: 'Save location' }));
     await waitFor(() => expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith(

@@ -2810,6 +2810,7 @@
       "location": "Aucun équipement actuellement détenu à cet emplacement."
     },
     "errors": {
+      "load": "Impossible de charger l’équipement.",
       "permissionDenied": "Vous n'avez pas l'autorisation de consulter l'équipement détenu."
     },
     "sheet": {

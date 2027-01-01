@@ -1,6 +1,7 @@
 'use client';
 
 import type { IProject } from '@alga-psa/types';
+import { Button } from '@alga-psa/ui/components/Button';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { projectClientPresentation } from '../lib/projectClientPresentation';
 import type { ProjectPickerClient } from '../actions/projectActions';
@@ -25,17 +26,19 @@ export function ProjectClientCell({
 
   return (
     <ClientNameCell clientId={visibleClient.client_id} clientName={clientName} logoUrl={presentation.logoUrl}>
-      <button
+      <Button
         id={`project-client-summary-${project.project_id}`}
         type="button"
+        variant="link"
+        size="sm"
         onClick={(event) => {
           event.stopPropagation();
           onOpenClient(visibleClient.client_id, project.project_id);
         }}
-        className="text-left whitespace-normal break-words text-[rgb(var(--color-primary-600))] hover:underline"
+        className="text-left whitespace-normal break-words font-normal"
       >
         {clientName}
-      </button>
+      </Button>
     </ClientNameCell>
   );
 }

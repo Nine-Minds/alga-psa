@@ -2810,6 +2810,7 @@
       "location": "Nessuna dotazione attualmente presente in questa sede."
     },
     "errors": {
+      "load": "Impossibile caricare la dotazione.",
       "permissionDenied": "Non disponi dell'autorizzazione per visualizzare la dotazione in uso."
     },
     "sheet": {

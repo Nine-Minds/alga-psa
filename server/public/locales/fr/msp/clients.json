@@ -1217,6 +1217,7 @@
     "thisClient": "client"
   },
   "clientQuickView": {
+    "saveRetry": "Impossible d’enregistrer les détails du client. Réessayez de les enregistrer.",
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
     "contactsLoadError": "Échec du chargement des contacts du client",

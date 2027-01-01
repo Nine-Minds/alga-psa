@@ -1217,6 +1217,7 @@
     "thisClient": "cliente"
   },
   "clientQuickView": {
+    "saveRetry": "No se pudieron guardar los detalles del cliente. Intente guardarlos de nuevo.",
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
     "contactsLoadError": "Error al cargar los contactos del cliente",

@@ -117,8 +117,8 @@ describe('ClientLocations quick-view authorization boundary', () => {
     render(<ClientLocations clientId="client-1" isEditing loadLocations={loadLocations} updateLocation={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
-    expect(await screen.findByLabelText('Address Line 1')).toBeTruthy();
-    expect((screen.getByLabelText('Address Line 1') as HTMLInputElement).value).toBe('');
+    expect(await screen.findByLabelText('Address line 1')).toBeTruthy();
+    expect((screen.getByLabelText('Address line 1') as HTMLInputElement).value).toBe('');
     expect((document.getElementById('email-input') as HTMLInputElement).value).toBe('');
     expect((document.querySelector('[data-automation-id="phone-input"] input') as HTMLInputElement | null)?.value ?? '').toBe('');
     expect(document.body.textContent).not.toContain('SECRET-EMAIL');
@@ -134,7 +134,7 @@ describe('ClientLocations quick-view authorization boundary', () => {
     render(<ClientLocations clientId="client-1" isEditing loadLocations={loadLocations} updateLocation={updateLocation} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location' }));
-    expect(screen.getByLabelText('Address Line 1')).toBeDisabled();
+    expect(screen.getByLabelText('Address line 1')).toBeDisabled();
     expect(screen.getByLabelText('City')).toBeDisabled();
     expect(document.getElementById('email-input')).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Location name'), { target: { value: 'HQ Updated' } });

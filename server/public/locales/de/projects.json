@@ -25,6 +25,8 @@
     "project": {
       "notFound": "Projekt nicht gefunden",
       "restrictedFields": "Es wurden keine Projektänderungen gespeichert. Ihre Berechtigungen schränken diese Felder ein ({{fields}}). Öffnen Sie den Editor erneut, um Ihre Zugriffsrechte zu aktualisieren.",
+      "contactReassignmentRestricted": "Es wurden keine Projektänderungen gespeichert. Bitten Sie jemanden, der den Projektkontakt bearbeiten darf, das Projekt neu zuzuweisen.",
+      "contactClientMismatch": "Entfernen Sie den Projektkontakt oder wählen Sie für den ausgewählten Kunden einen aktiven Kontakt aus, auf den Sie Zugriff haben.",
       "validationFailed": "Die Projektprüfung ist fehlgeschlagen. Bitte prüfen Sie die Projektdetails und versuchen Sie es erneut.",
       "invalidValue": "Einer der ausgewählten Projektwerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Einer der ausgewählten Projektdatensätze existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

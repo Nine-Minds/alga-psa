@@ -783,7 +783,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     
     // Validate required fields
     if (!isFieldDisabled('address_line1') && !formData.address_line1.trim()) {
-      errors.push(t('clients.locations.form.addressLine1', 'Address Line 1'));
+      errors.push(t('clients.locations.form.addressLine1', 'Address line 1'));
     }
     if (!isFieldDisabled('city') && !formData.city.trim()) {
       errors.push(t('clients.locations.form.city', 'City'));
@@ -1059,7 +1059,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             </div>
             
             <div {...addressLine1FieldProps}>
-              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address Line 1')}{!isFieldDisabled('address_line1') && ' *'}</Label>
+              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address line 1')}{!isFieldDisabled('address_line1') && ' *'}</Label>
               <Input
                 id="address-line1-input"
                 disabled={isFieldDisabled('address_line1')}

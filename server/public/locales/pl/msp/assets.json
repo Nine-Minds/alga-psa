@@ -2818,6 +2818,7 @@
       "location": "W tej lokalizacji nie znajduje się obecnie żaden sprzęt."
     },
     "errors": {
+      "load": "Nie udało się wczytać sprzętu.",
       "permissionDenied": "Nie masz uprawnień do przeglądania posiadanego sprzętu."
     },
     "sheet": {

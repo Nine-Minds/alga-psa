@@ -24,7 +24,9 @@
     },
     "project": {
       "notFound": "Project niet gevonden",
-      "restrictedFields": "Er zijn geen projectwijzigingen opgeslagen. Je machtigingen beperken deze velden ({{fields}}). Open de editor opnieuw om je toegangsrechten te vernieuwen.",
+      "restrictedFields": "Er zijn geen projectwijzigingen opgeslagen. Uw machtigingen beperken deze velden ({{fields}}). Open de editor opnieuw om uw toegangsrechten te vernieuwen.",
+      "contactReassignmentRestricted": "Er zijn geen projectwijzigingen opgeslagen. Vraag iemand die het projectcontact kan bewerken om het project opnieuw toe te wijzen.",
+      "contactClientMismatch": "Wis het projectcontact of selecteer een actief contact van de gekozen klant waartoe u toegang hebt.",
       "validationFailed": "De validatie van het project is mislukt. Controleer de projectgegevens en probeer het opnieuw.",
       "invalidValue": "Een van de geselecteerde projectwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "Een van de geselecteerde projectrecords bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",

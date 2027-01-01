@@ -2810,6 +2810,7 @@
       "location": "Esta ubicación no tiene equipamiento asignado actualmente."
     },
     "errors": {
+      "load": "No se pudo cargar el equipamiento.",
       "permissionDenied": "No tiene permiso para ver el equipamiento asignado."
     },
     "sheet": {

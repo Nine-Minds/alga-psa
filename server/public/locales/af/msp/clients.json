@@ -1217,6 +1217,7 @@
     "thisClient": "kliënt"
   },
   "clientQuickView": {
+    "saveRetry": "Die kliëntbesonderhede kon nie gestoor word nie. Probeer weer.",
     "notFound": "Kliënt nie gevind nie",
     "loadError": "Die kliëntbesonderhede kon nie gelaai word nie.",
     "contactsLoadError": "Die kliënt se kontakpersone kon nie gelaai word nie.",

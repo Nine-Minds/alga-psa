@@ -1217,6 +1217,7 @@
     "thisClient": "klant"
   },
   "clientQuickView": {
+    "saveRetry": "De klantgegevens konden niet worden opgeslagen. Probeer het opnieuw.",
     "notFound": "Klant niet gevonden",
     "loadError": "Kan klantgegevens niet laden",
     "contactsLoadError": "Klantcontacten konden niet worden geladen",

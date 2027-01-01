@@ -1277,6 +1277,7 @@
     "thisClient": "klient"
   },
   "clientQuickView": {
+    "saveRetry": "Nie udało się zapisać danych klienta. Spróbuj zapisać je ponownie.",
     "notFound": "Nie znaleziono klienta",
     "loadError": "Nie udało się załadować szczegółów klienta",
     "contactsLoadError": "Nie udało się załadować kontaktów klienta",

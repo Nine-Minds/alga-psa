@@ -130,8 +130,8 @@ export function HolderEquipmentSection({
   const printLabel = t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' });
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
     scopedSource ? equipment && (
-      <Button id={`${id}-print-sheet`} variant="ghost" size="sm" onClick={() => setScopedSheetOpen(true)}>
-        <Printer className="h-3.5 w-3.5 mr-1.5" />
+      <Button id={`${id}-print-sheet`} variant="ghost" size="sm" className="gap-toolbar" onClick={() => setScopedSheetOpen(true)}>
+        <Printer className="h-3.5 w-3.5" />
         {printLabel}
       </Button>
     ) : (
