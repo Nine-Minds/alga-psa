@@ -24,6 +24,7 @@ export * from './inventoryEvents';
 export * from './stockLowSignal';
 export * from './dashboardQueries';
 export * from './tenantCurrency';
+export * from './vendorCurrency';
 export * from './vendorErrors';
 export * from './vendors';
 export * from './vendorProducts';
