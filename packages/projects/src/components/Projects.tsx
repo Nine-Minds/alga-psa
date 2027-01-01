@@ -15,7 +15,7 @@ import { clientFilter, contactFilter, selectFilter, tagsFilter, userFilter } fro
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { ProjectClientCell } from './ProjectClientCell';
 import { projectTableClientIds } from '../lib/projectClientPresentation';
-import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, searchProjectClientsForPicker, isSavedProjectViewClientObsolete, getProjectTableClients, type ProjectPickerClient } from '../actions/projectActions';
+import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, searchProjectClientsForPicker, isSavedProjectViewClientObsolete, getProjectTableClients } from '../actions/projectActions';
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagManager } from '@alga-psa/tags/components';
@@ -36,6 +36,7 @@ import { deadlineFilter } from './DeadlineFilter';
 import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
+import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 import { ClientPickerSearchProvider } from '@alga-psa/ui/context/ClientPickerSearchContext';
 import {
   ListCard,
@@ -121,7 +122,7 @@ export default function Projects(props: ProjectsProps) {
 function ProjectsList({ initialProjects, initialListViews, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
   const [visibleClientIds, setVisibleClientIds] = useState<string[]>([]);
-  const [projectClientMetadata, setProjectClientMetadata] = useState<ProjectPickerClient[]>([]);
+  const [projectClientMetadata, setProjectClientMetadata] = useState<ClientPickerOption[]>([]);
   const handleVisibleProjects = useCallback((rows: IProject[]) => {
     const ids = projectTableClientIds(rows).sort();
     setVisibleClientIds((previous) =>

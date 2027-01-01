@@ -4,7 +4,7 @@ import type { IProject } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { projectClientPresentation } from '../lib/projectClientPresentation';
-import type { ProjectPickerClient } from '../actions/projectActions';
+import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 
 export function ProjectClientCell({
   project,
@@ -12,7 +12,7 @@ export function ProjectClientCell({
   onOpenClient,
 }: {
   project: IProject;
-  clients: ProjectPickerClient[];
+  clients: ClientPickerOption[];
   onOpenClient?: (clientId: string, projectId: string) => void;
 }) {
   const presentation = projectClientPresentation(project, clients);

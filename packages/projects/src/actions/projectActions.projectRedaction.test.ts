@@ -101,7 +101,10 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));
+vi.mock('@alga-psa/tags/actions/tagActions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/tags/actions/tagActions')>()),
+  findTagsByEntityIds: async () => [],
+}));
 vi.mock('../../../clients/src/lib/authHelpers', () => ({ hasPermissionAsync: async () => true }));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createClientAccessDecider: async () => async () => ({ allowed: true, redactedFields: [] }),

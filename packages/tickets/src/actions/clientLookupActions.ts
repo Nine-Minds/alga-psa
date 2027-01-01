@@ -82,8 +82,8 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
   const { billingVisible } = await assertInternalClientRowAccess(user);
   const { knex } = await createTenantKnex();
 
-  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'clients');
-  const decideClientRead = await createClientAccessDecider(knex, tenant, user);
+  const scope = await scopeFor(knex, tenant, user);
+  const narrowing = await scope.narrowing('client', 'clients');
   const client = await withTransaction(knex, async (trx: Knex.Transaction) => {
     return getClientByIdModel(trx, tenant, clientId, { narrowQuery: (query) => { narrowing.apply(query); } });
   });
@@ -93,7 +93,9 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
     return null;
   }
 
-  const decision = await decideClientRead(client);
+  const decision = scope.hasRecordPolicies === false
+    ? { allowed: true, redactedFields: [] }
+    : await (await createClientAccessDecider(knex, tenant, user))(client);
   if (!decision.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return null;
 
   const contactId = client.properties?.primary_contact_id;
@@ -102,14 +104,13 @@ export const getClientById = withAuth(async (user, { tenant }, clientId: string)
     && !contactFields.some(field => isClientQuickViewFieldHidden(decision.redactedFields, field))
     && await hasPermission(user, 'contact', 'read', knex)
     ? await withTransaction(knex, async (trx) => {
-      const scope = await scopeFor(trx, tenant, user);
       const narrowing = await scope.narrowing('contact', 'contacts');
       const query = tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId, client_id: clientId })
         .whereRaw('coalesce(is_inactive, false) = false');
       const row = await narrowing.apply(query).first<{ contact_name_id: string; full_name: string; client_id: string }>(
         'contact_name_id', 'full_name', 'client_id'
       );
-      if (!row) return null;
+      if (!row || scope.hasRecordPolicies === false) return row ?? null;
       const decide = await createContactReadDecider(trx, tenant, user);
       const result = await decide(row);
       return result.allowed && !isContactIdentityHidden(result.redactedFields) ? row : null;
@@ -430,20 +431,23 @@ export const searchClientsForPicker = withAuth(async (
   const { knex } = await createTenantKnex();
 
   // Resolved before the picker opens its own transaction; the predicate is applied inside its query.
-  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+  const scope = await scopeFor(knex, tenant, user);
+  const narrowing = await scope.narrowing('client', 'c');
+  const hasRecordPolicies = scope.hasRecordPolicies !== false;
+  const needsMatchProjection = hasRecordPolicies || !billingVisible;
   const redactionsById = new Map<string, string[]>();
   const isLookup = Boolean(params.ids?.length);
   const { clients, total } = await searchClientsForPickerModel(knex, tenant, user, params, {
     narrowQuery: (query) => { narrowing.apply(query); },
-    includeLogos: false,
-    includeNameMatches: true,
-    filterClientIds: async (ids, trx, nameMatches) => {
-      const decide = await createClientAccessDecider(trx, tenant, user);
+    includeLogos: !needsMatchProjection,
+    includeNameMatches: needsMatchProjection,
+    filterClientIds: needsMatchProjection ? async (ids, trx, nameMatches) => {
+      const decide = hasRecordPolicies ? await createClientAccessDecider(trx, tenant, user) : null;
       const allowed = new Set<string>();
       // Bound concurrent decisions while evaluating the full matching set.
       for (let offset = 0; offset < ids.length; offset += 100) {
         await Promise.all(ids.slice(offset, offset + 100).map(async (client_id) => {
-          const decision = await decide({ client_id });
+          const decision = decide ? await decide({ client_id }) : { allowed: true, redactedFields: [] };
           const hidden = (field: string) => isClientQuickViewFieldHidden(decision.redactedFields, field);
           if (!decision.allowed || hidden('client_id')) return;
           // The full search index includes billing and location data. A restricted match
@@ -460,10 +464,10 @@ export const searchClientsForPicker = withAuth(async (
         }));
       }
       return allowed;
-    },
+    } : undefined,
   });
   const allowedClients = clients.flatMap((client) => {
-    const redactedFields = redactionsById.get(client.client_id);
+    const redactedFields = needsMatchProjection ? redactionsById.get(client.client_id) : [];
     return redactedFields ? [{ client, redactedFields }] : [];
   });
   const tagEligible = allowedClients.filter(({ redactedFields }) =>
@@ -478,7 +482,7 @@ export const searchClientsForPicker = withAuth(async (
       client_name: client.client_name,
       client_type: client.client_type,
       is_inactive: Boolean(client.is_inactive),
-      logoUrl: null,
+      logoUrl: needsMatchProjection ? null : client.logoUrl ?? null,
       displayTags: tagsByClientId.get(client.client_id) ?? [],
     });
     return projected ? [projected] : [];

@@ -193,7 +193,7 @@ export function HolderEquipmentSection({
               <div className="divide-y divide-[rgb(var(--color-border-100))]">
                 {assets.map((row) => {
                   const dueDate = formatExpectedCheckinDate(row.expected_checkin_at);
-                  const acceptanceVariant = acceptanceBadgeVariant(row.acceptance_state);
+                  const acceptanceVariant = row.acceptance_state && acceptanceBadgeVariant(row.acceptance_state);
                   const statusLabel = renderAssetStatus(row);
 
                   if (assetCheckoutFlag && row.holder_kind && row.holder_id) {
@@ -219,7 +219,7 @@ export function HolderEquipmentSection({
                                 {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
                               </Badge>
                             )}
-                            {acceptanceVariant && (
+                            {acceptanceVariant && row.acceptance_state && (
                               <Badge variant={acceptanceVariant} size="sm">
                                 {acceptanceStateLabel(t, row.acceptance_state)}
                               </Badge>
@@ -274,7 +274,7 @@ export function HolderEquipmentSection({
                               {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
                             </Badge>
                           )}
-                          {acceptanceVariant && (
+                          {acceptanceVariant && row.acceptance_state && (
                             <Badge variant={acceptanceVariant} size="sm">
                               {acceptanceStateLabel(t, row.acceptance_state)}
                             </Badge>

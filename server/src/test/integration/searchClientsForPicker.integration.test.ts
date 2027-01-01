@@ -17,6 +17,8 @@ vi.mock('@alga-psa/auth', () => ({
     fn({ user_id: context.userId, tenant: context.tenant, user_type: context.userType }, { tenant: context.tenant }, ...args),
   withAuthCheck: (fn: any) => fn,
   hasPermission: vi.fn(async () => context.allowed),
+  checkMultiplePermissions: vi.fn(async (_user, checks: Array<{ resource: string; action: string }>) =>
+    checks.map((check) => ({ ...check, granted: context.allowed }))),
   preCheckDeletion: vi.fn(),
   localizeActionError: async (error: any) => error,
 }));
@@ -188,7 +190,11 @@ it('rejects callers without client:read', async () => {
 it('tickets-local action returns the same results as the clients action for internal users', async () => {
   const fromClients = await searchClientsForPicker({ search: 'acme', pageSize: 5 });
   const fromTickets = await searchClientsForPickerFromTickets({ search: 'acme', pageSize: 5 });
-  expect(fromTickets).toEqual(fromClients);
+  expect(fromTickets).toEqual({
+    total: fromClients.total,
+    clients: fromClients.clients.map(({ client_id, client_name, client_type, is_inactive, logoUrl, displayTags }) =>
+      ({ client_id, client_name, client_type, is_inactive, logoUrl, displayTags })),
+  });
   expect(names(fromTickets).length).toBeGreaterThan(0);
 });
 

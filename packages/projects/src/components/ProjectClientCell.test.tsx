@@ -21,7 +21,7 @@ describe('ProjectClientCell', () => {
   it('opens the full client quick view by authorized ID when the project row exposes its client name', () => {
     const openClient = vi.fn();
     render(<ProjectClientCell
-      project={{ project_id: 'project-1', client_id: 'client-1', client_name: 'Acme' } as unknown as IProject}
+      project={{ project_id: 'project-1', client_id: 'client-1', client_name: 'Acme', client_logo_url: '/acme.png' } as unknown as IProject}
       clients={[client]}
       onOpenClient={openClient}
     />);

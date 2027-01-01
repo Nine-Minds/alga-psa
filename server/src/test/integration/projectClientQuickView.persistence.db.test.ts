@@ -1,3 +1,5 @@
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { NextRequest } from 'next/server';
 import { GET } from '../../app/api/clients/quick-view/contacts/route';
 import { runWithTenant } from '@alga-psa/db';
@@ -9,12 +11,15 @@ import {
   createInventoryTestTenant,
   getInventoryTestDatabaseConnection,
 } from '../../../../packages/inventory/src/test-utils/inventoryTestDatabase';
-import { getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientQuickViewTags, updateProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
+import { getProject, getProjects, getProjectDetails, getProjectMetadata, loadProjectListItemsByIds, getProjectClientLocationEquipment, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientQuickViewTags, updateProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
 
 const state = vi.hoisted(() => ({
   tenant: '',
   user: { user_id: '', user_type: 'internal', roles: [], tenant: '' },
   hideBilling: false,
+  contactRead: true,
+  projectFields: [] as string[],
+  assetFields: [] as string[],
   hiddenTagFields: [] as string[],
   hiddenContactFields: [] as string[],
   afterNextTransaction: undefined as (() => Promise<void>) | undefined,
@@ -39,7 +44,37 @@ vi.mock('@alga-psa/auth', () => {
     runWithTenant(state.tenant, () => run(state.user, { tenant: state.tenant }, ...args));
   return { AuthenticationError: class AuthenticationError extends Error {}, withAuth: wrap, withOptionalAuth: wrap, hasPermission: async () => true };
 });
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: async (_user: unknown, resource: string, action: string) =>
+    resource === 'contact' && action === 'read' ? state.contactRead : true,
+}));
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
+  getAllUsersBasic: async () => [],
+  findUserById: async () => null,
+}));
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/projectReadAuthorization')>();
+  return {
+    ...actual,
+    createProjectActionDecider: async (...args: Parameters<typeof actual.createProjectActionDecider>) => {
+      const decide = await actual.createProjectActionDecider(...args);
+      return async (project: Parameters<typeof decide>[0]) => {
+        const decision = await decide(project);
+        return { ...decision, redactedFields: [...decision.redactedFields, ...state.projectFields] };
+      };
+    },
+  };
+});
+vi.mock('@alga-psa/authorization/assetReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/assetReadAuthorization')>();
+  return {
+    ...actual,
+    authorizeReadableAssets: async (...args: Parameters<typeof actual.authorizeReadableAssets>) =>
+      (await actual.authorizeReadableAssets(...args)).map(({ asset, redactedFields }) => ({
+        asset, redactedFields: [...redactedFields, ...state.assetFields],
+      })),
+  };
+});
 vi.mock('@alga-psa/authorization/clientReadAuthorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/authorization/clientReadAuthorization')>();
   return {
@@ -109,6 +144,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   state.hideBilling = false;
+  state.contactRead = true;
+  state.projectFields = [];
+  state.assetFields = [];
   state.hiddenTagFields = [];
   state.hiddenContactFields = [];
   clientId = randomUUID();
@@ -137,6 +175,12 @@ afterEach(async () => {
   state.afterNextTransaction = undefined;
   const tenant = state.tenant;
   await otherDb.transaction(async (trx) => {
+    const phases = await trx('project_phases').where({ tenant, project_id: projectId }).pluck('phase_id');
+    const tasks = await trx('project_tasks').where({ tenant }).whereIn('phase_id', phases).pluck('task_id');
+    await trx('task_resources').where({ tenant }).whereIn('task_id', tasks).delete();
+    await trx('task_checklist_items').where({ tenant }).whereIn('task_id', tasks).delete();
+    await trx('project_tasks').where({ tenant }).whereIn('task_id', tasks).delete();
+    await trx('project_phases').where({ tenant }).whereIn('phase_id', phases).delete();
     await trx('projects').where({ tenant, project_id: projectId }).delete();
     await trx('clients').where({ tenant, client_id: clientId }).update({ billing_contact_id: null });
     await trx('contacts').where({ tenant, client_id: clientId }).delete();
@@ -265,5 +309,162 @@ it.each([
   } finally {
     await otherDb('tag_definitions').where({ tenant, tagged_type: 'client' })
       .whereIn('tag_text', [tagText, tagWriteText]).delete();
+  }
+});
+
+it.each(['no permission', 'hidden name', 'unrestricted'] as const)(
+  'projects the assigned contact on every project response for %s', async (access) => {
+    await otherDb('projects').where({ tenant: state.tenant, project_id: projectId })
+      .update({ contact_name_id: newContact });
+    state.contactRead = access !== 'no permission';
+    state.hiddenContactFields = access === 'hidden name' ? ['contacts.full_name'] : [];
+
+    const initial = await getProjects();
+    const refreshed = await loadProjectListItemsByIds([projectId]);
+    const single = await getProject(projectId);
+    const metadata = await getProjectMetadata(projectId);
+    const detail = await getProjectDetails(projectId);
+    expect(Array.isArray(initial)).toBe(true);
+    for (const row of [
+      Array.isArray(initial) && initial.find((project) => project.project_id === projectId),
+      'projects' in refreshed && refreshed.projects[0],
+      single, 'project' in metadata && metadata.project, 'project' in detail && detail.project,
+    ]) {
+      expect.soft(row).toMatchObject({ project_id: projectId });
+      if (access === 'unrestricted') {
+        expect.soft(row).toMatchObject({ contact_name_id: newContact, contact_name: 'Billing contact 1' });
+      } else {
+        expect.soft(row).not.toHaveProperty('contact_name_id');
+        expect.soft(row).not.toHaveProperty('contact_name');
+      }
+    }
+    if (access !== 'unrestricted') {
+      for (const response of [metadata, detail]) {
+        expect.soft(JSON.stringify(response)).not.toContain(newContact);
+        expect.soft(JSON.stringify(response)).not.toContain('Billing contact 1');
+      }
+    }
+  },
+);
+
+it.each(['unrestricted', 'no permission', 'outside scope', 'within scope'] as const)(
+  'applies the initial tag read policy to refreshed rows for %s', async (access) => {
+    const { tenant, user: { user_id: actorUserId } } = state;
+    const definitionId = randomUUID();
+    const mappingId = randomUUID();
+    const tagText = 'Project scoped label';
+    await otherDb.transaction(async (trx) => {
+      await trx('tag_definitions').insert({ tenant, tag_id: definitionId, tagged_type: 'project', tag_text: tagText });
+      await trx('tag_mappings').insert({ tenant, mapping_id: mappingId, tag_id: definitionId, tagged_id: projectId, tagged_type: 'project' });
+    });
+    const originalUser = state.user;
+    try {
+      if (access !== 'unrestricted') {
+        const userId = randomUUID();
+        await otherDb('users').insert({ tenant, user_id: userId, user_type: 'internal', username: userId, email: `${userId}@example.invalid`, hashed_password: 'unused' });
+        state.user = { ...state.user, user_id: userId };
+        if (access === 'outside scope' || access === 'within scope') {
+          await otherDb.transaction(async (trx) => {
+            const { role_id } = await trx('user_roles').where({ tenant, user_id: actorUserId }).first('role_id');
+            await trx('user_roles').insert({ tenant, role_id, user_id: userId });
+            const allowedClient = await trx('clients').where({ tenant }).whereNot('client_id', clientId).first('client_id');
+            const bundle = await createAuthorizationBundle(trx, { tenant, name: userId, actorUserId });
+            const revision = { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId };
+            await upsertBundleRule(trx, { ...revision, resourceType: 'tag', action: 'read',
+              templateKey: 'selected_clients', config: { selectedClientIds: [access === 'within scope' ? clientId : allowedClient.client_id] },
+            });
+            await publishBundleRevision(trx, revision);
+            await createBundleAssignment(trx, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId });
+          });
+        }
+      }
+      const initial = await findTagsByEntityIds([projectId], 'project');
+      const refreshed = await loadProjectListItemsByIds([projectId]);
+      expect(refreshed).toMatchObject({ projects: [expect.objectContaining({ project_id: projectId })] });
+      const tags = 'metadata' in refreshed ? refreshed.metadata.projectTags[projectId] ?? [] : [];
+      expect(tags).toEqual(Array.isArray(initial) ? initial : []);
+      if (access === 'unrestricted' || access === 'within scope') expect(tags).toContainEqual(expect.objectContaining({ tag_id: mappingId, tag_text: tagText }));
+      else {
+        expect(JSON.stringify(refreshed)).not.toContain(mappingId);
+        expect(JSON.stringify(refreshed)).not.toContain(tagText);
+      }
+    } finally {
+      state.user = originalUser;
+      await otherDb('tag_mappings').where({ tenant, mapping_id: mappingId }).delete();
+      await otherDb('tag_definitions').where({ tenant, tag_id: definitionId }).delete();
+    }
+  },
+);
+
+it.each([
+  { fields: ['project_tasks.checklist_items'], checklist: false, resources: true, columns: true },
+  { fields: ['project_tasks.resources'], checklist: true, resources: false, columns: true },
+  { fields: ['task_checklist_items.item_name', 'task_resources.role'], checklist: true, resources: true, columns: false },
+  { fields: [], checklist: true, resources: true, columns: true },
+])('honors task and child fields in project detail ($fields)', async ({ fields, checklist, resources, columns }) => {
+  const { tenant, user: { user_id: userId } } = state;
+  const phaseId = randomUUID();
+  const taskId = randomUUID();
+  const resourceId = randomUUID();
+  await otherDb.transaction(async (trx) => {
+    await trx('project_phases').insert({ tenant, phase_id: phaseId, project_id: projectId, phase_name: 'Phase',
+      status: 'open', order_number: 1, wbs_code: 'phase-1' });
+    await trx('project_tasks').insert({ tenant, task_id: taskId, phase_id: phaseId, task_name: 'Task', wbs_code: 'task-1' });
+    await trx('task_checklist_items').insert({ tenant, checklist_item_id: randomUUID(), task_id: taskId, item_name: 'Checklist text', completed: false, order_number: 1 });
+    await trx('users').insert({ tenant, user_id: resourceId, user_type: 'internal', username: resourceId, email: `${resourceId}@example.invalid`, hashed_password: 'unused' });
+    await trx('task_resources').insert({ tenant, assignment_id: randomUUID(), task_id: taskId, assigned_to: userId, additional_user_id: resourceId, role: 'Resource role' });
+  });
+  state.projectFields = fields;
+  const detail = await getProjectDetails(projectId);
+  expect(detail).toMatchObject({ tasks: [expect.objectContaining({ task_id: taskId })] });
+  const task = 'tasks' in detail ? detail.tasks[0] : undefined;
+  if (checklist) {
+    expect(task?.checklist_items).toHaveLength(1);
+    expect(task?.checklist_items?.[0].item_name).toBe(columns ? 'Checklist text' : undefined);
+  } else expect(task).not.toHaveProperty('checklist_items');
+  if (resources) {
+    expect(task?.resources).toHaveLength(1);
+    expect(task?.resources?.[0].role).toBe(columns ? 'Resource role' : undefined);
+  } else expect(task).not.toHaveProperty('resources');
+});
+
+it.each([false, true])('projects real location checkout rows with restrictions %s', async (restricted) => {
+  const { tenant } = state;
+  const locationId = randomUUID();
+  const assetIds = [randomUUID(), randomUUID()];
+  const checkedOutAt = '2025-10-01T14:00:00.000Z';
+  const due = '2025-10-10T14:00:00.000Z';
+  await otherDb.transaction(async (trx) => {
+    await trx('client_locations').insert({ tenant, client_id: clientId, location_id: locationId, location_name: 'Test site', address_line1: '1 Test Way', city: 'Test City', country_code: 'US', country_name: 'United States', is_active: true });
+    await insertTestAssets(trx, assetIds.map((asset_id, index) => ({
+      tenant, asset_id, client_id: clientId, asset_type: 'workstation', asset_tag: asset_id, name: `Asset ${index}`, status: 'active',
+    })));
+    await trx('checkouts').insert(assetIds.map((id, index) => ({
+      tenant, checkout_id: randomUUID(), item_kind: 'asset', item_id: id, quantity: 1,
+      holder_kind: index === 0 ? 'location' : 'asset', holder_id: index === 0 ? locationId : assetIds[0],
+      client_id: clientId, source: 'manual', state: 'open', checked_out_at: checkedOutAt,
+      expected_checkin_at: due, acceptance_state: 'accepted', checkout_note: `Checkout note ${index}`,
+    })));
+  });
+  try {
+    state.assetFields = restricted ? ['checkouts.checked_out_at', 'expected_checkin_at', 'acceptance_state', 'checkouts.checkout_note'] : [];
+    const result = await getProjectClientLocationEquipment(clientId, locationId, projectId);
+    expect(result).toMatchObject({ holder: { holder_name: 'Test site' }, assets: expect.any(Array) });
+    const assets = 'assets' in result ? result.assets : [];
+    expect(assets).toHaveLength(2);
+    for (const [index, id] of assetIds.entries()) {
+      expect(assets.find((asset) => asset.asset_id === id)).toMatchObject({
+        held_via_asset_id: index === 0 ? null : assetIds[0],
+        checked_out_at: restricted ? null : checkedOutAt,
+        expected_checkin_at: restricted ? null : due,
+        acceptance_state: restricted ? null : 'accepted',
+        checkout_note: restricted ? null : `Checkout note ${index}`,
+        ...(restricted ? { is_overdue: false } : {}),
+      });
+    }
+  } finally {
+    await otherDb('checkouts').where({ tenant }).whereIn('item_id', assetIds).delete();
+    await otherDb('assets').where({ tenant }).whereIn('asset_id', assetIds).delete();
+    await otherDb('client_locations').where({ tenant, location_id: locationId }).delete();
   }
 });

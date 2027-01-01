@@ -62,13 +62,12 @@ import {
   buildProjectClosedPayload,
 } from '@alga-psa/workflow-streams';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
-import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
+import { findTagsByEntityId, findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import { attachDisplayTags } from '@alga-psa/tags/lib/displayTags';
 import { deleteEntityTags, deleteEntitiesTags } from '@alga-psa/tags/lib/tagCleanup';
 import { actionError, isActionMessageError, isActionPermissionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ITag } from '@alga-psa/types';
-import TagMapping from '@alga-psa/tags/models/tagMapping';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
@@ -376,15 +375,8 @@ async function readProjectDetail(trx: Knex.Transaction, tenant: string, user: IU
     if (!projected) throw new Error('Permission denied: Cannot read project');
     const assignee = showAssignedUser && assigned_to ? await findUserById(assigned_to) : null;
     const assignedUser = assignee ? { ...projectUserForPicker(assignee), roles: [] } : null;
-    const contactId = projected.contact_name_id;
-    const [authorizedContact] = projected.client_id && contactId && projected.contact_name
-        ? await loadQuickViewContacts(trx, tenant, user, projected.client_id, [], [contactId])
-        : [];
-    const contact = authorizedContact ? { full_name: authorizedContact.full_name } : undefined;
-    if (contactId && !contact) {
-        delete projected.contact_name;
-        delete projected.contact_name_id;
-    }
+    await projectAssignedContacts(trx, tenant, user, [projected]);
+    const contact = projected.contact_name ? { full_name: projected.contact_name } : undefined;
     return { project: projected, assignedUser, contact, projectRedactions: decision.redactedFields };
 }
 
@@ -612,15 +604,18 @@ export const isSavedProjectViewClientObsolete = withAuth(async (user, { tenant }
 });
 
 /** Table decoration for clients referenced by visible project rows. */
-export const getProjectTableClients = withAuth(async (user, { tenant }, ids: string[]): Promise<ProjectPickerClient[]> => {
+export const getProjectTableClients = withAuth(async (user, { tenant }, ids: string[]): Promise<ClientPickerOption[]> => {
   if (!ids.length) return [];
-  return loadProjectPickerClients(tenant, user, [...new Set(ids)].slice(0, 100));
-});
-
-async function loadProjectPickerClients(tenant: string, user: IUserWithRoles, ids?: string[]): Promise<ProjectPickerClient[]> {
   const { knex } = await createTenantKnex();
   const clients = await withTransaction(knex, (trx: Knex.Transaction) =>
-    getAuthorizedProjectPickerClients(trx, tenant, user, ids));
+    getAuthorizedProjectPickerClients(trx, tenant, user, [...new Set(ids)].slice(0, 100)));
+  return clients.map(({ client }) => client);
+});
+
+async function loadProjectPickerClients(tenant: string, user: IUserWithRoles): Promise<ProjectPickerClient[]> {
+  const { knex } = await createTenantKnex();
+  const clients = await withTransaction(knex, (trx: Knex.Transaction) =>
+    getAuthorizedProjectPickerClients(trx, tenant, user));
   return attachProjectPickerLogos(tenant, clients);
 }
 
@@ -634,8 +629,10 @@ async function attachProjectPickerLogos(
 
   // Redact identity-derived presentation before logo hydration: a policy that hides a client's
   // name or logo must not trigger a lookup for that client's stored image.
+  const canReadLogo = (fields: readonly string[]) =>
+    !['logoUrl', 'client_logo_url'].some(field => isClientQuickViewFieldHidden(fields, field));
   const logoEligibleIds = clients
-    .filter(({ redactedFields }) => !isClientQuickViewFieldHidden(redactedFields, 'logoUrl'))
+    .filter(({ redactedFields }) => canReadLogo(redactedFields))
     .map(({ client }) => client.client_id);
   const logoUrlsMap = logoEligibleIds.length > 0
     ? await getClientLogoUrlsBatch(logoEligibleIds, tenant)
@@ -643,7 +640,7 @@ async function attachProjectPickerLogos(
 
   return clients.map(({ client, redactedFields }) => ({
     ...client,
-    logoUrl: isClientQuickViewFieldHidden(redactedFields, 'logoUrl') ? null : logoUrlsMap.get(client.client_id) ?? null,
+    logoUrl: canReadLogo(redactedFields) ? logoUrlsMap.get(client.client_id) ?? null : null,
   }));
 }
 
@@ -831,13 +828,14 @@ async function loadQuickViewContacts(
   clientFields: readonly string[], ids?: string[],
 ): Promise<ClientQuickViewContactOption[]> {
   if (PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(clientFields, field))) return [];
-  return loadReadableContactOptions(trx, tenant, user, { clientId, ids });
+  const contacts = await loadReadableContactOptions(trx, tenant, user, { clientId, ids });
+  return contacts.map(({ contact_name_id, full_name, email }) => ({ contact_name_id, full_name, email }));
 }
 
 async function loadReadableContactOptions(
   trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
-  selection: { clientId: string; ids?: string[] } | { assignedContactId: string; lock: boolean },
-): Promise<ClientQuickViewContactOption[]> {
+  selection: { clientId: string; ids?: string[] } | { assignedContactIds: string[]; includeInactive?: boolean; lock?: boolean },
+): Promise<Array<ClientQuickViewContactOption & { client_id: string }>> {
   if (!await hasPermission(user, 'contact', 'read', trx)) return [];
 
   const scope = await createClientScopeContext(trx, tenant, user);
@@ -851,9 +849,10 @@ async function loadReadableContactOptions(
   facade.tenantJoin(query, 'clients', 'contacts.client_id', 'clients.client_id');
   (await scope.narrowing('client', 'clients')).apply(query);
   (await scope.narrowing('contact', 'contacts')).apply(query);
-  if ('assignedContactId' in selection) {
+  if ('assignedContactIds' in selection) {
     // An existing assignment is editable if the contact is readable at its current client.
-    query.where('contacts.contact_name_id', selection.assignedContactId);
+    query.whereIn('contacts.contact_name_id', selection.assignedContactIds);
+    if (!selection.includeInactive) query.whereRaw('coalesce(contacts.is_inactive, false) = false');
     if (selection.lock) query.forShare('contacts');
   } else {
     query.where('contacts.client_id', selection.clientId)
@@ -873,10 +872,32 @@ async function loadReadableContactOptions(
     return {
       contact_name_id: row.contact_name_id,
       full_name: row.full_name,
+      client_id: row.client_id,
       email: hidden('email') ? null : row.email,
     };
   }));
   return options.filter((option) => option !== null);
+}
+
+/** The project decision must preserve both lookup keys before resolving the readable contact. */
+async function projectAssignedContacts(
+    trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projects: IProject[],
+): Promise<void> {
+    const ids = [...new Set(projects.flatMap(project =>
+        project.client_id && project.contact_name_id && project.contact_name ? [project.contact_name_id] : [],
+    ))];
+    const options = ids.length ? await loadReadableContactOptions(trx, tenant, user, { assignedContactIds: ids }) : [];
+    const readable = new Map(options.map(contact => [contact.contact_name_id, contact]));
+    for (const project of projects) {
+        const contact = project.contact_name_id && readable.get(project.contact_name_id);
+        const name = contact && contact.client_id === project.client_id ? contact.full_name : undefined;
+        if (project.contact_name_id && (!project.client_id || !project.contact_name || !name)) {
+            delete project.contact_name_id;
+            delete project.contact_name;
+        } else if (name) {
+            project.contact_name = name;
+        }
+    }
 }
 
 function isLocationResourceFieldHidden(fields: readonly string[], resource: 'contacts' | 'equipment') {
@@ -934,6 +955,11 @@ async function canReadQuickViewEquipment(trx: Knex.Transaction, user: IUserWithR
     && await hasPermission(user, 'asset', 'read', trx);
 }
 
+function isCheckoutFieldHidden(field: string, redactions: readonly string[]): boolean {
+  return isRecordFieldHidden('asset', field, redactions)
+    || isReadFieldHidden(redactions, [`checkouts.${field}`]);
+}
+
 /** Equipment requests recheck the same source and location used to render the card. */
 export const getProjectClientLocationEquipment = withAuth(async (
   user, { tenant }, clientId: string, locationId: string, sourceProjectId?: string,
@@ -957,6 +983,7 @@ export const getProjectClientLocationEquipment = withAuth(async (
     if (!location) return denied();
 
     const assetContext = await createAssetReadContext(trx, tenant, user);
+    const checkoutFieldsByAsset = new Map<string, readonly string[]>();
     const equipment = await loadHolderEquipment(trx, tenant, 'location', locationId, {
       filterReadableAssets: async (candidates) => {
         const readable = await authorizeReadableAssets(trx, tenant, assetContext,
@@ -967,6 +994,7 @@ export const getProjectClientLocationEquipment = withAuth(async (
           if (hidden('asset_id') || hidden('client_id')
             || isRecordFieldHidden('asset', 'holder', redactedFields)
             || isRecordFieldHidden('asset', 'physical_location', redactedFields)) return [];
+          checkoutFieldsByAsset.set(asset.asset_id, redactions);
           // Project before traversal, so a parent display value cannot bypass masking via its children.
           return [{
             ...asset,
@@ -976,8 +1004,8 @@ export const getProjectClientLocationEquipment = withAuth(async (
             ...(hidden('serial_number') ? { serial_number: null } : {}),
             ...(hidden('status') || hidden('asset_status') ? { asset_status: null } : {}),
             ...(hidden('client_name') || isClientQuickViewFieldHidden(fields, 'client_name') ? { client_name: null } : {}),
-            ...(hidden('checkout_note') ? { checkout_note: null } : {}),
-            ...(hidden('expected_checkin_at') ? { expected_checkin_at: null } : {}),
+            ...(isCheckoutFieldHidden('checkout_note', redactions) ? { checkout_note: null } : {}),
+            ...(isCheckoutFieldHidden('expected_checkin_at', redactions) ? { expected_checkin_at: null } : {}),
           }];
         });
       },
@@ -999,9 +1027,15 @@ export const getProjectClientLocationEquipment = withAuth(async (
         email: isClientLocationFieldHidden(fields, 'email') ? null : equipment.holder.email,
         location_address: locationAddress,
       },
-      assets: equipment.assets.map((asset) => ({
-        ...asset, holder_name: asset.holder_kind === 'location' ? holderName : asset.holder_name,
-      })),
+      assets: equipment.assets.map((asset) => {
+        const redactions = checkoutFieldsByAsset.get(asset.asset_id) ?? fields;
+        return {
+          ...asset,
+          checked_out_at: isCheckoutFieldHidden('checked_out_at', redactions) ? null : asset.checked_out_at,
+          acceptance_state: isCheckoutFieldHidden('acceptance_state', redactions) ? null : asset.acceptance_state,
+          holder_name: asset.holder_kind === 'location' ? holderName : asset.holder_name,
+        };
+      }),
       license_seats: licenseSeats,
       summary: { ...equipment.summary, license_seat_count: licenseSeats.length },
     };
@@ -1310,14 +1344,14 @@ export const getProjects = withAuth(async (user, { tenant }): Promise<IProject[]
         const denied = await checkPermission(user, 'project', 'read', knex);
         if (denied) return denied;
 
-        const projects = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const list = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const rows = await tenantScopedTable(trx, 'projects', tenant)
                 .select<IProject[]>('project_id', 'assigned_to', 'client_id')
                 .orderBy('created_at', 'desc').orderBy('project_number', 'desc');
-            return loadDecisionAwareProjectRows(trx, tenant, user as IUserWithRoles, rows);
+            return loadProjectListRows(trx, tenant, user, rows);
         });
 
-        return withAssignedUsers(projects);
+        return finishProjectListRows(tenant, list);
     } catch (error) {
         console.error('Error fetching projects:', error);
         throw error;
@@ -1366,6 +1400,40 @@ async function loadDecisionAwareProjectRows(
         loadUnmasked: (ids) => ProjectModel.getByIds(trx, tenant, ids),
         loadMasked: (ids, fields) => ProjectModel.getMaskedByIds(trx, tenant, ids, fields),
     });
+}
+
+async function loadProjectListRows(
+    trx: Knex.Transaction, tenant: string, user: IUserWithRoles, identities: IProject[],
+    callerRedactions?: Record<string, string[]>,
+) {
+    const decisions = await decideAuthorizedProjects(trx, tenant, user, identities);
+    const rows = await loadDecisionAwareProjectRows(trx, tenant, user, identities, callerRedactions, decisions);
+    await projectAssignedContacts(trx, tenant, user, rows);
+
+    const fieldsById = new Map(decisions.map(({ project, redactedFields }) => [
+        project.project_id, [...redactedFields, ...(callerRedactions?.[project.project_id] ?? [])],
+    ]));
+    const logoRows = rows.filter(project => {
+        if (!project.client_id || !project.client_name) return false;
+        const fields = fieldsById.get(project.project_id) ?? ['*'];
+        return !isProjectReadFieldHidden(fields, 'client_logo_url')
+            && !isClientQuickViewFieldHidden(fields, 'logoUrl');
+    });
+    const clientIds = [...new Set(logoRows.map(project => project.client_id))];
+    const clients = clientIds.length ? await getAuthorizedProjectPickerClients(trx, tenant, user, clientIds) : [];
+    return { rows, logoRows, clients };
+}
+
+async function finishProjectListRows(
+    tenant: string, { rows, logoRows, clients }: Awaited<ReturnType<typeof loadProjectListRows>>,
+): Promise<IProject[]> {
+    const logos = new Map((await attachProjectPickerLogos(tenant, clients))
+        .map(client => [client.client_id, client.logoUrl]));
+    for (const project of logoRows) {
+        const logo = logos.get(project.client_id);
+        if (logo) project.client_logo_url = logo;
+    }
+    return withAssignedUsers(rows);
 }
 
 /** Single-record counterpart of the list loader; never returns a boolean-authorized raw row. */
@@ -1472,7 +1540,7 @@ export const loadProjectListItemsByIds = withAuth(async (
         return { projects: [], metadata: { projectTags: {} } };
     }
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const list = await withTransaction(knex, async (trx: Knex.Transaction) => {
         // Authorize on the identity columns, then read each redaction group with its hidden columns NULL in
         // the query. A caller's own redaction set is unioned with the kernel's, so a hint can only hide more.
         const identityRows = await tenantScopedTable(trx, 'projects', tenant)
@@ -1480,28 +1548,21 @@ export const loadProjectListItemsByIds = withAuth(async (
             .select<IProject[]>('project_id', 'assigned_to', 'client_id');
         const identitiesById = new Map(identityRows.map((row) => [row.project_id, row] as const));
         const orderedIdentities = requestedIds.flatMap((id) => identitiesById.has(id) ? [identitiesById.get(id)!] : []);
-        const filteredOrder = await loadDecisionAwareProjectRows(trx, tenant, user as IUserWithRoles, orderedIdentities, callerRedactions);
+        return loadProjectListRows(trx, tenant, user, orderedIdentities, callerRedactions);
+    });
 
-        const projectTags: Record<string, ITag[]> = {};
-        if (filteredOrder.length > 0) {
-            const tagRows = await TagMapping.getByEntities(trx, tenant, filteredOrder.map((project) => project.project_id), 'project');
-            for (const tag of tagRows) {
-                const list = projectTags[tag.tagged_id] ?? (projectTags[tag.tagged_id] = []);
-                list.push({
-                    tag_id: tag.mapping_id,
-                    tenant,
-                    board_id: tag.board_id || undefined,
-                    tag_text: tag.tag_text,
-                    tagged_id: tag.tagged_id,
-                    tagged_type: tag.tagged_type,
-                    background_color: tag.background_color,
-                    text_color: tag.text_color,
-                });
+    const projects = await finishProjectListRows(tenant, list);
+    const projectTags: Record<string, ITag[]> = {};
+    if (projects.length > 0) {
+        const tags = await findTagsByEntityIds(projects.map(project => project.project_id), 'project');
+        if (Array.isArray(tags)) {
+            for (const tag of tags) {
+                (projectTags[tag.tagged_id] ??= []).push(tag);
             }
         }
+    }
 
-        return { projects: withAssignedUsers(filteredOrder), metadata: { projectTags } };
-    });
+    return { projects, metadata: { projectTags } };
 });
 
 function buildProjectListSearchPrefixTsquery(raw: string): string | null {
@@ -2491,7 +2552,9 @@ export const getProject = withAuth(async (user, { tenant }, projectId: string): 
         if (denied) return denied;
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            return loadAuthorizedProjectRow(trx, tenant, user as IUserWithRoles, projectId);
+            const project = await loadAuthorizedProjectRow(trx, tenant, user, projectId);
+            if (project) await projectAssignedContacts(trx, tenant, user, [project]);
+            return project;
         });
     } catch (error) {
         console.error('Error fetching project:', error);
@@ -2837,7 +2900,7 @@ async function canEditCurrentProjectContact(
     assignedContactId: IProject['contact_name_id'], lock: boolean,
 ): Promise<boolean> {
     if (!assignedContactId) return true;
-    const [contact] = await loadReadableContactOptions(trx, tenant, user, { assignedContactId, lock });
+    const [contact] = await loadReadableContactOptions(trx, tenant, user, { assignedContactIds: [assignedContactId], includeInactive: true, lock });
     return Boolean(contact);
 }
 
@@ -3368,22 +3431,24 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
             const { projectRedactions, ...detail } = await readProjectDetail(trx, tenant, user as IUserWithRoles, projectId);
+            const showChecklist = !isRecordFieldHidden('task', 'checklist_items', projectRedactions);
+            const showResources = !isRecordFieldHidden('task', 'resources', projectRedactions);
             const [phases, rawTasks, checklistItemsMap, ticketLinksMap, taskResourcesMap, statuses, users] = await Promise.all([
                 ProjectModel.getPhases(trx, tenant, projectId),
                 ProjectTaskModel.getTasks(trx, tenant, projectId),
-                ProjectTaskModel.getAllTaskChecklistItems(trx, tenant, projectId),
+                showChecklist ? ProjectTaskModel.getAllTaskChecklistItems(trx, tenant, projectId) : undefined,
                 ProjectTaskModel.getAllTaskTicketLinks(trx, tenant, projectId),
-                ProjectTaskModel.getAllTaskResources(trx, tenant, projectId),
+                showResources ? ProjectTaskModel.getAllTaskResources(trx, tenant, projectId) : undefined,
                 resolvePhaseStatusesInternal(trx, tenant, projectId, null, projectRedactions),
                 getAllUsersBasic().then((users) => users.map(user => ({ ...projectUserForPicker(user), roles: [] })))
             ]);
 
             const tasks = projectFamilyRows('task', rawTasks, projectRedactions).map(task => ({
                 ...task,
-                checklist_items: projectChildRows(checklistItemsMap[task.task_id] ?? [],
-                    'task_checklist_items', ['checklist_item_id', 'task_id'], projectRedactions),
-                resources: projectChildRows(taskResourcesMap[task.task_id] ?? [],
-                    'task_resources', ['assignment_id', 'task_id'], projectRedactions),
+                ...(showChecklist && { checklist_items: projectChildRows(checklistItemsMap?.[task.task_id] ?? [],
+                    'task_checklist_items', ['checklist_item_id', 'task_id'], projectRedactions) }),
+                ...(showResources && { resources: projectChildRows(taskResourcesMap?.[task.task_id] ?? [],
+                    'task_resources', ['assignment_id', 'task_id'], projectRedactions) }),
             }));
             const visibleTaskIds = new Set(tasks.map(task => task.task_id));
             const ticketLinks = projectChildRows(

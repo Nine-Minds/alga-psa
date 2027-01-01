@@ -75,13 +75,13 @@ describe('project client presentation', () => {
 
   it('never rebuilds a hidden project name from a visible picker record', () => {
     expect(projectClientPresentation({ client_id: 'c1', client_name: null }, [
-      { client_id: 'c1', client_name: 'Acme', logoUrl: '/logo.png' },
+      { client_id: 'c1', client_name: 'Acme' },
     ])).toEqual({ clientName: null, logoUrl: null, visibleClientId: null });
   });
 
   it('adds logo and summary metadata only when both names are visible', () => {
-    expect(projectClientPresentation({ client_id: 'c1', client_name: 'Acme' }, [
-      { client_id: 'c1', client_name: 'Acme', logoUrl: '/logo.png' },
+    expect(projectClientPresentation({ client_id: 'c1', client_name: 'Acme', client_logo_url: '/logo.png' }, [
+      { client_id: 'c1', client_name: 'Acme' },
     ])).toEqual({ clientName: 'Acme', logoUrl: '/logo.png', visibleClientId: 'c1' });
     expect(projectClientPresentation({ client_id: 'c1', client_name: 'Acme' }, [])).toEqual({
       clientName: 'Acme', logoUrl: null, visibleClientId: null,

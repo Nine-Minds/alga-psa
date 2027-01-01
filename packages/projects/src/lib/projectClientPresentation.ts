@@ -1,16 +1,15 @@
 import type { IProject } from '@alga-psa/types';
 
-/** A client label is always sourced from the authorized project projection. Client records add picker actions only. */
-export function projectClientPresentation(project: Pick<IProject, 'client_id'> & { client_name?: string | null }, clients: Array<{
+/** The project projection supplies the label and logo. Readable client metadata enables Quick View. */
+export function projectClientPresentation(project: Pick<IProject, 'client_id' | 'client_logo_url'> & { client_name?: string | null }, clients: Array<{
   client_id: string;
   client_name: string | null;
-  logoUrl?: string | null;
 }>): { clientName: string | null; logoUrl: string | null; visibleClientId: string | null } {
   const clientName = project.client_name ?? null;
   const client = clientName ? clients.find((candidate) => candidate.client_id === project.client_id && candidate.client_name) : undefined;
   return {
     clientName,
-    logoUrl: client ? client.logoUrl ?? null : null,
+    logoUrl: client ? project.client_logo_url ?? null : null,
     visibleClientId: client ? client.client_id : null,
   };
 }

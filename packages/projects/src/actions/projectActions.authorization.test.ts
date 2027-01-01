@@ -197,7 +197,10 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionPermissionError: () => false,
   permissionError: (message: string) => ({ permissionError: message }),
 }));
-vi.mock('@alga-psa/tags/models/tagMapping', () => ({ default: { getByEntities: async () => [] } }));
+vi.mock('@alga-psa/tags/actions/tagActions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/tags/actions/tagActions')>()),
+  findTagsByEntityIds: async () => [],
+}));
 vi.mock('./projectTaskActions', () => ({ filterAuthorizedTicketIds: vi.fn(async () => []) }));
 vi.mock('../lib/taskTicketMapping', () => ({ applyTicketLinkRestriction: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
