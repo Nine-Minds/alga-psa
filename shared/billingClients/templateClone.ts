@@ -383,7 +383,8 @@ export async function cloneTemplateLinePrepaidBlock(
 /**
  * Live → live copy of a line's Prepaid Block config (contract_line_prepaid_blocks), the
  * counterpart of {@link cloneTemplateLinePrepaidBlock} for a contract-to-contract clone
- * (renewal drafts). Every config column is copied verbatim, including the triggers; the
+ * (renewal drafts). Every config column is copied verbatim, including the triggers and the
+ * block price with its provenance; the
  * sold-as service is kept when the target line covers it and otherwise falls back to the
  * target's first covered service. A `blockPrice` replaces the copied price as `custom`.
  * Call it AFTER the target line's services exist.
@@ -423,7 +424,14 @@ export async function cloneContractLinePrepaidBlock(
       ? sourceConfig.sold_as_service_id
       : lineServiceIds[0] ?? null;
 
-  const values = clonedPrepaidBlockConfigValues(sourceConfig);
+  // Live -> live: the stored price and its provenance travel verbatim, like the line's own
+  // rate; the source row already satisfies the price/provenance pair CHECK.
+  const values: Record<string, unknown> = {};
+  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
+    values[column] = sourceConfig[column] ?? null;
+  }
+  values.block_price = sourceConfig.block_price ?? null;
+  values.block_price_provenance = sourceConfig.block_price_provenance ?? null;
   if (options.blockPrice !== undefined) {
     values.block_price = options.blockPrice;
     values.block_price_provenance = 'custom';
