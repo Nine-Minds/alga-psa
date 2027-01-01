@@ -7,6 +7,8 @@ import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/te
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
+import { assertMspPermission } from './authHelpers';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
@@ -36,6 +38,7 @@ import type {
   ISO8601String,
   TaxSource,
   IClientTaxSettings,
+  IUserWithRoles,
 } from '@alga-psa/types';
 import {
   addTaxRate,
@@ -189,10 +192,15 @@ export const createNextBillingCycleAsync = withAuth(async (
 });
 
 export const updateClientBillingScheduleAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   input: UpdateClientBillingScheduleInput
 ): Promise<{ success: true }> => {
+  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
+  await assertMspPermission(
+    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+    'Permission denied: Cannot update client billing settings',
+  );
   const { knex } = await createTenantKnex();
 
   // Route through the shared cadence-change layer so the scalar, anchor, cycle
@@ -409,11 +417,16 @@ export const getDefaultTemplateAsync = withAuth(async (
 });
 
 export const setClientTemplateAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   templateId: string | null
 ): Promise<void> => {
+  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
+  await assertMspPermission(
+    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+    'Permission denied: Cannot update client billing settings',
+  );
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {

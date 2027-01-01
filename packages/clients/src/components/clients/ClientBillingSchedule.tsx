@@ -91,8 +91,10 @@ export function ClientBillingSchedule(props: {
   /** Likewise preloaded; read again whenever `profilesVersion` changes. */
   initialProfileCycles?: ProfileOwnCycle[];
   profilesVersion?: number;
+  /** Without billing:update the schedule is shown but cannot be edited. */
+  readOnly?: boolean;
 }): React.JSX.Element {
-  const { clientId, profilesVersion = 0 } = props;
+  const { clientId, profilesVersion = 0, readOnly = false } = props;
   const initialConfigRef = React.useRef(props.initialConfig);
   const initialProfileCyclesRef = React.useRef(props.initialProfileCycles);
   const { t } = useTranslation('msp/clients');
@@ -488,7 +490,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="default"
 	            onClick={openDialog}
-	            disabled={loading}
+	            disabled={loading || readOnly}
 	            data-automation-id="client-billing-edit-schedule"
           >
             {loading
