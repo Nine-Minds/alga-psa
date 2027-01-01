@@ -145,7 +145,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectsWithPhasesSource).toContain('const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);');
     expect(projectsWithPhasesSource).toContain("projectReadableRecord('project', project, decision.redactedFields)");
     expect(projectsWithPhasesSource).toContain('policy.project(phase, PROJECT_PHASE_RECORD_SOURCE)');
-    expect(projectsWithPhasesSource).toContain('policy.project(status, PROJECT_STATUS_MAPPING_SOURCE)');
+    expect(projectsWithPhasesSource).toContain('statusNamePolicy.project(status, PROJECT_STATUS_MAPPING_SOURCE)');
     expect(projectsWithPhasesSource).toContain('export async function loadProjectsWithPhases(');
     expect(projectActionsSource).toContain('return await loadProjectsWithPhases(knex, tenant, user);');
     expect(projectsWithPhasesSource).not.toContain('createProjectReadDecider');

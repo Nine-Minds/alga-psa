@@ -172,6 +172,9 @@ export async function loadProjectsWithPhases(
 
     return authorizedProjects.map((p) => {
       const policy = createRecordProjectionPolicy(p.redactedFields, PROJECT_RECORD_SOURCE);
+      // A rule on the closed flag alone leaves the status listed, reported as not closed.
+      const statusNamePolicy = createRecordProjectionPolicy(
+        p.redactedFields.filter((field) => field !== 'is_closed' && !field.endsWith('.is_closed')), PROJECT_RECORD_SOURCE);
       return {
         project_id: p.project_id,
         project_name: p.project_name ?? '',
@@ -184,9 +187,13 @@ export async function loadProjectsWithPhases(
             phase_name: visible.phase_name,
             wbs_code: visible.wbs_code ?? '',
             statuses: phase.statuses.flatMap(status => {
-              const projected = policy.project(status, PROJECT_STATUS_MAPPING_SOURCE);
-              return projected?.mapping_id && projected.name
-                ? [{ mapping_id: projected.mapping_id, name: projected.name, is_closed: projected.is_closed ?? false }]
+              const named = statusNamePolicy.project(status, PROJECT_STATUS_MAPPING_SOURCE);
+              return named?.mapping_id && named.name
+                ? [{
+                  mapping_id: named.mapping_id,
+                  name: named.name,
+                  is_closed: policy.readable('is_closed', PROJECT_STATUS_MAPPING_SOURCE) && status.is_closed,
+                }]
                 : [];
             }),
           }];
