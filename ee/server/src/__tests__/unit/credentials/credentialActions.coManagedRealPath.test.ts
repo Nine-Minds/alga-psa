@@ -23,7 +23,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({ default: { error: h.loggerError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock('@alga-psa/core/secrets', async (orig) => ({ ...await orig<object>(), getSecret: h.getSecret }));
+vi.mock('@alga-psa/core/secrets', async (orig) => ({
+  ...((await orig()) as object),
+  getSecret: h.getSecret,
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (handler: (...a: unknown[]) => Promise<unknown>) => (...a: unknown[]) => handler(h.user, { tenant: h.user.tenant }, ...a),
