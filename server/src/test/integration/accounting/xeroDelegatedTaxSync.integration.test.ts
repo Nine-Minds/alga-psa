@@ -78,6 +78,9 @@ async function controlState(name: string): Promise<any> {
   return (await (await fetch(`${control}/control/xero/state/${name}`)).json()).result;
 }
 
+/** Accounting API responses carry timestamps as `/Date(ms+0000)/`; control results stay ISO. */
+const wireDate = (iso: string) => `/Date(${Date.parse(iso)}+0000)/`;
+
 async function mintToken(): Promise<{ accessToken: string; refreshToken: string }> {
   const authorize = new URL(`${base}/identity/connect/authorize`);
   authorize.search = new URLSearchParams({
@@ -847,7 +850,7 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
 
     const after = await loadMapping();
     expect(after.sync_status).toBe('synced');
-    expect(after.metadata.sync_token).toBe(bumped.result.UpdatedDateUTC);
+    expect(after.metadata.sync_token).toBe(wireDate(bumped.result.UpdatedDateUTC));
     expect(Number(after.metadata.exported_total)).toBe(52.5);
     const importsAfter = await ctx.db('external_tax_imports').where({ tenant: ctx.tenantId, invoice_id: seeded.invoiceId });
     expect(importsAfter).toHaveLength(importsBefore.length);
@@ -855,24 +858,26 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
     expect(Number(invoice.total_amount)).toBe(5250);
   }, HOOK_TIMEOUT);
 
-  it('T009: a region mapped DEFAULT→AVALARA exports a draft that is not NoTax and imports nonzero tax', async () => {
+  // Was mapped to AVALARA, which Xero documents as not working for API imports
+  // (https://developer.xero.com/documentation/api/accounting/taxrates).
+  it('T009: a region mapped DEFAULT→OUTPUT exports a draft that is not NoTax and imports nonzero tax', async () => {
     const seeded = await seedDelegatedInvoice({
       taxTreatment: 'taxable', region: null, clientRegion: 'DEFAULT', isTaxable: false, mapRegion: false,
     });
-    await mapTaxRegion('DEFAULT', 'AVALARA');
+    await mapTaxRegion('DEFAULT', 'OUTPUT');
     await enqueueInvoiceAutoExport(ctx.db, ctx.tenantId, seeded.invoiceId);
     await runCycle();
 
     const post = await lastInvoicePost(seeded.invoiceNumber);
     expect(post.body.Invoices[0].LineAmountTypes).not.toBe('NoTax');
-    expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('AVALARA');
+    expect(post.body.Invoices[0].LineItems[0].TaxType).toBe('OUTPUT');
     expect(post.body.Invoices[0].LineItems[0].TaxAmount).toBeUndefined();
     const xeroInvoice = await emulatorInvoiceByNumber(seeded.invoiceNumber);
-    expect(xeroInvoice.LineItems[0].TaxType).toBe('AVALARA');
-    expect(xeroInvoice.TotalTax).toBe(3.5); // 7% of $50.00
+    expect(xeroInvoice.LineItems[0].TaxType).toBe('OUTPUT');
+    expect(xeroInvoice.TotalTax).toBe(4.13); // 8.25% of $50.00
     const invoice = await ctx.db('invoices').where({ invoice_id: seeded.invoiceId }).first();
     expect(invoice.tax_source).toBe('external');
-    expect(Number(invoice.tax)).toBe(350);
+    expect(Number(invoice.tax)).toBe(413);
   }, HOOK_TIMEOUT);
 
   it('T010: one failed scheduled export is stored and surfaced as failed, naming invoice, line, service name and region', async () => {
@@ -932,7 +937,7 @@ describe('Xero delegated-tax invoice lifecycle (emulator over the wire)', () => 
       .where({ tenant: ctx.tenantId, alga_entity_type: 'invoice', alga_entity_id: seeded.invoiceId })
       .first();
     expect(refreshedMapping.sync_status).toBe('synced');
-    expect(refreshedMapping.metadata.sync_token).toBe(edited.result.UpdatedDateUTC);
+    expect(refreshedMapping.metadata.sync_token).toBe(wireDate(edited.result.UpdatedDateUTC));
   }, HOOK_TIMEOUT);
 
   it('T006: a material Xero edit stays drift and leaves Alga amounts intact', async () => {
