@@ -925,7 +925,8 @@
       "edit": "Modifier",
       "upload": "Téléverser",
       "closePreview": "Fermer l’aperçu",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "close": "Fermer"
     },
     "viewMode": {
       "grid": "Grille",

@@ -1158,7 +1158,8 @@
       "edit": "Editar",
       "upload": "Carregar",
       "closePreview": "Fechar visualização",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "close": "Fechar"
     },
     "viewMode": {
       "grid": "Grade",

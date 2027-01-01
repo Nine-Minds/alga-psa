@@ -331,7 +331,8 @@
     "edit": "Redigera",
     "upload": "Ladda upp",
     "closePreview": "Stäng förhandsvisning",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "close": "Stäng"
   },
   "card": {
     "noDate": "Inget datum",
