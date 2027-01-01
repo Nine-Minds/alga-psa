@@ -378,6 +378,88 @@ describe('quoteActions', () => {
     vi.spyOn(QuoteItem, 'reorder').mockResolvedValue([] as any);
   });
 
+  it.each([false, true])('projects every reordered item (service update = %s)', async (canUpdateService) => {
+    const { reorderQuoteItems } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockImplementation(async (_user, resource, action) =>
+      resource !== 'service' || (action === 'update' && canUpdateService));
+    const reordered = [
+      { quote_item_id: '99999999-9999-4999-8999-999999999999', display_order: 0, cost: 1200, cost_currency: 'EUR' },
+      { quote_item_id: QUOTE_ITEM_ID, display_order: 1, cost: 2400, cost_currency: 'USD' },
+    ];
+    const order = reordered.map((line) => line.quote_item_id);
+    vi.mocked(QuoteItem.reorder).mockResolvedValue(reordered as Awaited<ReturnType<typeof QuoteItem.reorder>>);
+
+    const result = await reorderQuoteItems(QUOTE_ID, order);
+
+    expect(QuoteItem.reorder).toHaveBeenCalledWith(mockTrx, TENANT_ID, QUOTE_ID, order);
+    expect(result).toStrictEqual(canUpdateService ? reordered : reordered.map(({ quote_item_id, display_order }) => ({
+      quote_item_id, display_order,
+    })));
+    expect(hasPermissionMock.mock.calls.filter(([, resource, action]) =>
+      resource === 'service' && action === 'update')).toHaveLength(1);
+  });
+
+  it('denies reordering without billing update or access to the quote', async () => {
+    const { reorderQuoteItems } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockResolvedValueOnce(false);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      permissionError: 'Permission denied: Cannot update quotes',
+    });
+    vi.mocked(Quote.getById).mockResolvedValueOnce(null);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      messageKey: 'msp/quotes:errors.quote.notFoundRefresh',
+    });
+
+    const bundles = await import('@alga-psa/authorization/bundles/service');
+    vi.spyOn(bundles, 'resolveBundleNarrowingRulesForEvaluation').mockResolvedValueOnce([{
+      id: 'hide-quote',
+      resource: 'billing',
+      action: 'read',
+      templateKey: 'selected_clients',
+      selectedClientIds: [CLIENT_ID],
+    }]);
+    vi.mocked(Quote.getById).mockResolvedValueOnce({
+      quote_id: QUOTE_ID, client_id: '99999999-9999-4999-8999-999999999999',
+    } as Awaited<ReturnType<typeof Quote.getById>>);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      permissionError: 'Permission denied for quote action',
+    });
+    expect(QuoteItem.reorder).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('projects costs on revisions, every version and acceptance (service update = %s)', async (canUpdateService) => {
+    const { createQuoteRevision, listQuoteVersions, markQuoteAccepted } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockImplementation(async (_user, resource, action) =>
+      resource !== 'service' || (action === 'update' && canUpdateService));
+    const cost = { cost: 2400, cost_currency: 'USD' };
+    const sent = {
+      quote_id: QUOTE_ID, tenant: TENANT_ID, client_id: CLIENT_ID, status: 'sent' as const,
+      quote_items: [{ quote_item_id: QUOTE_ITEM_ID, ...cost }],
+    } as Awaited<ReturnType<typeof Quote.createRevision>>;
+    const revised = { ...sent, version: 2, status: 'draft' as const };
+    const original = { ...sent, version: 1 };
+    vi.mocked(Quote.getById).mockResolvedValue(sent);
+    vi.spyOn(Quote, 'createRevision').mockResolvedValue(revised);
+    vi.spyOn(Quote, 'listVersions').mockResolvedValue([revised, original]);
+    decideQuoteMock.mockResolvedValue({ status: 'decided', quote: { ...sent, status: 'accepted' } });
+
+    const revision = await createQuoteRevision(QUOTE_ID);
+    const versions = await listQuoteVersions(QUOTE_ID);
+    const accepted = await markQuoteAccepted(QUOTE_ID);
+    expect(versions).toMatchObject([{ version: 2 }, { version: 1 }]);
+    expect(accepted).toMatchObject({ status: 'accepted' });
+    for (const result of [revision, ...(Array.isArray(versions) ? versions : []), accepted]) {
+      expect(result).toHaveProperty('quote_items.0.quote_item_id', QUOTE_ITEM_ID);
+      if (canUpdateService) {
+        expect(result).toMatchObject({ quote_items: [cost] });
+      } else {
+        expect(result).not.toHaveProperty('quote_items.0.cost');
+        expect(result).not.toHaveProperty('quote_items.0.cost_currency');
+      }
+    }
+    expect(sent.quote_items?.[0]).toMatchObject(cost);
+  });
+
   it.each(['unrestricted', 'source redacted', 'result redacted', 'result denied'])(
     'limits the invoice conversion response when access is %s',
     async (access) => {
@@ -697,7 +779,7 @@ describe('quoteActions', () => {
         is_optional: false,
         is_recurring: false,
       }),
-      { catalogDescriptionSnapshot: null, catalogDescriptionEdited: false, imageSnapshot: undefined }
+      { catalogDescriptionSnapshot: null, catalogDescriptionEdited: false, costSnapshot: { cost: null, cost_currency: null }, imageSnapshot: undefined }
     );
     expect(result).toMatchObject({ quote_id: QUOTE_ID, quote_items: templateQuote.quote_items });
   });
@@ -1910,6 +1992,30 @@ describe('quoteActions', () => {
         'da.tenant': TENANT_ID,
       })
     );
+  });
+
+  it('lets a user without service:update convert a quote, find its stored PDF and regenerate it', async () => {
+    const { convertQuoteToInvoice, getQuotePdfFileId, regenerateQuotePdf } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockImplementation(async (_user, resource, action) => !(resource === 'service' && action === 'update'));
+    const line = { quote_item_id: QUOTE_ITEM_ID, unit_price: 1200, cost: 700, cost_currency: 'USD' };
+    const accepted = { quote_id: QUOTE_ID, client_id: CLIENT_ID, status: 'accepted' as const, quote_items: [line] };
+    vi.mocked(Quote.getById).mockResolvedValue(accepted as any);
+    convertQuoteInvoiceMock.mockResolvedValue({
+      quote: { ...accepted, status: 'converted', converted_invoice_id: 'invoice-1' },
+      invoice: { invoice_id: 'invoice-1' },
+    });
+    const docQuery = makeQuery({ file_id: 'stored-file-42' });
+    docQuery.join = vi.fn(() => docQuery);
+    docQuery.whereNotNull = vi.fn(() => docQuery);
+    docQuery.orderBy = vi.fn(() => docQuery);
+    const tables = mockKnex.getMockImplementation()!;
+    mockKnex.mockImplementation((table: string) => (table === 'document_associations as da' ? docQuery : tables(table)));
+
+    const converted: any = await convertQuoteToInvoice(QUOTE_ID);
+    expect(converted).toMatchObject({ invoice: { invoice_id: 'invoice-1' } });
+    expect(converted.quote.quote_items).toEqual([{ quote_item_id: QUOTE_ITEM_ID, unit_price: 1200 }]);
+    expect(await getQuotePdfFileId(QUOTE_ID)).toBe('stored-file-42');
+    expect(await regenerateQuotePdf(QUOTE_ID)).toBe('stored-file-1');
   });
 
   it('T132: getQuotePdfFileId returns null when no PDF is stored', async () => {

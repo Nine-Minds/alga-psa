@@ -19,6 +19,7 @@ vi.mock('@alga-psa/inventory/lib', async (importOriginal) => {
 function createFirstRowBuilder(row: unknown) {
   const builder = {
     where: vi.fn(() => builder),
+    forUpdate: vi.fn(() => builder),
     select: vi.fn(() => builder),
     first: vi.fn().mockResolvedValue(row),
   };
