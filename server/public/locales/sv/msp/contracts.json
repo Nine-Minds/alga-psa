@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Skapa avtal",
-      "saveAsDraft": "Spara som utkast",
-      "updateContract": "Uppdatera avtal"
+      "saveAsDraft": "Spara som utkast"
     },
     "documents": {
       "loading": "Läser in dokument…"
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Faktureringsintervall *",
       "billingFrequencyPlaceholder": "Välj faktureringsintervall",
-      "clientLabel": "Kund *",
+      "clientLabel": "Kund",
       "clientPlaceholder": "Välj en kund",
-      "contractNameLabel": "Avtalsnamn *",
+      "contractNameLabel": "Avtalsnamn",
       "contractNamePlaceholder": "T.ex. MSP-standardtjänster",
       "currencyHint": "Valutan baseras på kundens standardvaluta.",
-      "descriptionLabel": "Beskrivning (valfri)",
+      "descriptionLabel": "Beskrivning",
       "descriptionPlaceholder": "Lägg till ytterligare anteckningar om avtalet…",
       "endDateHint": "Lämna tomt för löpande avtal utan fast slutdatum.",
-      "endDateLabel": "Slutdatum (valfritt)",
+      "endDateLabel": "Slutdatum",
       "noticePeriodLabel": "Uppsägningstid (dagar)",
       "renewalModePlaceholder": "Välj förnyelseläge",
       "renewalSettingsDescription": "Konfigurera förnyelse för den här kundavtalstilldelningen.",
       "renewalSettingsTitle": "Förnyelseinställningar",
       "renewalTermLabel": "Förnyelseperiod (månader)",
       "selectClientFirst": "Välj en kund först",
-      "startDateLabel": "Startdatum *",
+      "startDateLabel": "Startdatum",
       "useTenantDefaultsDescription": "Tillämpa organisationens inställningar för förnyelseläge och uppsägningstid.",
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse",
       "billingProfileLabel": "Faktureringsprofil",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Valda rader på avtalets eget schema ({{lineCount}}) behåller sin egen frekvens."
     },
     "po": {
-      "amountLabel": "Inköpsorderbelopp (valfritt)",
-      "numberLabel": "Inköpsordernummer *",
+      "amountLabel": "Inköpsorderbelopp",
+      "numberLabel": "Inköpsordernummer",
       "numberPlaceholder": "T.ex. PO-2024-12345",
       "requirePurchaseOrder": "Kräv inköpsorder",
       "requirePurchaseOrderTooltip": "När detta är aktiverat kan fakturor för avtalet inte skapas utan ett inköpsordernummer."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Alla typer",
       "empty": "Inga förinställningar för avtalsrader är tillgängliga. Du kan lägga till dem senare.",
-      "heading": "Förinställningar för avtalsrader (valfritt)",
+      "heading": "Förinställningar för avtalsrader",
       "headingTooltip": "Välj förinställningar för avtalsrader att kopiera till avtalet. Du kan lägga till fler senare.",
       "loading": "Läser in förinställningar för avtalsrader…",
       "noMatches": "Inga förinställningar för avtalsrader matchar din sökning.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Välj typ"
     },
     "title": {
-      "create": "Skapa avtal",
+      "create": "Nytt avtal",
       "edit": "Redigera avtal"
     },
     "validation": {
-      "billingFrequency": "Faktureringsintervall",
-      "client": "Kund",
-      "contractName": "Avtalsnamn",
+      "client": "Välj en kund.",
+      "contractName": "Ange ett avtalsnamn.",
       "failedToSave": "Det gick inte att spara avtalet",
-      "noticePeriodInvalid": "Uppsägningstiden i dagar måste vara ett heltal som är noll eller större",
-      "poNumberRequired": "Inköpsordernummer (krävs när inköpsorder är aktiverat)",
-      "renewalTermInvalid": "Förnyelseperioden i månader måste vara ett positivt heltal för avtal med automatisk förnyelse",
-      "requiredFields": "Fyll i de obligatoriska fälten:",
-      "startDate": "Startdatum"
+      "noticePeriodInvalid": "Ange uppsägningstiden i hela dagar, 0 eller fler.",
+      "poNumberRequired": "Ange ett inköpsordernummer eller stäng av \"Kräv inköpsorder\".",
+      "renewalTermInvalid": "Ange förnyelseperioden i hela månader, 1 eller fler.",
+      "startDate": "Ange ett startdatum.",
+      "endBeforeStart": "Slutdatumet är före startdatumet. Ändra ett av dem."
+    },
+    "sections": {
+      "contract": "Avtal",
+      "contractDescription": "Vem avtalet gäller för och hur länge det löper.",
+      "purchaseOrder": "Inköpsorder",
+      "purchaseOrderDescription": "För en kund som bara betalar mot ett inköpsordernummer.",
+      "lines": "Avtalsrader",
+      "linesDescription": "Vad som faktureras enligt avtalet."
     }
   },
   "contractForm": {
@@ -1506,7 +1511,8 @@
       "baseCurrency": "(bas)",
       "changeBaseCurrency": "Ändra basvaluta",
       "changeBaseConfirm": "Ändra basvalutan till {{currency}}? Befintliga belopp räknas INTE om: de behåller sitt numeriska värde och läses som {{currency}}.",
-      "noSlots": "Den här mallen har inga belopp att prissätta ännu."
+      "noSlots": "Den här mallen har inga belopp att prissätta ännu.",
+      "unitRateZero": "Ange ett pris över noll för ”{{service}}”, eller lämna fältet tomt och ange priset när du skapar avtalet."
     },
     "discounts": {
       "title": "Standardrabatter för avtal",
@@ -2642,7 +2648,11 @@
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
-      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där, så totalen är ofullständig. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingHourlyRate": "{{serviceName}} saknar timtaxa i {{currencyCode}}, så dess timmar utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {

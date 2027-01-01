@@ -177,7 +177,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
                     : t('importExport.migration.pull.connections.never', { defaultValue: 'Never' })}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
+                  <div className="flex justify-end gap-toolbar">
                     <Button
                       id={`amp-pull-again-${connection.connectionId}`}
                       size="sm"
@@ -198,7 +198,7 @@ const MigrationConnectionsCard = ({ onJobCreated, reloadToken }: MigrationConnec
                     </Button>
                   </div>
                   {connection.inUse && (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-help text-xs text-muted-foreground">
                       {t('importExport.migration.pull.connections.inUse', {
                         defaultValue: 'An import is using this connection.',
                       })}

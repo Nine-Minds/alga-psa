@@ -275,11 +275,13 @@ const BillingCycles: React.FC = () => {
     {
       title: t('billingCycles.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('billingCycles.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'client_id',
+      kind: 'text',
       keep: 3,
       render: (value: string) => {
         const assignments = clientContracts[value] ?? [];
@@ -294,7 +296,7 @@ const BillingCycles: React.FC = () => {
         }
 
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {assignments.map((assignment) => {
               const contractName = contracts[assignment.contractId]?.contract_name ?? t('billingCycles.values.unknown', {
                 defaultValue: 'Unknown',
@@ -321,6 +323,7 @@ const BillingCycles: React.FC = () => {
       }),
       id: 'current_billing_cycle',
       dataIndex: 'client_id',
+      kind: 'text',
       keep: 1,
       sortable: false,
       render: (value: string) => {
@@ -336,6 +339,7 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.anchor', { defaultValue: 'Anchor' }),
       id: 'billing_anchor',
       dataIndex: 'client_id',
+      kind: 'text',
       keep: 2,
       sortable: false,
       render: (value: string) => formatAnchorSummary(value),
@@ -344,10 +348,13 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.actions', { defaultValue: 'Actions' }),
       id: 'client_billing_link',
       dataIndex: 'client_id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       sortable: false,
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button id="billing-cycles-view-client" asChild variant="outline" size="sm">
             <Link href={`/msp/clients/${value}?tab=Billing`}>
               {t('billingCycles.actions.viewClientBilling', {

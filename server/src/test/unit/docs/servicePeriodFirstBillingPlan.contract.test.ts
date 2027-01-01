@@ -143,6 +143,9 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Bundled-service rate refusal coverage seeds billing_cycle_alignment in its
+  // preset fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/integration/bundledServiceRate.writePaths.integration.test.ts',
   // Hourly minimum/rounding defaults moved onto the contract line
   // (fix/contract_hourly_defaults); the detailed-projection regression test
   // seeds billing_cycle_alignment on its row fixtures and landed after the
@@ -560,6 +563,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
   'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
   'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17Ui.test.tsx',
   'server/src/test/integration/api/clientContractLineUnassign.routes.integration.test.ts',
   'server/src/test/integration/removedContractLineBilling.integration.test.ts',
   'server/src/test/integration/removedContractLineReaders.integration.test.ts',

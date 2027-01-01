@@ -1,16 +1,20 @@
-import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { invalidateCapability } from '@alga-psa/core/capability';
-import { EmailProviderManager } from '@alga-psa/email';
+import { EmailProviderManager, TenantEmailService } from '@alga-psa/email';
+import { DelayedEmailQueue } from '../../../../../packages/email/src/DelayedEmailQueue';
+import { SystemEmailProviderFactory } from '../../../../../packages/email/src/system/SystemEmailProviderFactory';
 import { StorageError } from '@alga-psa/storage/providers/StorageProvider';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import {
   bindReviewedConversationPublisher, createConversation, getConversation, getConversationDraft, getConversationKind, publishConversationDraft,
-  publishConversationMessage, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
+  publishConversationMessage, reconcileConversationMessageEvents, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
 } from '@alga-psa/conversations/server';
 import {
   CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, publicationCopyId, readConversationFile,
@@ -20,22 +24,50 @@ import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority'
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import {
-  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation,
+  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
+  reconcileEmailConversationSends,
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
   type EmailConversationSendReview,
 } from '@alga-psa/ee-email-conversations';
-import { registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
+import { registerEmailConversationInboundRuntime, registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
 import { deleteTenantData } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
 import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
+import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { processInboundInbox } from '@alga-psa/shared/services/email/inboundEmailCoreProcessor';
+import { upsertInbox, upsertIngress } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
+import { parseStagedMimeIntoEmailDetails } from '@alga-psa/shared/services/email/inboundEmailSourceStager';
+import { admitTicketConversationInbound } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
-  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn() };
+  return {
+    admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>(),
+    publishTransition: vi.fn(), acknowledge: vi.fn(), reopenAttempts: new Map<string, number>(),
+  };
 });
-vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishStoredWorkflowEvent: harness.publishWorkflow, publishWorkflowEvent: harness.publishTransition,
+}));
+// The reopen rate limiter fails closed, so without a counter every reopen would be denied.
+vi.mock('@alga-psa/shared/services/email/unifiedInboundEmailQueue', async (load) => ({
+  ...await load() as typeof import('@alga-psa/shared/services/email/unifiedInboundEmailQueue'),
+  getInboundEmailRedisClient: async () => ({
+    incr: async (key: string) => {
+      const next = (harness.reopenAttempts.get(key) ?? 0) + 1;
+      harness.reopenAttempts.set(key, next);
+      return next;
+    },
+    expire: async () => 1,
+    ttl: async () => 3600,
+  }),
+}));
+vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', () => ({
+  resolveInboundReplyAcknowledgementDecider: async () => ({ decide: harness.acknowledge }),
+}));
 vi.mock('@temporalio/activity', () => ({
   Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
 }));
@@ -44,6 +76,17 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.a
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load() as typeof import('@alga-psa/db'),
   getConnection: async () => harness.admin,
+  getAdminConnection: async () => harness.admin,
+}));
+vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
+  ...await load() as typeof import('@alga-psa/storage/StorageProviderFactory'),
+  StorageProviderFactory: { createProvider: async () => ({
+    download: async (key: string) => {
+      const body = harness.sources.get(key);
+      if (!body) throw new Error('object not found');
+      return body;
+    },
+  }) },
 }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
   getBucket: () => 'test-bucket',
@@ -53,6 +96,7 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 const channels = 'email_conversation_channels';
 const correspondents = 'email_conversation_correspondents';
 const operations = 'email_conversation_send_operations';
+const routes = 'email_conversation_outbound_routes';
 let db: Knex;
 let app: Knex;
 let smtp: SmtpCapture;
@@ -86,7 +130,12 @@ beforeEach(() => {
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations');
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
+  harness.sources.clear();
+  smtp.messages.length = 0;
   harness.publishWorkflow.mockClear();
+  harness.publishTransition.mockClear();
+  harness.reopenAttempts.clear();
+  harness.acknowledge.mockReset().mockResolvedValue({ decision: 'NOT_ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
 });
 afterEach(() => {
   removeMatcher?.();
@@ -114,12 +163,12 @@ async function fixture(plan = 'pro') {
   }
   await db('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
 
-  async function transport(type: 'smtp' | 'microsoft', enabled = true) {
+  async function transport(type: 'smtp' | 'microsoft', enabled = true, endpoint = smtp) {
     const settings = {
       email_provider: type,
       provider_configs: JSON.stringify([{
         providerId: randomUUID(), providerType: type, isEnabled: enabled,
-        config: { host: smtp.host, port: smtp.port, secure: false, from: 'support@example.test' },
+        config: { host: endpoint.host, port: endpoint.port, secure: false, from: 'support@example.test' },
       }]),
     };
     await db('tenant_email_settings').where({ tenant }).update(settings);
@@ -1355,4 +1404,1144 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(after.otherTenants).toEqual([other.tenant]);
     reviewEvidence('ordered tenant deletion', { before, deletion, after });
   }, 120_000);
+});
+
+describe('S23 committed email delivery', () => {
+  // Emit only selected fields from synthetic fixtures. Mail bodies and raw tokens stay in memory.
+  function capture(scenario: string, observed: object) {
+    if (process.env.S23_REVIEW_EVIDENCE === '1') {
+      console.info('S23_EVIDENCE ' + JSON.stringify({ scenario, observed }));
+    }
+  }
+
+  const deliver = (f: Awaited<ReturnType<typeof sendFixture>>, review: EmailConversationSendReview) =>
+    deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage);
+
+  async function confirmNew(f: Awaited<ReturnType<typeof sendFixture>>) {
+    await f.save();
+    const review = await f.prepare();
+    await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+    return review;
+  }
+
+  it.each(['disconnect', 'reject'] as const)('T022 records SMTP %s after complete DATA without retransmission', async (acknowledgement) => {
+    const relay = await startSmtpCapture('127.0.0.1', acknowledgement);
+    try {
+      const f = await sendFixture();
+      await f.transport('smtp', true, relay);
+      const review = await confirmNew(f);
+      const unknown = acknowledgement === 'disconnect';
+      const expected = unknown ? { status: 'unknown' } : { status: 'failed', code: 'transport_rejected' };
+      expect(await deliver(f, review)).toEqual(expected);
+      const operation = () => f.table(operations).where({ operation_id: review.operationId }).first(
+        'state', 'outcome_unknown', 'failure_code', 'resend_wire_check_at',
+      );
+      const routeQuery = () => f.table(routes).where({ operation_id: review.operationId })
+        .select('mailbox_id', 'message_id', 'issued', 'reply_token_hash');
+      const persisted = await operation();
+      expect(persisted).toMatchObject({
+        state: unknown ? 'sending' : 'failed', outcome_unknown: unknown,
+        failure_code: unknown ? null : 'transport_rejected', resend_wire_check_at: null,
+      });
+      expect(relay.messages).toHaveLength(1);
+      const { parsed, text } = relay.messages[0];
+      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(text)?.[1];
+      expect(token).toBeDefined();
+      const keptRoutes = unknown ? [{
+        mailbox_id: f.sender.mailboxId, message_id: parsed.messageId!.slice(1, -1), issued: true,
+        reply_token_hash: createHash('sha256').update(token!).digest('hex'),
+      }] : [];
+      expect(await routeQuery()).toEqual(keptRoutes);
+      for (let replay = 0; replay < 2; replay++) {
+        expect(await deliver(f, review)).toEqual(expected);
+        await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      }
+      expect(await operation()).toEqual(persisted);
+      expect(await routeQuery()).toEqual(keptRoutes);
+      expect(relay.messages).toHaveLength(1);
+      capture(`SMTP DATA ${acknowledgement}`, {
+        result: expected, persisted, routes: keptRoutes, receivedPayloads: relay.messages.length, recoveryPasses: 2,
+      });
+    } finally {
+      await relay.close();
+    }
+  });
+
+  it.each([
+    { name: 'empty successful Resend', body: {}, wireId: null },
+    { name: 'malformed Resend wire ID', body: { message_id: '<bad@@example.test>' }, wireId: null },
+    { name: 'Resend wire ID without a receipt', body: { message_id: '<wire@resend.example.test>' }, wireId: '<wire@resend.example.test>' },
+  ])('T022 resolves $name without a second POST or a receipt lookup', async ({ name, body, wireId }) => {
+    const f = await sendFixture();
+    const requests: string[] = [];
+    let token: string | undefined;
+    const relay = createServer(async (request, response) => {
+      const endpoint = `${request.method} ${request.url}`;
+      if (endpoint !== 'GET /domains') requests.push(endpoint);
+      if (endpoint === 'POST /emails') {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(payload.text)?.[1];
+      }
+      response.setHeader('content-type', 'application/json');
+      response.end(endpoint === 'POST /emails' ? JSON.stringify(body) : '{}');
+    });
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
+    try {
+      await f.table('tenant_email_settings').update({
+        email_provider: 'resend',
+        provider_configs: JSON.stringify([{
+          providerId: randomUUID(), providerType: 'resend', isEnabled: true,
+          config: { baseUrl: `http://127.0.0.1:${(relay.address() as AddressInfo).port}`, apiKey: 're_test_s23' },
+        }]),
+      });
+      await f.table('email_domains').insert({ tenant: f.tenant, domain_name: 'example.test', status: 'verified' });
+      const review = await confirmNew(f);
+      const result = { status: wireId ? 'sent' : 'unknown' };
+      expect(await deliver(f, review)).toEqual(result);
+      const operation = () => f.table(operations).where({ operation_id: review.operationId }).first(
+        'state', 'outcome_unknown', 'resend_email_id', 'resend_wire_check_at',
+      );
+      const routeQuery = () => f.table(routes).where({ operation_id: review.operationId })
+        .select('mailbox_id', 'message_id', 'issued', 'reply_token_hash').orderBy('issued', 'desc');
+      const persisted = await operation();
+      expect(persisted).toMatchObject({
+        state: wireId ? 'sent' : 'sending', outcome_unknown: !wireId, resend_email_id: null, resend_wire_check_at: null,
+      });
+      expect(token).toBeDefined();
+      const keptRoutes = await routeQuery();
+      expect(keptRoutes).toEqual([{
+        mailbox_id: f.sender.mailboxId, message_id: expect.stringMatching(/^alga-tc1\./), issued: true,
+        reply_token_hash: createHash('sha256').update(token!).digest('hex'),
+      }, ...(wireId ? [{
+        mailbox_id: f.sender.mailboxId, message_id: wireId.slice(1, -1), issued: false, reply_token_hash: null,
+      }] : [])]);
+      const channel = await f.table(channels).where({ conversation_id: f.conversationId })
+        .first('root_message_id', 'reference_chain');
+      expect(channel).toEqual({ root_message_id: wireId, reference_chain: wireId ? [wireId] : [] });
+      for (let replay = 0; replay < 2; replay++) {
+        expect(await deliver(f, review)).toEqual(result);
+        await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      }
+      expect(await operation()).toEqual(persisted);
+      expect(await routeQuery()).toEqual(keptRoutes);
+      expect(requests).toEqual(['POST /emails']);
+      capture(name, { result, persisted, routes: keptRoutes, channel, requests, recoveryPasses: 2 });
+    } finally {
+      await new Promise<void>((resolve, reject) => relay.close((error) => error ? reject(error) : resolve()));
+    }
+  });
+
+  it('T021 captures two isolated threads with exact reviewed envelopes and tenant/mailbox-bound evidence', async () => {
+    const f = await sendFixture();
+    const otherTenant = await fixture();
+    const otherMailbox = await f.mailbox('second@example.test');
+    removeMatcher = registerEmailConversationMatcherAvailability((id) => id === f.tenant);
+    const second = await f.create(f.input(otherMailbox.mailboxId, 'Separate vendor matter'));
+    removeMatcher();
+    const refused = await f.create().then(() => null, (error: { code: string }) => error.code);
+    expect(refused).toBe('EMAIL_REPLY_MATCHER_UNAVAILABLE');
+    capture('ordinary email conversation creation', { refusal: refused });
+
+    const customer = randomUUID();
+    await f.table('contacts').insert({
+      tenant: f.tenant, contact_name_id: customer, client_id: f.clientId, full_name: 'Customer', email: 'customer@example.test',
+    });
+    await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+      contact_name_id: customer, email_metadata: JSON.stringify({ messageId: '<native@example.test>', references: ['<native@example.test>'] }),
+    });
+    await f.table('email_reply_tokens').insert({
+      tenant: f.tenant, ticket_id: f.ticketId, token: randomUUID(), expires_at: new Date(Date.now() + 60_000),
+    });
+    const root = randomUUID();
+    const nativeThread = randomUUID();
+    await db.transaction(async (trx) => {
+      const native = tenantDb(trx, f.tenant);
+      await native.table('comment_threads').insert({
+        tenant: f.tenant, ticket_id: f.ticketId, thread_id: nativeThread, root_comment_id: root, is_internal: false,
+      });
+      await native.table('comments').insert({
+        tenant: f.tenant, ticket_id: f.ticketId, thread_id: nativeThread, comment_id: root,
+        note: 'Private to the customer thread', is_internal: false, is_resolution: false, created_at: new Date(),
+      });
+    });
+    const protectedTables = ['tickets', 'email_reply_tokens', 'contacts', 'users', 'ticket_watchers', 'email_sending_logs'];
+    const snapshot = () => Promise.all(protectedTables.map((table) => f.table(table).select('*')));
+    const before = await snapshot();
+    const seen = new Map<string, string[]>();
+    for (const [index, conversationId] of [f.conversationId, second.conversationId, f.conversationId, second.conversationId].entries()) {
+      const content = Buffer.from([0, 255, index]);
+      const file = await uploadConversationFile(app, f.actor, {
+        ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: conversationId, conversationId,
+      }, { fileId: randomUUID(), fileName: 'evidence.bin', mimeType: 'application/octet-stream', content }, f.storage);
+      const to = [index % 2 === 0 ? 'vendor-a@example.test' : 'vendor-b@example.test'];
+      const cc = [`reviewer-${index}@example.test`];
+      const body = `Reviewed message ${index}\nOnly this text.`;
+      const revision = await saveConversationDraft(app, f.actor, f.owner, conversationId, {
+        expectedRevision: index < 2 ? 0 : 2,
+        payload: {
+          content: body, parentCommentId: null, selectedFileIds: [file.fileId],
+          extensionFields: { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to, cc } },
+        },
+      });
+      const review = await prepareEmailConversationSend(app, f.actor, { conversationId, revision }, f.storage);
+      await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+      await expect(deliver(f, review)).resolves.toEqual({ status: 'sent' });
+      expect(smtp.messages).toHaveLength(index + 1);
+      const { parsed, text, to: recipients } = smtp.messages[index];
+      expect(recipients).toEqual([...to, ...cc]);
+      expect(parsed.from?.value).toEqual([{ address: review.envelope.from.email, name: review.envelope.from.name }]);
+      expect(parsed.subject).toBe(review.envelope.subject);
+      expect(parsed.attachments.map(({ filename, contentType, content }) => ({ filename, contentType, content })))
+        .toEqual([{ filename: 'evidence.bin', contentType: 'application/octet-stream', content }]);
+      const marker = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(text);
+      expect(Boolean(marker)).toBe(true);
+      expect(text.replace(/\[ALGA-REPLY-TOKEN [^\]]+\]/, '').trimEnd()).toBe(body);
+      const token = marker![1];
+      const messageId = parsed.messageId!;
+      expect(messageId).toMatch(/^<alga-tc1\.[a-f0-9-]+@example\.test>$/);
+      const prior = seen.get(conversationId) ?? [];
+      expect(parsed.inReplyTo).toBe(prior.at(-1));
+      expect([parsed.references ?? []].flat()).toEqual(prior);
+      seen.set(conversationId, [...prior, messageId]);
+
+      const row = await f.table(routes).where({ mailbox_id: review.envelope.mailboxId, message_id: messageId.slice(1, -1) }).first();
+      expect(row).toMatchObject({
+        conversation_id: conversationId, operation_id: review.operationId, issued: true,
+        reply_token_hash: createHash('sha256').update(token).digest('hex'),
+      });
+      const wrongMailbox = conversationId === second.conversationId ? f.sender.mailboxId : otherMailbox.mailboxId;
+      expect(await f.table(routes).where({ mailbox_id: wrongMailbox, message_id: row.message_id })).toEqual([]);
+      expect(await tenantDb(app, otherTenant.tenant).table(routes).where({ message_id: row.message_id })).toEqual([]);
+      expect(JSON.stringify(await f.table(operations)).includes(token)).toBe(false);
+      expect(JSON.stringify(await f.table(routes)).includes(token)).toBe(false);
+      capture('isolated SMTP message', {
+        ticketId: f.ticketId, conversationId, sender: review.envelope.from.email, subject: parsed.subject,
+        reviewedRecipients: { to: review.envelope.to, cc: review.envelope.cc }, capturedRecipients: recipients,
+        messageId, inReplyTo: parsed.inReplyTo ?? null, references: [parsed.references ?? []].flat(),
+        attachments: parsed.attachments.map(({ filename, content }) => ({
+          filename, bytes: content.length, sha256: createHash('sha256').update(content).digest('hex'),
+        })),
+        route: {
+          mailboxId: row.mailbox_id, messageId: row.message_id, issued: row.issued, tokenHash: row.reply_token_hash,
+        },
+      });
+      if (index === 0) {
+        await expect(app(routes).insert({ ...row, tenant: otherTenant.tenant })).rejects.toMatchObject({ code: '23503' });
+        await expect(app(routes).insert({ ...row, mailbox_id: wrongMailbox, message_id: 'wrong@mail.test',
+          issued: false, reply_token_hash: null })).rejects.toThrow(/outbound_channel_fk/);
+        await expect(app(routes).insert({ ...row, conversation_id: second.conversationId, mailbox_id: wrongMailbox,
+          message_id: 'wrong@mail.test', issued: false, reply_token_hash: null })).rejects.toThrow(/outbound_operation_fk/);
+      }
+    }
+    expect(new Set([...seen.values()].flat()).size).toBe(4);
+    for (const [conversation_id, reference_chain] of seen) {
+      expect(await f.table(channels).where({ conversation_id }).first()).toMatchObject({
+        root_message_id: reference_chain[0], reference_chain,
+      });
+    }
+    expect(await snapshot()).toEqual(before);
+    capture('native ticket state', { unchangedTables: protectedTables, customerCopies: 0, reviewedBodyOnly: true });
+    expect((await exportTenantData({ tenantId: f.tenant, requestedBy: 'S23' })).success).toBe(true);
+    expect(JSON.parse(harness.uploads[0]).tables[routes]).toHaveLength(4);
+    await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+      await deleteTicketChildRecords(trx, f.ticketId, f.tenant, {});
+      await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+    }));
+    expect(await f.table(routes)).toEqual([]);
+  });
+
+  it('T022 waits for publication commit and lets one claimant send, even on confirmation and worker replay', async () => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    await app.transaction(async (trx) => {
+      await f.confirm(review, trx);
+      await expect(deliverEmailConversationSend(trx, f.tenant, review.operationId, f.storage)).rejects.toThrow(/connection/);
+      expect(await deliver(f, review)).toEqual({ status: 'refused' });
+      await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      expect(smtp.messages).toHaveLength(0);
+    });
+
+    const send = EmailProviderManager.prototype.sendEmail;
+    let enterTransport!: () => void;
+    let releaseTransport!: () => void;
+    const entered = new Promise<void>((resolve) => { enterTransport = resolve; });
+    const release = new Promise<void>((resolve) => { releaseTransport = resolve; });
+    const transport = vi.spyOn(EmailProviderManager.prototype, 'sendEmail').mockImplementation(async function (
+      this: EmailProviderManager, ...params
+    ) {
+      enterTransport();
+      await release;
+      return send.apply(this, params);
+    });
+
+    const work = Promise.all([
+      reconcileEmailConversationSends(app, () => f.storage, f.tenant),
+      reconcileEmailConversationSends(app, () => f.storage, f.tenant),
+    ]);
+    try {
+      await Promise.race([entered, work]);
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect(await f.table(operations).first()).toMatchObject({ state: 'sending', outcome_unknown: false });
+      expect(await f.table(routes).first()).toMatchObject({ operation_id: review.operationId, issued: true });
+      const replays = await Promise.all([deliver(f, review), deliver(f, review), f.confirm(review)]);
+      expect(replays).toMatchObject([{ status: 'sending' }, { status: 'sending' }, { status: 'confirmed' }]);
+    } finally {
+      releaseTransport();
+      await work;
+    }
+    expect(await deliver(f, review)).toEqual({ status: 'sent' });
+    await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(smtp.messages).toHaveLength(1);
+    capture('concurrent replay', {
+      transportCalls: transport.mock.calls.length, receivedPayloads: smtp.messages.length,
+      state: await deliver(f, review),
+    });
+  });
+
+  it.each([200, 500])('reconciles a delayed Resend wire ID after an initial GET with HTTP %s', async (initialStatus) => {
+    const f = await sendFixture();
+    const neighbour = await fixture();
+    const providerId = randomUUID();
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const actual = '<first-wire@resend.example.test>';
+    const posts: Array<{ headers: Record<string, string> }> = [];
+    const lookups: string[] = [];
+    let firstWireId: string | null = null;
+    const relay = createServer(async (request, response) => {
+      response.setHeader('content-type', 'application/json');
+      if (request.headers.authorization !== 'Bearer re_test_s23') {
+        response.writeHead(401).end('{}');
+      } else if (request.method === 'POST' && request.url === '/emails') {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(chunk);
+        posts.push(JSON.parse(Buffer.concat(chunks).toString()));
+        response.end(JSON.stringify(posts.length === 1 ? { id: firstId } : {
+          id: secondId, message_id: '<second-wire@resend.example.test>',
+        }));
+      } else if (request.method === 'GET' && request.url === `/emails/${firstId}`) {
+        lookups.push(firstId);
+        response.writeHead(lookups.length === 1 ? initialStatus : 200)
+          .end(JSON.stringify({ message_id: firstWireId }));
+      } else if (request.method === 'GET' && request.url === '/domains') {
+        response.end('{}');
+      } else {
+        response.writeHead(404).end('{}');
+      }
+    });
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
+    try {
+      const baseUrl = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+      await f.table('tenant_email_settings').update({
+        email_provider: 'resend',
+        provider_configs: JSON.stringify([{
+          providerId, providerType: 'resend', isEnabled: true, config: { baseUrl, apiKey: 're_test_s23' },
+        }]),
+      });
+      await f.table('email_domains').insert({ tenant: f.tenant, domain_name: 'example.test', status: 'verified' });
+      const nativeState = () => Promise.all([
+        f.table('email_sending_logs'), f.table('email_reply_tokens'),
+        f.table('tickets').where({ ticket_id: f.ticketId }).first('email_metadata'),
+      ]);
+      const before = await nativeState();
+      const first = await confirmNew(f);
+      const operation = () => f.table(operations).where({ operation_id: first.operationId });
+      const channel = () => f.table(channels).where({ conversation_id: f.conversationId }).first();
+      expect(await deliver(f, first)).toEqual({ status: 'sent' });
+      expect(await operation().first()).toMatchObject({
+        state: 'sent', resend_provider_id: providerId, resend_email_id: firstId,
+        resend_wire_check_at: expect.any(Date),
+      });
+      expect(await channel()).toMatchObject({ root_message_id: null, reference_chain: [] });
+      expect(posts[0].headers['Message-ID']).toMatch(/^<alga-tc1\./);
+
+      await f.save(2, { ...f.payload, content: 'Follow-up' });
+      const followup = await f.prepare(3);
+      await f.confirm(followup);
+      expect(await deliver(f, followup)).toEqual({ status: 'pending' });
+
+      const sweep = (tenant: string = f.tenant) => reconcileEmailConversationSends(app, () => f.storage, tenant);
+      const makeDue = () => operation().update({ resend_wire_check_at: new Date(0) });
+      await makeDue();
+      await sweep(neighbour.tenant);
+      expect(lookups).toEqual([firstId]);
+      await sweep();
+      expect(lookups).toEqual([firstId, firstId]);
+      expect(await channel()).toMatchObject({ root_message_id: null, reference_chain: [] });
+      expect(await deliver(f, first)).toEqual({ status: 'sent' });
+      expect(posts).toHaveLength(1);
+
+      firstWireId = actual;
+      await makeDue();
+      await Promise.all([sweep(), sweep()]);
+      await sweep();
+      expect(lookups).toEqual([firstId, firstId, firstId]);
+      expect(posts).toHaveLength(2);
+      expect(posts[1].headers).toMatchObject({ 'In-Reply-To': actual, References: actual });
+      expect(await channel()).toMatchObject({
+        root_message_id: actual, reference_chain: [actual, '<second-wire@resend.example.test>'],
+      });
+      expect(await operation().first()).toMatchObject({ resend_email_id: firstId, resend_wire_check_at: null });
+      expect(await f.table(routes).where({ operation_id: first.operationId }).orderBy('issued', 'desc'))
+        .toMatchObject([{ issued: true }, {
+          issued: false, mailbox_id: f.sender.mailboxId, message_id: actual.slice(1, -1),
+        }]);
+      expect(await nativeState()).toEqual(before);
+      capture('delayed Resend wire ID', {
+        initialLookupStatus: initialStatus, acceptedReceipt: firstId,
+        recoveryGets: lookups.slice(1), postCountBeforeWireId: 1, postCountAfterFollowUp: posts.length,
+        followUpHeaders: posts[1].headers, channel: await channel(),
+        outstandingLookupCleared: true,
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) => relay.close((error) => error ? reject(error) : resolve()));
+    }
+  });
+
+  it('T022 keeps an accepted but unfinalized claim and routing evidence, then marks it unknown without resending', async () => {
+    const f = await sendFixture();
+    const review = await confirmNew(f);
+    const operation = () => f.table(operations).where({ operation_id: review.operationId });
+    await db.raw("ALTER TABLE ?? ADD CONSTRAINT s23_test_crash CHECK (state <> 'sent') NOT VALID", [operations]);
+    try {
+      await expect(deliver(f, review)).rejects.toThrow(/s23_test_crash/);
+    } finally {
+      await db.raw('ALTER TABLE ?? DROP CONSTRAINT s23_test_crash', [operations]);
+    }
+    expect(smtp.messages).toHaveLength(1);
+    expect(await operation().first()).toMatchObject({ state: 'sending', outcome_unknown: false });
+    expect(await f.table(routes)).toMatchObject([{ operation_id: review.operationId }]);
+    expect(await f.table(channels).first()).toMatchObject({ root_message_id: null, reference_chain: [] });
+    await operation().update({ updated_at: new Date(0) });
+    await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+    expect(await operation().first()).toMatchObject({ state: 'sending', outcome_unknown: true });
+    expect(await deliver(f, review)).toEqual({ status: 'unknown' });
+    await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+    expect(smtp.messages).toHaveLength(1);
+  });
+
+  it.each([
+    ['definite rejection', 'transport_rejected'],
+    ['ambiguous transport', 'unknown'],
+    ['rate limit', 'rate_limited'],
+    ['no enabled tenant transport', 'mailbox_changed'],
+    ['unreachable tenant transport', 'transport_unavailable'],
+    ['changed published bytes', 'published_files_unavailable'],
+  ])('T022 records %s without queuing, fallback or a second attempt', async (scenario, code) => {
+    const f = await sendFixture();
+    const file = await f.upload();
+    const review = await confirmNew(f);
+    const queue = vi.spyOn(DelayedEmailQueue, 'getInstance');
+    const fallback = vi.spyOn(SystemEmailProviderFactory, 'createProvider');
+    const send = vi.spyOn(EmailProviderManager.prototype, 'sendEmail');
+    if (scenario === 'definite rejection' || scenario === 'ambiguous transport') {
+      send.mockResolvedValue({ success: false, providerId: 'capture', providerType: 'smtp', sentAt: new Date(),
+        metadata: { definitelyNotSent: scenario === 'definite rejection' } });
+    }
+    if (scenario === 'rate limit') vi.spyOn(TenantEmailService, 'checkEmailRateLimit').mockResolvedValue({ allowed: false });
+    if (scenario === 'no enabled tenant transport') await f.transport('smtp', false);
+    if (scenario === 'unreachable tenant transport') {
+      vi.spyOn(EmailProviderManager.prototype, 'initialize').mockRejectedValue(new Error('Transport failed to connect'));
+    }
+    if (scenario === 'changed published bytes') {
+      f.objects.set(conversationFilePath(f.tenant, publicationCopyId(f.tenant, file.fileId, review.operationId)), Buffer.from('changed'));
+    }
+    const expected = code === 'unknown' ? { status: 'unknown' } : { status: 'failed', code };
+    expect(await deliver(f, review)).toEqual(expected);
+    expect(await deliver(f, review)).toEqual(expected);
+    expect(await f.table(operations).first()).toMatchObject(code === 'unknown'
+      ? { state: 'sending', outcome_unknown: true }
+      : { state: 'failed', outcome_unknown: false, failure_code: code });
+    expect(send).toHaveBeenCalledTimes(['transport_rejected', 'unknown'].includes(code) ? 1 : 0);
+    expect(queue).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(smtp.messages).toHaveLength(0);
+  });
+
+  it('refuses unconfirmed and superseded operations and honors the kill switch on pending sends', async () => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    expect(await deliver(f, review)).toEqual({ status: 'refused' });
+    await f.save(1, { ...f.payload, content: 'Changed after review' });
+    expect(await f.confirm(review)).toEqual({ status: 'new_review_required' });
+    expect(await deliver(f, review)).toEqual({ status: 'refused' });
+    const pending = await f.prepare(2);
+    await f.confirm(pending);
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    invalidateCapability('ticket-conversations');
+    expect(await deliver(f, pending)).toEqual({ status: 'unavailable' });
+    expect(smtp.messages).toHaveLength(0);
+  });
+});
+
+describe('S25 inbound email conversations', () => {
+  const receipts = 'email_conversation_inbound_receipts';
+  const enabled = { outcome: 'conversation_accepted' };
+  const invalid = { outcome: 'quarantined', reason: 'conversation_reply_evidence_invalid' };
+
+  async function world() {
+    // This is the same Enterprise boot entry called by Next instrumentation.
+    removeMatcher = registerEmailConversationInboundRuntime();
+    const f = await fixture();
+    const table = (name: string) => tenantDb(db, f.tenant).table(name);
+    const provider = await table('email_providers').where({ id: f.sender.providerId }).first('mailbox');
+    await table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+    const first = await f.create();
+    const second = await f.create(f.input(f.sender.mailboxId, 'Second vendor'));
+    const issue = async (conversationId: string) => {
+      const operationId = randomUUID();
+      const issued = `alga-tc1.${randomUUID()}@example.test`;
+      const alias = `${randomUUID()}@relay.example.test`;
+      const token = `tc1:${randomBytes(32).toString('hex')}`;
+      const now = new Date();
+      await table(operations).insert({
+        tenant: f.tenant, operation_id: operationId, conversation_id: conversationId, author_id: f.actor.userId,
+        draft_revision: 1, reviewed_envelope: '{}', envelope_hash: 'a'.repeat(64), state: 'reviewed',
+        created_at: now, updated_at: now,
+      });
+      const base = {
+        tenant: f.tenant, operation_id: operationId, conversation_id: conversationId, mailbox_id: f.sender.mailboxId,
+        receiving_provider_id: f.sender.providerId, created_at: now,
+      };
+      await table(routes).insert([
+        { ...base, issued: true, message_id: issued, reply_token_hash: createHash('sha256').update(token).digest('hex'),
+          token_expires_at: new Date(now.getTime() + 86_400_000) },
+        { ...base, issued: false, message_id: alias, reply_token_hash: null, token_expires_at: null },
+      ]);
+      await table('email_providers').where({ id: f.sender.providerId }).update({ conversation_routes_issued_at: now });
+      return { conversationId, operationId, issued, alias, token };
+    };
+    return { ...f, table, address: provider.mailbox as string, a: await issue(first.conversationId), b: await issue(second.conversationId) };
+  }
+
+  type Receiver = Pick<Awaited<ReturnType<typeof fixture>>, 'tenant' | 'sender'> & { address: string };
+  type Draft = {
+    id?: string; text?: string; html?: string; token?: string; references?: string[]; inReplyTo?: string;
+    from?: string; authenticated?: boolean; provider?: 'imap' | 'google'; headers?: string[];
+  };
+
+  const htmlReply = (token: string) => [
+    `<div dir="ltr"><p>Parts &amp; labour<br>arrive Tuesday. <span>[ALGA-REPLY-TOKEN ${token}]</span></p>`,
+    `<p>Use <span>[ALGA-REPLY-TOKEN ${token}]</span> <strong>part</strong>wise &#60;A&#62; &copy;.</p>`,
+    `<p>The <span>ALGA-REPLY-TOKEN:${token}</span> packing slip<br>is <span>ALGA-REPLY-TOKEN: ${token}</span> attached.</p>`,
+    `<div style="display:none" data-alga-reply-token="${token}">Private routing metadata</div>`,
+    `<!-- alga:reply-token: ${token} --></div>`,
+    '<div class="gmail_quote"><div class="gmail_attr">On Mon, Dec 28, 2026 at 1:00 PM Vendor &lt;vendor@example.test&gt; wrote:</div>',
+    '<blockquote class="gmail_quote">The original vendor email</blockquote></div>',
+  ].join('');
+
+  async function expectHtmlPublication(f: Pick<Awaited<ReturnType<typeof world>>, 'table'>,
+    messageId: string, conversationId: string, ticketId: string) {
+    const receipt = await f.table(receipts).where({ message_id: messageId }).first();
+    expect(receipt).toMatchObject({ conversation_id: conversationId, publication_id: expect.any(String) });
+    const publication = await f.table('conversation_message_publications').where({ operation_id: receipt.publication_id }).first();
+    const comment = await f.table('comments').where({ comment_id: publication.comment_id }).first();
+    expect(comment).toMatchObject({ ticket_id: ticketId, is_internal: true });
+    const actual = JSON.parse(comment.note).map((block: { content: { text: string }[] }) => block.content.map(({ text }) => text).join(''));
+    expect(actual).toEqual(['Parts & labour', 'arrive Tuesday.', '', 'Use partwise <A> ©.', '', 'The packing slip', 'is attached.']);
+    expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first('conversation_id'))
+      .toEqual({ conversation_id: conversationId });
+    expect(await f.table('conversation_message_events').where({ comment_id: comment.comment_id }).select('origin'))
+      .toEqual([{ origin: 'external_reply' }]);
+  }
+
+  async function message(f: Receiver, draft: Draft = {}) {
+    const id = draft.id ?? `${randomUUID()}@vendor.example.test`;
+    const from = draft.from ?? 'colleague@vendor.example.test';
+    const fromDomain = from.split('@')[1];
+    const authserv = draft.provider === 'google' ? 'mx.google.com' : 'inbound.example.test';
+    const rawMime = Buffer.from([
+      `From: <${from}>`,
+      `To: <${f.address}>`,
+      'Subject: Re: [Ticket #1234]',
+      ...(draft.headers ?? []),
+      `Message-ID: <${id}>`,
+      ...(draft.authenticated === false ? [] : [
+        `Authentication-Results: ${authserv}; dkim=pass header.d=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
+      ]),
+      ...(draft.references?.length ? [`References: ${draft.references.map((ref) => `<${ref}>`).join(' ')}`] : []),
+      ...(draft.inReplyTo ? [`In-Reply-To: <${draft.inReplyTo}>`] : []),
+      `Content-Type: ${draft.html === undefined ? 'text/plain' : 'text/html'}; charset=utf-8`,
+      '', draft.html ?? draft.text ?? 'A new colleague replied.',
+      ...(draft.token ? ['', `[ALGA-REPLY-TOKEN ${draft.token}]`] : []), '',
+    ].join('\r\n'));
+    const { emailData } = await parseStagedMimeIntoEmailDetails({
+      tenant: f.tenant, providerId: f.sender.providerId, providerType: draft.provider ?? 'imap', rawMime,
+      imapTrustedAuthservIds: ['inbound.example.test'],
+    });
+    return { id, rawMime, input: { tenantId: f.tenant, providerId: f.sender.providerId, emailData } };
+  }
+
+  async function stage(f: Receiver, msg: Awaited<ReturnType<typeof message>>) {
+    const provider = msg.input.emailData.provider;
+    const key = randomUUID();
+    harness.sources.set(key, msg.rawMime);
+    const ingress = await upsertIngress(db, {
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: provider,
+      ingress_key: key, provider_pointer: { messageId: msg.id },
+    });
+    return upsertInbox(db, {
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: provider,
+      ingress_id: ingress.ingress_id, normalized_message_id: `rfc822:${msg.id}`, provider_message_id: null, rfc_message_id: msg.id,
+      source_object_key: key, source_sha256: msg.input.emailData.sourceSha256!, source_size_bytes: msg.rawMime.length,
+      source_staged_at: new Date(), envelope: {},
+    });
+  }
+
+  const dispatch = (f: Receiver, inboxId: string) => processInboundInbox({
+    tenantId: f.tenant, inboxId, owner: randomUUID(), leaseTtlMs: 20_000, mode: 'enforce',
+  });
+
+  it('publishes an HTML-only Gmail reply once across legacy and durable delivery using the RFC identity', async () => {
+    const { GmailAdapter } = await import('@alga-psa/shared/services/email/providers/GmailAdapter');
+    const f = await world();
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+    const adapter = new GmailAdapter({
+      id: f.sender.providerId, tenant: f.tenant, name: 'Gmail', provider_type: 'google',
+      mailbox: f.address, active: true, provider_config: {},
+    } as ConstructorParameters<typeof GmailAdapter>[0]);
+    const apiId = '18fb753acc29a4b1';
+    const nextApiId = '18fb753acc29a4b2';
+    const wireId = 'Vendor.First@Vendor.Example.Test';
+    const nextWireId = 'Vendor.Second@Vendor.Example.Test';
+    const first = await message(f, { id: wireId, html: htmlReply(f.a.token), references: [f.a.alias], provider: 'google' });
+    const response = (id: string, headerId: string, reference: string, html?: string) => ({ data: {
+      id, threadId: '18fb753acc29a4b0', labelIds: ['INBOX'],
+      payload: {
+        headers: [
+          { name: 'From', value: 'Colleague <colleague@vendor.example.test>' },
+          { name: 'To', value: f.address },
+          { name: 'mEsSaGe-Id', value: `<${headerId}>` },
+          { name: 'References', value: `<${reference}>` },
+          { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=vendor.example.test' },
+        ],
+        mimeType: html ? 'text/html' : 'text/plain',
+        body: { data: Buffer.from(html ?? 'A Gmail reply').toString('base64url') },
+      },
+    } });
+    Object.assign(adapter, { gmail: { users: { messages: {
+      get: async ({ id }: { id: string }) => id === apiId
+        ? response(apiId, wireId, f.a.alias, htmlReply(f.a.token)) : response(nextApiId, nextWireId, wireId),
+    } } } });
+
+    const processGmail = async (id: string, digest: string) => {
+      const emailData = await adapter.getMessageDetails(id);
+      expect(emailData.id).toBe(id);
+      expect(emailData.sourceSha256).toBeUndefined();
+      if (id === apiId) expect(emailData.body.textDerivedFromHtml).toBe(true);
+      const loadSourceSha256 = vi.fn(async () => digest);
+      expect(await processInboundEmailInApp({ tenantId: f.tenant, providerId: f.sender.providerId, emailData },
+        { loadSourceSha256 })).toEqual(enabled);
+      expect(loadSourceSha256).toHaveBeenCalledOnce();
+    };
+    const digest = first.input.emailData.sourceSha256!;
+    await processGmail(apiId, digest);
+    await processGmail(apiId, digest);
+    await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);
+    const row = await stage(f, { ...first, id: 'Vendor.First@vendor.example.test' });
+    expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+    await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table(correspondents).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
+    expect(harness.publishWorkflow).toHaveBeenCalledOnce();
+    await processGmail(nextApiId, 'b'.repeat(64));
+    expect(await f.table(receipts).orderBy('message_id').select('message_id', 'conversation_id')).toEqual([
+      { message_id: 'Vendor.First@vendor.example.test', conversation_id: f.a.conversationId },
+      { message_id: 'Vendor.Second@vendor.example.test', conversation_id: f.a.conversationId },
+    ]);
+    expect(await f.table('comments')).toHaveLength(2);
+  });
+
+  describe.each(['legacy', 'durable'] as const)('%s admission after an outbound send', (path) => {
+    it.each(['unregistered', 'downgraded', 'killed', 'eligible'] as const)(
+      'routes customer and vendor mail before and after acceptance under the %s gate',
+      async (gate) => {
+        const f = { ...await sendFixture(), address: 'support@example.test' };
+        await f.save();
+        const review = await f.prepare();
+        await f.confirm(review);
+        expect(await deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage)).toMatchObject({ status: 'sent' });
+        const mailbox = f.table('email_providers').where({ id: f.sender.providerId });
+        expect(await mailbox.clone().first()).toMatchObject({
+          conversation_routes_issued_at: expect.any(Date), conversation_reply_accepted_at: null,
+        });
+        await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+          .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+        const issued = await f.table(routes).where({ operation_id: review.operationId, issued: true }).first();
+        const alias = `${randomUUID()}@relay.example.test`;
+        await f.table(routes).insert({ ...issued, message_id: alias, issued: false, reply_token_hash: null, token_expires_at: null });
+
+        const customer = 'customer@example.test';
+        const contact = randomUUID();
+        const nativeId = 'customer-original@example.test';
+        const boardId = randomUUID();
+        const statusId = randomUUID();
+        const priorityId = randomUUID();
+        await f.table('boards').insert({ tenant: f.tenant, board_id: boardId, board_name: 'Customer support' });
+        await f.table('statuses').insert({
+          tenant: f.tenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket',
+          is_closed: false, is_default: true, order_number: 10, created_by: f.actor.userId,
+        });
+        await f.table('priorities').insert({
+          tenant: f.tenant, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket',
+          order_number: 10, created_by: f.actor.userId,
+        });
+        await f.table('contacts').insert({
+          tenant: f.tenant, contact_name_id: contact, client_id: f.clientId, full_name: 'Customer', email: customer,
+        });
+        await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+          board_id: boardId, status_id: statusId, priority_id: priorityId, entered_by: f.actor.userId,
+          contact_name_id: contact, email_metadata: JSON.stringify({ messageId: `<${nativeId}>`, references: [`<${nativeId}>`] }),
+        });
+
+        const setGate = async (state: typeof gate) => {
+          removeMatcher?.();
+          removeMatcher = state === 'unregistered' ? undefined : registerEmailConversationInboundRuntime();
+          await db('tenants').where({ tenant: f.tenant }).update({ plan: state === 'downgraded' ? 'essentials' : 'pro' });
+          vi.stubEnv('FORCE_CAPABILITIES', state === 'killed' ? 'ticket-conversations:off' : '');
+          invalidateCapability('ticket-conversations');
+        };
+        const receive = async (draft: Draft) => {
+          const msg = await message(f, draft);
+          if (path === 'legacy') return processInboundEmailInApp(msg.input);
+          return dispatch(f, (await stage(f, msg)).inbox_id);
+        };
+        const assertCustomer = async () => {
+          const text = `Customer reply ${randomUUID()}`;
+          expect(await receive({ from: customer, references: [nativeId], inReplyTo: nativeId, text }))
+            .toMatchObject({ outcome: 'replied' });
+          const comment = await f.table('comments').whereLike('note', `%${text}%`).first();
+          expect(comment).toMatchObject({ ticket_id: f.ticketId, is_internal: false });
+          expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first('conversation_id'))
+            .toEqual({ conversation_id: null });
+          expect(await f.table('tickets')).toHaveLength(1);
+        };
+        const assertVendor = async (draft: Draft, shouldAccept: boolean) => {
+          const id = draft.id ?? `${randomUUID()}@vendor.example.test`;
+          const commentsBefore = await f.table('comments').select('comment_id');
+          const heldBefore = await f.table('inbound_email_quarantine').select('id');
+          const result = await receive({ ...draft, id });
+          if (shouldAccept) {
+            expect(result).toMatchObject(enabled);
+            const receipt = await f.table(receipts).where({ message_id: id }).first();
+            expect(receipt).toMatchObject({ conversation_id: f.conversationId });
+            const publication = await f.table('conversation_message_publications').where({ operation_id: receipt.publication_id }).first();
+            expect(await f.table('comment_threads').where({ thread_id: publication.thread_id }).first('conversation_id'))
+              .toEqual({ conversation_id: f.conversationId });
+          } else {
+            expect(result).toMatchObject({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
+            expect(await f.table('comments').select('comment_id')).toEqual(commentsBefore);
+            expect(await f.table('inbound_email_quarantine').select('id')).toHaveLength(heldBefore.length + 1);
+            expect(await f.table(receipts).where({ message_id: id }).first()).toBeUndefined();
+          }
+          expect(await f.table('tickets')).toHaveLength(1);
+          return id;
+        };
+
+        await setGate(gate);
+        await assertCustomer();
+        let parent = await assertVendor({ inReplyTo: alias }, gate === 'eligible');
+        if (gate !== 'eligible') {
+          expect(await mailbox.clone().first('conversation_reply_accepted_at')).toEqual({ conversation_reply_accepted_at: null });
+          await setGate('eligible');
+          parent = await assertVendor({ references: [issued.message_id] }, true);
+          await setGate(gate);
+        }
+        expect(await mailbox.first('conversation_reply_accepted_at')).toEqual({ conversation_reply_accepted_at: expect.any(Date) });
+        await assertCustomer();
+        await assertVendor({ references: [parent] }, gate === 'eligible');
+        if (gate !== 'eligible' && path === 'legacy') {
+          const replay = await receive({ id: parent, text: 'Changed replay without routing headers' });
+          expect(replay).toMatchObject({
+            outcome: 'quarantined',
+            reason: 'conversation_reply_unserved',
+          });
+        }
+        expect(await receive({ from: customer, text: 'Unrelated mail without References or In-Reply-To' }))
+          .toMatchObject({ outcome: 'skipped', reason: 'missing_defaults' });
+      },
+    );
+  });
+
+  it('T023 accepts token, issued ID, alias, and accepted vendor references in their own conversations', async () => {
+    const f = await world();
+    const ticketBefore = await f.table('tickets').first();
+    await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
+    registerFeatureFlagChecker(async () => false);
+    invalidateCapability('ticket-conversations');
+    const first = await message(f, { token: f.a.token });
+
+    expect(await Promise.all([
+      processInboundEmailInApp(first.input), processInboundEmailInApp(first.input),
+    ])).toEqual([enabled, enabled]);
+    expect(await processInboundEmailInApp(first.input)).toEqual(enabled);
+
+    for (const [ref, destination] of [[first.id, f.a], [f.b.issued, f.b], [f.b.alias, f.b]] as const) {
+      const reply = await message(f, { references: [ref] });
+      expect(await processInboundEmailInApp(reply.input)).toEqual(enabled);
+      expect(await f.table(receipts).where({ message_id: reply.id }).first()).toMatchObject({
+        conversation_id: destination.conversationId, sender_address: 'colleague@vendor.example.test',
+      });
+    }
+    const row = await f.table(receipts).where({ message_id: first.id }).first();
+    const pub = await f.table('conversation_message_publications').where({ operation_id: row.publication_id }).first();
+    expect(await f.table('comments').where({ comment_id: pub.comment_id }).first()).toMatchObject({
+      author_type: 'unknown', user_id: null, is_internal: true, publish_state: 'published',
+    });
+    expect(await f.table('comment_threads').where({ thread_id: pub.thread_id }).first()).toMatchObject({
+      conversation_id: f.a.conversationId, collaboration_audience: 'organization_private', is_internal: true,
+    });
+    expect(await f.table('conversation_message_events').where({ comment_id: pub.comment_id }).select('origin', 'author_id'))
+      .toEqual([{ origin: 'external_reply', author_id: null }]);
+    expect(await f.table('conversations').where({ conversation_id: f.a.conversationId }).first('status')).toEqual({ status: 'open' });
+    expect(await f.table('email_providers').where({ id: f.sender.providerId }).first('conversation_reply_accepted_at'))
+      .toMatchObject({ conversation_reply_accepted_at: expect.any(Date) });
+    expect(await f.table(receipts)).toHaveLength(4);
+    expect(await f.table('comments')).toHaveLength(4);
+    expect(await f.table('tickets').first()).toEqual(ticketBefore);
+    expect(await f.table('contacts')).toHaveLength(0);
+    expect(await f.table('users')).toHaveLength(1);
+    expect(await f.table('ticket_watchers')).toHaveLength(0);
+
+    const changed = await message(f, { id: first.id, token: f.b.token, text: 'Different content' });
+    expect(await processInboundEmailInApp(changed.input)).toMatchObject({
+      outcome: 'quarantined', reason: 'conversation_reply_identity_conflict',
+    });
+    expect(await f.table(receipts).where({ message_id: first.id }).first()).toEqual(row);
+    expect(await f.table('comments')).toHaveLength(4);
+    expect(harness.publishWorkflow.mock.calls.map(([event]) => event)).toEqual(
+      Array.from({ length: 4 }, () => expect.objectContaining({
+        eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED', payload: expect.objectContaining({ direction: 'inbound' }),
+      })),
+    );
+    const ordinary = await message(f, { references: ['unrelated@example.test'] });
+    expect(await admitTicketConversationInbound({
+      ...ordinary.input, mailbox: { address: f.address, conversationReplyAcceptedAt: new Date() }, options: {},
+    })).toEqual({ outcome: 'not_ours' });
+  });
+
+  it('T024 quarantines forged, conflicting, unknown, expired, unauthenticated and wrong-mailbox evidence', async () => {
+    const f = await world();
+    for (const draft of [
+      { token: `tc1:${'0'.repeat(64)}` },
+      { token: f.a.token, references: [f.b.issued] },
+      { token: f.a.token, text: `[ALGA-REPLY-TOKEN ${f.b.token}]` },
+      { token: f.a.token, references: ['alga-tc1.unknown@example.test'] },
+      { references: [f.a.alias, f.b.issued] },
+    ]) {
+      expect(await processInboundEmailInApp((await message(f, draft)).input)).toMatchObject(invalid);
+    }
+    const wrong = await f.mailbox('different@example.test');
+    const cross = await message(f, { references: [f.a.issued] });
+    expect(await processInboundEmailInApp({ ...cross.input, providerId: wrong.providerId })).toMatchObject(invalid);
+    const foreign = await fixture();
+    await foreign.create();
+    expect(await processInboundEmailInApp({
+      ...cross.input, tenantId: foreign.tenant, providerId: foreign.sender.providerId,
+    })).toMatchObject(invalid);
+    expect(await processInboundEmailInApp((await message(f, { token: f.a.token, authenticated: false })).input)).toMatchObject({
+      outcome: 'quarantined', reason: 'conversation_reply_sender_unauthenticated',
+    });
+    await f.table(routes).where({ operation_id: f.a.operationId, issued: true }).update({ token_expires_at: new Date(0) });
+    expect(await processInboundEmailInApp((await message(f, { token: f.a.token, references: [f.a.issued] })).input))
+      .toMatchObject(invalid);
+    const held = { outcome: 'quarantined', reason: 'conversation_reply_unserved' };
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    expect(await processInboundEmailInApp((await message(f, { references: [f.b.alias] })).input)).toMatchObject(held);
+    vi.unstubAllEnvs();
+    invalidateCapability('ticket-conversations');
+    await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+    expect(await processInboundEmailInApp((await message(f, { references: [f.b.issued] })).input)).toMatchObject(held);
+    expect(await f.table(receipts)).toHaveLength(0);
+    expect(await f.table('comments')).toHaveLength(0);
+    expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  it('T023/T024 commits durable acceptance and quarantine, and rolls back and retries a failed publication', async () => {
+    const f = await world();
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+    const msg = await message(f, { html: htmlReply(f.a.token), references: [f.a.issued], provider: 'google' });
+    const row = await stage(f, msg);
+    const inbox = () => f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id });
+
+    // A failure after the writer has run must roll back comments, attention, receipts and stamp.
+    await db.raw(`ALTER TABLE email_conversation_inbound_receipts ADD CONSTRAINT s25_test_fail
+      CHECK (tenant <> '${f.tenant}' OR publication_id IS NULL)`);
+    try {
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'retry' });
+      expect(await f.table(receipts)).toHaveLength(0);
+      expect(await f.table('comments')).toHaveLength(0);
+      expect(await f.table('conversation_message_events')).toHaveLength(0);
+      expect(await f.table('conversation_message_publications')).toHaveLength(0);
+      expect(await f.table('email_providers').where({ id: f.sender.providerId }).first('conversation_reply_accepted_at'))
+        .toEqual({ conversation_reply_accepted_at: null });
+    } finally {
+      await db.raw('ALTER TABLE email_conversation_inbound_receipts DROP CONSTRAINT s25_test_fail');
+    }
+    await inbox().update({ next_attempt_at: new Date(0) });
+    const success = { disposition: 'ack', outcome: 'conversation_accepted' };
+    expect(await dispatch(f, row.inbox_id)).toMatchObject(success);
+    expect(await dispatch(f, row.inbox_id)).toMatchObject(success);
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+
+    await expectHtmlPublication(f, msg.id, f.a.conversationId, f.ticketId);
+    expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table(correspondents).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
+    await reconcileConversationMessageEvents(db, f.tenant);
+    await reconcileConversationMessageEvents(db, f.tenant);
+    expect(harness.publishWorkflow).toHaveBeenCalledOnce();
+
+    const uncertain = await stage(f, await message(f, { token: f.a.token, references: [f.b.issued], provider: 'google' }));
+    const held = { disposition: 'ack', ...invalid };
+    expect(await dispatch(f, uncertain.inbox_id)).toEqual(held);
+    expect(await dispatch(f, uncertain.inbox_id)).toEqual(held);
+    expect(await f.table('inbound_email_inbox').where({ inbox_id: uncertain.inbox_id }).first()).toMatchObject({
+      status: 'skipped', outcome_reason: invalid.reason, attempt_count: 1, last_error: null,
+    });
+    expect(await f.table('inbound_email_quarantine')).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  it('settles conflicting concurrent claims even when they name different channels', async () => {
+    const f = await world();
+    const first = await message(f, { token: f.a.token });
+    const second = await message(f, { id: first.id, token: f.b.token });
+    const outcomes = await Promise.all([
+      processInboundEmailInApp(first.input),
+      processInboundEmailInApp(second.input),
+    ]);
+    expect(outcomes).toEqual(expect.arrayContaining([enabled, expect.objectContaining({
+      outcome: 'quarantined', reason: 'conversation_reply_identity_conflict',
+    })]));
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+      await deleteTicketChildRecords(trx, f.ticketId, f.tenant, { ticket_number: 'S25' });
+      await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+    }));
+    expect(await f.table(receipts)).toHaveLength(0);
+  });
+
+  describe('S31 closed-ticket policy for conversation replies', () => {
+    const boardSwitch = 'inbound_reply_reopen_email_conversations_enabled';
+    const hour = 3_600_000;
+
+    async function closedWorld(board: Record<string, unknown> = {}) {
+      const f = await world();
+      const boardId = randomUUID();
+      const openStatusId = randomUUID();
+      const closedStatusId = randomUUID();
+      await f.table('boards').insert({
+        tenant: f.tenant, board_id: boardId, board_name: 'S31', inbound_reply_reopen_enabled: true,
+        inbound_reply_reopen_cutoff_hours: 24, [boardSwitch]: true, ...board,
+      });
+      const status = { tenant: f.tenant, board_id: boardId, status_type: 'ticket', created_by: f.actor.userId };
+      await f.table('statuses').insert([
+        { ...status, status_id: openStatusId, name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+        { ...status, status_id: closedStatusId, name: 'Closed', is_closed: true, is_default: false, order_number: 20 },
+      ]);
+      const close = (closedAt = new Date(Date.now() - hour)) => f.table('tickets').where({ ticket_id: f.ticketId })
+        .update({ board_id: boardId, status_id: closedStatusId, is_closed: true, closed_at: closedAt });
+      await close();
+      const ticket = () => f.table('tickets').where({ ticket_id: f.ticketId })
+        .first('status_id', 'is_closed', 'closed_at', 'updated_by');
+      const reopenings = () => f.table('ticket_audit_logs').where({ ticket_id: f.ticketId, event_type: 'TICKET_REOPENED' });
+      const attempts = () => harness.reopenAttempts.get(`alga:inbound-reopen-rl:${f.tenant}:${f.ticketId}`) ?? 0;
+      const assertClosed = async () => {
+        expect(await ticket()).toMatchObject({ status_id: closedStatusId, is_closed: true, closed_at: expect.any(Date) });
+        expect(await reopenings()).toHaveLength(0);
+      };
+      const assertReopened = async (updatedBy: string | null = null) => {
+        expect(await ticket()).toEqual({ status_id: openStatusId, is_closed: false, closed_at: null, updated_by: updatedBy });
+        expect(await reopenings()).toHaveLength(1);
+      };
+      const assertLanded = async (messageId: string, conversationId = f.a.conversationId) => {
+        const receipt = await f.table(receipts).where({ message_id: messageId }).first();
+        expect(receipt).toMatchObject({ conversation_id: conversationId, publication_id: expect.any(String) });
+        const publication = await f.table('conversation_message_publications')
+          .where({ operation_id: receipt.publication_id }).first();
+        expect(await f.table('comments').where({ comment_id: publication.comment_id }).first('ticket_id'))
+          .toEqual({ ticket_id: f.ticketId });
+      };
+      return { ...f, boardId, openStatusId, close, ticket, reopenings, attempts, assertClosed, assertReopened, assertLanded };
+    }
+    type Closed = Awaited<ReturnType<typeof closedWorld>>;
+
+    const deliver = async (f: Closed, path: 'legacy' | 'durable', msg: Awaited<ReturnType<typeof message>>) => {
+      if (path === 'legacy') {
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+        return undefined;
+      }
+      const row = await stage(f, msg);
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+      return row;
+    };
+
+    it.each(['legacy', 'durable'] as const)('reopens inside the cutoff with both options on, once, on the %s path', async (path) => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      const msg = await message(f, { token: f.a.token, text: 'PRIVATE-VENDOR-TEXT the part failed again.' });
+      const row = await deliver(f, path, msg);
+      await f.assertLanded(msg.id);
+      await f.assertReopened();
+      expect(f.attempts()).toBe(1);
+      expect(harness.acknowledge).toHaveBeenCalledOnce();
+      expect(harness.acknowledge.mock.calls[0][0]).toMatchObject({
+        boardId: f.boardId, ticketId: f.ticketId, subject: 'Re: [Ticket #1234]',
+      });
+      expect(harness.acknowledge.mock.calls[0][0].text).not.toContain('tc1:');
+
+      const outbox = await f.table('inbound_email_outbox');
+      const trace = JSON.stringify([await f.reopenings(), outbox, harness.publishTransition.mock.calls]);
+      for (const secret of ['PRIVATE-VENDOR-TEXT', 'colleague@vendor.example.test', f.a.conversationId, 'Second vendor']) {
+        expect(trace).not.toContain(secret);
+      }
+      if (row) {
+        // The durable path records the status event in the inbox transaction.
+        expect(JSON.stringify(outbox)).toContain(f.openStatusId);
+        expect(harness.publishTransition).not.toHaveBeenCalled();
+      } else {
+        expect(harness.publishTransition.mock.calls.map(([event]) => event.eventType))
+          .toEqual(expect.arrayContaining(['TICKET_STATUS_CHANGED', 'TICKET_REOPENED']));
+      }
+
+      // Redelivery after the ticket is closed again, on either path, changes nothing.
+      await f.close();
+      if (row) expect(await dispatch(f, row.inbox_id)).toMatchObject(enabled);
+      expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+      expect(await f.ticket()).toMatchObject({ is_closed: true });
+      expect(await f.reopenings()).toHaveLength(1);
+      expect(f.attempts()).toBe(1);
+      expect(await f.table('comments')).toHaveLength(1);
+    });
+
+    it.each<[string, Record<string, unknown>, Partial<Draft>]>([
+      ['the board reopen option is off', { inbound_reply_reopen_enabled: false }, {}],
+      ['the conversation option is off', { [boardSwitch]: false }, {}],
+      ['the message is automated', {}, { headers: ['Auto-Submitted: auto-replied'] }],
+      ['the sender is the receiving mailbox', {}, { from: 'support@example.test' }],
+    ])('keeps the reply and leaves the ticket closed when %s', async (_label, board, draft) => {
+      const f = await closedWorld({ ...board, inbound_reply_ai_ack_suppression_enabled: true });
+      for (const [path, conversation] of [['legacy', f.a], ['durable', f.b]] as const) {
+        const msg = await message(f, { ...draft, token: conversation.token });
+        await deliver(f, path, msg);
+        await f.assertLanded(msg.id, conversation.conversationId);
+      }
+      await f.assertClosed();
+      expect(f.attempts()).toBe(0);
+      expect(harness.acknowledge).not.toHaveBeenCalled();
+    });
+
+    it('keeps the reply and leaves the ticket closed past the cutoff, without a new ticket', async () => {
+      const f = await closedWorld();
+      await f.close(new Date(Date.now() - 48 * hour));
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+      expect(await f.table('tickets')).toHaveLength(1);
+      expect(f.attempts()).toBe(0);
+    });
+
+    it('keeps an acknowledgment closed, and reopens for a reply that is not one', async () => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      harness.acknowledge.mockResolvedValueOnce({ decision: 'ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
+      const thanks = await message(f, { token: f.a.token, text: 'Thanks, got it.' });
+      await deliver(f, 'legacy', thanks);
+      await f.assertLanded(thanks.id);
+      await f.assertClosed();
+      expect(f.attempts()).toBe(0);
+
+      const more = await message(f, { token: f.a.token, text: 'It stopped working again.' });
+      await deliver(f, 'durable', more);
+      await f.assertLanded(more.id);
+      await f.assertReopened();
+    });
+
+    it('leaves a rate-limited ticket closed', async () => {
+      const f = await closedWorld();
+      harness.reopenAttempts.set(`alga:inbound-reopen-rl:${f.tenant}:${f.ticketId}`, 3);
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+    });
+
+    it('reopens for an internal sender without an acknowledgment check, recorded as the updating user', async () => {
+      const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true });
+      const msg = await message(f, { token: f.a.token, from: `${f.actor.userId}@example.test`, text: 'Thanks.' });
+      await deliver(f, 'durable', msg);
+      await f.assertLanded(msg.id);
+      await f.assertReopened(f.actor.userId);
+      expect(harness.acknowledge).not.toHaveBeenCalled();
+    });
+
+    it.each(['no statuses flagged open', 'no default open status'])('keeps the reply when the board has %s', async (shape) => {
+      const f = await closedWorld();
+      const open = f.table('statuses').where({ status_id: f.openStatusId });
+      // Native falls back to the first ticket status, which here would be a closed one.
+      if (shape === 'no statuses flagged open') await open.update({ is_closed: true, is_default: false });
+      else await open.update({ is_default: false, order_number: 30 });
+      const msg = await message(f, { token: f.a.token });
+      await deliver(f, 'legacy', msg);
+      await f.assertLanded(msg.id);
+      await f.assertClosed();
+    });
+
+    it('reopens once for concurrent replies, within one conversation and across two', async () => {
+      const f = await closedWorld();
+      for (const second of [f.a, f.b]) {
+        await f.close();
+        const before = f.attempts();
+        const replies = [await message(f, { token: f.a.token }), await message(f, { token: second.token })];
+        expect(await Promise.all(replies.map((reply) => processInboundEmailInApp(reply.input)))).toEqual([enabled, enabled]);
+        await f.assertLanded(replies[0].id);
+        await f.assertLanded(replies[1].id, second.conversationId);
+        expect(await f.ticket()).toMatchObject({ is_closed: false });
+        expect(f.attempts()).toBe(before + 1);
+      }
+      expect(await f.reopenings()).toHaveLength(2);
+    });
+
+    it.each(['legacy', 'durable'] as const)('commits neither the message nor the reopen when the transition fails on the %s path', async (path) => {
+      const f = await closedWorld();
+      const msg = await message(f, { token: f.a.token });
+      const row = path === 'durable' ? await stage(f, msg) : undefined;
+      // The activity row is written after the ticket update, so both writes precede the failure.
+      await db.raw(`ALTER TABLE ticket_audit_logs ADD CONSTRAINT s31_test_fail
+        CHECK (tenant <> '${f.tenant}' OR event_type <> 'TICKET_REOPENED') NOT VALID`);
+      try {
+        if (row) expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'retry' });
+        else await expect(processInboundEmailInApp(msg.input)).rejects.toThrow();
+        await f.assertClosed();
+        expect(await f.table(receipts)).toHaveLength(0);
+        expect(await f.table('comments')).toHaveLength(0);
+        expect(await f.table('inbound_email_outbox')).toHaveLength(0);
+        expect(harness.publishTransition).not.toHaveBeenCalled();
+      } finally {
+        await db.raw('ALTER TABLE ticket_audit_logs DROP CONSTRAINT s31_test_fail');
+      }
+      if (row) {
+        await f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id }).update({ next_attempt_at: new Date(0) });
+        expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+      } else {
+        expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+      }
+      await f.assertLanded(msg.id);
+      await f.assertReopened();
+    });
+  });
 });

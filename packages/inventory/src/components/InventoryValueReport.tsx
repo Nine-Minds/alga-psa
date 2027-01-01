@@ -125,17 +125,19 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.product,
         dataIndex: 'service_name',
+        kind: 'name',
         id: 'product',
         render: (value: any, record: InventoryValueDetailRow) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span>{value || t('common.emptyValue', '—')}</span>
-            {record.sku ? <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{record.sku}</span> : null}
+            {record.sku ? <span className="font-identifier text-xs text-[rgb(var(--color-text-500))]">{record.sku}</span> : null}
           </div>
         ),
       },
       {
         title: csvLabels.location,
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 3,
         id: 'location',
         render: (_value: any, record: InventoryValueDetailRow) => locationLabel(record),
@@ -143,6 +145,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.quantity,
         dataIndex: 'quantity',
+        kind: 'number',
         keep: 2,
         id: 'quantity',
         render: (value: any) => <span className="tabular-nums">{Number(value ?? 0)}</span>,
@@ -150,6 +153,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.unitCost,
         dataIndex: 'unit_cost',
+        kind: 'number',
         keep: 4,
         id: 'unitCost',
         render: (_value: any, record: InventoryValueDetailRow) => (
@@ -161,6 +165,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.value,
         dataIndex: 'value_cents',
+        kind: 'number',
         keep: 1,
         id: 'value',
         render: (_value: any, record: InventoryValueDetailRow) => (

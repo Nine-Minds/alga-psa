@@ -21,6 +21,9 @@ it('ships all spreadsheet error keys and interpolation parameters in every setti
       expect(tokens(translated), `${locale}: ${key}`).toEqual(tokens(defaultValue));
       if (locale === 'en') expect(translated).toBe(defaultValue);
     }
+    const { mapping } = settings.importExport.migration.spreadsheet;
+    expect(mapping.savedProposal, locale).toEqual(expect.any(String));
+    expect(mapping.resetAutomatic, locale).toEqual(expect.any(String));
     expect(tokens(settings.importExport.migration.conversion.encodingAssumed)).toEqual(['encoding']);
   }
 });

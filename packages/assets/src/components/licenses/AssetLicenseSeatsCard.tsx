@@ -59,7 +59,7 @@ export function AssetLicenseSeatsCard({ assetId }: { assetId: string }) {
       id="asset-license-seats-card"
       className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
     >
-      <div className="flex items-center gap-2 border-b border-[rgb(var(--color-border-200))] px-4 py-3">
+      <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-tile-y">
         <KeyRound className="h-4 w-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('licenses.assetCard.title', { defaultValue: 'License seats' })} ({data.seats.length})
@@ -70,7 +70,7 @@ export function AssetLicenseSeatsCard({ assetId }: { assetId: string }) {
           <li
             key={seat.checkout_id}
             id={`asset-license-seat-${seat.checkout_id}`}
-            className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+            className="flex items-center justify-between gap-toolbar px-tile-x py-list-row text-sm"
           >
             <div className="min-w-0">
               <Link

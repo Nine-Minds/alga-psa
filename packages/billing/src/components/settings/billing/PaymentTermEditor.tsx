@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsField, SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -10,7 +10,6 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -90,7 +89,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
 
   return <SettingsPart title={t('namedTerms.title')} help={t('namedTerms.help')}>
     {activeCustomTerms.map((term, index) => (
-      <div key={term.id} className="flex items-center gap-2">
+      <div key={term.id} className="flex items-center gap-toolbar">
         <span className="flex-1 break-words">{term.name}</span>
         {activeCustomTerms.length > 1 && <>
           <Button
@@ -121,7 +120,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
       </div>
     ))}
     {archivedCustomTerms.map(term => (
-      <div key={term.id} className="flex items-center gap-2">
+      <div key={term.id} className="flex items-center gap-toolbar">
         <span className="flex-1 break-words text-muted-foreground">{term.name}</span>
         <span className="text-sm text-muted-foreground">{t('namedTerms.archived')}</span>
       </div>
@@ -144,11 +143,10 @@ export function PaymentTermEditor({ catalog, onChange }: {
             onChange={(value) => setAmount(numberToText(value))}
           />
         </label>}
-        <div className="space-y-1">
-          <Label className="block mb-1" htmlFor="payment-term-example">{t('namedTerms.issue')}</Label>
-          <DatePicker id="payment-term-example" label={t('namedTerms.issue')} clearable className="w-full"
+        <SettingsField label={t('namedTerms.issue')} htmlFor="payment-term-example">
+          <DatePicker id="payment-term-example" label={t('namedTerms.issue')} clearable
             value={dateFromString(date)} onChange={value => setDate(dateToString(value))} />
-        </div>
+        </SettingsField>
         {rule.success && date && <p>{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule.data)}</p>}
         <FormActions
           id="payment-term"
@@ -158,7 +156,6 @@ export function PaymentTermEditor({ catalog, onChange }: {
           isSaving={busy}
           onCancel={() => { setEditing(null); setError(''); }}
           onSave={() => save()}
-          className="justify-start"
         />
       </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}

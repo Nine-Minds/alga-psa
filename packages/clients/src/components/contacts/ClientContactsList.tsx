@@ -398,8 +398,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         />
       ),
       dataIndex: 'contact_name_id',
+      kind: 'selection',
       id: 'select',
-      width: '3%',
       sortable: false,
       render: (value, record): React.ReactNode => (
         <Checkbox
@@ -423,9 +423,9 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.portalInvitation', { defaultValue: 'Portal invitation' }),
       dataIndex: 'contact_name_id',
+      kind: 'status',
       keep: 5,
       id: 'portal-invitation',
-      width: '15%',
       sortable: false,
       render: (value, record): React.ReactNode => invitationStateCell(record.contact_name_id),
     },
@@ -436,7 +436,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
-      width: '30%',
+      kind: 'name',
       render: (value, record): React.ReactNode => (
         <div className="flex items-center">
           <ContactAvatar
@@ -444,7 +444,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             contactName={record.full_name}
             avatarUrl={record.avatarUrl || null}
             size="sm"
-            className="mr-2"
+            className="mr-toolbar"
           />
           {/* Plain click keeps Quick View, so the client context survives;
               modified and middle clicks fall through to the browser and open
@@ -471,16 +471,16 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       // "who do I call for X" needs it.
       title: t('clientContactsList.table.role', { defaultValue: 'Role' }),
       dataIndex: 'role',
+      kind: 'text',
       keep: 3,
-      width: '15%',
       render: (value, record): React.ReactNode =>
         record.role || <span className="text-gray-400">—</span>,
     },
     {
       title: t('clientContactsList.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      kind: 'text',
       keep: 1,
-      width: '22%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
@@ -489,8 +489,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       title: t('clientContactsList.table.location', { defaultValue: 'Location' }),
       // The nested name, so the table sorts the column by it rather than by the object.
       dataIndex: ['primaryLocation', 'location_name'],
+      kind: 'text',
       keep: 4,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
         if (!cell.label) {
@@ -516,15 +516,15 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         defaultValue: 'Phone number'
       }),
       dataIndex: 'default_phone_number',
+      kind: 'identifier',
       keep: 2,
-      width: '15%',
       render: (value, record): React.ReactNode =>
         <PhoneText value={record.default_phone_number || record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.phone_number} extension={record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.extension} defaultCountry={client.location_country_code} fallback={t('common.states.na', { defaultValue: 'N/A' })} />,
     },
     {
       title: '',
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       render: (value, record): React.ReactNode => (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
@@ -532,7 +532,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               variant="ghost"
               id="client-contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -549,14 +549,14 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
-              <ExternalLink size={14} className="mr-2" />
+              <ExternalLink size={14} className="mr-toolbar" />
               {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -589,7 +589,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
                 })
                 .finally(() => setLoading(false));
             }}
-            className="mt-2 px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
+            className="mt-head px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
           >
             {t('common.actions.retry', { defaultValue: 'Retry' })}
           </button>
@@ -599,7 +599,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={<>
@@ -653,7 +653,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         </>}
       />
       {loading ? (
-        <div className="animate-pulse space-y-2">
+        <div className="animate-pulse space-y-head">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="h-10 bg-gray-200 rounded w-full"></div>
           ))}

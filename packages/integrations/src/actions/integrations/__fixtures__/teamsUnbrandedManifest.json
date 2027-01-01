@@ -1,0 +1,197 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.25",
+  "version": "1.2.0",
+  "id": "teams-client-id",
+  "developer": {
+    "name": "AlgaPSA",
+    "websiteUrl": "https://tenant.example.com",
+    "privacyUrl": "https://tenant.example.com/static/privacy_policy",
+    "termsOfUseUrl": "https://tenant.example.com/static/master_terms"
+  },
+  "name": {
+    "short": "AlgaPSA",
+    "full": "AlgaPSA for Microsoft Teams"
+  },
+  "description": {
+    "short": "Manage PSA tickets, time, notes, and approvals from Microsoft Teams.",
+    "full": "AlgaPSA for Microsoft Teams gives MSP technicians a personal tab, bot commands in personal chats, group chats, and team channels, a message extension, and activity feed notifications backed by the tenant-selected Microsoft profile."
+  },
+  "icons": {
+    "outline": "outline.png",
+    "color": "color.png"
+  },
+  "accentColor": "#0F766E",
+  "supportsChannelFeatures": "tier1",
+  "staticTabs": [
+    {
+      "entityId": "alga-psa-personal-tab",
+      "name": "AlgaPSA",
+      "contentUrl": "https://tenant.example.com/teams/tab",
+      "websiteUrl": "https://tenant.example.com/teams/tab",
+      "searchUrl": "https://tenant.example.com/teams/search",
+      "scopes": [
+        "personal"
+      ]
+    }
+  ],
+  "bots": [
+    {
+      "botId": "teams-client-id",
+      "scopes": [
+        "personal",
+        "groupChat",
+        "team"
+      ],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": [
+            "personal",
+            "groupChat",
+            "team"
+          ],
+          "commands": [
+            {
+              "title": "help",
+              "description": "Show the commands available to you."
+            },
+            {
+              "title": "my tickets",
+              "description": "Show the technician work queue."
+            },
+            {
+              "title": "my approvals",
+              "description": "List time-sheet approvals waiting on you."
+            },
+            {
+              "title": "ticket <number>",
+              "description": "Open a ticket by number, or search by title."
+            },
+            {
+              "title": "new ticket <title>",
+              "description": "Create a ticket from chat (optionally: for <client>)."
+            },
+            {
+              "title": "assign ticket <number> to me",
+              "description": "Assign a ticket from Teams."
+            },
+            {
+              "title": "add note <number>: <note>",
+              "description": "Append an internal note."
+            },
+            {
+              "title": "reply to contact <number>",
+              "description": "Send a customer-facing reply."
+            },
+            {
+              "title": "log time ticket <number>",
+              "description": "Create a time entry."
+            },
+            {
+              "title": "approve approval <n>",
+              "description": "Approve a pending time-sheet approval."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "composeExtensions": [
+    {
+      "botId": "teams-client-id",
+      "commands": [
+        {
+          "id": "searchRecords",
+          "type": "query",
+          "title": "Search PSA records",
+          "description": "Find tickets, tasks, contacts, and approvals.",
+          "context": [
+            "compose",
+            "commandBox"
+          ],
+          "parameters": [
+            {
+              "name": "query",
+              "title": "Search query",
+              "description": "Search for PSA records",
+              "inputType": "text"
+            }
+          ]
+        },
+        {
+          "id": "createTicketFromMessage",
+          "type": "action",
+          "title": "Create ticket from message",
+          "description": "Create a PSA ticket from the selected Teams message.",
+          "context": [
+            "message"
+          ],
+          "fetchTask": true
+        },
+        {
+          "id": "updateFromMessage",
+          "type": "action",
+          "title": "Update PSA record from message",
+          "description": "Append the selected Teams message to an existing PSA record.",
+          "context": [
+            "message"
+          ],
+          "fetchTask": true
+        }
+      ]
+    }
+  ],
+  "activities": {
+    "activityTypes": [
+      {
+        "type": "assignmentCreated",
+        "description": "Work assignment notification",
+        "templateText": "{actor} assigned {item}"
+      },
+      {
+        "type": "customerReplyReceived",
+        "description": "Customer reply notification",
+        "templateText": "{item} received a customer reply"
+      },
+      {
+        "type": "approvalRequested",
+        "description": "Approval request notification",
+        "templateText": "{actor} requested approval for {item}"
+      },
+      {
+        "type": "workEscalated",
+        "description": "Escalation notification",
+        "templateText": "{item} was escalated"
+      },
+      {
+        "type": "slaRiskDetected",
+        "description": "SLA risk notification",
+        "templateText": "{item} is at SLA risk"
+      }
+    ]
+  },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "type": "Application",
+          "name": "TeamsActivity.Send.User"
+        }
+      ]
+    }
+  },
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "tenant.example.com",
+    "token.botframework.com"
+  ],
+  "webApplicationInfo": {
+    "id": "teams-client-id",
+    "resource": "api://tenant.example.com/teams/teams-client-id"
+  }
+}

@@ -48,6 +48,8 @@ import {
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
 
+const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
 
@@ -230,7 +232,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
         external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system.'),
         external_parent_id: zOpenApi.string().nullable().optional(),
-        realm: zOpenApi.string().nullable().optional().describe('Repo, server, or workspace the record lives in.'),
+        realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
         url: zOpenApi.string().url().nullable().optional().describe('Explicit link-out; must be http(s).'),
         title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
         relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1239,7 +1241,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
       external_id: zOpenApi.string().min(1),
       external_parent_id: zOpenApi.string().nullable().optional(),
-      realm: zOpenApi.string().nullable().optional(),
+      realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
       url: zOpenApi.string().url().nullable().optional().describe('Optional explicit link-out; must be http(s).'),
       title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1268,6 +1270,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Registry key of the external system.'),
       external_id: zOpenApi.string().min(1).describe('External record identifier.'),
       external_parent_id: zOpenApi.string().optional().describe('Ticket-level external id, for comment-level records.'),
+      realm: zOpenApi.string().optional().describe('Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.'),
     }),
   );
 
@@ -1317,6 +1320,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     500: { description: 'Unexpected controller/service failure.', schema: ApiError },
   });
   const ticketExt = (action: string) => ({ 'x-tenant-scoped': true, 'x-rbac-resource': 'ticket', 'x-rbac-action': action });
+  const externalLinkConflict = {
+    description: 'duplicate_external_link (that external record is already linked) or origin_exists (the entity already has an origin link).',
+    schema: ApiError,
+  };
 
   const conversationsPath = '/api/v1/tickets/{id}/conversations';
   const conversationPath = `${conversationsPath}/{conversationId}`;
@@ -1549,7 +1556,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const TicketTemplateLink = zOpenApi.object({
     system: zOpenApi.string().min(1).describe("Registry key of the external system: a built-in key ('hudu', 'generic', 'github', ...) or custom:<slug>."),
     external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system, e.g. the Hudu article id.'),
-    realm: zOpenApi.string().nullable().optional().describe('Repository, server or workspace, for systems whose URL template needs one.'),
+    realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
     url: zOpenApi.string().url().nullable().optional().describe('Absolute http(s) link-out. Required for systems with no URL template (hudu, generic). Stored as given and never re-resolved when tickets are created.'),
     title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown on the ticket, e.g. the article name.'),
     metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional().describe('Free-form details, e.g. { hudu: { article_id, company_id } }.'),
@@ -1938,10 +1945,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/external-links',
     summary: 'Add a ticket external link',
-    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
+    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A record is identified by system, realm (the site) and external_id together. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: ExternalLinkCreateBody } },
-    responses: ticketStdResponses({ code: 201, description: 'External link created.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'External link created.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -1951,7 +1961,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Updates mutable fields (relationship, url, actor, external status/timestamps, metadata) on a link belonging to the ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: ExternalLinkParams, body: { schema: ExternalLinkUpdateBody } },
-    responses: ticketStdResponses({ code: 200, description: 'External link updated.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'External link updated.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -2008,10 +2021,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/by-external-link',
     summary: 'Find a ticket by external link',
-    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id); 404 when no ticket carries it.',
+    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id and realm); 404 when no ticket carries it. The same id can exist on several sites: pass realm to choose one. Without realm, a record linked to different tickets on different sites returns 409 ambiguous_external_link instead of a guess.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { query: ExternalLinkLookupQuery },
-    responses: ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+      409: { description: 'ambiguous_external_link: the record exists on more than one site; pass realm.', schema: ApiError },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 

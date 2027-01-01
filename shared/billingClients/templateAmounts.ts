@@ -538,23 +538,25 @@ export async function listTemplateCurrencies(
  */
 export class TemplateUnitRateZeroError extends Error {
   constructor(readonly serviceName: string) {
-    super(`Enter a price above zero for "${serviceName}", or leave it blank to use the catalog price.`);
+    super(`Enter a price above zero for "${serviceName}", or leave it blank and set the price when you create the contract.`);
     this.name = 'TemplateUnitRateZeroError';
   }
 }
 
 /**
- * Upsert a price set: header + one row per passed slot. Rows for slots that are
- * not passed are left alone. Rejects the base currency, slot keys that are not in
- * the template's current structure, negative or non-integer rates, and $0 for a
- * per-unit Fixed member.
+ * Write a price set: header + the passed slots. A number upserts that slot's row,
+ * `null` deletes it, and a slot that is not passed is left alone. The header stays
+ * even when the last row is cleared. Rejects the base currency, slot keys that are
+ * not in the template's current structure (`null` included), `undefined`, negative
+ * or non-integer rates, and $0 for a per-unit Fixed member. Every entry is checked
+ * before anything is written.
  */
 export async function writeTemplatePriceSet(
   trx: KnexLike,
   tenant: string,
   templateId: string,
   currency: string,
-  amounts: Record<string, number>,
+  amounts: Record<string, number | null>,
   userId: string | null,
 ): Promise<void> {
   const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
@@ -574,6 +576,7 @@ export async function writeTemplatePriceSet(
     if (!slotByKey.has(key)) {
       throw new Error(`Slot "${key}" is not part of template ${templateId}'s current structure`);
     }
+    if (rate === null) continue;
     if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 0) {
       throw new Error(`Rate for slot "${key}" must be a non-negative integer (minor units), got ${String(rate)}`);
     }
@@ -600,6 +603,13 @@ export async function writeTemplatePriceSet(
     .merge({ updated_at: now, updated_by: userId });
 
   for (const [key, rate] of entries) {
+    if (rate === null) {
+      await db
+        .table('contract_template_prices')
+        .where({ template_id: templateId, currency_code: code, slot_key: key })
+        .del();
+      continue;
+    }
     const slot = slotByKey.get(key)!;
     await db
       .table('contract_template_prices')

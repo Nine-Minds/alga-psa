@@ -71,26 +71,30 @@ describe('single workflow event schema tree', () => {
     const inbound = fixture({ kind: 'email', audience: 'shared_it', direction: 'inbound', authorType: 'contact' });
     const outbound = fixture({ kind: 'email', audience: 'shared_it', direction: 'outbound', authorType: 'internal' });
     const internal = fixture({ kind: 'internal', audience: 'organization_private', direction: 'internal', authorType: 'internal' });
+    const ai = fixture({ kind: 'internal', audience: 'shared_it', direction: 'internal', authorType: 'ai' });
 
     const json = registry.toJsonSchema(ref) as { definitions?: Record<string, { properties: object }> };
     expect(json.definitions?.[ref]?.properties).toMatchObject({
       kind: { enum: ['internal', 'email'] },
       audience: { enum: ['organization_private', 'shared_it'] },
       direction: { enum: ['internal', 'inbound', 'outbound'] },
-      authorType: { enum: ['internal', 'client', 'contact', 'system', 'unknown'] },
+      authorType: { enum: ['internal', 'client', 'contact', 'system', 'unknown', 'ai'] },
     });
-    expect(JSON.stringify([inbound, outbound, internal])).not.toContain('PRIVATE-');
+    expect(JSON.stringify([inbound, outbound, internal, ai])).not.toContain('PRIVATE-');
     expect(schema.safeParse(Object.assign({}, inbound, { subject: fields.subject })).success).toBe(false);
+    expect(schema.safeParse(Object.assign({}, ai, { body: fields.body })).success).toBe(false);
 
     const vendorReply = 'payload.kind = "email" and payload.direction = "inbound"';
     const sharedIt = 'payload.audience = "shared_it"';
     const contactAuthor = 'payload.authorType = "contact"';
+    const aiInternalMessage = 'payload.kind = "internal" and payload.direction = "internal" and payload.authorType = "ai"';
     for (const [payload, expected] of [
-      [inbound, [true, true, true]],
-      [outbound, [false, true, false]],
-      [internal, [false, false, false]],
+      [inbound, [true, true, true, false]],
+      [outbound, [false, true, false, false]],
+      [internal, [false, false, false, false]],
+      [ai, [false, true, false, true]],
     ] as const) {
-      for (const [index, condition] of [vendorReply, sharedIt, contactAuthor].entries()) {
+      for (const [index, condition] of [vendorReply, sharedIt, contactAuthor, aiInternalMessage].entries()) {
         await expect(evaluateExpressionSource(condition, { payload })).resolves.toBe(expected[index]);
       }
     }

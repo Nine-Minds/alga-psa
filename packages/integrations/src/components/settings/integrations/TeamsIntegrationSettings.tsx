@@ -54,6 +54,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TeamsDeliveryLogViewer } from './teams/TeamsDeliveryLogViewer';
 import { TeamsAuditLogViewer } from './teams/TeamsAuditLogViewer';
+import { TeamsBrandingSection } from './teams/TeamsBrandingSection';
 import { TeamsTroubleshootingPanel } from './teams/TeamsTroubleshootingPanel';
 import { TeamsStaleManifestWarning } from './teams/TeamsStaleManifestWarning';
 import { teamsRunbookHref, type TeamsRunbookSection } from './teams/teamsRunbook';
@@ -171,8 +172,9 @@ function GuidanceBlock({
   items,
 }: {
   title: string;
-  items: Array<{ label: string; value: string }>;
+  items: Array<{ label: string; value?: string | null }>;
 }) {
+  const { t } = useTranslation('msp/integrations');
   return (
     <div>
       <div className="mb-label text-sm font-medium">{title}</div>
@@ -180,7 +182,9 @@ function GuidanceBlock({
         {items.map((item) => (
           <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
             {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
-            <span className="break-all font-mono text-xs">{item.value}</span>
+            <span className={item.value ? 'break-all font-identifier text-xs' : 'text-xs'}>
+              {item.value || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+            </span>
           </div>
         ))}
       </div>
@@ -531,6 +535,7 @@ export function TeamsIntegrationSettings() {
   const [microsoftStatus, setMicrosoftStatus] = React.useState<MicrosoftIntegrationStatus | null>(null);
   const [teamsStatus, setTeamsStatus] = React.useState<TeamsIntegrationStatus | null>(null);
   const [packageStatus, setPackageStatus] = React.useState<TeamsPackage | null>(null);
+  const [brandingRevision, setBrandingRevision] = React.useState<number | null>(null);
   const [diagnosticsReport, setDiagnosticsReport] = React.useState<TeamsDiagnosticsReport | null>(null);
   const [testMessageResult, setTestMessageResult] = React.useState<TeamsTestMessageResult | null>(null);
   const [formState, setFormState] = React.useState<TeamsFormState>(EMPTY_FORM_STATE);
@@ -736,6 +741,11 @@ export function TeamsIntegrationSettings() {
     setStatusMessage(null);
 
     try {
+      // The download always holds the saved branding, so what the page shows about the package has to follow.
+      if (brandingRevision !== null && packageStatus.brandingRevision !== brandingRevision) {
+        await handlePackageRefresh();
+      }
+
       const response = await fetch('/api/teams/package/download', {
         method: 'GET',
         credentials: 'include',
@@ -760,7 +770,7 @@ export function TeamsIntegrationSettings() {
     } finally {
       setDownloadLoading(false);
     }
-  }, [packageStatus, t]);
+  }, [brandingRevision, handlePackageRefresh, packageStatus, t]);
 
   const handleCheckChannelReadiness = React.useCallback(async () => {
     setChannelReadinessLoading(true);
@@ -930,7 +940,7 @@ export function TeamsIntegrationSettings() {
   // F059: client-side stale-manifest detection. The freshly-generated package (this
   // session) wins over the persisted metadata so regeneration clears the warning.
   const persistedPackageMeta = (currentIntegration?.packageMetadata ?? null) as
-    | { baseUrl?: unknown; webApplicationInfo?: { id?: unknown } }
+    | { baseUrl?: unknown; webApplicationInfo?: { id?: unknown }; brandingRevision?: unknown }
     | null;
   const packageBaseUrl =
     packageStatus?.baseUrl
@@ -940,9 +950,14 @@ export function TeamsIntegrationSettings() {
     ?? (typeof persistedPackageMeta?.webApplicationInfo?.id === 'string' ? persistedPackageMeta.webApplicationInfo.id : undefined);
   const deploymentBaseUrl = microsoftStatus?.success ? microsoftStatus.baseUrl : undefined;
   const currentProfileClientId = selectedProfile?.clientId;
-  const packageStale = Boolean(packageBaseUrl) && (
+  // Packages from before branding existed carry no revision: they are revision 0.
+  const packageBrandingRevision = packageStatus?.brandingRevision ?? Number(persistedPackageMeta?.brandingRevision ?? 0);
+  const packageSetupStale =
     (Boolean(deploymentBaseUrl) && packageBaseUrl !== deploymentBaseUrl)
-    || (Boolean(currentProfileClientId) && Boolean(packageProfileClientId) && packageProfileClientId !== currentProfileClientId)
+    || (Boolean(currentProfileClientId) && Boolean(packageProfileClientId) && packageProfileClientId !== currentProfileClientId);
+  const packageStale = Boolean(packageBaseUrl) && (
+    packageSetupStale
+    || (brandingRevision !== null && brandingRevision !== packageBrandingRevision)
   );
 
   // F053: wizard step completion + resume target.
@@ -1037,7 +1052,7 @@ export function TeamsIntegrationSettings() {
                       id={`teams-permission-${permissionSlug(entry.permission)}`}
                       className="flex items-center justify-between gap-3"
                     >
-                      <span className="font-mono text-xs">{entry.permission}</span>
+                      <span className="font-identifier text-xs">{entry.permission}</span>
                       <Badge variant={entry.granted ? 'success' : 'error'}>
                         {entry.granted
                           ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1060,7 +1075,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1196,6 +1211,7 @@ export function TeamsIntegrationSettings() {
           onRegenerate={() => void handlePackageRefresh()}
           regenerating={packageLoading}
           canRegenerate={hasSavedPackageContext}
+          reason={packageSetupStale ? 'setup' : 'branding'}
         />
       ) : null}
 
@@ -1254,11 +1270,11 @@ export function TeamsIntegrationSettings() {
         <GuidanceBlock
           title={t('integrations.teams.settings.guidance.redirectUris', { defaultValue: 'Redirect URIs' })}
           items={[
-            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
-            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
+            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab },
+            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot },
             {
               label: t('integrations.teams.settings.guidance.messageExtension', { defaultValue: 'Message extension' }),
-              value: redirectUris?.teamsMessageExtension || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+              value: redirectUris?.teamsMessageExtension,
             },
           ]}
         />
@@ -1495,6 +1511,11 @@ export function TeamsIntegrationSettings() {
           </Button>
         </SettingsRow>
       </SettingsSection>
+
+      <TeamsBrandingSection
+        configured={Boolean(currentIntegration?.selectedProfileId)}
+        onRevisionChange={setBrandingRevision}
+      />
 
       <SettingsSection
         title={t('integrations.teams.settings.package.title', { defaultValue: 'Teams package' })}
@@ -1783,7 +1804,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })

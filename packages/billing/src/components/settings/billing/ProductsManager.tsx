@@ -326,7 +326,7 @@ const ProductsManager: React.FC = () => {
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const serviceId = record.service_id;
@@ -352,16 +352,18 @@ const ProductsManager: React.FC = () => {
         );
       },
     },
-    { title: t('products.table.product', { defaultValue: 'Product' }), dataIndex: 'service_name' },
+    { title: t('products.table.product', { defaultValue: 'Product' }), dataIndex: 'service_name', kind: 'name' },
     {
       title: t('products.table.sku', { defaultValue: 'SKU' }),
       dataIndex: 'sku',
+      kind: 'identifier',
       keep: 3,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.type', { defaultValue: 'Type' }),
       dataIndex: 'service_type_name',
+      kind: 'text',
       keep: 5,
       // Only Product and SKU are sorted by the server; the rest would no-op.
       sortable: false,
@@ -373,6 +375,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.category', { defaultValue: 'Category' }),
       dataIndex: 'category_id',
+      kind: 'text',
       keep: 4,
       sortable: false,
       render: (value) => (value ? categoryNameById[value] || '—' : '—')
@@ -380,6 +383,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.label', { defaultValue: 'Label' }),
       dataIndex: 'product_category',
+      kind: 'text',
       keep: 7,
       sortable: false,
       render: (value) => value || '—'
@@ -387,6 +391,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'prices',
+      kind: 'status',
       keep: 1,
       sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
@@ -412,6 +417,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.taxRate', { defaultValue: 'Tax rate' }),
       dataIndex: 'tax_rate_id',
+      kind: 'text',
       keep: 6,
       sortable: false,
       render: (taxRateId) => {
@@ -423,6 +429,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.active', { defaultValue: 'Active' }),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 2,
       sortable: false,
       render: (value) =>
@@ -433,8 +440,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       sortable: false,
       render: (_, record) => (
         <DropdownMenu>

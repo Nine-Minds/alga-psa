@@ -40,9 +40,23 @@
 }
 
 /* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
-   a part in a wrapper counts only when that wrapper is first in the group. */
+   a part in a wrapper counts only when that wrapper is first in the group. The same goes for a tab in
+   a group: the line of the tab row already divides. */
 [data-settings-group] > [data-settings-part]:first-child,
-[data-settings-group] > :first-child > [data-settings-part]:first-child {
+[data-settings-group] > :first-child > [data-settings-part]:first-child,
+[data-settings-group] [role='tabpanel'] > [data-settings-part]:first-child,
+[data-settings-group] [role='tabpanel'] > :first-child > [data-settings-part]:first-child {
   border-top-width: 0;
   padding-top: 0;
+}
+
+/* The save row starts at the left, under the fields it saves: in a group, and under the groups it
+   saves together. A dialog opened from another dialog stands in place, inside the group, and keeps its
+   own row. */
+[data-settings-group] [data-form-actions],
+[data-settings-sections] > [data-form-actions] {
+  justify-content: flex-start;
+}
+[data-settings-group] [role='dialog'] [data-form-actions] {
+  justify-content: flex-end;
 }

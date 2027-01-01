@@ -2477,13 +2477,16 @@
         "callbackUri": "Terugroep-URI vir posbus",
         "complete": {
           "consentDone": "U Microsoft 365-administrateur het dit goedgekeur. U kan nou ’n posbus koppel.",
+          "consentDoneCalendar": "Goedgekeur deur u Microsoft 365-administrateur. U kan nou ’n posbus of ’n kalender koppel.",
           "consentPending": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse gekoppel kan word.",
+          "consentPendingCalendar": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse en kalenders gekoppel kan word.",
           "profileCreated": "Microsoft-e-posprofiel geskep",
           "ready": "Microsoft is gereed",
           "waiting": "Wag op goedkeuring deur ’n administrateur"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-toepassing is gereed vir posbusmagtiging.",
+          "confirmedDescriptionCalendar": "Die Microsoft-toepassing is gereed vir posbus- en kalendermagtiging.",
           "confirmedTitle": "Administrateurstoestemming bevestig",
           "approvalLink": "Goedkeuringskakel",
           "url": "URL vir administrateurstoestemming",
@@ -2491,6 +2494,7 @@
         },
         "copied": "{{label}} gekopieer",
         "description": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse afsonderlik koppel.",
+        "descriptionCalendar": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse en kalenders afsonderlik koppel.",
         "errors": {
           "automated": "Kon nie die outomatiese skepping van die Microsoft-toepassing begin nie.",
           "generic": "Die opstelling van Microsoft-e-pos is nie voltooi nie.",
@@ -2551,6 +2555,11 @@
           "description": "Koppel Microsoft 365 met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie.",
           "readyDescription": "Die Microsoft-toepassing is goedgekeur en gereed vir posbusaanmelding.",
           "connectAction": "Koppel ’n posbus →",
+          "suppliedTitle": "Microsoft is gereed om te koppel",
+          "suppliedReadyDescriptionCalendar": "Die Microsoft-toepassing wat AlgaPSA verskaf, is goedgekeur. U kan Outlook-posbusse en -kalenders daarmee koppel.",
+          "connectCalendarAction": "Koppel ’n kalender →",
+          "approveCalendarAction": "Keur kalendertoegang goed",
+          "approveCalendarHint": "Gebruik “Keur kalendertoegang goed” as u Microsoft-administrateur hierdie toepassing goedgekeur het voordat kalender ingesluit is.",
           "unavailableTitle": "Die platform se Microsoft-aanmeldbewyse is onbeskikbaar",
           "unavailableDescription": "Hierdie installasie vereis ’n toepassing wat u organisasie onderhou. Gebruik die gevorderde opstelling hier onder om een by te voeg."
         },
@@ -5157,7 +5166,54 @@
           "title": "Teams-toepassingspakket is verouderd",
           "warning": "U Teams-toepassingspakket is verouderd. Genereer dit opnuut en laai dit weer op.",
           "regenerate": "Genereer pakket opnuut",
-          "regenerating": "Genereer opnuut..."
+          "regenerating": "Genereer opnuut...",
+          "brandingWarning": "Die toepassing se handelsmerk het verander nadat die laaste pakket gegenereer is. Genereer die pakket opnuut en laai dit weer na Teams op, anders wys Teams steeds die ou naam, ikoon en kleur."
+        },
+        "branding": {
+          "title": "Toepassinghandelsmerk",
+          "description": "Wys die Teams-toepassing onder u eie naam, ikoon en kleur. Die uitgewer en die skakels na privaatheid en bepalings bly AlgaPSA.",
+          "enabled": {
+            "label": "Gebruik my handelsmerk",
+            "help": "Wanneer dit af is, wys Teams AlgaPSA. U waardes word behou.",
+            "notConfigured": "Stoor eers die Teams-opstelling hierbo."
+          },
+          "name": {
+            "label": "Toepassingsnaam",
+            "help": "{{used}} van {{max}} karakters. Word gebruik vir die toepassing, sy oortjie en die bot se tekste."
+          },
+          "color": {
+            "label": "Aksentkleur",
+            "help": "Teams kan dit agter die ikoon wys."
+          },
+          "icon": {
+            "label": "Ikoon",
+            "help": "’n Vierkantige prent van minstens 192 x 192 pixels lyk die beste. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Huurderlogo",
+            "upload": "Opgelaaide prent",
+            "default": "AlgaPSA-ikoon",
+            "choose": "Kies prent",
+            "unavailable": "Die gestoorde ikoon kan nie gelees word nie, dus gebruik die pakket die AlgaPSA-ikoon. Kies die ikoon weer.",
+            "outlineFallback": "Teams benodig ook ’n klein wit ikoon op ’n deursigtige agtergrond. Dit kan nie van hierdie prent gemaak word nie, dus word ’n eenvoudige spraakborrel daar gebruik. ’n Logo met ’n deursigtige agtergrond vermy dit."
+          },
+          "preview": {
+            "label": "Voorskou",
+            "icon": "Toepassingsikoon",
+            "outline": "Klein toepassingsikoon"
+          },
+          "reset": "Stel terug na huurderhandelsmerk",
+          "save": "Stoor handelsmerk",
+          "saved": "Teams-handelsmerk gestoor.",
+          "errors": {
+            "load": "Kon nie die Teams-handelsmerk laai nie.",
+            "save": "Kon nie die Teams-handelsmerk stoor nie.",
+            "icon": "Kon nie die prent lees nie.",
+            "nameRequired": "Voer ’n naam in.",
+            "nameTooLong": "Teams laat hoogstens {{max}} karakters toe. Verkort die naam.",
+            "color": "Voer ’n kleur in as #RRGGBB.",
+            "iconTooLarge": "Die prent is te groot. Gebruik een van hoogstens 5 MB.",
+            "iconUnsupported": "Hierdie lêer kan nie gebruik word nie. Kies ’n PNG-, JPEG-, GIF-, WebP- of SVG-prent.",
+            "iconMissing": "U huurderhandelsmerk het nie meer ’n logo nie. Kies ’n ander ikoon."
+          }
         }
       },
       "unavailable": {

@@ -198,7 +198,8 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.15.0' });
+    // One minor past what this build reads, so the case stays "newer" as the format grows.
+    const path = await pkg({ format_version: `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor + 1}.0` });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

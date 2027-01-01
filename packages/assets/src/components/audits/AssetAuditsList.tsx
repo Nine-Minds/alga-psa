@@ -44,11 +44,6 @@ const AUDIT_STATUSES: AssetAuditStatus[] = ['in_progress', 'completed', 'cancell
 /**
  * One of the four result counts. Missing and unexpected carry a tone when
  * non-zero: a run that found everything should read as quietly as it went.
- *
- * Counted columns are narrow and shrinkable: a percentage width is never taken
- * below the width its own title would need, so four of them at 7% claimed
- * 168px each and pushed "Started by", "Started" and "Completed" off the table
- * on a 1600px screen.
  */
 function countColumn(
   key: 'expected_count' | 'present_count' | 'missing_count' | 'unexpected_count',
@@ -59,9 +54,8 @@ function countColumn(
   return {
     title,
     dataIndex: key,
+    kind: 'number',
     keep,
-    width: '92px',
-    minWidth: '64px',
     render: (value: unknown) => {
       const count = Number(value ?? 0);
       const emphasise = Boolean(tone) && count > 0;
@@ -176,14 +170,13 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.audit', { defaultValue: 'Audit' }),
         dataIndex: 'audit_id',
+        kind: 'identifier',
         sortable: false,
-        width: '110px',
-        minWidth: '96px',
         render: (_value: unknown, row: AssetAuditRecord) => (
           <button
             id={`${id}-audit-link-${row.audit_id}`}
             type="button"
-            className="text-left font-mono text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="text-left font-identifier text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             onClick={(event) => {
               event.stopPropagation();
               openRecord(`/msp/assets/audits/${row.audit_id}`);
@@ -199,8 +192,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             {
               title: t('assetAudits.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
+              kind: 'text',
               keep: 1,
-              minWidth: '140px',
               // The client opens in the quick-view drawer over this table, the
               // way every other client link in the app does: a list being
               // compared row by row must not be navigated away from to answer
@@ -227,8 +220,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 5,
-        minWidth: '120px',
         render: (_value: unknown, row: AssetAuditRecord) =>
           row.location_id
             ? row.location_name || '—'
@@ -237,9 +230,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        kind: 'status',
         keep: 2,
-        width: '120px',
-        minWidth: '100px',
         render: (value: unknown) => (
           <BentoChip tone={auditStatusTone(value as AssetAuditStatus)}>
             {auditStatusLabel(t, value as AssetAuditStatus)}
@@ -249,22 +241,22 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.startedBy', { defaultValue: 'Started by' }),
         dataIndex: 'started_by_name',
+        kind: 'person',
         keep: 10,
-        minWidth: '120px',
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.columns.started', { defaultValue: 'Started' }),
         dataIndex: 'started_at',
+        kind: 'date',
         keep: 6,
-        minWidth: '100px',
         render: (value: unknown) => formatAuditDate(value as string, i18n?.language),
       },
       {
         title: t('assetAudits.columns.completed', { defaultValue: 'Completed' }),
         dataIndex: 'completed_at',
+        kind: 'date',
         keep: 7,
-        minWidth: '100px',
         render: (value: unknown) => formatAuditDate(value as string | null, i18n?.language),
       },
       countColumn('expected_count', t('assetAudits.columns.expected', { defaultValue: 'Expected' }), 9),
@@ -277,15 +269,12 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
         'warning',
       ),
       // Which runs the client can see in their portal. Blank rather than "No",
-      // so the column reads as a list of what was published. Sized like the
-      // count columns: the table hides a column it cannot fit rather than
-      // scrolling, so a wide one here would cost "Completed" its place.
+      // so the column reads as a list of what was published.
       {
         title: t('assetAudits.columns.portalShared', { defaultValue: 'Shared' }),
         dataIndex: 'portal_shared_at',
+        kind: 'status',
         keep: 11,
-        width: '92px',
-        minWidth: '64px',
         render: (value: unknown) =>
           value ? (
             <BentoChip
@@ -326,7 +315,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             <div
               id={`${id}-error`}
               role="alert"
-              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
+              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-tile text-sm text-[rgb(var(--color-accent-900))]"
             >
               <span>{auditErrorText(t, error)}</span>
               <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>

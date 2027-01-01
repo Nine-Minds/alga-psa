@@ -112,7 +112,6 @@ describe('Credits locale smoke and parity contract', () => {
       'actions.addCredit',
       'management.title',
       'filters.allClients',
-      'application.title',
       'application.noCreditsAvailable',
       'expiration.appliedCredits',
       'expirationDialog.title',

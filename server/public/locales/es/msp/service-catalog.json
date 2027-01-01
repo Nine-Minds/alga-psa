@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Para utilizar componentes impositivos, marque esta tasa como compuesta al editarla."
     },
     "brackets": {
-      "intro": "Los tramos impositivos progresivos aplican diferentes tasas a diferentes partes de un monto.",
       "precedence": "Cuando se definen tramos, tienen prioridad sobre la tasa porcentual fija."
     }
   },

@@ -2,11 +2,18 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT } from './limits';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
 import { isTicketConversationsOpen, requireTicketConversations } from './gate';
+import { prepareConversationMessageFiles } from './messageFiles';
 import { publishConversationMessage } from './messages';
+import type { ConversationFileStorage, PublicationManifestEntry } from './files/types';
+import { publishShareFiles } from './shareFiles';
+import { ConversationFileError } from './files/errors';
+import { recordConversationShare, shareProvenance } from './shareLineage';
+import { holdConversationTicket } from './shareMessageAccess';
 import type {
   ConsumePreparedConversationDraftInput, ConversationActor, ConversationDraft, ConversationDraftPayload, ConversationMessagePublication,
   ConversationOwnerRef, DraftExtensionValue, PublishConversationDraftInput, SaveConversationDraftInput,
@@ -16,6 +23,7 @@ type Db = Knex | Knex.Transaction;
 
 interface DraftRow {
   revision: number;
+  provenance: unknown;
   content: string | null;
   parent_comment_id: string | null;
   selected_files: string[] | null;
@@ -121,13 +129,52 @@ export async function lockConversationDraftRevision(
 
 export async function getConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  options?: { includeContentFormat: boolean },
 ): Promise<ConversationDraft> {
   await authorize(db, actor, owner, conversationId);
   const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
   return {
     revision: row?.revision ?? 0,
+    ...(options?.includeContentFormat && row && row.content !== null &&
+      (row.provenance as { preparedRevision?: number } | null)?.preparedRevision === row.revision
+      ? { contentFormat: 'plain-text' as const } : {}),
     payload: row?.content != null ? draftPayload({ ...row, content: row.content }) : null,
   };
+}
+
+/** Names of the author's selected share copies while they are still private to the draft. */
+export async function describePreparedConversationDraftFiles(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, fileIds: string[],
+) {
+  if (!fileIds.length) return [];
+  await authorize(db, actor, owner, conversationId);
+  const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
+  const operationId = shareProvenance(row?.provenance)?.fileOperationId;
+  const selected = row?.selected_files?.filter(id => fileIds.includes(id)) ?? [];
+  if (!operationId || !selected.length) return [];
+  const scoped = tenantDb(db, owner.tenant);
+  const ownerScope = { owner_type: 'conversation', owner_id: conversationId, conversation_id: conversationId, actor_user_id: actor.userId };
+  const receipt = await scoped.table('conversation_file_publications')
+    .where({ ...ownerScope, operation_id: operationId, status: 'prepared' }).first('operation_id');
+  if (!receipt) return [];
+  const files = await scoped.table('conversation_files')
+    .where({ ...ownerScope, publication_operation_id: operationId, status: 'ready' })
+    .whereIn('file_id', selected).whereNull('discarded_at').whereNull('purged_at')
+    .select('file_id', 'file_name', 'file_size');
+  return files.map(file => ({ fileId: file.file_id as string, fileName: file.file_name as string, size: Number(file.file_size) }));
+}
+
+/**
+ * Holds the selected files until the save commits, so file cleanup skips them, and refuses one it
+ * already discarded. A row cleanup holds first is read again after it commits, which needs READ
+ * COMMITTED. Lock order: the draft row, then files by id. Ids without a file row are accepted.
+ */
+async function holdSelectedFiles(trx: Knex.Transaction, owner: ConversationOwnerRef, fileIds: readonly string[]) {
+  if (!fileIds.length) return;
+  const files: Array<{ discarded_at: Date | null; purged_at: Date | null }> = await tenantDb(trx, owner.tenant)
+    .table('conversation_files').whereIn('file_id', [...fileIds]).orderBy('file_id').forShare()
+    .select('discarded_at', 'purged_at');
+  if (files.some((file) => file.discarded_at || file.purged_at)) throw new ConversationFileError('FILE_NOT_FOUND');
 }
 
 /** The destination index arbitrates revision-zero writes. Updates compare and advance in one statement. */
@@ -139,7 +186,7 @@ async function writeDraftRevision(
     selected_files: string | null;
     extension_fields: string | null;
     provenance?: string | null;
-  }, requireEmpty = false,
+  }, requireEmpty = false, selectedFileIds: readonly string[] = [],
 ): Promise<number> {
   return db.transaction(async (trx) => {
     await authorize(trx, actor, owner, conversationId);
@@ -156,7 +203,8 @@ async function writeDraftRevision(
       const updated = await current.update(update);
       if (updated !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
     }
-    // The unique check or update can wait for a competing writer.
+    await holdSelectedFiles(trx, owner, selectedFileIds);
+    // The unique check, update or file lock can wait for a competing writer.
     await authorize(trx, actor, owner, conversationId);
     return update.revision;
   });
@@ -172,14 +220,14 @@ export async function saveConversationDraft(
 /** Server-authored provenance stays outside the ordinary draft payload. */
 export async function savePreparedConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
-  input: { content: string; expectedRevision: number; confirmedReplacementRevision?: number },
+  input: { content: string; expectedRevision: number; confirmedReplacementRevision?: number; selectedFileIds?: string[] },
   provenance: Readonly<Record<string, DraftExtensionValue>>,
 ): Promise<number> {
   return saveDraft(db, actor, owner, conversationId, {
     expectedRevision: input.expectedRevision,
-    payload: { content: input.content, parentCommentId: null, selectedFileIds: [], extensionFields: {} },
+    payload: { content: input.content, parentCommentId: null, selectedFileIds: input.selectedFileIds ?? [], extensionFields: {} },
   }, {
-    provenance: JSON.stringify(provenance),
+    provenance: JSON.stringify({ ...provenance, preparedRevision: input.expectedRevision + 1 }),
     requireEmpty: input.confirmedReplacementRevision !== input.expectedRevision,
   });
 }
@@ -205,7 +253,7 @@ async function saveDraft(
     parent_comment_id: payload.parentCommentId, selected_files: JSON.stringify(payload.selectedFileIds),
     extension_fields: JSON.stringify(payload.extensionFields),
     ...(prepared && { provenance: prepared.provenance }),
-  }, prepared?.requireEmpty);
+  }, prepared?.requireEmpty, payload.selectedFileIds);
 }
 
 export async function discardConversationDraft(
@@ -216,16 +264,81 @@ export async function discardConversationDraft(
   return writeDraftRevision(db, actor, owner, conversationId, expectedRevision, CLEARED_PAYLOAD);
 }
 
+async function firstDraftPublication(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, input: PublishConversationDraftInput,
+): Promise<ConversationMessagePublication | null> {
+  const first = await tenantDb(db, owner.tenant).table('conversation_message_publications').where({
+    ...destinationKey(actor, owner, conversationId), operation_id: input.operationId,
+  }).first('draft_revision', 'comment_id', 'thread_id');
+  if (!first) return null;
+  if (first.draft_revision !== input.revision) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
+  if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');
+  return { commentId: first.comment_id, threadId: first.thread_id };
+}
+
+/** Split the saved selection between the prepared share copies and ordinary attachments. */
+async function draftFileSelection(db: Db, owner: ConversationOwnerRef, draft: DraftRow) {
+  const operationId = shareProvenance(draft.provenance)?.fileOperationId;
+  const fileIds = (draft.selected_files ?? []).map(id => id.toLowerCase());
+  if (!operationId || !fileIds.length) return { attachmentIds: fileIds };
+  const receipt: { manifest: string | PublicationManifestEntry[] } | undefined = await tenantDb(db, owner.tenant)
+    .table('conversation_file_publications').where({ operation_id: operationId }).first('manifest');
+  if (!receipt) return { attachmentIds: fileIds };
+  const manifest: PublicationManifestEntry[] = typeof receipt.manifest === 'string'
+    ? JSON.parse(receipt.manifest) : receipt.manifest;
+  const copied = new Set(manifest.map(file => file.fileId));
+  const sharedIds = fileIds.filter(id => copied.has(id));
+  return {
+    shared: sharedIds.length ? { operationId, fileIds: sharedIds } : undefined,
+    attachmentIds: fileIds.filter(id => !copied.has(id)),
+  };
+}
+
+/**
+ * Copies the selected files of the requested revision before the publish transaction opens. A
+ * revision is never reused, so the transaction's revision check also pins the files copied here.
+ * A published operation is left to the transaction's replay: its draft no longer names any file.
+ */
+async function prepareDraftFiles(
+  db: Knex, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  input: PublishConversationDraftInput, storage: ConversationFileStorage,
+): Promise<void> {
+  await authorize(db, actor, owner, conversationId);
+  const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
+  if (!row || row.revision !== input.revision || row.content === null || !row.selected_files?.length) return;
+  const { attachmentIds } = await draftFileSelection(db, owner, row);
+  if (!attachmentIds.length) return;
+  await prepareConversationMessageFiles(db, actor, owner, conversationId,
+    { operationId: input.operationId, content: row.content, fileIds: attachmentIds }, storage);
+}
+
+/**
+ * Publishes the stored revision, with its selected files. `storage` copies those files and is
+ * only used outside a transaction: a caller holding one prepares them beforehand with
+ * `prepareConversationMessageFiles`.
+ */
 export async function publishConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, input: PublishConversationDraftInput,
+  storage?: ConversationFileStorage,
 ): Promise<ConversationMessagePublication> {
   assertRevision(input?.revision);
   if (!isConversationUuid(conversationId) || !isConversationUuid(input?.operationId)) {
     throw new ConversationError('INVALID_CONVERSATION_DRAFT');
   }
 
+  if (storage && !db.isTransaction) {
+    try {
+      await prepareDraftFiles(db as Knex, actor, owner, conversationId, input, storage);
+    } catch (error) {
+      // A concurrent retry may have published while this one was copying.
+      await authorize(db, actor, owner, conversationId);
+      if (!await firstDraftPublication(db, actor, owner, conversationId, input)) throw error;
+    }
+  }
+
   const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
     await authorize(trx, actor, owner, conversationId);
+    await holdConversationTicket(trx, owner);
     const key = destinationKey(actor, owner, conversationId);
     const row: DraftRow | undefined = await drafts(trx, owner).where(key).forUpdate().first();
     // A concurrent publication can clear the row while we wait. Resolve current authority
@@ -234,22 +347,19 @@ export async function publishConversationDraft(
     if (kind?.kind !== 'internal' || kind.publish !== 'post') {
       throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
     }
-    const first = await tenantDb(trx, owner.tenant).table('conversation_message_publications').where({
-      ...key, operation_id: input.operationId,
-    }).first('draft_revision', 'comment_id', 'thread_id');
-    if (first) {
-      if (first.draft_revision !== input.revision) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
-      if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');
-      return { commentId: first.comment_id, threadId: first.thread_id };
-    }
+    const first = await firstDraftPublication(trx, actor, owner, conversationId, input);
+    if (first) return first;
 
     const draft = requireActive(row, input.revision);
-    if (draft.selected_files?.length) {
-      throw new ConversationError('CONVERSATION_DRAFT_FILES_UNSUPPORTED');
-    }
+    const origin = shareProvenance(draft.provenance);
+    const fileIds = draft.selected_files ?? [];
+    const { shared } = await draftFileSelection(trx, owner, draft);
+    const content = origin && fileIds.length > 0 && draft.content.trim() === ''
+      ? EMPTY_CONVERSATION_EDITOR_CONTENT : draft.content;
     const publication = await publishConversationMessage(trx, actor, owner, conversationId, {
-      operationId: input.operationId, content: draft.content,
-    }, draft.parent_comment_id, draft.revision);
+      operationId: input.operationId, content, fileIds,
+    }, draft.parent_comment_id, draft.revision, shared);
+    if (origin) await recordConversationShare(trx, owner, publication.commentId, conversationId, origin, Boolean(shared));
     await drafts(trx, owner).where(key).update({ ...CLEARED_PAYLOAD, ...nextRevision(draft.revision) });
     return publication;
   };
@@ -265,6 +375,7 @@ export async function consumePreparedConversationDraft(
   return db.transaction(async (trx) => {
     await authorize(trx, actor, owner, null);
     if (owner.ownerType !== 'ticket') throw new ConversationError('CONVERSATION_NOT_SUPPORTED');
+    await holdConversationTicket(trx, owner);
     const key = destinationKey(actor, owner, null);
     const row: DraftRow | undefined = await drafts(trx, owner).where(key).forUpdate().first();
     await authorize(trx, actor, owner, null);
@@ -283,8 +394,17 @@ export async function consumePreparedConversationDraft(
     }).whereNull('message.deleted_at').where('message.created_at', '>=', draft.updated_at);
     const comment = await scoped.tenantJoin(comments, 'comment_threads as thread', 'message.thread_id', 'thread.thread_id', {
       on: (join) => join.andOn('message.ticket_id', '=', 'thread.ticket_id'),
-    }).where(mainStreamThreadSql(trx, 'thread')).first('message.comment_id');
+    }).where(mainStreamThreadSql(trx, 'thread')).forShare('message').first('message.comment_id');
     if (!comment) throw new ConversationError('CONVERSATION_DRAFT_COMMENT_NOT_FOUND');
+    const origin = shareProvenance(draft.provenance);
+    if (origin) {
+      const fileIds = draft.selected_files ?? [];
+      if (fileIds.length) {
+        if (!origin.fileOperationId) throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+        await publishShareFiles(trx, actor, owner, null, origin.fileOperationId, fileIds);
+      }
+      await recordConversationShare(trx, owner, commentId, null, origin, fileIds.length > 0);
+    }
 
     await drafts(trx, owner).where(key).update({
       ...CLEARED_PAYLOAD, ...nextRevision(draft.revision), consumed_revision: draft.revision, consumed_comment_id: commentId,

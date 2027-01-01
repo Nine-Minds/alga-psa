@@ -8,7 +8,7 @@ import { dateFromString, dateToString } from '../lib/dateInput';
 import { numberToText, textToNumber } from '../lib/numberText';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
-import type { ClientPickerStatusFilter } from './AsyncClientPicker';
+import { AsyncClientPicker, type ClientPickerStatusFilter } from './AsyncClientPicker';
 import { Button } from './Button';
 import { ClientPicker } from './ClientPicker';
 import { ContactPicker } from './ContactPicker';
@@ -254,12 +254,12 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
             ))}
           </div>
         )}
-        {/* The placeholder of a field with a time is the shape of a date, so its name stands above it. */}
+        {/* With a time the name stands above the field, which then shows the shape of a date. */}
         {time && <Label htmlFor={`${id}-from`}>{fromLabel}</Label>}
         <Picker
           id={`${id}-from`}
           label={fromLabel}
-          placeholder={fromLabel}
+          placeholder={time ? undefined : fromLabel}
           clearable
           value={toDate(value.from)}
           maxDate={toDate(value.to)}
@@ -269,7 +269,7 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
         <Picker
           id={`${id}-to`}
           label={toLabel}
-          placeholder={toLabel}
+          placeholder={time ? undefined : toLabel}
           clearable
           value={toDate(value.to)}
           minDate={toDate(value.from)}
@@ -447,7 +447,7 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
                 id={`${id}-${option.value}`}
                 role="menuitemcheckbox"
                 aria-checked={checked}
-                className="justify-between gap-4"
+                className="justify-between gap-block"
                 // The menu stays open, so that several can be chosen in one go.
                 onSelect={(event) => {
                   event.preventDefault();
@@ -530,6 +530,22 @@ export function clientFilter<const K extends string>({ key, name, offers = 'acti
     // The name of a client can have any length: room for a usual one.
     texts: [name, '0000000000000000'],
     render: (control) => <ClientFilterControl {...control} offers={offers} />,
+  };
+}
+
+/** Several clients; a record of any of them matches. The screen stands inside a `ClientPickerSearchProvider`. */
+export function clientsFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, string[]> {
+  return {
+    ...textListParam,
+    key,
+    name,
+    defaultValue: [],
+    valueText: (value, { clientName }) => value.map((id) => clientName(id) || '…').join(', '),
+    clientIds: (value) => value,
+    texts: [name, '0000000000000000'],
+    render: ({ id, value, onChange }) => (
+      <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
+    ),
   };
 }
 

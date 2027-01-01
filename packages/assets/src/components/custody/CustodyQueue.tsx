@@ -128,6 +128,7 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.asset', { defaultValue: 'Asset' }),
         dataIndex: 'asset_name',
+        kind: 'name',
         render: (_v: unknown, row: ICustodyQueueRow) => (
           <div className="min-w-0">
             <div className="truncate font-medium">{row.asset_name ?? '-'}</div>
@@ -135,10 +136,11 @@ export function CustodyQueue() {
           </div>
         ),
       },
-      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', keep: 2, render: (v: unknown) => (v as string) || '-' },
+      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', kind: 'text', keep: 2, render: (v: unknown) => (v as string) || '-' },
       {
         title: t('custody.queue.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 7,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.state === 'with_vendor' ? (
@@ -152,18 +154,21 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.holder', { defaultValue: 'Holder' }),
         dataIndex: 'holder_name',
+        kind: 'person',
         keep: 3,
         render: (_v: unknown, row: ICustodyQueueRow) => (row.state === 'with_vendor' ? '-' : row.holder_name || '-'),
       },
       {
         title: t('custody.queue.columns.purpose', { defaultValue: 'Purpose' }),
         dataIndex: 'purpose',
+        kind: 'text',
         keep: 8,
         render: (v: unknown) => purposes.find((p) => p.value === v)?.label ?? String(v ?? ''),
       },
       {
         title: t('custody.queue.columns.nextAction', { defaultValue: 'Next action' }),
         dataIndex: 'next_action_party',
+        kind: 'text',
         keep: 1,
         render: (_v: unknown, row: ICustodyQueueRow) => (
           <div className="min-w-0">
@@ -175,6 +180,7 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.followUp', { defaultValue: 'Follow up' }),
         dataIndex: 'follow_up_on',
+        kind: 'date',
         keep: 4,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.follow_up_on ? (
@@ -185,10 +191,11 @@ export function CustodyQueue() {
             '-'
           ),
       },
-      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', keep: 5, render: (v: unknown) => String(v ?? 0) },
+      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', kind: 'number', keep: 5, render: (v: unknown) => String(v ?? 0) },
       {
         title: t('custody.queue.columns.ticket', { defaultValue: 'Ticket' }),
         dataIndex: 'ticket_number',
+        kind: 'identifier',
         keep: 6,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.ticket_id ? (
@@ -212,16 +219,16 @@ export function CustodyQueue() {
             {
               title: t('custody.queue.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'custody_id',
+              kind: 'actions',
               keep: 'always',
               sortable: false,
-              width: '4%',
               render: (_v: unknown, row: ICustodyQueueRow) => (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       id={`custody-actions-menu-${row.custody_id}`}
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      className="h-control w-control p-0"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <span className="sr-only">{t('custody.queue.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -291,7 +298,7 @@ export function CustodyQueue() {
         </ListToolbarSurface>
         <ListCardBody>
           {error ? (
-            <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-tile text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
               {error instanceof Error ? error.message : String(error)}
             </div>
           ) : null}

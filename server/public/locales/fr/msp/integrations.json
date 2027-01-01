@@ -2477,13 +2477,16 @@
         "callbackUri": "URI de rappel de la boîte aux lettres",
         "complete": {
           "consentDone": "Votre administrateur Microsoft 365 a donné son approbation. Vous pouvez maintenant connecter une boîte aux lettres.",
+          "consentDoneCalendar": "Approuvé par votre administrateur Microsoft 365. Vous pouvez maintenant connecter une boîte aux lettres ou un calendrier.",
           "consentPending": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres puissent se connecter.",
+          "consentPendingCalendar": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres et les calendriers puissent se connecter.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft est prêt",
           "waiting": "En attente de l'approbation de l'administrateur"
         },
         "consent": {
           "confirmedDescription": "L'application Microsoft est prête pour l'autorisation de la boîte aux lettres.",
+          "confirmedDescriptionCalendar": "L'application Microsoft est prête pour l'autorisation des boîtes aux lettres et des calendriers.",
           "confirmedTitle": "Consentement administrateur confirmé",
           "url": "URL de consentement administrateur",
           "urlLabel": "URL de consentement",
@@ -2491,6 +2494,7 @@
         },
         "copied": "{{label}} copié",
         "description": "Choisissez comment AlgaPSA se connecte à Microsoft. Vous connecterez les boîtes aux lettres séparément.",
+        "descriptionCalendar": "Choisissez comment AlgaPSA se connecte à Microsoft. Vous connecterez les boîtes aux lettres et les calendriers séparément.",
         "errors": {
           "automated": "Impossible de démarrer la création automatisée de l'application Microsoft.",
           "generic": "La configuration de l'e-mail Microsoft n'a pas abouti.",
@@ -2551,6 +2555,11 @@
           "description": "Connectez Microsoft 365 avec l'application fournie par AlgaPSA. Aucun enregistrement d'application Entra n'est requis.",
           "readyDescription": "L'application Microsoft est approuvée et prête pour la connexion à la boîte aux lettres.",
           "connectAction": "Connecter une boîte aux lettres →",
+          "suppliedTitle": "Microsoft est prêt à être connecté",
+          "suppliedReadyDescriptionCalendar": "L'application Microsoft fournie par AlgaPSA est approuvée. Vous pouvez l'utiliser pour connecter des boîtes aux lettres et des calendriers Outlook.",
+          "connectCalendarAction": "Connecter un calendrier →",
+          "approveCalendarAction": "Approuver l'accès au calendrier",
+          "approveCalendarHint": "Utilisez « Approuver l'accès au calendrier » si votre administrateur Microsoft a approuvé cette application avant l'ajout du calendrier.",
           "unavailableTitle": "Les identifiants Microsoft de la plateforme ne sont pas disponibles",
           "unavailableDescription": "Ce déploiement nécessite une application gérée par votre organisation. Utilisez la configuration avancée ci-dessous pour en ajouter une."
         },
@@ -5134,7 +5143,54 @@
           "title": "Le package d'application Teams est obsolète",
           "warning": "Votre package d'application Teams est obsolète — régénérez-le et téléversez-le à nouveau.",
           "regenerate": "Régénérer le package",
-          "regenerating": "Régénération..."
+          "regenerating": "Régénération...",
+          "brandingWarning": "L'image de marque de l'application a changé après la génération du dernier package. Régénérez le package et téléversez-le à nouveau dans Teams, sinon Teams continue d'afficher l'ancien nom, l'ancienne icône et l'ancienne couleur."
+        },
+        "branding": {
+          "title": "Image de marque de l'application",
+          "description": "Affichez l'application Teams sous votre propre nom, avec votre icône et votre couleur. L'éditeur et les liens vers la confidentialité et les conditions restent ceux d'AlgaPSA.",
+          "enabled": {
+            "label": "Utiliser mon image de marque",
+            "help": "Si cette option est désactivée, Teams affiche AlgaPSA. Vos valeurs sont conservées.",
+            "notConfigured": "Enregistrez d'abord la configuration Teams ci-dessus."
+          },
+          "name": {
+            "label": "Nom de l'application",
+            "help": "{{used}} caractères sur {{max}}. Utilisé pour l'application, son onglet et les textes du bot."
+          },
+          "color": {
+            "label": "Couleur d'accentuation",
+            "help": "Teams peut l'afficher derrière l'icône."
+          },
+          "icon": {
+            "label": "Icône",
+            "help": "Une image carrée d'au moins 192 x 192 pixels convient le mieux. PNG, JPEG, GIF, WebP ou SVG, 5 Mo maximum.",
+            "tenantLogo": "Logo du tenant",
+            "upload": "Image téléversée",
+            "default": "Icône AlgaPSA",
+            "choose": "Choisir une image",
+            "unavailable": "L'icône enregistrée est illisible, le package utilise donc l'icône AlgaPSA. Choisissez à nouveau l'icône.",
+            "outlineFallback": "Teams a aussi besoin d'une petite icône blanche sur fond transparent. Elle ne peut pas être créée à partir de cette image, une simple bulle est donc utilisée à cet endroit. Un logo à fond transparent évite ce problème."
+          },
+          "preview": {
+            "label": "Aperçu",
+            "icon": "Icône de l'application",
+            "outline": "Petite icône de l'application"
+          },
+          "reset": "Rétablir l'image de marque du tenant",
+          "save": "Enregistrer l'image de marque",
+          "saved": "Image de marque Teams enregistrée.",
+          "errors": {
+            "load": "Échec du chargement de l'image de marque Teams",
+            "save": "Échec de l'enregistrement de l'image de marque Teams",
+            "icon": "Échec de la lecture de l'image",
+            "nameRequired": "Saisissez un nom.",
+            "nameTooLong": "Teams accepte {{max}} caractères au maximum. Raccourcissez le nom.",
+            "color": "Saisissez une couleur au format #RRGGBB.",
+            "iconTooLarge": "L'image est trop volumineuse. Utilisez une image de 5 Mo maximum.",
+            "iconUnsupported": "Ce fichier ne peut pas être utilisé. Choisissez une image PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "L'image de marque de votre tenant ne contient plus de logo. Choisissez une autre icône."
+          }
         }
       },
       "unavailable": {

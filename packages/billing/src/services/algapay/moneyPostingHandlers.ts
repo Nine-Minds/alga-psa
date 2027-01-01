@@ -66,6 +66,7 @@ import {
   matchesRefundSnapshotReversal, refundSnapshotReversalIdentity, sameRefundIdentity, type MatchedRefund, type RefundEvidence,
 } from './adjustmentRefundEvidence';
 import { readRefundAcknowledgment } from './refundHandlers';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
@@ -135,6 +136,7 @@ interface RefundSnapshotObservation extends RefundSnapshotPosition {
 }
 
 interface MoneyExecutionContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
   tenant: string;
   connectionId: string;
@@ -2179,7 +2181,17 @@ async function applyReversalCorrection(
     ...(matchedRefund || consumedCorrection ? {
       settleFullyCredited: Boolean(consumedCorrection),
       postReversalEffects: async (trx, { paymentId, transactionId }) => {
-        if (matchedRefund) await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
+        // S20 queues accounting only for a confirmed cash reversal effect, and for
+        // cash refunds only with the new correction posted beside it. A late
+        // success (correction only) or a second payout (cash only) has no posting
+        // kind; both open a Finance review instead.
+        if (!matchedRefund) {
+          if (consumedCorrection) {
+            await postConsumedRefundCorrection(trx, ctx.tenant, consumedCorrection, input.amount, now);
+          }
+          return;
+        }
+        const [effect] = await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
           adjustment_id: matchedRefund.adjustment.adjustment_id,
           leg_id: matchedRefund.attempt.leg_id,
           attempt_id: matchedRefund.attempt.attempt_id,
@@ -2190,8 +2202,23 @@ async function applyReversalCorrection(
           amount_minor: input.amount,
           posted_at: now,
         });
-        if (consumedCorrection) {
-          await postConsumedRefundCorrection(trx, ctx.tenant, consumedCorrection, input.amount, now);
+        const { adjustment, refundId } = matchedRefund;
+        const posting = {
+          adjustment,
+          effect,
+          reversal: {
+            transactionId: input.transactionId,
+            allocationId: input.allocationId,
+            refundId,
+            occurredAt: ctx.occurredAt,
+          },
+        };
+        if (adjustment.mode === 'repayment') {
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' }, ctx.accountingConnections);
+        } else if (consumedCorrection) {
+          const { effect: correction, noteInvoiceId } =
+            await postConsumedRefundCorrection(trx, ctx.tenant, consumedCorrection, input.amount, now);
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId }, ctx.accountingConnections);
         }
       },
     } : {}),
@@ -3648,6 +3675,7 @@ async function applyRefundEvidence(
 /** Replay independently committed authoritative evidence after the original command is acknowledged. */
 export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
   const callbacks: Array<() => Promise<void>> = [];
+  const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
     const trx = tx.knexTx;
@@ -3670,6 +3698,7 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
       clock: ctx.clock,
       externalReferenceResolver: ctx.externalReferenceResolver,
       onAfterCommit: callback => { callbacks.push(callback); },
+      accountingConnections,
       eventId: null,
       occurredAt: ctx.clock(),
       replayRefundCommandId: ctx.command.command_id,
@@ -4359,6 +4388,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -4544,6 +4574,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),

@@ -101,6 +101,8 @@ export interface IComment extends TenantEntity {
   deleted_at?: string | null;
   markdown_content?: string;
   metadata?: CommentMetadata | null;
+  /** Read-time hint for an authorized main-stream comment with published share files. */
+  has_published_share_files?: boolean;
   response_source?: CommentResponseSource;
   /** Client-visible comments may be withheld until their scheduled UTC instant. */
   publish_state?: 'published' | 'scheduled' | 'canceled';

@@ -129,6 +129,8 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -379,6 +381,21 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     });
     return result;
   }
+
+  it('reports only a confirmed native publication ID to the prepared draft callback', async () => {
+    const onPreparedDraftPublished = vi.fn();
+    addTicketCommentForCurrentUserMock.mockRejectedValueOnce(new Error('rejected before publication'));
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    const submitPrepared = () => conversationProps.onAddNewComment(
+      false, false, null, undefined, null, undefined, undefined, undefined, onPreparedDraftPublished,
+    );
+    await act(async () => { expect(await submitPrepared()).toBe(false); });
+    expect(onPreparedDraftPublished).not.toHaveBeenCalled();
+    await act(async () => { expect(await submitPrepared()).toBe(true); });
+    expect(onPreparedDraftPublished).toHaveBeenCalledExactlyOnceWith('comment-1');
+    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(2);
+  });
 
   it('offers the status-after-posting picker on a host that supplies no handler', async () => {
     await act(async () => { renderAsDrawerHost(); });

@@ -390,6 +390,9 @@ export const AMP_ENTITY_REFERENCES: Record<
 
 /** Who may read the conversation a protected file came from. */
 export const AMP_PROTECTED_FILE_AUDIENCES = ['organization_private', 'shared_it'] as const;
+/** Who may read a document or a folder, from the widest to the narrowest. */
+export const AMP_DOCUMENT_AUDIENCES = ['requester', 'shared_it', 'organization_private'] as const;
+export type AmpDocumentAudience = (typeof AMP_DOCUMENT_AUDIENCES)[number];
 /** Every `protected_files` record id starts with this, and no record of any other table may. */
 export const AMP_PROTECTED_FILE_ID_PREFIX = 'protected-file:';
 

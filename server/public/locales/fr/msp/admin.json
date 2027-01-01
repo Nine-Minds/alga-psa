@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Fonctionnement",
+      "description": "Quand ces valeurs par défaut s'appliquent à un ticket.",
       "items": {
         "providerReference": "• Chaque fournisseur de messagerie peut référencer une configuration de valeurs par défaut de ticket",
         "requiredValues": "• Lorsqu'un e-mail crée un ticket, ces valeurs par défaut fournissent les champs obligatoires",

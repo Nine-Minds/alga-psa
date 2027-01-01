@@ -10,6 +10,7 @@ import {
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
 
 interface RefundCreditRequest {
@@ -19,6 +20,13 @@ interface RefundCreditRequest {
   attemptId: string;
   leaseToken?: string;
 }
+
+/** Prepare before taking billing, invoice, fulfillment or AlgaPay sync locks. */
+export async function prepareRefundCreditAccounting(tenant: string) {
+  return { tenant, connections: await prepareAdjustmentAccounting(tenant) };
+}
+
+type PreparedRefundCreditAccounting = Awaited<ReturnType<typeof prepareRefundCreditAccounting>>;
 
 export async function creditWorkTime(trx: Knex.Transaction): Promise<Date> {
   const result = await trx.raw('SELECT clock_timestamp() AS now');
@@ -84,12 +92,24 @@ async function resolveLegacyProfile(
  * winning attempt succeeded. The caller supplies persisted identities only.
  * A replay returns the winning attempt and financial IDs, even when invoked
  * with another attempt for the same leg. Errors propagate to the transaction
- * owner. A caller supplying a transaction must let it roll back on error.
+ * owner. A caller supplying a transaction must pass the result of
+ * prepareRefundCreditAccounting for this tenant from before taking posting
+ * locks, and must let the transaction roll back on error.
  */
 export async function issueRefundCredit(
   connection: Knex | Knex.Transaction,
   { tenant, adjustmentId, legId, attemptId, leaseToken }: RefundCreditRequest,
+  preparedAccounting?: PreparedRefundCreditAccounting,
 ) {
+  const accounting = connection.isTransaction
+    ? preparedAccounting
+    : await prepareRefundCreditAccounting(tenant);
+  if (!accounting) {
+    throw new Error('Prepare refund credit accounting before acquiring caller-owned transaction locks');
+  }
+  if (accounting.tenant !== tenant) {
+    throw new Error('Prepared refund credit accounting belongs to a different tenant');
+  }
   return withTransaction(connection, async (trx) => {
     const ledger = algapayAdjustmentTables(trx, tenant);
     const db = tenantDb(trx, tenant);
@@ -250,6 +270,8 @@ export async function issueRefundCredit(
       credit_tracking_id: creditId,
       amount_minor: amount,
     });
+
+    await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' }, accounting.connections);
 
     const resolvedAt = leaseToken ? await creditWorkTime(trx) : new Date();
     if (leaseToken && !ownsCreditWork(attempt, leaseToken, resolvedAt)) {

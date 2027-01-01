@@ -2485,13 +2485,16 @@
         "callbackUri": "Identyfikator URI wywołania zwrotnego skrzynki pocztowej",
         "complete": {
           "consentDone": "Administrator Microsoft 365 zatwierdził dostęp. Możesz teraz połączyć skrzynkę pocztową.",
+          "consentDoneCalendar": "Zatwierdzone przez administratora Microsoft 365. Możesz teraz połączyć skrzynkę pocztową lub kalendarz.",
           "consentPending": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe.",
+          "consentPendingCalendar": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe i kalendarze.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft jest gotowy",
           "waiting": "Oczekiwanie na zatwierdzenie przez administratora"
         },
         "consent": {
           "confirmedDescription": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynki pocztowej.",
+          "confirmedDescriptionCalendar": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynek pocztowych i kalendarzy.",
           "confirmedTitle": "Potwierdzono zgodę administratora",
           "url": "Adres URL zgody administratora",
           "urlLabel": "Adres URL zgody",
@@ -2499,6 +2502,7 @@
         },
         "copied": "Skopiowano: {{label}}",
         "description": "Wybierz sposób połączenia AlgaPSA z Microsoft. Skrzynki pocztowe połączysz osobno.",
+        "descriptionCalendar": "Wybierz, jak AlgaPSA łączy się z Microsoft. Skrzynki pocztowe i kalendarze połączysz osobno.",
         "errors": {
           "automated": "Nie udało się rozpocząć automatycznego tworzenia aplikacji Microsoft.",
           "generic": "Konfiguracja poczty Microsoft nie została ukończona.",
@@ -2559,6 +2563,11 @@
           "description": "Połącz Microsoft 365 za pomocą aplikacji dostarczonej przez AlgaPSA. Rejestracja aplikacji Entra nie jest wymagana.",
           "readyDescription": "Aplikacja Microsoft jest zatwierdzona i gotowa do logowania do skrzynki pocztowej.",
           "connectAction": "Połącz skrzynkę pocztową →",
+          "suppliedTitle": "Microsoft jest gotowy do połączenia",
+          "suppliedReadyDescriptionCalendar": "Aplikacja Microsoft udostępniana przez AlgaPSA jest zatwierdzona. Możesz za jej pomocą połączyć skrzynki pocztowe i kalendarze Outlook.",
+          "connectCalendarAction": "Połącz kalendarz →",
+          "approveCalendarAction": "Zatwierdź dostęp do kalendarza",
+          "approveCalendarHint": "Użyj opcji „Zatwierdź dostęp do kalendarza”, jeśli administrator Microsoft zatwierdził tę aplikację, zanim uwzględniono kalendarz.",
           "unavailableTitle": "Poświadczenia Microsoft platformy są niedostępne",
           "unavailableDescription": "To wdrożenie wymaga aplikacji zarządzanej przez Twoją organizację. Dodaj ją za pomocą poniższej konfiguracji zaawansowanej."
         },
@@ -5160,7 +5169,54 @@
           "title": "Pakiet aplikacji Teams jest nieaktualny",
           "warning": "Twój pakiet aplikacji Teams jest nieaktualny — wygeneruj go ponownie i prześlij jeszcze raz.",
           "regenerate": "Wygeneruj pakiet ponownie",
-          "regenerating": "Ponowne generowanie..."
+          "regenerating": "Ponowne generowanie...",
+          "brandingWarning": "Branding aplikacji zmienił się po wygenerowaniu ostatniego pakietu. Wygeneruj pakiet ponownie i prześlij go jeszcze raz do Teams, w przeciwnym razie Teams nadal będzie pokazywać starą nazwę, ikonę i kolor."
+        },
+        "branding": {
+          "title": "Branding aplikacji",
+          "description": "Pokaż aplikację Teams pod własną nazwą, z własną ikoną i kolorem. Wydawca oraz linki do prywatności i warunków pozostają AlgaPSA.",
+          "enabled": {
+            "label": "Użyj mojego brandingu",
+            "help": "Gdy ta opcja jest wyłączona, Teams pokazuje AlgaPSA. Twoje wartości zostają zachowane.",
+            "notConfigured": "Najpierw zapisz powyżej konfigurację Teams."
+          },
+          "name": {
+            "label": "Nazwa aplikacji",
+            "help": "Znaki: {{used}} z {{max}}. Używana w aplikacji, na jej karcie i w tekstach bota."
+          },
+          "color": {
+            "label": "Kolor akcentu",
+            "help": "Teams może pokazywać go za ikoną."
+          },
+          "icon": {
+            "label": "Ikona",
+            "help": "Najlepiej sprawdza się kwadratowy obraz o wymiarach co najmniej 192 x 192 piksele. PNG, JPEG, GIF, WebP lub SVG, do 5 MB.",
+            "tenantLogo": "Logo tenanta",
+            "upload": "Przesłany obraz",
+            "default": "Ikona AlgaPSA",
+            "choose": "Wybierz obraz",
+            "unavailable": "Nie można odczytać zapisanej ikony, dlatego pakiet używa ikony AlgaPSA. Wybierz ikonę ponownie.",
+            "outlineFallback": "Teams potrzebuje też małej białej ikony na przezroczystym tle. Nie można jej utworzyć z tego obrazu, dlatego używany jest tam prosty dymek. Logo z przezroczystym tłem rozwiązuje ten problem."
+          },
+          "preview": {
+            "label": "Podgląd",
+            "icon": "Ikona aplikacji",
+            "outline": "Mała ikona aplikacji"
+          },
+          "reset": "Przywróć branding tenanta",
+          "save": "Zapisz branding",
+          "saved": "Zapisano branding Teams.",
+          "errors": {
+            "load": "Nie udało się wczytać brandingu Teams",
+            "save": "Nie udało się zapisać brandingu Teams",
+            "icon": "Nie udało się odczytać obrazu",
+            "nameRequired": "Wpisz nazwę.",
+            "nameTooLong": "Maksymalna liczba znaków w Teams: {{max}}. Skróć nazwę.",
+            "color": "Wpisz kolor w formacie #RRGGBB.",
+            "iconTooLarge": "Obraz jest za duży. Użyj obrazu o rozmiarze do 5 MB.",
+            "iconUnsupported": "Nie można użyć tego pliku. Wybierz obraz PNG, JPEG, GIF, WebP lub SVG.",
+            "iconMissing": "Branding tenanta nie ma już logo. Wybierz inną ikonę."
+          }
         }
       },
       "unavailable": {

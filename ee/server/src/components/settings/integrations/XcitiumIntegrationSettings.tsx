@@ -14,6 +14,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -96,7 +97,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
   const columns: ColumnDefinition<Mapping>[] = [
     {
       title: t('integrations.rmm.xcitium.companyColumn', { defaultValue: 'Xcitium company' }),
-      dataIndex: 'external_organization_name', minWidth: '160px',
+      dataIndex: 'external_organization_name', kind: 'name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
         <div className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.companyId', { defaultValue: 'Xcitium ID: {{id}}', id: mapping.external_organization_id })}</div>
@@ -104,7 +105,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', keep: 1, minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', kind: 'control', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.xcitium.selectClient', { defaultValue: 'Select client' })}
@@ -116,7 +117,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match owner to contact' }),
-      dataIndex: 'contact_assignment_mode', keep: 2, minWidth: '120px', sortable: false,
+      dataIndex: 'contact_assignment_mode', kind: 'status', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`xcitium-owner-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -124,12 +125,14 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last import' }),
-      dataIndex: 'last_synced_at', keep: 3, minWidth: '150px',
+      dataIndex: 'last_synced_at', kind: 'date', keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.xcitium.never', { defaultValue: 'Never' }),
     },
     {
       title: t('integrations.rmm.xcitium.actionsColumn', { defaultValue: 'Actions' }),
-      dataIndex: 'mapping_id', keep: 'always', minWidth: '170px', sortable: false,
+      dataIndex: 'mapping_id', kind: 'actions', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '220px',
       render: (_value, mapping) => <Button id={`xcitium-sync-${mapping.mapping_id}`} type="button" variant="outline" size="sm"
         disabled={!canReadApi} onClick={() => {
           setError(null); setMessage(null); setImportMapping(mapping);
@@ -159,7 +162,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
         >
           <div className="flex items-center gap-2">
             <Input id="xcitium-token" type={showToken ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
-              value={token} onChange={event => setToken(event.target.value)} disabled={busy || !settings} className="font-mono" />
+              value={token} onChange={event => setToken(event.target.value)} disabled={busy || !settings} className="font-code" />
             <Button id="xcitium-toggle-token-visibility" type="button" variant="outline" className="shrink-0"
               aria-label={showToken ? t('integrations.rmm.xcitium.hideToken', { defaultValue: 'Hide token' }) : t('integrations.rmm.xcitium.showToken', { defaultValue: 'Show token' })}
               aria-controls="xcitium-token" disabled={busy || !settings} onClick={() => setShowToken(visible => !visible)}>
@@ -194,18 +197,20 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
           </Button>
         )}
       >
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <span className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.mappingCount', {
-              defaultValue: '{{mapped}} of {{total}} companies mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
-            })}</span>
-          )}
-        />
-        {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.loading', { defaultValue: 'Loading companies…' })}</p>
-          : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync companies to load them from Xcitium.' })}</p>
-          : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.noMatches', { defaultValue: 'No companies match your search or filter.' })}</p>
-          : <DataTable id="xcitium-company-mappings" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} companies mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.loading', { defaultValue: 'Loading companies…' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync companies to load them from Xcitium.' })}</p>
+            : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.noMatches', { defaultValue: 'No companies match your search or filter.' })}</p>
+            : <DataTable id="xcitium-company-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
       </SettingsSection>
       {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}

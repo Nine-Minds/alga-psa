@@ -35,6 +35,7 @@ let addServiceToContractLine: typeof import('@alga-psa/billing/actions/contractL
 let updateContractLineService: typeof import('@alga-psa/billing/actions/contractLineServiceActions').updateContractLineService;
 let getTemplateServicePriceCurrencies: typeof import('@alga-psa/billing/actions/contractLineServiceActions').getTemplateServicePriceCurrencies;
 let saveContractTemplatePriceSet: typeof import('@alga-psa/billing/actions/contractTemplatePriceSetActions').saveContractTemplatePriceSet;
+let getContractTemplatePricing: typeof import('@alga-psa/billing/actions/contractTemplatePriceSetActions').getContractTemplatePricing;
 let addContractLine: typeof import('@alga-psa/billing/repositories/contractLineRepository').addContractLine;
 
 vi.mock('server/src/lib/db', async () => {
@@ -235,7 +236,7 @@ describe('contract templates: per-seat recurring services', () => {
     ({ getContractOverview } = await import('@alga-psa/billing/actions/contractActions'));
     ({ addServiceToContractLine, updateContractLineService, getTemplateServicePriceCurrencies } =
       await import('@alga-psa/billing/actions/contractLineServiceActions'));
-    ({ saveContractTemplatePriceSet } = await import('@alga-psa/billing/actions/contractTemplatePriceSetActions'));
+    ({ getContractTemplatePricing, saveContractTemplatePriceSet } = await import('@alga-psa/billing/actions/contractTemplatePriceSetActions'));
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -820,9 +821,14 @@ describe('contract templates: per-seat recurring services', () => {
   });
 
   describe('a $0 unit price is refused where a template is created or priced by currency', () => {
-    const zeroRateRefusal = (service: string) => ({
+    const wizardZeroRateRefusal = (service: string) => ({
       actionError: `Enter a price above zero for "${service}", or leave it blank to use the catalog price.`,
       messageKey: 'msp/contract-lines:errors.service.unitRateZero',
+      messageParams: { service },
+    });
+    const priceSetZeroRateRefusal = (service: string) => ({
+      actionError: `Enter a price above zero for "${service}", or leave it blank and set the price when you create the contract.`,
+      messageKey: 'msp/contracts:templateDetail.pricing.unitRateZero',
       messageParams: { service },
     });
 
@@ -843,7 +849,7 @@ describe('contract templates: per-seat recurring services', () => {
           currency_code: 'USD',
           fixed_services: [service(rate)],
         } as any);
-        expect(result, `rate ${rate}`).toEqual(zeroRateRefusal(catalog.user.name));
+        expect(result, `rate ${rate}`).toEqual(wizardZeroRateRefusal(catalog.user.name));
         expect(await tenantTable(db, tenantId, 'contract_templates')
           .where({ tenant: tenantId, template_name: name })).toHaveLength(0);
       }
@@ -909,7 +915,7 @@ describe('contract templates: per-seat recurring services', () => {
       for (const currency of ['EUR', 'GBP']) {
         // The valid base rate sent alongside must not be saved either.
         expect(await saveContractTemplatePriceSet(templateId, currency, { [base]: 36000, [unit]: 0 }), currency)
-          .toEqual(zeroRateRefusal(serviceName));
+          .toEqual(priceSetZeroRateRefusal(serviceName));
       }
       expect(await priceSets(templateId)).toEqual({ headers: [], prices: [] });
     }, HOOK_TIMEOUT);
@@ -919,7 +925,7 @@ describe('contract templates: per-seat recurring services', () => {
       ok(await saveContractTemplatePriceSet(templateId, 'EUR', { [base]: 36000, [unit]: 9000 }));
       const before = await priceSets(templateId);
       expect(await saveContractTemplatePriceSet(templateId, 'EUR', { [base]: 1, [unit]: 0 }))
-        .toEqual(zeroRateRefusal(serviceName));
+        .toEqual(priceSetZeroRateRefusal(serviceName));
       expect(await priceSets(templateId)).toEqual(before);
     }, HOOK_TIMEOUT);
 
@@ -930,13 +936,34 @@ describe('contract templates: per-seat recurring services', () => {
         .where({ tenant: tenantId, service_id: member.service_id! })
         .update({ service_name: 'Lost and not found desk' });
       expect(await saveContractTemplatePriceSet(templateId, 'EUR', { [unit]: 0 }))
-        .toEqual(zeroRateRefusal('Lost and not found desk'));
+        .toEqual(priceSetZeroRateRefusal('Lost and not found desk'));
     }, HOOK_TIMEOUT);
 
     it('price set: $0 on a line base rate, an hourly rate and a usage rate still saves', async () => {
       const { templateId, base, hourly, usage } = await pricedTemplate();
       ok(await saveContractTemplatePriceSet(templateId, 'EUR', { [base]: 0, [hourly]: 0, [usage]: 0 }));
       expect((await priceSets(templateId)).prices.map((row: any) => Number(row.rate))).toEqual([0, 0, 0]);
+    }, HOOK_TIMEOUT);
+
+    it('price set: a stored $0 unit price can be cleared and is then reported missing', async () => {
+      const { templateId, unit, base } = await pricedTemplate();
+      ok(await saveContractTemplatePriceSet(templateId, 'EUR', { [base]: 36000, [unit]: 9000 }));
+      // The action refuses to write a $0 unit price, so store one directly.
+      await tenantTable(db, tenantId, 'contract_template_prices')
+        .where({ tenant: tenantId, template_id: templateId, currency_code: 'EUR', slot_key: unit })
+        .update({ rate: 0 });
+      const eurSet = async () => {
+        const pricing: any = ok(await getContractTemplatePricing(templateId));
+        return pricing.sets.find((set: any) => set.currency_code === 'EUR');
+      };
+      expect((await eurSet()).amounts[unit]).toBe(0);
+
+      ok(await saveContractTemplatePriceSet(templateId, 'EUR', { [unit]: null }));
+
+      const cleared = await eurSet();
+      expect(cleared.amounts).not.toHaveProperty([unit]);
+      expect(cleared.amounts[base]).toBe(36000);
+      expect(cleared.missing_slot_keys).toContain(unit);
     }, HOOK_TIMEOUT);
 
     it('saving contract rates back to the template never records a $0 unit rate', async () => {

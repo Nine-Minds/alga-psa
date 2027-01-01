@@ -111,6 +111,7 @@ export function ServiceRequestFormBuilder({
       i18nNamespace: 'msp/service-requests',
       storageNamespace: 'serviceRequestFormBuilder',
       backHref,
+      backTo: 'serviceRequest',
       persist,
       publish: {
         validate: () => validateServiceRequestDefinitionForPublishAction(definitionId),

@@ -143,7 +143,11 @@ export class SMTPEmailProvider implements IEmailProvider {
       const mailOptions = this.buildMailOptions(message);
       const result = await this.transporter.sendMail(mailOptions);
       
-      logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
+      if (message.singleAttempt && result.rejected?.length) {
+        // A relay may accept only some recipients. Resending could duplicate those copies.
+        return { success: false, providerId: this.providerId, providerType: this.providerType, sentAt: new Date() };
+      }
+      if (!message.singleAttempt) logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
         messageId: result.messageId,
         response: result.response,
         tenantId
@@ -171,12 +175,18 @@ export class SMTPEmailProvider implements IEmailProvider {
         }
       };
     } catch (error: any) {
-      logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
+      if (!message.singleAttempt) logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
 
       const isRetryable = this.isRetryableError(error);
       const responseCode = Number.isFinite(Number(error?.responseCode))
         ? Number(error.responseCode)
         : undefined;
+      // Nodemailer also labels socket errors after DATA as CONN. Only setup-specific
+      // errors or a negative SMTP reply establish non-delivery for prepared sends.
+      const setupFailure = message.singleAttempt
+        ? error.originalCode === 'ECONNREFUSED' || error.code === 'ETLS' ||
+          ['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT'].includes(error.timeoutType)
+        : error.command === 'CONN';
 
       return {
         success: false,
@@ -186,7 +196,7 @@ export class SMTPEmailProvider implements IEmailProvider {
         sentAt: new Date(),
         metadata: {
           definitelyNotSent: ['ECONNREFUSED', 'ENOTFOUND', 'EDNS', 'EAUTH', 'EENVELOPE'].includes(error.code) ||
-            ['CONN', 'AUTH'].includes(error.command) ||
+            setupFailure || error.command === 'AUTH' ||
             (Number(error.responseCode) >= 400 && Number(error.responseCode) < 600),
           errorCode: error.code,
           command: error.command,
@@ -298,7 +308,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     }
 
     const mailOptions: any = {
-      from: this.formatAddress(message.from),
+      from: message.singleAttempt ? { address: message.from.email, name: message.from.name ?? '' } : this.formatAddress(message.from),
       to: message.to.map(addr => this.formatAddress(addr)).join(', '),
       subject: message.subject
     };

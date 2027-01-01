@@ -992,7 +992,11 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
     const { testEmailProviderConnection } = await import('./emailProviderActions');
     const result = await testEmailProviderConnection('prov-1');
     expect(result).toMatchObject({ success: false, errorCode: 'missing_credentials' });
-    expect(fallback.getTenantSecret).toHaveBeenCalledWith('tenant-123', 'imap_password_prov-1_new-generation');
+    expect(fallback.getTenantSecret).toHaveBeenCalledExactlyOnceWith(
+      'tenant-123',
+      'imap_password_prov-1_new-generation',
+      undefined,
+    );
     expect(mocks.imapConnect).not.toHaveBeenCalled();
   });
 });

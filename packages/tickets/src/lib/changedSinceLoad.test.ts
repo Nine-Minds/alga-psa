@@ -131,3 +131,90 @@ describe('ChangedSinceLoad', () => {
   });
 
 });
+
+describe('ChangedSinceLoad focus support (T004, T006)', () => {
+  const T0 = Date.parse('2026-01-01T00:00:00Z');
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+  it('acknowledge(kind) clears only that kind; ticketIds still lists the other; later events classify against the full list', () => {
+    const state = new ChangedSinceLoad();
+    state.load(['loaded'], { boardId: 'board-a', boardFilterState: 'all' }, 'me', T0);
+    state.record(event('n1', '2026-01-01T00:01:00Z', 'created'));
+    state.record(event('n2', '2026-01-01T00:01:10Z', 'created'));
+    state.record(event('loaded', '2026-01-01T00:01:20Z'));
+    expect(state.ticketIds('new').sort()).toEqual(['n1', 'n2']);
+    expect(state.ticketIds('updated')).toEqual(['loaded']);
+
+    state.acknowledge('new', ['n1', 'n2'], Date.parse('2026-01-01T00:02:00Z'));
+    expect(state.getCounts()).toEqual({ newCount: 0, updatedCount: 1 });
+    expect(state.ticketIds('new')).toEqual([]);
+    expect(state.ticketIds('updated')).toEqual(['loaded']);
+
+    // The snapshot is still the full list: 'loaded' is on it (updated), a new absent ticket is new.
+    expect(state.getSnapshot().ticketIds.has('loaded')).toBe(true);
+    expect(state.record(event('n3', '2026-01-01T00:03:00Z', 'created'))).toBe(true);
+    expect(state.record(event('loaded', '2026-01-01T00:03:10Z'))).toBe(true);
+    expect(state.getCounts()).toEqual({ newCount: 1, updatedCount: 1 });
+  });
+
+  it('acknowledge keeps events newer than the boundary', () => {
+    const state = new ChangedSinceLoad();
+    state.load([], { boardId: 'board-a', boardFilterState: 'all' }, 'me', T0);
+    state.record(event('early', '2026-01-01T00:01:00Z', 'created'));
+    state.record(event('late', '2026-01-01T00:05:00Z', 'created'));
+    state.acknowledge('new', ['early', 'late'], Date.parse('2026-01-01T00:02:00Z'));
+    expect(state.ticketIds('new')).toEqual(['late']);
+  });
+
+  it('exposes recovery newTicketIds through ticketIds("new") and drops acknowledged ids on the next recovery', () => {
+    const state = new ChangedSinceLoad();
+    state.load(['loaded'], {}, 'me', T0);
+    const snapshot = (extra = {}) => ({
+      since: T0, asOf: T0 + 60_000, newCount: 2, updatedCount: 1, boards: {},
+      newTicketIds: ['n1', 'n2'], updatedTicketIds: ['loaded'], ...extra,
+    });
+    expect(state.setFallbackSnapshot(snapshot())).toBe(true);
+    expect(state.ticketIds('new')).toEqual(['n1', 'n2']);
+    expect(state.ticketIds('updated')).toEqual(['loaded']);
+
+    state.acknowledge('new', ['n1', 'n2'], T0 + 70_000);
+    expect(state.getCounts()).toEqual({ newCount: 0, updatedCount: 1 });
+    expect(state.ticketIds('updated')).toEqual(['loaded']);
+
+    // A later recovery (same changes, server still reports them) must not resurrect the acknowledged ids.
+    state.setFallbackSnapshot(snapshot({ asOf: T0 + 80_000 }));
+    expect(state.getCounts()).toEqual({ newCount: 0, updatedCount: 1 });
+    expect(state.ticketIds('new')).toEqual([]);
+  });
+
+  it('keeps the uncapped remainder of a capped recovery count after acknowledging the listed ids', () => {
+    const state = new ChangedSinceLoad();
+    state.load([], {}, 'me', T0);
+    const ids = Array.from({ length: 200 }, (_, i) => uuid(i));
+    state.setFallbackSnapshot({ since: T0, asOf: T0 + 1000, newCount: 250, updatedCount: 0, boards: {}, newTicketIds: ids });
+    expect(state.ticketIds('new')).toHaveLength(200);
+    state.acknowledge('new', ids, T0 + 2000);
+    expect(state.getCounts().newCount).toBe(50);
+  });
+
+  it.each([['new', 'created'], ['updated', 'updated']] as const)(
+    'acknowledging a capped %s focus keeps the unshown live ids tracked', (kind, action) => {
+      const state = new ChangedSinceLoad();
+      const all = Array.from({ length: 203 }, (_, i) => uuid(i));
+      state.load(kind === 'updated' ? all : [], { boardId: 'board-a', boardFilterState: 'all' }, 'me', T0);
+      all.forEach((id, i) => state.record(event(id, new Date(T0 + 1000 + i).toISOString(), action)));
+      expect(state.getCounts()[kind === 'new' ? 'newCount' : 'updatedCount']).toBe(203);
+      state.acknowledge(kind, all.slice(0, 200), T0 + 60_000);
+      expect(state.getCounts()[kind === 'new' ? 'newCount' : 'updatedCount']).toBe(3);
+      expect(state.ticketIds(kind)).toEqual(all.slice(200));
+    });
+
+  it('acknowledging a subset of recovery ids leaves the unshown ones in place', () => {
+    const state = new ChangedSinceLoad();
+    state.load([], {}, 'me', T0);
+    state.setFallbackSnapshot({ since: T0, asOf: T0 + 1000, newCount: 3, updatedCount: 0, boards: {}, newTicketIds: ['a', 'b', 'c'] });
+    state.acknowledge('new', ['a', 'b'], T0 + 2000);
+    expect(state.getCounts().newCount).toBe(1);
+    expect(state.ticketIds('new')).toEqual(['c']);
+  });
+});

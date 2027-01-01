@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Crea contratto",
-      "saveAsDraft": "Salva come bozza",
-      "updateContract": "Aggiorna contratto"
+      "saveAsDraft": "Salva come bozza"
     },
     "documents": {
       "loading": "Caricamento documenti..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Frequenza di fatturazione *",
       "billingFrequencyPlaceholder": "Seleziona frequenza di fatturazione",
-      "clientLabel": "Cliente *",
+      "clientLabel": "Cliente",
       "clientPlaceholder": "Seleziona un cliente",
-      "contractNameLabel": "Nome del contratto *",
+      "contractNameLabel": "Nome del contratto",
       "contractNamePlaceholder": "es., Standard MSP services",
       "currencyHint": "La valuta si basa sull'impostazione della valuta predefinita del cliente.",
-      "descriptionLabel": "Descrizione (opzionale)",
+      "descriptionLabel": "Descrizione",
       "descriptionPlaceholder": "Aggiungi eventuali note aggiuntive su questo contratto...",
       "endDateHint": "Lascia vuoto per contratti in corso che non hanno una data di fine fissa.",
-      "endDateLabel": "Data di fine (opzionale)",
+      "endDateLabel": "Data di fine",
       "noticePeriodLabel": "Periodo di preavviso (giorni)",
       "renewalModePlaceholder": "Seleziona modalità di rinnovo",
       "renewalSettingsDescription": "Configura il comportamento di rinnovo per questa assegnazione di contratto cliente.",
       "renewalSettingsTitle": "Impostazioni di rinnovo",
       "renewalTermLabel": "Termine di rinnovo (mesi)",
       "selectClientFirst": "Seleziona prima un cliente",
-      "startDateLabel": "Data di inizio *",
+      "startDateLabel": "Data di inizio",
       "useTenantDefaultsDescription": "Applica le impostazioni di modalità di rinnovo e periodo di preavviso a livello organizzativo.",
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant",
       "billingProfileLabel": "Profilo di fatturazione",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Le righe selezionate sul calendario proprio del contratto ({{lineCount}}) mantengono la propria frequenza."
     },
     "po": {
-      "amountLabel": "Importo OdA (opzionale)",
-      "numberLabel": "Numero OdA *",
+      "amountLabel": "Importo OdA",
+      "numberLabel": "Numero OdA",
       "numberPlaceholder": "es., PO-2024-12345",
       "requirePurchaseOrder": "Richiedi ordine d'acquisto",
       "requirePurchaseOrderTooltip": "Quando abilitato, non è possibile generare fatture per questo contratto a meno che non venga fornito un numero OdA."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Tutti i tipi",
       "empty": "Nessuna preimpostazione della linea contrattuale disponibile. Puoi aggiungerle in seguito.",
-      "heading": "Preimpostazioni della linea contrattuale (opzionale)",
+      "heading": "Preimpostazioni della linea contrattuale",
       "headingTooltip": "Seleziona le preimpostazioni della linea contrattuale da copiare in questo contratto. Puoi aggiungerne altre in seguito.",
       "loading": "Caricamento preimpostazioni della linea contrattuale...",
       "noMatches": "Nessuna preimpostazione della linea contrattuale corrisponde alla tua ricerca.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Seleziona tipo"
     },
     "title": {
-      "create": "Crea contratto",
+      "create": "Nuovo contratto",
       "edit": "Modifica contratto"
     },
     "validation": {
-      "billingFrequency": "Frequenza di fatturazione",
-      "client": "Cliente",
-      "contractName": "Nome del contratto",
+      "client": "Seleziona un cliente.",
+      "contractName": "Inserisci un nome per il contratto.",
       "failedToSave": "Impossibile salvare il contratto",
-      "noticePeriodInvalid": "I giorni del periodo di preavviso devono essere un numero intero non negativo",
-      "poNumberRequired": "Numero OdA (obbligatorio quando l'OdA è abilitato)",
-      "renewalTermInvalid": "I mesi del termine di rinnovo devono essere un numero intero positivo per i contratti con rinnovo automatico",
-      "requiredFields": "Compila i campi obbligatori:",
-      "startDate": "Data di inizio"
+      "noticePeriodInvalid": "Inserisci il preavviso in giorni interi, 0 o più.",
+      "poNumberRequired": "Inserisci un numero OdA o disattiva \"Richiedi ordine d'acquisto\".",
+      "renewalTermInvalid": "Inserisci il termine di rinnovo in mesi interi, 1 o più.",
+      "startDate": "Inserisci una data di inizio.",
+      "endBeforeStart": "La data di fine precede la data di inizio. Modifica una delle due."
+    },
+    "sections": {
+      "contract": "Contratto",
+      "contractDescription": "Per chi è il contratto e quanto dura.",
+      "purchaseOrder": "Ordine d'acquisto",
+      "purchaseOrderDescription": "Per un cliente che paga solo con un numero OdA.",
+      "lines": "Linee contrattuali",
+      "linesDescription": "Cosa viene fatturato con questo contratto."
     }
   },
   "contractForm": {
@@ -1506,7 +1511,8 @@
       "baseCurrency": "(valuta di base)",
       "changeBaseCurrency": "Cambia valuta di base",
       "changeBaseConfirm": "Cambiare la valuta di base in {{currency}}? Gli importi esistenti NON vengono convertiti: mantengono il valore numerico e sono letti come {{currency}}.",
-      "noSlots": "Questo modello non ha ancora importi da valorizzare."
+      "noSlots": "Questo modello non ha ancora importi da valorizzare.",
+      "unitRateZero": "Inserisci un prezzo superiore a zero per \"{{service}}\" oppure lascia il campo vuoto e imposta il prezzo quando crei il contratto."
     },
     "discounts": {
       "title": "Sconti predefiniti del contratto",
@@ -2618,7 +2624,11 @@
       "title": "Note della simulazione",
       "scheduleWithoutFixedFee": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. Un piano tariffario sostituisce un canone fisso, e questa linea non ne ha: i suoi servizi sono fatturati a unità o sono prodotti con prezzo individuale.",
       "scheduleWithoutService": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. La linea non ha alcun servizio su cui fatturare il canone, quindi a quella tariffa non viene fatturato nulla.",
-      "missingPrice": "{{serviceName}} non ha un prezzo in {{currencyCode}} per il periodo {{period}}, quindi viene omesso in tale periodo. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingPrice": "{{serviceName}} non ha un prezzo in {{currencyCode}} per il periodo {{period}}, quindi viene omesso in tale periodo e il totale è incompleto. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingHourlyRate": "{{serviceName}} non ha una tariffa oraria in {{currencyCode}}, quindi le relative ore vengono omesse. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingUsageRate": "{{serviceName}} non ha una tariffa di utilizzo in {{currencyCode}}, quindi la relativa attività viene omessa. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingProductPrice": "{{serviceName}} non ha un prezzo del prodotto in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingLicensePrice": "{{serviceName}} non ha un prezzo della licenza in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "unnamedLine": "Linea contrattuale"
     },
     "emptyScenario": {

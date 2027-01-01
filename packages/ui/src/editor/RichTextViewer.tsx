@@ -242,7 +242,7 @@ function sanitizeBlocks(blocks: PartialBlock[]): PartialBlock[] {
   const KNOWN_BLOCK_TYPES = new Set([
     'paragraph', 'heading', 'bulletListItem', 'numberedListItem',
     'checkListItem', 'table', 'image', 'video', 'audio', 'file',
-    'codeBlock',
+    'codeBlock', 'quote', 'toggleListItem', 'divider',
   ]);
 
   const sanitized: PartialBlock[] = [];

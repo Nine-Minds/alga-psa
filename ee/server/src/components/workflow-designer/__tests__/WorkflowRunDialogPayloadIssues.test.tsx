@@ -124,6 +124,23 @@ describe('Run dialog payload problems', () => {
     expect(screen.queryByText('Fix these fields, then start the run again')).toBeNull();
   });
 
+  it('wraps launch error details as prose', async () => {
+    const message = 'Failed to connect before the deadline';
+    startWorkflowRunAction.mockResolvedValue({
+      runId: 'run-1',
+      status: 'FAILED',
+      launchFailure: { reason: 'runtime_unavailable', message },
+    });
+    await renderDialog();
+    fireEvent.change(document.getElementById('run-form-messageId')!, { target: { value: '11111111-1111-4111-8111-111111111111' } });
+    fireEvent.change(document.getElementById('run-form-note')!, { target: { value: 'Hello' } });
+    fireEvent.click(document.getElementById('run-dialog-start-run')!);
+
+    const detail = await screen.findByText(message);
+    expect(detail).toHaveClass('whitespace-pre-wrap', 'break-words');
+    expect(detail.closest('code, pre, .font-code, .font-identifier')).toBeNull();
+  });
+
   it('translates the message for a start without a run id', async () => {
     startWorkflowRunAction.mockResolvedValue({});
     await renderDialog();

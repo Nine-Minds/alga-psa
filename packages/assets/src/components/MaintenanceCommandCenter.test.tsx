@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
 
@@ -120,20 +120,33 @@ describe('MaintenanceCommandCenter', () => {
       total: filters.search ? 0 : 1,
     }));
 
-    const user = userEvent.setup();
-    render(
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <MaintenanceCommandCenter />
-      </SWRConfig>,
-    );
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        render(
+          <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+            <MaintenanceCommandCenter />
+          </SWRConfig>,
+        );
+      });
 
-    const search = await screen.findByPlaceholderText('Search plans, assets, or clients');
-    await user.type(search, 'no matching queue occurrence');
-    await waitFor(() => expect(screen.getByText('No maintenance occurrences match these filters. Clear a filter or widen the due-date range.')).toBeTruthy());
+      const search = screen.getByPlaceholderText('Search plans, assets, or clients');
+      const query = 'no matching queue occurrence';
+      fireEvent.change(search, { target: { value: query } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith(expect.objectContaining({ search: query, limit: 100 }));
+      expect(screen.getByText('No maintenance occurrences match these filters. Clear a filter or widen the due-date range.')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: /History/ }));
-    await waitFor(() => expect(screen.getAllByText('Completed workstation cleaning').length).toBeGreaterThan(0));
-    await waitFor(() => expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith({ limit: 100 }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /History/ }));
+      });
+      expect(listMaintenanceOccurrences).toHaveBeenLastCalledWith({ limit: 100 });
+      expect(screen.getAllByText('Completed workstation cleaning').length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the queue empty state instead of an empty calendar grid for a no-match search', async () => {

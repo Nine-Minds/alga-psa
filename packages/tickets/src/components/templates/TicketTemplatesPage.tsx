@@ -105,24 +105,27 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
 
   const columns = useMemo<ColumnDefinition<TicketTemplateListItem>[]>(() => {
     const cols: ColumnDefinition<TicketTemplateListItem>[] = [
-      { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name' },
-      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', keep: 2 },
+      { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name', kind: 'name' },
+      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', kind: 'text', keep: 2 },
       {
         title: t('templates.list.columns.client', 'Client'),
         dataIndex: 'client_name',
+        kind: 'text',
         keep: 3,
         render: (value: string | null) => value || t('templates.list.allClients', 'All clients'),
       },
       {
         title: t('templates.list.columns.board', 'Board'),
         dataIndex: 'board_name',
+        kind: 'text',
         keep: 4,
         render: (value: string | null) => value || '—',
       },
-      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', keep: 5 },
+      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', kind: 'number', keep: 5 },
       {
         title: t('templates.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        kind: 'status',
         keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
           <div className="flex flex-wrap gap-1">
@@ -136,13 +139,13 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
           </div>
         ),
       },
-      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', keep: 6 },
+      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', kind: 'number', keep: 6 },
     ];
     if (canCreateTicket || permissions.update || permissions.delete) {
       cols.push({
         title: <span className="sr-only">{t('actions.rowActions', 'Actions')}</span>,
         dataIndex: 'actions',
-        width: '4%',
+        kind: 'actions',
         sortable: false,
         render: (_value: unknown, record: TicketTemplateListItem) => (
           <div
@@ -155,7 +158,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                 <Button
                   id={`ticket-template-actions-menu-${record.template_id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>
@@ -172,7 +175,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       router.push(buildCreateTicketHref({ templateId: record.template_id, isAlgaDeskMode }));
                     }}
                   >
-                    <Plus className="h-4 w-4 mr-2" />
+                    <Plus className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.newTicket', 'New ticket from template')}
                   </DropdownMenuItem>
                 )}
@@ -184,7 +187,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       openRecord(`/msp/tickets/templates/${record.template_id}`);
                     }}
                   >
-                    <Pencil className="h-4 w-4 mr-2" />
+                    <Pencil className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.edit', 'Edit')}
                   </DropdownMenuItem>
                 )}
@@ -196,7 +199,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       void toggleActive(record);
                     }}
                   >
-                    <Power className="h-4 w-4 mr-2" />
+                    <Power className="h-4 w-4 mr-toolbar" />
                     {record.is_active
                       ? t('templates.actions.deactivate', 'Deactivate')
                       : t('templates.actions.activate', 'Activate')}
@@ -215,7 +218,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       setPendingDelete(record);
                     }}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
+                    <Trash2 className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.delete', 'Delete')}
                   </DropdownMenuItem>
                 )}

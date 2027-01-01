@@ -16,7 +16,7 @@ import {
 import { EmailConversationError } from './errors';
 import { CHANNELS } from './storage';
 
-const OPERATIONS = 'email_conversation_send_operations';
+export const OPERATIONS = 'email_conversation_send_operations';
 export const EMAIL_RECIPIENTS_DRAFT_FIELD = 'emailRecipients';
 
 const address = z.email().max(254);
@@ -65,7 +65,7 @@ export type ConfirmEmailConversationSendResult =
   | ({ status: 'confirmed' } & ConversationMessagePublication)
   | { status: 'new_review_required' };
 
-interface Operation {
+export interface Operation {
   operation_id: string;
   author_id: string;
   updated_at: Date;
@@ -75,6 +75,10 @@ interface Operation {
   draft_revision: number;
   state: 'reviewed' | 'pending' | 'sending' | 'sent' | 'failed' | 'superseded';
   outcome_unknown: boolean;
+  failure_code: string | null;
+  resend_provider_id: string | null;
+  resend_email_id: string | null;
+  resend_wire_check_at: Date | null;
   comment_id: string | null;
   thread_id: string | null;
 }

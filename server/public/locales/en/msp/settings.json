@@ -1069,10 +1069,10 @@
         "pinLabel": "Pin to the tickets screen",
         "pinHelp": "Pinned boards get a permanent tab on the tickets screen. Unpinned boards stay reachable from All tickets and the board filter.",
         "savedView": "Saved view",
-        "inheritsTenant": "Inherits tenant defaults",
+        "inheritsTenant": "Default for everyone",
         "openBoard": "Open this board",
-        "resetToTenant": "Reset to tenant default",
-        "arrangeNote": "Arrange this board's view on the board itself, then save it from the View menu.",
+        "resetToTenant": "Reset this board to the default for everyone",
+        "arrangeNote": "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\".",
         "preview": "Preview",
         "summary": {
           "openOnly": "Open only",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Create secret",
+      "createTitle": "New secret",
       "editTitle": "Edit secret",
       "deleteTitle": "Delete secret",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Use uppercase letters, numbers, and underscores only"
         },
         "value": {
-          "label": "Value *",
+          "label": "Value",
           "placeholder": "Enter secret value",
           "editPlaceholder": "Enter new value to update",
-          "editHelp": "Leave empty to keep the current value"
+          "editHelp": "Leave empty to keep the current value",
+          "show": "Show value",
+          "hide": "Hide value"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create secret",
-        "update": "Update secret",
         "delete": "Delete secret",
         "deleting": "Deleting..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Failed to load secrets",
         "deleteFailed": "Failed to delete secret",
         "saveFailed": "Failed to save secret",
-        "nameRequired": "Secret name is required",
-        "valueRequired": "Secret value is required",
-        "noChanges": "No changes to save",
-        "fixValidation": "Please fix the validation errors"
+        "nameRequired": "Enter a name for the secret.",
+        "valueRequired": "Enter a value for the secret.",
+        "noChanges": "Nothing has changed. Enter a new value or description, or cancel."
       },
       "permissionDenied": "You do not have permission to view secrets."
     }
@@ -2771,6 +2770,8 @@
       },
       "detail": {
         "title": "Export of {{started}}",
+        "about": "About this export",
+        "aboutDescription": "Who started it, what it contains and how long its files can be downloaded.",
         "startedBy": "Started by {{name}}",
         "formats": "Formats: {{formats}}",
         "withFiles": "with files",
@@ -2778,13 +2779,18 @@
         "expires": "Downloads expire {{expires}}",
         "expired": "The artifacts of this export have been deleted; its record of what was exported is kept.",
         "artifacts": "Artifacts",
+        "artifactsDescription": "The files this export made. The SHA-256 value shows whether a downloaded file is complete and unchanged.",
         "counts": "Records exported",
+        "countsDescription": "How many records of each type the export contains.",
         "exclusions": "Left out of this export",
+        "exclusionsDescription": "What the export does not contain, and why.",
         "downloads": "Download history",
+        "downloadsDescription": "Who downloaded files of this export, and when.",
         "noDownloads": "No one has downloaded this export yet."
       },
       "invoicePdfs": {
         "title": "PDFs of finalized invoices and credit notes",
+        "description": "Where the PDF of each finalized invoice and credit note in this export came from.",
         "stored": "The PDF stored with the invoice, unchanged",
         "rendered": "Made for this export on {{date}}, because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file name says so.",
         "missing": "No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.",
@@ -2902,6 +2908,7 @@
         "saved_views": "Custom reports and saved views",
         "report_schedules": "Scheduled reports",
         "report_runs": "Log of past report runs",
+        "tax_provider_records": "Records of the external tax calculation service",
         "email_setup": "Email templates and inbound email rules",
         "email_senders": "Email sender addresses and their routing",
         "notification_settings": "Notification settings",
@@ -2922,7 +2929,8 @@
         "extensions": "An extension is installed in each workspace separately, and its data belongs to that installation.",
         "monitoring_alerts": "Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.",
         "email_senders": "An address is verified for one workspace, and the routing depends on the verified addresses.",
-        "report_runs": "It only records past runs."
+        "report_runs": "It only records past runs.",
+        "tax_provider_records": "They describe documents in the source account with the service, and repeating them elsewhere could commit or void those documents."
       },
       "uncarriedDetails": {
         "notes": "notes",
@@ -2952,6 +2960,7 @@
         "billing_layout": "chosen layout",
         "contract_template": "source contract template",
         "refund_origin": "link to the online refund",
+        "tax_provider": "details of the external tax calculation service",
         "prepaid_origin": "link to the prepaid hours purchase",
         "pricing_snapshot": "stored price calculation",
         "adjustment_source": "link to the adjusted charge",
@@ -2968,6 +2977,7 @@
         "contact_group_sharing": "the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)",
         "calendar": "calendar they are on",
         "document_template": "document template they were made from",
+        "shared_audience": "sharing with the client’s IT (these documents arrive visible to your team only)",
         "service_request": "service request condition",
         "provider_offer_costs": "costs entered by hand or from a file for the offers of a connected provider",
         "provider_cost_calculations": "prices calculated from the costs of a connected provider",
@@ -3013,6 +3023,7 @@
       },
       "restore": {
         "title": "Import into another workspace",
+        "description": "Whether this export can be imported again, and what would not come back.",
         "noneText": "This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.",
         "fullText": "An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.",
         "partialText": "An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.",
@@ -3029,7 +3040,6 @@
       "customFields": {
         "required": "required",
         "title": "Fields for {{name}}",
-        "mapping": "Custom field mapping",
         "description": "Map preserved CSV columns to fields on this asset type.",
         "empty": "No custom columns were preserved for this asset type.",
         "samples_one": "{{sample}} · {{count}} record",
@@ -3379,6 +3389,8 @@
           "sourceColumn": "Column in file",
           "sampleValues": "Sample values",
           "mapsTo": "Goes to",
+          "savedProposal": "Saved mapping",
+          "resetAutomatic": "Reset to automatic",
           "extraField": "Keep as extra field",
           "links": "One spreadsheet holds only one type of record, so these links cannot be found: {{fields}}. An import with values in such a column is refused.",
           "shared": "Several columns go to the same field: {{fields}}. Each record keeps only one of their values.",
@@ -3522,9 +3534,6 @@
           "description": "Every priority name in the package must map to a priority in this tenant.",
           "empty": "The package's tickets carry no priority names."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Asset type mapping",
           "description": "Every asset type name in the package must map to an asset type in this tenant.",
@@ -3556,7 +3565,6 @@
         },
         "checkouts": {
           "title": "Checkouts (MSP staff holders)",
-          "userMappingTitle": "MSP staff user mapping",
           "userMappingDescription": "Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).",
           "userMappingEmpty": "No MSP staff holders in staged checkouts."
         }
@@ -3611,7 +3619,13 @@
         "findings": "What the validator found",
         "failureDetails": "Failure details",
         "conversionNotes": "What the conversion skipped or changed",
-        "conversionNotesMore": "{{notes}} more are not shown."
+        "conversionNotesMore": "{{notes}} more are not shown.",
+        "steps": "Migration steps",
+        "stepsDescription": "Each step opens when the one before it is done. Select an open step to go to it.",
+        "failed": "Preparation failed",
+        "failedDescription": "The source could not be prepared for import. Nothing was imported.",
+        "rejected": "Package rejected",
+        "rejectedDescription": "The inspection found problems in this package."
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved. Optional files include products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4194,7 +4208,8 @@
           "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
           "since": "Records changed on or after {{date}}",
           "sinceNone": "All dates",
-          "excluded": "Boards left out: {{count}}"
+          "excluded": "Boards left out: {{count}}",
+          "title": "What to copy"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.",
@@ -4567,7 +4582,9 @@
         "confirm": "Waiting for you to confirm",
         "partial": "Imported in part",
         "complete": "Imported"
-      }
+      },
+      "title": "Workspace import",
+      "description": "Read what comes across and what stays behind, start the import, then confirm the result."
     }
   },
   "email": {
@@ -5494,10 +5511,6 @@
       "retry": "Retry"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancel",
-        "create": "Create policy"
-      },
       "basics": {
         "assignBoards": "Assign to boards",
         "assignClients": "Assign to clients",
@@ -5512,7 +5525,8 @@
         "searchBoards": "Search boards...",
         "searchClients": "Search clients...",
         "setAsDefault": "Set as default policy",
-        "title": "Basic information"
+        "title": "Basic information",
+        "groupDescription": "Name the policy, choose the hours its time counts in, and pick the boards and clients that use it."
       },
       "errors": {
         "loadFailed": "Failed to load data",
@@ -6013,13 +6027,19 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

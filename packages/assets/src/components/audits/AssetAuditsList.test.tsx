@@ -256,11 +256,11 @@ describe('AssetAuditsList', () => {
     await waitFor(() => expect(document.getElementById('asset-audits-audit-link-au-1')).not.toBeNull());
   });
 
-  // The table hides any column that does not fit rather than scrolling, and a
-  // percentage width is never taken below the width of its own title — which is
-  // how four 7% count columns pushed "Started by", "Started" and "Completed"
-  // off a 1600px screen. Every column now declares a minimum it can shrink to.
-  it.each([1400, 1100])('fits every column in a %ipx table', async (containerWidth) => {
+  // The table hides a column that does not fit rather than cut a count, a badge or a date.
+  it.each([
+    [1400, []],
+    [1100, ['expected_count', 'started_by_name', 'portal_shared_at']],
+  ])('fits its columns in a %ipx table by their keep order', async (containerWidth, hidden) => {
     renderList();
     await waitFor(() => expect(h.lastColumns.length).toBeGreaterThan(0));
 
@@ -268,7 +268,8 @@ describe('AssetAuditsList', () => {
     const layout = getColumnLayout(columns, containerWidth);
     const { visibleColumnIds } = computeColumnFit(columns, containerWidth, layout);
 
-    expect(visibleColumnIds).toEqual(columns.map((column) => getColumnId(column)));
+    const ids = columns.map((column) => getColumnId(column));
+    expect(ids.filter((columnId) => !visibleColumnIds.includes(columnId)).sort()).toEqual([...hidden].sort());
   });
 
   it('opens the client in a drawer instead of leaving the list', async () => {

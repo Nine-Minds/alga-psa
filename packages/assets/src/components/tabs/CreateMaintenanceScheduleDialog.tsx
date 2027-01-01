@@ -237,7 +237,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-maintenance-schedule-btn"
         type="button"
@@ -275,7 +275,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       footer={footer}
     >
       <DialogContent>
-        <form id="maintenance-schedule-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="maintenance-schedule-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -293,7 +293,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.scheduleName', {
                 defaultValue: 'e.g., Monthly server maintenance'
               })}
-              className="mt-1"
+              className="mt-label"
               required
             />
           </div>
@@ -309,7 +309,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.description', {
                 defaultValue: 'Optional description...'
               })}
-              className="mt-1"
+              className="mt-label"
               rows={3}
             />
           </div>
@@ -328,12 +328,12 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.maintenanceType', {
                 defaultValue: 'Select maintenance type'
               })}
-              className="mt-1"
+              className="mt-label"
               required
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="frequency">
                 {t('createMaintenanceScheduleDialog.fields.frequency', { defaultValue: 'Frequency *' })}
@@ -346,7 +346,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                 placeholder={t('createMaintenanceScheduleDialog.placeholders.frequency', {
                   defaultValue: 'Select frequency'
                 })}
-                className="mt-1"
+                className="mt-label"
                 required
               />
             </div>
@@ -357,19 +357,19 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               </Label>
               <NumericInput
                 id="frequency-interval"
-                className="mt-1"
+                className="mt-label"
                 required
                 maxDecimals={0}
                 min={1}
                 value={textToNumber(frequencyInterval)}
                 onChange={(value) => setFrequencyInterval(numberToText(value))}
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">{cadencePreview}</p>
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">{cadencePreview}</p>
             </div>
           </div>
 
           {frequency === 'custom' && (
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="recurrence-unit">
                   {t('createMaintenanceScheduleDialog.fields.recurrenceUnit', { defaultValue: 'Unit *' })}
@@ -379,7 +379,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                   options={recurrenceUnitOptions}
                   value={recurrenceUnit}
                   onValueChange={(value) => setRecurrenceUnit(value as MaintenanceRecurrenceUnit)}
-                  className="mt-1"
+                  className="mt-label"
                 />
               </div>
 
@@ -388,7 +388,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                   <Label>
                     {t('createMaintenanceScheduleDialog.fields.onWeekdays', { defaultValue: 'On weekdays (optional)' })}
                   </Label>
-                  <div id="recurrence-weekdays" role="group" className="mt-1 flex flex-wrap gap-2">
+                  <div id="recurrence-weekdays" role="group" className="mt-label flex flex-wrap gap-toolbar">
                     {WEEKDAY_KEYS.map((key, day) => {
                       const selected = weekdays.includes(day);
                       return (
@@ -406,7 +406,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                       );
                     })}
                   </div>
-                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                     {t('createMaintenanceScheduleDialog.hints.selectors', {
                       defaultValue: 'Leave unselected to repeat from the completion date.'
                     })}
@@ -424,12 +424,12 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                     options={dayOfMonthOptions}
                     value={daysOfMonth.join(',')}
                     onValueChange={(value) => setDaysOfMonth(value ? value.split(',').map((day) => parseInt(day, 10)) : [])}
-                    className="mt-1"
+                    className="mt-label"
                     // "Any day" already stands for an empty rule; a disabled
                     // "Select..." row above it would just read as a second one.
                     showPlaceholderInDropdown={false}
                   />
-                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                     {t('createMaintenanceScheduleDialog.hints.selectors', {
                       defaultValue: 'Leave unselected to repeat from the completion date.'
                     })}
@@ -449,10 +449,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               id="next-maintenance"
               value={nextMaintenance}
               onChange={setNextMaintenance}
-              placeholder={t('createMaintenanceScheduleDialog.placeholders.nextMaintenanceDate', {
-                defaultValue: 'Select date'
-              })}
-              className="mt-1"
+              className="mt-label"
               required
             />
           </div>

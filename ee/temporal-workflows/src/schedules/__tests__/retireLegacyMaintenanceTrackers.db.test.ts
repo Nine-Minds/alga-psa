@@ -305,9 +305,11 @@ describe('legacy tracker data migration on PostgreSQL', () => {
       // Both workers may read the same record. The row comparison makes updates idempotent.
       const passes = await Promise.all([processDeletions(), processDeletions()]);
       expect(passes.reduce((total, { counts }) => total + counts.retired, 0)).toBe(2);
-      expect(await db(deletionTable)).toHaveLength(0);
       expect((await read(queued)).status).toBe('completed');
       expect((await read(pending)).status).toBe('completed');
+      // If each worker wins a different row, both detected a change and defer cleanup.
+      expect((await processDeletions()).counts).toEqual({ retired: 0, deferred: 0, failed: 0 });
+      expect(await db(deletionTable)).toHaveLength(0);
       expect(await reconcile()).toMatchObject({ eligible: 0, retired: 0 });
     } finally {
       clock.mockRestore();
@@ -397,5 +399,33 @@ describe('legacy tracker data migration on PostgreSQL', () => {
     });
     expect(await reconcile()).toMatchObject({ retired: 0, changed: 1 });
     expect((await read(id)).status).toBe('processing');
+  });
+
+  it('keeps a deletion receipt when a concurrent update invalidates the tracker snapshot', async () => {
+    const id = await insert();
+    const closedAt = oldScheduler().closeTime;
+    await db(deletionTable).insert({
+      namespace_id: namespaceId, schedule_id: scheduleId, observed_at: closedAt, deleted_at: closedAt,
+    });
+    const scheduler = { ...oldScheduler(), closeTime: closedAt };
+    temporal.describeWorkflow
+      .mockResolvedValueOnce(scheduler)
+      .mockImplementationOnce(async () => {
+        // The first describe verifies the schedule before reading trackers.
+        // The second runs after the tracker snapshot was read.
+        await db('jobs').where({ tenant, job_id: id }).update({
+          updated_at: closedAt,
+        });
+        return scheduler;
+      });
+    temporal.describeWorkflow.mockResolvedValue(scheduler);
+
+    expect((await processDeletions()).counts).toEqual({ retired: 0, deferred: 1, failed: 0 });
+    expect(await db(deletionTable).first()).toMatchObject({ schedule_id: scheduleId, deleted_at: closedAt });
+    expect((await read(id)).status).toBe('queued');
+
+    expect((await processDeletions()).counts).toEqual({ retired: 1, deferred: 0, failed: 0 });
+    expect((await read(id)).status).toBe('completed');
+    expect(await db(deletionTable)).toHaveLength(0);
   });
 });

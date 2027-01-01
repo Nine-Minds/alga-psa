@@ -2992,6 +2992,28 @@ describe('external-link lookup projection and predicate privacy', () => {
     expect(data.ticket_id).toBe(P1);
     expect((await get('&external_parent_id=parent-1')).status).toBe(404);
   });
+
+  it('does not confirm a hidden site, by predicate or by ambiguity', async () => {
+    const actions = await import('@alga-psa/tickets/actions/externalLinks/externalLinkActions');
+    const c = new ApiTicketController();
+    const get = (realm = '') => c.findByExternalLink()(request(`/api/v1/tickets/by-external-link?system=generic&external_id=PRIVATE-4938${realm}`));
+    expect((await get('&realm=site-1')).status).toBe(200);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.realm'] });
+    expect((await get('&realm=site-1')).status).toBe(404);
+
+    state.tickets = [{ ticket_id: P1, title: 'One' }, { ticket_id: P2, title: 'Two' }];
+    vi.mocked(actions.findTicketByExternalLink).mockResolvedValue({ ambiguous: true, candidates: [P1, P2].map((ticket_id) => ({
+      ticket_id, link: { link_id: `link-${ticket_id}`, ticket_id, system: 'generic', external_id: 'PRIVATE-4938', realm: `site-${ticket_id}` },
+    })) } as any);
+    state.decisions.set(P1, { allowed: true, redactedFields: [] });
+    expect((await get()).status).toBe(409);
+    state.decisions.set(P1, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    const single = await get();
+    expect(single.status).toBe(200);
+    expect((await single.json()).data.ticket_id).toBe(P2);
+    state.decisions.set(P2, { allowed: true, redactedFields: ['external_entity_links.external_id'] });
+    expect((await get()).status).toBe(404);
+  });
 });
 
 

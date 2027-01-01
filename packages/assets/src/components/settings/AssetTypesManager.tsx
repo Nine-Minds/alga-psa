@@ -321,7 +321,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      minWidth: '240px',
+      kind: 'name',
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
@@ -340,9 +340,9 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
+      kind: 'identifier',
       keep: 1,
-      minWidth: '170px',
-      render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
+      render: (value: string) => <span className="text-gray-600 font-identifier text-sm">{value}</span>,
     },
     {
       // The array dataIndex gives this column a unique id and resolves the derived
@@ -350,9 +350,8 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
+      kind: 'number',
       keep: 2,
-      width: '10%',
-      minWidth: '100px',
       render: (_value: number, record: AssetTypeRegistryEntry) => (
         <span className="text-gray-600">{record.fields_schema?.length ?? 0}</span>
       ),
@@ -360,9 +359,8 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      kind: 'number',
       keep: 3,
-      width: '10%',
-      minWidth: '110px',
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,
     },
     {
@@ -372,7 +370,7 @@ const AssetTypesManager: React.FC = () => {
       // needs an id of its own.
       title: t('settings.assetTypes.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '10%',
+      kind: 'actions',
       sortable: false,
       render: (_: string, record: AssetTypeRegistryEntry) => (
         <DropdownMenu>
@@ -486,14 +484,14 @@ const AssetTypesManager: React.FC = () => {
         }
         footer={dialogFooter}
       >
-        <div className="space-y-6">
+        <div className="space-y-field">
           {saveError && (
             <Alert variant="destructive" id="assets-types-save-error">
               <AlertDescription>{saveError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="assets-types-name-input" className="text-sm font-medium">
               {t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}
             </Label>
@@ -509,7 +507,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
 
           {!editingType?.is_builtin && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
                 {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
@@ -524,7 +522,7 @@ const AssetTypesManager: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-3" id="assets-types-icon-picker">
+          <div className="space-y-label" id="assets-types-icon-picker">
             <Label className="text-sm font-medium">
               {t('settings.assetTypes.dialog.iconLabel', { defaultValue: 'Icon' })}
             </Label>
@@ -561,7 +559,7 @@ const AssetTypesManager: React.FC = () => {
         id="assets-types-delete-dialog"
         title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete asset type' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="assets-types-cancel-delete-button"
               variant="outline"
@@ -581,7 +579,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-block">
           {deleteError && (
             <Alert variant="destructive" id="assets-types-delete-error">
               <AlertDescription>{deleteError}</AlertDescription>

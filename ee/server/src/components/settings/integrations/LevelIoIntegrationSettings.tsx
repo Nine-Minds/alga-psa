@@ -22,6 +22,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import {
   backfillLevelIoAlerts,
@@ -373,7 +374,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.group', { defaultValue: 'Level group' }),
       dataIndex: 'external_organization_id',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">
@@ -388,8 +389,8 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      kind: 'control',
       keep: 1,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -409,8 +410,8 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
       keep: 3,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -425,8 +426,8 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
       keep: 5,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -440,8 +441,8 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
       keep: 4,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -459,8 +460,8 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'status',
       keep: 2,
-      minWidth: '80px',
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets
@@ -607,7 +608,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               htmlFor="levelio-webhook-url"
             >
               <div className="flex items-center gap-2">
-                <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-mono text-xs" />
+                <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-identifier text-xs" />
                 <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
                   <Copy className="mr-1 h-4 w-4" />
                   {copyLabel('url')}
@@ -625,7 +626,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   value={webhook.signingSecret}
                   readOnly
                   containerClassName="flex-1"
-                  className="font-mono text-xs"
+                  className="font-code text-xs"
                 />
                 <Button
                   id="levelio-toggle-webhook-signing-secret"
@@ -654,7 +655,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                 defaultValue: 'Enable alert_active and alert_resolved. Other events are acknowledged and ignored.',
               })}
             >
-              <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-mono text-xs">
+              <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-identifier text-xs">
                 {webhook.eventTypes.map((eventType) => (
                   <li key={eventType}>{eventType}</li>
                 ))}
@@ -688,7 +689,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   value={webhook.secret}
                   readOnly
                   containerClassName="flex-1"
-                  className="font-mono text-xs"
+                  className="font-code text-xs"
                 />
                 <Button
                   id="levelio-toggle-webhook-secret"
@@ -714,7 +715,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                 defaultValue: 'Edit the "name" value in each automation. Together with the device it identifies the alert, so repeats of the same name on the same device are treated as one alert.',
               })}
             >
-              <pre className="overflow-x-auto rounded bg-muted px-2 py-1 text-xs">{webhook.payloadTemplate}</pre>
+              <CodeBlock>{webhook.payloadTemplate}</CodeBlock>
             </SettingsField>
             <SettingsRow>
               <Button id="levelio-copy-webhook-payload" type="button" variant="outline" size="sm" onClick={() => handleCopy('payload', webhook.payloadTemplate)}>

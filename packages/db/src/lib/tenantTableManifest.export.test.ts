@@ -4,10 +4,10 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 67 unique names', () => {
+  it('is the declared export ranks, 70 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(67);
-    expect(new Set(order).size).toBe(67);
+    expect(order).toHaveLength(70);
+    expect(new Set(order).size).toBe(70);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
   });
@@ -16,6 +16,10 @@ describe('tenant export order', () => {
     const order = tenantExportOrder();
     expect(order).toContain('email_conversation_channels');
     expect(order).toContain('email_conversation_send_operations');
+    const receipts = order.indexOf('email_conversation_inbound_receipts');
+    expect(receipts).toBeGreaterThan(order.indexOf('conversation_message_publications'));
+    expect(order).toContain('email_conversation_outbound_routes');
+    expect(order.indexOf('email_conversation_send_operations')).toBeLessThan(order.indexOf('email_conversation_outbound_routes'));
     expect(order.indexOf('email_conversation_channels')).toBeLessThan(order.indexOf('email_conversation_send_operations'));
   });
 
@@ -23,6 +27,8 @@ describe('tenant export order', () => {
     const order = tenantExportOrder();
     expect(order).toContain('conversations');
     expect(order).toContain('comments');
+    expect(order).toContain('conversation_lineage');
+    expect(order.indexOf('conversation_lineage')).toBeGreaterThan(order.indexOf('comments'));
     expect(order).toContain('conversation_drafts');
     expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_drafts'));
     expect(order).toContain('conversation_message_publications');

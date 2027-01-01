@@ -15,6 +15,7 @@ import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { FixedServiceBasisError, getFixedServiceBasisIssue } from '../lib/fixedServiceBasis';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
@@ -397,6 +398,10 @@ export class ContractLineServiceConfigurationService {
           });
           break;
       }
+
+      if (baseConfig.configuration_type === 'Fixed' && baseConfig.custom_rate != null) {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, baseConfig.contract_line_id, [baseConfig.service_id]);
+      }
       
       return configId;
     });
@@ -460,6 +465,9 @@ export class ContractLineServiceConfigurationService {
       let settledInvoiceId: string | null = null;
       let settledInvoiceIds: string[] | undefined;
       let didWrite = false;
+      // Resending the stored rate (a form that posts every field) sets nothing.
+      const setsCustomRate = baseConfig?.custom_rate != null
+        && (currentConfig.custom_rate == null || Number(baseConfig.custom_rate) !== Number(currentConfig.custom_rate));
       if (midPeriod?.allowMidPeriod) {
         return await this.applyMidPeriodTrueUp(trx, currentConfig, baseConfig, typeConfig, rateTiers, midPeriod);
       }
@@ -641,6 +649,11 @@ export class ContractLineServiceConfigurationService {
         didWrite = true;
       }
       // User type rates are plan-wide and not updated here.
+
+      // After the typed rows: a base_rate written by this same call counts.
+      if (setsCustomRate && currentConfig.configuration_type === 'Fixed') {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, currentConfig.contract_line_id, [currentConfig.service_id]);
+      }
       
       return { updated: true as const, settledInvoiceId, settledInvoiceIds, replayed: false, unchanged: !didWrite };
     });
@@ -873,6 +886,10 @@ export class ContractLineServiceConfigurationService {
       } else if (input.mutableValues) {
         await new ContractLineServiceConfigurationService(trx, this.tenant)
           .updateConfiguration(configId, input.mutableValues);
+      }
+      // Moving a configuration carries its custom rate to the target line.
+      if (identityChanges) {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, input.targetContractLineId, [input.targetServiceId]);
       }
       return configId;
     });

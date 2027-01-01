@@ -34,6 +34,7 @@ import {
   tablesRequiringAmp212,
   tablesRequiringAmp213,
   tablesRequiringAmp214,
+  AMP_DOCUMENT_AUDIENCES,
   AMP_PROTECTED_FILE_AUDIENCES,
   AMP_PROTECTED_FILE_ID_PREFIX,
   unsupportedVersionReason,
@@ -439,6 +440,9 @@ export function validateAmpPackage(
       const named = columns[String(row[kindColumn])];
       const other = Object.values(columns).find(column => column !== named && row[column] != null);
       if (other) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `"${other}" does not belong to a record whose "${kindColumn}" is "${String(row[kindColumn])}".`, table, recordId: String(row.package_record_id), field: other });
+    }
+    for (const table of ['documents', 'document_folders'] as const) for (const row of entityRows[table] ?? []) {
+      if (row.audience != null && !(AMP_DOCUMENT_AUDIENCES as readonly unknown[]).includes(row.audience)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Unknown audience. It must be one of ${AMP_DOCUMENT_AUDIENCES.join(', ')}.`, table, recordId: String(row.package_record_id), field: 'audience' });
     }
     for (const row of entityRows.audit_entries ?? []) {
       if (row.record_package_record_id == null) continue;

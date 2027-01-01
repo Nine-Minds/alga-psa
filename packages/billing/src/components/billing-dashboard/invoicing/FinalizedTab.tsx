@@ -162,15 +162,18 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   const filteredInvoices = invoices;
 
   const invoiceIds = filteredInvoices.map((inv) => inv.invoice_id);
-  const { statuses: syncStatuses, hidden: syncHidden } = useInvoiceSyncStatuses(invoiceIds);
+  const { statuses: syncStatuses, loading: syncLoading, hidden: syncHidden } = useInvoiceSyncStatuses(invoiceIds);
   const [autopayStatuses, setAutopayStatuses] = useState<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>>({});
+  const invoiceIdsKey = invoiceIds.join('|');
+  const [autopayLoadedKey, setAutopayLoadedKey] = useState('');
 
   useEffect(() => {
     let active = true;
     if (invoiceIds.length === 0) { setAutopayStatuses({}); return; }
-    void getInvoiceAutopayContexts(invoiceIds).then((result) => { if (active) setAutopayStatuses(result); }).catch(() => { if (active) setAutopayStatuses({}); });
+    void getInvoiceAutopayContexts(invoiceIds).then((result) => { if (active) setAutopayStatuses(result); }).catch(() => { if (active) setAutopayStatuses({}); })
+      .finally(() => { if (active) setAutopayLoadedKey(invoiceIdsKey); });
     return () => { active = false; };
-  }, [invoiceIds.join('|')]);
+  }, [invoiceIdsKey]);
 
   const selectedInvoice = selectedInvoiceId ? invoices.find(inv => inv.invoice_id === selectedInvoiceId) || null : null;
 
@@ -418,9 +421,8 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      kind: 'selection',
       keep: 'always',
-      width: '50px',
-      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -442,16 +444,19 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       keep: 'always',
     },
     {
       title: t('finalizedTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      kind: 'text',
       keep: 1,
     },
 	    {
 	      title: t('finalizedTab.columns.amount', { defaultValue: 'Amount' }),
 	      dataIndex: 'total_amount',
+	      kind: 'number',
 	      keep: 2,
 	      // Minor units formatted with the currency's own exponent, so this column
 	      // matches the invoice as rendered (JPY 200 is ¥200, not ¥2.00).
@@ -460,6 +465,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.finalizedDate', { defaultValue: 'Finalized date' }),
       dataIndex: 'finalized_at',
+      kind: 'date',
       keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
@@ -467,6 +473,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       title: t('finalizedTab.columns.status', { defaultValue: 'Status' }),
       id: 'finalized_status',
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => (
@@ -489,8 +496,8 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.autopay', { defaultValue: 'Auto-pay' }),
       dataIndex: FINALIZED_AUTOPAY_DATA_INDEX,
+      kind: 'status',
       keep: 6,
-      width: '150px',
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const attempt = autopayStatuses[record.invoice_id];
         return attempt ? <Badge variant="warning">{t('finalizedTab.autopay.scheduled', { defaultValue: 'Auto-pay {{status}}', status: attempt.status === 'bank_processing' ? 'processing' : attempt.status })}</Badge> : null;
@@ -500,6 +507,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="finalizedTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      kind: 'status' as const,
       keep: 5,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
@@ -512,9 +520,9 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       title: t('finalizedTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -522,7 +530,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <Button
                 id={`finalized-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -542,7 +550,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Download className="h-4 w-4" />
                 {t('finalizedTab.actions.downloadPdf', { defaultValue: 'Download PDF' })}
@@ -552,7 +560,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                   setEmailDialogInvoiceIds([record.invoice_id]);
                   setEmailDialogOpen(true);
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Mail className="h-4 w-4" />
                 {t('finalizedTab.actions.sendEmail', { defaultValue: 'Send email' })}
@@ -561,7 +569,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 <DropdownMenuItem
                   id={`finalized-record-payment-${record.invoice_id}`}
                   onClick={() => openRecordPaymentDialog(record)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                 >
                   <Banknote className="h-4 w-4" />
                   {t('finalizedTab.actions.recordPayment', { defaultValue: 'Record payment' })}
@@ -570,7 +578,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <DropdownMenuItem
                 id={`finalized-view-payments-${record.invoice_id}`}
                 onClick={() => openPaymentsDialog(record)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Receipt className="h-4 w-4" />
                 {t('finalizedTab.actions.viewPayments', { defaultValue: 'Payments' })}
@@ -590,7 +598,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                     setError(getErrorMessage(error));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('finalizedTab.actions.unfinalize', { defaultValue: 'Unfinalize' })}
@@ -603,7 +611,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar controller={list} />
 
       <BulkActionBar
@@ -639,7 +647,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
             {error}
             {explainBlockUsage && (
@@ -660,7 +668,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('finalizedTab.loading', { defaultValue: 'Loading invoices...' })}
               spinnerProps={{ size: 'md' }}
@@ -671,17 +679,17 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
         </Card>
       ) : filteredInvoices.length === 0 ? (
         <Card>
-          <div className="p-12 text-center">
-            <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
+          <div className="p-empty text-center">
+            <CheckCircle className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('finalizedTab.empty.title', { defaultValue: 'No finalized invoices' })}
             </h3>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-block">
               {t('finalizedTab.empty.description', {
                 defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
-            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-2">
+            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-toolbar">
               {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View drafts' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
@@ -696,6 +704,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 key={`${tableKey}-${currentPage}-${pageSize}`}
                 data={filteredInvoices}
                 columns={columns}
+                cellsLoading={syncLoading || autopayLoadedKey !== invoiceIdsKey}
                 pagination={true}
                 {...list.paging}
                 totalItems={totalInvoices}

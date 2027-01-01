@@ -2,6 +2,8 @@
 
 import React, { useMemo } from 'react';
 import CustomSelect, { type SelectOption } from './CustomSelect';
+import { useInForm } from './FormContext';
+import { FormField } from './FormField';
 
 const NO_GROUP_VALUE = 'none';
 
@@ -46,6 +48,7 @@ export function ContactGroupSelect({
   className,
   children,
 }: ContactGroupSelectProps): React.JSX.Element | null {
+  const inForm = useInForm();
   const selected = value ? options.find((option) => option.group_id === value) : undefined;
 
   const selectOptions = useMemo<SelectOption[]>(() => {
@@ -59,8 +62,8 @@ export function ContactGroupSelect({
 
   if (options.length === 0 && !value) return emptyState ? <>{emptyState}</> : null;
 
-  return (
-    <div className={className}>
+  const control = (
+    <>
       <CustomSelect
         id={id}
         label={label}
@@ -76,7 +79,13 @@ export function ContactGroupSelect({
         </p>
       ) : null}
       {children}
-    </div>
+    </>
+  );
+
+  return inForm && label ? (
+    <FormField label={label} className={className}>{control}</FormField>
+  ) : (
+    <div className={className}>{control}</div>
   );
 }
 

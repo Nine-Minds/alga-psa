@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicate",
       "back": "Back",
-      "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
       "convertToSalesOrder": "Convert to sales order",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Edit quote",
-      "editTemplate": "Edit quote template",
       "newQuote": "New quote",
       "newTemplate": "New quote template",
       "quote": "Quote",
@@ -278,16 +276,13 @@
       "newTemplate": "New quote template",
       "editQuote": "Edit quote",
       "newQuote": "New quote",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Quote total",
-      "totalsError": "Tax and total are not current — try editing the line items again or reload."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "New quote",
       "newQuoteTemplate": "New quote template"
     },
     "subtitle": {
-      "template": "Template · {{description}}",
       "forClient": "For {{clientName}}",
       "expires": "Expires {{date}}"
     },
@@ -404,6 +399,14 @@
       "oneTimeLabel": "One-time section title",
       "monthlyPlaceholder": "Monthly",
       "oneTimePlaceholder": "One-time"
+    },
+    "taxAreas": {
+      "changed_one": "Tax area changed on {{count}} line to match {{clientName}}.",
+      "changed_other": "Tax area changed on {{count}} lines to match {{clientName}}.",
+      "kept_one": "{{count}} line keeps its own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "kept_other": "{{count}} lines keep their own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "useClientArea": "Use {{clientName}}'s tax area",
+      "newClient": "the new client"
     }
   },
   "quoteDetail": {
@@ -557,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Line items",
     "actions": {
       "addDiscount": "Add discount",
       "collapse": "Collapse",
@@ -646,6 +648,13 @@
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
+    },
+    "productDescription": {
+      "edited": "Edited for this quote",
+      "label": "Product description",
+      "matchesProduct": "Matches the product",
+      "productGone": "Product no longer in the catalog",
+      "useCurrent": "Use current product description"
     },
     "taxUnresolved": {
       "badge": "No tax rate for {{region}}",

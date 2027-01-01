@@ -26,7 +26,7 @@ export default function CoManagedCustomerHome() {
   if (!state) return <div role="status">{t('coManaged.workspace.loading', { defaultValue: 'Loading…' })}</div>;
 
   return (
-    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-4 pb-page-edge">
+    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-block pb-page-edge">
       {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
       <CoManagedAmpExportEntry />
       {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
@@ -39,7 +39,7 @@ export default function CoManagedCustomerHome() {
         <Card id="co-managed-home-relationship">
           <CardHeader><CardTitle>{t('coManaged.workspace.title', { defaultValue: 'Co-managed IT' })}</CardTitle></CardHeader>
           <CardContent>
-            <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+            <dl className="grid gap-field sm:grid-cols-2 text-sm">
               <div>
                 <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.workspace.sponsor', { defaultValue: 'Managed by' })}</dt>
                 <dd className="font-medium">{state.sponsorName ?? '—'}</dd>

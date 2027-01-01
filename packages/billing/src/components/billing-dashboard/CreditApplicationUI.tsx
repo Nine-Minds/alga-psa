@@ -1,13 +1,13 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { ICreditTracking } from '@alga-psa/types';
+import { type ColumnDefinition, ICreditTracking } from '@alga-psa/types';
 import CreditExpirationBadge from '@alga-psa/ui/components/CreditExpirationBadge';
 import { formatDateOnly } from '@alga-psa/core';
 import { listClientCredits, applyCreditToInvoice, getResolvedCreditDrawdownPolicy } from '@alga-psa/billing/actions/creditActions';
@@ -199,28 +199,31 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   };
 
   // Define columns for the DataTable
-  const columns = [
+  const columns: ColumnDefinition<ICreditTracking>[] = [
     {
       title: t('columns.amountAvailable', { defaultValue: 'Amount available' }),
       dataIndex: 'remaining_amount',
+      kind: 'number',
       render: (value: number, record: ICreditTracking) =>
         money(protectedListing ? wholeMinorUnits(value) : value, record.currency_code || currencyCode)
     },
     {
       title: t('columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 2,
       render: (value: string) => formatDateOnly(new Date(value))
     },
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      kind: 'status',
       keep: 1,
       render: (value: string | undefined, record: ICreditTracking) => (
         <div className="flex items-center">
           {value ? (
             <>
-              <span className="mr-2">{formatDateOnly(new Date(value))}</span>
+              <span className="mr-toolbar">{formatDateOnly(new Date(value))}</span>
               <CreditExpirationBadge
                 expirationDate={value}
                 isExpired={record.is_expired}
@@ -236,6 +239,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.select', { defaultValue: 'Select' }),
       dataIndex: 'credit_id',
+      kind: 'actions' as const,
       keep: 'always' as const,
       render: (value: string, record: ICreditTracking) => (
         <Button
@@ -254,96 +258,91 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   ];
 
   return (
-    <Card className="w-full max-w-lg">
-      <CardHeader>
-        <CardTitle>{t('application.title', { defaultValue: 'Apply credit' })}</CardTitle>
-        <CardDescription>
-          {invoiceId
-            ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
-            : t('application.applyToBalance', { defaultValue: 'Apply credits to reduce customer balance' })}
-        </CardDescription>
-      </CardHeader>
-      
-      <CardContent>
-        {loading && availableCredits.length === 0 ? (
-          <div className="animate-pulse space-y-2">
-            <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
-            <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
+    <>
+      <p className="mb-block text-sm text-muted-foreground">
+        {invoiceId
+          ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
+          : t('application.applyToBalance', { defaultValue: 'Apply credits to reduce customer balance' })}
+      </p>
+
+      {loading && availableCredits.length === 0 ? (
+        <div className="animate-pulse space-y-2">
+          <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
+          <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
+        </div>
+      ) : error ? (
+        <div className="text-red-500">{error}</div>
+      ) : (protectedListing ? totalCredits === 0 : availableCredits.length === 0) ? (
+        <div className="text-muted-foreground">
+          {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
+        </div>
+      ) : (
+        <div className="space-y-field">
+          <div className="flex justify-between text-sm">
+            <span className="font-medium">
+              {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
+            </span>
+            <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
+              currencyCode || availableCredits[0]?.currency_code)}</span>
           </div>
-        ) : error ? (
-          <div className="text-red-500">{error}</div>
-        ) : (protectedListing ? totalCredits === 0 : availableCredits.length === 0) ? (
-          <div className="text-muted-foreground">
-            {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
-          </div>
-        ) : (
-          <div className="space-y-4">
+          
+          {invoiceAmount > 0 && (
             <div className="flex justify-between text-sm">
               <span className="font-medium">
-                {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
+                {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
               </span>
-              <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
-                currencyCode || availableCredits[0]?.currency_code)}</span>
+              <span>{money(invoiceAmount, currencyCode)}</span>
             </div>
-            
-            {invoiceAmount > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="font-medium">
-                  {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
-                </span>
-                <span>{money(invoiceAmount, currencyCode)}</span>
-              </div>
-            )}
-            
-            <div className="space-y-2">
-              <Label htmlFor="credit-select">
-                {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
-              </Label>
-              <DataTable
-                id="credit-application-table"
-                data={availableCredits}
-                columns={columns}
-                pagination={true}
-                onPageChange={setPage}
-                onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
-                currentPage={page}
-                totalItems={totalCredits}
-                pageSize={pageSize}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="amount-input">
-                {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
-              </Label>
-              <NumericInput
-                id="amount-input"
-                disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
-                className="w-full"
-                maxDecimals={protectedListing ? 0 : 2}
-                max={maxAmount}
-                value={enteredAmount}
-                onChange={setApplicationAmount}
-              />
-              <p className="text-xs text-muted-foreground">
-                {creditOrder === 'oldest_first'
-                  ? t('application.creditOrderNoteOldestFirst', {
-                    defaultValue: 'Credits are applied in order of creation date (oldest first)',
-                  })
-                  : creditOrder === 'newest_first'
-                    ? t('application.creditOrderNoteNewestFirst', {
-                      defaultValue: 'Credits are applied in order of creation date (newest first)',
-                    })
-                    : t('application.creditOrderNoteExpirationFirst', {
-                      defaultValue: 'Credits are applied in order of expiration date (soonest first)',
-                    })}
-              </p>
-            </div>
+          )}
+          
+          <div className="space-y-label">
+            <Label htmlFor="credit-select">
+              {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
+            </Label>
+            <DataTable
+              id="credit-application-table"
+              data={availableCredits}
+              columns={columns}
+              pagination={true}
+              onPageChange={setPage}
+              onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
+              currentPage={page}
+              totalItems={totalCredits}
+              pageSize={pageSize}
+            />
           </div>
-        )}
-      </CardContent>
-      
-      <CardFooter className="flex justify-between">
+          
+          <div className="space-y-label">
+            <Label htmlFor="amount-input">
+              {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
+            </Label>
+            <NumericInput
+              id="amount-input"
+              disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
+              className="w-full"
+              maxDecimals={protectedListing ? 0 : 2}
+              max={maxAmount}
+              value={enteredAmount}
+              onChange={setApplicationAmount}
+            />
+            <p className="text-xs text-muted-foreground">
+              {creditOrder === 'oldest_first'
+                ? t('application.creditOrderNoteOldestFirst', {
+                  defaultValue: 'Credits are applied in order of creation date (oldest first)',
+                })
+                : creditOrder === 'newest_first'
+                  ? t('application.creditOrderNoteNewestFirst', {
+                    defaultValue: 'Credits are applied in order of creation date (newest first)',
+                  })
+                  : t('application.creditOrderNoteExpirationFirst', {
+                    defaultValue: 'Credits are applied in order of expiration date (soonest first)',
+                  })}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <DialogFooter>
         <Button
           id="cancel-credit-application"
           type="button"
@@ -363,8 +362,8 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             ? t('actions.applying', { defaultValue: 'Applying...' })
             : t('actions.applyCredit', { defaultValue: 'Apply credit' })}
         </Button>
-      </CardFooter>
-    </Card>
+      </DialogFooter>
+    </>
   );
 };
 

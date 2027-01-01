@@ -17,6 +17,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import {
   clientFilter,
@@ -105,7 +106,7 @@ function EntityLinkCell({
   if (!name) return <span className="text-[rgb(var(--color-text-400))]">—</span>;
 
   const content = (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-toolbar">
       {avatar}
       <span className="truncate font-medium transition-colors group-hover:text-[rgb(var(--color-primary-700))]">
         {name}
@@ -340,10 +341,10 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
-      width: '26%',
+      kind: 'name',
       sortable: false,
       render: (value, interaction) => (
-        <div className="flex min-w-0 items-start gap-2.5">
+        <div className="flex min-w-0 items-start gap-toolbar">
           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
             <InteractionIcon icon={interaction.icon} typeName={interaction.type_name} />
           </span>
@@ -373,8 +374,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status_name',
+      kind: 'status',
       keep: 5,
-      width: '12%',
       sortable: false,
       render: (_value, interaction) => (
         <InteractionStatusPill name={interaction.status_name} isClosed={interaction.is_status_closed} />
@@ -383,8 +384,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
-      width: '15%',
       sortable: false,
       render: (_value, interaction) => {
         const client = interaction.client_id ? clientsById[interaction.client_id] : undefined;
@@ -413,8 +414,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 3,
-      width: '15%',
       sortable: false,
       render: (_value, interaction) => {
         const contact = interaction.contact_name_id ? contactsById.get(interaction.contact_name_id) : undefined;
@@ -445,8 +446,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_name',
+      kind: 'person',
       keep: 4,
-      width: '14%',
       sortable: false,
       render: (_value, interaction) => {
         const user = usersById.get(interaction.user_id);
@@ -476,8 +477,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'interaction_date',
+      kind: 'date',
       keep: 2,
-      width: '14%',
       sortable: false,
       render: (value) => {
         if (!value) return <span className="text-[rgb(var(--color-text-400))]">—</span>;
@@ -502,8 +503,8 @@ export default function OverallInteractionsFeed({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
-      <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+    <ListCard role="region" className="overflow-hidden" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
+      <div className="border-b border-[rgb(var(--color-border-200))] p-tile" data-list-toolbar>
         <ListFilterToolbar
           controller={list}
           end={
@@ -516,13 +517,13 @@ export default function OverallInteractionsFeed({
         />
       </div>
 
-      {loadError ? <p className="m-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{loadError}</p> : null}
+      {loadError ? <p className="m-card-x rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700" role="alert">{loadError}</p> : null}
       {isLoading ? (
-        <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-loading">{t('interactions.overall.loading', { defaultValue: 'Loading interactions…' })}</p>
+        <p className="p-card text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-loading">{t('interactions.overall.loading', { defaultValue: 'Loading interactions…' })}</p>
       ) : (
         <>
           {tableData.length === 0 ? (
-            <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">
+            <p className="p-card text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">
               {hasMore
                 ? t('interactions.overall.incompleteEmpty', { defaultValue: 'More interactions remain to search.' })
                 : t('interactions.overall.empty', { defaultValue: 'No interactions match these filters.' })}
@@ -567,6 +568,6 @@ export default function OverallInteractionsFeed({
           refreshInteractions();
         }}
       />
-    </section>
+    </ListCard>
   );
 }
