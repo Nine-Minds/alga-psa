@@ -674,6 +674,7 @@ export const loadProjectListItemsByIds = withAuth(async (
                 const list = projectTags[tag.tagged_id] ?? (projectTags[tag.tagged_id] = []);
                 list.push({
                     tag_id: tag.mapping_id,
+                    definition_tag_id: tag.tag_id,
                     tenant,
                     board_id: tag.board_id || undefined,
                     tag_text: tag.tag_text,

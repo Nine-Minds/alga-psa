@@ -2,6 +2,7 @@ import { ALGAPAY_WITHDRAW_RETIRED_REPAYMENT } from './repaymentReleaseHandler';
 import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import {
   algapayAdjustmentTables,
   algapayTables,
@@ -46,6 +47,9 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from './delegationMutationGuard';
+import { EXTERNAL_REFUND_CONFLICT_KIND, externalRefundDedupeKey } from './externalRefundHold';
+import { isAlgaPayFlagEnabled } from './hostedLinkResolver';
+import { buildReconciledRefundIndex, isRefundCommandAwaitingIngestion } from './refundHandlers';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayEventHandlerContext,
@@ -558,6 +562,105 @@ async function findOriginalAlgaPaymentIdInTx(
     .whereNotNull('alga_payment_id')
     .first('alga_payment_id');
   return (alloc?.alga_payment_id as string | undefined) ?? null;
+}
+
+/**
+ * Everything already committed against one settlement: posted reversals, refund
+ * credit (issued or reserved, even if spent) and refund entitlements still
+ * outstanding. A linked cash reversal and its offset count once.
+ */
+async function sumSourceCommitmentsInTx(
+  ctx: MoneyExecutionContext,
+  originalTransactionId: string,
+  postedReversalMinor: number,
+  current: { legId?: string; commandId?: string },
+): Promise<number> {
+  const pay = algapayTables(ctx.trx, ctx.tenant);
+  const ledger = algapayAdjustmentTables(ctx.trx, ctx.tenant);
+  const source = { connection_id: ctx.connectionId };
+  let total = postedReversalMinor;
+
+  const adjustments = await ledger.adjustments().findMany({ ...source, source_transaction_id: originalTransactionId });
+  for (const { adjustment_id } of adjustments) {
+    for (const leg of await ledger.legs().findMany({ adjustment_id })) {
+      // A succeeded cash leg is already among the posted reversals.
+      if (leg.state === 'replaced' || leg.leg_id === current.legId ||
+        (leg.kind === 'cash' && leg.state === 'succeeded')) continue;
+      total += Number(leg.reserved_minor);
+    }
+  }
+
+  const reconciled = buildReconciledRefundIndex(await pay.transactionIdentities()
+    .where({ ...source, original_transaction_id: originalTransactionId }));
+  const commands = await pay.commandOutbox()
+    .where({ ...source, operation: 'refund.create' })
+    .whereRaw("payload->>'original_transaction_id' = ?", [originalTransactionId]);
+  for (const command of commands) {
+    if (command.command_id === current.commandId || !isRefundCommandAwaitingIngestion(command, reconciled)) continue;
+    if (await ledger.attempts().findOne({ ...source, command_id: command.command_id })) continue;
+    total += parseMinorAmount(command.payload.amount as number) ?? 0;
+  }
+  return total;
+}
+
+/** Opens (once) the review item that holds collection for a refund Alga did not ask for. */
+async function recordExternalRefundReviewInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  input: Pick<RecordDiscrepancyInput,
+    'delegationId' | 'invoiceId' | 'eventId' | 'allocationId' | 'originalTransactionId'>
+    & { transactionId: string; actualAmountMinor: number; actualCurrency: string },
+  now: Date,
+): Promise<void> {
+  const amount = minorUnitsToPlainDecimalText(input.actualAmountMinor, 'en-US', input.actualCurrency);
+  await recordReconciliationDiscrepancyInTx(trx, tenant, connectionId, {
+    ...input,
+    dedupeKey: externalRefundDedupeKey(input.transactionId),
+    conflictKind: EXTERNAL_REFUND_CONFLICT_KIND,
+    detail: `Refund made outside Alga: ${amount} ${input.actualCurrency} was returned and `
+      + 'posted as a payment reversal. No price reduction or credit was applied, and collection on this invoice is on hold. '
+      + 'Decide whether the client still owes this amount, correct the invoice or add credit if not, then resolve this item to release the hold.',
+    historyAction: 'external_refund_detected',
+  }, now);
+}
+
+/**
+ * Settles provisional ownership once a legacy refund command learns its outcome.
+ * Refunds it claimed but did not cause become external; the refund it did cause
+ * stops being held. `acknowledgedTransactionId` is null when AlgaPay rejected it.
+ */
+export async function reconcileLegacyRefundClaimsInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
+  acknowledgedTransactionId: string | null,
+  now: Date,
+): Promise<void> {
+  const pay = algapayTables(trx, tenant);
+  const claimed = await pay.transactionIdentities().where({ connection_id: connectionId })
+    .whereRaw("metadata->>'legacy_refund_command_id' = ?", [commandId]);
+  for (const txn of claimed) {
+    if (txn.transaction_id === acknowledgedTransactionId) continue;
+    const allocation = await pay.allocationIdentities()
+      .where({ connection_id: connectionId, transaction_id: txn.transaction_id }).first();
+    await recordExternalRefundReviewInTx(trx, tenant, connectionId, {
+      delegationId: txn.delegation_id,
+      invoiceId: allocation?.invoice_id ?? null,
+      transactionId: txn.transaction_id,
+      allocationId: allocation?.allocation_id ?? null,
+      originalTransactionId: txn.original_transaction_id,
+      actualAmountMinor: Number(txn.amount_minor),
+      actualCurrency: txn.currency_code,
+    }, now);
+  }
+  if (acknowledgedTransactionId) {
+    // A lookalike that arrived after the claimed one may be the command's own refund.
+    await resolveReconciliationDiscrepancyByDedupeKeyInTx(trx, tenant, connectionId,
+      externalRefundDedupeKey(acknowledgedTransactionId),
+      { action: 'matched_refund_command', note: 'AlgaPay confirmed that this refund was requested in Alga.' }, now);
+  }
 }
 
 async function resolveRootKnex(rootKnex?: Knex): Promise<Knex> {
@@ -1410,6 +1513,9 @@ async function applyReversalCorrection(
     notes: string;
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
+    /** Set for refund evidence that no Alga request accounts for. */
+    externalRefund?: boolean;
+    legacyRefundCommandId?: string;
   },
   matchedRefund?: MatchedRefund,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
@@ -1730,6 +1836,7 @@ async function applyReversalCorrection(
     original_alga_payment_id: originalAlgaPaymentId,
     request_id: input.requestId,
     ...input.metadata,
+    ...(input.legacyRefundCommandId ? { legacy_refund_command_id: input.legacyRefundCommandId } : {}),
   };
   if (existingTxn) {
     await algapayTables(ctx.trx, ctx.tenant)
@@ -1805,9 +1912,18 @@ async function applyReversalCorrection(
     });
   }
 
-  // Quarantine over-reversal discrepancy if cumulative corrections exceed the original gross amount.
-  if (isOverReversal) {
-    const detail = `Cumulative reversals (${cumulativeReversed} ${currency}) for original transaction ${input.originalTransactionId} exceeded original payment (${originalAmountMinor} ${currency}).`;
+  // Flag cumulative corrections beyond the original gross amount. Under the flag,
+  // refund credit and outstanding entitlements count against that headroom too.
+  // The quote refuses new operations on such a source; issued credit stays.
+  const committed = ctx.collectionEnabled && !isOverReversal && originalAmountMinor > 0
+    ? await sumSourceCommitmentsInTx(ctx, input.originalTransactionId, cumulativeReversed,
+      { legId: matchedRefund?.attempt.leg_id, commandId: input.legacyRefundCommandId })
+    : cumulativeReversed;
+  if (isOverReversal || (originalAmountMinor > 0 && committed > originalAmountMinor)) {
+    const amountText = (minor: number) => `${minorUnitsToPlainDecimalText(minor, 'en-US', currency)} ${currency}`;
+    const detail = isOverReversal
+      ? `Cumulative reversals (${amountText(cumulativeReversed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}).`
+      : `Reversals, refund credit and outstanding refunds (${amountText(committed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}). Issued credit was not changed.`;
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `reversal_mismatch:${input.transactionId}`,
       conflictKind: 'reversal_mismatch',
@@ -1818,7 +1934,7 @@ async function applyReversalCorrection(
       allocationId: input.allocationId,
       originalTransactionId: input.originalTransactionId,
       expectedAmountMinor: originalAmountMinor,
-      actualAmountMinor: cumulativeReversed,
+      actualAmountMinor: committed,
       expectedCurrency: currency,
       actualCurrency: currency,
       detail,
@@ -1830,6 +1946,20 @@ async function applyReversalCorrection(
         alga_reversal_payment_id: reversal.paymentId,
       },
     });
+  }
+
+  // Committed with the reversal, so the restored balance is never collectible unheld.
+  if (ctx.collectionEnabled && input.externalRefund) {
+    await recordExternalRefundReviewInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+    }, now);
   }
 
   // Reopen delegation state/balances cleanly without rewriting history.
@@ -2188,6 +2318,9 @@ async function applyRefundEvidence(
     : await applyReversalCorrection(ctx, {
       ...evidence,
       kind: 'refund',
+      externalRefund: correlation.kind === 'unmatched',
+      legacyRefundCommandId: correlation.kind === 'legacy' && ctx.collectionEnabled
+        ? correlation.claimedCommandId : undefined,
       feeAmount: 0,
       referencePrefix: 'refund',
       notes: evidence.refundId
@@ -2232,6 +2365,9 @@ export async function replayDeferredRefund(
   originalTransactionId: string,
 ) {
   const callbacks: Array<() => Promise<void>> = [];
+  // Resolve the flag before opening the transaction: replayed evidence can turn out to be external.
+  const collectionEnabled = ctx.collectionEnabled ??
+    await isAlgaPayFlagEnabled({ tenantId: ctx.tenant }).catch(() => false);
   const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
@@ -2246,6 +2382,7 @@ export async function replayDeferredRefund(
       const outcome = await applyRefundEvidence({
         tenant: ctx.tenant,
         connectionId: ctx.connectionId,
+        collectionEnabled,
         tx,
         trx: tx.knexTx,
         clock: ctx.clock,

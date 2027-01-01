@@ -208,37 +208,34 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(compilerSource).toContain('const tenant = tenantColumnOf(this.schema);');
     expect(compilerSource).toContain("bindings: [`${childAlias}.${tenant}`, `${parentAlias}.${tenant}`]");
     const schemaSource = fs.readFileSync(path.resolve(__dirname, '../../../../shared/lib/ticketQuery/ticketQuerySchema.ts'), 'utf8');
-    // Each resolver subquery `AS __x` in COMPUTED_RESOLVERS opens with the scope built for that
-    // alias, which correlates on tenant and, given a tenant, filters on it by value.
-    const resolversStart = schemaSource.indexOf('const COMPUTED_RESOLVERS = (() => {');
-    const resolversEnd = schemaSource.indexOf('} satisfies Record<string, Resolver>;', resolversStart);
-    expect(resolversStart).toBeGreaterThanOrEqual(0);
-    expect(resolversEnd).toBeGreaterThan(resolversStart);
-    const resolversSection = schemaSource.slice(resolversStart, resolversEnd);
-    const resolverTables = resolversSection.match(/FROM \w+ AS __(\w+) WHERE \$\{\1\.sql\}/g) ?? [];
-    const resolverSubqueries = resolversSection.match(/FROM \w+ AS __\w+/g) ?? [];
-    expect(resolverSubqueries.length).toBeGreaterThan(0);
-    expect(resolverTables).toHaveLength(resolverSubqueries.length);
-    for (const [, name] of resolversSection.matchAll(/WHERE \$\{(\w+)\.sql\}/g)) {
-      expect(resolversSection).toContain(`const ${name} = tenantScope('__${name}', alias, tenant);`);
+    // Verify each table occurrence, including repeated aliases in separate subqueries.
+    const tables = [...schemaSource.matchAll(/\b(FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)];
+    expect(tables.length).toBeGreaterThan(0);
+    const scopeBoundaries = [...schemaSource.matchAll(/^(?:  \w+: \(|export function )/gm)];
+    let fromAlias: string | undefined;
+    for (const table of tables) {
+      const [reference, keyword, tableAlias] = table;
+      const preceding = schemaSource.slice(0, table.index);
+      const scopeStart = scopeBoundaries.filter(boundary => boundary.index < table.index).at(-1)?.index;
+      const declarations = preceding.slice(scopeStart);
+      const remainder = schemaSource.slice(table.index + reference.length);
+      // A FROM can carry one or more joined tables before its WHERE. Each
+      // JOIN is checked separately at its own ON clause.
+      const scopeUse = keyword === 'FROM'
+        ? remainder.match(/^(?:\s+JOIN\s+\w+\s+AS\s+__\w+\s+ON [^\n]*)*\s+WHERE \$\{(\w+)\.sql\}/)
+        : remainder.match(/^\s+ON \$\{(\w+)\.sql\}/);
+      expect(scopeUse, `${reference} must apply a tenant scope`).not.toBeNull();
+
+      // The category lookup nests two tables under its candidate category.
+      const parent = keyword === 'JOIN' ? `'${fromAlias}'`
+        : tableAlias === '__ctarget' || tableAlias === '__cremap' ? "'__cself'" : 'alias';
+      expect(declarations, `${reference} must correlate with ${parent}`).toContain(
+        `const ${scopeUse?.[1]} = tenantScope('${tableAlias}', ${parent}, tenant);`,
+      );
+      if (keyword === 'FROM') fromAlias = tableAlias;
     }
     expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ??`, bindings: [`${alias}.tenant`] }');
     expect(schemaSource).toContain('{ sql: `${subAlias}.tenant = ? AND ${subAlias}.tenant = ??`, bindings: [tenant, `${alias}.tenant`] }');
-
-    // Elsewhere in the file the correlation need not sit immediately after the FROM: R9's "any
-    // board's copy of this standard category" joins a second copy of `categories` and correlates
-    // it to the first. Every alias the file introduces still correlates its own tenant, either
-    // through the shared `tenantScope` builder (which correlates to the outer alias and pins the
-    // tenant by value when it is known) or by a correlation written out in place.
-    const resolverAliases = [...schemaSource.matchAll(/(?:FROM|JOIN)\s+\w+\s+AS\s+(__\w+)/g)].map(
-      (match) => match[1]
-    );
-    expect(resolverAliases.length).toBeGreaterThan(0);
-    const unscopedAliases = [...new Set(resolverAliases)].filter((alias) => !(
-      new RegExp(`tenantScope\\('${alias}',`).test(schemaSource)
-      || new RegExp(`${alias}\\.tenant = (\\?\\?|__\\w+\\.tenant)`).test(schemaSource)
-    ));
-    expect(unscopedAliases, 'resolver subquery aliases with no tenant correlation').toEqual([]);
 
     expect(listActionSection).toContain("tenantScopedTable(trx, 'tag_mappings as tm', tenant)");
     expect(listActionSection).not.toContain(".where('tm.tenant', tenant)");

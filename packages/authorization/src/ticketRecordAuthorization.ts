@@ -50,7 +50,7 @@ function tenantScopedTable(conn: Conn, tenant: string, table: string): Knex.Quer
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
-export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRecord {
+export function toTicketAuthorizationRecord(ticket: Partial<TicketRecordRow>): AuthorizationRecord {
   // Only the primary assignee grants ticket read authorization. Do not trust
   // `ticket_resources.additional_user_id` as an authorization assignment because
   // time-entry workflows can create those rows without ticket row-level access.
@@ -278,7 +278,7 @@ export async function authorizeTicketRecordAccessDecision(input: {
       action: input.action,
       id: input.ticketId,
     },
-    record: toTicketAuthorizationRecord(ticket as Partial<ITicket>),
+    record: toTicketAuthorizationRecord(ticket),
     selectedBoardIds: context.selectedBoardIds,
     contactVisibility: context.contactVisibility,
     requestCache: context.requestCache,
@@ -413,6 +413,10 @@ export async function assertTicketDestinationAllowed(input: {
     }
   }
 
+  const context = input.evaluation?.context ?? await createTicketAuthorizationContext(trx, tenant, user);
+  const base = input.evaluation?.input ?? ticketEvaluation(trx, context, 'update', current);
+  const governed = resolveAppliedBuiltinResolvers({ ...base, record: toTicketAuthorizationRecord(next) }).length > 0;
+
   const cleared: TicketDestinationClearedFields = {};
   let mismatch: TicketDestinationOwnershipError | undefined;
   for (const reference of [...TICKET_CLIENT_RECORDS, CONTACT_GROUP_REFERENCE]) {
@@ -427,7 +431,9 @@ export async function assertTicketDestinationAllowed(input: {
       clientScope ??= await createClientScopeContext(trx, tenant, user, requestCache);
       await assertContactGroupClientInScope(clientScope, row?.client_id);
     }
-    if (row && (row.client_id ?? null) === clientId) continue;
+    // Governed placement requires a client when explicitly setting a contact, group or billing profile.
+    const requiresClient = governed && changed.has(field) && field !== 'location_id';
+    if (row && (row.client_id ?? null) === clientId && (!requiresClient || clientId)) continue;
     if (proposed[field] !== undefined) mismatch ??= new TicketDestinationOwnershipError(field, message);
     else {
       cleared[field] = null;
@@ -435,9 +441,7 @@ export async function assertTicketDestinationAllowed(input: {
     }
   }
 
-  const context = input.evaluation?.context ?? await createTicketAuthorizationContext(trx, tenant, user);
-  const base = input.evaluation?.input ?? ticketEvaluation(trx, context, 'update', current as Partial<ITicket>);
-  const evaluation = { ...base, record: toTicketAuthorizationRecord(next as Partial<ITicket>) };
+  const evaluation = { ...base, record: toTicketAuthorizationRecord(next) };
   if (!(await context.authorizationKernel.authorizeMutation(evaluation)).allowed) {
     throw new TicketRecordAccessDeniedError();
   }
@@ -667,7 +671,7 @@ function ticketEvaluation(
   trx: Conn,
   context: TicketAuthorizationContext,
   action: 'create' | 'read' | 'update' | 'delete',
-  ticket: Partial<ITicket>,
+  ticket: Partial<TicketRecordRow>,
 ): AuthorizationEvaluationInput {
   const { authorizationSubject, selectedBoardIds, contactVisibility, requestCache } = context;
   return {

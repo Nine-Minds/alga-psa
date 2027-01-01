@@ -1,3 +1,4 @@
+import { TICKET_STAT_KEYS } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
 import { z } from 'zod';
 import { TICKET_ASSIGNEE_ME } from '@alga-psa/types';
 import { TICKET_LIST_SORT_KEYS } from '../lib/ticketListSort';
@@ -175,6 +176,10 @@ export const ticketListItemSchema = baseTicketSchema.extend({
 });
 
 export const ticketListFiltersSchema = z.object({
+  invalidReportLink: z.boolean().optional(),
+  reportScope: z.enum(['client', 'roster']).optional(),
+  reportWhere: ticketWhereSchema.optional(),
+  quickStat: z.object({ key: z.enum(TICKET_STAT_KEYS), asOf: z.iso.datetime({ precision: 3 }).optional() }).strict().optional(),
   boardId: z.string().guid().nullish(),
   boardIds: z.array(z.union([z.string().guid(), z.literal('no-board')])).optional(),
   excludeBoardIds: z.array(z.union([z.string().guid(), z.literal('no-board')])).optional(),
@@ -206,4 +211,6 @@ export const ticketListFiltersSchema = z.object({
   bundleView: z.enum(['bundled', 'individual']).optional(),
   listView: z.string().max(64).optional(),
   where: ticketWhereSchema.optional(),
-});
+}).refine(filters => !filters.invalidReportLink && (
+  filters.reportScope ? Boolean(filters.reportWhere?.clauses.length) : !filters.reportWhere
+), { message: 'Invalid report ticket link', path: ['reportWhere'] });

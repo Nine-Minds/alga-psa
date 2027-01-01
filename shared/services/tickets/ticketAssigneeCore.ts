@@ -8,7 +8,12 @@ import {
   type LockedTicketRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { TicketModel } from '../../models/ticketModel';
-import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE, type TicketActivitySource } from '../../lib/ticketActivity/types';
+import {
+  TICKET_ACTIVITY_ACTOR,
+  TICKET_ACTIVITY_SOURCE,
+  type TicketActivityActor,
+  type TicketActivitySource,
+} from '../../lib/ticketActivity/types';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { TicketBundleAssignmentLockedError } from '../../lib/tickets/assertImplicitTeamAssignmentUnlocked';
 
@@ -60,11 +65,18 @@ export async function assignTicketToUser(
     user: IUserWithRoles;
     ticketId: string;
     assigneeUserId: string | null;
-    /** Where the change came from, for the ticket timeline. Defaults to the UI (the only caller today is a UI action). */
+    /** Where the change came from, for the ticket timeline. Defaults to the UI. */
     source?: TicketActivitySource;
+    /** Who the timeline says made the change. Defaults to a user. */
+    actorType?: TicketActivityActor;
+    /** Extra facts stored on the timeline entry. */
+    details?: Record<string, unknown>;
   },
 ): Promise<{ previousAssigneeId: string | null; assigneeId: string | null }> {
-  const { tenant, user, ticketId, assigneeUserId, source = TICKET_ACTIVITY_SOURCE.UI } = input;
+  const {
+    tenant, user, ticketId, assigneeUserId, details,
+    source = TICKET_ACTIVITY_SOURCE.UI, actorType = TICKET_ACTIVITY_ACTOR.USER,
+  } = input;
   const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId });
 
   // A bundled child's assignee is locked while its master is in sync_updates
@@ -87,10 +99,16 @@ export async function assignTicketToUser(
     teamId: assigneeUserId === null && ticket.assigned_to ? null : ticket.assigned_team_id,
   });
 
+  const previousAssigneeId = ticket.assigned_to ?? null;
+  // Every check above still applies to a repeat; only the write is skipped.
+  if (previousAssigneeId === assigneeUserId) {
+    return { previousAssigneeId, assigneeId: assigneeUserId };
+  }
+
   await TicketModel.updateTicket(ticketId, {
     assigned_to: assigneeUserId,
     updated_by: user.user_id,
-  }, tenant, trx, { actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id }, source }, {}, undefined, undefined, user.user_id, ticket);
+  }, tenant, trx, { actor: { actorType, userId: user.user_id }, source, details }, {}, undefined, undefined, user.user_id, ticket);
 
-  return { previousAssigneeId: ticket.assigned_to ?? null, assigneeId: assigneeUserId };
+  return { previousAssigneeId, assigneeId: assigneeUserId };
 }

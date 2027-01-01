@@ -390,15 +390,30 @@ describe('createAssetAssociation for a ticket', () => {
   const associate = (user: any, ticketId: string, assetId: string) =>
     as(user, () => createAssetAssociation({ asset_id: assetId, entity_id: ticketId, entity_type: 'ticket', relationship_type: 'affected' } as any));
 
+  // This action also changes the ticket, so it needs ticket:update on top of the shared link rule.
+  let ticketLinker: any;
+  beforeAll(async () => {
+    ticketLinker = await principal(await createUser('TicketLinker',
+      [['ticket', 'read'], ['ticket', 'update'], ['asset', 'read'], ['asset', 'update']]));
+  }, HOOK_TIMEOUT);
+
+  it('refuses a caller without ticket:update, writing nothing', async () => {
+    const links = await linkCount();
+    const result: any = await associate(linker, ticketOwn, ownAsset);
+    // The caller reads the ticket, so the refusal names the missing permission.
+    expect(result).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' });
+    expect(await linkCount()).toBe(links);
+  }, HOOK_TIMEOUT);
+
   it('links a same-client asset', async () => {
     const ticketId = (await new TicketService().create({ title: 'ALP assoc ok', ...ticketBase() } as any, restContext(mspUser))).ticket_id!;
-    const result: any = await associate(linker, ticketId, ownAsset);
+    const result: any = await associate(ticketLinker, ticketId, ownAsset);
     expect(result?.asset_id, JSON.stringify(result)).toBe(ownAsset);
     expect(await assetLinks(ticketId, ownAsset)).toBe(1);
   }, HOOK_TIMEOUT);
 
   it('refuses a cross-client asset', async () => {
-    const result: any = await associate(linker, ticketOwn, otherAsset);
+    const result: any = await associate(ticketLinker, ticketOwn, otherAsset);
     expect(JSON.stringify(result)).toMatch(/different client/);
     expect(await assetLinks(ticketOwn, otherAsset)).toBe(0);
   }, HOOK_TIMEOUT);

@@ -677,6 +677,10 @@ describe('unlinking a ticket\'s asset', () => {
     const ticketId = await ticketOfA();
     const assetId = await linkAsset(ticketId, A.clientId, 'client');
     const projectId = randomUUID();
+    // The project side is authorized too, so the link has to point at a real project.
+    const status = await table('statuses').where({ board_id: outsideBoard.boardId }).first('status_id');
+    await table('projects').insert({ tenant: tenant(), project_id: projectId, client_id: A.clientId, status: status.status_id,
+      project_name: 'Unlink project', wbs_code: projectId.slice(0, 8), project_number: projectId.slice(0, 8) });
     await table('asset_associations').insert({ tenant: tenant(), asset_id: assetId, entity_id: projectId, entity_type: 'project',
       relationship_type: 'affected', created_by: mspUser.user_id });
 

@@ -477,6 +477,31 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     }
   });
 
+  it('per-row read targets admit a ticket only because it is shared with the contact’s group', async () => {
+    const siblingId = uuidv4();
+    await db('contacts').insert({ tenant: fixture.tenantId, contact_name_id: siblingId, client_id: fixture.clientAId, full_name: 'Group Sibling', email: 'group-sibling@example.com' });
+    const ticket = () => tenantRows('tickets', fixture.tenantId).where({ ticket_id: fixture.ticketVisibleId });
+    const original = await ticket().first('contact_name_id', 'contact_group_id');
+    const group = () => tenantRows('client_portal_visibility_groups', fixture.tenantId).where({ group_id: fixture.groupVisibleId });
+    try {
+      await group().update({ ticket_scope: 'contact' });
+      optimizedPathMocks.hasPermission.mockResolvedValue(true);
+      optimizedPathMocks.tenant = fixture.tenantId;
+      optimizedPathMocks.user = { ...clientA(), tenant: fixture.tenantId };
+      const { getTicketReadTargetsByIds } = await import('@alga-psa/tickets/actions/optimizedTicketActions');
+      const readable = async () => (await getTicketReadTargetsByIds([fixture.ticketVisibleId]) as Array<{ ticketId: string }>).length;
+
+      await ticket().update({ contact_name_id: siblingId, contact_group_id: null });
+      expect(await readable()).toBe(0);
+      await ticket().update({ contact_group_id: fixture.groupVisibleId });
+      expect(await readable()).toBe(1);
+    } finally {
+      await ticket().update(original);
+      await group().update({ ticket_scope: 'client' });
+      await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: siblingId }).del();
+    }
+  });
+
   it('loads authorized portal ticket details with and without associated client-visible documents on the migrated schema', async () => {
     const ticket = await db.transaction((trx) => TicketModel.createTicket({
       title: 'Document association detail regression',

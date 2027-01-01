@@ -1798,5 +1798,15 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/WorkV1TicketUpdateBody/properties/priority_id/type",
     "reason": "alga-2026-0003823. The request documents the nullable priority input. The service still validates the resulting priority against board rules."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/EmailOAuthState",
+    "reason": "Email OAuth state is now an opaque signed token, so the EmailOAuthState schema of the old decodable state no longer describes anything. No operation referenced it. The initiate response still returns state as a string; clients must not decode it."
   }
 ]

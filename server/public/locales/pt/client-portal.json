@@ -483,25 +483,6 @@
         "tryAnother": "Tentar outro e-mail"
       }
     },
-    "register": {
-      "emailLabel": "Endereço de e-mail",
-      "checkingEmail": "Verificando o e-mail...",
-      "existingContactsOnly": "O registro está disponível apenas para contatos existentes. Entre em contato com o administrador.",
-      "contactVerified": "Contato verificado. Crie sua senha.",
-      "passwordPlaceholder": "Crie uma senha",
-      "passwordMustContain": "A senha deve conter:",
-      "completeRequiredFields": "Preencha os campos obrigatórios:",
-      "creatingAccount": "Criando conta...",
-      "createAccount": "Criar conta",
-      "failed": "Falha no registro",
-      "unexpectedError": "Ocorreu um erro inesperado durante o registro.",
-      "missing": {
-        "email": "E-mail",
-        "validEmail": "Endereço de e-mail válido",
-        "verifiedContact": "E-mail de contato verificado",
-        "validPassword": "Senha válida"
-      }
-    },
     "ssoNoMatchTitle": "Falha no login com SSO",
     "ssoNoMatch": {
       "no_matching_user": "Nenhuma conta do portal do cliente corresponde a {{providerEmail}}. Faça login com sua senha ou fale com seu prestador de serviços.",
@@ -1440,7 +1421,8 @@
       "jobNotFound": "Tarefa não encontrada",
       "quoteInvalidState": "A cotação não está em um estado válido para esta ação",
       "rejectionCommentRequired": "É necessário um comentário de recusa",
-      "emailSendFailed": "Não foi possível iniciar o envio do e-mail"
+      "emailSendFailed": "Não foi possível iniciar o envio do e-mail",
+      "creditRequestInvalid": "Essa solicitação não é válida."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket não encontrado ou acesso negado",
@@ -1639,6 +1621,17 @@
       "completedInPeriod": "Concluído no período",
       "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
       "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
+    }
+  },
+  "notices": {
+    "dismiss": "Dispensar aviso",
+    "showMore": "+{{remaining}} mais",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Saiba mais",
+    "severity": {
+      "info": "Informação",
+      "warning": "Aviso",
+      "critical": "Crítico"
     }
   }
 }
