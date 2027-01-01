@@ -30,6 +30,14 @@ const mockYdoc = { getXmlFragment: vi.fn(() => ({ length: 1 })), destroy: vi.fn(
 const liveJson = { type: 'doc', content: [] };
 
 const editorState = vi.hoisted(() => ({ created: false }));
+// Covered with a real editor in lib/syncedBodyTracker.test.ts; the editor here is a stub.
+const tracker = vi.hoisted(() => ({
+  hasUnsavedEdits: vi.fn(() => false),
+  matcher: () => true,
+  captureSyncedMatcher: vi.fn(),
+  destroy: vi.fn(),
+}));
+vi.mock('../lib/syncedBodyTracker', () => ({ createSyncedBodyTracker: () => tracker }));
 vi.mock('@tiptap/react', () => ({
   useEditor: vi.fn((options: any) => {
     if (!editorState.created) {
@@ -111,6 +119,25 @@ describe('CollaborativeEditor handle', () => {
       // No `unsyncedChanges` event and no re-render in between.
       mockProvider.hasUnsyncedChanges = true;
       expect(editorRef.current!.hasUnsyncedChanges()).toBe(true);
+    });
+  });
+
+  describe('fallback capture', () => {
+    it('reports unsaved edits from the tracker, not the provider counter', () => {
+      const { editorRef } = mount();
+      mockProvider.hasUnsyncedChanges = true;
+      expect(editorRef.current!.hasUnsavedEdits()).toBe(false);
+      tracker.hasUnsavedEdits.mockReturnValueOnce(true);
+      expect(editorRef.current!.hasUnsavedEdits()).toBe(true);
+    });
+
+    it('captures the live content with its synced state, usable after unmount', () => {
+      tracker.captureSyncedMatcher.mockReturnValue(tracker.matcher);
+      const { editorRef, unmount } = mount();
+      const captured = editorRef.current!.captureForFallback()!;
+      unmount();
+      expect(captured).toEqual({ content: liveJson, unsaved: false, matchesSynced: tracker.matcher });
+      expect(tracker.destroy).toHaveBeenCalled();
     });
   });
 

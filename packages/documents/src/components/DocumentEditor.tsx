@@ -38,9 +38,9 @@ export interface DocumentEditorController {
   /**
    * Persists the current content. On success clears the unsaved-changes state
    * (unless the user kept typing while the save was in flight); on failure
-   * rejects and leaves it set.
+   * rejects and leaves it set. Resolves with the JSON that was written.
    */
-  save: () => Promise<void>;
+  save: () => Promise<string>;
   /**
    * True when the user has edited the body since it was loaded or last saved.
    * Read at call time, so it reflects edits made while a save was in flight.
@@ -265,8 +265,9 @@ export function DocumentEditor({
       throw new DocumentContentSaveError('Editor is not ready');
     }
     const revision = editRevisionRef.current;
+    const written = JSON.stringify(editor.getJSON());
     const result = await updateBlockContent(documentId, {
-      block_data: JSON.stringify(editor.getJSON()),
+      block_data: written,
       user_id: userId,
     });
     if (isDocumentActionError(result)) {
@@ -277,6 +278,7 @@ export function DocumentEditor({
       setHasUnsavedChanges(false);
       onUnsavedChangesChangeRef.current?.(false);
     }
+    return written;
   }, [editor, documentId, userId]);
 
   // Save the document content

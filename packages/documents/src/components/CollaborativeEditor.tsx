@@ -42,6 +42,7 @@ import {
 } from '../lib/editorImageUpload';
 import { isRawMarkdownInProsemirror, convertRawMarkdownProsemirror } from '../lib/blockContentFormat';
 import { losesStoredContent, resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
+import { createSyncedBodyTracker, type SyncedBodyTracker } from '../lib/syncedBodyTracker';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -84,6 +85,21 @@ export interface CollaborativeEditorHandle {
    * false if that does not happen within timeoutMs.
    */
   waitForSync: (timeoutMs: number) => Promise<boolean>;
+  /** True when the live document holds edits the server has not acknowledged. */
+  hasUnsavedEdits: () => boolean;
+  /**
+   * The live document and what is known about it, for carrying it into another
+   * editor. Stays usable after this one unmounts. Null when the stored body
+   * could not be loaded.
+   */
+  captureForFallback: () => CollaborativeFallbackCapture | null;
+}
+
+export interface CollaborativeFallbackCapture {
+  content: Record<string, unknown>;
+  unsaved: boolean;
+  /** Whether a stored body is one this editor had synced with the server. */
+  matchesSynced: (storedBody: unknown) => boolean;
 }
 
 interface CollaborativeEditorProps {
@@ -331,6 +347,18 @@ export function CollaborativeEditor({
     },
   });
 
+  const trackerRef = useRef<SyncedBodyTracker | null>(null);
+  // Declared before the content is initialized, so that is tracked too.
+  useEffect(() => {
+    if (!editor || !editorReady || editor.isDestroyed) return;
+    const tracker = createSyncedBodyTracker(editor, ydoc, provider);
+    trackerRef.current = tracker;
+    return () => {
+      tracker.destroy();
+      trackerRef.current = null;
+    };
+  }, [editor, editorReady, ydoc, provider]);
+
   // Expose editor handle to parent via ref
   useEffect(() => {
     if (!editorRef) return;
@@ -360,6 +388,16 @@ export function CollaborativeEditor({
               provider.on('status', check);
               provider.on('unsyncedChanges', check);
             }),
+          hasUnsavedEdits: () => trackerRef.current?.hasUnsavedEdits() ?? false,
+          captureForFallback: () => {
+            const tracker = trackerRef.current;
+            if (loadFailedRef.current || !tracker) return null;
+            return {
+              content: editor.getJSON(),
+              unsaved: tracker.hasUnsavedEdits(),
+              matchesSynced: tracker.captureSyncedMatcher(),
+            };
+          },
         }
       : null;
     return () => { if (editorRef) editorRef.current = null; };
