@@ -2216,6 +2216,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
       "AlgaPay",
       "Teams app ID URI",
       "Teams application ID URI",

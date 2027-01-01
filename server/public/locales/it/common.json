@@ -1649,12 +1649,42 @@
     "selectedCount": "{{count}} selezionati",
     "clearAll": "Cancella tutto"
   },
+  "datePicker": {
+    "clear": "Pulisci",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "yesterday": "Ieri",
+    "selectToday": "Seleziona oggi",
+    "openCalendar": "Apri il calendario",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "monthAndYear": "Seleziona mese e anno",
+    "format": {
+      "day": "gg",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Chiudi",
+    "empty": "vuoto",
+    "footerBoth": "Scegli un giorno per continuare, un orario per salvare e chiudere",
+    "footerDateOnly": "Scegli un giorno per salvare e chiudere",
+    "footerTimeOnly": "Scegli un orario per salvare e chiudere",
+    "invalidDate": "Non è una data; valore mantenuto: {{value}}",
+    "invalidTime": "Non è un orario; valore mantenuto: {{value}}",
+    "unavailableDate": "Questo giorno non può essere scelto; valore mantenuto: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Seleziona un orario",
-    "hour": "Ora",
-    "minute": "Minuto",
-    "period": "Periodo",
-    "open": "Apri il selettore dell'orario"
+    "open": "Apri il selettore dell'orario",
+    "heading": "Ora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Seleziona fuso orario...",

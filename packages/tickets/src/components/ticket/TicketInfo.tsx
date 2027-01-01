@@ -1947,7 +1947,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                         value={effectiveDueDate}
                         onChange={handleDueDateChange}
                         clearable
-                        placeholder={t('quickAdd.selectDate', 'Select date')}
                         label={t('fields.dueDate', 'Due date')}
                         disabled={isFieldFrozen('due_date')}
                       />
