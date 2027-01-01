@@ -1,4 +1,6 @@
 import { Knex } from 'knex';
+import { createQuoteActionAuthorizer } from '../quoteActionAuthorization';
+import { hasPermission } from '../rbac';
 import { resolveAuthorizationSubject } from '../subject';
 import { RequestLocalAuthorizationCache, type AuthorizationKernel, type AuthorizationRequestCache } from '../kernel';
 import {
@@ -346,7 +348,7 @@ export function createApiRecordReads(getKernel: () => Promise<AuthorizationKerne
     input: ApiResourceReadInput<T>
   ): Promise<AuthorizedProjection<T> | null> {
     const kind = API_READ_KINDS[input.kind];
-    const recordContext = input.recordContext ?? kind.context?.(input.record);
+    const recordContext: AuthorizationRecord | undefined = input.recordContext ?? kind.context?.(input.record);
     if (!recordContext) {
       throw new Error(`projectApiResourceRead: a recordContext is required for kind "${input.kind}"`);
     }
@@ -355,14 +357,21 @@ export function createApiRecordReads(getKernel: () => Promise<AuthorizationKerne
     const subject = await resolveReadSubject(input, requestCache);
     let redactedFields: readonly string[] = [];
     if (subject) {
-      const kernel = await getKernel();
-      const decision = await kernel.authorizeResource({
-        knex: input.knex as any,
-        subject,
-        requestCache,
-        resource: { type: kind.resource, action: 'read' },
-        record: recordContext,
-      });
+      const decision = input.kind === 'quote'
+        ? await createQuoteActionAuthorizer(input.knex, subject,
+          (resource, action) => hasPermission({
+            tenant: subject.tenant, user_id: subject.userId, user_type: subject.userType,
+          }, resource, action, input.knex), requestCache)('read', {
+            quote_id: recordContext.id, client_id: recordContext.clientId, created_by: recordContext.ownerUserId,
+            status: typeof recordContext.status === 'string' ? recordContext.status : null,
+          })
+        : await (await getKernel()).authorizeResource({
+          knex: input.knex as any,
+          subject,
+          requestCache,
+          resource: { type: kind.resource, action: 'read' },
+          record: recordContext,
+        });
       if (!decision.allowed) {
         return null;
       }

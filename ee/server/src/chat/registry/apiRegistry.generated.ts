@@ -78133,14 +78133,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
         },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
-        },
         "internal_notes": {
           "type": [
             "string",
@@ -79136,7 +79128,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -79234,14 +79226,6 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 255,
           "description": "Heading for the one-time section on the rendered quote."
-        },
-        "opportunity_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid",
-          "description": "Opportunity this quote belongs to."
         },
         "internal_notes": {
           "type": [
@@ -79633,7 +79617,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/convert",
     "displayName": "Convert quote",
     "summary": "Convert quote",
-    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines.",
+    "description": "Converts an accepted quote via convert(): a draft contract, a draft invoice, both, or a draft sales order for the one-time product lines. Needs billing:create, billing:read and billing:update.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -80733,7 +80717,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}/resend",
     "displayName": "Resend quote",
     "summary": "Resend quote",
-    "description": "Resends quote via resend().",
+    "description": "Resends quote via resend(). Only a sent quote can be resent; any other status returns 409.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -85356,7 +85340,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/link",
     "displayName": "Link quote",
     "summary": "Link quote",
-    "description": "Links a same-client quote and applies quote lifecycle evidence.",
+    "description": "Links a same-client quote and applies quote lifecycle evidence. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
@@ -85419,7 +85403,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/opportunities/{id}/quotes/{quoteId}/unlink",
     "displayName": "Unlink quote",
     "summary": "Unlink quote",
-    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values.",
+    "description": "Unlinks a quote, corrects its evidence, and recomputes opportunity values. Needs opportunities:update and billing:update.",
     "tags": [
       "Opportunities v1"
     ],
