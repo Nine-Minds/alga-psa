@@ -256,7 +256,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 default_currency_code
             });
 
-            if (invoice_template_id !== client.invoice_template_id) {
+            if ((invoice_template_id || '') !== (client.invoice_template_id || '')) {
                 const templateResult = await setClientTemplateAsync(client.client_id, invoice_template_id?.trim() ? invoice_template_id : null);
                 if (isReturnedActionError(templateResult)) {
                     throw templateResult;
