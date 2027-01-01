@@ -11,15 +11,17 @@ import { createRequire } from 'node:module';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../test-utils/recordsImportHarness';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { INVOICE_COPY_RECIPIENTS_TABLE } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 
 const actor = vi.hoisted(() => ({ user: null as any }));
 const dbRef = vi.hoisted(() => ({ db: null as any }));
 
-vi.mock('@alga-psa/core/secrets', () => ({
+vi.mock('@alga-psa/core/secrets', async importOriginal => ({
+  ...(await importOriginal<any>()),
   getSecretProviderInstance: async () => ({ getAppSecret: async () => undefined, getTenantSecret: async () => undefined }),
-  getSecret: async (_n: string, e?: string, f = '') => (e ? process.env[e] : undefined) ?? f,
 }));
 vi.mock('@alga-psa/db', async importOriginal => {
   const real = await importOriginal<typeof import('@alga-psa/db')>();
@@ -34,7 +36,10 @@ vi.mock('@alga-psa/auth', async importOriginal => {
   getSession: async () => ({ user: { id: actor.user.user_id, tenant: actor.user.tenant, user_type: actor.user.user_type } }),
   getApiKeyUserOverride: () => null };
 });
-vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(async () => undefined) }));
+vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({
+  ...(await importOriginal<any>()),
+  publishWorkflowEvent: vi.fn(async () => undefined),
+}));
 vi.mock('@alga-psa/user-composition/actions', async importOriginal => {
   const real = await importOriginal<any>();
   return { ...real, getCurrentUser: async () => actor.user };
@@ -96,7 +101,7 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const before = await stored();
     actor.user = editor;
     expect(isRefused(await updateClient(clientId, { credit_limit: 999999 } as any))).toBe(true);
-    expect(isRefused(await updateClient(clientId, { client_name: 'BW renamed', payment_terms: 'net_90' } as any))).toBe(true);
+    expect(isRefused(await updateClient(clientId, { client_name: 'BW renamed', payment_terms: 'net_14' } as any))).toBe(true);
     expect(await stored()).toEqual(before);
   });
 
@@ -132,11 +137,11 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
   it('lets a user with billing:update change a billing field', async () => {
     const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
     actor.user = billingEditor;
-    const saved: any = await updateClient(clientId, { credit_limit: 750, payment_terms: 'net_60' } as any);
+    const saved: any = await updateClient(clientId, { credit_limit: 750, payment_terms: 'net_15' } as any);
     expect(saved?.client_id, JSON.stringify(saved)).toBe(clientId);
     const after = await stored();
     expect(Number(after.credit_limit)).toBe(750);
-    expect(after.payment_terms).toBe('net_60');
+    expect(after.payment_terms).toBe('net_15');
   });
 
   it('REST ClientService.update refuses a billing change without billing:update and allows it with', async () => {
@@ -150,7 +155,10 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const before = await stored();
     await expect(update(editor, { credit_limit: 12345 })).rejects.toThrow(/billing/i);
     expect((await stored()).credit_limit).toEqual(before.credit_limit);
-    await expect(update(editor, { notes: 'rest edit', credit_limit: Number(before.credit_limit) })).resolves.toBeTruthy();
+    // REST refuses a billing field that is present at all, even with the stored value.
+    await expect(update(editor, { notes: 'rest edit', credit_limit: Number(before.credit_limit) })).rejects.toMatchObject({ statusCode: 403 });
+    expect(await stored()).toEqual(before);
+    await expect(update(editor, { notes: 'rest edit' })).resolves.toBeTruthy();
     expect((await stored()).notes).toBe('rest edit');
     await expect(update(billingEditor, { credit_limit: 12345 })).resolves.toBeTruthy();
     expect(Number((await stored()).credit_limit)).toBe(12345);
@@ -199,47 +207,27 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
   };
   const row = (id: string) => db('clients').where({ tenant, client_id: id }).first();
 
-  it('CSV import refuses a billing change without billing:update, still imports the other row, and allows it with', async () => {
-    const { importClientsFromCSV } = await import('../../../../packages/clients/src/actions/clientActions');
-    const f = await importFixture('csv');
+  it('records import refuses a billing row without billing:update, still imports the other row, and allows it with', async () => {
+    useDirectDatabaseEndpoint();
+    const f = await importFixture('records');
     const beforeA = await row(f.a.id);
+    const run = (user: any, rows: Array<Record<string, unknown>>) => {
+      captureJobs();
+      return runImport(db, { tenant, userId: user.user_id, recordType: 'clients', rows, updateExisting: true });
+    };
 
-    actor.user = f.importer;
-    const results = await importClientsFromCSV([
-      { client_name: f.a.name, credit_limit: '9999', auto_invoice: 'true', notes: 'sneaky' },
+    const result = await run(f.importer, [
+      { client_name: f.a.name, payment_terms: 'net_14', notes: 'not stored' },
       { client_name: f.b.name, notes: 'imported note' },
-    ], true);
-    expect(results).toHaveLength(2);
-    expect(results[0].success).toBe(false);
-    expect(results[0].message).toMatch(/billing/i);
+    ]);
+    expect(result.rows.map((entry) => entry.outcome)).toEqual(['failed', 'updated']);
     expect(await row(f.a.id)).toEqual(beforeA);
-    expect(results[1].success, results[1].message).toBe(true);
     expect((await row(f.b.id)).notes).toBe('imported note');
 
-    actor.user = f.billingImporter;
-    const ok = await importClientsFromCSV([{ client_name: f.a.name, credit_limit: '9999', auto_invoice: 'true' }], true);
-    expect(ok[0].success, ok[0].message).toBe(true);
-    const after = await row(f.a.id);
-    expect(Number(after.credit_limit)).toBe(9999);
-    expect(after.auto_invoice).toBe(true);
-  });
-
-  it('import dialog rows that do not map auto_invoice update an auto-invoiced client without billing:update', async () => {
-    const { importClientsFromCSV } = await import('../../../../packages/clients/src/actions/clientActions');
-    const { buildClientImportRow } = await import('../../../../packages/clients/src/lib/clientCsvFields');
-    const f = await importFixture('dialog');
-    await db('clients').where({ tenant, client_id: f.a.id }).update({ auto_invoice: true });
-
-    actor.user = f.importer;
-    // Exactly what ClientsImportDialog sends for a CSV with only client_name and notes columns.
-    const results = await importClientsFromCSV([
-      buildClientImportRow({ client_name: f.a.name, notes: 'dialog note' }),
-    ], true);
-    expect(results[0].success, results[0].message).toBe(true);
-    const after = await row(f.a.id);
-    expect(after.notes).toBe('dialog note');
-    expect(after.auto_invoice).toBe(true);
-  });
+    const ok = await run(f.billingImporter, [{ client_name: f.a.name, payment_terms: 'net_14' }]);
+    expect(ok.rows.map((entry) => entry.outcome)).toEqual(['updated']);
+    expect((await row(f.a.id)).payment_terms).toBe('net_14');
+  }, 180_000);
 
   it('Xero CSV import refuses a billing_email change without billing:update, still updates the later row, and allows it with', async () => {
     const { XeroCsvClientSyncService } = await import('../../../../packages/integrations/src/services/xeroCsvClientSyncService');
@@ -264,5 +252,188 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(ok.errors).toEqual([]);
     expect(ok.updated).toBe(1);
     expect((await row(f.a.id)).billing_email).toBe('new@imp.example');
+  });
+
+  // Fresh client per case, with every billing value these cases look at.
+  const billedClient = async (label: string) => {
+    const name = `${label} ${randomUUID().slice(0, 6)}`;
+    const id = await createClient(db, tenant, name, { payment_terms: 'net_30', credit_limit: 500 });
+    const contactId = randomUUID();
+    await db('contacts').insert({ tenant, contact_name_id: contactId, client_id: id, full_name: 'Billing Contact', email: `bc-${contactId.slice(0, 8)}@bw.example` });
+    await db('clients').where({ tenant, client_id: id }).update({ billing_contact_id: contactId, billing_email: 'kept@bw.example', notes: 'old' });
+    return { id, name, contactId };
+  };
+  const seedTemplate = async () => {
+    const id = randomUUID();
+    await db('invoice_templates').insert({ tenant, template_id: id, name: `T ${id.slice(0, 6)}`, version: 1, templateAst: {} });
+    return id;
+  };
+  const copyList = (id: string) => db(INVOICE_COPY_RECIPIENTS_TABLE)
+    .where({ tenant, client_id: id }).orderBy('email').select('email', 'billing_profile_id');
+  // A client portal Admin of the given client: its portal role grants billing:update in the portal.
+  const portalAdmin = async (ofClient: { contactId: string }) => {
+    const id = await createUser(db, tenant, { user_type: 'client', username: `portal.${randomUUID().slice(0, 6)}`, contact_id: ofClient.contactId });
+    const role = await db('roles').where({ tenant, role_name: 'Admin', client: true }).first('role_id');
+    await grantRole(id, role.role_id);
+    const user = await db('users').where({ tenant, user_id: id }).first();
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    expect(await hasPermission(user, 'billing', 'update', db)).toBe(true);
+    return user;
+  };
+
+  it('keeps the billing contact and email when a billing user saves only an unrelated field', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('omitted');
+    actor.user = billingEditor;
+    const saved: any = await updateClient(c.id, { notes: 'only notes' } as any);
+    expect(saved?.client_id, JSON.stringify(saved)).toBe(c.id);
+    expect(await row(c.id)).toMatchObject({ notes: 'only notes', billing_contact_id: c.contactId, billing_email: 'kept@bw.example' });
+    // Clearing is still possible, by saying so.
+    await updateClient(c.id, { billing_contact_id: '', billing_email: null } as any);
+    expect(await row(c.id)).toMatchObject({ billing_contact_id: null, billing_email: null });
+  });
+
+  it('refuses the template and schedule actions to a client portal Admin holding the portal grant', async () => {
+    const { setClientTemplateAsync, updateClientBillingScheduleAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
+    const c = await billedClient('portal');
+    const before = await row(c.id);
+    actor.user = await portalAdmin(c);
+    await expect(setClientTemplateAsync(c.id, await seedTemplate())).rejects.toThrow(/billing/i);
+    await expect(updateClientBillingScheduleAsync({ clientId: c.id, billingCycle: 'quarterly', anchor: { dayOfMonth: 1, monthOfYear: 1 } }))
+      .rejects.toThrow(/billing/i);
+    expect(await row(c.id)).toEqual(before);
+  });
+
+  it('refuses every billing profile write without billing:update, and allows each with it', async () => {
+    const actions = await import('../../../../packages/clients/src/actions/clientBillingProfileActions');
+    const c = await billedClient('profiles');
+    const profiles = () => db('client_billing_profiles').where({ tenant, client_id: c.id }).orderBy('billing_profile_id');
+    actor.user = billingEditor;
+    const north: any = await actions.createClientBillingProfile({ clientId: c.id, name: 'North' });
+    const archived: any = await actions.createClientBillingProfile({ clientId: c.id, name: 'Old' });
+    await actions.archiveClientBillingProfile({ clientId: c.id, billingProfileId: archived.billing_profile_id });
+
+    const target = { clientId: c.id, billingProfileId: north.billing_profile_id };
+    const old = { clientId: c.id, billingProfileId: archived.billing_profile_id };
+    const writes: Array<[string, () => Promise<any>]> = [
+      ['create', () => actions.createClientBillingProfile({ clientId: c.id, name: 'South' })],
+      ['rename', () => actions.renameClientBillingProfile({ ...target, name: 'Renamed' })],
+      ['settings', () => actions.updateClientBillingProfileSettings({ ...target, settings: { po_number: 'PO-9' } })],
+      ['restore', () => actions.unarchiveClientBillingProfile(old)],
+      ['delete', () => actions.deleteClientBillingProfile(old)],
+      ['archive', () => actions.archiveClientBillingProfile(target)],
+      ['set default', () => actions.setDefaultClientBillingProfile(target)],
+    ];
+
+    const before = await profiles();
+    actor.user = editor;
+    for (const [name, write] of writes) expect(isRefused(await write()), name).toBe(true);
+    expect(await profiles()).toEqual(before);
+    // The preview stores nothing and keeps asking for client:update only.
+    const preview: any = await actions.previewClientBillingProfileCadenceChange({ ...target, settings: { billing_cycle: 'quarterly' } });
+    expect(preview?.permissionError).toBeUndefined();
+
+    actor.user = billingEditor;
+    // Delete last among the archived profile's cases; set default last, as a default cannot be archived.
+    for (const name of ['create', 'rename', 'settings', 'restore', 'archive', 'restore-target', 'delete', 'set default']) {
+      const write = name === 'restore-target'
+        ? () => actions.unarchiveClientBillingProfile(target)
+        : writes.find(([key]) => key === name)![1];
+      const result: any = await write();
+      expect(result?.permissionError ?? result?.actionError, name).toBeUndefined();
+    }
+    const after = await profiles();
+    expect(after.map((profile: any) => profile.name).sort()).toContain('South');
+    expect(after.find((profile: any) => profile.billing_profile_id === north.billing_profile_id))
+      .toMatchObject({ name: 'Renamed', po_number: 'PO-9', is_default: true });
+    expect(after.some((profile: any) => profile.billing_profile_id === archived.billing_profile_id)).toBe(false);
+  });
+
+  it('refuses the client and profile copy-recipient lists without billing:update', async () => {
+    const { saveInvoiceCopyRecipients } = await import('../../../../packages/clients/src/actions/invoiceCopyRecipientActions');
+    const { createClientBillingProfile } = await import('../../../../packages/clients/src/actions/clientBillingProfileActions');
+    const c = await billedClient('copies');
+    actor.user = billingEditor;
+    const profile: any = await createClientBillingProfile({ clientId: c.id, name: 'North' });
+    const lists = [
+      { clientId: c.id, recipients: [{ email: 'client-list@bw.example' }] },
+      { clientId: c.id, billingProfileId: profile.billing_profile_id, recipients: [{ email: 'profile-list@bw.example' }] },
+    ];
+    actor.user = editor;
+    for (const list of lists) expect(isRefused(await saveInvoiceCopyRecipients(list))).toBe(true);
+    expect(await copyList(c.id)).toEqual([]);
+    actor.user = billingEditor;
+    for (const list of lists) await saveInvoiceCopyRecipients(list);
+    expect((await copyList(c.id)).map((entry: any) => entry.email)).toEqual(['client-list@bw.example', 'profile-list@bw.example']);
+  });
+
+  it('stores the client, template and copy recipients together or not at all', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('combined');
+    const templateId = await seedTemplate();
+    const before = await row(c.id);
+    const change = { invoice_template_id: templateId, notes: 'combined' } as any;
+    const good = { invoiceCopyRecipients: [{ email: 'copy@bw.example' }] };
+    const unchanged = async () => {
+      expect(await row(c.id)).toEqual(before);
+      expect(await copyList(c.id)).toEqual([]);
+    };
+
+    actor.user = billingEditor;
+    const badRecipient: any = await updateClient(c.id, change, { invoiceCopyRecipients: [{ email: 'not-an-address' }] });
+    expect(badRecipient.actionError, JSON.stringify(badRecipient)).toBeTruthy();
+    await unchanged();
+
+    const badField: any = await updateClient(c.id, { ...change, payment_terms: 'no-such-term' }, good);
+    expect(badField.client_id, JSON.stringify(badField)).toBeUndefined();
+    await unchanged();
+
+    // The list needs billing:update even when no billing column changes, and portal users cannot send it.
+    actor.user = editor;
+    expect(isRefused(await updateClient(c.id, { notes: 'combined' } as any, good))).toBe(true);
+    expect(isRefused(await updateClient(c.id, {}, { invoiceCopyRecipients: [] }))).toBe(true);
+    actor.user = await portalAdmin(c);
+    expect(isRefused(await updateClient(c.id, {}, good))).toBe(true);
+    await unchanged();
+
+    actor.user = billingEditor;
+    const saved: any = await updateClient(c.id, change, good);
+    expect(saved?.client_id, JSON.stringify(saved)).toBe(c.id);
+    expect(await row(c.id)).toMatchObject({ invoice_template_id: templateId, notes: 'combined' });
+    expect((await copyList(c.id)).map((entry: any) => entry.email)).toEqual(['copy@bw.example']);
+  });
+
+  it('workflow clients.update needs billing:update from the publisher only when a billing value changes', async () => {
+    const { registerClientActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/clients');
+    const { getActionRegistryV2 } = await import('../../../../shared/workflow/runtime/registries/actionRegistry');
+    registerClientActions();
+    const action = getActionRegistryV2().get('clients.update', 1)!;
+
+    // The run acts as the publisher of the version it executes.
+    const runPublishedBy = async (publisher: any) => {
+      const workflowId = randomUUID();
+      const runId = randomUUID();
+      await db('workflow_definitions').insert({ tenant, workflow_id: workflowId, name: 'Edit client', payload_schema_ref: 'payload.Empty.v1', draft_definition: {} });
+      await db('workflow_definition_versions').insert({ tenant, workflow_id: workflowId, version: 1, definition_json: {}, published_by: publisher.user_id });
+      await db('workflow_runs').insert({ tenant, run_id: runId, workflow_id: workflowId, workflow_version: 1, status: 'RUNNING' });
+      return (clientIdToEdit: string, patch: Record<string, unknown>) => action.handler(
+        action.inputSchema.parse({ client_id: clientIdToEdit, patch }) as any,
+        { runId, tenantId: tenant, knex: db, stepPath: 'steps.edit', idempotencyKey: randomUUID(), attempt: 1, env: {}, nowIso: () => new Date().toISOString() } as any,
+      );
+    };
+
+    const c = await billedClient('workflow');
+    const before = await row(c.id);
+    const asEditor = await runPublishedBy(editor);
+    await expect(asEditor(c.id, { payment_terms: 'net_15' })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', message: expect.stringContaining('billing:update') });
+    await expect(asEditor(c.id, { email: 'other@bw.example' })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', message: expect.stringContaining('billing:update') });
+    expect(await row(c.id)).toEqual(before);
+
+    await asEditor(c.id, { payment_terms: 'net_30', email: 'kept@bw.example', notes: 'automated' });
+    expect(await row(c.id)).toMatchObject({ notes: 'automated', payment_terms: 'net_30', billing_email: 'kept@bw.example' });
+
+    const asBillingEditor = await runPublishedBy(billingEditor);
+    await asBillingEditor(c.id, { payment_terms: 'net_15', email: 'other@bw.example' });
+    expect(await row(c.id)).toMatchObject({ payment_terms: 'net_15', billing_email: 'other@bw.example' });
   });
 });

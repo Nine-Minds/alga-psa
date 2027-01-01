@@ -9,6 +9,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
+import { assertMspPermission } from './authHelpers';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
@@ -38,6 +39,7 @@ import type {
   ISO8601String,
   TaxSource,
   IClientTaxSettings,
+  IUserWithRoles,
 } from '@alga-psa/types';
 import {
   addTaxRate,
@@ -198,10 +200,11 @@ export const updateClientBillingScheduleAsync = withAuth(async (
   { tenant },
   input: UpdateClientBillingScheduleInput
 ): Promise<{ success: true }> => {
-  // billing_cycle and the anchor are client billing columns: changing the schedule needs billing:update, like updateClient.
-  if (!await hasPermission(user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action)) {
-    throw new Error('Permission denied: Cannot update client billing settings');
-  }
+  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
+  await assertMspPermission(
+    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+    'Permission denied: Cannot update client billing settings',
+  );
   const { knex } = await createTenantKnex();
 
   // Route through the shared cadence-change layer so the scalar, anchor, cycle
@@ -455,10 +458,11 @@ export const setClientTemplateAsync = withAuth(async (
   clientId: string,
   templateId: string | null
 ): Promise<void> => {
-  // invoice_template_id is a client billing column: changing it needs billing:update, like updateClient.
-  if (!await hasPermission(user, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action)) {
-    throw new Error('Permission denied: Cannot update client billing settings');
-  }
+  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
+  await assertMspPermission(
+    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
+    'Permission denied: Cannot update client billing settings',
+  );
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
