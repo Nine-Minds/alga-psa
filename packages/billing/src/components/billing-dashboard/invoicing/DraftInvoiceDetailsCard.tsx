@@ -309,7 +309,6 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             <DatePicker
               id="draft-invoice-date-input"
               label={t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
-              placeholder={t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.invoiceDate)}
@@ -326,7 +325,6 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             <DatePicker
               id="draft-due-date-input"
               label={t('common.labels.dueDate', { defaultValue: 'Due date' })}
-              placeholder={t('common.labels.dueDate', { defaultValue: 'Due date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.dueDate)}

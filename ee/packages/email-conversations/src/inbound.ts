@@ -7,6 +7,7 @@ import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import { prepareConversationReplyReopen } from './reopen';
 import { addEmailConversationCorrespondents, CHANNELS, mailboxAddress, ROUTES } from './storage';
 
 const RECEIPTS = 'email_conversation_inbound_receipts';
@@ -54,7 +55,8 @@ function structuredHeaders(rawMimeBase64: string | undefined): Record<string, st
 export function createInboundMatcher(
   publish: ReturnType<typeof bindInboundConversationPublisher>,
 ): TicketConversationInboundMatcher['match'] {
-  return async ({ tenantId, providerId, emailData, tokenCandidates, referenceIds, messageId, options }) => {
+  return async (input) => {
+    const { tenantId, providerId, emailData, tokenCandidates, referenceIds, messageId, options } = input;
     const hasReservedEvidence = tokenCandidates.length > 0 || referenceIds.some(isConversationReference);
     if (tokenCandidates.some((token) => !/^tc1:[0-9a-f]{64}$/.test(token))) return invalidEvidence;
     if (messageId && isConversationReference(messageId)) return invalidEvidence;
@@ -108,6 +110,19 @@ export function createInboundMatcher(
         return invalidEvidence;
       }
 
+      const { sanitizedText, sanitizedHtml } = parseEmailReply({
+        ...emailData.body,
+        text: emailData.body.textDerivedFromHtml ? '' : emailData.body.text,
+      }, {}, { preserveHtmlEntities: true });
+      const clean = (text: string) => text.replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
+      const body = clean(sanitizedText) || (sanitizedHtml ? clean(await htmlReplyToPlainText(sanitizedHtml)) : '');
+      // Unlocked on purpose: any AI call happens here. A missing destination is refused below.
+      const ticket = await db.table('conversations').where({
+        conversation_id: target.conversationId, kind: 'email', owner_type: 'ticket',
+      }).first('owner_id');
+      const reopen = ticket && await prepareConversationReplyReopen(trx, input,
+        { ticketId: ticket.owner_id, sender: sender.data, text: body });
+
       const channelKey = { conversation_id: target.conversationId, mailbox_id: target.mailboxId };
       const channel = await db.table(CHANNELS).where(channelKey).forUpdate().first('reference_chain', 'revision');
       const provider = await db.table('email_providers').where({ id: providerId }).forUpdate().first('mailbox', 'provider_type');
@@ -141,12 +156,6 @@ export function createInboundMatcher(
         return replay(existing, digest);
       }
 
-      const { sanitizedText, sanitizedHtml } = parseEmailReply({
-        ...emailData.body,
-        text: emailData.body.textDerivedFromHtml ? '' : emailData.body.text,
-      }, {}, { preserveHtmlEntities: true });
-      const clean = (text: string) => text.replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
-      const body = clean(sanitizedText) || (sanitizedHtml ? clean(await htmlReplyToPlainText(sanitizedHtml)) : '');
       const content = JSON.stringify(body.split(/\r?\n/).map((text) => ({
         type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
       })));
@@ -160,6 +169,7 @@ export function createInboundMatcher(
       await db.table('email_providers').where({ id: providerId }).whereNull('conversation_reply_accepted_at')
         .update({ conversation_reply_accepted_at: now });
       await receipts().where({ message_id: messageId }).update({ publication_id: operationId });
+      await reopen?.(receivingAddress.data);
       return accepted;
     };
     return withAdminTransaction((trx) => match(trx).catch(() => {

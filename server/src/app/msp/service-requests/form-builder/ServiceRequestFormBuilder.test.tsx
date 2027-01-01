@@ -576,3 +576,32 @@ describe('Form Studio publish', () => {
     ).toHaveTextContent('Pick a category first');
   });
 });
+
+describe('Form Studio date limits', () => {
+  const savedLimits = () =>
+    actions.replaceSchema.mock.calls.at(-1)?.[1].find((field: { key: string }) => field.key === 'start')?.validation;
+
+  it('stores a limit as yyyy-MM-dd, and an emptied one as no limit', async () => {
+    const user = userEvent.setup();
+    renderBuilder({
+      initialSchema: {
+        fields: [{ key: 'start', type: 'date', label: 'First day', validation: { maxDate: '2027-06-30' } }],
+      },
+    });
+    await user.click(canvasElement('start'));
+
+    const earliest = document.getElementById('service-request-form-builder-rule-minDate') as HTMLInputElement;
+    const latest = document.getElementById('service-request-form-builder-rule-maxDate') as HTMLInputElement;
+    expect(earliest.type).toBe('text');
+    expect(latest).toHaveValue('06/30/2027');
+
+    await user.click(earliest);
+    await user.keyboard('02/01/2026{Enter}');
+    await waitFor(() => expect(savedLimits()).toMatchObject({ minDate: '2026-02-01', maxDate: '2027-06-30' }), { timeout: 3000 });
+
+    await user.clear(latest);
+    await user.tab();
+    await waitFor(() => expect(savedLimits()?.maxDate || '').toBe(''), { timeout: 3000 });
+    expect(savedLimits().minDate).toBe('2026-02-01');
+  });
+});

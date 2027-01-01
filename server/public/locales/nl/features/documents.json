@@ -331,7 +331,8 @@
     "edit": "Bewerken",
     "upload": "Uploaden",
     "closePreview": "Voorbeeld sluiten",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "close": "Sluiten"
   },
   "card": {
     "noDate": "Geen datum",
@@ -350,6 +351,7 @@
     "connection": {
       "connected": "Verbonden",
       "connecting": "Verbinding maken",
+      "reconnecting": "Opnieuw verbinden",
       "disconnected": "Verbinding verbroken",
       "restoreFailed": "Kan gezamenlijk bewerken niet herstellen. Controleer uw verbinding en de toegang tot het document en laad daarna de editor opnieuw."
     },
@@ -378,6 +380,11 @@
       "notAnImage": "Alleen afbeeldingsbestanden kunnen in de editor worden ingevoegd",
       "noSession": "Meld u opnieuw aan om afbeeldingen te uploaden"
     }
+  },
+  "viewer": {
+    "empty": "Dit document is leeg.",
+    "degraded": "Sommige delen van dit document kunnen niet worden weergegeven. De leesbare tekst wordt getoond.",
+    "unreadable": "Dit document kan niet worden weergegeven. Leesbare tekst staat hieronder."
   },
   "form": {
     "errorsHeading": "Corrigeer de volgende fouten:",
