@@ -4,6 +4,7 @@ import { ManualInvoiceError } from '@alga-psa/billing/errors/manualInvoiceErrors
 import { invoiceGenerationActionErrorFrom } from '@alga-psa/billing/actions/invoiceGenerationActionErrors';
 import { recurringRunFailureFromThrown } from '@alga-psa/billing/actions/recurringBillingRunFailure';
 import { translateManualInvoiceFailure } from '@alga-psa/billing/components/billing-dashboard/manualInvoiceErrorTranslation';
+import enInvoicing from '../../../../public/locales/en/msp/invoicing.json';
 
 const run = {
   runId: 'run', tenantId: 'tenant', executionIdentityKey: 'window', executionWindowKind: 'client_cadence_window',
@@ -41,5 +42,44 @@ describe('tax configuration errors reach the user', () => {
 
     expect(translateManualInvoiceFailure(t, { code: 'INVALID_DEFAULT_TAX_RATE', message: 'x' })).toBe('translated');
     expect(t).toHaveBeenCalledWith('manualInvoices.errors.INVALID_DEFAULT_TAX_RATE', { defaultValue: 'x' });
+  });
+
+  const rate = { rate: 'New York Tax 8.875% (US-NY)', rateDate: '2024-06-01' };
+  it.each([
+    ['INVALID_DEFAULT_TAX_RATE', 'ended', 'INVALID_DEFAULT_TAX_RATE_ENDED'],
+    ['INVALID_DEFAULT_TAX_RATE', 'not_started', 'INVALID_DEFAULT_TAX_RATE_NOT_STARTED'],
+    ['INVALID_DEFAULT_TAX_RATE', 'inactive', 'INVALID_DEFAULT_TAX_RATE_INACTIVE'],
+    ['INVALID_DEFAULT_TAX_RATE', 'region_inactive', 'INVALID_DEFAULT_TAX_RATE_REGION_INACTIVE'],
+    ['INVALID_DEFAULT_TAX_RATE', 'currency', 'INVALID_DEFAULT_TAX_RATE_CURRENCY'],
+    ['NO_TAX_RATE', 'ended', 'NO_TAX_RATE_DEFAULT_ENDED'],
+    ['NO_TAX_RATE', 'inactive', 'NO_TAX_RATE_DEFAULT_INACTIVE'],
+    ['NO_TAX_RATE', 'currency', 'NO_TAX_RATE'],
+  ] as const)('%s for a %s default picks %s and keeps its code', (code, rateProblem, key) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const params = { region: 'US-NY', date: '2027-01-01', ...rate, rateProblem };
+    const error = new ManualInvoiceError(code, 'reason', params);
+    const t = vi.fn(() => 'translated');
+
+    translateManualInvoiceFailure(t, { code, params, message: 'reason' });
+
+    expect(t).toHaveBeenCalledWith(`manualInvoices.errors.${key}`, { ...params, defaultValue: 'reason' });
+    expect(invoiceGenerationActionErrorFrom(error)).toMatchObject({
+      messageKey: `msp/invoicing:manualInvoices.errors.${key}`,
+    });
+    expect(recurringRunFailureFromThrown(error, run)).toMatchObject({ code, params });
+    expect(enInvoicing.manualInvoices.errors[key]).toEqual(expect.any(String));
+  });
+
+  it('names the rate for an initializer error that reaches a recurring run', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new InvalidDefaultTaxRateError('Bad default', {
+      taxRateId: 'rate', label: rate.rate, regionCode: 'US-NY', problem: 'ended', date: rate.rateDate, source: 'tenant',
+    });
+
+    expect(recurringRunFailureFromThrown(error, run)).toMatchObject({
+      code: 'INVALID_DEFAULT_TAX_RATE',
+      errorMessage: expect.stringContaining(`${rate.rate} ended on ${rate.rateDate}`),
+      params: { ...rate, rateProblem: 'ended' },
+    });
   });
 });

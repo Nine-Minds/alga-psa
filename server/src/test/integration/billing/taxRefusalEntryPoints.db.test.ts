@@ -1,10 +1,27 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../packages/billing/src/actions/_dbTestUtils';
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
 import { createManualInvoice } from '../../../../../ee/server/src/lib/extensions/invoicingHostApi';
+import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
+
+// Invoice numbering is an authenticated action; the API caller's own checks are stubbed.
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth', async () => {
+  const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
+  return {
+    ...createAuthModuleMock(),
+    hasPermission: async () => true,
+    withAuth: (action: (...args: any[]) => unknown) => async (...args: unknown[]) => {
+      const { requireTenantId } = await import('@alga-psa/db');
+      const tenant = await requireTenantId();
+      return action({ user_id: 'api', tenant, user_type: 'internal' }, { tenant }, ...args);
+    },
+  };
+});
 
 // The API and extension entry points share the manual-invoice tax calculation:
 // an untaxable line is refused with its reason, and nothing is saved.
@@ -75,5 +92,180 @@ describe('tax refusal at the API and extension entry points (DB-backed)', () => 
 
     expect(result).toMatchObject({ success: false, error: expect.stringContaining('No active tax rate') });
     expect(await savedInvoices(clientId)).toEqual([]);
+  });
+});
+
+// A line with no region depends on the default rate: the client's own, else the
+// tenant's. When that rate cannot be used the save is refused and names it.
+describe('REST create when the default tax rate cannot be used (DB-backed)', () => {
+  const ENDED = '2024-06-01';
+
+  /** Every rate and default of the shared tenant, out of the way. */
+  beforeEach(async () => {
+    await db('tax_rates').where({ tenant }).update({ is_active: false, end_date: null });
+    await db('tenant_settings').where({ tenant }).update({ default_tax_rate_id: null });
+  });
+
+  async function addRegion(isActive = true): Promise<string> {
+    const regionCode = `T-${uuidv4().slice(0, 8)}`;
+    await db('tax_regions').insert({ tenant, region_code: regionCode, region_name: 'New York', is_active: isActive });
+    return regionCode;
+  }
+
+  async function addRate(overrides: Record<string, unknown> = {}) {
+    const regionCode = (overrides.region_code as string | undefined) ?? await addRegion();
+    const taxRateId = uuidv4();
+    await db('tax_rates').insert({
+      tenant, tax_rate_id: taxRateId, region_code: regionCode, tax_percentage: 8.875,
+      description: 'New York Tax', start_date: '2020-01-01', is_active: true, ...overrides,
+    });
+    return { taxRateId, regionCode, label: `New York Tax 8.875% (${regionCode})` };
+  }
+
+  const setTenantDefault = (taxRateId: string) => db('tenant_settings')
+    .insert({ tenant, default_tax_rate_id: taxRateId })
+    .onConflict('tenant').merge({ default_tax_rate_id: taxRateId });
+
+  async function addSettingsRow(clientId: string, reverseCharge = false) {
+    const profileId = await db.transaction((trx) => ensureClientDefaultBillingProfile(trx, tenant, clientId));
+    await db('client_tax_settings').insert({
+      tenant, client_id: clientId, billing_profile_id: profileId, is_reverse_charge_applicable: reverseCharge,
+    });
+  }
+
+  const setClientDefault = (clientId: string, taxRateId: string) => db('client_tax_rates')
+    .insert({ tenant, client_id: clientId, tax_rate_id: taxRateId, is_default: true });
+
+  /** POST /api/v1/invoices with one $100.00 taxable line and no region. */
+  function createRest(clientId: string) {
+    const service = new InvoiceService();
+    vi.spyOn(service as any, 'assertInvoicePermission').mockResolvedValue(undefined);
+    return runWithTenant(tenant, () => service.create(
+      { client_id: clientId, items: [{ description: 'Work', quantity: 1, unit_price: 10000 }] } as any,
+      { tenant, userId, user: { user_id: userId } } as any,
+    ));
+  }
+
+  async function expectTax(clientId: string, tax: number) {
+    await createRest(clientId);
+    const invoices = await savedInvoices(clientId);
+    expect(invoices.map((invoice: any) => Number(invoice.tax))).toEqual([tax]);
+  }
+
+  async function expectRefusal(clientId: string, details: Record<string, unknown>, message: string) {
+    await expect(createRest(clientId)).rejects.toMatchObject({
+      statusCode: 422, details, message: expect.stringContaining(message),
+    });
+    expect(await savedInvoices(clientId)).toEqual([]);
+  }
+
+  it.each([
+    ['ended', { end_date: ENDED }, `ended on ${ENDED}`],
+    ['inactive', { is_active: false }, 'is inactive'],
+    ['not_started', { start_date: '2099-01-01' }, 'does not start until 2099-01-01'],
+    ['currency', { currency_code: 'EUR' }, "does not apply to this invoice's currency"],
+  ])('refuses a tenant default that is %s, for a client with a settings row and no default', async (problem, overrides, reason) => {
+    const rate = await addRate(overrides);
+    await setTenantDefault(rate.taxRateId);
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+
+    await expectRefusal(clientId, { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label, rateProblem: problem },
+      `The default tax rate ${rate.label} ${reason}`);
+  });
+
+  it('refuses a tenant default in a switched-off region, and names it without a settings row too', async () => {
+    const rate = await addRate({ region_code: await addRegion(false) });
+    await setTenantDefault(rate.taxRateId);
+    const clientId = await seedClient();
+
+    await expectRefusal(clientId, { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label, rateProblem: 'region_inactive' },
+      'is in an inactive tax region');
+  });
+
+  it('taxes at the newer rate of the region when the tenant default has ended', async () => {
+    const old = await addRate({ end_date: ENDED });
+    await addRate({ region_code: old.regionCode, tax_percentage: 10, start_date: ENDED });
+    await setTenantDefault(old.taxRateId);
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+
+    await expectTax(clientId, 1000);
+  });
+
+  it('refuses when no default is set and the rate in use has ended', async () => {
+    const rate = await addRate({ end_date: ENDED });
+    const clientId = await seedClient();
+
+    await expectRefusal(clientId, { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label },
+      `${rate.label} ended on ${ENDED}`);
+  });
+
+  it("refuses a client default that has ended and names the rate", async () => {
+    const rate = await addRate({ end_date: ENDED });
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+    await setClientDefault(clientId, rate.taxRateId);
+
+    await expectRefusal(clientId, { code: 'NO_TAX_RATE', region: rate.regionCode, rate: rate.label },
+      `This client's default rate, ${rate.label}, ended on ${ENDED}.`);
+  });
+
+  it('saves with tax when the region of an ended client default has a newer rate', async () => {
+    const old = await addRate({ end_date: ENDED });
+    await addRate({ region_code: old.regionCode, tax_percentage: 10, start_date: ENDED });
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+    await setClientDefault(clientId, old.taxRateId);
+
+    await expectTax(clientId, 1000);
+  });
+
+  it('taxes a client with a settings row but no default at the valid tenant default', async () => {
+    const rate = await addRate({ tax_percentage: 10 });
+    await setTenantDefault(rate.taxRateId);
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+
+    await expectTax(clientId, 1000);
+  });
+
+  it.each([
+    ['there are no usable or ended rates at all', async () => seedClient()],
+    ['every rate is switched off, even past its end date', async () => {
+      await addRate({ is_active: false, end_date: ENDED });
+      return seedClient();
+    }],
+    ['the only rate has not started', async () => {
+      await addRate({ start_date: '2099-01-01' });
+      return seedClient();
+    }],
+    ['the client is exempt', async () => {
+      const rate = await addRate({ end_date: ENDED });
+      await setTenantDefault(rate.taxRateId);
+      const clientId = await seedClient();
+      await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: true });
+      return clientId;
+    }],
+    ['the client is reverse charge', async () => {
+      const rate = await addRate({ end_date: ENDED });
+      await setTenantDefault(rate.taxRateId);
+      const clientId = await seedClient();
+      await addSettingsRow(clientId, true);
+      return clientId;
+    }],
+  ])('saves $0 when %s', async (_name, arrange) => {
+    await expectTax(await arrange(), 0);
+  });
+
+  it('still creates a client while every rate has expired', async () => {
+    await addRate({ end_date: ENDED });
+
+    const client = await db.transaction((trx) => createClientWithDefaults(
+      trx, tenant, { client_name: `Created ${uuidv4().slice(0, 8)}` } as any, { initializeTax: true } as any,
+    ));
+
+    expect(await db('client_tax_settings').where({ tenant, client_id: client.client_id })).toHaveLength(1);
+    expect(await db('client_tax_rates').where({ tenant, client_id: client.client_id })).toEqual([]);
   });
 });

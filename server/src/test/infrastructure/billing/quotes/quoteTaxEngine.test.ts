@@ -707,7 +707,7 @@ describe('One tax engine: quotes and invoices', () => {
         ]) {
           await expect(convert()).rejects.toMatchObject({
             code: 'INVALID_DEFAULT_TAX_RATE',
-            message: expect.stringMatching(/location-specific association|default tax rate is no longer valid/),
+            message: expect.stringMatching(/location-specific association|The default tax rate .+ is inactive/),
           });
         }
         expect(await invoiceCount()).toBe(invoicesBefore);
@@ -853,6 +853,69 @@ describe('One tax engine: quotes and invoices', () => {
         expect(await engineTax(clientId)).toMatchObject({ resolved: true, taxAmount: 1000 });
         expect((await associationRows(clientId))[0].is_default).toBe(false);
       });
+    });
+  });
+
+  describe('a default tax rate that has ended', () => {
+    const ENDED = '2026-01-01';
+
+    async function endedDefault() {
+      await addRegion('QTX-END', 'Ended region');
+      const rateId = await addRate({ region_code: 'QTX-END', tax_percentage: 10, end_date: ENDED, description: 'Old Tax' });
+      await makeDefaultRate(rateId);
+    }
+
+    const invoiceCount = async () => Number((await db()('invoices').where({ tenant: tenant() }).count('* as n').first())!.n);
+
+    it.each([
+      ['billing', (quoteId: string) => convertQuoteToDraftInvoice(db(), tenant(), quoteId)],
+      ['workflow worker', (quoteId: string) => workerConvertQuoteToDraftInvoice(db(), tenant(), quoteId)],
+    ])('refuses %s conversion by name and leaves the quote unconverted', async (_name, convert) => {
+      await endedDefault();
+      const { quoteId, items } = await createQuote([{ unit_price: 10000 }], 'accepted');
+      const before = await invoiceCount();
+
+      await recalculateQuoteFinancials(db(), tenant(), quoteId);
+      expect((await readItem(items[0].quote_item_id)).tax_unresolved).toBe(true);
+      await expect(convert(quoteId)).rejects.toMatchObject({
+        code: 'INVALID_DEFAULT_TAX_RATE',
+        message: expect.stringContaining(`Old Tax 10% (QTX-END) ended on ${ENDED}`),
+        params: { rate: 'Old Tax 10% (QTX-END)', rateProblem: 'ended', rateDate: ENDED },
+      });
+
+      expect(await invoiceCount()).toBe(before);
+      expect((await Quote.getById(db(), tenant(), quoteId))!.converted_invoice_id ?? null).toBeNull();
+    });
+
+    it('taxes the quote at the newer rate of the region, as an invoice does', async () => {
+      await endedDefault();
+      await addRate({ region_code: 'QTX-END', tax_percentage: 12, start_date: ENDED });
+      const { quoteId, items } = await createQuote([{ unit_price: 10000 }]);
+
+      await recalculateQuoteFinancials(db(), tenant(), quoteId);
+
+      const row = await readItem(items[0].quote_item_id);
+      expect([Number(row.tax_amount), row.tax_unresolved]).toEqual([1200, false]);
+      expect(await calculateTaxForAmount(db(), tenant(), {
+        clientId: context.clientId, netAmount: 10000, date: QUOTE_DATE,
+      })).toMatchObject({ resolved: true, taxAmount: 1200 });
+    });
+
+    it('does not refuse a quote dated before a default that has since started', async () => {
+      await addRegion('QTX-NEW', 'New region');
+      await makeDefaultRate(await addRate({ region_code: 'QTX-NEW', tax_percentage: 10, start_date: '2026-06-01' }));
+
+      expect(await calculateTaxForAmount(db(), tenant(), {
+        clientId: context.clientId, netAmount: 10000, date: QUOTE_DATE,
+      })).toEqual({ resolved: true, taxAmount: 0, taxRate: 0 });
+    });
+
+    it('does not flag a zero amount', async () => {
+      await endedDefault();
+
+      expect(await calculateTaxForAmount(db(), tenant(), {
+        clientId: context.clientId, netAmount: 0, date: QUOTE_DATE,
+      })).toEqual({ resolved: true, taxAmount: 0, taxRate: 0 });
     });
   });
 });
