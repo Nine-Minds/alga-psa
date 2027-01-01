@@ -1039,7 +1039,7 @@ export function ContactPortalTab({
                                 defaultValue: 'This contact is inactive, so the link cannot be used. Reactivate the contact, then send a new invitation.',
                               })
                               : t('contactPortalTab.history.unusable.emailChanged', {
-                                defaultValue: 'This invitation was sent to an address the contact no longer has, so the link no longer works. Resend it to mail a new link to the contact\'s current address.',
+                                defaultValue: 'This link expired because it was sent to a previous main email. Resend the invitation to send a new link to the current main email.',
                               })}
                           </div>
                         )}

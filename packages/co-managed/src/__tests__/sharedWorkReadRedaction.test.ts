@@ -57,6 +57,7 @@ describe('getCoManagedSharedWorkSummary whole-task redaction', () => {
     policy.redactedFields = ['projects'];
     const { fields } = await getCoManagedSharedWorkSummary(fixture.db, actor, resource);
     expect(fields).not.toHaveProperty('project');
-    expect(fields).toMatchObject({ task_name: 'Private task', wbs_code: '1.2', phase: { name: 'Build' } });
+    expect(fields).not.toHaveProperty('wbs_code');
+    expect(fields).toMatchObject({ task_name: 'Private task', phase: { name: 'Build' } });
   });
 });

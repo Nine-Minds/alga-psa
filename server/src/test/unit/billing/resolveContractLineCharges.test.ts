@@ -8,6 +8,15 @@ import type {
   TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
 
+import {
+  PERIOD_VALUE_FAMILIES,
+  PERIOD_VALUE_TAX_CONTEXT,
+  projectLinePeriodValues,
+  resolveRecurringPeriodCents,
+} from "@alga-psa/billing/lib/billing/chargeResolution/projectRecurringPeriodValue";
+import { normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients/billingCycleAnchors";
+import type { BillingCycleType } from "@alga-psa/types";
+
 const TIMING = {
   servicePeriodStart: "2026-07-01",
   servicePeriodEnd: "2026-08-01",
@@ -318,5 +327,71 @@ describe("poolCoverage", () => {
     expect(resolvePoolForService(pools, configured, "svc-a")?.poolId).toBe("pool-1");
     expect(resolvePoolForService(pools, configured, "svc-other")).toBeNull();
     expect(coveredServiceIds(pools, ["svc-a"])).toEqual(["svc-a", "svc-x"]);
+  });
+});
+
+describe("recurring period value projection", () => {
+  const schedule = (billingCycle: BillingCycleType) => ({
+    billingCycle, anchor: normalizeAnchorSettingsForCycle(billingCycle, {}),
+  });
+
+  it.each([
+    { priceRate: 25000, periodCents: 75000, before: 25000, after: 75000, acknowledge: true },
+    { priceRate: 0, periodCents: 0, before: 0, after: 0, acknowledge: false },
+    { priceRate: null, periodCents: null, before: null, after: null, acknowledge: true },
+  ])("prices a quarterly-to-monthly license with rate $priceRate", async (example) => {
+    const line = {
+      tenant: "t", contract_id: "contract-1", client_id: "c", client_contract_id: "cc",
+      contract_line_id: "cl-1", client_contract_line_id: "cl-1", contract_line_type: "License",
+      cadence_owner: "client" as const, billing_frequency: "annually", billing_timing: "arrears" as const,
+      start_date: "2026-01-01", end_date: null, is_active: true, currency_code: "GBP",
+      coverage_start_date: "2026-08-12", coverage_end_date: "2026-08-20",
+    };
+    const { source } = fakeSource({ services: [] });
+    Object.assign(source.line, {
+      tenantId: line.tenant, clientId: line.client_id, clientContractLineId: line.contract_line_id,
+      contractLineType: line.contract_line_type, currencyCode: line.currency_code,
+    });
+    source.recurringQuantity = async (kind, timing) => kind === "license" ? {
+      facts: {
+        kind, line: source.line, client: { clientId: "c" }, timing,
+        services: [{
+          serviceId: "license-1", serviceName: "Support license", serviceQuantity: 3,
+          priceRate: example.priceRate,
+        }],
+      },
+      taxContext: PERIOD_VALUE_TAX_CONTEXT,
+    } : null;
+
+    await expect(projectLinePeriodValues({
+      line, asOf: "2026-08-01", current: schedule("quarterly"), proposed: schedule("monthly"),
+      cadenceBlock: null, contractPeriod: () => null, transitionRecords: [],
+      transitionTiming: () => { throw new Error("No transition expected"); },
+      resolveCharges: (period, timings) => {
+        expect(period).toEqual({ start: "2026-08-12", end: "2026-08-20" });
+        expect(timings.line).toMatchObject({
+          servicePeriodStartExclusive: "2026-08-12",
+          servicePeriodEndExclusive: "2026-08-20",
+          coverageRatio: 1,
+        });
+        source.resolveTiming = async ({ stream }) => {
+          const timing = timings[stream];
+          return timing ? { status: "due", timing } : { status: "not-due" };
+        };
+        source.fixed = async () => null;
+        return resolveContractLineCharges(source, { families: PERIOD_VALUE_FAMILIES, pools: "ignore" });
+      },
+    })).resolves.toMatchObject({
+      affected: true, cadenceOwner: "client", currencyCode: "GBP",
+      current: { frequency: "quarterly", periodCents: example.periodCents, monthlyCents: example.before },
+      proposed: { frequency: "monthly", periodCents: example.periodCents, monthlyCents: example.after },
+      requiresAcknowledgement: example.acknowledge,
+    });
+  });
+
+  it("propagates unexpected resolver failures instead of labeling them unavailable", async () => {
+    await expect(resolveRecurringPeriodCents(async () => {
+      throw new Error("database connection closed");
+    })).rejects.toThrow("database connection closed");
   });
 });

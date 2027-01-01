@@ -1563,6 +1563,7 @@
         "duplicate-customer-in-input": "Derselbe Stripe-Kunde erscheint in mehr als einer Zeile",
         "duplicate-profile-in-input": "Dasselbe Abrechnungsprofil erscheint mit mehr als einem Stripe-Kunden",
         "customer-claimed-by-other": "Der Stripe-Kunde ist bereits einem anderen Kunden oder Abrechnungsprofil zugeordnet",
+        "customer-import-in-progress": "Dieser Stripe-Kunde wird gerade von jemand anderem importiert. Versuchen Sie es gleich noch einmal.",
         "customer-metadata-owned-by-other": "Die Metadaten des Stripe-Kunden nennen einen anderen Mandanten, Kunden oder ein anderes Abrechnungsprofil",
         "profile-mapped-to-other-customer": "Dieses Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden",
         "client-not-found": "Kunde nicht gefunden",

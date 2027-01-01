@@ -80,6 +80,7 @@ export interface IBoard extends TenantEntity {
 
   // Inbound reply reopen policy
   inbound_reply_reopen_enabled?: boolean;
+  inbound_reply_reopen_email_conversations_enabled?: boolean;
   inbound_reply_reopen_cutoff_hours?: number;
   inbound_reply_reopen_status_id?: string | null;
   inbound_reply_ai_ack_suppression_enabled?: boolean;

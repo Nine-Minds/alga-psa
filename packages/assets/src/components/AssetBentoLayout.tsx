@@ -626,7 +626,7 @@ export function AssetBentoLayout({
             id="asset-bento-vitals"
             title={t('assetBento.liveVitals', { defaultValue: 'Live vitals' })}
             icon={<Activity className="h-4 w-4" />}
-            subtitle={rmmData?.last_check_in ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(rmmData.last_check_in, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
+            subtitle={(rmmData?.last_check_in ?? asset.last_seen_at) ? `${t('assetBento.checkedIn', { defaultValue: 'Checked in' })} ${formatAge(rmmData?.last_check_in ?? asset.last_seen_at, now, t)}` : t('assetBento.neverCheckedIn', { defaultValue: 'Never checked in' })}
           >
             <div className="space-y-field">
               <BentoGauge percent={rmmData?.cpu_utilization_percent} label={t('assetBento.cpu', { defaultValue: 'CPU' })} />
