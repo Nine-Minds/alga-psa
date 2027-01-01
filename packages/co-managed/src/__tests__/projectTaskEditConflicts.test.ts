@@ -14,8 +14,8 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ tenantJoin: () => undefined,
   return builder;
 } }) }));
 vi.mock('../projectTaskGate', () => ({ assertCoManagedProjectWorkServed: async () => undefined }));
-vi.mock('../sharedWork', () => ({ withCoManagedSharedWork: async (_db: any, actor: any, resource: any, action: string, work: any) =>
-  work({ trx: {}, actor, resource, action, redactedFields: state.redactedFields }) }));
+vi.mock('../sharedWork', async importOriginal => ({ ...(await importOriginal<object>()), withCoManagedSharedWork: async (_db: any, actor: any, resource: any, action: string, work: any) =>
+  work({ trx: {}, actor, resource, action, redactedFields: state.redactedFields, readRedactedFields: state.redactedFields, updateRedactedFields: [] }) }));
 vi.mock('../projectTaskAudit', () => ({ coManagedRequestHash: () => 'hash', findCoManagedTaskReplay: async () => null, recordCoManagedTaskAudit: async () => undefined }));
 
 import { editCoManagedProjectTask, CoManagedTaskEditError } from '../projectTaskEditing';

@@ -32,6 +32,10 @@ const SEEDED_TENANT_DISCOVERY_REASON = 'seeded test tenant discovery before tena
 let gmailListMessagesSinceMock = vi.fn();
 let gmailGetMessageDetailsMock = vi.fn();
 let microsoftGetMessageDetailsMock = vi.fn();
+/** Embedded images are checked by content, so their fixtures must be real image bytes. */
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 let microsoftDownloadMessageSourceMock = vi.fn(async (_messageId: string) => Buffer.from('From: sender@example.com\r\n\r\nmessage source'));
 const enqueueUnifiedInboundEmailQueueJobMock = vi.fn(async () => ({
   job: { jobId: 'test-enqueued-job' },
@@ -833,7 +837,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       subject,
       body: {
         text: 'Google inbound body',
-        html: `<p>Body<img src="data:image/png;base64,${Buffer.from('gmail-embedded').toString('base64')}" /></p>`,
+        html: `<p>Body<img src="data:image/png;base64,${PNG_BASE64}" /></p>`,
       },
       attachments: [
         {
@@ -1172,7 +1176,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         messageId,
         text: 'MS inbound body',
-        html: `<p>Body<img src="data:image/png;base64,${Buffer.from('ms-embedded').toString('base64')}" /></p>`,
+        html: `<p>Body<img src="data:image/png;base64,${PNG_BASE64}" /></p>`,
         attachment: {
           name: 'ms-regular.txt',
           contentType: 'text/plain',
@@ -1245,8 +1249,8 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     process.env.IMAP_INBOUND_EMAIL_IN_APP_PROCESSING_ENABLED = 'true';
 
     const regularAttachmentBase64 = Buffer.from('regular-attachment-body').toString('base64');
-    const embeddedDataBase64 = Buffer.from('embedded-image-body').toString('base64');
-    const embeddedDecodedSize = Buffer.from('embedded-image-body').length;
+    const embeddedDataBase64 = PNG_BASE64;
+    const embeddedDecodedSize = Buffer.from(PNG_BASE64, 'base64').length;
     const rawMimeBase64 = Buffer.from('From: sender@example.com\r\n\r\nbody').toString('base64');
     const subject = `IMAP artifacts subject ${uuidv4().slice(0, 6)}`;
     const messageId = `imap-artifacts-${uuidv4()}@example.com`;
@@ -1333,7 +1337,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     process.env.IMAP_INBOUND_EMAIL_IN_APP_PROCESSING_ENABLED = 'true';
 
     const regularAttachmentBase64 = Buffer.from('duplicate-regular-attachment').toString('base64');
-    const embeddedDataBase64 = Buffer.from('duplicate-embedded-image').toString('base64');
+    const embeddedDataBase64 = PNG_BASE64;
     const rawMimeBase64 = Buffer.from('From: sender@example.com\r\n\r\nduplicate-body').toString('base64');
     const subject = `IMAP duplicate artifacts ${uuidv4().slice(0, 6)}`;
     const messageId = `imap-dupe-${uuidv4()}@example.com`;

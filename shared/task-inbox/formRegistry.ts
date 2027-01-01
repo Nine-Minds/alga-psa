@@ -290,7 +290,7 @@ export class FormRegistry {
       }
       
       // Update status
-      return FormDefinitionModel.updateStatus(knex, tenant, formId, version, status);
+      return await FormDefinitionModel.updateStatus(knex, tenant, formId, version, status);
     } catch (error) {
       console.error(`Error updating status for form ${formId}:`, error);
       throw error;
@@ -342,7 +342,7 @@ export class FormRegistry {
     } = {}
   ): Promise<{ total: number; forms: IFormDefinition[] }> {
     try {
-      return FormDefinitionModel.search(
+      return await FormDefinitionModel.search(
         knex,
         tenant,
         {
@@ -368,7 +368,7 @@ export class FormRegistry {
     formId: string
   ): Promise<IFormDefinition[]> {
     try {
-      return FormDefinitionModel.getAllVersions(knex, tenant, formId);
+      return await FormDefinitionModel.getAllVersions(knex, tenant, formId);
     } catch (error) {
       console.error(`Error getting versions for form ${formId}:`, error);
       throw error;
@@ -384,7 +384,7 @@ export class FormRegistry {
     category: string
   ): Promise<IFormDefinition[]> {
     try {
-      return FormDefinitionModel.getByCategory(knex, tenant, category);
+      return await FormDefinitionModel.getByCategory(knex, tenant, category);
     } catch (error) {
       console.error(`Error getting forms for category ${category}:`, error);
       throw error;
@@ -399,7 +399,7 @@ export class FormRegistry {
     tenant: string
   ): Promise<string[]> {
     try {
-      return FormDefinitionModel.getAllCategories(knex, tenant);
+      return await FormDefinitionModel.getAllCategories(knex, tenant);
     } catch (error) {
       console.error('Error getting form categories:', error);
       throw error;

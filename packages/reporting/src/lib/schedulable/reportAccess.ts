@@ -18,7 +18,7 @@ import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess, resolveRosterScope } from '../../catalog/assertReportAccess';
 import { ClientScopeRefusedError } from '../reports/clientScope/refusal';
-import type { ReportId } from '../../catalog/reportCatalog';
+import { reportScopeResources, type ReportId } from '../../catalog/reportCatalog';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import type { ProductCode, TenantTier, IUserWithRoles } from '@alga-psa/types';
 import { resolveReportClientScope } from '../reports/clientScope/reportClientScope';
@@ -136,6 +136,7 @@ export async function checkScheduledReportAccess(
   const scope = await resolveReportClientScope(knex, {
     tenant,
     user,
+    resources: reportScopeResources(entry),
     requestCache: input.caches?.authorization,
   });
   if (report.perClient) {

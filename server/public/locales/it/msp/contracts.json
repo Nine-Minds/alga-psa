@@ -2610,7 +2610,15 @@
       "title": "Attività prevista",
       "useRecent": "Usa la media degli ultimi 3 periodi di fatturazione",
       "varyByPeriod": "Imposta l'attività per ogni fattura",
-      "zeroActivity": "Questo servizio non contribuisce con nulla finché l'attività prevista non è maggiore di zero."
+      "zeroActivity": "Questo servizio non contribuisce con nulla finché l'attività prevista non è maggiore di zero.",
+      "advanceTiming": "Anticipata",
+      "arrearsTiming": "Posticipata",
+      "entriesPerPeriod": "Registrazioni per periodo",
+      "afterHoursPercent": "% fuori orario",
+      "historyLoaded": "Attività storica caricata",
+      "invalidEntries": "Inserisci un numero intero positivo.",
+      "invalidAfterHours": "Inserisci una percentuale da 0 a 100.",
+      "shapeHint": "La distribuzione si applica a ogni periodo. I campi vuoti usano una sola registrazione e il tasso di consumo normale del pacchetto."
     },
     "compare": {
       "added": "Aggiunto",
@@ -2647,6 +2655,7 @@
       "clientRequired": "Seleziona un cliente prima di simulare.",
       "historyRequiresClient": "Le ipotesi storiche richiedono uno scenario associato a un cliente reale. Scegli un cliente per questa simulazione, poi riprova.",
       "invalidReplayRange": "L'intervallo di riproduzione non è valido. Scegli un intervallo che termini dopo il suo inizio e non copra più di 120 periodi di fatturazione.",
+      "invalidActivityShape": "Il profilo di attività non è valido. Usa un numero intero positivo di registrazioni per periodo e una percentuale fuori orario da 0 a 100.",
       "scenarioInvalid": "Questo scenario non può essere simulato perché la sua configurazione è incompleta. Ricarica la pagina e riprova.",
       "scenarioReferenceInvalid": "Questo scenario fa riferimento a qualcosa che non è più disponibile, come una riga di contratto, un servizio, un'aliquota fiscale o una sede del cliente. Ricarica la pagina per ripartire dal contratto attuale.",
       "horizonTooLong": "Una simulazione può coprire al massimo {{maxPeriods}} periodi di fatturazione interi. Scegli un orizzonte più breve.",
@@ -2864,7 +2873,22 @@
         "timing": "Tempistica",
         "minimum": "Minimo",
         "maximum": "Massimo"
-      }
+      },
+      "editPool": "Modifica pacchetto incluso",
+      "sharedPoolHint": "Queste condizioni si applicano a tutti i servizi del pacchetto.",
+      "poolOveragePerHour": "Superamento per ora ({{currency}})",
+      "poolOveragePerUnit": "Superamento per unità ({{currency}})",
+      "poolRollover": "Riporta la quota non utilizzata",
+      "applyPoolEdit": "Applica alla simulazione",
+      "poolEditChanged": "Il pacchetto del servizio selezionato è cambiato. Riapri l'editor del pacchetto.",
+      "poolEditUnavailable": "Il pacchetto di questo servizio non può essere modificato qui. Controlla la sua configurazione.",
+      "saveScenario": "Salva scenario",
+      "reloadScenario": "Carica scenario salvato",
+      "savedInTab": "Scenario salvato in questa scheda.",
+      "saveFailed": "Questo browser non è riuscito a salvare lo scenario.",
+      "noSavedScenario": "In questa scheda non c'è uno scenario salvato per questo contratto.",
+      "reloaded": "Scenario salvato caricato.",
+      "reloadFailed": "Questo browser non è riuscito a caricare lo scenario salvato."
     },
     "timeline": {
       "deltaDown": "−{{amount}} rispetto al contratto corrente",
