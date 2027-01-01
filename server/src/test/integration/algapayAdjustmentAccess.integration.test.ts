@@ -1582,6 +1582,40 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect((await rows()).adjustments).toEqual([]);
   });
 
+  it('accepts and reserves a new repayment once when admission is open', async () => {
+    const original = await request(quoteInput(fixture, 'repayment'));
+    const outside = await outsideLedger();
+    const receipt = await submitAlgaPayAdjustmentAction(original);
+    expect(receipt).toMatchObject({ kind: 'reserved', legs: [{ kind: 'cash', amount: 15000 }] });
+    const stored = await rows();
+    expect(stored.adjustments).toHaveLength(1);
+    expect(stored.legs).toMatchObject([{ kind: 'cash' }]);
+    expect(stored.attempts).toHaveLength(1);
+    expect(stored.commands).toMatchObject([{ operation: 'refund.create', idempotency_key: stored.legs[0].leg_id }]);
+
+    expect(await submitAlgaPayAdjustmentAction(original)).toEqual(receipt);
+    expect(await submitAlgaPayAdjustmentAction({ ...original, reason: 'Changed reason' }))
+      .toHaveProperty('messageKey', `${key}.submissionConflict`);
+    if (!('kind' in receipt) || receipt.kind !== 'reserved') throw new Error('Expected a repayment reservation');
+    expect(await authorizeAlgaPayAdjustmentOperation(db, user, fixture.tenant, {
+      kind: 'convert', adjustmentId: receipt.adjustmentId, legId: receipt.legs[0].legId,
+    })).toBe(false);
+    expect(await rows()).toEqual(stored);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
+  it('refuses a new repayment and writes nothing while admission is closed', async () => {
+    const original = await request(quoteInput(fixture, 'repayment'));
+    const before = await rows();
+    const outside = await outsideLedger();
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
+    expect(await rows()).toEqual(before);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
   it('requires live staff scope and both permissions to convert the current definitively failed cash attempt', async () => {
     const accepted = await submitAlgaPayAdjustmentAction(await request(quoteInput(fixture, 'refund')));
     if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected a refund reservation');

@@ -138,13 +138,13 @@ export async function listAutopayReconcileWork() {
 
 export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string }): Promise<void> {
   const knex = await getConnection();
-  const { owner } = await resolveInvoiceCollectionOwner({
+  const resolution = await resolveInvoiceCollectionOwner({
     tenantId: input.tenantId,
     invoiceId: input.invoiceId,
     purpose: 'autopay',
     knex,
   });
-  if (!ownerPermitsDirectAutopay(owner)) return;
+  if (!ownerPermitsDirectAutopay(resolution)) return;
   const client = await getTemporalClient();
   try {
     await client.workflow.start('invoiceAutopayWorkflow', {
