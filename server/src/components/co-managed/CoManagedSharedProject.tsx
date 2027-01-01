@@ -27,8 +27,8 @@ function TaskAside({ handle, task, customerTenant, relationshipId, userId }: {
   useEffect(() => handle.subscribe(() => { rerender(); bumpHistory(); }), [handle]);
   const baseline = handle.baselineOf(task.task_id);
   return <div id="co-managed-task-aside" className="space-y-block">
-    <CoManagedProjectTaskAssignment customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} userId={userId}
-      revision={baseline?.revision ?? null} assigneeName={baseline?.assigneeName ?? null} isAssigned={baseline?.isAssigned ?? false} assignedToMe={baseline?.assignedToMe ?? false} canAssign={!handle.source.screen.readOnly}
+    <CoManagedProjectTaskAssignment key={task.task_id} customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} userId={userId}
+      revision={baseline?.revision ?? null} assigneeName={baseline?.assigneeName ?? null} isAssigned={baseline?.isAssigned ?? null} assignedToMe={baseline?.assignedToMe ?? false} canAssign={!handle.source.screen.readOnly && handle.assignmentAvailable()}
       onChanged={() => { void handle.refresh(); }} />
     <CoManagedProjectTaskHistory customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} reloadKey={historyKey} statusNames={handle.statusNames()} />
   </div>;

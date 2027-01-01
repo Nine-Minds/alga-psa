@@ -3494,6 +3494,8 @@
       "subcategory": "sottocategoria",
       "client": "cliente",
       "contact": "contatto",
+      "location": "sede",
+      "billingProfile": "profilo di fatturazione",
       "contactGroup": "gruppo di contatti",
       "dueDate": "scadenza",
       "responseState": "stato risposta",
@@ -3868,6 +3870,7 @@
     "messages": {
       "aiAuthor": "IA",
       "unknownAuthor": "Utente sconosciuto",
+      "filesMissing": "Non salvato: {{names}}. Chieda al mittente di inviarlo di nuovo.",
       "reply": "Rispondi",
       "replyingTo": "Risposta a {{name}}",
       "replyParentUnavailable": "Risposta a un messaggio non più disponibile.",

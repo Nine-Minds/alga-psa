@@ -40,7 +40,8 @@ describe('Stripe customer card imports on Citus', () => {
     const queries: CapturedKnexQuery[] = [];
     const db = recordingKnex(queries, ({ sql }) => ({
       // The profile is there and nothing else has claimed it or the customer.
-      rows: !/^\s*select\b/i.test(sql) ? [{}] : /from "client_billing_profiles"/i.test(sql) ? [{ is_active: true }] : [],
+      // The customer lock is free.
+      rows: /pg_try_advisory_xact_lock/i.test(sql) ? [{ locked: true }] : !/^\s*select\b/i.test(sql) ? [{}] : /from "client_billing_profiles"/i.test(sql) ? [{ is_active: true }] : [],
       command: /^\s*select\b/i.test(sql) ? 'SELECT' : sql.trim().split(/\s+/, 1)[0].toUpperCase(),
     }));
     dbs.push(db);
@@ -86,14 +87,17 @@ describe('Stripe customer card imports on Citus', () => {
     expect(defaultUpdate!.bindings).toContain(true);
     expect(defaultUpdate!.bindings).toContain(PAYMENT_METHOD);
 
-    const beginIndex = queries.findIndex(({ sql }) => /^\s*BEGIN\b/i.test(sql));
+    // The lock's transaction opens first and is rolled back; the row's writes have their own.
+    const lockIndex = queries.findIndex(({ sql }) => /pg_try_advisory_xact_lock/i.test(sql));
+    const beginIndex = queries.findIndex(({ sql }, index) => index > lockIndex && /^\s*BEGIN\b/i.test(sql));
     const commitIndex = queries.findIndex(({ sql }) => /^\s*COMMIT\b/i.test(sql));
     expect(beginIndex).toBeGreaterThanOrEqual(0);
     expect(commitIndex).toBeGreaterThan(beginIndex);
     expect(queries.slice(beginIndex + 1, commitIndex)).toContain(mappingWrite);
     expect(queries.slice(beginIndex + 1, commitIndex)).toContain(cardUpsert);
-    expect(queries.filter(({ sql }) => /^\s*BEGIN\b/i.test(sql))).toHaveLength(1);
+    expect(queries.filter(({ sql }) => /^\s*BEGIN\b/i.test(sql))).toHaveLength(2);
     expect(queries.filter(({ sql }) => /^\s*COMMIT\b/i.test(sql))).toHaveLength(1);
+    expect(queries.filter(({ sql }) => /^\s*ROLLBACK\b/i.test(sql))).toHaveLength(1);
 
     const expectedCardBindings = [TENANT, CLIENT, PROFILE, '4242', '9', '2031', PAYMENT_METHOD, CUSTOMER, 'visa', 'fp_managed_nerds'];
     for (const value of expectedCardBindings) expect(cardUpsert!.bindings).toContain(value);
