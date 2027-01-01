@@ -1,6 +1,10 @@
+import { resolveQuoteItemTaxRegion } from '../../../../lib/quotes/quoteItemTaxRegion';
+import { resolveQuoteConversionLocationNames } from '../../../../lib/quotes/quoteConversionLocations';
+import { assertQuoteItemLocation, lockEditableQuote, prepareQuoteHeaderPatch } from '../../../../lib/quotes/quoteContentWrites';
 import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
+import { resolveInvoiceDates, resolveQuoteConversionInvoiceDate } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { assertQuoteDecisionCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
 import { withQuoteLineImage, type QuoteLineImage, type QuoteLineImageSource } from '../../../../lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -42,6 +46,8 @@ import {
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
+import { markInvoiceTaxPending, providerQuoteLineTaxResolver } from '../../../../billingClients/taxProvider/invoiceTaxPending';
+import { resolveTaxProviderStamp } from '../../../../billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { calculateTaxForAmount } from '../../../../billingClients/taxEngine';
 import { toQuoteTaxDate } from '../../../../billingClients/quoteTaxResolution';
 import { resolveQuoteConversionTax, type QuoteConversionTax } from '../../../../billingClients/quoteRowTax';
@@ -83,14 +89,12 @@ const createQuoteBaseSchema = z.object({
   quote_date: z.coerce.date(),
   valid_until: z.coerce.date(),
   po_number: z.string().trim().max(255).optional().nullable(),
-  opportunity_id: z.string().guid().optional().nullable(),
   internal_notes: z.string().optional().nullable(),
   client_notes: z.string().optional().nullable(),
   terms_and_conditions: z.string().optional().nullable(),
   currency_code: z.string().trim().length(3).default('USD'),
   tax_source: z.enum(['internal', 'external', 'pending_external']).default('internal'),
   is_template: z.boolean().default(false),
-  created_by: z.string().guid().optional().nullable(),
 });
 
 export const createQuoteSchema = createQuoteBaseSchema.superRefine((value, ctx) => {
@@ -240,8 +244,9 @@ async function recalculateQuoteFinancials(
     )
   );
   const locationRegionMap = new Map<string, string | null>();
-  if (distinctLocationIds.length > 0) {
+  if (quote.client_id && distinctLocationIds.length > 0) {
     const locationRows = await tenantScopedTable(knexOrTrx, tenant, 'client_locations')
+      .where({ client_id: quote.client_id })
       .whereIn('location_id', distinctLocationIds)
       .select('location_id', 'region_code');
     for (const row of locationRows) {
@@ -286,8 +291,7 @@ async function recalculateQuoteFinancials(
     const totalPrice = toNumber(item.quantity) * toNumber(item.unit_price);
     const isIncludedInTotals = isQuoteItemIncluded(item);
     const isDiscount = item.is_discount === true;
-    const locationRegionCode = item.location_id ? (locationRegionMap.get(item.location_id) ?? null) : null;
-    const taxRegion = item.tax_region ?? locationRegionCode ?? client?.region_code ?? null;
+    const taxRegion = resolveQuoteItemTaxRegion(item, locationRegionMap, client?.region_code);
 
     const scopedBaseAmount = item.applies_to_item_id
       ? (baseItemTotals.get(item.applies_to_item_id) ?? 0)
@@ -418,6 +422,21 @@ function normalizeCatalogDescription(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+// LEVERAGE: friction quote-item-dal-dup — second instance (alga-2026-0002804):
+// the explicit-write rule below mirrors resolveCatalogDescriptionWrite in
+// packages/billing/src/lib/quoteItemCatalogDescription.ts, ported by hand again
+// because shared/ cannot import from packages/billing. Keep the two identical.
+function resolveCatalogDescriptionWrite(
+  callerValue: unknown,
+  catalogText: unknown
+): { catalog_description: string | null; catalog_description_edited: boolean } {
+  const written = normalizeCatalogDescription(callerValue);
+  return {
+    catalog_description: written,
+    catalog_description_edited: written !== normalizeCatalogDescription(catalogText),
+  };
+}
+
 async function getNextQuoteItemDisplayOrder(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
@@ -545,6 +564,8 @@ export const QuoteActivity = {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** Carries the divergence flag with the snapshot; wins over any payload value. */
+  catalogDescriptionEdited?: boolean;
   /** The picture of the source line. Without it a product line takes the product's current picture. */
   imageSnapshot?: QuoteLineImage;
 };
@@ -575,158 +596,174 @@ export const QuoteItem = {
   async create(
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    item: Omit<IQuoteItem, 'quote_item_id' | 'tenant' | 'total_price' | 'net_amount' | 'tax_amount' | 'display_order' | 'catalog_description' | 'created_at' | 'updated_at'> & Partial<Pick<IQuoteItem, 'display_order'>>,
+    item: Omit<IQuoteItem, 'quote_item_id' | 'tenant' | 'total_price' | 'net_amount' | 'tax_amount' | 'display_order' | 'catalog_description_edited' | 'created_at' | 'updated_at'> & Partial<Pick<IQuoteItem, 'display_order'>>,
     options: QuoteItemCreateOptions = {}
   ): Promise<IQuoteItem> {
     if (!tenant) {
       throw new Error('Tenant context is required for creating quote item');
     }
 
-    ensureIntegerField(item.quantity, 'Quantity');
-    ensureIntegerField(item.unit_price, 'Unit price');
+    return withTransaction(knexOrTrx, async (trx) => {
+      const quote = await lockEditableQuote(trx, tenant, item.quote_id);
+      await assertQuoteItemLocation(trx, tenant, quote.client_id, item.location_id);
 
-    // The catalog-description snapshot is never read from the caller-facing item
-    // payload. A value smuggled past schema validation (defense in depth) is
-    // dropped before insert so it can never persist. Verbatim snapshots arrive
-    // only through the internal `options.catalogDescriptionSnapshot` channel,
-    // used exclusively by trusted server-internal copy flows (e.g.
-    // crm.create_quote_from_template).
-    let resolvedItem = { ...item } as Record<string, unknown> & { service_id?: string | null; quote_id: string; display_order?: number; unit_price?: number | null; quantity?: number | null; description?: string | null; service_item_kind?: string | null; cost?: number | null; cost_currency?: string | null; is_taxable?: boolean; tax_region?: string | null };
-    delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
-    delete resolvedItem.image_document_id;
-    delete resolvedItem.image_file_id;
-    delete resolvedItem.image_hidden;
-    let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
+      ensureIntegerField(item.quantity, 'Quantity');
+      ensureIntegerField(item.unit_price, 'Unit price');
 
-    const snapshotFromOptions =
-      options.catalogDescriptionSnapshot !== undefined
-        ? normalizeCatalogDescription(options.catalogDescriptionSnapshot)
-        : undefined;
+      // `catalog_description` is an explicit write only on a catalog-backed line
+      // (handled below). The divergence flag is never read from the payload.
+      let resolvedItem = { ...item } as Record<string, unknown> & { service_id?: string | null; quote_id: string; display_order?: number; unit_price?: number | null; quantity?: number | null; description?: string | null; service_item_kind?: string | null; cost?: number | null; cost_currency?: string | null; is_taxable?: boolean; tax_region?: string | null };
+      const callerCatalogDescription = (item as { catalog_description?: string | null }).catalog_description;
+      const callerSuppliedCatalogDescription = callerCatalogDescription !== undefined;
+      delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
+      delete (resolvedItem as { catalog_description_edited?: boolean }).catalog_description_edited;
+      delete resolvedItem.image_document_id;
+      delete resolvedItem.image_file_id;
+      delete resolvedItem.image_hidden;
+      let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
-    if (item.service_id) {
-      const service = await tenantScopedTable(knexOrTrx, tenant, 'service_catalog')
-        .where({ service_id: item.service_id })
-        .select(
-          'service_name',
-          'description',
-          'sku',
-          'default_rate',
-          'unit_of_measure',
-          'billing_method',
-          'item_kind',
-          'cost',
-          'cost_currency',
-          'tax_rate_id'
-        )
+      const snapshotFromOptions =
+        options.catalogDescriptionSnapshot !== undefined
+          ? normalizeCatalogDescription(options.catalogDescriptionSnapshot)
+          : undefined;
+
+      if (item.service_id) {
+        const service = await tenantScopedTable(trx, tenant, 'service_catalog')
+          .where({ service_id: item.service_id })
+          .select(
+            'service_name',
+            'description',
+            'sku',
+            'default_rate',
+            'unit_of_measure',
+            'billing_method',
+            'item_kind',
+            'cost',
+            'cost_currency',
+            'tax_rate_id'
+          )
+          .first();
+
+        if (!service) {
+          throw new Error(`Service ${item.service_id} not found in tenant ${tenant}`);
+        }
+
+        let resolvedUnitPrice = resolvedItem.unit_price;
+        if (resolvedUnitPrice == null) {
+          const quote = await tenantScopedTable(trx, tenant, 'quotes')
+            .where({ quote_id: item.quote_id })
+            .select('currency_code')
+            .first();
+          const currencyCode = quote?.currency_code ?? 'USD';
+
+          const priceRow = await tenantScopedTable(trx, tenant, 'service_prices')
+            .where({ service_id: item.service_id, currency_code: currencyCode })
+            .select('rate')
+            .first();
+
+          if (!priceRow && service.default_rate == null) {
+            // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
+            throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+          }
+          resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
+        }
+
+        const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
+        if (!imageSource && service.item_kind === 'product') imageSource = { productId: item.service_id };
+
+        // Catalog-description policy (same rules as the billing model): the
+        // internal copy channel keeps text and flag verbatim and wins; otherwise
+        // an explicit payload value is resolved against the catalog text and the
+        // flag derived; otherwise the catalog text is captured, not edited.
+        let resolvedCatalogDescription: string | null;
+        let resolvedCatalogDescriptionEdited: boolean;
+        if (snapshotFromOptions !== undefined) {
+          resolvedCatalogDescription = snapshotFromOptions;
+          resolvedCatalogDescriptionEdited = options.catalogDescriptionEdited ?? false;
+        } else if (callerSuppliedCatalogDescription) {
+          const write = resolveCatalogDescriptionWrite(callerCatalogDescription, service.description);
+          resolvedCatalogDescription = write.catalog_description;
+          resolvedCatalogDescriptionEdited = write.catalog_description_edited;
+        } else {
+          resolvedCatalogDescription = normalizeCatalogDescription(service.description);
+          resolvedCatalogDescriptionEdited = false;
+        }
+
+        // Tax treatment follows the catalog service unless the caller made an
+        // explicit choice. A service with no tax_rate_id is non-taxable (the
+        // invoice rule), so a quote can no longer charge phantom tax on a
+        // non-taxable service via the client's default rate.
+        const taxTreatment = resolvedItem.is_taxable === undefined
+          ? await deriveServiceTaxTreatment(trx, tenant, service.tax_rate_id)
+          : null;
+
+        resolvedItem = {
+          ...resolvedItem,
+          ...(taxTreatment
+            ? {
+              is_taxable: taxTreatment.isTaxable,
+              tax_region: resolvedItem.tax_region ?? taxTreatment.taxRegion,
+            }
+            : {}),
+          service_name: resolvedItem.service_name ?? service.service_name,
+          service_sku: resolvedItem.service_sku ?? service.sku ?? null,
+          unit_price: resolvedUnitPrice,
+          unit_of_measure: resolvedItem.unit_of_measure ?? service.unit_of_measure ?? null,
+          billing_method: resolvedItem.billing_method ?? service.billing_method ?? null,
+          service_item_kind: resolvedItemKind,
+          description: resolvedItem.description || service.service_name,
+          catalog_description: resolvedCatalogDescription,
+          catalog_description_edited: resolvedCatalogDescriptionEdited,
+          cost: resolvedItemKind === 'product' && service.cost != null ? Number(service.cost) : resolvedItem.cost ?? null,
+          cost_currency: resolvedItemKind === 'product' && service.cost_currency ? service.cost_currency : resolvedItem.cost_currency ?? null,
+        };
+      } else {
+        // Custom and discount lines have no catalog identity, so there is no
+        // snapshot to capture. When a trusted copy flow passes a verbatim snapshot
+        // (a copy of a line whose catalog entry was deleted and whose FK was SET
+        // NULL), keep it so create-from-template preserves historical output;
+        // otherwise store null.
+        resolvedItem = {
+          ...resolvedItem,
+          catalog_description: snapshotFromOptions !== undefined ? snapshotFromOptions : null,
+          catalog_description_edited: snapshotFromOptions !== undefined
+            ? (options.catalogDescriptionEdited ?? false)
+            : false,
+        };
+      }
+
+      // Always explicit on insert: the column default (true) must never be the
+      // thing that decides a line's tax treatment.
+      resolvedItem.is_taxable = resolvedItem.is_taxable ?? true;
+
+      const quantity = Number(resolvedItem.quantity ?? 1);
+      const unitPrice = Number(resolvedItem.unit_price ?? 0);
+      const totalPrice = quantity * unitPrice;
+      const displayOrder = resolvedItem.display_order ?? await getNextQuoteItemDisplayOrder(trx, tenant, item.quote_id);
+
+      const [createdItem] = await withQuoteLineImage(trx, tenant, imageSource, async (conn, image) =>
+        tenantScopedTable(conn, tenant, 'quote_items')
+          .insert({
+            tenant,
+            ...resolvedItem,
+            ...image,
+            quantity,
+            unit_price: unitPrice,
+            total_price: totalPrice,
+            net_amount: totalPrice,
+            tax_amount: 0,
+            display_order: displayOrder,
+          })
+          .returning('*'));
+
+      await recalculateQuoteFinancials(trx, tenant, item.quote_id);
+
+      const refreshedItem = await tenantScopedTable(trx, tenant, 'quote_items')
+        .where({ quote_item_id: createdItem.quote_item_id })
         .first();
 
-      if (!service) {
-        throw new Error(`Service ${item.service_id} not found in tenant ${tenant}`);
-      }
-
-      let resolvedUnitPrice = resolvedItem.unit_price;
-      if (resolvedUnitPrice == null) {
-        const quote = await tenantScopedTable(knexOrTrx, tenant, 'quotes')
-          .where({ quote_id: item.quote_id })
-          .select('currency_code')
-          .first();
-        const currencyCode = quote?.currency_code ?? 'USD';
-
-        const priceRow = await tenantScopedTable(knexOrTrx, tenant, 'service_prices')
-          .where({ service_id: item.service_id, currency_code: currencyCode })
-          .select('rate')
-          .first();
-
-        if (!priceRow && service.default_rate == null) {
-          // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
-          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
-        }
-        resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
-      }
-
-      const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
-      if (!imageSource && service.item_kind === 'product') imageSource = { productId: item.service_id };
-
-      // Catalog-description snapshot policy: a trusted server-internal copy flow
-      // that supplies `options.catalogDescriptionSnapshot` keeps that value
-      // verbatim (including null). Otherwise — a freshly selected catalog-backed
-      // line — the authoritative, tenant-scoped catalog text is captured here.
-      // Persistence never trusts picker or caller data.
-      const resolvedCatalogDescription =
-        snapshotFromOptions !== undefined
-          ? snapshotFromOptions
-          : normalizeCatalogDescription(service.description);
-
-      // Tax treatment follows the catalog service unless the caller made an
-      // explicit choice. A service with no tax_rate_id is non-taxable (the
-      // invoice rule), so a quote can no longer charge phantom tax on a
-      // non-taxable service via the client's default rate.
-      const taxTreatment = resolvedItem.is_taxable === undefined
-        ? await deriveServiceTaxTreatment(knexOrTrx, tenant, service.tax_rate_id)
-        : null;
-
-      resolvedItem = {
-        ...resolvedItem,
-        ...(taxTreatment
-          ? {
-            is_taxable: taxTreatment.isTaxable,
-            tax_region: resolvedItem.tax_region ?? taxTreatment.taxRegion,
-          }
-          : {}),
-        service_name: resolvedItem.service_name ?? service.service_name,
-        service_sku: resolvedItem.service_sku ?? service.sku ?? null,
-        unit_price: resolvedUnitPrice,
-        unit_of_measure: resolvedItem.unit_of_measure ?? service.unit_of_measure ?? null,
-        billing_method: resolvedItem.billing_method ?? service.billing_method ?? null,
-        service_item_kind: resolvedItemKind,
-        description: resolvedItem.description || service.service_name,
-        catalog_description: resolvedCatalogDescription,
-        cost: resolvedItemKind === 'product' && service.cost != null ? Number(service.cost) : resolvedItem.cost ?? null,
-        cost_currency: resolvedItemKind === 'product' && service.cost_currency ? service.cost_currency : resolvedItem.cost_currency ?? null,
-      };
-    } else {
-      // Custom and discount lines have no catalog identity, so there is no
-      // snapshot to capture. When a trusted copy flow passes a verbatim snapshot
-      // (a copy of a line whose catalog entry was deleted and whose FK was SET
-      // NULL), keep it so create-from-template preserves historical output;
-      // otherwise store null.
-      resolvedItem = {
-        ...resolvedItem,
-        catalog_description: snapshotFromOptions !== undefined ? snapshotFromOptions : null,
-      };
-    }
-
-    // Always explicit on insert: the column default (true) must never be the
-    // thing that decides a line's tax treatment.
-    resolvedItem.is_taxable = resolvedItem.is_taxable ?? true;
-
-    const quantity = Number(resolvedItem.quantity ?? 1);
-    const unitPrice = Number(resolvedItem.unit_price ?? 0);
-    const totalPrice = quantity * unitPrice;
-    const displayOrder = resolvedItem.display_order ?? await getNextQuoteItemDisplayOrder(knexOrTrx, tenant, item.quote_id);
-
-    const [createdItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) =>
-      tenantScopedTable(conn, tenant, 'quote_items')
-        .insert({
-          tenant,
-          ...resolvedItem,
-          ...image,
-          quantity,
-          unit_price: unitPrice,
-          total_price: totalPrice,
-          net_amount: totalPrice,
-          tax_amount: 0,
-          display_order: displayOrder,
-        })
-        .returning('*'));
-
-    await recalculateQuoteFinancials(knexOrTrx, tenant, item.quote_id);
-
-    const refreshedItem = await tenantScopedTable(knexOrTrx, tenant, 'quote_items')
-      .where({ quote_item_id: createdItem.quote_item_id })
-      .first();
-
-    return normalizeQuoteItem(refreshedItem ?? createdItem);
+      return normalizeQuoteItem(refreshedItem ?? createdItem);
+    });
   },
 };
 
@@ -793,6 +830,8 @@ export const Quote = {
     return withTransaction(knexOrTrx, async (trx) => {
       const existingQuote = await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
+      updateData = patch;
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const [updatedQuote] = await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId })
         .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() }).returning('*');
@@ -803,7 +842,7 @@ export const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: changed ? { previous_status: existingQuote.status, next_status: updateData.status } : {},
       });
-      if (!updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
+      if (contentChanged && !updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
       const finalQuote = (await tenantScopedTable(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
       return finalQuote;
@@ -891,37 +930,6 @@ function toPreviewItem(
   };
 }
 
-async function resolveLocationNames(
-  knexOrTrx: Knex | Knex.Transaction | undefined,
-  tenant: string | undefined,
-  items: IQuoteItem[]
-): Promise<Map<string, string>> {
-  const locationIds = Array.from(
-    new Set(
-      items
-        .map((item) => item.location_id)
-        .filter((id): id is string => typeof id === 'string' && id.length > 0)
-    )
-  );
-
-  if (locationIds.length === 0 || !knexOrTrx || !tenant) {
-    return new Map();
-  }
-
-  const rows = await tenantScopedTable(knexOrTrx, tenant, 'client_locations')
-    .whereIn('location_id', locationIds)
-    .select('location_id', 'location_name', 'address_line1');
-
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    const name = row.location_name
-      ?? row.address_line1
-      ?? row.location_id;
-    map.set(row.location_id as string, name as string);
-  }
-  return map;
-}
-
 export async function buildQuoteConversionPreview(
   quote: IQuote,
   knexOrTrx?: Knex | Knex.Transaction,
@@ -955,7 +963,7 @@ export async function buildQuoteConversionPreview(
   const contractSide = summarizeContractSide(quoteItems, plannedDiscounts);
 
   const resolvedTenant = tenant ?? quote.tenant;
-  const locationNameMap = await resolveLocationNames(knexOrTrx, resolvedTenant, quoteItems);
+  const locationNameMap = await resolveQuoteConversionLocationNames(knexOrTrx, resolvedTenant, quote.client_id, quoteItems);
   const lookupName = (item: IQuoteItem): string | null => (
     item.location_id ? (locationNameMap.get(item.location_id) ?? null) : null
   );
@@ -1084,13 +1092,7 @@ async function convertQuoteToDraftContractRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to contracts');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to contracts');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id) {
     const existingContract = await Contract.getById(knexOrTrx, tenant, quote.converted_contract_id);
@@ -1221,13 +1223,7 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be converted to invoices');
-  }
-
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted to invoices');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_invoice_id) {
     const existingInvoice = await tenantScopedTable(knexOrTrx, tenant, 'invoices')
@@ -1290,15 +1286,29 @@ async function convertQuoteToDraftInvoiceRecords(
     quote.client_id,
   );
   const delegatesTax = clientTaxSource === 'external';
-  const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
-  const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
-    issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
+    invoiceDate: await resolveQuoteConversionInvoiceDate(knexOrTrx, tenant, quote),
+    clientId: quote.client_id,
+  });
+  const terms = billingTerms!;
+  // A provider invoice keeps none of the quote's tax: the provider calculates it.
+  const taxProviderStamp = await resolveTaxProviderStamp(
+    knexOrTrx,
+    tenant,
+    quote.client_id,
+    delegatesTax ? 'pending_external' : 'internal',
+  );
+  const providerLineTax = taxProviderStamp.tax_provider
+    ? await providerQuoteLineTaxResolver(knexOrTrx, tenant, oneTimeItems)
+    : null;
+  const noLocalTax = delegatesTax || providerLineTax !== null;
   await tenantScopedTable(knexOrTrx, tenant, 'invoices').insert({
+    ...taxProviderStamp,
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
-    invoice_date: issueDate,
+    invoice_date: invoiceDate,
     ...invoiceTermSnapshot(terms),
     billing_profile_id: terms.billingProfileId,
     payment_method: terms.paymentMethod,
@@ -1327,7 +1337,7 @@ async function convertQuoteToDraftInvoiceRecords(
     const freshTax = !item.is_discount && item.tax_unresolved === true
       ? freshRowTaxes.get(item.quote_item_id)
       : undefined;
-    const taxAmount = item.is_discount || delegatesTax
+    const taxAmount = item.is_discount || noLocalTax
       ? 0
       : (freshTax ? freshTax.taxAmountIfIncluded : Number(item.tax_amount ?? 0));
 
@@ -1345,10 +1355,13 @@ async function convertQuoteToDraftInvoiceRecords(
       net_amount: netAmount,
       tax_amount: taxAmount,
       tax_region: item.tax_region ?? null,
-      tax_rate: delegatesTax ? 0 : (freshTax ? freshTax.taxRate : (item.tax_rate ?? 0)),
+      tax_rate: noLocalTax ? 0 : (freshTax ? freshTax.taxRate : (item.tax_rate ?? 0)),
       total_price: netAmount + taxAmount,
       is_manual: true,
-      is_taxable: item.is_discount ? false : (item.is_taxable ?? true),
+      is_taxable: item.is_discount ? false : (providerLineTax?.(item).is_taxable ?? item.is_taxable ?? true),
+      ...(providerLineTax
+        ? { tax_treatment: item.is_discount ? 'non_taxable' : providerLineTax(item).tax_treatment }
+        : {}),
       is_discount: item.is_discount ?? false,
       // Allocated discounts are written as fixed amounts (as the billing
       // service does) so invoice recalculation cannot re-derive a percentage.
@@ -1370,6 +1383,12 @@ async function convertQuoteToDraftInvoiceRecords(
   }));
 
   await insertRowsUsingExistingColumns(knexOrTrx, tenant, 'invoice_charges', invoiceChargeRows);
+  if (taxProviderStamp.tax_provider) {
+    await markInvoiceTaxPending(knexOrTrx as Knex.Transaction, tenant, {
+      invoiceId,
+      provider: taxProviderStamp.tax_provider,
+    });
+  }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const invoiceTax = invoiceChargeRows.reduce((sum, row) => sum + Number(row.tax_amount), 0);
@@ -1429,9 +1448,7 @@ async function convertQuoteToDraftContractAndInvoiceRecords(
     throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
   }
 
-  if (quote.status !== 'accepted' && quote.status !== 'converted') {
-    throw new Error('Only accepted quotes can be converted');
-  }
+  assertQuoteDecisionCommand('convert', quote);
 
   if (quote.converted_contract_id || quote.converted_invoice_id) {
     throw new Error('Quote has already started conversion and cannot be converted to both again');

@@ -7,7 +7,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   ListCard,
   ListCardBody,
@@ -270,6 +270,7 @@ export function VendorBillsManager({
     {
       title: t('vendorBills.columns.billNumber', 'Bill #'),
       dataIndex: 'bill_number',
+      kind: 'identifier',
       render: (v: any, rec) => (
         <button
           id={`view-bill-${rec.bill_id}`}
@@ -281,11 +282,12 @@ export function VendorBillsManager({
         </button>
       ),
     },
-    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 1, render: (v: any, rec) => v || rec.vendor_id },
-    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 1, render: (v: any, rec) => v || rec.vendor_id },
+    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', kind: 'identifier', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('vendorBills.columns.due', 'Due'),
       dataIndex: 'due_date',
+      kind: 'date',
       keep: 4,
       render: (v: any, rec) => {
         if (!v) return '—';
@@ -300,12 +302,14 @@ export function VendorBillsManager({
     {
       title: t('common.total', 'Total'),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       render: (v: any, rec) => <span className="tabular-nums">{money(Number(v), rec.currency_code)}</span>,
     },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
@@ -319,13 +323,15 @@ export function VendorBillsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'bill_id',
+      kind: 'actions',
       keep: 'always',
-      width: '320px',
+      // Row buttons cannot end in "…": wide enough for them and an export badge in every language.
+      minWidth: showExportState ? '430px' : '320px',
       render: (_: any, rec) => {
         const exp = exportStatuses.get(rec.bill_id);
         const expMeta = exp ? EXPORT_BADGES[exp.state] : null;
         return (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {rec.status === 'draft' && (
               <Button
                 id={`open-bill-${rec.bill_id}`}
@@ -433,7 +439,7 @@ export function VendorBillsManager({
 
       {/* ---- Create dialog ---- */}
       <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="vendor-bill-number"
             label={t('vendorBills.fields.billNumber', "Vendor's bill number")}
@@ -462,14 +468,14 @@ export function VendorBillsManager({
           <p className="text-xs text-gray-500">
             {t('vendorBills.createHint', "The due date defaults from the vendor's payment terms. Bills prefilled from a PO copy the received quantities and costs.")}
           </p>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button id="vendor-bill-create-cancel" variant="outline" onClick={() => setCreateOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="vendor-bill-create-save" onClick={create} disabled={busy !== null}>
               {busy === 'create' ? t('vendorBills.creating', 'Creating…') : t('vendorBills.createBill', 'Create bill')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -482,8 +488,8 @@ export function VendorBillsManager({
         className="max-w-2xl"
       >
         {detail && (
-          <div className="space-y-3 p-1">
-            <div className="flex items-center gap-3 text-sm text-gray-600">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar text-sm text-gray-600">
               <Badge variant={(STATUS_BADGES[detail.status] ?? { variant: 'secondary' }).variant as BadgeVariant} size="sm">
                 {(STATUS_BADGES[detail.status] ?? { label: detail.status }).label}
               </Badge>
@@ -555,11 +561,11 @@ export function VendorBillsManager({
               </table>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button id="vendor-bill-detail-close" variant="outline" onClick={() => setDetail(null)}>
                 {t('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

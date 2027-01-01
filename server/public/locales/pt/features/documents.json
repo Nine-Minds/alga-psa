@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Falha ao mover o documento",
     "createFailed": "Falha ao criar documento",
     "saveFailed": "Falha ao salvar o documento",
+    "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida.",
     "loadContentFailed": "Falha ao carregar o conteúdo do documento",
     "downloadFailed": "Falha ao baixar o documento",
     "bulkDeleteFailed": "Falha ao excluir alguns documentos",
@@ -331,7 +332,8 @@
     "edit": "Editar",
     "upload": "Enviar",
     "closePreview": "Fechar prévia",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Fechar"
   },
   "card": {
     "noDate": "Sem data",
@@ -350,6 +352,7 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
+      "reconnecting": "Reconectando",
       "disconnected": "Desconectado",
       "restoreFailed": "Não foi possível restaurar a edição colaborativa. Verifique sua conexão e o acesso ao documento e recarregue o editor."
     },
@@ -378,6 +381,11 @@
       "notAnImage": "Apenas ficheiros de imagem podem ser inseridos no editor",
       "noSession": "Inicie sessão novamente para carregar imagens"
     }
+  },
+  "viewer": {
+    "empty": "Este documento está vazio.",
+    "degraded": "Algumas partes deste documento não podem ser exibidas. O texto que pôde ser lido é mostrado.",
+    "unreadable": "Este documento não pode ser exibido. O texto que pôde ser lido é mostrado abaixo."
   },
   "form": {
     "errorsHeading": "Corrija os seguintes erros:",

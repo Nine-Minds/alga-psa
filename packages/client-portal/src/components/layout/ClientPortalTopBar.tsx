@@ -24,7 +24,7 @@ export function ClientPortalTopBar({
 }: TopBarProps) {
   return (
     <header className="w-full border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-sm">
-      <div className="flex min-h-[calc(var(--ui-topbar-height)-1px)] items-center justify-between gap-4 px-4 py-1">
+      <div className="flex min-h-[calc(var(--ui-topbar-height)-1px)] items-center justify-between gap-block px-page-edge py-1">
         <div className="min-w-0">
           {breadcrumb && (
             <div className="text-[11px] leading-4 uppercase tracking-wider text-[rgb(var(--color-text-500))] truncate">
@@ -38,7 +38,7 @@ export function ClientPortalTopBar({
           )}
         </div>
 
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center gap-toolbar flex-shrink-0">
           <NotificationBell />
           <ThemeToggle />
           {primaryAction && <div className="ml-1">{primaryAction}</div>}

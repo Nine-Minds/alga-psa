@@ -23,6 +23,7 @@ import {
   cloneTemplateLinePrepaidBlock,
   snapshotContractLinePrepaidBlockToTemplateLine,
 } from '@alga-psa/shared/billingClients/templateClone';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -1596,6 +1597,8 @@ async function cloneContractLineServiceRows(
       created_at: def.created_at ?? now,
     }, now);
   }
+
+  await assertBundledServiceRatesAreBilled(trx, tenant, params.targetContractLineId);
 
   return configIdMap;
 }

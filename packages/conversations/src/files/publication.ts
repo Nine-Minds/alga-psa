@@ -132,13 +132,16 @@ export function publishConversationFilePublication(trx: Knex.Transaction, actor:
   return publishFilePublication(trx, actor, operationId, false, verifyCopy);
 }
 
-export function publishSharedFilePublication(trx: Knex.Transaction, actor: ConversationFileActor, operationId: string): Promise<ConversationFilePublicationReceipt> {
-  return publishFilePublication(trx, actor, operationId, true);
+export function publishSharedFilePublication(trx: Knex.Transaction, actor: ConversationFileActor, operationId: string,
+  selectedCopyIds?: readonly string[],
+): Promise<ConversationFilePublicationReceipt> {
+  return publishFilePublication(trx, actor, operationId, true, undefined, selectedCopyIds);
 }
 
 async function publishFilePublication(trx: Knex.Transaction, actorInput: ConversationFileActor,
   operationId: string, sharedSnapshot: boolean,
   verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
+  selectedCopyIds?: readonly string[],
 ): Promise<ConversationFilePublicationReceipt> {
   if (!trx?.isTransaction) throw new ConversationFileError('INVALID_FILE');
   const actor = assertActor(actorInput);
@@ -151,10 +154,15 @@ async function publishFilePublication(trx: Knex.Transaction, actorInput: Convers
   if (row.status === 'published' && !verifyCopy) return receipt;
   if (row.status !== 'prepared') return conflict();
   await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'write');
+  const manifest = selectedCopyIds === undefined ? receipt.manifest : selectedCopyIds.map(id => {
+    const entry = receipt.manifest.find(file => file.fileId === id);
+    return entry ?? conflict();
+  });
+  if (!manifest.length || new Set(manifest.map(file => file.fileId)).size !== manifest.length) return conflict();
   const copies = await owner.table<ConversationFileRow>(FILES).where('publication_operation_id', receipt.operationId).forUpdate();
   const sources = sharedSnapshot ? [] : await owner.table<ConversationFileRow>(FILES)
     .whereIn('file_id', receipt.manifest.map(entry => entry.sourceFileId));
-  for (const entry of receipt.manifest) {
+  for (const entry of manifest) {
     if (!sharedSnapshot) assertPublishableSource(receipt, sources.find(source => source.file_id === entry.sourceFileId));
     const copy = copies.find(c => c.file_id === entry.fileId);
     if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
@@ -162,8 +170,18 @@ async function publishFilePublication(trx: Knex.Transaction, actorInput: Convers
     await verifyCopy?.(entry.sourceFileId, copy);
   }
   const now = new Date();
-  await owner.table(PUBLICATIONS).where('operation_id', receipt.operationId).update({ status: 'published', published_at: now, last_activity_at: now });
-  return { ...receipt, status: 'published', publishedAt: now.toISOString() };
+  // A published receipt makes its live copies readable. Mark omitted copies discarded in the
+  // same transaction so only the selected copies can be read.
+  if (manifest.length < receipt.manifest.length) {
+    await owner.table(FILES).where('publication_operation_id', receipt.operationId)
+      .whereNotIn('file_id', manifest.map(file => file.fileId)).whereNull('discarded_at')
+      .update({ discarded_at: now, cleanup_next_attempt_at: now });
+  }
+  await owner.table(PUBLICATIONS).where('operation_id', receipt.operationId).update({
+    status: 'published', published_at: now, last_activity_at: now,
+    ...(selectedCopyIds !== undefined && { manifest: JSON.stringify(manifest) }),
+  });
+  return { ...receipt, manifest, status: 'published', publishedAt: now.toISOString() };
 }
 
 /** prepared → abandoned: the copies are discarded for cleanup. A published receipt cannot be abandoned. */

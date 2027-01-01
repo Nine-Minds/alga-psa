@@ -9,6 +9,7 @@ import { ClientPickerSearchProvider } from '../context/ClientPickerSearchContext
 import { ListFilterToolbar } from './ListFilterToolbar';
 import {
   clientFilter,
+  clientsFilter,
   dateFilter,
   dateRangeFilter,
   isListFilterActive,
@@ -176,6 +177,20 @@ describe('ListFilterToolbar', () => {
     expect(document.getElementById('list-reset')).toHaveClass('invisible');
   });
 
+  it('gives the place of a hidden Reset away while the filters are behind the button', () => {
+    const place = () => document.getElementById('list-reset')!.parentElement!;
+    rowWidth = 600;
+    const { unmount } = renderToolbar([bind(status, 'all')]);
+    expect(place()).toHaveClass('absolute');
+    unmount();
+    const filtered = renderToolbar([bind(status, 'all')], { search: 'router' });
+    expect(place()).not.toHaveClass('absolute');
+    filtered.unmount();
+    rowWidth = 1200;
+    renderToolbar([bind(status, 'all')]);
+    expect(place()).not.toHaveClass('absolute');
+  });
+
   it('gives the filters the room of a search field that is not there', () => {
     rowWidth = 600;
     renderToolbar([bind(status, 'all')], { search: null });
@@ -216,6 +231,20 @@ describe('ListFilterToolbar', () => {
       </ClientPickerSearchProvider>,
     );
     expect(await screen.findByText('Client: Contoso')).toBeInTheDocument();
+  });
+
+  it('names every client of a choice of several', async () => {
+    const names: Record<string, string> = { c1: 'Contoso', c2: 'Fabrikam' };
+    const searchClients = vi.fn(async ({ ids = [] }: { ids?: string[] }) => ({
+      clients: ids.map((id) => ({ client_id: id, client_name: names[id] })), total: ids.length,
+    }));
+    rowWidth = 300;
+    render(
+      <ClientPickerSearchProvider value={{ searchClients }}>
+        <ListFilterToolbar controller={{ id: 'list', filters: [bind(clientsFilter({ key: 'clients', name: 'Client' }), ['c1', 'c2'])], isFiltered: true, reset: vi.fn() }} />
+      </ClientPickerSearchProvider>,
+    );
+    expect(await screen.findByText('Client: Contoso, Fabrikam')).toBeInTheDocument();
   });
 
   it.each([

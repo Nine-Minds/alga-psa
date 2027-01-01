@@ -2,22 +2,28 @@
 
 import {
   Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
-  type ReactNode, type RefObject,
+  type ComponentType, type ReactNode, type RefObject,
 } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ConversationToolbar as EditionToolbar } from '@enterprise/components/tickets/conversationToolbar';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
+import type { ConversationToolbarProps } from './conversation/conversationToolbarTypes';
 import { conversationComposer } from './conversation/conversationComposers';
+import { ConversationFileList } from './conversation/ConversationFileList';
+import { TicketConversationShareDialog } from './conversation/TicketConversationShareDialog';
+import { useTicketConversationSharing } from './conversation/useTicketConversationSharing';
+import { ConversationMessageBody } from './conversation/ConversationMessageBody';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
@@ -25,7 +31,7 @@ import { useTicketDataSource } from './TicketDataSourceContext';
 import { TicketConversationViewContext } from './TicketConversationViewContext';
 import {
   ALL_ACTIVITY, readTicketConversationLocation, TICKET_STREAM, ticketConversationHref,
-  type TicketConversationLocation,
+  ticketConversationMessageAnchorId, type TicketConversationLocation,
 } from './ticketConversationLocation';
 
 const TICKET = 'ticket';
@@ -47,6 +53,7 @@ const noHref = () => '';
 const noSubscription = () => () => {};
 
 const LABEL_BREAKPOINT = 480;
+const ConversationToolbar: ComponentType<ConversationToolbarProps> | null = EditionToolbar;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -60,6 +67,11 @@ function audienceLabel(t: Translate, audience: Conversation['audience']) {
   return audience === 'organization_private' ? t('navigator.privateAudience') : t('navigator.sharedAudience');
 }
 
+function composerAudienceLabel(t: Translate, kind?: Conversation['kind'], audience?: Conversation['audience']) {
+  if (kind === 'internal' && audience !== undefined) return audienceLabel(t, audience);
+  return undefined;
+}
+
 interface NavigatorProps {
   id: string;
   ticketId: string;
@@ -69,6 +81,7 @@ interface NavigatorProps {
 }
 
 export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer, children }: NavigatorProps) {
+  const { t } = useTranslation('features/tickets');
   const { namedConversations } = useTicketDataSource();
   const { resolved, admitted, enabled } = useCapability('ticket-conversations');
   const open = Boolean(namedConversations && ticketId && resolved && (admitted || enabled));
@@ -111,8 +124,25 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
   const focus = useMemo(() => focusedId ? { commentId: focusedId } : null, [focusedId]);
   const hidden = conversationId !== null || (mainAnchor !== null && !focus);
 
+  const [listed, setListed] = useState<{ ticketId: string; rows: Conversation[] } | null>(null);
+  const onRowsChanged = useCallback((rows: Conversation[]) => setListed({ ticketId, rows }), [ticketId]);
+  useLayoutEffect(() => {
+    if (!open) setListed(null);
+  }, [open]);
+  const share = useTicketConversationSharing({
+    ticketId, api: namedConversations, admitted: open && admitted, readOnly,
+    rows: listed?.ticketId === ticketId ? listed.rows : [],
+    locationKey: JSON.stringify(target), mainSelected: !hidden, select: onSelect,
+    ticketLabel: t('navigator.ticket'),
+  });
+  const { dialog, consumption } = share;
+  const [toolbarDialogOpen, setToolbarDialogOpen] = useState(false);
+
   return (
-    <>
+    <TicketConversationViewContext.Provider value={{
+      hidden, managesAnchors: open || Boolean(isInDrawer), focus,
+      sharing: share.view, prefill: share.prefill, shareDialogOpen: Boolean(dialog) || toolbarDialogOpen,
+    }}>
       {open && namedConversations && (
         <ConversationSurface
           key={ticketId}
@@ -124,25 +154,47 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           isInDrawer={Boolean(isInDrawer)}
           target={target}
           onSelect={onSelect}
+          onRowsChanged={onRowsChanged}
+          preparedVersion={share.preparedVersion}
+          onPrepared={share.onPrepared}
+          onToolbarDialogOpenChange={setToolbarDialogOpen}
         />
       )}
       {mainAnchor !== null && !focus && (
         <DestinationStatus id={id} status={main.status} onRetry={main.retry} onReturn={() => onSelect(null)} />
       )}
       {/* Keep the layout's editor, reply state and handlers mounted across selections. */}
-      <TicketConversationViewContext.Provider value={{ hidden, managesAnchors: open || Boolean(isInDrawer), focus }}>
-        <div hidden={hidden} className={hidden ? 'hidden' : 'contents'}>
-          {children}
+      {consumption && consumption.state !== 'pending' && (
+        <div className="flex flex-wrap items-center gap-toolbar">
+          <Alert variant="destructive">
+            <AlertDescription>
+            {consumption.state === 'conflict'
+              ? t(consumption.fileCount > 0 ? 'sharing.consumeConflictFiles' : 'sharing.consumeConflict')
+              : t(consumption.fileCount > 0 ? 'sharing.consumeFailedFiles' : 'sharing.consumeFailed')}
+            </AlertDescription>
+          </Alert>
+          {consumption.state === 'failed' && (
+            <Button id={`${id}-retry-draft-consumption`} type="button" variant="outline" onClick={share.retryConsumption}>
+              {t(consumption.fileCount > 0 ? 'sharing.retryFilePublication' : 'sharing.retryConsumption')}
+            </Button>
+          )}
         </div>
-      </TicketConversationViewContext.Provider>
-    </>
+      )}
+      <div hidden={hidden} className={hidden ? 'hidden' : 'contents'}>
+        {children}
+      </div>
+      {dialog && <TicketConversationShareDialog id={`${id}-share-dialog`} ticketId={ticketId} {...dialog} />}
+    </TicketConversationViewContext.Provider>
   );
 }
 
 type AttentionChange = Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>;
 type SelectDestination = (conversationId: string | null, commentId?: string | null) => void;
 
-function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect }: {
+function ConversationSurface({
+  id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged,
+  preparedVersion, onPrepared, onToolbarDialogOpenChange,
+}: {
   id: string;
   ticketId: string;
   namedConversations: TicketNamedConversationMethods;
@@ -151,9 +203,14 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   isInDrawer: boolean;
   target: TicketConversationLocation;
   onSelect: SelectDestination;
+  onRowsChanged: (rows: Conversation[]) => void;
+  preparedVersion: number;
+  onPrepared: (conversationId: string | null, navigate?: boolean) => void;
+  onToolbarDialogOpenChange: ConversationToolbarProps['onDialogOpenChange'];
 }) {
   const { t } = useTranslation('features/tickets');
   const [rows, setRows] = useState<Conversation[]>([]);
+  useLayoutEffect(() => onRowsChanged(rows), [onRowsChanged, rows]);
   const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [refresh, setRefresh] = useState(0);
   const [audiences, setAudiences] = useState<Conversation['audience'][]>([]);
@@ -167,6 +224,8 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   const unavailable = unavailableTarget === targetKey;
   const currentTarget = useRef(target);
   currentTarget.current = target;
+  const currentCanStart = useRef(canStart);
+  currentCanStart.current = canStart;
   const creationTarget = useRef(target);
   const [attention, setAttention] = useState<ConversationAttention[]>([]);
   const [attentionVersion, setAttentionVersion] = useState(0);
@@ -186,7 +245,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
       // Keep the last confirmed state. The next successful read or write refreshes it.
     });
     return () => { active = false; };
-  }, [namedConversations, ticketId, rows, attentionVersion]);
+  }, [namedConversations, ticketId, rows, attentionVersion, preparedVersion]);
 
   const changeAttention = async (conversationId: string, change: AttentionChange) => {
     if (pending.current.has(conversationId)) return;
@@ -196,7 +255,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
       const result = 'follow' in change
         ? await namedConversations.setTicketConversationFollowing(ticketId, conversationId, change.follow === 'on')
         : await namedConversations.setTicketConversationStatus(ticketId, conversationId, change.status);
-      if (!result.ok) throw new Error(result.code);
+      if (result.ok === false) throw new Error(result.code);
       setAttention((previous) => previous.map((state) =>
         state.conversationId === conversationId ? { ...state, ...change } : state));
       refreshAttention();
@@ -243,6 +302,27 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   const canCreate = canStart && audiences.length > 0;
   const attentionById = new Map(attention.map((state) => [state.conversationId, state]));
   const current = rows.find(({ conversationId }) => conversationId === selected);
+  const toolbar = ConversationToolbar && canStart && listStatus === 'ready' && !unavailable && rows.length > 0 &&
+    (selected === null || current) ? (
+      <Suspense fallback={null}>
+        <ConversationToolbar
+          key={targetKey}
+          id={id}
+          ticketId={ticketId}
+          source={current ?? null}
+          destinations={rows}
+          api={namedConversations}
+          isDestinationOpen={(destination) => alive.current && currentCanStart.current &&
+            currentTarget.current.conversationId === destination}
+          onDialogOpenChange={onToolbarDialogOpenChange}
+          onPrepared={(destination, navigate) => {
+            if (!alive.current) return;
+            onPrepared(destination, navigate && destination !== selected &&
+              JSON.stringify(currentTarget.current) === targetKey);
+          }}
+        />
+      </Suspense>
+    ) : null;
 
   const handleUnavailable = useCallback(() => {
     // A missing message and revoked conversation access share the same response.
@@ -265,6 +345,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
           {canCreate && (
             <CreateButton id={`${id}-new`} type="button" variant="outline" onClick={() => { creationTarget.current = target; setCreating(true); }} label={t('navigator.newConversation')} />
           )}
+          {selected === null && target.commentId === null && toolbar}
           {listStatus === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('navigator.loading')}</p>}
           {listStatus === 'error' && (
             <div className="flex flex-wrap items-center gap-toolbar">
@@ -301,6 +382,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
             pending={pendingIds.has(selected)}
             onChange={changeAttention}
             onAttentionChanged={refreshAttention}
+            toolbar={toolbar}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -489,7 +571,7 @@ type Destination =
 
 function ConversationDestination({
   id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable,
-  attention, readOnly, pending, onChange, onAttentionChanged,
+  attention, readOnly, pending, onChange, onAttentionChanged, toolbar,
 }: {
   id: string;
   ticketId: string;
@@ -504,6 +586,7 @@ function ConversationDestination({
   pending: boolean;
   onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
   onAttentionChanged: () => void;
+  toolbar?: ReactNode;
 }) {
   const { t } = useTranslation('features/tickets');
   const activity = conversationId === ALL_ACTIVITY;
@@ -589,6 +672,7 @@ function ConversationDestination({
         {conversation && attention && !readOnly && (
           <AttentionControls id={id} conversation={conversation} attention={attention} pending={pending} onChange={onChange} />
         )}
+        {toolbar}
       </header>
       {opened.entries && (opened.entries.length === 0 ? empty : (
         <ActivityEntries id={id} entries={opened.entries} commentId={commentId} isInDrawer={isInDrawer} anchor={ref} onSelect={onSelect} />
@@ -597,6 +681,8 @@ function ConversationDestination({
         <NamedConversationMessages
           id={id}
           messages={view.messages}
+          conversationId={conversationId}
+          readOnly={readOnly}
           userNames={view.userNames}
           writable={writable && view.messagesEditable === true}
           onReply={Composer ? (messageId) => composer.current?.replyTo(messageId) : undefined}
@@ -614,6 +700,7 @@ function ConversationDestination({
             id={`${id}-composer`}
             ticketId={ticketId}
             conversationId={conversationId}
+            audienceLabel={composerAudienceLabel(t, conversation?.kind, conversation?.audience)}
             api={namedConversations}
             messages={view.messages}
             maxFileBytes={view.maxFileBytes ?? 0}
@@ -641,16 +728,17 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
       {entries.map((message) => {
         const focused = message.commentId === commentId;
         return (
-          <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? anchor : undefined}
+          <li key={message.commentId} id={ticketConversationMessageAnchorId(id, message.commentId, isInDrawer)} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-            className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+            className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
-            <p className="whitespace-pre-wrap break-words text-sm">
-              {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
-            </p>
+            {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
+            <ConversationMessageBody content={message.note ?? message.markdownContent} />
+            <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files}
+              missing={message.missingFiles} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}

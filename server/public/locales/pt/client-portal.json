@@ -602,6 +602,7 @@
         "update": "Atualizar ou renovar a autorização",
         "usdOnly": "O pagamento automático exige faturamento em USD"
       },
+      "cardStopped": "Não é possível cobrar. Adicione este cartão novamente ou use outro.",
       "loadError": "Falha ao carregar dados de faturamento",
       "addPaymentError": "Falha ao adicionar forma de pagamento",
       "removePaymentError": "Falha ao remover a forma de pagamento",
@@ -661,6 +662,8 @@
         "profileUnavailable": "Os métodos de pagamento e as configurações de pagamento automático não estão disponíveis para este perfil de faturamento.",
         "cardFallback": "Cartão",
         "enrolled": "O pagamento automático está ativado.",
+        "notCollecting": "O pagamento automático não está cobrando: {{method}} precisa de uma nova autorização. Adicione essa forma de pagamento novamente e depois escolha-a para o pagamento automático.",
+        "notCollectingCard": "O pagamento automático não está cobrando: não é possível cobrar em {{method}}. Adicione este cartão novamente ou use outro e depois escolha-o para o pagamento automático.",
         "disable": "Desativar o pagamento automático",
         "consent": "Autorizo cobranças recorrentes neste cartão para faturas finalizadas.",
         "enable": "Ativar o pagamento automático",

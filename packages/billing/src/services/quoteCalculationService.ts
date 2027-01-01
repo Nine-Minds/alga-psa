@@ -1,5 +1,13 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { IQuoteTaxAreaChanges } from '@alga-psa/types';
+import {
+  classifyLineTaxAreas,
+  isQuoteClientChange,
+  loadClientTaxAreas,
+  reportTaxAreaChanges,
+  type LineTaxAreaPlan,
+} from '@alga-psa/shared/lib/quotes/quoteClientChangeTax';
 import {
   resolveQuoteRowTaxes,
   resolveQuoteTaxes,
@@ -184,8 +192,10 @@ export async function reconcileQuoteTotalsWithEngine(
 }
 
 /** A draft line as the editor holds it; `id` is the editor's stable row key. */
-export interface QuoteDraftTaxItem extends Omit<QuoteItemRow, 'quote_item_id'> {
+export interface QuoteDraftTaxItem extends Omit<QuoteItemRow, 'quote_item_id' | 'unit_price'> {
   id: string;
+  /** Absent when the user cannot read it; the editor hides every figure that rests on it. */
+  unit_price?: number | string;
 }
 
 export interface QuoteDraftTaxInput {
@@ -218,13 +228,16 @@ export interface QuoteDraftTaxResult {
     optional_tax: number;
     optional_total: number;
   };
+  /** Present when the draft names a different client than the saved draft quote: what saving will report. */
+  tax_area_changes?: IQuoteTaxAreaChanges;
 }
 
 /**
  * Read-only: the engine's per-row tax and quote totals for the editor's draft
  * rows. Same resolution and totals derivation as `recalculateQuoteFinancials`
  * (it calls the same shared resolver), so the editor shows what saving stores.
- * Writes nothing.
+ * When the client differs from the saved draft's, the saved rows first lose the
+ * old client's areas and locations, as saving does. Writes nothing.
  */
 export async function resolveQuoteDraftTax(
   knexOrTrx: Knex | Knex.Transaction,
@@ -233,14 +246,41 @@ export async function resolveQuoteDraftTax(
 ): Promise<QuoteDraftTaxResult> {
   const db = tenantDb(knexOrTrx, tenant);
   let taxSource: QuoteCalculationContext['tax_source'] = null;
+  let saved: { tax_source?: unknown; client_id?: string | null; status?: string | null; is_template?: boolean } | undefined;
   if (input.quote_id) {
-    const saved = await db.table('quotes').where({ quote_id: input.quote_id }).select('tax_source').first();
+    saved = await db.table('quotes').where({ quote_id: input.quote_id })
+      .select('tax_source', 'client_id', 'status', 'is_template').first();
     taxSource = (saved?.tax_source as QuoteCalculationContext['tax_source']) ?? null;
   } else if (input.client_id) {
     taxSource = (await getEffectiveTaxSourceForClient(knexOrTrx, tenant, input.client_id)).taxSource;
   }
 
-  const items: QuoteItemRow[] = input.items.map(({ id, ...rest }) => ({ ...rest, quote_item_id: id }));
+  // A row with no price still resolves its region; it has no amount to add.
+  let items: QuoteItemRow[] = input.items.map(({ id, unit_price, ...rest }) => ({
+    ...rest,
+    unit_price: unit_price ?? 0,
+    quote_item_id: id,
+  }));
+  let plan: LineTaxAreaPlan | null = null;
+  if (saved && !saved.is_template && saved.status === 'draft' && isQuoteClientChange(saved.client_id, input.client_id)) {
+    const oldClient = await loadClientTaxAreas(knexOrTrx, tenant, saved.client_id);
+    const newClient = await loadClientTaxAreas(knexOrTrx, tenant, input.client_id);
+    // Only rows already saved carry an area from the old client; saving leaves new rows as sent.
+    const savedIds = new Set<string>(
+      await db.table('quote_items').where({ quote_id: input.quote_id }).pluck('quote_item_id')
+    );
+    const classified = classifyLineTaxAreas(
+      items.filter((item) => savedIds.has(item.quote_item_id)).map((item) => ({ ...item, id: item.quote_item_id })),
+      oldClient.areas,
+      newClient.locationIds
+    );
+    items = items.map((item) => ({
+      ...item,
+      ...(classified.clearRegionIds.has(item.quote_item_id) ? { tax_region: null } : {}),
+      ...(classified.clearLocationIds.has(item.quote_item_id) ? { location_id: null } : {}),
+    }));
+    plan = classified;
+  }
   const context: QuoteTaxContext = {
     client_id: input.client_id ?? null,
     quote_date: input.quote_date ?? null,
@@ -276,5 +316,6 @@ export async function resolveQuoteDraftTax(
       optional_tax: optionalTax,
       optional_total: optionalSubtotal + optionalTax,
     },
+    ...(plan ? { tax_area_changes: reportTaxAreaChanges(plan, (id) => rows[id]?.taxRegion) } : {}),
   };
 }

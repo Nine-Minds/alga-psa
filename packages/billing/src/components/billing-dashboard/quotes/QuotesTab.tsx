@@ -32,6 +32,7 @@ import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import QuoteApprovalDashboard from './QuoteApprovalDashboard';
 import QuoteForm from './QuoteForm';
+import { isQuoteFormOpen } from '../openBillingRecord';
 import QuotePreviewPanel from './QuotePreviewPanel';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import QuoteStatusBadge from './QuoteStatusBadge';
@@ -84,6 +85,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   onDelete,
 }) => {
   const { t } = useTranslation('msp/quotes');
+  const selectedQuote = quotes.find((q) => q.quote_id === selectedQuoteId);
   const { formatCurrency, formatCalendarDate } = useFormatters();
   const [tableKey, setTableKey] = useState(0);
 
@@ -127,41 +129,47 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'display_quote_number',
+      kind: 'identifier',
     },
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       keep: 4,
     },
     {
       title: t('common.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       render: (value: number, record: IQuoteListItem) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      kind: 'date',
       keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (_: unknown, record: IQuoteListItem) => {
         const status = record.status as QuoteStatus;
 
@@ -172,7 +180,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 <Button
                   id={`quote-row-actions-${record.quote_id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   aria-label={t('quotesTab.actions.quoteActions', { defaultValue: 'Quote actions' })}
                 >
                   <MoreVertical className="h-4 w-4" />
@@ -181,7 +189,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   onClick={() => onEdit(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`open-quote-${record.quote_id}-menu-item`}
                 >
                   <FileText className="h-4 w-4" />
@@ -190,7 +198,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {['draft', 'approved'].includes(status) && (
                   <DropdownMenuItem
                     onClick={() => onSend(record)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`send-quote-${record.quote_id}-menu-item`}
                   >
                     <Send className="h-4 w-4" />
@@ -200,7 +208,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'sent' && (
                   <DropdownMenuItem
                     onClick={() => void onResend(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`resend-quote-${record.quote_id}-menu-item`}
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -210,7 +218,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'sent' && (
                   <DropdownMenuItem
                     onClick={() => void onSendReminder(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`remind-quote-${record.quote_id}-menu-item`}
                   >
                     <Bell className="h-4 w-4" />
@@ -219,7 +227,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 )}
                 <DropdownMenuItem
                   onClick={() => void onDownloadPdf(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`download-quote-${record.quote_id}-menu-item`}
                 >
                   <Download className="h-4 w-4" />
@@ -227,7 +235,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => void onDuplicate(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`duplicate-quote-${record.quote_id}-menu-item`}
                 >
                   <Copy className="h-4 w-4" />
@@ -236,7 +244,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {REVISABLE_QUOTE_STATUSES.includes(status) && (
                   <DropdownMenuItem
                     onClick={() => void onRevise(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`revise-quote-${record.quote_id}-menu-item`}
                   >
                     <FilePenLine className="h-4 w-4" />
@@ -246,7 +254,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'draft' && (
                   <DropdownMenuItem
                     onClick={() => onDelete(record.quote_id)}
-                    className="flex items-center gap-2 text-destructive focus:text-destructive"
+                    className="flex items-center gap-toolbar text-destructive focus:text-destructive"
                     id={`delete-quote-${record.quote_id}-menu-item`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -299,7 +307,8 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
             key={`preview-${selectedQuoteId}`}
             quoteId={selectedQuoteId}
             templates={templates}
-            selectedTemplateId={quotes.find((q) => q.quote_id === selectedQuoteId)?.template_id ?? null}
+            selectedTemplateId={selectedQuote?.template_id ?? null}
+            layoutLocked={Boolean(selectedQuote && !selectedQuote.is_template && selectedQuote.status !== 'draft')}
             onOpen={() => selectedQuoteId && onEdit(selectedQuoteId)}
             onDownload={onDownload}
           />
@@ -325,7 +334,6 @@ const QuotesTab: React.FC = () => {
   const [quoteEffectiveSenderAddress, setQuoteEffectiveSenderAddress] = useState('');
   const [quoteSenderId, setQuoteSenderId] = useState(DEFAULT_SENDER_SELECTION);
   const selectedQuoteId = searchParams?.get('quoteId');
-  const selectedMode = searchParams?.get('mode');
   const requestedSubtab = searchParams?.get('subtab');
   const isTemplateParam = searchParams?.get('isTemplate') === 'true';
   const opportunityId = searchParams?.get('opportunityId') ?? undefined;
@@ -338,8 +346,7 @@ const QuotesTab: React.FC = () => {
     ? (requestedSubtab as QuoteSubTab)
     : 'active';
 
-  const isQuoteFormOpen = selectedQuoteId === 'new'
-    || Boolean(selectedQuoteId && (selectedMode === 'edit' || selectedMode === 'detail'));
+  const formOpen = isQuoteFormOpen(searchParams);
 
   // Plain text for the top bar: the tabs themselves carry counts.
   const tabCrumbs: Record<QuoteSubTab, string> = {
@@ -348,13 +355,13 @@ const QuotesTab: React.FC = () => {
     closed: t('quotesTab.tabCrumbs.closed', { defaultValue: 'Closed' }),
     approval: t('quotesTab.tabs.approval', { defaultValue: 'Approval queue' }),
   };
-  useTabCrumb(isQuoteFormOpen ? null : tabCrumbs[activeSubTab]);
+  useTabCrumb(formOpen ? null : tabCrumbs[activeSubTab]);
 
   useEffect(() => {
-    if (!isQuoteFormOpen) {
+    if (!formOpen) {
       void loadData();
     }
-  }, [isQuoteFormOpen]);
+  }, [formOpen]);
 
   useEffect(() => {
     if (!sendDialogState.isOpen) return;
@@ -594,7 +601,7 @@ const QuotesTab: React.FC = () => {
     return counts;
   }, [quotes]);
 
-  if (isQuoteFormOpen) {
+  if (formOpen) {
     return (
       <QuoteForm
         quoteId={selectedQuoteId}

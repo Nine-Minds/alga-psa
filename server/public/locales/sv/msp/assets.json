@@ -154,6 +154,7 @@
       "details": "Detaljer",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agentstatus",
       "client": "Kund",
       "location": "Plats",
       "actions": "Åtgärder",
@@ -204,7 +205,6 @@
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
-      "columns": "Kolumner",
       "client": {
         "loading": "Läser in kunder…",
         "placeholder": "Kund"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Valfritt godkännande"
       }
-    },
-    "columns": {
-      "select": "Markering",
-      "name": "Namn",
-      "asset_tag": "Inventarienummer",
-      "asset_type": "Tillgångstyp",
-      "details": "Detaljer",
-      "status": "Status",
-      "agent_status": "Agentstatus",
-      "client_name": "Kundnamn",
-      "location": "Plats",
-      "actions": "Åtgärder",
-      "import_source": "Importkälla",
-      "held_by": "Innehas av",
-      "due": "Förfaller"
     },
     "print": {
       "title": "Tillgångar",
@@ -498,7 +483,6 @@
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
       "createTicket": "Lägg till ärende",
-      "menu": "Åtgärder",
       "refreshing": "Uppdaterar…",
       "refreshData": "Uppdatera data",
       "rebootDevice": "Starta om enhet",
@@ -2033,6 +2017,10 @@
       "shippedVendor": "Skickad till leverantör",
       "returnedTo": "Återlämnad till kund ({{counterparty}})",
       "returned": "Återlämnad till kund",
+      "sealed": "Förseglad i {{box}}",
+      "unsealed": "Lådan öppnad igen: {{box}}",
+      "installedAtClient": "Installerad hos kunden",
+      "aBox": "en förberedelselåda",
       "updated": "Förvarsuppgifter uppdaterade",
       "fields": {
         "purpose": "syfte",

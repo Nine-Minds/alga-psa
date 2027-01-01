@@ -12,7 +12,7 @@ import { changeTaxCapCurrency, type TaxCapDraft, type TaxCapValue } from './taxC
 
 export function TaxCapReadout({ rate, compact = false }: { rate: TaxCapValue & { is_composite?: boolean }; compact?: boolean }) {
   const { t, i18n } = useTranslation('msp/service-catalog');
-  return <div className="space-y-1">
+  return <div className="space-y-help">
     <span>{rate.cap_amount == null ? t('taxRates.cap.noCap') : rate.currency_code
       ? formatExactCurrencyFromMinorUnits(rate.cap_amount, rate.currency_code, i18n.language)
       : t('taxRates.cap.legacy', { amount: String(rate.cap_amount) })}</span>
@@ -46,8 +46,8 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
       needsReentry: false,
     }),
   };
-  return <div className="space-y-3">
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  return <div className="space-y-field">
+    <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
       <div role="group" aria-describedby="tax-rate-cap-error" aria-invalid={Boolean(error && !draft.currency)}>
         <Label htmlFor="tax-rate-currency-field">{t('taxRates.cap.currency')}</Label>
         <CurrencyPicker id="tax-rate-currency-field" value={draft.currency || 'all'} options={currencyOptions}
@@ -69,7 +69,7 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
         {t('taxRates.cap.resolve', { currencyCode: draft.currency })}: {formatExactCurrencyFromMinorUnits(draft.original.cap_amount!, draft.currency, i18n.language)}
       </Button>}
     </div>}
-    <div id="tax-rate-cap-hint" className="space-y-1 text-sm text-muted-foreground">
+    <div id="tax-rate-cap-hint" className="space-y-fact text-sm text-muted-foreground">
       {!draft.currency && !legacy && <p>{t('taxRates.cap.errors.currency')}</p>}
       <p>{t('taxRates.cap.hint')}</p>
       {draft.currency && <p>{t('taxRates.cap.example', { amount: minorUnitsToDecimalText(123, draft.currency, i18n.language) })}</p>}
@@ -81,7 +81,7 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
       onClick={() => onChange({ ...draft, text: '', touched: true, needsReentry: false })}>{t('taxRates.cap.clear')}</Button>
     <details className="text-sm">
       <summary id="tax-rate-cap-scope-toggle" className="cursor-pointer font-medium">{t('taxRates.cap.scopeTitle')}</summary>
-      <p className="mt-2 max-w-prose text-muted-foreground">{t('taxRates.cap.scope')}</p>
+      <p className="mt-fact max-w-prose text-muted-foreground">{t('taxRates.cap.scope')}</p>
     </details>
   </div>;
 }

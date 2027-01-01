@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Taken zoeken...",
     "caseSensitive": "Hoofdlettergevoelig",
     "wholeWord": "Hele woord",
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Ruim",
-      "decrease": "Afstand lijst verkleinen",
-      "increase": "Afstand lijst vergroten",
-      "reset": "Afstand lijst herstellen"
-    },
     "selectPhaseToViewKanban": "Selecteer of maak een fase om het Kanban-bord te bekijken.",
     "selectPhaseToAddCard": "Selecteer een fase voordat u een kaart toevoegt.",
     "selectPhaseToAddTask": "Selecteer een fase voordat u een taak toevoegt.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} klaar",
     "selectedPhaseCompletionHelp": "Toont alleen het percentage voltooide taken voor de geselecteerde fase \"{{phaseName}}\"",
     "showStickyStatusNames": "Toon sticky statusnamen",
-    "hideStickyStatusNames": "Verberg sticky statusnamen",
     "pinHeader": "Kop vastzetten aan de bovenkant",
-    "unpinHeader": "Kop losmaken",
-    "showHideColumns": "Kolommen tonen/verbergen",
-    "columns": "Kolommen",
-    "showAll": "Alles tonen",
-    "noColumns": "Geen kolommen beschikbaar",
     "allColumnsHidden": "Alle kolommen zijn verborgen",
     "allColumnsHiddenHint": "Toon een of meer kolommen om uw taken te zien.",
     "showAllColumns": "Alle kolommen tonen",
@@ -482,32 +469,21 @@
     "continueEditing": "Bewerken voortzetten",
     "uploadFile": "Bestand uploaden",
     "documentNamePlaceholder": "Documentnaam",
-    "fileAttachment": "Dit is een bestandsbijlage",
     "noDocumentsAttached": "Geen documenten bijgevoegd",
     "loginToCreateError": "Log in om documenten aan te maken",
     "documentNameRequired": "Documentnaam is vereist",
     "loginToSaveError": "Log in om documenten op te slaan",
     "createdSuccess": "Document is succesvol aangemaakt",
-    "updatedSuccess": "Document succesvol bijgewerkt",
     "loginToUploadError": "Log in om documenten te uploaden",
     "uploadedSuccess": "Document succesvol geüpload",
     "removedSuccess": "Document verwijderd",
     "removedFromTaskSuccess": "Document verwijderd uit taak",
     "loadFailed": "Kon documenten niet laden",
-    "loadContentFailed": "Kon documentinhoud niet laden",
     "createFailed": "Kon document niet maken",
-    "saveFailed": "Kon document niet opslaan",
     "removeFailed": "Kon document niet verwijderen",
     "downloadFailed": "Kon document niet downloaden",
-    "downloadFailedGeneric": "Download mislukt",
-    "exportPdfFailed": "Kon pdf niet exporteren",
-    "documentFallbackName": "bestand",
     "downloadFallbackName": "downloaden",
     "newDocumentTitle": "Nieuw document",
-    "editDocumentTitle": "Document bewerken",
-    "viewDocumentTitle": "Document bekijken",
-    "pdfLabel": "PDF",
-    "downloadFile": "Bestand downloaden",
     "selectFolderTitle": "Map voor nieuw document kiezen",
     "selectFolderDescription": "Kies waar u dit nieuwe document wilt opslaan"
   },
@@ -2010,7 +1986,6 @@
     "zoomMonth": "Maand",
     "today": "Vandaag",
     "dragHint": "Sleep een balk om opnieuw te plannen, of de randen om de duur te wijzigen.",
-    "displayOptions": "Weergaveopties",
     "showBlocking": "Blokkerende koppelingen",
     "showBlockingHint": "Pijlen tussen taken die in volgorde klaar moeten zijn",
     "showRelated": "Gerelateerde koppelingen",
@@ -2112,6 +2087,7 @@
     "cancel": "Annuleren"
   },
   "kanbanZoom": {
+    "label": "Kolombreedte",
     "compact": {
       "label": "Compact"
     },
@@ -2234,6 +2210,7 @@
       "submit": "Reserveren"
     },
     "clientItems": {
+      "clientItemNote": "Items die in vrije tekst zijn beschreven, worden alleen in dit project bijgehouden. Het zijn geen assets, dus ze komen niet in de apparatuurbewaring en verschijnen niet in de bewaringswachtrij. Kies in plaats daarvan een asset van de klant om het te volgen.",
       "chooseAsset": "Kies een asset.",
       "describeItem": "Beschrijf het item.",
       "failed": "Het item kon niet worden toegevoegd.",
@@ -2295,6 +2272,14 @@
     "releaseAll": "Alle gereserveerde en klaargezette items vrijgeven",
     "keepClaims": "Behouden",
     "packAction": "Inpakken",
+    "custody": {
+      "inCustody": "In bewaring op {{place}}",
+      "inOffice": "In bewaring op kantoor",
+      "withVendor": "In bewaring: bij de leverancier",
+      "notInCustody": "Niet in bewaring",
+      "viewAsset": "Open de asset om de bewaringsgeschiedenis te zien"
+    },
+    "clientItemNote": "Items die in vrije tekst zijn beschreven, worden alleen in dit project bijgehouden. Het zijn geen assets, dus ze komen niet in de apparatuurbewaring en verschijnen niet in de bewaringswachtrij. Kies in plaats daarvan een asset van de klant om het te volgen.",
     "errors": {
       "notFound": "Project niet gevonden",
       "permission": {
@@ -2303,6 +2288,7 @@
         "inventory": "U heeft toegang tot de voorraad nodig om voorraadeenheden te kiezen.",
         "billing": "U heeft toegang tot facturatie nodig om items in een project te installeren.",
         "asset": "U heeft toegang tot assets nodig om klantassets te koppelen.",
+        "assetUpdate": "U hebt toestemming nodig om assets bij te werken om klantapparatuur door de bewaring te laten gaan.",
         "inventoryStock": "U heeft toegang tot de voorraad nodig om voorraadniveaus te zien."
       }
     }

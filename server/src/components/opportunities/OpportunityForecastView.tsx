@@ -65,16 +65,18 @@ export function OpportunityForecastView() {
     {
       title: t('opportunities.forecast.deal', 'Deal'),
       dataIndex: 'title',
+      kind: 'name',
       render: (_v, r) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{r.title}</div>
-          <div className="font-mono text-[11px] text-[rgb(var(--color-text-400))]">{r.opportunity_number}</div>
+          <div className="font-identifier text-[11px] text-[rgb(var(--color-text-400))]">{r.opportunity_number}</div>
         </div>
       ),
     },
     {
       title: t('opportunities.forecast.basis', 'Why it is counted'),
       dataIndex: 'weight_source',
+      kind: 'text',
       keep: 2,
       render: (_v, r) =>
         r.weight_source === 'won' ? (
@@ -96,12 +98,14 @@ export function OpportunityForecastView() {
     {
       title: t('opportunities.forecast.currency', 'Currency'),
       dataIndex: 'currency_code',
+      kind: 'identifier',
       keep: 3,
-      render: (_v, r) => <span className="font-mono text-xs">{r.currency_code}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs">{r.currency_code}</span>,
     },
     {
       title: <span className="text-right">{t('opportunities.forecast.floorCol', 'Floor')}</span>,
       dataIndex: 'floor_mrr_cents',
+      kind: 'number',
       keep: 1,
       render: (_v, r) => (
         <span className="block text-right tabular-nums">
@@ -120,7 +124,7 @@ export function OpportunityForecastView() {
   );
 
   return (
-    <div id="opportunities-forecast" className="mx-auto w-full max-w-3xl space-y-5">
+    <div id="opportunities-forecast" className="mx-auto w-full max-w-3xl space-y-field">
       <div>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t(
@@ -128,7 +132,7 @@ export function OpportunityForecastView() {
             'What this quarter is worth if nothing else changes. The floor counts only deals that are signed or verbally agreed. The ceiling weights every open deal by the evidence behind its stage. Expect the result to land between the two.'
           )}
         </p>
-        <p className="mt-1 text-[12px] text-[rgb(var(--color-text-400))]">
+        <p className="mt-fact text-[12px] text-[rgb(var(--color-text-400))]">
           {t(
             'opportunities.forecast.currencyNote',
             'One section per currency your open deals are priced in. Amounts in different currencies are never added together.'
@@ -136,7 +140,7 @@ export function OpportunityForecastView() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-field">
         <CustomSelect
           id="opportunities-forecast-period"
           label={t('opportunities.forecast.period', 'Period')}
@@ -171,12 +175,12 @@ export function OpportunityForecastView() {
       ) : null}
 
       {visibleBands.map((currencyBand) => (
-        <div key={currencyBand.currency_code} className="space-y-2">
+        <div key={currencyBand.currency_code} className="space-y-head">
           <div className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
             {currencyBand.currency_code}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-4">
+          <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
+            <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-tile">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                 {t('opportunities.forecast.floor', 'Floor (signed and verbal)')}
               </div>
@@ -192,7 +196,7 @@ export function OpportunityForecastView() {
                 })}
               </div>
             </div>
-            <div className="rounded-xl border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-4">
+            <div className="rounded-xl border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-tile">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-primary-600))]">
                 {t('opportunities.forecast.ceiling', 'Ceiling (evidence-weighted)')}
               </div>
@@ -219,7 +223,7 @@ export function OpportunityForecastView() {
       </p>
       {band ? (
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+          <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('opportunities.forecast.composition', 'Deals counted in this forecast')}
           </h3>
           <DataTable

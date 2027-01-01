@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ITicketListItem, ITicketCategory } from '@alga-psa/types';
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -293,10 +294,10 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
   return (
     <ReflectionContainer id="contact-tickets" label="Contact tickets">
-      <div className="bg-white shadow rounded-lg">
+      <ListCard>
         {/* Sticky Header and Filters */}
-        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
-          <div className="flex justify-between items-center mb-4">
+        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-tile border-b border-gray-100" data-list-toolbar>
+          <div className="flex justify-between items-center mb-head">
             <h3 className="text-lg font-semibold text-gray-900">{t('contactTabs.tickets.title', { defaultValue: 'Contact tickets' })}</h3>
             <CreateButton
               id="add-contact-ticket-btn"
@@ -310,16 +311,16 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
         </div>
 
         {/* Tickets Table */}
-        <div className="p-6">
+        <div className="p-card">
           {isLoading && tickets.length === 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {[...Array(5)].map((_, i) => (
                 <div key={i} className="h-16 skeleton-fill rounded w-full animate-pulse"></div>
               ))}
             </div>
           ) : tickets.length === 0 ? (
-            <div className="text-center py-8 bg-gray-50 rounded-lg">
-              <p className="text-gray-600 mb-4">{t('contactTabs.tickets.empty', { defaultValue: 'No tickets found for this contact' })}</p>
+            <div className="text-center p-empty bg-gray-50 rounded-lg">
+              <p className="text-gray-600 mb-block">{t('contactTabs.tickets.empty', { defaultValue: 'No tickets found for this contact' })}</p>
             </div>
           ) : (
             <>
@@ -346,7 +347,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
               {/* Load More Button */}
               {nextCursor && (
-                <div className="flex justify-center mt-4">
+                <div className="flex justify-center mt-block">
                   <Button
                     id="contact-tickets-load-more-btn"
                     onClick={() => loadTickets(nextCursor)}
@@ -361,7 +362,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
           )}
         </div>
 
-      </div>
+      </ListCard>
     </ReflectionContainer>
   );
 };

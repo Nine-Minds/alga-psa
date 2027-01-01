@@ -915,6 +915,26 @@
     "reviewing": "Auswirkung wird geprüft …",
     "confirmSave": "Bestätigen und speichern",
     "reviewChanges": "Änderungen prüfen",
+    "financialImpact": {
+      "unavailable": "Nicht verfügbar",
+      "affected": "Betroffene Positionen im Kundenrhythmus",
+      "contractCadence": "Unveränderte Positionen im Vertragsrhythmus",
+      "clientCadenceUnchanged": "Unveränderte Positionen im Kundenrhythmus",
+      "basis": "Jede wiederkehrende Gebühr fällt einmal pro Leistungszeitraum an. Die Schätzwerte verstehen sich vor Steuern und Rechnungskorrekturen.",
+      "line": "Vertragsposition",
+      "current": "Aktuell",
+      "proposed": "Vorgeschlagen",
+      "perPeriod": "{{amount}} pro vollem Zeitraum",
+      "perMonth": "{{amount}} effektiv pro Monat",
+      "unnamedLine": "Unbenannte Position",
+      "block": "{{hours}} Stunden pro Leistungszeitraum",
+      "rollover_one": "Nicht verbrauchte Stunden bleiben {{count}} weiteren Leistungszeitraum verfügbar. Der Rhythmus wechselt von {{from}} zu {{to}}.",
+      "rollover_other": "Nicht verbrauchte Stunden bleiben {{count}} weitere Leistungszeiträume verfügbar. Der Rhythmus wechselt von {{from}} zu {{to}}.",
+      "decrease": "{{amount}} weniger pro Monat",
+      "increase": "{{amount}} mehr pro Monat",
+      "transition": "Teilzeitraum ({{start}} bis {{end}}, Enddatum nicht einbezogen) · {{amount}}",
+      "acknowledge": "Ich verstehe, dass diese Änderung wiederkehrende Gebühren beeinflussen kann."
+      },
     "profileCycles": {
       "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
       "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
@@ -1572,6 +1592,8 @@
     "changeCard": "Diese Karte für die automatische Zahlung verwenden",
     "title": "Automatische Zahlung · {{profile}}",
     "active": "Aktiviert",
+    "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Der Kunde muss diese Zahlungsmethode im Kundenportal erneut hinzufügen und für die automatische Zahlung auswählen.",
+    "notCollectingCard": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden und sie dann für die automatische Zahlung auswählen.",
     "authorization": "Autorisiert von {{user}} am {{date}} ({{source}})",
     "attestation": "Der Kunde hat wiederkehrende Belastungen autorisiert",
     "enable": "Automatische Zahlung aktivieren",
@@ -1751,7 +1773,7 @@
       "transcriptPermissionDenied": "Microsoft hat den Zugriff auf das Transkript verweigert. Bitten Sie Ihren Teams-Administrator, die Berechtigungen zu prüfen."
     },
     "quickAdd": {
-      "clientRequired": "Wählen Sie einen Kunden für diese Interaktion aus",
+      "clientRequired": "Wählen Sie einen Kunden aus.",
       "contactPlaceholder": "Kontakt auswählen",
       "selectClientFirst": "Zuerst Kunden auswählen",
       "teams": {
@@ -1781,7 +1803,7 @@
         "checkingCapability": "Verfügbarkeit von Teams-Besprechungen wird geprüft...",
         "createFailed": "Teams-Besprechung konnte nicht erstellt werden",
         "createToggle": "Teams-Besprechung erstellen",
-        "endRequired": "Zum Erstellen einer Teams-Besprechung ist eine Endzeit erforderlich",
+        "endRequired": "Geben Sie eine Endzeit ein. Eine Teams-Besprechung braucht sie.",
         "invitesDisabled": "E-Mail-Einladungen sind in den Einstellungen der Teams-Integration deaktiviert — Teilnehmer werden von Microsoft nicht benachrichtigt.",
         "invitesSummary": "Microsoft sendet Kalendereinladungen per E-Mail an: {{recipients}}.",
         "invitesSummaryYou": "Sie (Ersteller)",
@@ -1792,7 +1814,7 @@
           "not_configured": "Die Teams-Integration wurde nicht konfiguriert."
         },
         "scheduleSummary": "Ein Zeitplaneintrag wird zu Ihrem AlgaPSA-Kalender hinzugefügt.",
-        "startRequired": "Zum Erstellen einer Teams-Besprechung ist eine Startzeit erforderlich",
+        "startRequired": "Geben Sie eine Startzeit ein. Eine Teams-Besprechung braucht sie.",
         "unavailable": "Die Erstellung von Teams-Besprechungen ist für diesen Mandanten nicht verfügbar."
       },
       "loadFailed": "Die Interaktionsoptionen konnten nicht geladen werden. Versuchen Sie es erneut.",
@@ -1809,24 +1831,16 @@
         "placeholder": "Benutzer auswählen"
       },
       "endBeforeStart": "Die Endzeit darf nicht vor der Startzeit liegen.",
-      "endBeforeStartShort": "Die Endzeit darf nicht vor der Startzeit liegen",
       "rangeTooLong": "Interaktionen dürfen nicht länger als 24 Stunden dauern.",
       "reflectionLabel": "Interaktion schnell hinzufügen",
-      "validationIntro": "Bitte beheben Sie die folgenden Fehler:",
-      "typeRequired": "Bitte wählen Sie einen Interaktionstyp aus",
-      "titleRequired": "Titel ist erforderlich",
+      "typeRequired": "Wählen Sie einen Interaktionstyp aus.",
+      "titleRequired": "Geben Sie einen Titel ein.",
       "loadingEditor": "Editor wird geladen...",
       "dialog": {
-        "createTitle": "Neue Interaktion hinzufügen",
+        "createTitle": "Neue Interaktion",
         "editTitle": "Interaktion bearbeiten"
       },
       "actions": {
-        "cancel": "Abbrechen",
-        "cancelHelper": "Erstellen oder Bearbeiten dieser Interaktion abbrechen",
-        "save": "Interaktion speichern",
-        "saveHelper": "Diese neue Interaktion erstellen",
-        "update": "Interaktion aktualisieren",
-        "updateHelper": "Änderungen an dieser Interaktion speichern",
         "close": "Dialog schließen",
         "closeHelper": "Interaktionsdialog schließen"
       },
@@ -1838,9 +1852,9 @@
         },
         "title": {
           "label": "Titel der Interaktion",
-          "helper": "Geben Sie einen aussagekräftigen Titel für diese Interaktion ein",
-          "placeholder": "Titel"
+          "helper": "Geben Sie einen aussagekräftigen Titel für diese Interaktion ein"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Notizen zur Interaktion",
           "helper": "Fügen Sie detaillierte Notizen zu dieser Interaktion hinzu"
@@ -2188,6 +2202,7 @@
     "cardOnFileLabel": "Hinterlegte Karte",
     "cardOnFileHint": "Hinterlegte Karten werden vom Kunden im Kundenportal verwaltet.",
     "noCardOnFile": "Keine Karte hinterlegt",
+    "cardOnFileStopped": "Diese Karte kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden.",
     "cardType": {
       "card": "Karte",
       "bankAccount": "Bankkonto"

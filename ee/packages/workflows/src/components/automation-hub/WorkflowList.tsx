@@ -519,7 +519,7 @@ export default function WorkflowList({
       dataIndex: 'workflow_id',
       keep: 'always',
       sortable: false,
-      width: '40px',
+      kind: 'selection',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <button
           onClick={(e) => {
@@ -540,6 +540,7 @@ export default function WorkflowList({
       title: t('automation.workflowList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
       keep: 'always',
+      kind: 'name',
       sortable: true,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <Link
@@ -552,8 +553,8 @@ export default function WorkflowList({
             stopSearch();
           }}
         >
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-fact">
+            <div className="flex items-center gap-toolbar">
               <FileText className="w-4 h-4 text-[rgb(var(--color-primary-500))]" />
               <span className="font-medium text-[rgb(var(--color-text-900))]">{record.name}</span>
               {record.is_system && (
@@ -574,7 +575,7 @@ export default function WorkflowList({
       dataIndex: 'status',
       keep: 1,
       sortable: true,
-      width: '120px',
+      kind: 'status',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex flex-wrap items-center gap-1">
           <Badge variant={getStatusBadgeVariant(record.status, record.is_paused)}>
@@ -599,9 +600,9 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.version', { defaultValue: 'Version' }),
       dataIndex: 'draft_version',
+      kind: 'status',
       keep: 4,
       sortable: false,
-      width: '100px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex flex-col gap-0.5">
           <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -625,11 +626,11 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: 'trigger',
+      kind: 'text',
       keep: 2,
       sortable: false,
-      width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {getTriggerIcon(record.trigger)}
           <span className="text-sm text-[rgb(var(--color-text-600))]">
             {getTriggerLabel(record.trigger, t)}
@@ -642,7 +643,7 @@ export default function WorkflowList({
       dataIndex: 'updated_at',
       keep: 3,
       sortable: true,
-      width: '150px',
+      kind: 'date',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-500))]">
           <Clock className="w-3.5 h-3.5" />
@@ -655,8 +656,8 @@ export default function WorkflowList({
       // Must not share a dataIndex with another column: DataTable keys columns (and finds their
       // render functions) by dataIndex, so reusing 'workflow_id' rendered the selection checkbox here.
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '80px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => {
         const canRun = Boolean(onRunWorkflow) && record.published_version != null;
         return (
@@ -689,7 +690,7 @@ export default function WorkflowList({
               >
                 <DropdownMenu.Item
                   id={`workflow-list-row-open-${record.workflow_id}`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={() => handleRowClick(record)}
                 >
                   <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -698,7 +699,7 @@ export default function WorkflowList({
                 {canRun && (
                   <DropdownMenu.Item
                     id={`workflow-list-row-run-${record.workflow_id}`}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                    className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                     disabled={Boolean(record.is_paused)}
                     onSelect={() => handleRun(record)}
                   >
@@ -710,7 +711,7 @@ export default function WorkflowList({
                 )}
                 <DropdownMenu.Item
                   id={`workflow-list-row-toggle-pause-${record.workflow_id}`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={(e) => handleTogglePause(record, e as unknown as React.MouseEvent)}
                 >
                   {record.is_paused ? (
@@ -727,7 +728,7 @@ export default function WorkflowList({
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
                   id={`workflow-list-row-runs-${record.workflow_id}`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={(e) => handleViewRuns(record, e as unknown as React.MouseEvent)}
                 >
                   <History className="w-4 h-4" aria-hidden="true" />
@@ -738,7 +739,7 @@ export default function WorkflowList({
                     <DropdownMenu.Separator className="h-px bg-[rgb(var(--color-border-200))] my-1" />
                     <DropdownMenu.Item
                       id={`workflow-list-row-delete-${record.workflow_id}`}
-                      className="flex items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-destructive))] hover:bg-destructive/10 data-[highlighted]:bg-destructive/10 cursor-pointer outline-none"
+                      className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-destructive))] hover:bg-destructive/10 data-[highlighted]:bg-destructive/10 cursor-pointer outline-none"
                       onSelect={(e) => handleDeleteClick(record, e as unknown as React.MouseEvent)}
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -758,17 +759,17 @@ export default function WorkflowList({
   if (error) {
     return (
       <ReflectionContainer id="workflow-list-error" label="Workflow List Error State">
-        <div className="flex flex-col items-center justify-center py-16 px-4">
-          <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+        <div className="flex flex-col items-center justify-center py-empty px-4">
+          <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-head">
             <FileText className="w-8 h-8 text-destructive" />
           </div>
-          <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
+          <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
             {t('automation.workflowList.states.errorTitle', { defaultValue: 'Failed to load workflows' })}
           </h3>
-          <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-md mb-6">
+          <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-md mb-block">
             {error}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button id="workflow-list-retry-btn" variant="outline" onClick={() => setRefreshKey((v) => v + 1)}>
               {t('automation.workflowList.actions.retry', { defaultValue: 'Retry' })}
             </Button>
@@ -832,7 +833,7 @@ export default function WorkflowList({
                 variant="outline"
                 onClick={handleOpenEventCatalog}
               >
-                <Zap className="w-4 h-4 mr-2" />
+                <Zap className="w-4 h-4 mr-toolbar" />
                 {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
               </Button>
               <CreateButton
@@ -1005,14 +1006,14 @@ export default function WorkflowList({
           cancelLabel={t('automation.workflowList.bulk.deleteCancel', { defaultValue: 'Cancel' })}
           isConfirming={isBulkDeleting}
           message={(
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {selectedWorkflowRecords.length === 1
                   ? <>{t('automation.workflowList.bulk.selectedSummarySingular', { defaultValue: 'You selected <1>{{count}}</1> workflow.', count: selectedWorkflowRecords.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}</>
                   : <>{t('automation.workflowList.bulk.selectedSummaryPlural', { defaultValue: 'You selected <1>{{count}}</1> workflows.', count: selectedWorkflowRecords.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}</>
                 }
               </p>
-              <div className="space-y-1 text-sm">
+              <div className="space-y-fact text-sm">
                 <div>
                   {t('automation.workflowList.bulk.willBeDeleted', { defaultValue: '<1>{{count}}</1> will be deleted.', count: bulkDeleteEligibleWorkflows.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}
                 </div>
@@ -1021,9 +1022,9 @@ export default function WorkflowList({
                 </div>
               </div>
               {bulkDeleteSkippedWorkflows.length > 0 && (
-                <div className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
-                  <div className="mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('automation.workflowList.bulk.skippedHeading', { defaultValue: 'Skipped workflows' })}</div>
-                  <ul className="space-y-1 text-sm text-[rgb(var(--color-text-600))]">
+                <div className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile">
+                  <div className="mb-head text-sm font-medium text-[rgb(var(--color-text-700))]">{t('automation.workflowList.bulk.skippedHeading', { defaultValue: 'Skipped workflows' })}</div>
+                  <ul className="space-y-fact text-sm text-[rgb(var(--color-text-600))]">
                     {bulkDeleteSkippedWorkflows.map((workflow) => (
                       <li key={workflow.workflowId}>
                         <strong>{workflow.name}</strong> — {workflow.reason}

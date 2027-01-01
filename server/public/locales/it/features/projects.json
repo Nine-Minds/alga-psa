@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Cerca attività...",
     "caseSensitive": "Maiuscole/minuscole",
     "wholeWord": "Parola intera",
-    "spacing": {
-      "compact": "Compatto",
-      "spacious": "Ampio",
-      "decrease": "Riduci spaziatura elenco",
-      "increase": "Aumenta spaziatura elenco",
-      "reset": "Reimposta spaziatura elenco"
-    },
     "selectPhaseToViewKanban": "Seleziona o crea una fase per visualizzare la bacheca Kanban.",
     "selectPhaseToAddCard": "Seleziona una fase prima di aggiungere una scheda.",
     "selectPhaseToAddTask": "Seleziona una fase prima di aggiungere un’attività.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} completate",
     "selectedPhaseCompletionHelp": "Mostra la percentuale di attività completate solo per la fase selezionata \"{{phaseName}}\"",
     "showStickyStatusNames": "Mostra nomi stato fissi",
-    "hideStickyStatusNames": "Nascondi nomi stato fissi",
     "pinHeader": "Fissa intestazione in alto",
-    "unpinHeader": "Rimuovi fissaggio intestazione",
-    "showHideColumns": "Mostra/nascondi colonne",
-    "columns": "Colonne",
-    "showAll": "Mostra tutto",
-    "noColumns": "Nessuna colonna disponibile",
     "allColumnsHidden": "Tutte le colonne sono nascoste",
     "allColumnsHiddenHint": "Mostra una o più colonne per vedere le tue attività.",
     "showAllColumns": "Mostra tutte le colonne",
@@ -482,32 +469,21 @@
     "continueEditing": "Continua a modificare",
     "uploadFile": "Carica file",
     "documentNamePlaceholder": "Nome documento",
-    "fileAttachment": "Questo è un allegato file",
     "noDocumentsAttached": "Nessun documento allegato",
     "loginToCreateError": "Accedi per creare documenti",
     "documentNameRequired": "Il nome del documento è obbligatorio",
     "loginToSaveError": "Accedi per salvare i documenti",
     "createdSuccess": "Documento creato con successo",
-    "updatedSuccess": "Documento aggiornato con successo",
     "loginToUploadError": "Accedi per caricare documenti",
     "uploadedSuccess": "Documento caricato con successo",
     "removedSuccess": "Documento rimosso",
     "removedFromTaskSuccess": "Documento rimosso dall’attività",
     "loadFailed": "Impossibile caricare i documenti",
-    "loadContentFailed": "Impossibile caricare il contenuto del documento",
     "createFailed": "Impossibile creare il documento",
-    "saveFailed": "Impossibile salvare il documento",
     "removeFailed": "Impossibile rimuovere il documento",
     "downloadFailed": "Impossibile scaricare il documento",
-    "downloadFailedGeneric": "Download non riuscito",
-    "exportPdfFailed": "Impossibile esportare il PDF",
-    "documentFallbackName": "documento",
     "downloadFallbackName": "scarica",
     "newDocumentTitle": "Nuovo documento",
-    "editDocumentTitle": "Modifica documento",
-    "viewDocumentTitle": "Visualizza documento",
-    "pdfLabel": "PDF",
-    "downloadFile": "Scarica file",
     "selectFolderTitle": "Seleziona cartella per il nuovo documento",
     "selectFolderDescription": "Scegli dove salvare questo nuovo documento"
   },
@@ -2010,7 +1986,6 @@
     "zoomMonth": "Mese",
     "today": "Oggi",
     "dragHint": "Trascina una barra per ripianificarla, o i suoi bordi per cambiarne la durata.",
-    "displayOptions": "Opzioni di visualizzazione",
     "showBlocking": "Collegamenti bloccanti",
     "showBlockingHint": "Frecce tra attività da completare in ordine",
     "showRelated": "Collegamenti correlati",
@@ -2112,6 +2087,7 @@
     "cancel": "Annulla"
   },
   "kanbanZoom": {
+    "label": "Larghezza delle colonne",
     "compact": {
       "label": "Compatto"
     },
@@ -2234,6 +2210,7 @@
       "submit": "Riserva"
     },
     "clientItems": {
+      "clientItemNote": "Gli articoli descritti in testo libero sono tracciati solo in questo progetto. Non sono asset, quindi non entrano in custodia delle apparecchiature e non compaiono nella coda di custodia. Scegli invece un asset del cliente per tracciarlo.",
       "chooseAsset": "Scegli un asset.",
       "describeItem": "Descrivi l'articolo.",
       "failed": "Impossibile aggiungere l'articolo.",
@@ -2295,6 +2272,14 @@
     "releaseAll": "Rilascia tutti i riservati e gli allestiti",
     "keepClaims": "Mantienili",
     "packAction": "Imballa",
+    "custody": {
+      "inCustody": "In custodia presso {{place}}",
+      "inOffice": "In custodia in ufficio",
+      "withVendor": "In custodia: presso il fornitore",
+      "notInCustody": "Non in custodia",
+      "viewAsset": "Apri l'asset per vedere la cronologia della custodia"
+    },
+    "clientItemNote": "Gli articoli descritti in testo libero sono tracciati solo in questo progetto. Non sono asset, quindi non entrano in custodia delle apparecchiature e non compaiono nella coda di custodia. Scegli invece un asset del cliente per tracciarlo.",
     "errors": {
       "notFound": "Progetto non trovato",
       "permission": {
@@ -2303,6 +2288,7 @@
         "inventory": "Hai bisogno dell'accesso all'inventario per scegliere le unità di stock.",
         "billing": "Hai bisogno dell'accesso alla fatturazione per installare articoli in un progetto.",
         "asset": "Hai bisogno dell'accesso agli asset per collegare gli asset del cliente.",
+        "assetUpdate": "Serve l'autorizzazione ad aggiornare gli asset per gestire la custodia delle apparecchiature del cliente.",
         "inventoryStock": "Hai bisogno dell'accesso all'inventario per vedere i livelli di stock."
       }
     }

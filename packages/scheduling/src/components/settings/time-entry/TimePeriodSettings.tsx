@@ -790,7 +790,6 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                 setHasAttemptedSubmit(false);
                 setValidationErrors([]);
               }}
-              className="justify-start"
             />
           </div>
         </form>

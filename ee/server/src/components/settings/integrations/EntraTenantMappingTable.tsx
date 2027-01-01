@@ -631,9 +631,7 @@ export function EntraTenantMappingTable({
     );
   }, []);
 
-  // With the menu open and a page scrollbar, a 1440 px window leaves the table about 1109 px.
-  // The minimum widths stay under that (1095 px), so all nine columns stand; the columns
-  // between the first and the last give up side padding rather than text.
+  // Nine columns: those between the first and the last give up side padding rather than text.
   // A heading wraps instead of widening its column, which would push the last one out.
   const wrappingHeader = 'whitespace-normal hyphens-auto [overflow-wrap:anywhere]';
   const tightHeader = `${wrappingHeader} px-2`;
@@ -642,8 +640,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.entraTenant'),
       dataIndex: 'displayName',
-      width: '180px',
-      minWidth: '125px',
+      kind: 'name',
       headerClassName: wrappingHeader,
       render: (_value, row) => {
         const title =
@@ -661,9 +658,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
+      kind: 'text',
       keep: 7,
-      width: '150px',
-      minWidth: '100px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       render: (_value, row) => row.primaryDomain || '—',
@@ -671,9 +667,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
+      kind: 'status',
       keep: 2,
-      width: '120px',
-      minWidth: '100px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       render: (_value, row) => {
@@ -700,9 +695,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
+      kind: 'text',
       keep: 3,
-      width: '190px',
-      minWidth: '105px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       sortable: false,
@@ -725,9 +719,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
+      kind: 'control',
       keep: 1,
-      width: '230px',
-      minWidth: '198px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       sortable: false,
@@ -775,9 +768,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
+      kind: 'control',
       keep: 4,
-      width: '220px',
-      minWidth: '121px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       sortable: false,
@@ -830,9 +822,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
+      kind: 'control',
       keep: 5,
-      width: '200px',
-      minWidth: '121px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       sortable: false,
@@ -867,9 +858,8 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
+      kind: 'control',
       keep: 6,
-      width: '160px',
-      minWidth: '95px',
       headerClassName: tightHeader,
       cellClassName: tightCell,
       sortable: false,
@@ -889,9 +879,8 @@ export function EntraTenantMappingTable({
       id: 'actions',
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
-      width: '176px',
+      kind: 'actions',
       keep: 'always',
-      minWidth: '130px',
       headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => {

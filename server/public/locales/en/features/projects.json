@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Search tasks...",
     "caseSensitive": "Case sensitive",
     "wholeWord": "Whole word",
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Spacious",
-      "decrease": "Decrease list spacing",
-      "increase": "Increase list spacing",
-      "reset": "Reset list spacing"
-    },
     "selectPhaseToViewKanban": "Please select or create a phase to view the Kanban board.",
     "selectPhaseToAddCard": "Please select a phase before adding a card.",
     "selectPhaseToAddTask": "Please select a phase before adding a task.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} done",
     "selectedPhaseCompletionHelp": "Shows the percentage of completed tasks for the selected phase \"{{phaseName}}\" only",
     "showStickyStatusNames": "Show sticky status names",
-    "hideStickyStatusNames": "Hide sticky status names",
     "pinHeader": "Pin header to top",
-    "unpinHeader": "Unpin header",
-    "showHideColumns": "Show/hide columns",
-    "columns": "Columns",
-    "showAll": "Show all",
-    "noColumns": "No columns available",
     "allColumnsHidden": "All columns are hidden",
     "allColumnsHiddenHint": "Show one or more columns to see your tasks.",
     "showAllColumns": "Show all columns",
@@ -482,32 +469,21 @@
     "continueEditing": "Continue editing",
     "uploadFile": "Upload file",
     "documentNamePlaceholder": "Document name",
-    "fileAttachment": "This is a file attachment",
     "noDocumentsAttached": "No documents attached",
     "loginToCreateError": "Please log in to create documents",
     "documentNameRequired": "Document name is required",
     "loginToSaveError": "Please log in to save documents",
     "createdSuccess": "Document created successfully",
-    "updatedSuccess": "Document updated successfully",
     "loginToUploadError": "Please log in to upload documents",
     "uploadedSuccess": "Document uploaded successfully",
     "removedSuccess": "Document removed",
     "removedFromTaskSuccess": "Document removed from task",
     "loadFailed": "Failed to load documents",
-    "loadContentFailed": "Failed to load document content",
     "createFailed": "Failed to create document",
-    "saveFailed": "Failed to save document",
     "removeFailed": "Failed to remove document",
     "downloadFailed": "Failed to download document",
-    "downloadFailedGeneric": "Download failed",
-    "exportPdfFailed": "Failed to export PDF",
-    "documentFallbackName": "document",
     "downloadFallbackName": "download",
     "newDocumentTitle": "New document",
-    "editDocumentTitle": "Edit document",
-    "viewDocumentTitle": "View document",
-    "pdfLabel": "PDF",
-    "downloadFile": "Download file",
     "selectFolderTitle": "Select folder for new document",
     "selectFolderDescription": "Choose where to save this new document"
   },
@@ -2010,7 +1986,6 @@
     "zoomMonth": "Month",
     "today": "Today",
     "dragHint": "Drag a bar to reschedule, or its edges to change the duration.",
-    "displayOptions": "Display options",
     "showBlocking": "Blocking links",
     "showBlockingHint": "Arrows between tasks that must finish in order",
     "showRelated": "Related links",
@@ -2112,6 +2087,7 @@
     "cancel": "Cancel"
   },
   "kanbanZoom": {
+    "label": "Column width",
     "compact": {
       "label": "Compact"
     },
@@ -2234,6 +2210,7 @@
       "submit": "Reserve"
     },
     "clientItems": {
+      "clientItemNote": "Items described in free text are tracked on this project only. They are not assets, so they do not enter equipment custody and will not appear in the custody queue. Pick a client asset instead to track it.",
       "chooseAsset": "Choose an asset.",
       "describeItem": "Describe the item.",
       "failed": "Could not add the item.",
@@ -2295,6 +2272,14 @@
     "releaseAll": "Release all reserved and staged",
     "keepClaims": "Keep them",
     "packAction": "Pack",
+    "custody": {
+      "inCustody": "In custody at {{place}}",
+      "inOffice": "In custody in the office",
+      "withVendor": "In custody: with the vendor",
+      "notInCustody": "Not in custody",
+      "viewAsset": "Open the asset to see its custody history"
+    },
+    "clientItemNote": "Items described in free text are tracked on this project only. They are not assets, so they do not enter equipment custody and will not appear in the custody queue. Pick a client asset instead to track it.",
     "errors": {
       "notFound": "Project not found",
       "permission": {
@@ -2303,6 +2288,7 @@
         "inventory": "You need inventory access to choose stock units.",
         "billing": "You need billing access to install items into a project.",
         "asset": "You need asset access to link client assets.",
+        "assetUpdate": "You need permission to update assets to move client equipment through custody.",
         "inventoryStock": "You need inventory access to see stock levels."
       }
     }

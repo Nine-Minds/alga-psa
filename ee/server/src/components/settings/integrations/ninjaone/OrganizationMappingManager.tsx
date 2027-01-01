@@ -28,6 +28,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { RmmOrganizationMapping } from '../../../../interfaces/rmm.interfaces';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
@@ -291,7 +292,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.organization', { defaultValue: 'NinjaOne organization' }),
       dataIndex: 'external_organization_name',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">
@@ -306,8 +307,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga company' }),
       dataIndex: 'client_id',
+      kind: 'control',
       keep: 1,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -333,8 +334,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
       keep: 5,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -361,8 +362,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
       keep: 4,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -377,8 +378,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
       keep: 6,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -392,23 +393,24 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'selection',
       keep: 2,
-      minWidth: '80px',
       sortable: false,
       headerClassName: 'text-center',
       cellClassName: 'text-center',
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
         return (
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border-gray-300"
-            checked={mapping.auto_sync_assets}
-            onChange={(e) =>
-              handleAutoSyncChange(mapping.mapping_id, e.target.checked)
-            }
-            disabled={isSaving}
-          />
+          <div className="flex justify-center">
+            <Switch
+              id={`ninjaone-auto-sync-${mapping.mapping_id}`}
+              size="sm"
+              aria-label={t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' })}
+              checked={mapping.auto_sync_assets}
+              onCheckedChange={(checked) => handleAutoSyncChange(mapping.mapping_id, checked)}
+              disabled={isSaving}
+            />
+          </div>
         );
       },
     },
@@ -416,10 +418,9 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       title: t('integrations.rmm.ninjaone.columns.status', { defaultValue: 'Status' }),
       id: 'mapping_status',
       dataIndex: 'client_id',
+      kind: 'status',
       keep: 3,
-      minWidth: '90px',
       sortable: false,
-      width: '4rem',
       headerClassName: 'text-center',
       cellClassName: 'text-center',
       render: (_v, mapping) =>

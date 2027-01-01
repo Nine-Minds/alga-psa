@@ -78,17 +78,21 @@ function createColumns(
     {
       title: t('columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('columns.description', { defaultValue: 'Description' }),
       dataIndex: 'transaction_description',
+      kind: 'longText',
       keep: 4,
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
+      // Two amounts ("$8,750.00 of $12,500.00") need more than a number gets.
+      kind: 'status',
       keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -109,6 +113,7 @@ function createColumns(
     {
       title: t('columns.expires', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
       keep: 2,
       render: (value: string | undefined) => {
         if (!value) {
@@ -121,13 +126,17 @@ function createColumns(
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'is_expired',
+      kind: 'status',
       keep: 3,
       render: (_value: boolean, record) => getStatusLabel(t, record),
     },
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       cellClassName: 'whitespace-nowrap',
       render: (value: string, record) => {
         const isExpired = record.is_expired;
@@ -138,7 +147,7 @@ function createColumns(
         }
 
         return (
-          <div className="flex space-x-2">
+          <div className="flex space-x-toolbar">
             <Button variant="outline" size="sm" id={`edit-credit-${value}`} onClick={(e) => { e.stopPropagation(); handlers.onEdit(record); }}>
               {t('actions.edit', { defaultValue: 'Edit' })}
             </Button>

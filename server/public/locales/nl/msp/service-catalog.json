@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Als u belastingcomponenten wilt gebruiken, markeert u dit tarief als samengesteld wanneer u het bewerkt."
     },
     "brackets": {
-      "intro": "Progressieve belastingschijven passen verschillende tarieven toe op verschillende delen van een bedrag.",
       "precedence": "Wanneer haakjes zijn gedefinieerd, hebben deze voorrang op het vaste percentage."
     }
   },

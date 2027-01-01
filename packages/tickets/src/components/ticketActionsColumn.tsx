@@ -27,8 +27,8 @@ export function createTicketActionsColumn({
   return {
     title: <span className="sr-only">{t('actions.rowActions', 'Actions')}</span>,
     dataIndex: 'actions',
+    kind: 'actions',
     keep: 'always',
-    width: '4%',
     headerClassName: 'text-center px-2',
     cellClassName: 'text-center px-2',
     sortable: false,
@@ -49,7 +49,7 @@ export function createTicketActionsColumn({
               <Button
                 id={`ticket-actions-menu-${ticketId}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>
@@ -66,7 +66,7 @@ export function createTicketActionsColumn({
                   onDuplicate(ticketId);
                 }}
               >
-                <Copy className="h-4 w-4 mr-2" />
+                <Copy className="h-4 w-4 mr-toolbar" />
                 {t('actions.duplicate', 'Duplicate')}
               </DropdownMenuItem>
               {onBatchDuplicate && (
@@ -77,7 +77,7 @@ export function createTicketActionsColumn({
                     onBatchDuplicate(ticketId);
                   }}
                 >
-                  <Users className="h-4 w-4 mr-2" />
+                  <Users className="h-4 w-4 mr-toolbar" />
                   {t('actions.duplicateMultiple', 'Duplicate multiple…')}
                 </DropdownMenuItem>
               )}
@@ -89,7 +89,7 @@ export function createTicketActionsColumn({
                     onCreateTemplate(ticketId);
                   }}
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {t('actions.createTemplate', 'New template from ticket')}
                 </DropdownMenuItem>
               )}

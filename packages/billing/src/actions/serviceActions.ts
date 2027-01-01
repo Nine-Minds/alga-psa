@@ -7,6 +7,7 @@ import type { IService, IServiceType, IServicePrice, DeletionValidationResult } 
 import { withTransaction } from '@alga-psa/db';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { normalizeCatalogDescription } from '../lib/quoteItemCatalogDescription';
 import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeModel
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -423,7 +424,10 @@ export const getServiceCatalogCostInfo = withAuth(async (
   user,
   { tenant },
   serviceIds: string[]
-): Promise<ProductCatalogCostInfoResult> => {
+): Promise<ProductCatalogCostInfoResult | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
   const costPolicy = await catalogCostPolicyForUser(user);
   if (uniqueServiceIds.length === 0) {
@@ -454,6 +458,43 @@ export const getServiceCatalogCostInfo = withAuth(async (
   });
 });
 
+/**
+ * Current catalog description per product, normalised with the same rule the
+ * quote model uses to capture it (trimmed, empty becomes null). Backs the quote
+ * editor's "Use current product description" action; the editor then saves the
+ * text through the normal line write. A missing key means the product no longer
+ * exists. Gated like reading the quote it serves ('billing','read'): whoever may
+ * read a quote may read its lines' current product text.
+ */
+export const getServiceCatalogDescriptions = withAuth(async (
+  user,
+  { tenant },
+  serviceIds: string[]
+): Promise<Record<string, string | null> | ActionPermissionError> => {
+  if (user.user_type === 'client' || !await hasPermission(user, 'billing', 'read')) {
+    return permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
+  }
+
+  const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
+  if (uniqueServiceIds.length === 0) {
+    return {};
+  }
+
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const rows = await tenantDb(trx, tenant)
+      .table('service_catalog')
+      .whereIn('service_id', uniqueServiceIds)
+      .select('service_id', 'description') as Array<{ service_id: string; description: string | null }>;
+
+    const result: Record<string, string | null> = {};
+    for (const row of rows) {
+      result[row.service_id] = normalizeCatalogDescription(row.description);
+    }
+    return result;
+  });
+});
+
 export const getServices = withAuth(async (
   user,
   { tenant },
@@ -467,7 +508,7 @@ export const getServices = withAuth(async (
     const costPolicy = await catalogCostPolicyForUser(user);
     try {
         const { knex: db } = await createTenantKnex();
-        return withTransaction(db, async (trx: Knex.Transaction) => {
+        return await withTransaction(db, async (trx: Knex.Transaction) => {
         await activateDuePriceBookItems(trx, tenant);
 
         // Calculate pagination offset
@@ -1178,7 +1219,7 @@ export const deleteServiceType = withAuth(async (
 
     const tenantId = tenant;
 
-    return withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
+    return await withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
       // Check if any services are using this service type
       const servicesUsingType = await tenantDb(trx, tenantId).table('service_catalog')
         .where({ custom_service_type_id: id })
@@ -1242,7 +1283,7 @@ export const createServiceTypeInline = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
 
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const normalizedName = name.trim();
       if (!normalizedName) {
         throw new Error('Service type name is required');
@@ -1541,6 +1582,9 @@ export const validateServiceCurrencyPrices = withAuth(async (
   serviceIds: string[],
   requiredCurrency: string
 ): Promise<{ valid: boolean; missingServices: Array<{ service_id: string; service_name: string }> } | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {

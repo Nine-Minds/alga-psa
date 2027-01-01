@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Markera skattesatsen som sammansatt när du redigerar den för att använda skattekomponenter."
     },
     "brackets": {
-      "intro": "Progressiva skatteskikt tillämpar olika skattesatser på olika delar av ett belopp.",
       "precedence": "När skatteskikt har angetts har de företräde framför den fasta procentsatsen."
     }
   },

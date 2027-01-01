@@ -552,7 +552,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -576,7 +576,7 @@ Further fields on entities described above:
 | `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
-| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -1004,6 +1004,31 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 (the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
 write it for `shared_it` only, because `client_visible` says the rest.
 
+### Quote line description edited (AMP 2.17)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `quote_items` | `catalog_description_edited` | boolean | `false` | The line's description text was edited for this quote and differs from the product's text |
+
+A package in which no line is edited declares an earlier version and has no such column, in the package and in
+the CSV bundle. A package without the column restores every line with `false`.
+
+### Tax provider settings (AMP 2.16)
+
+The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
+earlier version and has none of the columns, in the package and in the CSV bundle.
+
+| Entity | Fields | Meaning |
+| --- | --- | --- |
+| `workspaces` | `default_tax_provider`, `default_provider_tax_code` | The workspace's provider and its default tax code for services. Absent means none |
+| `client_tax_settings` | `tax_provider` | The client's own choice. Absent inherits the workspace default; `none` is no provider |
+| `invoices` | `tax_provider` | The provider that owns this invoice's tax |
+| `services` | `provider_tax_code` | The provider's tax code of the service. The co-managed export leaves it out |
+
+Only the tenant-owner export writes `workspaces`, `client_tax_settings` and `invoices` settings. The provider's documents,
+queued operations and line results are not carried, and the export declares them as left out when there are any. An
+invoice can therefore arrive with a `tax_provider` and no document record.
+
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.
 
@@ -1036,6 +1061,19 @@ Up to three statements in `exclusions` have fixed ids. They say how many entries
 
 A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
 an entry that travels.
+
+### Signed quote content (AMP 2.18)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
 
 ### Price book, cadence and work item fields
 

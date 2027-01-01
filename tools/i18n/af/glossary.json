@@ -2977,6 +2977,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
       "Item · {{name}}",
       "AlgaPay",
       "filters: {{total}}",
@@ -3072,6 +3073,7 @@
       "ITIL",
       "JSON",
       "MAC",
+      "MCP",
       "MRR",
       "MSP",
       "NRR",

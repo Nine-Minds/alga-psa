@@ -618,6 +618,7 @@
         "update": "Aggiorna o rinnova l’autorizzazione",
         "usdOnly": "Il pagamento automatico richiede la fatturazione in USD"
       },
+      "cardStopped": "Non è possibile effettuare addebiti. Aggiungi di nuovo questa carta o usane un'altra.",
       "loadError": "Impossibile caricare i dati di fatturazione",
       "addPaymentError": "Impossibile aggiungere il metodo di pagamento",
       "removePaymentError": "Impossibile rimuovere il metodo di pagamento",
@@ -656,6 +657,8 @@
         "profileUnavailable": "I metodi di pagamento e le impostazioni del pagamento automatico non sono disponibili per questo profilo di fatturazione.",
         "cardFallback": "Carta",
         "enrolled": "Il pagamento automatico è attivo.",
+        "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Aggiungi di nuovo questo metodo di pagamento, quindi sceglilo per il pagamento automatico.",
+        "notCollectingCard": "Il pagamento automatico non sta incassando: non è possibile effettuare addebiti su {{method}}. Aggiungi di nuovo questa carta o usane un'altra, quindi sceglila per il pagamento automatico.",
         "disable": "Disattiva il pagamento automatico",
         "consent": "Autorizzo addebiti ricorrenti su questa carta per le fatture finalizzate.",
         "enable": "Attiva il pagamento automatico",

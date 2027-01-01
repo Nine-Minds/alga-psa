@@ -1597,7 +1597,7 @@
   "packages/licensing/src/lib/tenant-license-state.test.ts": 350,
   "packages/licensing/src/lib/tenant-tier.test.ts": 275,
   "packages/licensing/src/lib/verify-license.test.ts": 329,
-  "packages/list-views/src/components/ListViewPicker.test.tsx": 2148,
+  "packages/list-views/src/components/ListViewMenu.test.tsx": 1699,
   "packages/list-views/src/hooks/useListViews.test.tsx": 1744,
   "packages/list-views/src/lib/tableListViewAdapter.test.ts": 392,
   "packages/list-views/src/lib/ticketFilterMigration.test.ts": 460,

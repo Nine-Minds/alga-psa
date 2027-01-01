@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { IUser, DeletionValidationResult } from '@alga-psa/types';
+import { type ColumnDefinition, IUser, DeletionValidationResult } from '@alga-psa/types';
 import UserDetails from './UserDetails';
 import { useDrawer, DeleteEntityDialog } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -215,12 +215,11 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
   // Check if we should show the Client column (when we have client portal users)
   const hasClientUsers = users.some(u => u.user_type === 'client');
 
-  const columns = [
+  const columns: ColumnDefinition<IUser>[] = [
     {
       title: t('users.table.firstName'),
       dataIndex: 'first_name',
-      width: '15%',
-      minWidth: '150px',
+      kind: 'person',
       render: (firstName: string, record: IUser) => (
         <div className="flex items-center space-x-3">
           <UserAvatar
@@ -236,23 +235,21 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastName'),
       dataIndex: 'last_name',
+      kind: 'person',
       keep: 1,
-      width: '15%',
-      minWidth: '120px'
     },
     {
       title: t('users.table.email'),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      width: '18%'
     },
     ...(hasClientUsers
       ? [{
           title: t('users.table.client'),
           dataIndex: 'client',
+          kind: 'text' as const,
           keep: 5,
-          width: '15%',
-          minWidth: '130px',
           render: (_: any, record: IUser) => {
             const client = userClients[record.user_id];
             if (client === undefined) {
@@ -279,8 +276,8 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.role'),
       dataIndex: 'roles',
+      kind: 'text',
       keep: 3,
-      width: '12%',
       render: (roles: any[], record: IUser) => {
         if (!roles || roles.length === 0) {
           return <span>{t('users.table.noRole')}</span>;
@@ -297,9 +294,8 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastLogin'),
       dataIndex: 'last_login_at',
+      kind: 'date',
       keep: 4,
-      width: '17%',
-      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{t('users.table.never')}</span>;
@@ -323,8 +319,8 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.actions'),
       dataIndex: 'user_id',
+      kind: 'actions' as const,
       keep: 'always' as const,
-      width: '10%',
       render: (_: string, record: IUser) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -601,8 +601,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.name'),
       dataIndex: 'name',
-      width: '20%',
-      minWidth: '150px',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-gray-700 font-medium">{value}</span>
       ),
@@ -610,9 +609,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 4,
-      width: '25%',
-      minWidth: '170px',
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -620,9 +618,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
+      kind: 'text',
       keep: 3,
-      width: '12%',
-      minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
         <span className="text-gray-600">
           {record.client_id
@@ -634,9 +631,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
+      kind: 'number',
       keep: 2,
-      width: '12%',
-      minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
         <span className="text-gray-600">{value?.length || 0}</span>
       ),
@@ -644,9 +640,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 1,
-      width: '15%',
-      minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
         <div className="flex items-center space-x-2">
           <span className="text-sm text-gray-600">
@@ -674,9 +669,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
+      kind: 'actions',
       keep: 'always',
-      width: '8%',
-      minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -751,7 +745,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={() => setDuplicateDialog({ template: null, clientId: null })}
         title={t('ticketing.checklistTemplates.dialog.duplicateTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="cancel-duplicate-checklist-template" variant="outline" onClick={() => setDuplicateDialog({ template: null, clientId: null })}>
               {t('ticketing.checklistTemplates.actions.cancel')}
             </Button>
@@ -762,7 +756,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('ticketing.checklistTemplates.dialog.duplicateHelp', { name: duplicateDialog.template?.name ?? '' })}
             </p>
@@ -785,13 +779,13 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={closeDialog}
         title={editingTemplate ? t('ticketing.checklistTemplates.dialog.editTemplate') : t('ticketing.checklistTemplates.dialog.addTemplate')}
         footer={(
-          <div className="space-y-3">
+          <div className="space-y-block">
             {dialogError && (
               <Alert variant="destructive">
                 <AlertDescription>{dialogError}</AlertDescription>
               </Alert>
             )}
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 id="cancel-checklist-template-dialog"
                 variant="outline"
@@ -811,7 +805,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="checklist-template-name" required>{t('ticketing.checklistTemplates.fields.name.label')}</Label>
               <Input
@@ -841,7 +835,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
             <div>
               <Label htmlFor="checklist-template-client">{t('ticketing.checklistTemplates.fields.availableTo.label')}</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <ClientPicker
                   id="checklist-template-client"
                   searchClients={searchClientsForPicker}
@@ -862,7 +856,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.checklistTemplates.fields.availableTo.help')}
               </p>
             </div>
@@ -874,16 +868,16 @@ const ChecklistTemplatesSettings: React.FC = () => {
             )}
 
             {editingTemplate && (
-              <div className="space-y-3 rounded-md border border-gray-200 p-4">
+              <div className="space-y-field rounded-md border border-gray-200 p-tile">
                 <div>
                   <Label>{t('ticketing.checklistTemplates.fields.items.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('ticketing.checklistTemplates.fields.items.help')}
                   </p>
                 </div>
 
                 {items.map((item, index) => (
-                  <div key={item.template_item_id} className="grid gap-3 rounded-md border border-gray-200 p-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
+                  <div key={item.template_item_id} className="grid gap-field rounded-md border border-gray-200 p-tile md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
                     <div>
                       <Label htmlFor={`checklist-template-item-name-${index}`}>{t('ticketing.checklistTemplates.fields.items.itemName')}</Label>
                       <Input
@@ -894,7 +888,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                         placeholder={t('ticketing.checklistTemplates.fields.items.itemName')}
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label htmlFor={`checklist-template-item-required-${index}`}>{t('ticketing.checklistTemplates.fields.items.required')}</Label>
                       <Switch
                         id={`checklist-template-item-required-${index}`}
@@ -902,7 +896,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                         onCheckedChange={(checked) => handleToggleItemRequired(item, checked)}
                       />
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-toolbar">
                       <Button
                         id={`move-checklist-template-item-up-${index}`}
                         type="button"
@@ -933,7 +927,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </div>
                 ))}
 
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-toolbar">
                   <div className="flex-1">
                     <Label htmlFor="new-checklist-template-item-name">{t('ticketing.checklistTemplates.fields.items.newItemLabel')}</Label>
                     <Input
@@ -956,10 +950,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
             )}
 
             {editingTemplate && (
-              <div className="space-y-3 rounded-md border border-gray-200 p-4">
+              <div className="space-y-field rounded-md border border-gray-200 p-tile">
                 <div>
                   <Label>{t('ticketing.checklistTemplates.fields.rules.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('ticketing.checklistTemplates.fields.rules.help')}
                   </p>
                 </div>
@@ -977,8 +971,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 )}
 
                 {applyRules.map((rule, index) => (
-                  <div key={rule.apply_rule_id} className="space-y-3 rounded-md border border-gray-200 p-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div key={rule.apply_rule_id} className="space-y-field rounded-md border border-gray-200 p-tile">
+                  <div className="flex items-center justify-between gap-toolbar">
                     <Switch id={`checklist-rule-enabled-${index}`} checked={rule.is_enabled}
                       label={t('ticketing.checklistTemplates.predicate.enabled')}
                       onCheckedChange={(is_enabled) => void persistRule(rule, { ...rule, is_enabled })} />

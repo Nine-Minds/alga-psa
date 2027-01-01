@@ -103,6 +103,7 @@ import { deliverUserMentionEmails, prefetchMentionRecipients, renderMentionComme
 import { extractMentionUserIds, individualMentionIds } from '../../notifications/mentionRecipients';
 import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
 import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { resolveTicketNoticeUrl } from '../../notifications/serviceRequestNoticeLink';
 import { usableDisplayName } from '@alga-psa/shared/lib/ticketRequesterDisplay';
 import type { CommentEmailRecipient, CommentEmailRecipients } from '@alga-psa/types';
 import type { EmailAddress, EmailAttachment } from '../../../types/email.types';
@@ -753,6 +754,31 @@ async function sendNotificationIfEnabled(
   return handedOff;
 }
 
+/** The client-facing notices whose ticket link may become the Service Request's. */
+const REQUEST_LINK_SUBTYPES = new Set([
+  'Ticket Comment Added',
+  'Ticket Comment Added (Bundled Child)',
+  'Ticket Updated',
+  'Ticket Closed',
+  'Ticket Closed (Bundled Child)',
+]);
+
+/**
+ * Decides the ticket link of one message from everyone on it (To, Cc and Bcc), on the ticket the
+ * message is about: a bundled child's copy is judged on the child.
+ */
+async function withReadableTicketLink(knex: Knex, params: SendEmailParams): Promise<SendEmailParams> {
+  const ticket = params.context.ticket as { url?: unknown } | undefined;
+  const ticketId = params.entityType === 'ticket' ? params.entityId : params.replyContext?.ticketId;
+  if (!ticketId || typeof ticket?.url !== 'string') return params;
+
+  const url = await resolveTicketNoticeUrl(knex, params.tenantId, ticketId, ticket.url, [
+    { contactId: params.contactId, email: params.to },
+    ...[...(params.cc ?? []), ...(params.bcc ?? [])].map(({ email }) => ({ email })),
+  ]);
+  return url === ticket.url ? params : { ...params, context: { ...params.context, ticket: { ...ticket, url } } };
+}
+
 /**
  * One message of an authorized envelope: admits its `To` (`recipient`, already resolved), then
  * applies the notification gates and sends. Everyone but a seat technician is untouched. A seat
@@ -844,6 +870,7 @@ async function sendTicketEmailMessage(
       };
     }
 
+    const linksToRequest = REQUEST_LINK_SUBTYPES.has(subtypeName);
     const rendering = recipientRendering(recipient, addressedAs);
     const resolvedTemplate = resolveTicketEmailTemplate(params.template, subtypeName, rendering);
     subtypeName = resolvedTemplate.subtype;
@@ -858,8 +885,12 @@ async function sendTicketEmailMessage(
     params = {
       ...params,
       template: resolvedTemplate.template,
+      // Plain value, so it rides the retry queue with the rest of the params.
+      ticketAudience: rendering,
       context: { ...projection.context, ...ticketEmailRecipientVariables(rendering) },
     };
+
+    if (linksToRequest) params = await withReadableTicketLink(knex, params);
 
     const gate = await resolveNotificationGate(knex, params.tenantId, subtypeName);
 

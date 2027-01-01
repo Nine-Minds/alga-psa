@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialDaysRemaining_many": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialExpiresIn_few": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
-    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro."
+    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
+    "trialWithWrongTenantLicense": "Prova Pro attiva fino al {{date}}. La licenza memorizzata è stata emessa per un’appliance diversa e non subentrerà dopo tale data. Attiva la licenza corretta per mantenere Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1072,7 +1073,8 @@
       "edit": "Modifica",
       "upload": "Carica",
       "closePreview": "Chiudi anteprima",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "close": "Chiudi"
     },
     "viewMode": {
       "grid": "Griglia",
@@ -1573,7 +1575,11 @@
     "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
     "selected": "Selezionato",
     "selectedOption": "{{label}} selezionato",
-    "useCustomValue": "Usa \"{{value}}\""
+    "useCustomValue": "Usa \"{{value}}\"",
+    "attention_one": "{{count}} campo da correggere",
+    "attention_many": "{{count}} campi da correggere",
+    "attention_other": "{{count}} campi da correggere",
+    "helpFor": "Aiuto per {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuovo cliente",
@@ -1644,12 +1650,42 @@
     "selectedCount": "{{count}} selezionati",
     "clearAll": "Cancella tutto"
   },
+  "datePicker": {
+    "clear": "Pulisci",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "yesterday": "Ieri",
+    "selectToday": "Seleziona oggi",
+    "openCalendar": "Apri il calendario",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "monthAndYear": "Seleziona mese e anno",
+    "format": {
+      "day": "gg",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Chiudi",
+    "empty": "vuoto",
+    "footerBoth": "Scegli un giorno per continuare, un orario per salvare e chiudere",
+    "footerDateOnly": "Scegli un giorno per salvare e chiudere",
+    "footerTimeOnly": "Scegli un orario per salvare e chiudere",
+    "invalidDate": "Non è una data; valore mantenuto: {{value}}",
+    "invalidTime": "Non è un orario; valore mantenuto: {{value}}",
+    "unavailableDate": "Questo giorno non può essere scelto; valore mantenuto: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Seleziona un orario",
-    "hour": "Ora",
-    "minute": "Minuto",
-    "period": "Periodo",
-    "open": "Apri il selettore dell'orario"
+    "open": "Apri il selettore dell'orario",
+    "heading": "Ora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Seleziona fuso orario...",
@@ -1779,7 +1815,7 @@
       "documentTitle": "Autorizza {{client}}",
       "consentTitle": "Autorizza l'accesso",
       "consentRequest": "<strong>{{client}}</strong> richiede di accedere ad AlgaPSA <em>a tuo nome</em>.",
-      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Impostazioni → MCP.",
+      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Profilo → API e MCP.",
       "approve": "Approva",
       "deny": "Nega"
     },
@@ -2151,13 +2187,31 @@
     "removeFilter": "Rimuovi filtro: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Colonne",
-      "moveUp": "Sposta {{column}} verso l’alto",
-      "moveDown": "Sposta {{column}} verso il basso"
+      "hidden": "Nascoste",
+      "someHidden": "Alcune colonne sono nascoste",
+      "alwaysShown": "Sempre visibile",
+      "move": "Sposta {{column}}: trascina o usa i tasti freccia su e giù",
+      "moved": "{{column}}, posizione {{position}} di {{total}}"
+    },
+    "density": "Densità",
+    "display": {
+      "title": "Visualizzazione"
     },
     "defaultView": "Vista predefinita",
-    "unsavedChanges": "Questa vista ha modifiche non salvate",
+    "view": "Vista",
+    "changed": {
+      "view": "Modificata dopo il salvataggio di questa vista",
+      "default": "Diversa dalla vista predefinita"
+    },
+    "defaults": {
+      "board": "Vista predefinita di questa bacheca",
+      "everyone": "Vista predefinita per tutti",
+      "saveBoard": "Salva come vista predefinita di questa bacheca",
+      "saveEveryone": "Salva come vista predefinita per tutti",
+      "resetBoard": "Ripristina per questa bacheca la vista predefinita per tutti"
+    },
     "searchPlaceholder": "Cerca viste",
     "noMatches": "Nessuna vista corrispondente",
     "sections": {
@@ -2167,7 +2221,7 @@
       "sharedEmpty": "Nessuna vista condivisa"
     },
     "labels": {
-      "myDefault": "La mia predefinita",
+      "startView": "La mia vista iniziale",
       "sharedByYou": "Condivisa da te"
     },
     "visibility": {
@@ -2177,8 +2231,8 @@
     "actions": {
       "delete": "Elimina",
       "manage": "Gestisci",
-      "setDefault": "Imposta come mia predefinita",
-      "clearDefault": "Rimuovi la mia predefinita",
+      "setStartView": "Imposta come mia vista iniziale",
+      "clearStartView": "Non usare più come mia vista iniziale",
       "copyLink": "Copia link",
       "saveChangesTo": "Salva modifiche in \"{{name}}\"",
       "saveAsNew": "Salva come nuova vista…",
@@ -2213,8 +2267,8 @@
       "saved": "\"{{name}}\" salvata",
       "updated": "\"{{name}}\" aggiornata",
       "deleted": "Vista eliminata",
-      "defaultSet": "Vista predefinita impostata",
-      "defaultCleared": "Vista predefinita rimossa",
+      "startViewSet": "Vista iniziale impostata",
+      "startViewCleared": "Vista iniziale rimossa",
       "linkCopied": "Link copiato",
       "droppedReferences": "Alcuni elementi di \"{{name}}\" non esistono più e sono stati ignorati: {{fields}}"
     },
@@ -2230,7 +2284,7 @@
       "cannotReadList": "Non hai l'autorizzazione per visualizzare questo elenco.",
       "saveFailed": "Impossibile salvare la vista.",
       "deleteFailed": "Impossibile eliminare la vista.",
-      "defaultFailed": "Impossibile modificare la tua vista predefinita.",
+      "startViewFailed": "Impossibile modificare la tua vista iniziale.",
       "copyFailed": "Impossibile copiare il link."
     },
     "searchNotSavedNote": "Le viste non conservano il testo di ricerca."
@@ -2630,7 +2684,9 @@
     "boards": "Torna alle bacheche",
     "clients": "Torna ai clienti",
     "contacts": "Torna ai contatti",
+    "contact": "Torna al contatto",
     "assets": "Torna agli asset",
+    "asset": "Torna all’asset",
     "siteAudits": "Torna agli audit di sede",
     "licenses": "Torna alle licenze",
     "projects": "Torna ai progetti",
@@ -2656,6 +2712,8 @@
     "taxRates": "Torna alle aliquote fiscali",
     "quickBooksSettings": "Torna alle impostazioni di QuickBooks",
     "serviceRequests": "Torna alle richieste di servizio",
+    "serviceRequest": "Torna alla richiesta di servizio",
+    "surveyTemplates": "Torna ai modelli di sondaggio",
     "myRequests": "Torna alle mie richieste",
     "knowledgeBase": "Torna alla base di conoscenza",
     "articles": "Torna agli articoli",

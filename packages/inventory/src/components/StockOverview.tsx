@@ -15,7 +15,7 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   ListCard,
   ListCardBody,
@@ -403,7 +403,7 @@ export function StockOverview({
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const isChecked = rangeSelect.isSelected(rec.service_id);
@@ -427,13 +427,11 @@ export function StockOverview({
     {
       title: t('stock.columns.product', 'Product'),
       dataIndex: 'service_name',
-      // Product is the wide identifier column; pin it so the responsive table spends
-      // slack here (name + Serial badge) rather than hiding a column.
-      width: '240px',
+      kind: 'name',
       render: (v: any, rec: InventoryProduct) => {
         const roleLabel = assetRoleLabel(rec.asset_role);
         return (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-toolbar min-w-0">
             <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
             {roleLabel && (
               <Badge variant="outline" size="sm" className="shrink-0">
@@ -449,12 +447,13 @@ export function StockOverview({
         );
       },
     },
-    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       // Lead with Available — the sellable number every judgment (status pill,
       // filter, reorder) is computed from. Physical on-hand lives in the levels dialog.
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
       keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
@@ -463,6 +462,7 @@ export function StockOverview({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'any_out',
+      kind: 'status',
       keep: 2,
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
@@ -478,10 +478,13 @@ export function StockOverview({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`print-product-label-${rec.service_id}`}
             variant="ghost"
@@ -513,11 +516,12 @@ export function StockOverview({
   // sellable Available (= on hand − reserved − held). The reserved/held split is
   // granular allocation detail, not a peer column here.
   const levelColumns: ColumnDefinition<StockLevelRow>[] = [
-    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
+    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', kind: 'name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
     {
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
       keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
@@ -652,7 +656,7 @@ export function StockOverview({
         title={t('stock.receiveStock', 'Receive stock')}
         id="receive-stock-dialog"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="receive-stock-cancel" variant="outline" onClick={() => setReceiveOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -662,7 +666,7 @@ export function StockOverview({
           </div>
         }
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <SearchableSelect
             id="receive-stock-product"
             label={t('stock.fields.product', 'Product')}
@@ -697,7 +701,7 @@ export function StockOverview({
                 value={receiveForm.serials}
                 onChange={(e) => setReceiveForm({ ...receiveForm, serials: e.target.value })}
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {serialNumbers.length === 1
                   ? t('stock.receive.serialCountOne', 'Receiving 1 unit.')
                   : t('stock.receive.serialCount', 'Receiving {{n}} units.', { n: serialNumbers.length })}
@@ -730,11 +734,11 @@ export function StockOverview({
         title={t('stock.levels.title', 'Stock levels — {{name}}', { name: levelsProduct?.service_name || '' })}
         id="stock-levels-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-block">
           {levelsLoading ? (
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('stock.levels.loading', 'Loading stock…')}</p>
           ) : levelsError ? (
-            <div className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2">
+            <div className="flex items-center justify-between gap-toolbar rounded-md border border-red-200 bg-red-50 px-3 py-2">
               <p className="text-sm text-red-700">{levelsError}</p>
               {levelsProduct && (
                 <Button id="stock-levels-retry" variant="outline" size="sm" onClick={() => loadLevels(levelsProduct)}>
@@ -756,7 +760,7 @@ export function StockOverview({
               }
             />
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             {levelsProduct && (
               <Button
                 id="stock-levels-print-label"
@@ -783,7 +787,7 @@ export function StockOverview({
             <Button id="stock-levels-close" variant="outline" onClick={() => setLevelsOpen(false)}>
               {t('common.close', 'Close')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </ListPage>

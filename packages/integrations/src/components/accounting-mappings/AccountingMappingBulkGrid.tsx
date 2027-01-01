@@ -11,10 +11,10 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { isSharedMappingTarget, type ColumnDefinition } from '@alga-psa/types';
 import type { ExternalEntityMapping } from '@alga-psa/integrations/actions';
 
+import { bulkSaveErrorMessage } from './bulkSaveErrorMessage';
 import { suggestMappingTargets } from './suggestMappingTargets';
 import type {
   AccountingMappingBulkCreateInput,
@@ -96,7 +96,9 @@ export function AccountingMappingBulkGrid({
   const metadataFields = useMemo(() => module.metadata?.fields ?? [], [module.metadata]);
 
   const [edits, setEdits] = useState<Record<string, RowEdit>>({});
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  // Each error keeps the target it was for: after a lost connection a later reload
+  // or save can find that very mapping in place, and then the error is out of date.
+  const [saveErrors, setSaveErrors] = useState<Record<string, { message: string; externalId: string }>>({});
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
 
@@ -104,6 +106,17 @@ export function AccountingMappingBulkGrid({
     () => new Map(mappings.map((mapping) => [mapping.alga_entity_id, mapping])),
     [mappings]
   );
+
+  const rowErrors = useMemo(() => {
+    const current: Record<string, string> = {};
+    for (const [id, error] of Object.entries(saveErrors)) {
+      const mapping = mappedByAlga.get(id);
+      const mappedTarget =
+        mapping && (targetConfig ? targetConfig.optionIdForMapping(mapping) : mapping.external_entity_id);
+      if (mappedTarget !== error.externalId) current[id] = error.message;
+    }
+    return current;
+  }, [saveErrors, mappedByAlga, targetConfig]);
 
   const unmappedAlga = useMemo(
     () => algaEntities.filter((entity) => !mappedByAlga.has(entity.id)),
@@ -287,30 +300,33 @@ export function AccountingMappingBulkGrid({
     });
 
     setIsSaving(true);
-    setRowErrors({});
+    setSaveErrors({});
     let results: AccountingMappingBulkCreateResult[];
     try {
       results = await onSave(inputs);
     } catch (saveError) {
-      const message = getErrorMessage(saveError);
+      const message = bulkSaveErrorMessage(saveError, t);
       results = inputs.map((input) => ({ algaEntityId: input.algaEntityId, ok: false, error: message }));
     } finally {
       setIsSaving(false);
     }
 
-    const failed: Record<string, string> = {};
+    const failed: typeof saveErrors = {};
     const succeeded: string[] = [];
     for (const input of inputs) {
       const result = results.find((r) => r.algaEntityId === input.algaEntityId);
       if (result?.ok) {
         succeeded.push(input.algaEntityId);
       } else {
-        failed[input.algaEntityId] =
-          result?.error ??
-          t('integrations.accounting.bulk.status.noResult', { defaultValue: 'No result was returned for this row.' });
+        failed[input.algaEntityId] = {
+          message:
+            result?.error ??
+            t('integrations.accounting.bulk.status.noResult', { defaultValue: 'No result was returned for this row.' }),
+          externalId: input.externalEntityId
+        };
       }
     }
-    setRowErrors(failed);
+    setSaveErrors(failed);
     setSavedIds((current) => new Set([...current, ...succeeded]));
     setEdits((current) => {
       const next = { ...current };
@@ -329,9 +345,8 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.select', { defaultValue: 'Save' }),
         dataIndex: 'selected',
+        kind: 'selection',
         keep: 'always',
-        width: '72px',
-        minWidth: '72px',
         sortable: false,
         render: (_value, row) => (
           <Checkbox
@@ -349,8 +364,8 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.algaColumn,
         dataIndex: 'name',
+        kind: 'name',
         keep: 'always',
-        minWidth: '120px',
         sortable: false,
         render: (_value, row) => <span>{row.name}</span>
       }
@@ -360,8 +375,8 @@ export function AccountingMappingBulkGrid({
       cols.push({
         title: targetConfig.label,
         dataIndex: 'kindId',
+        kind: 'control',
         keep: 2,
-        minWidth: '140px',
         sortable: false,
         render: (_value, row) =>
           row.mappedTo !== null ? null : (
@@ -385,8 +400,8 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalId',
+        kind: 'control',
         keep: 1,
-        minWidth: '200px',
         sortable: false,
         render: (_value, row) => {
           if (row.mappedTo !== null) return <span>{row.mappedTo}</span>;
@@ -419,7 +434,7 @@ export function AccountingMappingBulkGrid({
             .filter((entity) => !targetConfig || !entity.kind || entity.kind === row.kindId)
             .map((entity) => ({ value: entity.id, label: entity.name }));
           return (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-fact">
               <SearchableSelect
                 id={`${idPrefix}-external-${row.id}`}
                 options={options}
@@ -453,8 +468,8 @@ export function AccountingMappingBulkGrid({
       ...metadataFields.map((field): ColumnDefinition<GridRow> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `field:${field.key}`,
+        kind: 'control',
         keep: 3,
-        minWidth: '160px',
         id: `field-${field.key}`,
         sortable: false,
         render: (_value, row) => {
@@ -488,9 +503,8 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.ignore', { defaultValue: 'Ignore' }),
         dataIndex: 'ignored',
+        kind: 'selection',
         keep: 'always',
-        width: '72px',
-        minWidth: '72px',
         sortable: false,
         render: (_value, row) => (
           <Checkbox
@@ -508,9 +522,11 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'id',
+        // Errors are whole sentences; sized for a one-word status they would wrap
+        // to ten lines and push the other rows off the screen.
+        kind: Object.keys(rowErrors).length > 0 ? 'longText' : 'status',
         // The only place that shows why a row wasn't saved.
         keep: 'always',
-        minWidth: '110px',
         sortable: false,
         render: (_value, row) => {
           const error = rowErrors[row.id];
@@ -568,7 +584,7 @@ export function AccountingMappingBulkGrid({
   ]);
 
   return (
-    <div className="space-y-3" data-testid={`${idPrefix}-grid`}>
+    <div className="space-y-block" data-testid={`${idPrefix}-grid`}>
       <ListFilterToolbar
         controller={list}
         end={
@@ -627,7 +643,7 @@ export function AccountingMappingBulkGrid({
       ) : null}
 
       {visibleRows.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
           {t('integrations.accounting.bulk.noRows', { defaultValue: 'No rows match the current filter.' })}
         </div>
       ) : (

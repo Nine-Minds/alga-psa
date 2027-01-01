@@ -278,7 +278,7 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.site', { defaultValue: 'UniFi site' }),
       dataIndex: 'external_organization_id',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
@@ -291,8 +291,8 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.reachedBy', { defaultValue: 'Reached by' }),
       dataIndex: 'metadata',
+      kind: 'text',
       keep: 3,
-      minWidth: '120px',
       sortable: false,
       render: (_v, mapping) => {
         const hostName = mapping.metadata?.hostName;
@@ -303,8 +303,8 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      kind: 'control',
       keep: 1,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -323,8 +323,8 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
       keep: 4,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -342,8 +342,8 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'status',
       keep: 2,
-      minWidth: '80px',
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets

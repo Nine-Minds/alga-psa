@@ -16,6 +16,7 @@
  * `subscription` is optional and parsed defensively: unknown/malformed values
  * are ignored, never thrown, so legacy servers and future fields are safe.
  */
+import { NO_SUBSCRIPTION_CONTEXT, type SubscriptionColumns } from './license-registration';
 import { getLicenseStateRow, upsertLicenseState } from './license-state';
 import type { LicenseStateRow, SubscriptionEndReasonValue, SubscriptionStateValue } from './license-state';
 
@@ -130,27 +131,6 @@ export function interpretCheckInResponse(httpStatus: number, body: unknown): Che
   }
 }
 
-type SubscriptionColumns = Pick<
-  LicenseStateRow,
-  | 'subscription_state'
-  | 'subscription_cancels_at'
-  | 'subscription_resubscribe_url'
-  | 'subscription_context_updated_at'
-  | 'subscription_next_retry_at'
-  | 'subscription_update_payment_url'
-  | 'subscription_end_reason'
->;
-
-const CLEARED: SubscriptionColumns = {
-  subscription_state: null,
-  subscription_cancels_at: null,
-  subscription_resubscribe_url: null,
-  subscription_context_updated_at: null,
-  subscription_next_retry_at: null,
-  subscription_update_payment_url: null,
-  subscription_end_reason: null,
-};
-
 /**
  * Map a check-in result to the `license_state` column updates it implies, or
  * null when nothing should be written (failure results).
@@ -191,7 +171,7 @@ export function checkInStateUpdate(
           : // A bare no_change carries no verdict; leave stored context alone.
             result.kind === 'no_change' && !sub
             ? ({} as SubscriptionColumns)
-            : CLEARED;
+            : NO_SUBSCRIPTION_CONTEXT;
       return { ...tokenFields, ...subFields, last_checkin_at: now };
     }
     case 'lapsed': {

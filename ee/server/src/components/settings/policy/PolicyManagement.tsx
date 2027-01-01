@@ -59,9 +59,9 @@ import {
   type AuthorizationSimulationDecision,
   type AuthorizationSimulationOption,
 } from 'ee/server/src/lib/actions/auth/authorizationBundleActions';
+import { bundleRuleActionsForResource, isBundleRuleAction } from '@alga-psa/authorization/bundles/catalog';
 import { buildResourceSections, type ResourceSection } from './policyResourceSections';
 
-const ACTION_OPTIONS = ['read', 'create', 'update', 'delete', 'approve'];
 const ASSIGNMENT_TARGET_TYPES = ['role', 'team', 'user', 'api_key'] as const;
 
 type AssignmentTargetType = (typeof ASSIGNMENT_TARGET_TYPES)[number];
@@ -527,10 +527,11 @@ export default function PolicyManagement() {
     return groups;
   }, [assignmentData]);
 
-  const actionOptions = useMemo<SelectOption[]>(
-    () => ACTION_OPTIONS.map((action) => ({ value: action, label: action })),
-    []
-  );
+  const actionOptions = (resourceType: string): SelectOption[] =>
+    bundleRuleActionsForResource(resourceType).map((action) => ({
+      value: action,
+      label: t(`policyManagement.actions.${action}`, { defaultValue: action }),
+    }));
 
   const assignmentTargetTypeOptions = useMemo<SelectOption[]>(
     () =>
@@ -930,8 +931,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.bundle'),
       dataIndex: 'name',
-      width: '36%',
-      minWidth: '260px',
+      kind: 'name',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -967,9 +967,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
-      width: '12%',
-      minWidth: '100px',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -984,9 +983,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
+      kind: 'status',
       keep: 4,
-      width: '12%',
-      minWidth: '110px',
       render: (_, entry) => (
         entry.isSystem
           ? t('policyManagement.library.typeLabels.system')
@@ -996,24 +994,21 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
+      kind: 'number',
       keep: 2,
-      width: '12%',
-      minWidth: '120px',
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
+      kind: 'date',
       keep: 3,
-      width: '20%',
-      minWidth: '150px',
       render: (value) => formatDate(value as string),
     },
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
+      kind: 'actions',
       keep: 'always',
-      width: '8%',
-      minWidth: '80px',
       headerClassName: 'text-right',
       cellClassName: 'text-right',
       sortable: false,
@@ -1501,7 +1496,7 @@ export default function PolicyManagement() {
                               <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.action')}</div>
                               <CustomSelect
                                 id={`authorization-bundle-rule-action-${section.resourceType}`}
-                                options={actionOptions}
+                                options={actionOptions(section.resourceType)}
                                 value={draft.action}
                                 onValueChange={(value) => updateRuleDraft(section.resourceType, { action: value })}
                               />
@@ -1542,7 +1537,6 @@ export default function PolicyManagement() {
                                   clientTypeFilter={clientScopeTypeFilter}
                                   onClientTypeFilterChange={setClientScopeTypeFilter}
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
-                                  className="w-full"
                                 />
                                 <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}
@@ -1836,6 +1830,7 @@ export default function PolicyManagement() {
                         value={simulatorResourceType}
                         onValueChange={(value) => {
                           setSimulatorResourceType(value);
+                          if (!isBundleRuleAction(value, simulatorAction)) setSimulatorAction('read');
                           setSimulatorRecordId('');
                           setSimulationResult(null);
                         }}
@@ -1846,7 +1841,7 @@ export default function PolicyManagement() {
                       <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.action')}</div>
                       <CustomSelect
                         id="authorization-bundle-simulator-action"
-                        options={actionOptions}
+                        options={actionOptions(simulatorResourceType)}
                         value={simulatorAction}
                         onValueChange={setSimulatorAction}
                       />
@@ -1978,7 +1973,7 @@ export default function PolicyManagement() {
         title={t('policyManagement.createDialog.title')}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="authorization-bundle-create-cancel"
               variant="outline"

@@ -49,7 +49,8 @@
       "submitted": "⟦Şŭƀḿīŧŧḗḓ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "details": "⟦Ḓḗŧȧīŀş⟧",
-      "ticket": "⟦Ŧīƈķḗŧ⟧"
+      "ticket": "⟦Ŧīƈķḗŧ⟧",
+      "lastUpdated": "⟦Ŀȧşŧ ŭƥḓȧŧḗḓ⟧"
     },
     "view": "⟦Ṽīḗẇ⟧",
     "unknownDate": "⟦Ŭƞķƞȯẇƞ⟧",
@@ -59,7 +60,8 @@
       "failed": "⟦Ƒȧīŀḗḓ⟧",
       "cancelled": "⟦Ƈȧƞƈḗŀŀḗḓ⟧"
     },
-    "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧"
+    "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧",
+    "unknownTicketStatus": "⟦Şŧȧŧŭş ŭƞȧṽȧīŀȧƀŀḗ⟧"
   },
   "submissionDetail": {
     "statusSection": "⟦Şŧȧŧŭş⟧",
@@ -79,7 +81,16 @@
       "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
     },
     "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧",
-    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧"
+    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧",
+    "requester": "⟦Řḗʠŭḗşŧḗḓ ƀẏ {{name}}⟧",
+    "lastUpdated": "⟦Ŀȧşŧ ŭƥḓȧŧḗḓ {{date}}⟧",
+    "conversationTitle": "⟦Ƈȯƞṽḗřşȧŧīȯƞ⟧",
+    "conversationEmpty": "⟦Ƞȯ ŭƥḓȧŧḗş ẏḗŧ.⟧",
+    "conversationUnavailable": "⟦Ŧħīş řḗʠŭḗşŧ ƈȯƞṽḗřşȧŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧",
+    "replyEmpty": "⟦Ḗƞŧḗř ȧ řḗƥŀẏ.⟧",
+    "replyFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ƥȯşŧ ẏȯŭř řḗƥŀẏ.⟧",
+    "refreshFailed": "⟦Ƈȯŭŀḓ ƞȯŧ řḗƒřḗşħ ŧħḗ ƈȯƞṽḗřşȧŧīȯƞ.⟧",
+    "conversationAttachments": "⟦Ƈȯƞṽḗřşȧŧīȯƞ ȧŧŧȧƈħḿḗƞŧş⟧"
   },
   "recent": {
     "title": "⟦Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş⟧",
@@ -92,7 +103,13 @@
     "title": "⟦Ẏȯŭř řḗʠŭḗşŧş⟧"
   },
   "submittedBanner": {
-    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧"
+    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧",
+    "failedTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ, ƀŭŧ ƞȯŧ ƥřȯƈḗşşḗḓ⟧",
+    "failedBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ şȧṽḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƥřȯƈḗşşḗḓ ȧŭŧȯḿȧŧīƈȧŀŀẏ. Ƥŀḗȧşḗ ḓȯ ƞȯŧ şŭƀḿīŧ īŧ ȧɠȧīƞ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř ƒȯř ħḗŀƥ.⟧",
+    "pendingTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ⟧",
+    "pendingBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ īş şŧīŀŀ ƀḗīƞɠ ƥřȯƈḗşşḗḓ.⟧",
+    "cancelledTitle": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+    "cancelledBody": "⟦Ŧħīş řḗʠŭḗşŧ ẇȧş ƈȧƞƈḗŀŀḗḓ ȧƞḓ īş ƞȯŧ ƀḗīƞɠ ƥřȯƈḗşşḗḓ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř īƒ ẏȯŭ ħȧṽḗ ʠŭḗşŧīȯƞş.⟧"
   },
   "ticketReference": {
     "label": "⟦Ŧīƈķḗŧ⟧",

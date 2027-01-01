@@ -8,6 +8,7 @@ import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoi
 import { createClientBillingProfileRecord } from '@alga-psa/shared/billingClients/billingProfiles';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import { createStripePaymentProvider } from './StripePaymentProvider';
+import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import {
   classifyImport,
   importMetadata,
@@ -88,12 +89,32 @@ export interface StripeCustomerRead {
   error?: string;
 }
 
+/**
+ * Where an invoice has no billing email, so its payment link would fail. Ids only: no addresses.
+ * Kept out of `AlgaState` and `RowPlan` so that editing an email never marks a reviewed row as changed.
+ */
+export interface BillingEmailGaps {
+  /** Active billing profiles that resolve to no recipient. */
+  billingProfileIds: string[];
+  /** Clients whose own sources give no recipient, which is what a new billing profile inherits. */
+  clientIds: string[];
+}
+
+/** An active profile, or a client that has no profile at all (`billingProfileId` is then empty). */
+interface RecipientTarget {
+  clientId: string;
+  billingProfileId: string;
+  clientName: string;
+  profileName: string;
+}
+
 export interface StripeImportReview {
   /** Listed customers, without payment methods. */
   customers: StripeCustomerSnapshot[];
   matches: Record<string, MatchOutcome>;
   truncated: boolean;
   alga: AlgaState;
+  billingEmailGaps: BillingEmailGaps;
 }
 
 /** Enrolls via the existing setClientAutopay path; supplied by the (authenticated) server action. */
@@ -205,25 +226,58 @@ export class StripeCustomerImportService {
   /** Lists and matches every customer. Writes nothing and reads no payment methods. */
   async review(permissions: AlgaState['permissions']): Promise<StripeImportReview> {
     const [alga, listing] = await Promise.all([this.loadAlgaState(permissions), this.gateway.listCustomersForImport()]);
-    const active = alga.profiles.filter((p) => p.isActive);
     const activeCounts = new Map<string, number>();
-    for (const p of active) activeCounts.set(p.clientId, (activeCounts.get(p.clientId) ?? 0) + 1);
-    const withProfiles = new Set(alga.profiles.map((p) => p.clientId));
+    for (const p of alga.profiles) if (p.isActive) activeCounts.set(p.clientId, (activeCounts.get(p.clientId) ?? 0) + 1);
     const inactive = new Set(alga.clients.filter((c) => c.isInactive).map((c) => c.clientId));
     const mapped = new Set(alga.mappings.map((m) => m.billingProfileId));
-    const targets = [
-      ...active,
+    const resolved = await this.resolveRecipients(this.recipientTargets(alga));
+    const candidates = resolved.map(({ target, recipient }): MatchCandidate => ({
+      clientId: target.clientId, billingProfileId: target.billingProfileId, clientName: target.clientName, profileName: target.profileName,
+      email: recipient.recipientEmail || null, mapped: mapped.has(target.billingProfileId), clientInactive: inactive.has(target.clientId),
+      clientActiveProfileCount: activeCounts.get(target.clientId) ?? 1,
+    }));
+    const matches = matchCustomers({ tenantId: this.tenantId, customers: listing.customers, candidates, mappings: alga.mappings, pendingImports: alga.pendingImports });
+    return { customers: listing.customers, matches, truncated: listing.truncated, alga, billingEmailGaps: await this.gapsFrom(alga, resolved) };
+  }
+
+  /** The gaps as they stand now; an import can create clients and billing profiles. */
+  async billingEmailGaps(alga: AlgaState): Promise<BillingEmailGaps> {
+    return this.gapsFrom(alga, await this.resolveRecipients(this.recipientTargets(alga)));
+  }
+
+  private recipientTargets(alga: AlgaState): RecipientTarget[] {
+    const withProfiles = new Set(alga.profiles.map((p) => p.clientId));
+    return [
+      ...alga.profiles.filter((p) => p.isActive),
       ...alga.clients.filter((c) => !withProfiles.has(c.clientId))
         .map((c) => ({ clientId: c.clientId, billingProfileId: '', clientName: c.clientName, profileName: c.clientName })),
     ];
-    const candidates = await mapWithConcurrency(targets, SNAPSHOT_CONCURRENCY, async (target): Promise<MatchCandidate> => {
-      const recipient = await resolveInvoiceBillingRecipient({ knexOrTrx: this.knex, tenantId: this.tenantId, clientId: target.clientId, billingProfileId: target.billingProfileId || null });
-      return { clientId: target.clientId, billingProfileId: target.billingProfileId, clientName: target.clientName, profileName: target.profileName,
-        email: recipient.recipientEmail || null, mapped: mapped.has(target.billingProfileId), clientInactive: inactive.has(target.clientId),
-        clientActiveProfileCount: activeCounts.get(target.clientId) ?? 1 };
-    });
-    const matches = matchCustomers({ tenantId: this.tenantId, customers: listing.customers, candidates, mappings: alga.mappings, pendingImports: alga.pendingImports });
-    return { customers: listing.customers, matches, truncated: listing.truncated, alga };
+  }
+
+  private resolveRecipients(targets: RecipientTarget[]) {
+    return mapWithConcurrency(targets, SNAPSHOT_CONCURRENCY, async (target) => ({
+      target,
+      recipient: await resolveInvoiceBillingRecipient({ knexOrTrx: this.knex, tenantId: this.tenantId, clientId: target.clientId, billingProfileId: target.billingProfileId || null }),
+    }));
+  }
+
+  private async gapsFrom(alga: AlgaState, resolved: Awaited<ReturnType<StripeCustomerImportService['resolveRecipients']>>): Promise<BillingEmailGaps> {
+    const billingProfileIds: string[] = [];
+    /** Client id to whether its own sources give no email, where the resolutions so far settle it. */
+    const clientGap = new Map<string, boolean>();
+    for (const { target, recipient } of resolved) {
+      const source = recipient.recipientSource;
+      if (source === 'none' && target.billingProfileId) billingProfileIds.push(target.billingProfileId);
+      // 'none' means the profile and then the client had nothing. A `profile_*` source never reached the client.
+      if (!source.startsWith('profile_')) clientGap.set(target.clientId, source === 'none');
+    }
+    // Left over: every active profile has its own email, or the client has only inactive profiles.
+    const unsettled = alga.clients.filter((c) => !clientGap.has(c.clientId))
+      .map((c) => ({ clientId: c.clientId, billingProfileId: '', clientName: c.clientName, profileName: c.clientName }));
+    for (const { target, recipient } of await this.resolveRecipients(unsettled)) {
+      clientGap.set(target.clientId, recipient.recipientSource === 'none');
+    }
+    return { billingProfileIds, clientIds: [...clientGap].filter(([, gap]) => gap).map(([clientId]) => clientId) };
   }
 
   /** Full reads of the given customers. One failure never fails the others. */
@@ -289,22 +343,27 @@ export class StripeCustomerImportService {
           }
           if (bankMethods.some((method) => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
         }
-        let created = false;
-        if (row.newClient || row.newProfileName !== undefined) {
-          // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
-          const made = await this.createRecords(row, alga, createdClients, options, result);
-          row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
-          result.clientName = row.clientName;
-          result.profileName = row.profileName;
-          created = true;
-        }
-        result.clientId = row.clientId;
-        result.billingProfileId = row.billingProfileId;
-        if (row.action === 'adopt') {
-          const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
-          result.methodsImported = await this.applyRow(row, attemptId, marked);
-          result.status = 'imported';
-        }
+        const makesRecords = !!row.newClient || row.newProfileName !== undefined;
+        const link = async () => {
+          let created = false;
+          if (makesRecords) {
+            // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
+            const made = await this.createRecords(row, alga, createdClients, options, result);
+            row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
+            result.clientName = row.clientName;
+            result.profileName = row.profileName;
+            created = true;
+          }
+          result.clientId = row.clientId;
+          result.billingProfileId = row.billingProfileId;
+          if (row.action === 'adopt') {
+            const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
+            result.methodsImported = await this.applyRow(row, attemptId, marked);
+            result.status = 'imported';
+          }
+        };
+        if (makesRecords || row.action === 'adopt') await this.withCustomerLock(row.customerId, link);
+        else await link();
         if (reviewed.attested) {
           // An enrollment failure must not mask a successful import.
           try {
@@ -324,6 +383,32 @@ export class StripeCustomerImportService {
       }
     }
     return results;
+  }
+
+  /**
+   * Lets one import at a time create records for, stamp and link a Stripe customer. The unique index alone
+   * would refuse a loser only after it had already written to Stripe and committed its new records.
+   */
+  private async withCustomerLock(customerId: string, work: () => Promise<void>): Promise<void> {
+    // Transaction-level because PgBouncer pools per transaction; `try` so a loser holds no connection while it waits.
+    const claim = async (conn: Knex) => {
+      const { rows } = await conn.raw('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS locked',
+        [`stripe-customer-link:${this.tenantId}:${customerId}`]);
+      if (!rows[0]?.locked) throw new ImportStale('customer-import-in-progress');
+    };
+    // A caller's transaction already owns the lock until it ends; a second one would be nested under it.
+    if (this.knex.isTransaction) {
+      await claim(this.knex);
+      return work();
+    }
+    // Writes nothing, so rolling it back is always safe.
+    const lock = await this.knex.transaction();
+    try {
+      await claim(lock);
+      await work();
+    } finally {
+      await lock.rollback().catch((error) => logger.warn('[StripeCustomerImport] Customer lock release failed', { tenantId: this.tenantId, customerId, error }));
+    }
   }
 
   /** Creates what the row asks for, in one transaction, and records which customer it was for. */
@@ -518,6 +603,10 @@ export class StripeCustomerImportService {
             .update({ is_default: true, updated_at: trx.fn.now() });
         }
       }
+    }).catch((error) => {
+      // A payment link, which takes no lock, can link the customer first. Everything above has rolled back.
+      if (isPaymentCustomerLinkViolation(error)) throw new ImportStale('customer-claimed-by-other');
+      throw error;
     });
     return imported;
   }

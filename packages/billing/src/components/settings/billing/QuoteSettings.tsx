@@ -89,7 +89,6 @@ const QuoteSettings = (): React.JSX.Element => {
       mode="edit"
       saveDisabled={!valid || loadError}
       onSave={save}
-      className="justify-start"
     />
   </div>;
 };

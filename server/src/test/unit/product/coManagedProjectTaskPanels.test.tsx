@@ -68,6 +68,17 @@ describe('co-managed project task assignment', () => {
     await waitFor(() => expect(mocks.assign).toHaveBeenLastCalledWith('c1', 'r1', 't1', expect.objectContaining({ expectedRevision: 1 })));
   });
 
+  it('does not fall back to the previous visible name after a masked receipt', async () => {
+    mocks.assign.mockResolvedValue({ success: true, receipt: { referenceId: 'ref', revision: 4, assigneeName: null } });
+    const onChanged = vi.fn();
+    render(<CoManagedProjectTaskAssignment {...props} revision={3} assigneeName="Previous assignee" isAssigned onChanged={onChanged} />);
+    expect(screen.getByText('Assigned to Previous assignee')).toBeTruthy();
+    fireEvent.click(document.getElementById('co-managed-task-assign-me')!);
+    await screen.findByText('Assigned (name hidden)');
+    expect(screen.queryByText('Assigned to Previous assignee')).toBeNull();
+    expect(onChanged).toHaveBeenCalledWith(null);
+  });
+
   it('reuses the operation id when the response was lost', async () => {
     mocks.assign.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ success: true, receipt: { referenceId: 'ref', revision: 1, assigneeName: 'Quinn Tech' } });
     render(<CoManagedProjectTaskAssignment {...props} revision={null} />);

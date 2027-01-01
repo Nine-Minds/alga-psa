@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Wysig kwotasie",
-      "editTemplate": "Wysig kwotasiesjabloon",
       "newQuote": "Nuwe kwotasie",
       "newTemplate": "Nuwe kwotasiesjabloon",
       "quote": "Kwotasie",
@@ -278,16 +276,13 @@
       "newTemplate": "Nuwe kwotasiesjabloon",
       "editQuote": "Wysig kwotasie",
       "newQuote": "Nuwe kwotasie",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Kwotasietotaal",
-      "totalsError": "Belasting en totaal is nie op datum nie: wysig die reëls weer of herlaai die bladsy."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuwe kwotasie",
       "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Vir {{clientName}}",
       "expires": "Verval op {{date}}"
     },
@@ -395,7 +390,8 @@
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
       "changeLayout": "Verander",
-      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy.",
+      "hidden": "Versteek"
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",
@@ -404,6 +400,14 @@
       "oneTimeLabel": "Afdelingstitel vir eenmalige items",
       "monthlyPlaceholder": "Maandeliks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied op {{count}} reël verander om by {{clientName}} te pas.",
+      "changed_other": "Belastinggebied op {{count}} reëls verander om by {{clientName}} te pas.",
+      "kept_one": "{{count}} reël behou sy eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "kept_other": "{{count}} reëls behou hul eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "useClientArea": "Gebruik {{clientName}} se belastinggebied",
+      "newClient": "die nuwe kliënt"
     }
   },
   "quoteDetail": {
@@ -554,10 +558,12 @@
         "viewed": "Bekyk",
         "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
+    },
+    "banners": {
+      "convertedTitle": "Kwotasie omgeskakel"
     }
   },
   "quoteLineItems": {
-    "title": "Reëlitems",
     "actions": {
       "addDiscount": "Voeg afslag by",
       "collapse": "Vou in",
@@ -595,7 +601,8 @@
       "taxable": "Belasbaar",
       "ungroupedItems": "Ongegroepeerde items",
       "itemCount_one": "{{count}} item",
-      "itemCount_other": "{{count}} items"
+      "itemCount_other": "{{count}} items",
+      "hidden": "Versteek"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
@@ -646,6 +653,13 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "productDescription": {
+      "edited": "Vir hierdie kwotasie gewysig",
+      "label": "Produkbeskrywing",
+      "matchesProduct": "Stem ooreen met die produk",
+      "productGone": "Produk is nie meer in die katalogus nie",
+      "useCurrent": "Gebruik huidige produkbeskrywing"
     },
     "taxUnresolved": {
       "badge": "Geen belastingkoers vir {{region}}",
@@ -963,6 +977,7 @@
       "formInvalid": "Die kwotasievorm bevat ongeldige waardes. Gaan die vorm na en probeer weer.",
       "notFoundRefresh": "Die kwotasie is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "itemNotFoundRefresh": "Die kwotasie-item is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "linesChangedRefresh": "Die kwotasie-items het verander sedert hierdie kwotasie gelaai is. Verfris die bladsy en probeer weer.",
       "templateNotFoundRefresh": "Die kwotasiesjabloon is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "invalidValue": "Een van die gekose kwotasiewaardes is ongeldig. Verfris die bladsy en probeer weer.",
       "referenceMissing": "Die gekose kwotasie, kliënt, kontakpersoon of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",
@@ -972,7 +987,11 @@
       "missingFieldNamed": "Die volgende verpligte kwotasieveld ontbreek: {{field}}.",
       "templateCannotBeAccepted": "Kwotasiesjablone kan nie as aanvaar gemerk word nie.",
       "onlySentCanBeAccepted": "Slegs kwotasies wat reeds gestuur is, kan as aanvaar gemerk word.",
-      "priceRequired": "Voer die itemprys in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+      "priceRequired": "Voer die itemprys in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees.",
+      "hiddenPriceNotEditable": "’n Prys of koste op hierdie kwotasie is vir u versteek en kan dus nie verander word nie. Verfris die bladsy en stoor weer.",
+      "hiddenPriceTemplateUnmatched": "Sommige pryse of kostes op hierdie sjabloon is vir u versteek, en hierdie items kan nie daarmee gepas word nie. Verfris die bladsy en kies die sjabloon weer. As dit steeds gebeur, vra iemand wat dit kan sien om die kwotasie te skep.",
+      "templateLinesMismatch": "Hierdie items stem nie meer met die sjabloon ooreen nie. Verfris die bladsy en kies die sjabloon weer.",
+      "hiddenPriceCurrency": "Pryse op hierdie sjabloon is vir u versteek en kan dus nie na hierdie geldeenheid gekopieer word nie. Gebruik die sjabloon se geldeenheid, of vra iemand wat die pryse kan sien om die kwotasie te skep."
     },
     "emailLinkReview": {
       "invalidLifetime": "Voer die skakel se geldigheidsduur in volle ure in. Die waarde moet tussen 24 en 2 160 wees."

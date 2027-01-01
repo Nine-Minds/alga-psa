@@ -154,6 +154,7 @@
       "details": "Besonderhede",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agentstatus",
       "client": "Kliënt",
       "location": "Ligging",
       "actions": "Aksies",
@@ -204,7 +205,6 @@
       "status": "Status",
       "type": "Tipe",
       "agent": "Agent",
-      "columns": "Kolomme",
       "client": {
         "loading": "Laai kliënte…",
         "placeholder": "Kliënt"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Enige aanvaarding"
       }
-    },
-    "columns": {
-      "select": "kies",
-      "name": "naam",
-      "asset_tag": "bate-etiket",
-      "asset_type": "batetipe",
-      "details": "besonderhede",
-      "status": "status",
-      "agent_status": "agentstatus",
-      "client_name": "kliëntnaam",
-      "location": "ligging",
-      "actions": "aksies",
-      "import_source": "invoerbron",
-      "held_by": "In besit van",
-      "due": "Verval"
     },
     "print": {
       "title": "Bates",
@@ -498,7 +483,6 @@
     "assetTag": "Bate-etiket: {{tag}}",
     "actions": {
       "createTicket": "Voeg ondersteuningskaartjie by",
-      "menu": "Aksies",
       "refreshing": "Verfris tans...",
       "refreshData": "Verfris data",
       "rebootDevice": "Herbegin toestel",
@@ -2033,6 +2017,10 @@
       "shippedVendor": "Aan verskaffer versend",
       "returnedTo": "Aan kliënt ({{counterparty}}) terugbesorg",
       "returned": "Aan kliënt terugbesorg",
+      "sealed": "Verseël in {{box}}",
+      "unsealed": "Boks heropen: {{box}}",
+      "installedAtClient": "By die kliënt se perseel geïnstalleer",
+      "aBox": "'n voorbereidingsboks",
       "updated": "Bewaringsbesonderhede bygewerk",
       "fields": {
         "purpose": "doel",

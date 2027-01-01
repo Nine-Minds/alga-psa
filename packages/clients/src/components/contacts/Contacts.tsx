@@ -26,7 +26,6 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -43,7 +42,7 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import { TagManager } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { EntraContactBadge } from './EntraContactBadge';
@@ -68,14 +67,13 @@ import {
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
+import { clientsFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { pickListAddress, textListParam } from '@alga-psa/ui/lib/listAddress';
+import { pickListAddress } from '@alga-psa/ui/lib/listAddress';
 import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
-import { ListColumnChooser } from '../ListColumnChooser';
-import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
+import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import { CONTACT_LIST_COLUMNS } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
   DEFAULT_CONTACT_LIST_FILTERS,
@@ -134,7 +132,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
   const [initialPage] = useState(() => openAtAddress(initialPageProp, new URLSearchParams(searchParams?.toString())));
   const { t } = useTranslation('msp/contacts');
   const { formatDate } = useFormatters();
-  const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
+  const { permissions: tagPermissions } = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
   // Use user preference for page size
@@ -186,18 +184,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
         tags: tagChoices.tags ?? [],
         onOpen: tagChoices.load,
       }),
-      customFilter({
-        ...textListParam,
-        key: 'clientIds',
-        name: t('contactsPage.table.client', { defaultValue: 'Client' }),
-        defaultValue: [],
-        valueText: (clientIds: string[], { clientName }) => clientIds.map((id) => clientName(id) || '…').join(', '),
-        clientIds: (clientIds) => clientIds,
-        texts: [t('contactsPage.table.client', { defaultValue: 'Client' }), '0000000000000000'],
-        render: ({ id, name, value, onChange }) => (
-          <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
-        ),
-      }),
+      clientsFilter({ key: 'clientIds', name: t('contactsPage.table.client', { defaultValue: 'Client' }) }),
       selectFilter({
         key: 'status',
         name: t('contactsPage.print.columns.status', { defaultValue: 'Status' }),
@@ -530,15 +517,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
 
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
-  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
+  const tableColumns = useListColumns(CONTACT_LIST_COLUMNS, initialPage?.live);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-    ...tableColumns,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
+    ...tableColumns.value,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns.value]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -561,7 +548,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     );
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
-    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
+    tableColumns.onChange(next);
   };
 
   const loadedViews = initialPage?.listViews;
@@ -623,16 +610,16 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
+      kind: 'name',
       keep: 'always',
-      width: '20%',
       render: (value, record): React.ReactNode => (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-toolbar">
           <ContactAvatar
             contactId={record.contact_name_id}
             contactName={record.full_name}
             avatarUrl={record.avatarUrl ?? null}
             size="sm"
-            className="mr-2"
+            className="mr-toolbar"
           />
           {/* A real anchor, so Ctrl/Cmd+Click, middle-click and "Open link in
               new tab" reach the contact page the way a plain click does. */}
@@ -653,8 +640,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 6,
-      width: '12%',
       render: (value, record): React.ReactNode => {
         if (!record.created_at) {
           return t('common.states.na', { defaultValue: 'N/A' });
@@ -665,17 +652,17 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      width: '18%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
+      kind: 'identifier',
       keep: 3,
       sortable: false,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         const defaultPhone = record.phone_numbers?.find((phoneNumber) => phoneNumber.is_default);
         return (
@@ -690,8 +677,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.location', { defaultValue: 'Location' }),
       dataIndex: 'primaryLocation',
+      kind: 'text',
       keep: 4,
-      width: '12%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
         if (!cell.label) {
@@ -715,8 +702,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
-      width: '13%',
       render: (value, record): React.ReactNode => {
         const clientId = record.client_id;
         if (typeof clientId !== 'string' || !clientId) {
@@ -762,9 +749,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       dataIndex: 'tags',
+      kind: 'tags',
       keep: 5,
       sortable: false,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         if (!record.contact_name_id) return null;
 
@@ -789,8 +776,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '3%',
       render: (value, record): React.ReactNode => (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
@@ -798,7 +785,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               variant="ghost"
               id="contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
             >
               <span className="sr-only">
                 {t('contactsPage.actionsMenuSrOnly', { defaultValue: 'Open menu' })}
@@ -814,21 +801,21 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
-              <ExternalLink size={14} className="mr-2" />
+              <ExternalLink size={14} className="mr-toolbar" />
               {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
               onSelect={() => handleDeleteContact(record)}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('common.actions.delete', { defaultValue: 'Delete' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -1036,16 +1023,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
             <ListFilterToolbar
               controller={list}
               end={
-                <>
-                  <ListColumnChooser
-                    id="contacts-column-chooser"
-                    namespace="msp/contacts"
-                    catalog={CONTACT_LIST_COLUMNS}
-                    columns={tableColumns}
-                    onChange={setTableColumns}
-                  />
-                  <ListViewPicker id="contacts-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />
-                </>
+                <ListViewMenu
+                  id="contacts-view-picker"
+                  controller={keepSavedViewsInAddress(listViews, list)}
+                  columns={tableColumns}
+                />
               }
             />
           </ReflectionContainer>
@@ -1071,7 +1053,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
                 totalItems={paginated ? result?.totalCount : undefined}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
-                {...tableColumns}
+                {...tableColumns.value}
               />
             </div>
           </ShortcutActiveRegion>

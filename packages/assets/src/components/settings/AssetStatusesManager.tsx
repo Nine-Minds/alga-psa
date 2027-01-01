@@ -276,11 +276,10 @@ export default function AssetStatusesManager() {
     {
       title: '',
       dataIndex: 'display_order',
+      kind: 'selection',
       keep: 'always',
       id: 'drag_handle',
       sortable: false,
-      width: '44px',
-      minWidth: '44px',
       render: (_value, row, index) => (
         <button
           id={`asset-status-drag-handle-${row.status_id}`}
@@ -304,8 +303,8 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.label', { defaultValue: 'Status' }),
       dataIndex: 'label',
+      kind: 'name',
       keep: 'always',
-      minWidth: '160px',
       sortable: false,
       render: (value: string, row) => (
         <span className={row.is_active ? '' : 'text-[rgb(var(--color-text-400))] line-through'}>{value}</span>
@@ -314,16 +313,16 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.kind', { defaultValue: 'Lifecycle' }),
       dataIndex: 'kind',
+      kind: 'text',
       keep: 1,
-      minWidth: '140px',
       sortable: false,
       render: (value: string) => t(`assetStatusKinds.${value}`, { defaultValue: value }),
     },
     {
       title: t('assetStatusSettings.columns.builtin', { defaultValue: 'Built-in' }),
       dataIndex: 'is_builtin',
+      kind: 'status',
       keep: 3,
-      minWidth: '110px',
       sortable: false,
       render: (value: boolean) => (value
         ? t('common.states.yes', { defaultValue: 'Yes' })
@@ -332,17 +331,16 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.inUse', { defaultValue: 'In use' }),
       dataIndex: 'in_use_count',
+      kind: 'number',
       keep: 2,
-      minWidth: '110px',
       sortable: false,
       render: (value: number | undefined) => String(value ?? 0),
     },
     {
       title: t('assetStatusSettings.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '14%',
-      minWidth: '90px',
       render: (_value, row) => (
         <div className="flex items-center gap-1">
           <DropdownMenu>
@@ -439,7 +437,7 @@ export default function AssetStatusesManager() {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="asset-status-label-input">
               {t('assetStatusSettings.fields.label', { defaultValue: 'Label' })}
               <Input
@@ -457,7 +455,7 @@ export default function AssetStatusesManager() {
                 value={kind}
                 onValueChange={(value) => setKind(value as AssetStatusKind)}
                 options={kindOptions}
-                className="mt-1"
+                className="mt-label"
               />
             </div>
           </div>

@@ -38,7 +38,7 @@ function FunnelStrip({ funnel }: { funnel: IMarketingCampaignFunnel }): React.Re
     { key: 'suggestions_accepted', label: t('marketing.campaigns.funnel.suggestionsAccepted', 'Accepted'), value: funnel.suggestions_accepted },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-block sm:grid-cols-4 lg:grid-cols-7">
       {stats.map((stat) => (
         <div
           key={stat.key}
@@ -100,6 +100,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -107,25 +108,31 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (value: IMarketingCampaign['status']) => <CampaignStatusBadge status={value} />,
     },
     {
       title: t('marketing.campaigns.columns.startDate', 'Start'),
       dataIndex: 'start_date',
+      kind: 'date',
       keep: 2,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.endDate', 'End'),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 3,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.actions', 'Actions'),
       dataIndex: 'campaign_id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '190px',
       sortable: false,
       render: (_value: string, record: IMarketingCampaign) => (
         <div className="flex items-center gap-1.5">

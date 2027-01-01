@@ -278,21 +278,25 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
     },
     {
       title: t('presetServices.table.category', { defaultValue: 'Category' }),
       dataIndex: 'service_type_name',
+      kind: 'text',
       keep: 4,
     },
     {
       title: t('presetServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
       keep: 5,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('presetServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 1,
       render: (value, record) => (
         <NumericInput
@@ -309,9 +313,10 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'pricing_basis',
+      kind: 'control',
       keep: 3,
       render: (_value, record) => (
-        <div className="space-y-2 min-w-[12rem]" onClick={(e) => e.stopPropagation()}>
+        <div className="space-y-field" onClick={(e) => e.stopPropagation()}>
           {record.item_kind === 'product' ? (
             <span className="text-sm text-muted-foreground">
               {t('presetServices.pricing.product', { defaultValue: 'Billed by unit quantity' })}
@@ -356,12 +361,14 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      kind: 'number',
       keep: 2,
       render: (value) => value != null ? money(Number(value)) : t('common.notAvailable', { defaultValue: 'N/A' }),
     },
     {
       title: t('presetServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       render: (value) => (
         <DropdownMenu>
@@ -369,7 +376,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
             <Button
               id={`preset-service-actions-${value}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('common.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -403,7 +410,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
   return (
     <div>
       {hasUnsavedChanges && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>
             {t('presetServices.warnings.unsavedChanges', {
               defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
@@ -413,19 +420,19 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
       )}
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
-        <div className="text-center py-4">
+        <div className="text-center py-empty">
           {t('presetServices.states.loading', { defaultValue: 'Loading services...' })}
         </div>
       ) : (
         <>
-          <div className="mb-4">
+          <div className="mb-block">
             <DataTable
               data={presetServices}
               columns={presetServiceColumns}
@@ -440,8 +447,8 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
             )}
           </div>
 
-          <div className="mt-6 border-t pt-4">
-            <h4 className="text-md font-medium mb-2">
+          <div className="mt-block border-t pt-block">
+            <h4 className="text-md font-medium mb-title">
               {t('presetServices.addSection.title', { defaultValue: 'Add services to contract line' })}
             </h4>
             {servicesAvailableToAdd.length === 0 ? (
@@ -452,14 +459,14 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
               </p>
             ) : (
               <>
-                <div className="mb-3">
+                <div className="mb-block">
                   <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
                     {servicesAvailableToAdd.map(service => {
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
                       return (
                         <div
                           key={service.service_id}
-                          className="flex items-center space-x-2 p-1 hover:bg-muted/50 rounded"
+                          className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
                         >
                           <div>
                             <Checkbox
@@ -505,7 +512,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {selectedServicesToAdd.length > 0
                     ? t('presetServices.actions.addSelectedServicesWithCount', {
                         defaultValue: 'Add selected services ({{count}})',
@@ -520,7 +527,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
           </div>
 
           {/* Save/Reset Button Group */}
-          <div className="flex justify-end gap-3 mt-4 pt-4 border-t">
+          <div className="flex justify-end gap-toolbar mt-block pt-block border-t">
             <Button
               id="reset-preset-services"
               variant="outline"
@@ -541,7 +548,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
           </div>
         </>

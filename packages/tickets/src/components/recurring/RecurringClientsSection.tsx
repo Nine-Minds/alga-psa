@@ -64,10 +64,11 @@ export function RecurringClientsSection({
   };
 
   const columns = useMemo<ColumnDefinition<RecurringDefinitionClientRecord>[]>(() => [
-    { title: t('recurring.clients.columns.client', 'Client'), dataIndex: 'client_name' },
+    { title: t('recurring.clients.columns.client', 'Client'), dataIndex: 'client_name', kind: 'name' },
     {
       title: t('recurring.clients.columns.overrides', 'Overrides'),
       dataIndex: 'overrides',
+      kind: 'text',
       keep: 5,
       sortable: false,
       render: (_value, client) => {
@@ -80,6 +81,7 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.contact', 'Contact'),
       dataIndex: 'contact_id',
+      kind: 'status',
       keep: 3,
       sortable: false,
       render: (value) => (value ? t('recurring.clients.set', 'Set') : '—'),
@@ -87,6 +89,7 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.location', 'Location'),
       dataIndex: 'location_id',
+      kind: 'status',
       keep: 4,
       sortable: false,
       render: (value) => (value ? t('recurring.clients.set', 'Set') : '—'),
@@ -94,6 +97,7 @@ export function RecurringClientsSection({
     ...(showAssets ? [{
       title: t('recurring.clients.columns.assets', 'Assets'),
       dataIndex: 'asset_ids',
+      kind: 'number',
       keep: 6,
       sortable: false,
       render: (value: string[]) => value.length,
@@ -101,6 +105,7 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.nextDue', 'Next due'),
       dataIndex: 'definition_client_id',
+      kind: 'date',
       keep: 1,
       sortable: false,
       render: (_value, client) => (client.is_active ? formatInstant(nextDueAt, i18n.language, timeZone) || '—' : '—'),
@@ -108,6 +113,7 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.active', 'Active'),
       dataIndex: 'is_active',
+      kind: 'selection',
       keep: 2,
       sortable: false,
       render: (_value, client) => (
@@ -124,8 +130,8 @@ export function RecurringClientsSection({
       // cell is replaced by the earlier one's and the menu never mounts.
       title: '',
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '56px',
       render: (_value, client) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -159,7 +165,7 @@ export function RecurringClientsSection({
     <SectionCard
       id="recurring-clients-section"
       title={t('recurring.sections.clients', 'Clients')}
-      bodyClassName="space-y-3"
+      bodyClassName="space-y-field"
       actions={!readOnly && (
         <CreateButton id="recurring-add-clients" type="button" onClick={() => setAdding(true)} label={t('recurring.clients.add', 'Add clients')} />
       )}
@@ -173,7 +179,7 @@ export function RecurringClientsSection({
       )}
 
       {showAssets && assetRule !== null && clients.length > 0 && (
-        <div id="recurring-clients-asset-rule" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+        <div id="recurring-clients-asset-rule" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <p className="text-sm font-medium">{t('recurring.assetRule.preview.heading', 'Devices the asset rule matches now')}</p>
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('recurring.assetRule.preview.note', 'Worked out again for each client when its ticket is created, so what is linked then can differ. You only see devices you may read.')}

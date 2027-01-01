@@ -8,6 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -229,23 +230,25 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
 const MigrationsEmptyState = (): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
-    <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
-      <p className="text-sm font-semibold text-foreground">{t('importExport.migration.home.empty.title', { defaultValue: 'No migrations yet' })}</p>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.migration.home.empty.descriptionPrefix', { defaultValue: 'An Alga Migration Package (' })}<span className="font-mono">.amp</span>{t('importExport.migration.home.empty.descriptionSuffix', { defaultValue: ') is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.' })}
-      </p>
-      <p className="mt-3 text-sm">
+    <EmptyState
+      title={t('importExport.migration.home.empty.title', { defaultValue: 'No migrations yet' })}
+      description={[
+        t('importExport.migration.home.empty.descriptionPrefix', { defaultValue: 'An Alga Migration Package (' }),
+        '.amp',
+        t('importExport.migration.home.empty.descriptionSuffix', { defaultValue: ') is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.' }),
+      ].join('')}
+      action={(
         <a
           id="amp-docs-link"
           href={AMP_DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-primary-500 underline-offset-4 hover:underline"
+          className="text-sm font-medium text-primary-500 underline-offset-4 hover:underline"
         >
           {t('importExport.migration.home.empty.docsLink', { defaultValue: 'Read the AMP package reference' })}
         </a>
-      </p>
-    </div>
+      )}
+    />
   );
 };
 
@@ -261,7 +264,7 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
   }
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap gap-x-toolbar gap-y-fact text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
           <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
@@ -663,7 +666,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         {progress.map((item) => (
           <li key={item.name} className="flex items-center justify-between gap-2">
             <span className="truncate">{item.name}</span>
-            <span className="shrink-0 font-mono">
+            <span className="shrink-0 tabular-nums">
               {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
             </span>
           </li>
@@ -766,7 +769,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         : t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
         {isMapping && columns && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm font-medium break-words">{selected[0]?.name}</p>
             <MigrationSpreadsheetMappingStep
               entityType={entityType}
@@ -786,20 +789,20 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           </div>
         )}
         {/* Hidden, not removed: a file input that is made again no longer names the chosen file. */}
-        <div className={isMapping ? 'hidden' : 'space-y-4'}>
+        <div className={isMapping ? 'hidden' : 'space-y-field'}>
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
           <CustomSelect id="amp-import-source" value={source} disabled={formDisabled} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
             value: entry.sourceType,
             label: migrationSourceTypeLabel(entry.sourceType, t),
           }))} />
           {source === 'snipeit' ? (
-            <div className="space-y-3">
+            <div className="space-y-field">
               <p className="text-sm">
                 {t('importExport.migration.snipeIt.instructions', {
                   defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.',
                 })}
               </p>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="amp-snipeit-mode">
                   {t('importExport.migration.snipeIt.modeLabel', { defaultValue: 'Import method' })}
                 </Label>
@@ -819,7 +822,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               </div>
               {snipeItMode === 'api' && (
                 <>
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor="amp-snipeit-base-url">
                       {t('importExport.migration.snipeIt.baseUrlLabel', { defaultValue: 'Snipe-IT base URL' })}
                     </Label>
@@ -835,7 +838,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                       }}
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor="amp-snipeit-api-token">
                       {t('importExport.migration.snipeIt.apiTokenLabel', { defaultValue: 'API token' })}
                     </Label>
@@ -858,7 +861,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                   </div>
                 </>
               )}
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
                 <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
                   onChange={(event) => setSourceAccount(event.target.value)} />
@@ -896,14 +899,14 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                   {t('importExport.migration.pull.tabs.upload', { defaultValue: 'Upload files' })}
                 </TabsTrigger>
               </TabsList>
-              <TabsContent value="connect" className="space-y-4 pt-4">
+              <TabsContent value="connect" className="space-y-field pt-block">
                 <p className="text-sm text-muted-foreground">
                   {t('importExport.migration.pull.connect.description', {
                     defaultValue: 'Alga connects to the source system and downloads the data itself. You will see what it holds, and what your options select, before anything is copied.',
                   })}
                 </p>
                 {savedForSource.length > 0 && (
-                  <div className="space-y-1">
+                  <div className="space-y-label">
                     <Label htmlFor="amp-pull-saved-connection">
                       {t('importExport.migration.pull.connect.savedLabel', { defaultValue: 'Use a saved connection' })}
                     </Label>
@@ -924,7 +927,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                 )}
                 {connectionId === '' && (
                   <>
-                    <div className="space-y-1">
+                    <div className="space-y-label">
                       <Label htmlFor="amp-pull-connection-name">
                         {t('importExport.migration.pull.connect.nameLabel', { defaultValue: 'Name for this connection' })}
                       </Label>
@@ -949,7 +952,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                   </>
                 )}
               </TabsContent>
-              <TabsContent value="upload" className="space-y-4 pt-4">
+              <TabsContent value="upload" className="space-y-block pt-block">
                 {uploadBody}
               </TabsContent>
             </Tabs>
@@ -973,7 +976,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         {columnsComeFirst ? (
           <Button id="amp-upload-next-button" onClick={() => void handleReadColumns()} disabled={isReadingColumns}>
             {isReadingColumns ? (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <Spinner size="sm" />
                 {t('importExport.migration.spreadsheet.mapping.reading', { defaultValue: 'Reading columns…' })}
               </span>
@@ -984,7 +987,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         ) : pullSource && tab === 'connect' ? (
           <Button id="amp-pull-connect-button" onClick={() => void handleConnect()} disabled={!canConnect || isConnecting}>
             {isConnecting ? (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <Spinner size="sm" />
                 {t('importExport.migration.pull.connect.connecting', { defaultValue: 'Connecting…' })}
               </span>
@@ -1005,7 +1008,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             }
           >
             {isUploading ? (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <Spinner size="sm" />
                 {source === 'snipeit' && snipeItMode === 'api'
                   ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })

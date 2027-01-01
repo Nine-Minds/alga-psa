@@ -296,6 +296,10 @@
         "title": "U gebruik nou die gratis uitgawe",
         "description": "U Pro-intekening het geëindig. U data word behou en die Pro-funksies word weer geaktiveer wanneer u opnuut inteken.",
         "badge": "Gratis uitgawe"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Die gestoorde lisensie behoort aan ’n ander registrasie",
+        "description": "U Pro-proeftydperk duur voort tot {{date}}, maar die gestoorde lisensie neem nie daarna oor nie. Aktiveer die regte lisensie voor die proeftydperk eindig om Pro te behou."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "U Pro-intekening het weens ’n mislukte betaling geëindig.",
       "subscriptionEndedPaymentFailed": "Pro het weens ’n mislukte betaling geëindig. U toestel gebruik Essentials.",
       "resubscribeAt": "Teken weer by {{url}} in.",
-      "resubscribeToRestore": "Teken weer in om Pro te herstel."
+      "resubscribeToRestore": "Teken weer in om Pro te herstel.",
+      "claimCodeTenantMismatch": "Hierdie opeisingskode behoort aan ’n ander registrasie, dus is niks op hierdie toestel verander nie. Maak die registrasie vir hierdie toestel in die lisensieportaal oop en reik daar ’n opeisingskode uit. As Pro onder die ander registrasie gekoop is, kontak Nine Minds se ondersteuning om dit oor te dra.",
+      "installCodeNotActivation": "Hierdie is ’n installasiekode, nie ’n opeisingskode nie, dus is niks geaktiveer nie. Nadat u Pro gekoop het, kry ’n opeisingskode in die lisensieportaal en voer dit hier in.",
+      "claimCodeSuperseded": "Hierdie opeisingskode is deur ’n nuwer een vervang. Gebruik die nuutste kode uit die lisensieportaal.",
+      "claimCodeInvalid": "Ongeldige opeisingskode. Kontroleer die kode en probeer weer.",
+      "claimCodeExpired": "Hierdie opeisingskode het verval. Vra ’n nuwe een in die lisensieportaal aan.",
+      "claimCodeConsumed": "Hierdie opeisingskode is reeds gebruik.",
+      "claimCodeLicenseUnusable": "Die lisensiediens het ’n lisensie teruggestuur wat nie op hierdie toestel gebruik kan word nie, dus is niks verander nie. Kontak Nine Minds se ondersteuning.",
+      "licenseServiceUnavailable": "Die lisensiediens is nie nou beskikbaar nie. Probeer binnekort weer.",
+      "claimCodeRejected": "Registrasie het misluk. Kontroleer die opeisingskode en probeer weer.",
+      "otherRegistrationEnded": "Die Pro-intekening wat geëindig het, behoort aan ’n ander registrasie, nie aan hierdie toestel nie.",
+      "trialNotAffected": "U Pro-proeftydperk word nie geraak nie en duur voort tot {{date}}.",
+      "activateCorrectLicense": "Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
+      "licenseServiceUnreachable": "Hierdie toestel kon nie die lisensiediens bereik nie. Gaan die toestel se internetverbinding na en probeer weer."
     },
     "lapse": {
       "lapsedTitle": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",
@@ -980,6 +997,7 @@
       "noTasks": "Hierdie projek het geen take wat u kan sien nie.",
       "assignment": "Toewysing",
       "assignedTo": "Toegewys aan {{name}}",
+      "assignmentUnavailable": "Toewysing nie beskikbaar nie",
       "assignedHidden": "Toegewys (naam versteek)",
       "assignConflict": "Iemand anders het hierdie taak toegewys of verander. Die taak is herlaai. Probeer weer indien nodig.",
       "assignFailed": "Hierdie taak kon nie toegewys word nie.",
@@ -1052,7 +1070,9 @@
         "capabilityUnavailable": "Dit is tans nie vir u werkruimte beskikbaar nie.",
         "notAvailable": "Hierdie ondersteuningskaartjie word nie meer met u gedeel nie of is nie meer vir u beskikbaar nie.",
         "readOnly": "Hierdie ondersteuningskaartjie is tans leesalleen. Die wysiging kan dus nie aangebring word nie."
-      }
+      },
+      "sharingLocked": "Sommige velde kan nie verander word nie weens hierdie werkruimte se deelinstellings.",
+      "sharingRefused": "U veranderinge is nie gestoor nie weens hierdie werkruimte se deelinstellings."
     },
     "callout": {
       "title": "Kliënte se ondersteuningskaartjies verg u aandag",

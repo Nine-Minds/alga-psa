@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { isValidEmail } from '@alga-psa/core';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -73,6 +74,8 @@ interface ClientBillingProfileSettingsProps {
   clientId: string;
   billingProfileId: string;
   onSaved?: () => void;
+  /** Without billing:update the settings are shown but cannot be changed. */
+  readOnly?: boolean;
 }
 
 type CadenceImpact = NonNullable<Exclude<
@@ -89,6 +92,7 @@ export function ClientBillingProfileSettings({
   clientId,
   billingProfileId,
   onSaved,
+  readOnly = false,
 }: ClientBillingProfileSettingsProps) {
   const { t } = useTranslation('msp/clients');
   // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -285,6 +289,7 @@ export function ClientBillingProfileSettings({
       <Label htmlFor={`profile-setting-${field}`}>{label}</Label>
       <Input
         id={`profile-setting-${field}`}
+        disabled={readOnly}
         value={(draft[field] as string | null) ?? ''}
         placeholder={
           inheritedFrom
@@ -311,6 +316,7 @@ export function ClientBillingProfileSettings({
     <div key={field}>
       <CustomSelect
         id={`profile-setting-${field}`}
+        disabled={readOnly}
         label={label}
         value={(draft[field] as string | null) ?? INHERIT_VALUE}
         onValueChange={(value) => set(field, value === INHERIT_VALUE ? null : value)}
@@ -322,7 +328,7 @@ export function ClientBillingProfileSettings({
           ...options,
         ]}
       />
-      {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+      {hint ? <p className="mt-help text-xs text-gray-500">{hint}</p> : null}
     </div>
   );
 
@@ -350,8 +356,8 @@ export function ClientBillingProfileSettings({
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
   return (
-    <div className="space-y-4 rounded-md border border-gray-200 p-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-field rounded-md border border-gray-200 p-tile">
+      <div className="flex items-start justify-between gap-field">
         <div>
           <Label htmlFor="profile-bills-separately">
             {t('clientBillingProfileSettings.billsSeparately', {
@@ -367,12 +373,13 @@ export function ClientBillingProfileSettings({
         </div>
         <Switch
           id="profile-bills-separately"
+              disabled={readOnly}
           checked={Boolean(draft.bills_separately)}
           onCheckedChange={(checked) => set('bills_separately', checked)}
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-block md:grid-cols-2">
         {textField(
           'bill_to_name',
           t('clientBillingProfileSettings.billToName', { defaultValue: 'Bill-to name' }),
@@ -467,7 +474,7 @@ export function ClientBillingProfileSettings({
       </div>
 
       {copyRecipients && (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {!noCopies && (
             <InvoiceCopyRecipientsField
               id={`profile-invoice-copies-${billingProfileId}`}
@@ -475,6 +482,7 @@ export function ClientBillingProfileSettings({
               recipients={copyRecipients.recipients}
               candidates={copyRecipients.candidates}
               groups={copyGroups}
+              disabled={readOnly}
               noMainRecipient={!copyRecipients.hasOtherMainRecipient
                 && !isValidEmail(draft.billing_email as string | null)}
               onChange={(recipients) => {
@@ -486,9 +494,10 @@ export function ClientBillingProfileSettings({
               })}
             />
           )}
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Switch
               id="profile-no-invoice-copies"
+              disabled={readOnly}
               checked={noCopies}
               onCheckedChange={(checked) => set('no_invoice_copies', checked)}
             />
@@ -514,6 +523,14 @@ export function ClientBillingProfileSettings({
           <p id="profile-card-on-file" className="text-sm">
             {cardOnFileText}
           </p>
+          {cardOnFile?.type === 'credit_card' && cardOnFile.status === 'requires_update' && (
+            <p className="flex items-center gap-1 text-sm text-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientBillingProfileSettings.cardOnFileStopped', {
+                defaultValue: "This card can't be charged. The client must add this card again or use another one in the client portal.",
+              })}
+            </p>
+          )}
           <p className="text-xs text-gray-500">
             {t('clientBillingProfileSettings.cardOnFileHint', {
               defaultValue: 'Saved cards are managed by the client in the client portal.',
@@ -522,10 +539,11 @@ export function ClientBillingProfileSettings({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-field">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="profile-tax-exempt"
+              disabled={readOnly}
             checked={draft.is_tax_exempt === true}
             onCheckedChange={(checked) => set('is_tax_exempt', checked ? true : null)}
           />
@@ -545,13 +563,15 @@ export function ClientBillingProfileSettings({
               : ''}
           </span>
         </div>
-        <FormActions
-          id="billing-profile-settings"
-          saveId="save-billing-profile-settings"
-          mode="edit"
-          isSaving={isSaving}
-          onSave={() => void reviewAndSave()}
-        />
+        {!readOnly && (
+          <FormActions
+            id="billing-profile-settings"
+            saveId="save-billing-profile-settings"
+            mode="edit"
+            isSaving={isSaving}
+            onSave={() => void reviewAndSave()}
+          />
+        )}
       </div>
 
       <ConfirmationDialog
@@ -565,7 +585,7 @@ export function ClientBillingProfileSettings({
         title={t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
         confirmLabel={t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })}
         message={cadenceImpact ? (
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-fact pl-5">
             <LineCycleChangeItems change={cadenceImpact} />
             <li>
               {t('clientBillingSchedule.impact.billedPreserved', {

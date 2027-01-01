@@ -250,15 +250,13 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.name'),
       dataIndex: 'name',
-      width: '25%',
-      minWidth: '140px',
+      kind: 'name',
     },
     {
       title: t('interactions.statuses.table.status'),
       dataIndex: 'is_closed',
+      kind: 'status',
       keep: 1,
-      width: '35%',
-      minWidth: '240px',
       render: (value, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <span className="text-sm mr-2">
@@ -281,9 +279,8 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.default'),
       dataIndex: 'is_default',
+      kind: 'status',
       keep: 2,
-      width: '20%',
-      minWidth: '190px',
       render: (_, record) => (
         <div className="flex items-center space-x-2 text-gray-500">
           <Switch
@@ -304,15 +301,14 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.order'),
       dataIndex: 'order_number',
+      kind: 'number',
       keep: 3,
-      width: '10%',
-      minWidth: '110px',
       render: (value) => value || 0,
     },
     {
       title: t('interactions.statuses.table.actions'),
       dataIndex: 'action',
-      width: '10%',
+      kind: 'actions',
       render: (_, item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

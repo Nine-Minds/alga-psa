@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Hoe dit werk",
+      "description": "Wanneer hierdie verstekwaardes vir ’n ondersteuningskaartjie geld.",
       "items": {
         "providerReference": "• Elke e-posverskaffer kan na een stel verstekinstellings vir ondersteuningskaartjies verwys.",
         "requiredValues": "• Wanneer ’n ondersteuningskaartjie uit ’n e-posboodskap geskep word, vul die stelsel die verpligte velde met hierdie verstekwaardes in.",
@@ -669,6 +670,7 @@
       "create": "Skep",
       "update": "Werk by",
       "delete": "Skrap",
+      "create_task": "Skep taak",
       "approve": "Keur goed"
     },
     "portfolio": {

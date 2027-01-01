@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
 import { ActivityType, type ActivityFilters } from '@alga-psa/types';
+import storedFromMain from './__fixtures__/storedActivityFiltersFromMain.json';
 import {
   activityFiltersFromAddress,
   applyActivityFilterValues,
@@ -50,6 +51,37 @@ describe('activity filters in the filter row', () => {
   it('is back to the start filters, without leftovers, when nothing is chosen', () => {
     expect(applyActivityFilterValues({ ...DEFAULT_ACTIVITY_FILTERS, contactId: 'contact-1' }, '', DEFAULT_ACTIVITY_FILTER_VALUES))
       .toEqual(DEFAULT_ACTIVITY_FILTERS);
+  });
+
+  it('reads filters remembered before several clients could be chosen', () => {
+    const stored = storedFromMain as unknown as ActivityFilters;
+    expect(toActivityFilterValues(stored)).toMatchObject({
+      types: ['schedule', 'ticket'],
+      clientIds: ['client-1'],
+      boards: ['-board-2', '-board-3'],
+      closed: false,
+    });
+    // As remembered, until the client filter itself is changed.
+    expect(change(stored, {})).toEqual(stored);
+    expect(change(stored, { closed: true })).toEqual({ ...stored, isClosed: true });
+    const { clientId: _single, ...rest } = stored;
+    expect(change(stored, { clientIds: ['client-1', 'client-2'] })).toEqual({ ...rest, clientIds: ['client-1', 'client-2'] });
+    expect(change(stored, { clientIds: [] })).toEqual(rest);
+  });
+
+  it('reads the client of an older link as a set of one', () => {
+    const clientsOf = (address: string) => activityFiltersFromAddress(new URLSearchParams(address))?.clientIds;
+    expect(clientsOf('clientId=c1')).toEqual(['c1']);
+    expect(clientsOf('clientIds=c1&clientIds=c2')).toEqual(['c1', 'c2']);
+    expect(clientsOf('clientId=c9&clientIds=c1')).toEqual(['c1']);
+    expect(activityFiltersFromAddress(new URLSearchParams('clientId='))).toBeNull();
+  });
+
+  it('reads an address as what it changes in the filters of a view', () => {
+    const view: ActivityFilters = { types: [ActivityType.TICKET], isClosed: false, clientIds: ['c1'] };
+    expect(activityFiltersFromAddress(new URLSearchParams('closed=1'), view)).toEqual({ ...view, isClosed: true });
+    expect(activityFiltersFromAddress(new URLSearchParams('clientIds='), view)).toEqual({ types: [ActivityType.TICKET], isClosed: false });
+    expect(activityFiltersFromAddress(new URLSearchParams('view=v1'), view)).toBeNull();
   });
 
   it('reads the page address, and says when it has no filters', () => {

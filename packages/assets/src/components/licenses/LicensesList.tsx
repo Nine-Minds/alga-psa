@@ -95,6 +95,7 @@ export function LicensesList() {
       {
         title: t('licenses.columns.name', { defaultValue: 'License' }),
         dataIndex: 'name',
+        kind: 'name',
         render: (_v: unknown, row: SoftwareLicenseView) => {
           const subtitle = row.software_name || row.manufacturer;
           return (
@@ -110,6 +111,7 @@ export function LicensesList() {
       {
         title: t('licenses.columns.client', { defaultValue: 'Client' }),
         dataIndex: 'client_name',
+        kind: 'text',
         keep: 2,
         render: (_v: unknown, row: SoftwareLicenseView) =>
           row.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' }),
@@ -117,6 +119,7 @@ export function LicensesList() {
       {
         title: t('licenses.columns.seats', { defaultValue: 'Seats' }),
         dataIndex: 'seats_used',
+        kind: 'status',
         keep: 1,
         render: (_v: unknown, row: SoftwareLicenseView) => (
           <LicenseSeatUsage id={`license-seats-${row.license_id}`} used={row.seats_used} total={row.seats} />
@@ -125,6 +128,7 @@ export function LicensesList() {
       {
         title: t('licenses.columns.expires', { defaultValue: 'Expires' }),
         dataIndex: 'expiration_date',
+        kind: 'date',
         keep: 3,
         render: (_v: unknown, row: SoftwareLicenseView) => (
           <LicenseExpiry id={`license-expiry-${row.license_id}`} expirationDate={row.expiration_date} />
@@ -136,6 +140,7 @@ export function LicensesList() {
       cols.push({
         title: t('licenses.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'license_id',
+        kind: 'actions',
         keep: 'always',
         headerClassName: 'text-right',
         render: (_v: unknown, row: SoftwareLicenseView) => (

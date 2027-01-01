@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Cómo funciona",
+      "description": "Cuándo se aplican estos valores predeterminados a un ticket.",
       "items": {
         "providerReference": "• Cada proveedor de correo puede hacer referencia a una configuración de valores predeterminados de tickets",
         "requiredValues": "• Cuando un correo crea un ticket, estos valores predeterminados proporcionan los campos requeridos",
@@ -669,6 +670,7 @@
       "create": "Crear",
       "update": "Actualizar",
       "delete": "Eliminar",
+      "create_task": "Crear tarea",
       "approve": "Aprobar"
     },
     "portfolio": {

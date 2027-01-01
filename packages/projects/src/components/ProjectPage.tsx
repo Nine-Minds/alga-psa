@@ -1,6 +1,7 @@
 'use client';
 
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 import ProjectInfo from './ProjectInfo';
 import ProjectDetail from './ProjectDetail';
 import { TaskShareActionsProvider } from './TaskShareActionsContext';
@@ -210,7 +211,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   return (
     <TaskShareActionsProvider>
     <TaskSelectionProvider>
-    <div>
+    <RecordPage>
       <ProjectInfo
         project={projectMetadata.project}
         phases={projectMetadata.phases}
@@ -238,7 +239,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         onUrlUpdate={handleUrlUpdate}
         statusRefreshKey={statusRefreshKey}
       />
-    </div>
+    </RecordPage>
     </TaskSelectionProvider>
     </TaskShareActionsProvider>
   );

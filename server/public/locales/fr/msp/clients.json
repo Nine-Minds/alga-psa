@@ -915,6 +915,26 @@
     "reviewing": "Vérification de l’impact…",
     "confirmSave": "Confirmer et enregistrer",
     "reviewChanges": "Examiner les changements",
+    "financialImpact": {
+      "unavailable": "Indisponible",
+      "affected": "Lignes concernées par le changement de cycle client",
+      "contractCadence": "Lignes inchangées suivant le cycle du contrat",
+      "clientCadenceUnchanged": "Lignes inchangées suivant le cycle du client",
+      "basis": "Chaque montant récurrent est facturé une fois par période de service. Les estimations sont calculées avant taxes et ajustements de facture.",
+      "line": "Ligne de contrat",
+      "current": "Actuel",
+      "proposed": "Proposé",
+      "perPeriod": "{{amount}} par période complète",
+      "perMonth": "{{amount}} en équivalent mensuel",
+      "unnamedLine": "Ligne sans nom",
+      "block": "{{hours}} heures par période de service",
+      "rollover_one": "Les heures inutilisées restent disponibles pendant {{count}} période de service supplémentaire. Sa fréquence passe de {{from}} à {{to}}.",
+      "rollover_other": "Les heures inutilisées restent disponibles pendant {{count}} périodes de service supplémentaires. Leur fréquence passe de {{from}} à {{to}}.",
+      "decrease": "{{amount}} de moins par mois",
+      "increase": "{{amount}} de plus par mois",
+      "transition": "Période partielle (du {{start}} au {{end}}, date de fin exclue) · {{amount}}",
+      "acknowledge": "Je comprends que ce changement de cycle peut modifier les montants récurrents."
+      },
     "profileCycles": {
       "default": "Le profil de facturation par défaut est facturé selon son propre cycle ({{cycle}}). Ce calendrier s’applique aux profils de facturation sans cycle propre.",
       "separate": "Les charges de la facture du profil de facturation « {{name}} » suivent le cycle de ce profil ({{cycle}}).",
@@ -1701,7 +1721,7 @@
       "transcriptPermissionDenied": "Microsoft a refusé l'accès à la transcription. Demandez à votre administrateur Teams de vérifier les autorisations."
     },
     "quickAdd": {
-      "clientRequired": "Sélectionnez un client pour cette interaction",
+      "clientRequired": "Sélectionnez un client.",
       "contactPlaceholder": "Sélectionner un contact",
       "selectClientFirst": "Sélectionnez d’abord un client",
       "teams": {
@@ -1731,7 +1751,7 @@
         "checkingCapability": "Vérification de la disponibilité des réunions Teams...",
         "createFailed": "Échec de la création de la réunion Teams",
         "createToggle": "Créer une réunion Teams",
-        "endRequired": "L'heure de fin est requise pour créer une réunion Teams",
+        "endRequired": "Saisissez une heure de fin. La réunion Teams en a besoin.",
         "invitesDisabled": "Les invitations par e-mail sont désactivées dans les paramètres de l'intégration Teams : les participants ne seront pas notifiés par Microsoft.",
         "invitesSummary": "Microsoft enverra des invitations de calendrier par e-mail à : {{recipients}}.",
         "invitesSummaryYou": "vous (créateur)",
@@ -1742,7 +1762,7 @@
           "not_configured": "L'intégration Teams n'a pas été configurée."
         },
         "scheduleSummary": "Une entrée de planification sera ajoutée à votre calendrier AlgaPSA.",
-        "startRequired": "L'heure de début est requise pour créer une réunion Teams",
+        "startRequired": "Saisissez une heure de début. La réunion Teams en a besoin.",
         "unavailable": "La création de réunions Teams n'est pas disponible pour ce locataire."
       },
       "loadFailed": "Impossible de charger les options d'interaction. Réessayez.",
@@ -1759,24 +1779,16 @@
         "placeholder": "Sélectionner un utilisateur"
       },
       "endBeforeStart": "L'heure de fin doit être égale ou postérieure à l'heure de début.",
-      "endBeforeStartShort": "L'heure de fin doit être égale ou postérieure à l'heure de début",
       "rangeTooLong": "Les interactions ne peuvent pas durer plus de 24 heures.",
       "reflectionLabel": "Ajout rapide d'une interaction",
-      "validationIntro": "Veuillez corriger les erreurs suivantes :",
-      "typeRequired": "Veuillez sélectionner un type d'interaction",
-      "titleRequired": "Le titre est obligatoire",
+      "typeRequired": "Sélectionnez un type d’interaction.",
+      "titleRequired": "Saisissez un titre.",
       "loadingEditor": "Chargement de l'éditeur...",
       "dialog": {
-        "createTitle": "Ajouter une nouvelle interaction",
+        "createTitle": "Nouvelle interaction",
         "editTitle": "Modifier l'interaction"
       },
       "actions": {
-        "cancel": "Annuler",
-        "cancelHelper": "Annuler la création ou la modification de cette interaction",
-        "save": "Enregistrer l'interaction",
-        "saveHelper": "Créer cette nouvelle interaction",
-        "update": "Mettre à jour l'interaction",
-        "updateHelper": "Enregistrer les modifications de cette interaction",
         "close": "Fermer la boîte de dialogue",
         "closeHelper": "Fermer la boîte de dialogue de l'interaction"
       },
@@ -1788,9 +1800,9 @@
         },
         "title": {
           "label": "Titre de l'interaction",
-          "helper": "Saisissez un titre descriptif pour cette interaction",
-          "placeholder": "Titre"
+          "helper": "Saisissez un titre descriptif pour cette interaction"
         },
+        "titleShort": "Titre",
         "notes": {
           "label": "Notes sur l'interaction",
           "helper": "Ajoutez des notes détaillées sur cette interaction"
@@ -2138,6 +2150,7 @@
     "cardOnFileLabel": "Carte enregistrée",
     "cardOnFileHint": "Le client gère les cartes enregistrées dans le portail client.",
     "noCardOnFile": "Aucune carte enregistrée",
+    "cardOnFileStopped": "Cette carte ne peut pas être débitée. Le client doit ajouter à nouveau cette carte ou en utiliser une autre dans le portail client.",
     "cardType": {
       "card": "Carte",
       "bankAccount": "Compte bancaire"
@@ -2439,6 +2452,8 @@
     "changeCard": "Utiliser cette carte pour le prélèvement automatique",
     "title": "Prélèvement automatique · {{profile}}",
     "active": "Activé",
+    "notCollecting": "Le prélèvement automatique n'encaisse rien : {{method}} nécessite une nouvelle autorisation. Le client doit ajouter à nouveau ce moyen de paiement dans le portail client et le choisir pour le prélèvement automatique.",
+    "notCollectingCard": "Le prélèvement automatique n'encaisse rien : {{method}} ne peut pas être débitée. Le client doit ajouter à nouveau cette carte ou en utiliser une autre dans le portail client, puis la choisir pour le prélèvement automatique.",
     "authorization": "Autorisé par {{user}} le {{date}} ({{source}})",
     "attestation": "Le client a autorisé des débits récurrents",
     "enable": "Activer le prélèvement automatique",

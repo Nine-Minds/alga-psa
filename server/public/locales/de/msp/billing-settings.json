@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Standardsteuersatz",
-      "tooltip": "Wählen Sie den Steuersatz, den neue Kunden, Produkte und Services übernehmen.",
-      "description": "Legen Sie den Steuersatz für neue Kunden und Katalogeinträge fest. Bestehende Datensätze bleiben unverändert.",
+      "description": "Wählen Sie den Steuersatz, den neue Kunden, Produkte und Services übernehmen. Bestehende Datensätze bleiben unverändert.",
       "loading": "Standardsteuersatz wird geladen...",
       "empty": "Erstellen Sie einen aktiven Steuersatz, bevor Sie einen Standard auswählen.",
       "invalid": "Der konfigurierte Standard ist nicht mehr aktiv oder gültig. Wählen Sie einen anderen Satz.",
@@ -239,9 +238,6 @@
         "none": "Kein Mandantenstandard"
       },
       "help": "Ohne Standard bleiben neue Katalogeinträge steuerfrei; neue Kunden verwenden, falls vorhanden, den ältesten aktiven Satz.",
-      "actions": {
-        "save": "Standard speichern"
-      },
       "toast": {
         "saved": "Standardsteuersatz gespeichert."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Steuerberechnungsquelle",
-      "tooltip": "Wählen Sie, ob die Steuern von AlgaPSA berechnet oder an Ihr externes Buchhaltungssystem delegiert werden sollen",
-      "description": "Konfigurieren Sie, wie Steuerbeträge für Rechnungen berechnet werden.",
+      "description": "Wählen Sie, ob die Steuern auf Rechnungen von AlgaPSA oder von Ihrem externen Buchhaltungssystem berechnet werden.",
       "fields": {
         "defaultMethod": {
           "label": "Standardmethode zur Steuerberechnung"
@@ -308,10 +303,6 @@
         "warning": "Wichtig: Rechnungen für Kunden mit externer Steuer können erst abgeschlossen werden, wenn ihre Steuer aus Ihrem Buchhaltungssystem zurückimportiert wurde. Dies erfordert eine verbundene Buchhaltungsintegration (QuickBooks oder Xero) und den vorherigen Export der Rechnung dorthin. Andernfalls bleiben diese Rechnungen im Entwurf hängen – wechseln Sie eine einzelne Rechnung zurück zur internen Steuer, um sie in Alga abzuschließen."
       },
       "loading": "Einstellungen werden geladen...",
-      "actions": {
-        "cancel": "Stornieren",
-        "save": "Einstellungen speichern"
-      },
       "toast": {
         "saved": "Steuerquelleneinstellungen erfolgreich gespeichert."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Steuerregionen und Steuersätze",
+      "description": "Die Orte, an denen Sie Steuern berechnen, und die Sätze, die dort jeweils gelten.",
       "loading": "Regionen werden geladen...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressive Steuerklassen",
-      "tooltip": "Definieren Sie progressive Steuerklassen, bei denen für verschiedene Teile des Betrags unterschiedliche Sätze gelten. Jede Klammer gilt nur für den Betrag innerhalb ihres Bereichs.",
+      "help": "Definieren Sie progressive Steuerklassen, bei denen für verschiedene Teile des Betrags unterschiedliche Sätze gelten. Jede Klammer gilt nur für den Betrag innerhalb ihres Bereichs.",
       "loading": "Klammern werden geladen...",
       "empty": "Keine Steuerklassen definiert. Fügen Sie Klammern hinzu, um die progressive Besteuerung zu verwenden.",
       "noLimit": "Keine Begrenzung",
@@ -437,7 +429,7 @@
       "issueOverlap": "Überlappung zwischen Klammern bei {{at}}",
       "preview": {
         "title": "Berechnungsvorschau",
-        "amount": "Menge:",
+        "amount": "Betrag",
         "taxable": "{{amount}} steuerpflichtig = {{tax}}",
         "totalTax": "Gesamtsteuer:",
         "effective": "Effektiv: {{rate}} %"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Steuerkomponenten",
-      "tooltip": "Die Komponenten werden in der angegebenen Reihenfolge angewendet. Zusammengesetzte Komponenten berechnen die Steuer auf Basis des Grundbetrags zuzüglich früherer Steuern.",
+      "help": "Die Komponenten werden in der angegebenen Reihenfolge angewendet. Zusammengesetzte Komponenten berechnen die Steuer auf Basis des Grundbetrags zuzüglich früherer Steuern.",
       "loading": "Komponenten werden geladen...",
       "empty": "Keine Steuerkomponenten definiert. Fügen Sie Komponenten hinzu, um eine zusammengesetzte Steuer zu erstellen.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Steuerferien",
       "titleWithName": "Steuerbefreiungen für {{name}}",
-      "tooltip": "Steuerferien sind vorübergehende Zeiträume, in denen diese Steuer nicht erhoben wird. Nutzen Sie sie für Werbeaktionen, saisonale Ausnahmen oder staatlich vorgeschriebene Steuerbefreiungen.",
+      "help": "Steuerferien sind vorübergehende Zeiträume, in denen diese Steuer nicht erhoben wird. Nutzen Sie sie für Werbeaktionen, saisonale Ausnahmen oder staatlich vorgeschriebene Steuerbefreiungen.",
       "loading": "Feiertage werden geladen...",
       "empty": "Keine Steuerferien definiert. Fügen Sie Feiertage hinzu, um diese Steuer in bestimmten Zeiträumen vorübergehend zu befreien.",
       "summary": {
@@ -1517,6 +1509,8 @@
       "reset": "Neu beginnen",
       "default": "Standard",
       "done": "Import abgeschlossen",
+      "doneWithFailures": "Import mit Fehlern abgeschlossen. Erfolgreich: {{succeeded}}. Fehlgeschlagen: {{failed}}.",
+      "noneImported": "Import fehlgeschlagen. Es wurden keine Kunden importiert. Fehlgeschlagen: {{failed}}.",
       "methodAttest": "Der Kunde hat wiederkehrende Zahlungen mit dieser Zahlungsmethode autorisiert",
       "alreadyEnrolled": "Bereits angemeldet",
       "scaRisk": "SCA-Risiko: Kein Nachweis, dass die Karte für Off-Session-Nutzung gespeichert wurde",
@@ -1569,6 +1563,7 @@
         "duplicate-customer-in-input": "Derselbe Stripe-Kunde erscheint in mehr als einer Zeile",
         "duplicate-profile-in-input": "Dasselbe Abrechnungsprofil erscheint mit mehr als einem Stripe-Kunden",
         "customer-claimed-by-other": "Der Stripe-Kunde ist bereits einem anderen Kunden oder Abrechnungsprofil zugeordnet",
+        "customer-import-in-progress": "Dieser Stripe-Kunde wird gerade von jemand anderem importiert. Versuchen Sie es gleich noch einmal.",
         "customer-metadata-owned-by-other": "Die Metadaten des Stripe-Kunden nennen einen anderen Mandanten, Kunden oder ein anderes Abrechnungsprofil",
         "profile-mapped-to-other-customer": "Dieses Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden",
         "client-not-found": "Kunde nicht gefunden",
@@ -1587,7 +1582,8 @@
       "warnings": {
         "no-payment-methods": "Der Kunde hat keine Zahlungsmethoden",
         "customer-currency-mismatch": "Die Währung des Stripe-Kunden weicht von der Abrechnungswährung ab",
-        "no-importable-method": "Es sind keine Zahlungsmethoden für den Import geeignet"
+        "no-importable-method": "Es sind keine Zahlungsmethoden für den Import geeignet",
+        "no-billing-email": "Keine Rechnungs-E-Mail gefunden. Zahlungslinks schlagen fehl, bis Sie eine hinzufügen."
       },
       "resultStatus": {
         "imported": "Importiert",
@@ -1705,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Ablauf des Zahlungslinks",
         "description": "Wie lange der Zahlungslink in Rechnungs-E-Mails funktioniert (1 Stunde bis 30 Tage). Jeder Klick öffnet eine neue sichere Zahlungsseite, solange die Rechnung offen ist."
-      },
-      "actions": {
-        "save": "Einstellungen speichern"
       },
       "autopay": {
         "label": "Automatische Zahlung zulassen",

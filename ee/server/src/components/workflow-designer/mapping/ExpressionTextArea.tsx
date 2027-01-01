@@ -19,6 +19,7 @@ import {
 import type { AutocompleteSuggestion } from './expressionAutocompleteUtils';
 import { useExpressionAutocomplete } from './useExpressionAutocomplete';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Code } from '@alga-psa/ui/components/Code';
 
 /**
  * Data field for building autocomplete suggestions
@@ -154,7 +155,7 @@ export const ExpressionTextArea: React.FC<ExpressionTextAreaProps> = ({
         onBlur={autocompleteHandlers.handleBlur}
         rows={rows}
         placeholder={resolvedPlaceholder}
-        className={`font-mono text-sm ${className}`}
+        className={`font-code text-sm ${className}`}
         disabled={disabled}
         autoComplete="off"
         spellCheck={false}
@@ -175,13 +176,13 @@ export const ExpressionTextArea: React.FC<ExpressionTextAreaProps> = ({
 
       {/* Hint text */}
       {!disabled && !autocompleteState.isOpen && value.length === 0 && (
-        <p className="mt-1 text-xs text-gray-400">
+        <p className="mt-help text-xs text-gray-400">
           {t('expressionTextArea.autocompleteHint', {
             defaultValue: 'Type payload., vars., or meta. for autocomplete',
           })
             .split(/(payload\.|vars\.|meta\.)/)
             .map((part, index) => index % 2 === 1
-              ? <code key={part} className="bg-gray-100 px-1 rounded">{part}</code>
+              ? <Code boxed key={part}>{part}</Code>
               : part)}
         </p>
       )}

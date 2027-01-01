@@ -1,5 +1,5 @@
 import React from 'react';
-import { ITimePeriodWithStatusView, TimeSheetStatus } from '@alga-psa/types';
+import { type ColumnDefinition, ITimePeriodWithStatusView, TimeSheetStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -263,7 +263,7 @@ export function TimePeriodList({
     router.push('/msp/settings?tab=time-entry&subtab=time-periods');
   };
 
-  const selectionColumn = {
+  const selectionColumn: ColumnDefinition<ITimePeriodWithStatusView> = {
     title: (
       <div className="flex items-center justify-center" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
         <Checkbox
@@ -282,7 +282,7 @@ export function TimePeriodList({
       </div>
     ),
     dataIndex: 'selection',
-    width: '4%',
+    kind: 'selection',
     sortable: false,
     render: (_: unknown, record: ITimePeriodWithStatusView) => {
       if (getRowRemoval(record) === null) {
@@ -307,22 +307,22 @@ export function TimePeriodList({
     }
   };
 
-  const baseColumns = [
+  const baseColumns: ColumnDefinition<ITimePeriodWithStatusView>[] = [
     {
       title: t('timePeriodList.columns.period', { defaultValue: 'Period' }),
       dataIndex: 'start_date',
-      width: '30%',
+      kind: 'text',
       render: (_: unknown, record: ITimePeriodWithStatusView) => formatPeriodRange(record.start_date, record.end_date)
     },
     {
       title: t('timePeriodList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'timeSheetStatus',
+      kind: 'status',
       keep: 1,
-      width: '20%',
       render: (status: TimeSheetStatus, record: ITimePeriodWithStatusView) => {
         const config = getStatusBadgeConfig(status);
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Badge variant={config.variant} className="py-1">{config.label}</Badge>
             {isCurrentPeriod(record.start_date, record.end_date) && (
               <Badge variant="primary" className="py-1">
@@ -336,28 +336,28 @@ export function TimePeriodList({
     {
       title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours entered' }),
       dataIndex: 'hoursEntered',
+      kind: 'number',
       keep: 2,
-      width: '12%',
       render: (hoursEntered: number) => formatHoursEntered(hoursEntered)
     },
     {
       title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days logged' }),
       dataIndex: 'daysLogged',
+      kind: 'number',
       keep: 3,
-      width: '10%',
       render: (daysLogged: number) => formatDaysLogged(daysLogged)
     },
     {
       title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last entry' }),
       dataIndex: 'lastEntryDate',
+      kind: 'date',
       keep: 4,
-      width: '14%',
       render: (lastEntryDate?: string) => formatLastEntryDate(lastEntryDate)
     },
     {
       title: t('timePeriodList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'action',
-      width: '10%',
+      kind: 'actions',
       // Removal is selection-driven (checkbox + floating bulk bar); no per-row delete here.
       render: (_: unknown, record: ITimePeriodWithStatusView) => (
         <Button
@@ -383,7 +383,7 @@ export function TimePeriodList({
             onClick={navigateToTimeSettings}
             variant="soft"
           >
-            <Settings className="mr-2 h-4 w-4" />
+            <Settings className="mr-toolbar h-4 w-4" />
             {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}

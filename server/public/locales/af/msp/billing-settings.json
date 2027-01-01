@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Verstekbelastingtarief",
-      "tooltip": "Kies die belastingtarief wat nuwe kliënte, produkte en dienste erf.",
-      "description": "Stel die belastingtarief in wat aan nuwe kliënte en katalogusitems toegewys word. Bestaande rekords bly onveranderd.",
+      "description": "Kies die belastingtarief wat nuwe kliënte, produkte en dienste erf. Bestaande rekords bly onveranderd.",
       "loading": "Die verstekbelastingtarief word gelaai...",
       "empty": "Skep ’n aktiewe belastingtarief voordat u ’n verstek kies.",
       "invalid": "Die ingestelde verstek is nie meer aktief of geldig nie. Kies ’n ander tarief.",
@@ -239,9 +238,6 @@
         "none": "Geen huurderverstek nie"
       },
       "help": "As u geen verstek kies nie, bly nuwe katalogusitems onbelasbaar. Nuwe kliënte gebruik dan die oudste aktiewe tarief indien daar een is.",
-      "actions": {
-        "save": "Stoor verstek"
-      },
       "toast": {
         "saved": "Die verstekbelastingtarief is gestoor."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Bron vir belastingberekening",
-      "tooltip": "Kies wie die belasting moet bereken – AlgaPSA of u eksterne rekeningkundige stelsel.",
-      "description": "Stel in hoe belastingbedrae vir fakture bereken word.",
+      "description": "Kies of die belasting op fakture deur AlgaPSA of deur u eksterne rekeningkundige stelsel bereken word.",
       "fields": {
         "defaultMethod": {
           "label": "Verstekmetode vir belastingberekening"
@@ -308,10 +303,6 @@
         "warning": "Belangrik: Vir kliënte wat eksterne belastingberekening gebruik, kan fakture eers gefinaliseer word nadat die belasting weer uit u rekeningkundige stelsel ingevoer is. U moet ’n rekeningkundige integrasie (QuickBooks of Xero) koppel en die faktuur eers daarheen uitvoer. Anders bly dié fakture in die konsepstadium. Om ’n individuele faktuur in Alga te finaliseer, skakel vir daardie faktuur terug na interne belastingberekening."
       },
       "loading": "Instellings word gelaai...",
-      "actions": {
-        "cancel": "Kanselleer",
-        "save": "Stoor instellings"
-      },
       "toast": {
         "saved": "Die instellings vir die belastingbron is suksesvol gestoor."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Belastingstreke en -tariewe",
+      "description": "Die plekke waar u belasting hef en die tariewe wat op elkeen van toepassing is.",
       "loading": "Streke word gelaai...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressiewe belastingkerwe",
-      "tooltip": "Stel belastingkerwe op om verskillende dele van die bedrag teen verskillende tariewe te belas. Elke tarief geld slegs vir die deel van die bedrag wat binne die betrokke kerf val.",
+      "help": "Stel belastingkerwe op om verskillende dele van die bedrag teen verskillende tariewe te belas. Elke tarief geld slegs vir die deel van die bedrag wat binne die betrokke kerf val.",
       "loading": "Belastingkerwe word gelaai...",
       "empty": "Geen belastingkerwe is opgestel nie. Voeg kerwe by om progressiewe belasting te gebruik.",
       "noLimit": "Geen beperking nie",
@@ -437,7 +429,7 @@
       "issueOverlap": "Belastingkerwe oorvleuel by {{at}}",
       "preview": {
         "title": "Voorskou van berekening",
-        "amount": "Bedrag:",
+        "amount": "Bedrag",
         "taxable": "{{amount}} belasbaar = {{tax}}",
         "totalTax": "Totale belasting:",
         "effective": "Effektiewe tarief: {{rate}}%"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Belastingkomponente",
-      "tooltip": "Die komponente word in die aangeduide volgorde toegepas. Vir kumulatiewe komponente word belasting op die basisbedrag plus die vorige belastings bereken.",
+      "help": "Die komponente word in die aangeduide volgorde toegepas. Vir kumulatiewe komponente word belasting op die basisbedrag plus die vorige belastings bereken.",
       "loading": "Komponente word gelaai...",
       "empty": "Geen belastingkomponente is opgestel nie. Voeg komponente by om ’n saamgestelde belasting te skep.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Tydelike belastingvrystellings",
       "titleWithName": "Tydelike belastingvrystellings vir {{name}}",
-      "tooltip": "Gedurende ’n tydelike belastingvrystelling word hierdie belasting nie gehef nie. Gebruik dié opsie vir promosies, seisoenale vrystellings of tydelike vrystellings wat die regering voorskryf.",
+      "help": "Gedurende ’n tydelike belastingvrystelling word hierdie belasting nie gehef nie. Gebruik dié opsie vir promosies, seisoenale vrystellings of tydelike vrystellings wat die regering voorskryf.",
       "loading": "Tydelike belastingvrystellings word gelaai...",
       "empty": "Geen tydelike belastingvrystellings is opgestel nie. Voeg vrystellings by om hierdie belasting vir bepaalde tydperke op te skort.",
       "summary": {
@@ -1517,6 +1509,8 @@
       "reset": "Begin van voor af",
       "default": "verstek",
       "done": "Invoer voltooi",
+      "doneWithFailures": "Invoer voltooi met foute. Geslaag: {{succeeded}}. Misluk: {{failed}}.",
+      "noneImported": "Invoer het misluk. Geen kliënte is ingevoer nie. Misluk: {{failed}}.",
       "methodAttest": "Die kliënt het herhalende betalings met hierdie betaalmetode gemagtig",
       "alreadyEnrolled": "Reeds ingeskryf",
       "scaRisk": "SCA-risiko: Geen bewys dat die kaart vir gebruik buite ’n sessie gestoor is nie",
@@ -1569,6 +1563,7 @@
         "duplicate-customer-in-input": "Dieselfde Stripe-kliënt verskyn in meer as een ry.",
         "duplicate-profile-in-input": "Dieselfde faktureringsprofiel verskyn by meer as een Stripe-kliënt.",
         "customer-claimed-by-other": "Die Stripe-kliënt is reeds na ’n ander kliënt of faktureringsprofiel gekarteer.",
+        "customer-import-in-progress": "Iemand anders voer tans hierdie Stripe-kliënt in. Probeer oor ’n oomblik weer.",
         "customer-metadata-owned-by-other": "Die Stripe-kliënt se metadata verwys na ’n ander huurder, kliënt of faktureringsprofiel.",
         "profile-mapped-to-other-customer": "Hierdie faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt.",
         "client-not-found": "Kliënt nie gevind nie",
@@ -1587,7 +1582,8 @@
       "warnings": {
         "no-payment-methods": "Kliënt het geen betaalmetodes nie",
         "customer-currency-mismatch": "Die Stripe-kliënt se geldeenheid verskil van die faktureringsgeldeenheid.",
-        "no-importable-method": "Geen betaalmetodes kom vir invoer in aanmerking nie"
+        "no-importable-method": "Geen betaalmetodes kom vir invoer in aanmerking nie",
+        "no-billing-email": "Geen faktuur-e-pos gevind nie. Betalingskakels sal misluk totdat u een byvoeg."
       },
       "resultStatus": {
         "imported": "Ingevoer",
@@ -1705,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Verval van betalingskakels",
         "description": "Hoe lank die betalingskakel in e-posboodskappe met fakture geldig bly (1 uur tot 30 dae). Solank die faktuur onbetaald is, maak elke klik ’n nuwe, veilige betaalblad oop."
-      },
-      "actions": {
-        "save": "Stoor instellings"
       },
       "autopay": {
         "label": "Laat outomatiese betaling toe",

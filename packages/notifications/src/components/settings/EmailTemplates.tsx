@@ -14,7 +14,7 @@ import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import { multiSelectFilter } from "@alga-psa/ui/components/ListFilters";
 import { useListController } from "@alga-psa/ui/hooks/useListController";
-import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
+import { SettingsList, SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Send, BookOpen } from "lucide-react";
@@ -52,6 +52,7 @@ import {
 } from "@alga-psa/ui/components/DropdownMenu";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
+import { Code } from "@alga-psa/ui/components/Code";
 import { templateVariableRegistry, type VariableDef } from "../../lib/templateVariables";
 import {
   getTemplateVariableCompletions,
@@ -325,12 +326,11 @@ function EmailTemplatesContent() {
     return rows;
   };
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<EmailTemplateRow>[] = [
     {
       title: t('notifications.emailTemplatesUi.columns.name', 'Name'),
       dataIndex: 'name',
-      minWidth: '200px',
+      kind: 'name',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           const isExpanded = expandedCategories.has(record.name);
@@ -378,9 +378,8 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
+      kind: 'identifier',
       keep: 2,
-      width: '100px',
-      minWidth: '90px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm">{(record as TemplateRow).language}</span>;
@@ -389,8 +388,8 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      kind: 'longText',
       keep: 1,
-      minWidth: '160px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm text-gray-600 break-words">{(record as TemplateRow).subject}</span>;
@@ -399,7 +398,9 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
@@ -555,7 +556,7 @@ function EmailTemplateList({ openingLanguages, languages, buildRows, columns, on
   });
 
   return (
-    <>
+    <SettingsList>
       <ListFilterToolbar controller={list} end={end} />
       <DataTable
         id="email-templates-table"
@@ -569,7 +570,7 @@ function EmailTemplateList({ openingLanguages, languages, buildRows, columns, on
           if (row.type === 'category') onToggleCategory(row.name);
         }}
       />
-    </>
+    </SettingsList>
   );
 }
 
@@ -645,8 +646,8 @@ function ViewTemplateDialog({
       title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
-      <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4">
+      <DialogContent className="grid gap-block lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-field">
         <div>
           <Label>{t('notifications.emailTemplatesUi.fields.language', 'Language')}</Label>
           <div className="p-2 bg-gray-50 rounded border">
@@ -667,7 +668,7 @@ function ViewTemplateDialog({
               <TabsTrigger value="preview">{t('notifications.emailTemplatesUi.tabs.preview', 'Preview')}</TabsTrigger>
             </TabsList>
             <TabsContent value="source">
-              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto mt-2">
+              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto mt-2">
                 {template.html_content}
               </div>
             </TabsContent>
@@ -687,14 +688,14 @@ function ViewTemplateDialog({
         {htmlTab !== 'preview' && (
           <div>
             <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
-            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
+            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
           </div>
         )}
 
         {testResult && (
-          <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {testResult.message}
           </div>
         )}
@@ -901,7 +902,7 @@ function EditTemplateDialog({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => completeVariable(field, variable)}
         >
-          <code>{variable.path}</code>
+          <Code>{variable.path}</Code>
           <span className="text-[rgb(var(--color-text-500))]">{variable.type}</span>
         </button>
       ))}
@@ -994,11 +995,11 @@ function EditTemplateDialog({
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
-        <DialogContent className="grid gap-5 lg:grid-cols-2">
+        <DialogContent className="grid gap-field lg:grid-cols-2">
           {/* Each pane scrolls inside itself, so the source never pushes the
               preview off the bottom of the dialog. */}
           <div
-            className="min-w-0 max-h-[34rem] space-y-4 overflow-y-auto pr-2"
+            className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-2"
             onScroll={() => setAutocomplete(null)}
           >
           <div>
@@ -1057,7 +1058,7 @@ function EditTemplateDialog({
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
               required
               rows={18}
-              className="mt-2 font-mono text-xs"
+              className="mt-2 font-code text-xs"
             />
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (
@@ -1092,7 +1093,7 @@ function EditTemplateDialog({
           </div>
 
           {testResult && (
-            <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
               {testResult.message}
             </div>
           )}

@@ -772,7 +772,7 @@ const ServiceCatalogManager: React.FC = () => {
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const serviceId = record.service_id;
@@ -803,10 +803,12 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.serviceName', { defaultValue: 'Service name' }),
         dataIndex: 'service_name',
+        kind: 'name',
       },
       {
         title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service type' }),
         dataIndex: 'service_type_name',
+        kind: 'text',
         keep: 3, // Use the service_type_name field that comes from the join
         // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
         sortable: false,
@@ -818,6 +820,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('common.columns.billingMethod', { defaultValue: 'Billing method' }),
         dataIndex: 'billing_method',
+        kind: 'text',
         keep: 2,
         render: (value) => {
           if (value === 'fixed') {
@@ -835,6 +838,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.pricing', { defaultValue: 'Pricing' }),
         dataIndex: 'prices',
+        kind: 'status',
         keep: 1,
         // Multi-currency: the displayed primary rate is not one orderable column.
         sortable: false,
@@ -883,6 +887,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.unit', { defaultValue: 'Unit' }),
         dataIndex: 'unit_of_measure',
+        kind: 'text',
         keep: 4,
         sortable: false,
         render: (value, record) =>
@@ -894,6 +899,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax rate' }),
         dataIndex: 'tax_rate_id',
+        kind: 'text',
         keep: 5, // Use the new field from the DB
         sortable: false,
         render: (tax_rate_id) => {
@@ -917,6 +923,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.contractUsage', { defaultValue: 'Contracts' }),
         dataIndex: 'contract_usage',
+        kind: 'status',
         keep: 6,
         sortable: false,
         render: (_value, record, index) => {
@@ -967,8 +974,8 @@ const ServiceCatalogManager: React.FC = () => {
     baseColumns.push({
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       sortable: false,
       render: (_, record) => (
         <DropdownMenu>
@@ -1206,9 +1213,9 @@ const ServiceCatalogManager: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
-              <label htmlFor="service-name" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label htmlFor="service-name" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service name' })}
               </label>
               <Input
@@ -1258,7 +1265,7 @@ const ServiceCatalogManager: React.FC = () => {
             </div>
             {/* Added Billing Method dropdown */}
             <div>
-              <label htmlFor="billing-method" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label htmlFor="billing-method" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('serviceCatalog.fields.billingMethod.label', { defaultValue: 'Billing method' })}
               </label>
               <CustomSelect
@@ -1273,7 +1280,7 @@ const ServiceCatalogManager: React.FC = () => {
             </div>
             
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('serviceCatalog.fields.description.label', { defaultValue: 'Description' })}
               </label>
               <Input
@@ -1284,8 +1291,8 @@ const ServiceCatalogManager: React.FC = () => {
               />
             </div>
             {/* Multi-Currency Pricing Section */}
-            <div className="col-span-2 border rounded-lg p-4 bg-muted">
-              <div className="flex justify-between items-center mb-3">
+            <div className="col-span-2 border rounded-lg p-tile bg-muted">
+              <div className="flex justify-between items-center mb-field">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('serviceCatalog.fields.pricing.label', { defaultValue: 'Pricing *' })}
                   <span className="text-xs font-normal text-muted-foreground ml-2">
@@ -1317,7 +1324,7 @@ const ServiceCatalogManager: React.FC = () => {
               </div>
 
               {editingService?.scheduled_prices && editingService.scheduled_prices.length > 0 && (
-                <Alert variant="info" id="scheduled-price-notice" className="mb-3">
+                <Alert variant="info" id="scheduled-price-notice" className="mb-block">
                   <AlertDescription>
                     {t('serviceCatalog.scheduledPriceNotice', {
                       date: editingService.scheduled_prices[0].effective_date
@@ -1330,9 +1337,9 @@ const ServiceCatalogManager: React.FC = () => {
                 </Alert>
               )}
 
-              <div className="space-y-3">
+              <div className="space-y-block">
                 {editingPrices.map((price, index) => (
-                  <div key={index} className="flex items-center gap-3">
+                  <div key={index} className="flex items-center gap-toolbar">
                     <div className="w-32">
                       <CurrencyPicker
                         id={`edit-price-currency-${index}`}
@@ -1432,7 +1439,7 @@ const ServiceCatalogManager: React.FC = () => {
             {editingService && (
               <>
                 <div>
-                  <label htmlFor="unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('serviceCatalog.fields.unitOfMeasure.label', { defaultValue: `Unit of measure${editingService.billing_method === 'usage' ? ' *' : ''}` })}
                   </label>
                   <UnitOfMeasureInput
@@ -1447,7 +1454,7 @@ const ServiceCatalogManager: React.FC = () => {
                       defaultValue: 'e.g., GB, API call, user'
                     })}
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-help">
                     {t('serviceCatalog.fields.unitOfMeasure.help', {
                       defaultValue: 'The measurable unit for billing (e.g., GB, API call, user)'
                     })}
@@ -1494,7 +1501,7 @@ const ServiceCatalogManager: React.FC = () => {
             {selectedServiceTypeName === 'Hardware' && (
               <>
                 <div>
-                  <label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('serviceCatalog.fields.sku.label', { defaultValue: 'SKU' })}
                   </label>
                   <Input
@@ -1512,7 +1519,7 @@ const ServiceCatalogManager: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
                   </label>
                   <NumericInput
@@ -1532,7 +1539,7 @@ const ServiceCatalogManager: React.FC = () => {
             {selectedServiceTypeName === 'Software License' && (
               <>
                 <div>
-                  <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </label>
                   <NumericInput
@@ -1547,7 +1554,7 @@ const ServiceCatalogManager: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label htmlFor="license-term" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <label htmlFor="license-term" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('serviceCatalog.fields.licenseTerm.label', { defaultValue: 'License term' })}
                   </label>
                   <CustomSelect

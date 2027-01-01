@@ -556,7 +556,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
                 ) : null}
 
                 <SettingsField label={t('integrations.qbo.settings.redirectUri', { defaultValue: 'Redirect URI' })}>
-                  <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{status?.redirectUri}</p>
+                  <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
                 </SettingsField>
 
                 <SettingsField label={t('integrations.qbo.settings.requiredScopes', { defaultValue: 'Required scopes' })}>
@@ -639,7 +639,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
               <ul className="space-y-1.5 text-xs">
                 {status.disconnect.targets.map((target) => (
                   <li key={target.targetId} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono">{target.targetId}</span>
+                    <span className="truncate font-identifier">{target.targetId}</span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>
                       {target.status === 'revoked'
                         ? t('integrations.qbo.settings.disconnect.targetRevoked', { defaultValue: 'revoked' })

@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Como funciona",
+      "description": "Quando estes padrões se aplicam a um ticket.",
       "items": {
         "providerReference": "• Cada provedor de e-mail pode fazer referência a uma configuração padrão de ticket",
         "requiredValues": "• Quando um email cria um ticket, esses padrões fornecem valores de campo obrigatórios",
@@ -669,6 +670,7 @@
       "create": "Criar",
       "update": "Atualizar",
       "delete": "Excluir",
+      "create_task": "Criar tarefa",
       "approve": "Aprovar"
     },
     "portfolio": {

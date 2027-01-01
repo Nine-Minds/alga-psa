@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioriteit",
       "dueDate": "Sperdatum",
+      "client": "Kliënt",
+      "assignee": "Toegewysde persoon",
+      "boardOrProject": "Bord / projek",
+      "created": "Geskep",
       "actions": "Aksies"
     },
     "values": {
@@ -362,6 +366,7 @@
       "workflowTask": "Werkvloeitake"
     },
     "placeholders": {
+      "loadingOptions": "Laai tans…",
       "search": "Soek aktiwiteite...",
       "searchBoards": "Soek borde...",
       "searchStatuses": "Soek statusse...",

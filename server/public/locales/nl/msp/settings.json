@@ -751,6 +751,8 @@
           "portalSelectable": "Gebruikers van het klantenportaal kunnen deze status selecteren"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Heropeningsbeleid toepassen op e-mailgesprekken",
+          "emailConversationsHelp": "Geldt alleen als gesloten tickets bij inkomende antwoorden worden heropend.",
           "enabledLabel": "Gesloten tickets heropenen bij inkomende antwoorden",
           "enabledHelp": "Van toepassing op antwoorden in threads die overeenkomen met reeds gesloten tickets op dit bord.",
           "cutoffHoursLabel": "Heropeningsgrens (uren)",
@@ -1069,10 +1071,10 @@
         "pinLabel": "Vastzetten op het ticketscherm",
         "pinHelp": "Vastgezette borden krijgen een vast tabblad op het ticketscherm. Niet-vastgezette borden blijven bereikbaar via \"Alle tickets\" en het bordfilter.",
         "savedView": "Opgeslagen weergave",
-        "inheritsTenant": "Neemt de tenantstandaarden over",
+        "inheritsTenant": "Standaard voor iedereen",
         "openBoard": "Dit bord openen",
-        "resetToTenant": "Terugzetten naar de tenantstandaard",
-        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in en sla deze op via het menu \"Weergave\".",
+        "resetToTenant": "Dit bord terugzetten naar de standaard voor iedereen",
+        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in, open daar de weergaveknop en kies \"Opslaan als standaard van dit bord\".",
         "preview": "Voorbeeld",
         "summary": {
           "openOnly": "Alleen openstaand",
@@ -2602,20 +2604,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheim aanmaken",
+      "createTitle": "Nieuw geheim",
       "editTitle": "Geheim bewerken",
       "deleteTitle": "Geheim verwijderen",
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "MY_API_KEY",
           "help": "Gebruik alleen hoofdletters, cijfers en underscores"
         },
         "value": {
-          "label": "Waarde *",
+          "label": "Waarde",
           "placeholder": "Geheime waarde invoeren",
           "editPlaceholder": "Nieuwe waarde invoeren om bij te werken",
-          "editHelp": "Laat leeg om de huidige waarde te behouden"
+          "editHelp": "Laat leeg om de huidige waarde te behouden",
+          "show": "Waarde tonen",
+          "hide": "Waarde verbergen"
         },
         "description": {
           "label": "Beschrijving",
@@ -2632,8 +2636,6 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "create": "Geheim aanmaken",
-        "update": "Geheim bijwerken",
         "delete": "Geheim verwijderen",
         "deleting": "Verwijderen..."
       }
@@ -2648,10 +2650,9 @@
         "loadFailed": "Kan geheimen niet laden",
         "deleteFailed": "Kan geheim niet verwijderen",
         "saveFailed": "Kan geheim niet opslaan",
-        "nameRequired": "Geheime naam is vereist",
-        "valueRequired": "Geheime waarde is vereist",
-        "noChanges": "Geen wijzigingen om op te slaan",
-        "fixValidation": "Corrigeer de validatiefouten"
+        "nameRequired": "Voer een naam voor het geheim in.",
+        "valueRequired": "Voer een waarde voor het geheim in.",
+        "noChanges": "Er is niets gewijzigd. Voer een nieuwe waarde of beschrijving in, of annuleer."
       },
       "permissionDenied": "U hebt geen toestemming om geheimen te bekijken."
     }
@@ -2788,6 +2789,8 @@
       },
       "detail": {
         "title": "Export van {{started}}",
+        "about": "Over deze export",
+        "aboutDescription": "Wie de export heeft gestart, wat erin zit en hoelang de bestanden kunnen worden gedownload.",
         "startedBy": "Gestart door {{name}}",
         "formats": "Formaten: {{formats}}",
         "withFiles": "met bestanden",
@@ -2795,13 +2798,18 @@
         "expires": "Downloads verlopen op {{expires}}",
         "expired": "De artefacten van deze export zijn verwijderd; de vastlegging van wat is geëxporteerd blijft bewaard.",
         "artifacts": "Artefacten",
+        "artifactsDescription": "De bestanden die deze export heeft gemaakt. Aan de SHA-256-waarde ziet u of een gedownload bestand compleet en ongewijzigd is.",
         "counts": "Geëxporteerde records",
+        "countsDescription": "Hoeveel records van elk type de export bevat.",
         "exclusions": "Weggelaten uit deze export",
+        "exclusionsDescription": "Wat de export niet bevat, en waarom.",
         "downloads": "Downloadgeschiedenis",
+        "downloadsDescription": "Wie bestanden van deze export heeft gedownload, en wanneer.",
         "noDownloads": "Niemand heeft deze export al gedownload."
       },
       "invoicePdfs": {
         "title": "Pdf’s van definitieve facturen en creditnota’s",
+        "description": "Waar de pdf van elke definitieve factuur en creditnota in deze export vandaan komt.",
         "stored": "De pdf die bij de factuur is opgeslagen, ongewijzigd",
         "rendered": "Op {{date}} gemaakt voor deze export, omdat van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt. De pdf kan afwijken van wat de klant heeft ontvangen, en de bestandsnaam vermeldt dat.",
         "missing": "Geen pdf: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt. Voer de export opnieuw uit om het nog eens te proberen.",
@@ -2919,6 +2927,7 @@
         "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
         "report_schedules": "Geplande rapporten",
         "report_runs": "Logboek van eerdere rapportuitvoeringen",
+        "tax_provider_records": "Gegevens van de externe dienst voor belastingberekening",
         "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
         "email_senders": "E-mailafzenderadressen en hun routering",
         "notification_settings": "Meldingsinstellingen",
@@ -2939,7 +2948,8 @@
         "extensions": "Een extensie wordt in elke werkruimte apart geïnstalleerd en de gegevens horen bij die installatie.",
         "monitoring_alerts": "Waarschuwingen en hun regels horen bij een bewakingsverbinding, die in elke werkruimte opnieuw wordt gemaakt. Onderhoudsvensters dempen alleen deze waarschuwingen.",
         "email_senders": "Een adres wordt voor één werkruimte geverifieerd en de routering hangt af van de geverifieerde adressen.",
-        "report_runs": "Het legt alleen eerdere uitvoeringen vast."
+        "report_runs": "Het legt alleen eerdere uitvoeringen vast.",
+        "tax_provider_records": "Ze beschrijven documenten in het account van de bron bij de dienst. Als ze elders worden herhaald, kunnen die documenten worden vastgelegd of ongeldig gemaakt."
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -2965,10 +2975,12 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
+        "invoice_numbering": "wie het factuurnummer heeft toegekend (een nummer dat nog op Xero wacht, komt aan als gewoon factuurnummer, met het voorlopige nummer dat het had)",
         "additional_fields": "aanvullende velden",
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
         "refund_origin": "koppeling met de online terugbetaling",
+        "tax_provider": "gegevens van de externe dienst voor belastingberekening",
         "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
         "pricing_snapshot": "opgeslagen prijsberekening",
         "adjustment_source": "koppeling met de aangepaste regel",
@@ -2978,6 +2990,7 @@
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
         "record_links": "enkele koppelingen met andere records",
         "unmatched_prices": "bedragen die met niets in hun sjabloon overeenkomen",
+        "signed_content": "onbeschadigde ondertekende offerte-inhoud",
         "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen",
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
@@ -3031,6 +3044,7 @@
       },
       "restore": {
         "title": "Importeren in een andere werkruimte",
+        "description": "Of deze export opnieuw kan worden geïmporteerd en wat er niet terugkomt.",
         "noneText": "Deze export heeft geen AMP-pakket en kan dus niet opnieuw worden geïmporteerd. Voer daarvoor een export met een AMP-pakket uit.",
         "fullText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren en krijgt alles terug, behalve inloggegevens en verbindingen.",
         "partialText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren, maar niet alles komt terug zoals het was. Behoud deze werkruimte zolang u haar nodig hebt.",
@@ -3047,7 +3061,6 @@
       "customFields": {
         "required": "verplicht",
         "title": "Velden voor {{name}}",
-        "mapping": "Koppeling van aangepaste velden",
         "description": "Koppel bewaarde CSV-kolommen aan velden van dit assettype.",
         "empty": "Er zijn geen aangepaste kolommen bewaard voor dit assettype.",
         "samples_one": "{{sample}} · {{count}} gegevensrij",
@@ -3542,9 +3555,6 @@
           "description": "Elke prioriteitsnaam in het pakket moet aan een prioriteit in deze tenant worden gekoppeld.",
           "empty": "De tickets in het pakket bevatten geen prioriteitsnamen."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Koppeling van assettypen",
           "description": "Elke assettypenaam in het pakket moet aan een assettype in deze tenant worden gekoppeld.",
@@ -3576,7 +3586,6 @@
         },
         "checkouts": {
           "title": "Uitgiftes (MSP-medewerkers)",
-          "userMappingTitle": "MSP-gebruikerskoppeling",
           "userMappingDescription": "Bevestig welke actieve MSP-gebruiker elke medewerkersuitgifte heeft (indien mogelijk automatisch gekoppeld op e-mail).",
           "userMappingEmpty": "Geen MSP-medewerkers in de klaargezette uitgiftes."
         }
@@ -3631,7 +3640,13 @@
         "findings": "Wat de validatie heeft gevonden",
         "failureDetails": "Details van de fout",
         "conversionNotes": "Wat de conversie heeft overgeslagen of gewijzigd",
-        "conversionNotesMore": "{{notes}} andere worden niet weergegeven."
+        "conversionNotesMore": "{{notes}} andere worden niet weergegeven.",
+        "steps": "Migratiestappen",
+        "stepsDescription": "Elke stap gaat open als de vorige klaar is. Selecteer een open stap om ernaartoe te gaan.",
+        "failed": "Voorbereiding mislukt",
+        "failedDescription": "De bron kon niet worden voorbereid voor de import. Er is niets geïmporteerd.",
+        "rejected": "Pakket geweigerd",
+        "rejectedDescription": "Bij de inspectie zijn problemen in dit pakket gevonden."
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden. Optionele bestanden zijn products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4214,7 +4229,8 @@
           "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
           "since": "Records gewijzigd op of na {{date}}",
           "sinceNone": "Alle datums",
-          "excluded": "Weggelaten borden: {{count}}"
+          "excluded": "Weggelaten borden: {{count}}",
+          "title": "Wat te kopiëren"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} records geselecteerd, en één import kan er {{limit}} converteren.",
@@ -4554,6 +4570,7 @@
         "TRANSFER_PERIOD_INVOICE": "Terugkerende factureringsperioden en de bijbehorende facturen komen niet overeen. Corrigeer ze in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Een terugkerende factureringsperiode heeft een vorm die deze versie niet kan lezen. Werk beide installaties bij naar dezelfde versie en exporteer opnieuw.",
         "TRANSFER_USAGE_QUANTITY": "Een verbruiksrecord heeft geen geldige hoeveelheid. Corrigeer dit in de geëxporteerde werkruimte en exporteer opnieuw.",
+        "TRANSFER_SNAPSHOT_INVALID": "Een ondertekende offerteregistratie komt niet overeen met wat is ondertekend. Upload de export precies zoals die is gemaakt. Blijft het mislukken, dan is de registratie in de geëxporteerde werkruimte beschadigd.",
         "TRANSFER_CREDIT_HISTORY": "Tegoeden en de facturen waarmee ze zijn verrekend, kloppen niet met elkaar. Corrigeer de tegoedgeschiedenis in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PRICING_MISSING": "Prijzen van services in een contract ontbreken in het pakket of zijn beschadigd. Exporteer de werkruimte opnieuw.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: sommige records hebben geen klant, en hier heeft elk record er een nodig. Wijs ze in de geëxporteerde werkruimte aan een klant toe en exporteer opnieuw.",
@@ -4587,7 +4604,9 @@
         "confirm": "Wacht op uw bevestiging",
         "partial": "Gedeeltelijk geïmporteerd",
         "complete": "Geïmporteerd"
-      }
+      },
+      "title": "Import van de werkruimte",
+      "description": "Lees wat er wel en niet meekomt, start de import en bevestig daarna het resultaat."
     }
   },
   "email": {
@@ -5514,10 +5533,6 @@
       "retry": "Opnieuw proberen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annuleren",
-        "create": "SLA-beleid maken"
-      },
       "basics": {
         "assignBoards": "Aan borden toewijzen",
         "assignClients": "Aan klanten toewijzen",
@@ -5532,7 +5547,8 @@
         "searchBoards": "Borden zoeken...",
         "searchClients": "Klanten zoeken...",
         "setAsDefault": "Instellen als standaardbeleid",
-        "title": "Basisgegevens"
+        "title": "Basisgegevens",
+        "groupDescription": "Geef het beleid een naam, kies de uren waarin de tijd telt en selecteer de borden en klanten die het gebruiken."
       },
       "errors": {
         "loadFailed": "Gegevens konden niet worden geladen",
@@ -6033,13 +6049,19 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }

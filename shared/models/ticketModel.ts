@@ -16,6 +16,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -57,7 +58,8 @@ import {
   recordTicketContactGroupChange,
   resolveTicketContactGroupForCreate,
 } from '../lib/tickets/ticketContactGroup';
-import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
+import { TICKET_ACTIVITY_SOURCE, recordTicketUpdateActivity, type TicketActivityContext } from '../lib/ticketActivity';
+import { buildCuratedTicketDiff, changedPatchColumns, hasCuratedChanges } from '../lib/ticketActivity/curatedTicketDiff';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
 const TICKET_ORIGINS = {
@@ -336,8 +338,6 @@ export interface ValidationOptions {
    * path funnels through `createTicket`, so this is where the rule is applied once.
    */
   boardFieldPolicy?: BoardFieldPolicy;
-  /** One of TICKET_ACTIVITY_SOURCE, for the timeline entries `updateTicket` writes itself. */
-  activitySource?: string;
 }
 
 export interface BusinessRuleResult {
@@ -429,6 +429,13 @@ export interface CreateCommentInput {
    * CHECK does.
    */
   retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
 }
 
 export interface HistoricalCommentInput {
@@ -1541,6 +1548,8 @@ export class TicketModel {
     input: UpdateTicketInput,
     tenant: string,
     trx: Knex.Transaction,
+    /** Who is making the change and where it came from; the model writes the timeline entry itself. */
+    activity: TicketActivityContext,
     validationOptions: ValidationOptions = {},
     eventPublisher?: IEventPublisher,
     analyticsTracker?: IAnalyticsTracker,
@@ -1552,6 +1561,9 @@ export class TicketModel {
     }
     if (!tenant) {
       throw new Error('Tenant is required');
+    }
+    if (!activity?.actor || !activity.source) {
+      throw new Error('An activity context (actor and source) is required to update a ticket');
     }
 
     // Validate input data
@@ -1637,6 +1649,32 @@ export class TicketModel {
     if (patchProblem) throw new BoardFieldRuleError(patchProblem);
     await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
+    // A write that changes nothing writes neither a stamp nor an entry (same rule as applyTicketPatch).
+    // Validation above has already run, so a refused no-op patch is still refused. An explicitly
+    // supplied team that equals the stored one is not a change.
+    const teamChanges = teamWasSupplied && nextTeamId !== (currentTicket.assigned_team_id ?? null);
+    const changedColumns = changedPatchColumns(currentTicket, updateData);
+    if (changedColumns.length === 0 && !teamChanges) {
+      return currentTicket;
+    }
+    if (!teamChanges && !hasCuratedChanges(buildCuratedTicketDiff(currentTicket, updateData))) {
+      // Bookkeeping only: write the columns, leave Last Updated alone (no entry would explain it).
+      console.warn('[ticketActivity] updateTicket changed only non-curated columns; written without a stamp', {
+        tenant,
+        ticketId,
+        columns: changedColumns,
+      });
+      const { updated_at: _skipAt, updated_by: _skipBy, ...bookkeeping } = updateData as Record<string, any>;
+      const [bookkept] = await db.table('tickets')
+        .where({ ticket_id: ticketId })
+        .update({ ...bookkeeping, ...ticketStatusClockPatch(trx, updateData.status_id) })
+        .returning('*');
+      if (!bookkept) {
+        throw new Error('Ticket not found or update failed');
+      }
+      return bookkept;
+    }
+
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
     const pendingPlacement = { clientId: updateData.client_id, boardId: updateData.board_id };
@@ -1699,19 +1737,32 @@ export class TicketModel {
     }
     if (finalizeResourceReassignment) {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
-      // Settle placement after explicit team resolution and resource finalization.
-      await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+      // Settle placement after explicit team resolution and resource finalization. If this release
+      // clears the assignee, the one entry below must say so: refresh the final assignment.
+      const lateRelease = await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+      if (lateRelease.assigneeCleared) {
+        Object.assign(updatedTicket, await db.table('tickets').where({ ticket_id: ticketId }).first());
+        updateData.assigned_team_id = updatedTicket.assigned_team_id;
+        updateData.assigned_to = updatedTicket.assigned_to;
+      }
     }
 
-    if ('contact_group_id' in updateData) {
-      await recordTicketContactGroupChange(trx, tenant, {
-        ticketId,
-        from: currentTicket.contact_group_id ?? null,
-        to: updateData.contact_group_id ?? null,
-        source: validationOptions.activitySource,
-        userId: input.updated_by ?? userId ?? null,
-      });
-    }
+    // One timeline
+    // Contact group: CURATED_TICKET_FIELDS includes contact_group_id, so this entry carries it. Do not
+    // also call recordTicketContactGroupChange here (it would leave a second entry).
+    // One timeline entry for the write, in the same transaction (rolls back with it). `updateData`
+    // now carries the final assignment after team drops and seat releases.
+    await recordTicketUpdateActivity(trx, {
+      tenant,
+      ticketId,
+      before: currentTicket,
+      patch: updateData,
+      actor: activity.actor,
+      source: activity.source,
+      // Default to the stamp's own time so `updated_at` and the entry agree.
+      occurredAt: activity.occurredAt ?? updatedTicket.updated_at,
+      details: activity.details,
+    });
 
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
 
@@ -2015,6 +2066,26 @@ export class TicketModel {
             ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
+    }
+
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
+    if (
+      input.reopenBundleMasterOnChildReply === true &&
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
     }
 
     // An imported comment is not a live client reply: it never changes the

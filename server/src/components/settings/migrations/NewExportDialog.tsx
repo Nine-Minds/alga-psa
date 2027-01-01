@@ -104,7 +104,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       title={t('importExport.export.dialog.title', { defaultValue: 'New export' })}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes, billable time and the audit log of recorded changes. Credentials, sessions, connections to other systems, technical logs and personal display preferences are never included, and neither are audit entries about credentials, passwords and sign-in. Any other business records or details left out are listed on the finished export.' })}
           </p>
@@ -114,7 +114,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               <Spinner size="sm" />
             </div>
           ) : estimate ? (
-            <div className="rounded-md border border-border p-3 text-sm">
+            <div className="rounded-md border border-border p-tile text-sm">
               <p className="font-medium text-foreground">
                 {t('importExport.export.dialog.estimateTotals', {
                   defaultValue: '{{records}} records · {{files}} files · {{bytes}}',
@@ -123,9 +123,9 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                   bytes: formatMigrationBytes(estimate.fileBytes, i18n.language),
                 })}
               </p>
-              <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+              <ul className="mt-head grid grid-cols-1 gap-x-block gap-y-fact text-xs text-muted-foreground sm:grid-cols-2">
                 {listed.map(entity => (
-                  <li key={entity.entity} className="flex justify-between gap-2">
+                  <li key={entity.entity} className="flex justify-between gap-toolbar">
                     <span>{migrationEntityLabel(entity.entity, t)}</span>
                     <span className="font-medium text-foreground">{formatMigrationCount(entity.count, i18n.language)}</span>
                   </li>
@@ -142,7 +142,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
           {overLimit && estimate && (
             <Alert variant="destructive">
               <AlertDescription>
-                <ul className="space-y-1">
+                <ul className="space-y-fact">
                   {estimate.exceeded.map(overage => (
                     <li key={`${overage.limit}-${overage.entity ?? ''}`}>{exportLimitMessage(overage, t, i18n.language)}</li>
                   ))}
@@ -158,8 +158,8 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
 
           {/* What the export handles by itself: said plainly, and nothing to decide. */}
           {estimate && estimate.notices.length > 0 && (
-            <div id="tenant-export-notices" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <ul className="space-y-1">
+            <div id="tenant-export-notices" className="rounded-md border border-border bg-muted/40 p-tile text-xs text-muted-foreground">
+              <ul className="space-y-fact">
                 {estimate.notices.map(notice => (
                   <li key={`${notice.limit}-${notice.entity ?? ''}`}>{exportLimitMessage(notice, t, i18n.language)}</li>
                 ))}
@@ -167,7 +167,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="tenant-export-format-select">
               {t('importExport.export.dialog.formatLabel', { defaultValue: 'Format' })}
             </Label>
@@ -187,16 +187,16 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
             </p>
           </div>
 
-          <div className="flex items-start justify-between gap-4 rounded-md border border-border p-3">
+          <div className="flex items-start justify-between gap-field rounded-md border border-border p-tile">
             <div>
               <Label htmlFor="tenant-export-include-files-switch">
                 {t('importExport.export.dialog.includeFilesLabel', { defaultValue: 'Include files' })}
               </Label>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-label text-xs text-muted-foreground">
                 {t('importExport.export.dialog.includeFilesHelp', { defaultValue: 'Document and attachment bytes travel with the records. Turn this off for a records-only export.' })}
               </p>
               {includeFiles && (estimate?.invoicePdfsToRender ?? 0) > 0 && (
-                <p id="tenant-export-invoice-pdfs-note" className="mt-1 text-xs text-muted-foreground">
+                <p id="tenant-export-invoice-pdfs-note" className="mt-fact text-xs text-muted-foreground">
                   {t('importExport.export.dialog.invoicePdfs', {
                     defaultValue: 'Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: {{number}}. The export makes a PDF for each and marks it as made for the export, which takes extra time.',
                     number: formatMigrationCount(estimate!.invoicePdfsToRender, i18n.language),
@@ -225,7 +225,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
         </Button>
         <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={!canStart}>
           {isStarting ? (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-toolbar">
               <Spinner size="sm" />
               {t('importExport.export.dialog.starting', { defaultValue: 'Starting…' })}
             </span>

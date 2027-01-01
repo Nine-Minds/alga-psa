@@ -17,7 +17,6 @@ import type {
   ChargePeriodQuantity,
   ContractScenario,
   IBillingPeriod,
-  ScenarioBucketConfig,
   ScenarioLine,
   ScenarioLineService,
   ScenarioPool,
@@ -51,7 +50,9 @@ import {
 } from "@alga-psa/billing/lib/billing/chargeResolution";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
+import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import {
+  assumptionKey,
   buildHourlyServiceConfigMap,
   buildSyntheticTimeEntry,
   buildSyntheticUsageRecord,
@@ -59,12 +60,16 @@ import {
   hasResolvableHourlyRate,
   hasResolvableUsageRate,
   resolveAssumedQuantity,
+  splitAssumedMinutes,
   syntheticConfigId,
 } from "./syntheticActivity";
 import {
+  baselineFixedRateCents,
   isUnitPricingResolved,
   resolveScenarioUnitPricing,
 } from "./scenarioUnitPricing";
+import { computeWeightedMinutesFromShare } from "@alga-psa/shared/billingClients/weightedBurn";
+import { hasAfterHoursRule, scenarioPoolDefinitions, scenarioPoolSpecs } from "./scenarioPools";
 import { simulationRefusal } from "./simulationRefusal";
 import type { PrepaidBlockLedger } from "./prepaidBlockLedger";
 
@@ -99,16 +104,13 @@ export interface ScenarioChargeSourceInput {
   run: ScenarioRunState;
 }
 
-/** A pool as the scenario describes it, whichever way it was declared. */
-type ScenarioPoolSpec = Omit<ScenarioPool, "billing_period">;
-
 const isProductService = (service: ScenarioLineService): boolean =>
   service.item_kind === "product";
 
 export class ScenarioChargeSource implements ContractChargeSource {
   readonly line: ResolvedContractLineFacts;
   readonly billingPeriod: IBillingPeriod;
-  private poolSpecs: Map<string, ScenarioPoolSpec> | null = null;
+  private poolSpecs: Map<string, ScenarioPool> | null = null;
 
   constructor(private readonly input: ScenarioChargeSourceInput) {
     this.line = input.lineFacts;
@@ -146,32 +148,16 @@ export class ScenarioChargeSource implements ContractChargeSource {
    * implied by Bucket-config services (the legacy service bucket config and
    * draft bucket overlays) that no declared pool already covers.
    */
-  private specs(): Map<string, ScenarioPoolSpec> {
+  private specs(): Map<string, ScenarioPool> {
     if (this.poolSpecs) return this.poolSpecs;
     const { line } = this.input;
-    const specs = new Map<string, ScenarioPoolSpec>();
-    for (const pool of line.pools ?? []) specs.set(pool.pool_id, pool);
-    for (const service of line.services) {
-      if (isProductService(service)) continue;
-      const config = service.configuration;
-      if (config.configuration_type !== "Bucket") continue;
-      if (config.pool_id && specs.has(config.pool_id)) continue;
-      const poolId =
-        config.pool_id ?? syntheticConfigId(line.key, service.service_id);
-      if (specs.has(poolId)) continue;
-      specs.set(poolId, bucketConfigPool(poolId, service, config));
-    }
+    const specs = scenarioPoolSpecs(line);
     this.poolSpecs = specs;
     return specs;
   }
 
   async pools(): Promise<PoolDefinition[]> {
-    return Array.from(this.specs().values()).map((spec) => ({
-      poolId: spec.pool_id,
-      contractLineId: this.input.line.key,
-      coversAllServices: spec.covers_all_services,
-      memberServiceIds: spec.members.map((member) => member.service_id),
-    }));
+    return scenarioPoolDefinitions(this.input.line, this.specs());
   }
 
   async configuredServiceIds(): Promise<string[]> {
@@ -286,10 +272,22 @@ export class ScenarioChargeSource implements ContractChargeSource {
       const multiplier =
         spec.members.find((member) => member.service_id === service.service_id)
           ?.burn_multiplier ?? 1;
-      contributors.push({
-        service,
-        weightedMinutes: (isUsagePool ? assumed : assumed * 60) * multiplier,
-      });
+      const shape = scenario.assumptions[assumptionKey(line.key, service.service_id)];
+      const afterHoursPercent = hasAfterHoursRule(spec) ? shape?.after_hours_percent : undefined;
+      const weightedMinutes = isUsagePool
+        ? assumed * multiplier
+        : shape?.entries_per_period === undefined && afterHoursPercent === undefined
+          ? assumed * 60 * multiplier
+          : splitAssumedMinutes(assumed * 60, shape?.entries_per_period).reduce(
+              (total, minutes) => total + computeWeightedMinutesFromShare(
+                minutes,
+                (afterHoursPercent ?? 0) / 100,
+                multiplier,
+                afterHoursPercent === undefined ? null : spec.after_hours_multiplier,
+              ),
+              0,
+            );
+      contributors.push({ service, weightedMinutes });
     }
     const consumedQuantity = contributors.reduce(
       (sum, contributor) => sum + contributor.weightedMinutes,
@@ -318,7 +316,6 @@ export class ScenarioChargeSource implements ContractChargeSource {
     const unit = isUsagePool
       ? usageUnitForPool(line, first?.service_id)
       : "hours";
-    // LEVERAGE: pattern after-hours-not-simulated — the simulator has no time-of-day activity, so a pool's after-hours multiplier only flags the pool as weighted; the engine burns each entry by its own clock time. Needs a source-supplied time-of-day assumption.
     const weighted =
       Number(spec.after_hours_multiplier) !== 0 ||
       spec.members.some((member) => member.burn_multiplier !== 1);
@@ -543,19 +540,31 @@ export class ScenarioChargeSource implements ContractChargeSource {
         this.reportUnpriced(service, timing);
         return [];
       }
+      // Per-unit members keep their raw quantity (0 is an explicit zero);
+      // every other fixed member keeps the >= 1 clamped quantity.
+      const configurationQuantity = effective
+        ? effective.quantity
+        : isUnit(service)
+          ? (service.configuration_quantity ?? service.quantity)
+          : service.quantity;
+      // A per-unit member nothing prices is reported but still supplied: the
+      // engine skips its charge, and dropping it could leave the line with no
+      // members and block the whole result.
+      if (
+        !effective &&
+        line.contract_line_type === "Fixed" &&
+        isUnit(service) &&
+        !isScheduledUnitRateValid(configurationQuantity, baselineFixedRateCents(service))
+      ) {
+        this.reportUnpriced(service, timing);
+      }
       return [{
         service_id: service.service_id,
         service_name: service.service_name,
         default_rate: effective ? null : service.default_rate,
         tax_rate_id: service.tax_rate_id,
         config_id: syntheticConfigId(line.key, service.service_id),
-        // Per-unit members keep their raw quantity (0 is an explicit zero);
-        // every other fixed member keeps the >= 1 clamped quantity.
-        configuration_quantity: effective
-          ? effective.quantity
-          : isUnit(service)
-            ? (service.configuration_quantity ?? service.quantity)
-            : service.quantity,
+        configuration_quantity: configurationQuantity,
         service_base_rate: effective ? effective.rateCents : config.base_rate,
         // A revision is authoritative, so the engine drops the custom rate too.
         configuration_custom_rate: effective ? null : service.configuration_custom_rate,
@@ -618,8 +627,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     timing: ResolvedBillingTiming,
     exclusion: PooledTimeExclusion | null,
   ): Promise<SuppliedCharge<"hourly"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const pooled = new Set(exclusion?.serviceIds ?? []);
     const hourlyServices = line.services.filter(
@@ -642,33 +650,25 @@ export class ScenarioChargeSource implements ContractChargeSource {
       if (!(assumedHours > 0)) continue;
 
       if (!hasResolvableHourlyRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} hourly rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "hourly");
         continue;
       }
 
-      const entry = buildSyntheticTimeEntry({
-        line,
-        service,
-        periodIndex,
-        assumedHours,
-        servicePeriodStart: timing.servicePeriodStart,
-      });
-      this.syntheticMinutes.set(entry.entry_id, Number(entry.billable_duration));
-      timeEntries.push(entry);
+      const entryCount = scenario.assumptions[assumptionKey(line.key, service.service_id)]?.entries_per_period;
+      const durations = splitAssumedMinutes(assumedHours * 60, entryCount);
+      for (const [index, minutes] of durations.entries()) {
+        const entry = buildSyntheticTimeEntry({
+          line,
+          service,
+          periodIndex,
+          assumedHours: entryCount === undefined ? assumedHours : minutes / 60,
+          billableMinutes: minutes,
+          entryIndex: entryCount === undefined ? undefined : index,
+          servicePeriodStart: timing.servicePeriodStart,
+        });
+        this.syntheticMinutes.set(entry.entry_id, Number(entry.billable_duration));
+        timeEntries.push(entry);
+      }
     }
 
     if (timeEntries.length === 0) return null;
@@ -725,8 +725,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
 
   // LEVERAGE: pattern usage-pooled-exclusion — neither source excludes pool-absorbed usage from the plain usage charge the way hourly excludes pooled time (PooledTimeExclusion is hourly-only); a Usage-line pool and its plain usage charge can both bill.
   async usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const usageServices = line.services.filter(
       (service) =>
@@ -744,21 +743,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       );
       if (!(assumedQuantity > 0)) continue;
       if (!hasResolvableUsageRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} usage rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} usage rate, so its activity is omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "usage");
         continue;
       }
       usageRecords.push(
@@ -801,6 +786,29 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
+  /** An unrated hourly or usage service is said so once per line, however many periods it spans. */
+  private reportMissingRate(service: ScenarioLineService, kind: "hourly" | "usage"): void {
+    const { line, diagnostics, currencyCode } = this.input;
+    const messageKey =
+      kind === "hourly"
+        ? "contractSimulator.diagnostics.missingHourlyRate"
+        : "contractSimulator.diagnostics.missingUsageRate";
+    if (diagnostics.some(
+      (d) => d.line_key === line.key && d.service_id === service.service_id && d.message_key === messageKey,
+    )) return;
+
+    const omitted = kind === "hourly" ? "hours are" : "activity is";
+    diagnostics.push({
+      severity: "warning",
+      line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
+      message: `${service.service_name} has no ${currencyCode} ${kind} rate, so its ${omitted} omitted. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: service.service_name, currencyCode },
+    });
+  }
+
   /**
    * A period with no resolvable price is omitted and said so, never billed at
    * zero. Consecutive unpriced periods extend one warning. The warnings live in
@@ -825,7 +833,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       line_key: line.key,
       service_id: service.service_id,
       service_name: service.service_name,
-      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
       message_key: messageKey,
       message_params: { serviceName: service.service_name, currencyCode, periodStart: start, periodEnd },
     };
@@ -958,32 +966,6 @@ function resolveEffectiveCustomRate(
 /* ------------------------------------------------------------------ */
 /* Scenario helpers                                                   */
 /* ------------------------------------------------------------------ */
-
-function bucketConfigPool(
-  poolId: string,
-  service: ScenarioLineService,
-  config: ScenarioBucketConfig,
-): ScenarioPoolSpec {
-  return {
-    pool_id: poolId,
-    pool_name: config.pool_name ?? null,
-    covers_all_services: Boolean(config.covers_all_services),
-    total_minutes: config.total_minutes,
-    overage_rate: config.overage_rate,
-    allow_rollover: config.allow_rollover,
-    after_hours_multiplier: config.after_hours_multiplier ?? null,
-    business_hours_schedule_id: config.business_hours_schedule_id ?? null,
-    members:
-      config.is_pool_member === false
-        ? []
-        : [
-            {
-              service_id: service.service_id,
-              burn_multiplier: config.burn_multiplier ?? 1,
-            },
-          ],
-  };
-}
 
 export function uniqueProductServices(
   services: ScenarioLineService[],

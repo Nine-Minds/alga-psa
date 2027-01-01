@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Wyszukaj zadania...",
     "caseSensitive": "Wielkość liter ma znaczenie",
     "wholeWord": "Całe słowo",
-    "spacing": {
-      "compact": "Kompaktowo",
-      "spacious": "Przestronnie",
-      "decrease": "Zmniejsz odstępy na liście",
-      "increase": "Zwiększ odstępy na liście",
-      "reset": "Resetuj odstępy na liście"
-    },
     "selectPhaseToViewKanban": "Wybierz lub utwórz fazę, aby wyświetlić tablicę Kanban.",
     "selectPhaseToAddCard": "Przed dodaniem karty wybierz fazę.",
     "selectPhaseToAddTask": "Przed dodaniem zadania wybierz etap.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} gotowe",
     "selectedPhaseCompletionHelp": "Pokazuje procent ukończonych zadań tylko dla wybranej fazy „{{phaseName}}\"",
     "showStickyStatusNames": "Pokaż trwałe nazwy statusów",
-    "hideStickyStatusNames": "Ukryj trwałe nazwy statusów",
     "pinHeader": "Przypnij nagłówek do góry",
-    "unpinHeader": "Odepnij nagłówek",
-    "showHideColumns": "Pokaż/ukryj kolumny",
-    "columns": "Kolumny",
-    "showAll": "Pokaż wszystko",
-    "noColumns": "Brak dostępnych kolumn",
     "allColumnsHidden": "Wszystkie kolumny są ukryte",
     "allColumnsHiddenHint": "Pokaż jedną lub więcej kolumn, aby zobaczyć swoje zadania.",
     "showAllColumns": "Pokaż wszystkie kolumny",
@@ -482,32 +469,21 @@
     "continueEditing": "Kontynuuj edycję",
     "uploadFile": "Prześlij plik",
     "documentNamePlaceholder": "Nazwa dokumentu",
-    "fileAttachment": "To jest załącznik pliku",
     "noDocumentsAttached": "Brak dołączonych dokumentów",
     "loginToCreateError": "Aby utworzyć dokumenty, zaloguj się",
     "documentNameRequired": "Nazwa dokumentu jest wymagana",
     "loginToSaveError": "Proszę zalogować się aby zapisać dokumenty",
     "createdSuccess": "Dokument został utworzony pomyślnie",
-    "updatedSuccess": "Dokument został pomyślnie zaktualizowany",
     "loginToUploadError": "Zaloguj się, aby przesłać dokumenty",
     "uploadedSuccess": "Dokument został przesłany pomyślnie",
     "removedSuccess": "Dokument usunięty",
     "removedFromTaskSuccess": "Dokument został usunięty z zadania",
     "loadFailed": "Nie udało się załadować dokumentów",
-    "loadContentFailed": "Nie udało się załadować zawartości dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
-    "saveFailed": "Nie udało się zapisać dokumentu",
     "removeFailed": "Nie udało się usunąć dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
-    "downloadFailedGeneric": "Pobieranie nie powiodło się",
-    "exportPdfFailed": "Nie udało się wyeksportować PDF",
-    "documentFallbackName": "dokument",
     "downloadFallbackName": "pobierz",
     "newDocumentTitle": "Nowy dokument",
-    "editDocumentTitle": "Edytuj dokument",
-    "viewDocumentTitle": "Zobacz dokument",
-    "pdfLabel": "PDF",
-    "downloadFile": "Pobierz plik",
     "selectFolderTitle": "Wybierz folder dla nowego dokumentu",
     "selectFolderDescription": "Wybierz, gdzie zapisać ten nowy dokument"
   },
@@ -2012,7 +1988,6 @@
     "zoomMonth": "Miesiąc",
     "today": "Dzisiaj",
     "dragHint": "Przeciągnij pasek, aby zmienić termin, lub jego krawędzie, aby zmienić czas trwania.",
-    "displayOptions": "Opcje wyświetlania",
     "showBlocking": "Powiązania blokujące",
     "showBlockingHint": "Strzałki między zadaniami, które muszą zakończyć się po kolei",
     "showRelated": "Powiązania pokrewne",
@@ -2114,6 +2089,7 @@
     "cancel": "Anuluj"
   },
   "kanbanZoom": {
+    "label": "Szerokość kolumn",
     "compact": {
       "label": "Kompaktowy"
     },
@@ -2236,6 +2212,7 @@
       "submit": "Zarezerwuj"
     },
     "clientItems": {
+      "clientItemNote": "Pozycje opisane dowolnym tekstem są śledzone tylko w tym projekcie. Nie są zasobami, więc nie trafiają do przechowania sprzętu i nie pojawiają się w kolejce przechowania. Aby je śledzić, wybierz zamiast tego zasób klienta.",
       "chooseAsset": "Wybierz zasób.",
       "describeItem": "Opisz element.",
       "failed": "Nie udało się dodać elementu.",
@@ -2297,6 +2274,14 @@
     "releaseAll": "Zwolnij wszystkie zarezerwowane i przygotowane",
     "keepClaims": "Zachowaj je",
     "packAction": "Zapakuj",
+    "custody": {
+      "inCustody": "W przechowaniu: {{place}}",
+      "inOffice": "W przechowaniu w biurze",
+      "withVendor": "W przechowaniu: u dostawcy",
+      "notInCustody": "Nie jest w przechowaniu",
+      "viewAsset": "Otwórz zasób, aby zobaczyć historię przechowania"
+    },
+    "clientItemNote": "Pozycje opisane dowolnym tekstem są śledzone tylko w tym projekcie. Nie są zasobami, więc nie trafiają do przechowania sprzętu i nie pojawiają się w kolejce przechowania. Aby je śledzić, wybierz zamiast tego zasób klienta.",
     "errors": {
       "notFound": "Projektu nie znaleziono",
       "permission": {
@@ -2305,6 +2290,7 @@
         "inventory": "Potrzebujesz dostępu do magazynu, aby wybierać jednostki zapasu.",
         "billing": "Potrzebujesz dostępu do rozliczeń, aby zainstalować pozycje w projekcie.",
         "asset": "Potrzebujesz dostępu do zasobów, aby powiązać zasoby klienta.",
+        "assetUpdate": "Potrzebujesz uprawnienia do aktualizacji zasobów, aby obsługiwać przechowanie sprzętu klienta.",
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }

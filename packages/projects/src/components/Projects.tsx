@@ -18,7 +18,7 @@ import { deleteProject, loadProjectListItemsByIds, searchProjectListIds } from '
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagManager } from '@alga-psa/tags/components';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
 import { MoreVertical, Pen, Trash2, ExternalLink, ListChecks, Sparkles } from 'lucide-react';
@@ -57,13 +57,14 @@ import {
   type ProjectListViewFilters,
 } from '@alga-psa/list-views';
 import { useListViews, useOpenedListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import {
   collectViewClientIds,
   createProjectListViewAdapter,
   resolveKnownClientIds,
   type ProjectListLiveState,
 } from '../lib/projectListViewAdapter';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import {
   DEFAULT_PROJECT_VIEW_FILTERS,
   meetsDeadline,
@@ -117,7 +118,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
     t(`projectList.${key}`, { defaultValue: fallback, ...(options ?? {}) }), [t]);
   const { getAllContacts, getContactByContactNameId, getClientById, getExistingClientIds, renderQuickAddContact, renderClientDetails } = useClientIntegration();
   // Pre-fetch tag permissions to prevent individual API calls
-  useTagPermissions(['project']);
+  const { permissions: tagPermissions, loading: tagPermissionsLoading } = useListTagPermissions('project');
 
   const [projects, setProjects] = useState<IProject[]>(initialProjects);
   const [indexedSearchProjectIds, setIndexedSearchProjectIds] = useState<Set<string> | null>(null);
@@ -596,6 +597,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
       setProjects(projects.filter(p => p.project_id !== projectToDelete.project_id));
       toast.success(projectListT('deletedSuccess', 'Project deleted successfully'));
       resetDeleteState();
@@ -660,7 +662,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       title: projectListT('columns.number', 'Number'),
       dataIndex: 'project_number',
       keep: 5,
-      width: '8%',
+      kind: 'identifier',
       render: (text: string, record: IProject) => {
         return record.project_id
           ? <Link href={list.recordHref(`/msp/projects/${record.project_id}`)} className="text-blue-600 hover:text-blue-800">{text || projectListT('notAvailable', 'N/A')}</Link>
@@ -671,14 +673,14 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       title: projectListT('columns.projectName', 'Project name'),
       dataIndex: 'project_name',
       keep: 'always',
-      width: '15%',
+      kind: 'name',
       render: (_text: string, record: IProject) => <ProjectListProjectName project={record} recordHref={list.recordHref} fallback={projectListT('projectNameRedacted', 'Project name hidden')} />,
     },
     {
       title: projectListT('columns.client', 'Client'),
       dataIndex: 'client_id',
       keep: 1,
-      width: '12%',
+      kind: 'person',
       render: (value, record) => {
         if (!value || !record.client_name) return <ClientNameCell clientName={null} />;
 
@@ -701,16 +703,16 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       title: projectListT('columns.contact', 'Contact'),
       dataIndex: 'contact_name',
       keep: 7,
-      width: '10%',
+      kind: 'person',
       render: (name: string | null) => name || projectListT('noContact', 'No contact'),
     },
     {
       title: projectListT('columns.status', 'Status'),
       dataIndex: 'status_name',
       keep: 2,
-      width: '8%',
+      kind: 'status',
       render: (_: string | null, record: IProject) => (
-        <div className="inline-flex items-center px-2.5 py-0.5 text-sm text-gray-800">
+        <div className="truncate px-2.5 py-0.5 text-sm text-gray-800">
           {record.status_name || projectListT('statusUnknown', 'Unknown')}
         </div>
       ),
@@ -719,21 +721,21 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       title: projectListT('columns.deadline', 'Deadline'),
       dataIndex: 'end_date',
       keep: 3,
-      width: '8%',
+      kind: 'date',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
       title: projectListT('columns.created', 'Created'),
       dataIndex: 'created_at',
       keep: 8,
-      width: '8%',
+      kind: 'date',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
       title: projectListT('columns.projectManager', 'Project manager'),
       dataIndex: 'assigned_to',
       keep: 4,
-      width: '12%',
+      kind: 'person',
       render: (userId: string | null, record: IProject) => {
         if (!userId) return projectListT('unassigned', 'Unassigned');
         const user = record.assigned_user;
@@ -744,7 +746,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       title: projectListT('columns.tags', 'Tags'),
       dataIndex: 'tags',
       keep: 6,
-      width: '14%',
+      kind: 'tags',
       render: (value: string, record: IProject) => {
         if (!record.project_id) return null;
         
@@ -752,6 +754,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
           <TagManager
             entityId={record.project_id}
             entityType="project"
+            permissions={tagPermissions}
             initialTags={projectTagsRef.current[record.project_id] || []}
             onTagsChange={(tags) => handleTagsChange(record.project_id!, tags)}
           />
@@ -761,7 +764,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
     {
       title: projectListT('columns.actions', 'Actions'),
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       render: (_: unknown, record: IProject) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -769,7 +772,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               id={`project-actions-${record.project_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>
@@ -893,7 +896,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               {t('smartSearch.run', 'Smart search')}
             </Button>
           )}
-          end={<ListViewPicker id="projects-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />}
+          end={<ListViewMenu id="projects-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />}
         />
       </ListToolbarSurface>
 
@@ -922,6 +925,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               id="projects-table"
               {...list.table}
               columns={columns}
+              cellsLoading={tagPermissionsLoading}
               pagination={true}
               columnSizing={columnSizing}
               onColumnSizingChange={setColumnSizing}

@@ -43,6 +43,7 @@ import { ensureDefaultBillingProfile } from '../../../../../test-utils/billingPr
 import {
   convertQuoteToDraftContract as runtimeConvertQuoteToDraftContract,
   convertQuoteToDraftContractAndInvoice as runtimeConvertQuoteToDraftContractAndInvoice,
+  convertQuoteToDraftInvoice as runtimeConvertQuoteToDraftInvoice,
   buildQuoteConversionPreview as runtimeBuildQuoteConversionPreview,
 } from '../../../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { registerTenantUnit } from '../../../../../../shared/billingClients/tenantUnitsOfMeasure';
@@ -108,6 +109,16 @@ describe('Quote conversion infrastructure', () => {
   afterAll(async () => {
     await cleanupContext();
   }, 120000);
+
+  /** Lines are only writable in draft, so seed them there and restore the status under test. */
+  async function seedQuoteItem(item: Parameters<typeof QuoteItem.create>[2]) {
+    const quotes = () => context.db('quotes').where({ tenant: context.tenantId, quote_id: item.quote_id });
+    const { status } = await quotes().first('status');
+    await quotes().update({ status: 'draft' });
+    const created = await QuoteItem.create(context.db, context.tenantId, item);
+    await quotes().update({ status });
+    return created;
+  }
 
   async function createAcceptedQuote(itemSpecs: QuoteItemSpec[], overrides: Partial<Record<string, unknown>> = {}) {
     const quote = await Quote.create(context.db, context.tenantId, {
@@ -306,6 +317,215 @@ describe('Quote conversion infrastructure', () => {
       expect(dateOnly(header.due_date)).toBe('2026-03-29');
       expect(header.payment_method).toBe('credit_card');
       expect(header.billing_profile_id).toBe(defaultProfileId);
+    });
+
+    it('(d) dates accepted_at quotes in the tenant local timezone and computes payment-term due_date from that date', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Australia/Sydney',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem);
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: '2026-10-18T22:00:00.000Z' });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-19');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-18');
+    });
+
+    it('(e) preserves quote_date as a calendar date without timezone shifting when accepted_at is absent', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Pacific/Honolulu',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem, {
+        quote_date: '2026-10-18T00:00:00.000Z',
+      });
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: null });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-18');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-17');
+    });
+  });
+
+  describe('workflow conversion dates invoices on the tenant calendar day', () => {
+    const oneTimeItem = {
+      description: 'Project onboarding',
+      quantity: 1,
+      unit_price: 12000,
+      is_recurring: false,
+      billing_method: 'fixed' as const,
+    };
+    const recurringItem = {
+      description: 'Recurring maintenance',
+      quantity: 1,
+      unit_price: 4000,
+      is_recurring: true,
+      billing_frequency: 'monthly',
+      billing_method: 'fixed' as const,
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function setTenantTimeZone(timezone: string | null) {
+      const raw = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const { timezone: _previous, ...rest } = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const settings = timezone ? { ...rest, timezone } : rest;
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings })
+        .onConflict('tenant')
+        .merge({ settings });
+    }
+
+    async function createDatedQuote(
+      dates: { accepted_at: string | null; quote_date?: string | null },
+      items: QuoteItemSpec[] = [oneTimeItem],
+    ) {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ payment_terms: 'net_30' });
+      const { quote } = await createAcceptedQuote(items);
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update(dates);
+      return quote;
+    }
+
+    async function loadInvoice(invoiceId: string) {
+      const header = await context.db('invoices')
+        .where({ tenant: context.tenantId, invoice_id: invoiceId })
+        .first();
+      return {
+        invoiceDate: dbDateObjectToDateOnly(header.invoice_date),
+        dueDate: dbDateObjectToDateOnly(header.due_date),
+        subtotal: Number(header.subtotal),
+        tax: Number(header.tax),
+        total: Number(header.total_amount),
+      };
+    }
+
+    async function convertWith(convert: typeof runtimeConvertQuoteToDraftInvoice, quoteId: string) {
+      const result = await context.db.transaction((trx) =>
+        convert(trx, context.tenantId, quoteId, context.userId)
+      );
+      return loadInvoice(result.invoice.invoice_id);
+    }
+
+    const convertInWorkflow = (quoteId: string) => convertWith(runtimeConvertQuoteToDraftInvoice, quoteId);
+
+    it.each([
+      {
+        name: 'uses the next day for a late-UTC acceptance in Sydney',
+        timezone: 'Australia/Sydney',
+        acceptedAt: '2026-10-18T22:00:00.000Z',
+        invoiceDate: '2026-10-19',
+        dueDate: '2026-11-18',
+      },
+      {
+        name: 'uses the previous day for an early-UTC acceptance in Honolulu',
+        timezone: 'Pacific/Honolulu',
+        acceptedAt: '2026-10-18T02:00:00.000Z',
+        invoiceDate: '2026-10-17',
+        dueDate: '2026-11-16',
+      },
+      {
+        name: 'uses the UTC day when the tenant has no timezone',
+        timezone: null,
+        acceptedAt: '2026-10-18T22:00:00.000Z',
+        invoiceDate: '2026-10-18',
+        dueDate: '2026-11-17',
+      },
+    ])('$name', async ({ timezone, acceptedAt, invoiceDate, dueDate }) => {
+      await setTenantTimeZone(timezone);
+      const quote = await createDatedQuote({ accepted_at: acceptedAt });
+
+      expect(await convertInWorkflow(quote.quote_id)).toMatchObject({ invoiceDate, dueDate });
+    });
+
+    it('does not shift a quote_date in a timezone behind UTC', async () => {
+      await setTenantTimeZone('Pacific/Honolulu');
+      const quote = await createDatedQuote({ accepted_at: null, quote_date: '2026-10-18T00:00:00.000Z' });
+
+      expect(await convertInWorkflow(quote.quote_id))
+        .toMatchObject({ invoiceDate: '2026-10-18', dueDate: '2026-11-17' });
+    });
+
+    it("uses the tenant's today, not the server's, when the quote carries no date", async () => {
+      await setTenantTimeZone('Australia/Sydney');
+      const quote = await createDatedQuote({ accepted_at: null, quote_date: null });
+      // Only Date is faked, so database timers keep working.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-18T23:30:00.000Z'));
+
+      expect(await convertInWorkflow(quote.quote_id))
+        .toMatchObject({ invoiceDate: '2026-10-19', dueDate: '2026-11-18' });
+    });
+
+    it('dates the invoice of a combined contract-and-invoice conversion the same way', async () => {
+      await setTenantTimeZone('Australia/Sydney');
+      const quote = await createDatedQuote(
+        { accepted_at: '2026-10-18T22:00:00.000Z' },
+        [recurringItem, oneTimeItem],
+      );
+
+      const result = await context.db.transaction((trx) =>
+        runtimeConvertQuoteToDraftContractAndInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      expect(await loadInvoice(result.invoice.invoice_id))
+        .toMatchObject({ invoiceDate: '2026-10-19', dueDate: '2026-11-18' });
+    });
+
+    it('matches the billing converter on dates and amounts for equivalent quotes', async () => {
+      await setTenantTimeZone('Australia/Sydney');
+      await setupClientTaxConfiguration(context);
+      const dates = { accepted_at: '2026-10-18T22:00:00.000Z' };
+      const billingQuote = await createDatedQuote(dates);
+      const workflowQuote = await createDatedQuote(dates);
+
+      const billing = await convertWith(convertQuoteToDraftInvoice as typeof runtimeConvertQuoteToDraftInvoice, billingQuote.quote_id);
+      const workflow = await convertInWorkflow(workflowQuote.quote_id);
+
+      expect(workflow).toEqual(billing);
+      expect(billing.tax).toBeGreaterThan(0);
     });
   });
 
@@ -526,7 +746,7 @@ describe('Quote conversion infrastructure', () => {
       .where({ tenant: context.tenantId, quote_id: quote.quote_id })
       .update({ tax_source: 'external' });
 
-    const discountItem = await QuoteItem.create(context.db, context.tenantId, {
+    const discountItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Project implementation discount',
       quantity: 1,
@@ -1280,7 +1500,7 @@ describe('Quote conversion infrastructure', () => {
     // Stack + cap: an item-targeted fixed discount consumes the recurring row,
     // then a whole-quote 10% resolves to the remaining $35 one-time capacity as
     // a $6.00 allocation (10% of the $60 quote base = $6.00).
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 fixed on recurring ${label}`,
       quantity: 1,
@@ -1293,7 +1513,7 @@ describe('Quote conversion infrastructure', () => {
       is_taxable: false,
       created_by: context.userId,
     } as any);
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 whole 10% ${label}`,
       quantity: 1,
@@ -1630,7 +1850,7 @@ describe('Quote conversion infrastructure', () => {
       applies_to_item_id?: string | null;
       applies_to_service_id?: string | null;
     }) {
-      return QuoteItem.create(context.db, context.tenantId, {
+      return seedQuoteItem({
         quote_id: quoteId,
         description: spec.description,
         quantity: 1,
@@ -1736,7 +1956,7 @@ describe('Quote conversion infrastructure', () => {
     it('service-targeted discount is split across the lines carrying that service in exact cents', async () => {
       const { quote, items } = await createAcceptedQuote([recurring('Seat licences A', 100000)]);
       // A second recurring row on the SAME catalog service.
-      await QuoteItem.create(context.db, context.tenantId, {
+      await seedQuoteItem({
         quote_id: quote.quote_id, service_id: items[0].service_id, description: 'Seat licences B',
         quantity: 1, unit_price: 20000, is_recurring: true, billing_frequency: 'monthly',
         billing_method: 'fixed', is_taxable: false, created_by: context.userId,

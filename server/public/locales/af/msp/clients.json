@@ -915,6 +915,26 @@
     "reviewing": "Gaan tans die uitwerking na...",
     "confirmSave": "Bevestig en stoor",
     "reviewChanges": "Gaan wysigings na",
+    "financialImpact": {
+      "unavailable": "Nie beskikbaar nie",
+      "affected": "Geraakte reëls op die kliënt se siklus",
+      "contractCadence": "Onveranderde reëls op die kontrak se siklus",
+      "clientCadenceUnchanged": "Onveranderde reëls op die kliënt se siklus",
+      "basis": "Elke herhalende heffing word een keer per dienstydperk toegepas. Ramings sluit belasting en faktuuraanpassings uit.",
+      "line": "Kontrakreël",
+      "current": "Huidig",
+      "proposed": "Voorgestel",
+      "perPeriod": "{{amount}} per volle tydperk",
+      "perMonth": "{{amount}} effektief per maand",
+      "unnamedLine": "Naamlose reël",
+      "block": "{{hours}} uur per dienstydperk",
+      "rollover_one": "Ongebruikte ure bly vir nog {{count}} dienstydperk beskikbaar. Dié tydperk verander van {{from}} na {{to}}.",
+      "rollover_other": "Ongebruikte ure bly vir nog {{count}} dienstydperke beskikbaar. Dié tydperke verander van {{from}} na {{to}}.",
+      "decrease": "{{amount}} minder per maand",
+      "increase": "{{amount}} meer per maand",
+      "transition": "Gedeeltelike tydperk ({{start}} tot {{end}}, einddatum uitgesluit) · {{amount}}",
+      "acknowledge": "Ek verstaan dat hierdie skedulewysiging herhalende heffings kan beïnvloed."
+    },
     "impact": {
       "title": "Gaan die wysigings na voordat u dit toepas",
       "periods": "Die stelsel sal die komende heffingstydperke ({{count}}) vir die betrokke kontrakreëls ({{lines}}) volgens die nuwe skedule herskep.",
@@ -1572,6 +1592,8 @@
     "changeCard": "Gebruik hierdie kaart vir outomatiese betaling",
     "title": "Outomatiese betaling · {{profile}}",
     "active": "Geaktiveer",
+    "notCollecting": "Outomatiese betaling vorder tans niks in nie: {{method}} benodig nuwe magtiging. Die kliënt moet hierdie betaalmetode weer in die kliënteportaal byvoeg en dit vir outomatiese betaling kies.",
+    "notCollectingCard": "Outomatiese betaling vorder tans niks in nie: betalings kan nie met {{method}} gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik, en dit dan vir outomatiese betaling kies.",
     "authorization": "Gemagtig deur {{user}} op {{date}} ({{source}})",
     "attestation": "Die kliënt het herhalende heffings gemagtig.",
     "enable": "Aktiveer outomatiese betaling",
@@ -1751,7 +1773,7 @@
       "transcriptPermissionDenied": "Microsoft het toegang tot die transkripsie geweier. Vra u Teams-administrateur om die toestemmings na te gaan."
     },
     "quickAdd": {
-      "clientRequired": "Kies ’n kliënt vir hierdie interaksie",
+      "clientRequired": "Kies ’n kliënt.",
       "contactPlaceholder": "Kies kontakpersoon",
       "selectClientFirst": "Kies eers ’n kliënt",
       "teams": {
@@ -1781,7 +1803,7 @@
         "checkingCapability": "Gaan tans na of Teams-vergaderings beskikbaar is...",
         "createFailed": "Die Teams-vergadering kon nie geskep word nie.",
         "createToggle": "Skep Teams-vergadering",
-        "endRequired": "’n Eindtyd word vereis om ’n Teams-vergadering te skep.",
+        "endRequired": "Voer ’n eindtyd in. ’n Teams-vergadering het een nodig.",
         "invitesDisabled": "E-posuitnodigings is in die instellings vir Teams-integrasie afgeskakel. Microsoft sal deelnemers nie in kennis stel nie.",
         "invitesSummary": "Microsoft sal kalenderuitnodigings per e-pos aan die volgende ontvangers stuur: {{recipients}}.",
         "invitesSummaryYou": "u (skepper)",
@@ -1792,7 +1814,7 @@
           "not_configured": "Die Teams-integrasie is nie opgestel nie."
         },
         "scheduleSummary": "’n Skedule-inskrywing sal by u AlgaPSA-kalender gevoeg word.",
-        "startRequired": "’n Begintyd word vereis om ’n Teams-vergadering te skep.",
+        "startRequired": "Voer ’n begintyd in. ’n Teams-vergadering het een nodig.",
         "unavailable": "Hierdie huurder kan nie Teams-vergaderings skep nie."
       },
       "loadFailed": "Die interaksieopsies kon nie gelaai word nie. Probeer weer.",
@@ -1809,24 +1831,16 @@
         "placeholder": "Kies gebruiker"
       },
       "endBeforeStart": "Die eindtyd moet dieselfde as die begintyd of later wees.",
-      "endBeforeStartShort": "Die eindtyd moet dieselfde as die begintyd of later wees.",
       "rangeTooLong": "Interaksies mag nie langer as 24 uur duur nie.",
       "reflectionLabel": "Voeg interaksie vinnig by",
-      "validationIntro": "Stel die volgende foute reg:",
       "typeRequired": "Kies ’n interaksietipe.",
-      "titleRequired": "’n Titel word vereis.",
+      "titleRequired": "Voer ’n titel in.",
       "loadingEditor": "Laai tans die redigeerder...",
       "dialog": {
-        "createTitle": "Voeg nuwe interaksie by",
+        "createTitle": "Nuwe interaksie",
         "editTitle": "Wysig interaksie"
       },
       "actions": {
-        "cancel": "Kanselleer",
-        "cancelHelper": "Kanselleer die skep of wysiging van hierdie interaksie",
-        "save": "Stoor interaksie",
-        "saveHelper": "Skep hierdie nuwe interaksie",
-        "update": "Werk interaksie by",
-        "updateHelper": "Stoor wysigings aan hierdie interaksie",
         "close": "Sluit dialoogvenster",
         "closeHelper": "Sluit die interaksiedialoogvenster"
       },
@@ -1838,9 +1852,9 @@
         },
         "title": {
           "label": "Interaksietitel",
-          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in.",
-          "placeholder": "Titel"
+          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in."
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interaksienotas",
           "helper": "Voeg uitvoerige notas oor hierdie interaksie by."
@@ -2188,6 +2202,7 @@
     "cardOnFileLabel": "Gestoorde kaart",
     "cardOnFileHint": "Die kliënt bestuur gestoorde kaarte in die kliënteportaal.",
     "noCardOnFile": "Geen kaart op rekord nie",
+    "cardOnFileStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"

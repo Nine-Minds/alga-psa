@@ -343,7 +343,36 @@ Controls access to the AlgaPay payment connection and collection integration acr
 
 #### `alga-pay-adjustments`
 
-The server checks this flag and `alga-pay` before staff can discover eligible settlements from an invoice or Collections or request an adjustment quote. Admission defaults to closed. Missing or unavailable evaluations and the global feature-flag bypass also close admission. Each request checks the staff member's current permissions and client scope. Legacy AlgaPay operations use their existing gates.
+The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or issue credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
+
+The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. If the eligibility check fails to load, retry it from the same screen. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
+
+Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
+
+When an authorized receipt confirms completion, the dialog keeps it in view and retires its submission key. The next adjustment uses a fresh key. While `alga-pay` is enabled, authorized saved receipts remain available after closing the dialog or starting another adjustment, even if discovery fails or admission closes. When a submission has an unknown outcome, review the original payment, mode and amounts before retrying. The retry checks for a receipt first and keeps the original submission key for that mode. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
+
+**Repayment refunds on a partly paid invoice.** When the AlgaPay request is still open, Alga closes it before sending the refund. It takes the repayment hold (no payment links, reminders, renewals, amendments or automatic debits), withdraws the request, confirms that it is closed, and then sends the refund once. A payment already in progress is never cancelled: Alga waits, then reads the request again. A new repayment is refused unless the connection has `payment_requests:read` and `payment_requests:write`.
+
+While the refund has not been sent, the staff invoice view and the adjustment receipt show the amount, the reason and whether staff must act. The client portal does not show it.
+
+| Reason shown | Meaning | Staff must act |
+|---|---|---|
+| Queued | Accepted and not yet attempted | No |
+| Closing the old request | Close requested, not yet confirmed | No |
+| Payment in progress | Alga waits for that payment to finish | No |
+| Request does not match | The AlgaPay request does not match the invoice; nothing is withdrawn or sent | Yes |
+| Close not permitted | The connection lacks permission, or AlgaPay refused | Yes |
+| Connection unavailable | AlgaPay cannot be reached or the connection is unusable | Only if the connection must be fixed |
+| Refund failed | AlgaPay confirmed the failure; the invoice stays held | Yes: retry, or release collection |
+| Needs review | The command stopped, or an earlier release is unresolved | Yes |
+
+After a confirmed refund failure, staff can retry the refund or release collection of the unchanged balance. An unknown or parked refund result does not allow release.
+
+Conditions for switching on partly paid repayment refunds (the flag opens all adjustment modes together):
+
+- The automatic close is merged and deployed.
+- Live AlgaPay is confirmed to withdraw a partly paid request, and to refund a payment whose request is withdrawn. Only the emulator has shown this.
+- Staff have a screen for releasing collection (S27/S28). The server action exists; no screen calls it yet.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
@@ -370,6 +399,15 @@ the first tenant; until then the capability stays closed.
   Served tenants get an advisory warning during ticket closure when the technician can read
   open email conversations on that ticket. The warning lookup runs only during closure and never
   delays or blocks the ticket write.
+- **Message sharing** is available in Community and Enterprise editions. Choose Share to prepare
+  a private, editable draft for a writable destination on the same ticket. Select the files to copy and confirm before replacing
+  a saved draft. Use **Insert prepared draft** in the ticket stream. The composer asks separately
+  before replacing unsent editor text. After an immediate Post or Send, the composer consumes the
+  inserted revision and publishes its selected files. Scheduling queues only the text and keeps
+  the prepared draft and its files private.
+  With rollout admitted, readers can download a published copy from a main-stream comment they
+  can read. Source links appear only when the technician can also read the source. Disabling
+  rollout hides sharing and prepared-draft controls and skips share-detail requests.
 - **Named conversation composer:** selecting an `internal` named conversation shows its messages
   under a heading that names it, its audience and its kind. Technicians who may post there can post,
   reply, mention people who can read it, attach and download files, and edit, delete and react to
@@ -382,6 +420,10 @@ the first tenant; until then the capability stays closed.
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
   user with ticket and audience access. Seat technicians can use a mobile session key for eligible
   Shared IT conversations on their own client’s tickets.
+- **Board settings (Enterprise, Pro tier):** **Apply the reopen policy to email conversations**
+  is available to board administrators while the capability admits new use and the kill switch
+  is inactive. The option defaults to off and applies only when the board also reopens closed
+  tickets on inbound replies. The saved preference is kept when the board's master switch is off.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
@@ -393,13 +435,29 @@ the first tenant; until then the capability stays closed.
   `served: true` once it has a conversation). New conversation appears on tickets where the server
   returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
-  tenant can list conversations via REST and gets an empty list.
+  tenant can list conversations via REST and gets an empty list. Sharing requests begin only
+  once the current ticket has a named conversation the technician can read.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: the navigator, All activity, direct links, named conversation
   composer and drafts, file downloads, attention controls and close warning stay available within
-  the technician's permissions. REST callers can still list, read and post, and their workflow
+  the technician's permissions. Share, Insert prepared draft and source links are hidden, and
+  the ticket screen skips their requests. Saved drafts remain available when the flag returns.
+  REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- With rollout off, board settings hide the option even for tenants still served because they
+  have stored conversations. Board actions and REST ignore the field and retain its saved value
+  while rollout is off, the kill switch is active, or the edition or tier is ineligible. While
+  admitted, eligible board administrators can save either boolean value through settings or REST.
+- **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
+  AI Assistant is enabled for the workspace, and a provider is available. Turning off
+  the flag removes Ask AI while existing conversations continue to be served.
+- **Synthesize** is available in Pro on tickets with a readable named conversation when
+  the technician has ticket write access, AI Assistant is enabled, and a provider is
+  available. Choose a writable destination before generating a private draft from the
+  full source. Replacing a saved draft requires confirmation for its current revision.
+  **Insert prepared draft** in the ticket stream asks separately before replacing unsent
+  editor text. Turning off the flag hides Synthesize and rejects new requests.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
   navigator, activity, attention and warning reads, disables conversation link resolution, removes
@@ -468,6 +526,28 @@ Controls access to the Enterprise Marketplace and Subscription Core billing-admi
 - **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
 - **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
 - **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
+### 18. `tax-provider-engine`
+Rollout flag for tax providers: handing invoice tax to an outside service such as Avalara. Off by
+default and tenant-targeted (PostHog, or `FEATURE_FLAG_TENANTS__TAX_PROVIDER_ENGINE`). It covers the
+whole path and should stay off for a tenant until calculation, finalize, void and credit handling
+have all shipped. Avalara itself is Enterprise Edition only.
+
+**Affected Areas:**
+- **Resolver:** `resolveEffectiveTaxProvider` answers "no provider" while off.
+- **Settings server actions** (`packages/billing/src/actions/taxProviderActions.ts`): credentials,
+  connection test, tenant default provider and tax code, client override, service tax code, tax code
+  search and address check.
+- **REST:** `/api/v1/financial/tax/provider-settings`, `/api/v1/financial/tax/avalara/*`,
+  `/api/v1/clients/{id}/tax-provider*`, `/api/v1/clients/{id}/locations/{locationId}/address-check`
+  and `/api/v1/services/{id}/provider-tax-code`.
+
+**Behavior:**
+- **Off (default):** the actions refuse and the routes answer 404, before any secret read, database
+  write or call to a provider. Existing endpoints are unchanged; in particular, updating a service
+  ignores `provider_tax_code`. Stored settings and credentials are kept.
+- **On:** the operations above work for users with `billing` read or update, or `service` read or
+  update for a service's code. Address checks also need `client` read. Client portal users are refused.
 
 ## Capabilities
 

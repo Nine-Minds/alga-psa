@@ -279,6 +279,13 @@ describe('filters that are kept elsewhere', () => {
     act(() => goTo('/msp/items'));
     expect(result.current.onAddress).toHaveBeenLastCalledWith(null);
   });
+
+  it('names a view in the address at once, with what differs from it', () => {
+    const { result } = renderHook(() => useKept({ ...start(), values: { ...start().values, status: 'inactive' } }));
+    act(() => result.current.list.viewSaved({ values: { ...start().values, status: 'all' } }, { view: 'v1' }));
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ status: 'inactive', view: 'v1' });
+    expect(result.current.selection.values.status).toBe('inactive');
+  });
 });
 
 describe('links and filters that depend on each other', () => {

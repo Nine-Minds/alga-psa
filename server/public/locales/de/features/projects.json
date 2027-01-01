@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Aufgaben suchen...",
     "caseSensitive": "Groß-/Kleinschreibung beachten",
     "wholeWord": "Ganzes Wort",
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Geräumig",
-      "decrease": "Abstand in der Liste verringern",
-      "increase": "Abstand in der Liste vergrößern",
-      "reset": "Abstand in der Liste zurücksetzen"
-    },
     "selectPhaseToViewKanban": "Bitte wählen oder erstellen Sie eine Phase, um das Kanban-Board anzuzeigen.",
     "selectPhaseToAddCard": "Bitte wählen Sie eine Phase, bevor Sie eine Karte hinzufügen.",
     "selectPhaseToAddTask": "Bitte wählen Sie eine Phase, bevor Sie eine Aufgabe hinzufügen.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} erledigt",
     "selectedPhaseCompletionHelp": "Zeigt nur den Prozentsatz der abgeschlossenen Aufgaben für die ausgewählte Phase „{{phaseName}}\"",
     "showStickyStatusNames": "Fixierte Statusnamen anzeigen",
-    "hideStickyStatusNames": "Fixierte Statusnamen ausblenden",
     "pinHeader": "Kopfzeile oben anheften",
-    "unpinHeader": "Kopfzeile lösen",
-    "showHideColumns": "Spalten ein-/ausblenden",
-    "columns": "Spalten",
-    "showAll": "Alle anzeigen",
-    "noColumns": "Keine Spalten verfügbar",
     "allColumnsHidden": "Alle Spalten sind ausgeblendet",
     "allColumnsHiddenHint": "Blenden Sie eine oder mehrere Spalten ein, um Ihre Aufgaben zu sehen.",
     "showAllColumns": "Alle Spalten anzeigen",
@@ -482,32 +469,21 @@
     "continueEditing": "Bearbeitung fortsetzen",
     "uploadFile": "Datei hochladen",
     "documentNamePlaceholder": "Dokumentname",
-    "fileAttachment": "Dies ist ein Dateianhang",
     "noDocumentsAttached": "Keine Dokumente angehängt",
     "loginToCreateError": "Bitte melden Sie sich an, um Dokumente zu erstellen",
     "documentNameRequired": "Dokumentname ist erforderlich",
     "loginToSaveError": "Bitte melden Sie sich an, um Dokumente zu speichern",
     "createdSuccess": "Dokument erfolgreich erstellt",
-    "updatedSuccess": "Dokument erfolgreich aktualisiert",
     "loginToUploadError": "Bitte melden Sie sich an, um Dokumente hochzuladen",
     "uploadedSuccess": "Dokument erfolgreich hochgeladen",
     "removedSuccess": "Dokument entfernt",
     "removedFromTaskSuccess": "Dokument von Aufgabe entfernt",
     "loadFailed": "Dokumente konnten nicht geladen werden",
-    "loadContentFailed": "Dokumentinhalt konnte nicht geladen werden",
     "createFailed": "Dokument konnte nicht erstellt werden",
-    "saveFailed": "Dokument konnte nicht gespeichert werden",
     "removeFailed": "Dokument konnte nicht entfernt werden",
     "downloadFailed": "Dokument konnte nicht heruntergeladen werden",
-    "downloadFailedGeneric": "Download fehlgeschlagen",
-    "exportPdfFailed": "PDF konnte nicht exportiert werden",
-    "documentFallbackName": "Dokument",
     "downloadFallbackName": "herunterladen",
     "newDocumentTitle": "Neues Dokument",
-    "editDocumentTitle": "Dokument bearbeiten",
-    "viewDocumentTitle": "Dokument anzeigen",
-    "pdfLabel": "PDF",
-    "downloadFile": "Datei herunterladen",
     "selectFolderTitle": "Ordner für neues Dokument auswählen",
     "selectFolderDescription": "Wählen Sie aus, wo dieses neue Dokument gespeichert werden soll"
   },
@@ -2010,7 +1986,6 @@
     "zoomMonth": "Monat",
     "today": "Heute",
     "dragHint": "Balken ziehen, um neu zu planen, oder die Ränder ziehen, um die Dauer zu ändern.",
-    "displayOptions": "Anzeigeoptionen",
     "showBlocking": "Blockierende Verknüpfungen",
     "showBlockingHint": "Pfeile zwischen Aufgaben, die nacheinander abgeschlossen werden müssen",
     "showRelated": "Verwandte Verknüpfungen",
@@ -2112,6 +2087,7 @@
     "cancel": "Abbrechen"
   },
   "kanbanZoom": {
+    "label": "Spaltenbreite",
     "compact": {
       "label": "Kompakt"
     },
@@ -2234,6 +2210,7 @@
       "submit": "Reservieren"
     },
     "clientItems": {
+      "clientItemNote": "Als Freitext beschriebene Artikel werden nur in diesem Projekt erfasst. Sie sind keine Assets, kommen daher nicht in die Geräteverwahrung und erscheinen nicht in der Verwahrungsliste. Wählen Sie stattdessen ein Asset des Kunden, um es nachzuverfolgen.",
       "chooseAsset": "Wählen Sie ein Asset aus.",
       "describeItem": "Beschreiben Sie den Artikel.",
       "failed": "Der Artikel konnte nicht hinzugefügt werden.",
@@ -2295,6 +2272,14 @@
     "releaseAll": "Alle reservierten und bereitgestellten freigeben",
     "keepClaims": "Behalten",
     "packAction": "Packen",
+    "custody": {
+      "inCustody": "In Verwahrung: {{place}}",
+      "inOffice": "In Verwahrung im Büro",
+      "withVendor": "In Verwahrung: beim Lieferanten",
+      "notInCustody": "Nicht in Verwahrung",
+      "viewAsset": "Asset öffnen, um den Verwahrungsverlauf zu sehen"
+    },
+    "clientItemNote": "Als Freitext beschriebene Artikel werden nur in diesem Projekt erfasst. Sie sind keine Assets, kommen daher nicht in die Geräteverwahrung und erscheinen nicht in der Verwahrungsliste. Wählen Sie stattdessen ein Asset des Kunden, um es nachzuverfolgen.",
     "errors": {
       "notFound": "Projekt nicht gefunden",
       "permission": {
@@ -2303,6 +2288,7 @@
         "inventory": "Sie benötigen Inventarzugriff, um Lagereinheiten auszuwählen.",
         "billing": "Sie benötigen Abrechnungszugriff, um Artikel in ein Projekt einzubauen.",
         "asset": "Sie benötigen Asset-Zugriff, um Kunden-Assets zu verknüpfen.",
+        "assetUpdate": "Sie benötigen die Berechtigung zum Bearbeiten von Assets, um Kundengeräte durch die Verwahrung zu führen.",
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }

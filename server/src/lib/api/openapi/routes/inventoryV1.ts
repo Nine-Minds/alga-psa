@@ -1,6 +1,9 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import type { ZodTypeAny } from 'zod';
 import {
+  inventoryVendorCreateSchema,
+  inventoryVendorProductUpsertSchema,
+  inventoryVendorUpdateSchema,
   inventoryVendorBillCreateSchema,
   inventoryVendorBillFromPoSchema,
   inventoryVendorBillListQuerySchema,
@@ -40,6 +43,32 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
   const TransferParams = registry.registerSchema(
     'InventoryTransferParamsV1',
     zOpenApi.object({ transferId: zOpenApi.string().guid() }),
+  );
+  const VendorParams = registry.registerSchema(
+    'InventoryVendorParamsV1',
+    zOpenApi.object({ vendorId: zOpenApi.string().guid() }),
+  );
+  const VendorProductParams = registry.registerSchema(
+    'InventoryVendorProductParamsV1',
+    zOpenApi.object({
+      vendorId: zOpenApi.string().guid(),
+      serviceId: zOpenApi.string().guid(),
+    }),
+  );
+  const VendorListQuery = registry.registerSchema(
+    'InventoryVendorListQueryV1',
+    zOpenApi.object({
+      page: zOpenApi.coerce.number().int().min(1).optional(),
+      limit: zOpenApi.coerce.number().int().min(1).max(100).optional(),
+      search: zOpenApi.string().optional(),
+      include_inactive: zOpenApi.enum(['true', 'false']).optional(),
+    }),
+  );
+  const VendorCreateBody = registry.registerSchema('InventoryVendorCreateBodyV1', inventoryVendorCreateSchema);
+  const VendorUpdateBody = registry.registerSchema('InventoryVendorUpdateBodyV1', inventoryVendorUpdateSchema);
+  const VendorProductUpsertBody = registry.registerSchema(
+    'InventoryVendorProductUpsertBodyV1',
+    inventoryVendorProductUpsertSchema,
   );
   const LookupQuery = registry.registerSchema(
     'InventoryLookupQueryV1',
@@ -87,10 +116,11 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
     method: 'get' | 'post' | 'put' | 'delete';
     path: string;
     summary: string;
-    resource: 'inventory' | 'cycle_count' | 'purchase_order' | 'stock_transfer' | 'vendor_bill';
+    resource: 'inventory' | 'cycle_count' | 'purchase_order' | 'stock_transfer' | 'vendor' | 'vendor_bill';
     action: 'read' | 'create' | 'update' | 'delete';
     params?: ZodTypeAny;
     query?: ZodTypeAny;
+    /** A request body schema; `true` is the loose body for routes not yet typed. */
     body?: true | ZodTypeAny;
     response?: ZodTypeAny;
     successStatus?: 200 | 201 | 204;
@@ -122,6 +152,14 @@ export function registerInventoryV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/cancel', summary: 'Cancel a purchase order before receipt', resource: 'purchase_order', action: 'update', params: PurchaseOrderParams, response: PurchaseOrderResponse, description: 'Returns an already cancelled order unchanged.' },
     { method: 'delete', path: '/api/v1/inventory/purchase-orders/{poId}', summary: 'Delete a draft purchase order', resource: 'purchase_order', action: 'delete', params: PurchaseOrderParams, successStatus: 204 },
     { method: 'post', path: '/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}/receive', summary: 'Receive a purchase-order line', resource: 'purchase_order', action: 'update', params: PurchaseOrderLineParams, body: true },
+    { method: 'get', path: '/api/v1/inventory/vendors', summary: 'List vendors', resource: 'vendor', action: 'read', query: VendorListQuery, description: 'Paginated; `search` matches the vendor name; inactive vendors are excluded unless include_inactive=true.' },
+    { method: 'post', path: '/api/v1/inventory/vendors', summary: 'Create a vendor', resource: 'vendor', action: 'create', body: VendorCreateBody, successStatus: 201, description: 'Vendor names are unique per tenant after trimming and case-folding; a clash returns 409 naming the existing vendor.' },
+    { method: 'get', path: '/api/v1/inventory/vendors/{vendorId}', summary: 'Get a vendor', resource: 'vendor', action: 'read', params: VendorParams },
+    { method: 'put', path: '/api/v1/inventory/vendors/{vendorId}', summary: 'Update a vendor', resource: 'vendor', action: 'update', params: VendorParams, body: VendorUpdateBody, description: 'Send is_active=true to reactivate a vendor. is_active=false deactivates it with the same rules as the deactivate route: an active vendor with open purchase orders (draft, open, partially received) returns 409, and an already-inactive vendor stays inactive.' },
+    { method: 'post', path: '/api/v1/inventory/vendors/{vendorId}/deactivate', summary: 'Deactivate a vendor', resource: 'vendor', action: 'update', params: VendorParams, description: 'Idempotent: an already-inactive vendor is returned unchanged. An active vendor with open purchase orders (draft, open, partially received) returns 409.' },
+    { method: 'get', path: '/api/v1/inventory/vendors/{vendorId}/products', summary: 'List a vendor price list', resource: 'vendor', action: 'read', params: VendorParams, description: 'Price list entries with product name and SKU. unit_cost is in integer minor units of cost_currency.' },
+    { method: 'put', path: '/api/v1/inventory/vendors/{vendorId}/products/{serviceId}', summary: 'Create or update a vendor price list entry', resource: 'vendor', action: 'update', params: VendorProductParams, body: VendorProductUpsertBody, description: 'Upsert keyed on vendor and product. unit_cost is in integer minor units. On an existing entry, an omitted field keeps its stored value and an explicit null clears it (vendor_sku, unit_cost and lead_time_days can be cleared; is_preferred and cost_currency cannot be null). An omitted cost_currency keeps the entry\'s currency. A new entry with no cost_currency takes the vendor\'s price list currency (the one most of its priced entries use; a tie goes to the most recently updated), then the tenant default currency. If neither exists the request is a 400 on cost_currency and nothing is written. A new entry\'s other omitted fields are null (is_preferred false). Marking an entry preferred clears the preferred flag on the product\'s other vendors.' },
+    { method: 'delete', path: '/api/v1/inventory/vendors/{vendorId}/products/{serviceId}', summary: 'Delete a vendor price list entry', resource: 'vendor', action: 'update', params: VendorProductParams },
     { method: 'get', path: '/api/v1/inventory/vendor-bills', summary: 'List vendor bills', resource: 'vendor_bill', action: 'read', query: BillListQuery },
     { method: 'get', path: '/api/v1/inventory/vendor-bills/{billId}', summary: 'Get a vendor bill with its lines', resource: 'vendor_bill', action: 'read', params: BillParams },
     { method: 'post', path: '/api/v1/inventory/vendor-bills', summary: 'Create a draft vendor bill', resource: 'vendor_bill', action: 'create', body: BillCreate, successStatus: 201 },

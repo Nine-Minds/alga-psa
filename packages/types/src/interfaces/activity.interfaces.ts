@@ -83,7 +83,11 @@ export interface ActivityBase extends TenantEntity {
   startDate?: ISO8601String;
   endDate?: ISO8601String;
   assignedTo?: string[];
+  /** In the order of `assignedTo`. Filled only for `ActivityFilters.includeAssigneeNames`. */
   assignedToNames?: string[];
+  /** The client of the item or of what it belongs to. */
+  clientId?: string;
+  clientName?: string;
   relatedEntities?: RelatedEntity[];
   /** Optional direct navigation target for sources without a dedicated detail drawer. */
   link?: string;
@@ -133,10 +137,9 @@ export interface TicketActivity extends ActivityBase {
   ticketNumber: string;
   /** Board scoping statuses for this ticket */
   boardId?: string;
+  boardName?: string;
   /** Current status_id on the ticket (for the inline status picker) */
   statusId?: string;
-  clientId?: string;
-  clientName?: string;
   contactId?: string;
   contactName?: string;
   estimatedHours?: number;
@@ -224,6 +227,8 @@ export interface ActivityFilters {
   search?: string;
   isClosed?: boolean;
   clientId?: string;
+  /** Any of these clients. Takes the place of `clientId` when both are set. */
+  clientIds?: string[];
   contactId?: string;
   ticketNumber?: string;
   projectId?: string;
@@ -275,6 +280,8 @@ export interface ActivityFilters {
    * contents count series rather than occurrences.
    */
   collapseRecurringSeries?: boolean;
+  /** Look up `assignedToNames` for the returned page, for a list that has a column for them. */
+  includeAssigneeNames?: boolean;
   /** Opaque continuation for the bounded schedule portion of an Activities read. */
   scheduleContinuation?: string;
   /** Opaque continuation for supplemental ad-hoc schedule items. */
@@ -290,7 +297,7 @@ export interface ActivityFilters {
 /**
  * Sortable columns for server-side sorting in the activities list view.
  */
-export type ActivitySortBy = 'type' | 'title' | 'status' | 'priority' | 'dueDate';
+export type ActivitySortBy = 'type' | 'title' | 'status' | 'priority' | 'dueDate' | 'createdAt' | 'clientName';
 
 /**
  * Response format for activity queries

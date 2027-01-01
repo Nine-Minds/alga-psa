@@ -63,18 +63,19 @@ function MarginReportBody({
     {
       title: t('margin.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (v: any, rec) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span>{v || t('common.emptyValue', '—')}</span>
-          {rec.sku ? <span className="font-mono text-xs text-gray-500">{rec.sku}</span> : null}
+          {rec.sku ? <span className="font-identifier text-xs text-gray-500">{rec.sku}</span> : null}
         </div>
       ),
     },
-    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
-    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
+    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', kind: 'number', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
+    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', kind: 'number', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', kind: 'number', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', kind: 'number', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', kind: 'number', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
   ];
 
   const printColumns: PrintableTableColumn<MarginReportRow>[] = [
@@ -225,11 +226,11 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
             <ListToolbarRow className="items-end">
               <div>
                 <Label className="block mb-label" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-                <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+                <DatePicker id="margin-report-from" label={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
               </div>
               <div>
                 <Label className="block mb-label" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-                <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+                <DatePicker id="margin-report-to" label={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
               </div>
               <Button id="margin-report-run" onClick={run} disabled={loading}>
                 {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}

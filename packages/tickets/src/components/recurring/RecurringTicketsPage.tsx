@@ -73,8 +73,9 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.name', 'Name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-toolbar">
             {value}
             {row.has_failure && (
               <span title={t('recurring.list.hasFailure', 'The latest run failed. Open it to see why.')}>
@@ -91,20 +92,23 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        kind: 'text',
         keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
-      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count', keep: 4 },
+      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count', kind: 'number', keep: 4 },
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        kind: 'date',
         keep: 1,
         render: (value, row) => formatInstant(value, i18n.language, row.time_zone) || '—',
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
         keep: 3,
         render: (value: RecurringDefinitionListItem['status']) => (
           <Badge variant={STATUS_BADGE[value]}>{t(`recurring.status.${value}`, value)}</Badge>
