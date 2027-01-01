@@ -20,14 +20,28 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 afterEach(cleanup);
 
-it.each([EntraMappingRemapDialog, EntraMappingUnmapDialog])('%s expands for all affected contacts', async Dialog => {
+it.each(['remap', 'unmap'])('%s expands for all affected contacts', async action => {
   const affectedLinks = Array.from({ length: 13 }, (_, index) => ({
     linkId: String(index), fullName: 'Contact ' + index, email: null,
   }));
   inspect.mockResolvedValue({ data: { affectedLinks } });
-  render(<Dialog isOpen onClose={vi.fn()} onCompleted={vi.fn()} siblingClientIds={[]}
-    mapping={{ mappingId: 'mapping', managedTenantId: 'directory', clientId: 'client',
-      clientName: 'Client', displayName: 'Directory', primaryDomain: null }} />);
+  const props = {
+    isOpen: true,
+    onClose: vi.fn(),
+    onCompleted: vi.fn(),
+    mapping: {
+      mappingId: 'mapping',
+      managedTenantId: 'directory',
+      clientId: 'client',
+      clientName: 'Client',
+      displayName: 'Directory',
+      primaryDomain: null,
+    },
+  };
+  render(action === 'remap'
+    ? <EntraMappingRemapDialog {...props} siblingClientIds={[]} />
+    : <EntraMappingUnmapDialog {...props} />
+  );
   expect(screen.getByRole('dialog').dataset.width).toBe('small');
   const last = await screen.findByText('Contact 12');
   expect(screen.getByRole('dialog').dataset.width).toBe('ordinary');
