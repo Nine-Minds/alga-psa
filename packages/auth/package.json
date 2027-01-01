@@ -98,6 +98,10 @@
       "import": "./src/lib/clientBillingProjection.ts",
       "types": "./src/lib/clientBillingProjection.ts"
     },
+    "./lib/catalogCostPolicy": {
+      "import": "./src/lib/catalogCostPolicy.ts",
+      "types": "./src/lib/catalogCostPolicy.ts"
+    },
     "./lib/commercialAccess": {
       "import": "./src/lib/commercialAccess.ts",
       "types": "./src/lib/commercialAccess.ts"

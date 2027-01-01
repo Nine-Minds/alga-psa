@@ -36,6 +36,8 @@ export async function resolveReadableFile(trx: Knex.Transaction, actorInput: Con
   if (!row || row.status !== 'ready' || row.discarded_at || row.purged_at) return notFound();
   assertConversationFilePath(row);
   await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'read');
+  const adapter = getConversationFileOwner(row.owner_type);
+  if (adapter?.canReadFile && !await adapter.canReadFile(trx, actor, row)) return notFound();
   if (row.publication_operation_id) {
     const receipt = await owner.table(PUBLICATIONS).where('operation_id', row.publication_operation_id).first('status');
     if (receipt?.status !== 'published') return notFound();

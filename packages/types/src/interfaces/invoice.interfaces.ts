@@ -63,6 +63,11 @@ export interface IInvoice extends TenantEntity, InvoiceTermSnapshot {
   currency_code: string;
   status: InvoiceStatus;
   invoice_number: string;
+  /**
+   * Who owns the invoice number: `alga` (default), `pending_external` (provisional,
+   * waiting for the accounting system's number) or `external` (number came back).
+   */
+  invoice_number_source?: 'alga' | 'pending_external' | 'external';
   finalized_at?: DateValue;
   credit_applied: number;
   billing_cycle_id?: string;
@@ -596,6 +601,8 @@ export type PreviewInvoiceResponse = {
   expectedRecurringPricingSources?: IExpectedRecurringPricingSource[];
   /** Set when the billed client/profile has no address to email the invoice to. */
   billingEmailWarning?: InvoiceBillingEmailWarning;
+  /** The billing profile the invoice would be issued for. */
+  billingProfileId?: string;
 } | {
   success: false;
   error: string;
@@ -763,6 +770,8 @@ export interface InvoiceBundleRowsLayout {
 
 export interface InvoiceViewModel extends InvoiceTermSnapshot {
   invoice_number: string;
+  /** See IInvoice.invoice_number_source. */
+  invoice_number_source?: 'alga' | 'pending_external' | 'external';
   client_id: string;
   po_number?: string | null;
   /** Payment-method snapshot key; see IInvoice.payment_method. */

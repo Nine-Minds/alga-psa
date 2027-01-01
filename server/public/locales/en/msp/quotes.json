@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicate",
       "back": "Back",
-      "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
       "convertToSalesOrder": "Convert to sales order",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Edit quote",
-      "editTemplate": "Edit quote template",
       "newQuote": "New quote",
       "newTemplate": "New quote template",
       "quote": "Quote",
@@ -278,15 +276,13 @@
       "newTemplate": "New quote template",
       "editQuote": "Edit quote",
       "newQuote": "New quote",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Quote total"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "New quote",
       "newQuoteTemplate": "New quote template"
     },
     "subtitle": {
-      "template": "Template · {{description}}",
       "forClient": "For {{clientName}}",
       "expires": "Expires {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "recurring and one-time",
       "mixRecurring": "recurring",
       "mixOneTime": "one-time",
-      "addLocation": "+ Add location",
+      "addLocation": "Add location",
       "fromTemplate": "+ From template"
     },
     "locations": {
@@ -393,7 +389,8 @@
       "standardLayout": "Standard",
       "customLayout": "Custom",
       "tenantDefault": "Tenant default",
-      "changeLayout": "Change"
+      "changeLayout": "Change",
+      "totalsError": "Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload."
     },
     "sectionTitles": {
       "title": "Grouped quote section titles",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "One-time section title",
       "monthlyPlaceholder": "Monthly",
       "oneTimePlaceholder": "One-time"
+    },
+    "taxAreas": {
+      "changed_one": "Tax area changed on {{count}} line to match {{clientName}}.",
+      "changed_other": "Tax area changed on {{count}} lines to match {{clientName}}.",
+      "kept_one": "{{count}} line keeps its own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "kept_other": "{{count}} lines keep their own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "useClientArea": "Use {{clientName}}'s tax area",
+      "newClient": "the new client"
     }
   },
   "quoteDetail": {
@@ -555,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Line items",
     "actions": {
       "addDiscount": "Add discount",
       "collapse": "Collapse",
@@ -640,10 +644,22 @@
       "quoteWideHint": "Discounts apply across the quote, so they are not tied to a location.",
       "removeGroup": "Remove location",
       "subtotal": "Location subtotal",
-      "addLocationButton": "+ Add location",
+      "addLocationButton": "Add location",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
+    },
+    "productDescription": {
+      "edited": "Edited for this quote",
+      "label": "Product description",
+      "matchesProduct": "Matches the product",
+      "productGone": "Product no longer in the catalog",
+      "useCurrent": "Use current product description"
+    },
+    "taxUnresolved": {
+      "badge": "No tax rate for {{region}}",
+      "badgeNoRegion": "Default tax rate unavailable",
+      "totalsNote": "Tax could not be calculated for some lines. Those lines show 0 tax."
     },
     "image": {
       "afterSave": "The current product image is used after saving.",
@@ -755,7 +771,6 @@
   },
   "quoteApproval": {
     "title": "Quote approvals",
-    "description": "Review quotes waiting for manager approval before they can be sent to clients.",
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -799,7 +814,7 @@
       "description": "Use Save as template from a quote to create your first reusable template."
     },
     "actions": {
-      "createQuoteFromTemplate": "Create quote from template",
+      "createQuoteFromTemplate": "New quote from template",
       "delete": "Delete",
       "editTemplate": "Edit template",
       "templateActions": "Template actions"
@@ -922,12 +937,8 @@
   },
   "templatesPage": {
     "title": "Quote layouts",
-    "description": "Design the layouts used to render quote PDFs and previews.",
     "actions": {
       "openMenu": "Open menu"
-    },
-    "cards": {
-      "availableLayouts": "Available layouts"
     },
     "dialogs": {
       "deleteConfirm": "Are you sure you want to delete \"{{name}}\"?"

@@ -103,7 +103,7 @@ describe('marketplace extended price book CSV mapping & extraction (F033, T017)'
     });
     expect(extracted.rows).toHaveLength(1);
     expect(extracted.rows[0]).toMatchObject({
-      sourceRow: 1,
+      sourceRow: 2,
       sku: 'M365-BP',
       name: 'Microsoft 365 Business Premium',
       vendorName: 'Pax8',

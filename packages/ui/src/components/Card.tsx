@@ -6,6 +6,7 @@ import { ReflectionParentContext } from '../ui-reflection/ReflectionParentContex
 import { AutomationProps } from '../ui-reflection/types';
 import { cn } from '../lib/utils';
 
+/** The shared card. One that holds a table ends with it (`data-card`, styles/data-table.css). */
 export function Card({
   className,
   id,
@@ -22,6 +23,7 @@ export function Card({
       id={id}
       data-automation-id={dataAutomationId}
       data-automation-type={dataAutomationType}
+      data-card=""
       {...props}
     >
       {children}
@@ -49,7 +51,7 @@ export function CardHeader({
   return (
     <div
       ref={ref}
-      className={`flex flex-col space-y-1.5 p-6 ${className ?? ''}`}
+      className={`flex flex-col space-y-title p-card-header ${className ?? ''}`}
       {...props}
     />
   );
@@ -60,7 +62,7 @@ export function CardContent({
   ref,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
-  return <div ref={ref} className={`p-6 pt-0 ${className ?? ''}`} {...props} />;
+  return <div ref={ref} className={cn('p-card pt-0', className)} {...props} />;
 }
 
 export function CardTitle({
@@ -99,7 +101,7 @@ export function CardFooter({
   return (
     <div
       ref={ref}
-      className={`flex items-center gap-2 p-6 pt-0 ${className ?? ''}`}
+      className={`flex items-center gap-2 p-card pt-0 ${className ?? ''}`}
       {...props}
     />
   );

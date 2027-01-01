@@ -51,7 +51,6 @@
       "selectAllExplanation": "Seleccione grupos principales o filas individuales para controlar la generación de facturas.",
       "filterPlaceholder": "Filtrar filas listas para facturar",
       "dateRange": "ventana de factura",
-      "search": "Buscar",
       "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; la opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
       "selectionHintCombined": "1 factura si el padre lo selecciona",
       "selectionHintSeparate": "Seleccionar elementos individualmente",
@@ -359,12 +358,10 @@
       "notYetDue": "Aún no vence"
     },
     "filters": {
-      "title": "Filtros",
       "windowOpen": "Ventana abierta",
       "charge": "Cargo",
       "currency": "Moneda",
-      "any": "cualquiera",
-      "clear": "Limpiar",
+      "any": "Cualquiera",
       "countSummary": "{{groups}} grupo(s) · {{obligations}} cargo(s)"
     },
     "lateTime": {
@@ -381,6 +378,15 @@
       },
       "nextInvoice": "Se factura en la próxima factura",
       "outsideLookback": "Fuera del período de revisión — no se factura"
+    },
+    "inactiveLineWork": {
+      "title": "No facturado: trabajo en líneas de contrato inactivas",
+      "description": "Este tiempo y uso aprobados nunca se facturaron, y su línea de contrato se eliminó o se desactivó. Ninguna factura los incluirá mientras la línea esté inactiva.",
+      "columns": {
+        "contractLine": "Línea de contrato",
+        "quantity": "Cantidad"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",
@@ -710,7 +716,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Períodos de servicio recurrentes",
     "description": "Revise las ventanas de cobertura de facturas recurrentes para una línea de contrato de cliente, solucione problemas por los cuales el trabajo vence o no e inspeccione el historial facturado vinculado a las filas de detalles de la factura.",
     "fields": {
       "scheduleSelect": "Elija un horario",
@@ -805,6 +810,8 @@
       "integrity_repair": "Reparado por integridad",
       "invoice_linkage_repair": "Reparado después de la corrección de vinculación de factura",
       "admin_correction": "Corregido administrativamente",
+      "contract_line_inactive": "La línea de contrato estaba inactiva",
+      "contract_line_fee_discarded": "Tarifa descartada al eliminar la línea de contrato",
       "initial_materialization": "Generado a partir de la cadencia fuente",
       "backfill_materialization": "Generado durante el relleno",
       "hourly_usage_arrears_repair": "Cambiado a facturación vencida (las líneas por hora y por uso se facturan a período vencido)",
@@ -854,12 +861,9 @@
     }
   },
   "billingCycles": {
-    "title": "Ciclos de facturación",
-    "tooltip": "Configure los programas de facturación de los clientes y obtenga una vista previa de las ventanas de facturación que crean para los servicios recurrentes de cadencia del cliente.",
-    "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
+    "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Un perfil de facturación puede tener su propio ciclo; esta lista muestra el ciclo con el que se factura el perfil predeterminado del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
     "searchPlaceholder": "Buscar clientes...",
     "dateRange": "Intervalo de fechas del ciclo de facturación",
-    "search": "Buscar",
     "loading": "Cargando ciclos de facturación",
     "errors": {
       "loadFailed": "No se pudieron recuperar los datos. Inténtelo de nuevo más tarde."
@@ -1032,6 +1036,7 @@
         "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
         "invoice-paid": "Esta factura ya está pagada, por lo que no tiene enlace de pago.",
         "invoice-not-finalized": "Esta factura aún no se ha finalizado, por lo que no tiene enlace de pago.",
+        "invoice-number-pending": "Esta factura está esperando su número de factura de Xero. Expórtela a Xero antes de compartir un enlace de pago.",
         "credit-note": "Una nota de crédito no tiene nada que pagar, por lo que no tiene enlace de pago.",
         "nothing-due": "Esta factura no tiene saldo pendiente, por lo que no tiene enlace de pago.",
         "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
@@ -1176,7 +1181,6 @@
     }
   },
   "templates": {
-    "title": "Diseños de factura",
     "columns": {
       "templateName": "Nombre de la plantilla",
       "type": "Tipo",
@@ -1194,7 +1198,7 @@
       "setDefault": "Establecer como predeterminado",
       "delete": "Eliminar",
       "openMenu": "Abrir menú",
-      "create": "Crear nuevo diseño"
+      "create": "Nuevo diseño"
     },
     "loading": "Cargando diseños de factura",
     "values": {
@@ -1353,7 +1357,9 @@
       "notConfigured": "No hay ninguna dirección de correo electrónico configurada para este cliente.",
       "billingProfile": "Perfil de facturación",
       "billingProfileNamed": "Perfil de facturación: {{name}}",
-      "billingProfileDefault": "el perfil predeterminado del cliente"
+      "billingProfileDefault": "el perfil predeterminado del cliente",
+      "onlyCopies_one": "No hay destinatario principal. {{count}} persona debe recibir una copia, pero la factura necesita primero un contacto o un correo electrónico de facturación.",
+      "onlyCopies_other": "No hay destinatario principal. {{count}} personas deben recibir copias, pero la factura necesita primero un contacto o un correo electrónico de facturación."
     },
     "fields": {
       "due": "Vencimiento",
@@ -1468,7 +1474,6 @@
       "descriptionOptional": "Descripción (optional)"
     },
     "placeholders": {
-      "amount": "Ingrese la cantidad",
       "prepaymentDescription": "Pago anticipado de servicios futuros"
     },
     "errors": {
@@ -1498,7 +1503,6 @@
     }
   },
   "hub": {
-    "title": "Facturación",
     "tabs": {
       "generate": "Generar",
       "drafts": "Borradores",
@@ -1521,7 +1525,8 @@
       "viewInQuickBooks": "Ver en QuickBooks",
       "viewInXero": "Ver en Xero",
       "xeroNumberPrefix": "N.º de Xero "
-    }
+    },
+    "numberPending": "Número pendiente de Xero"
   },
   "templateManager": {
     "title": "Administrador de plantillas de facturas",
@@ -1995,7 +2000,7 @@
         "defaultLabel": "Adjunto",
         "title": "Título",
         "items": "Elementos",
-        "add": "Agregar",
+        "add": "Agregar adjunto",
         "empty": "No hay adjuntos definidos."
       },
       "media": {
@@ -2079,6 +2084,44 @@
           "running": "En curso",
           "success": "Correcto",
           "error": "Error"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Servicios simples",
+            "description": "Factura pequeña de servicios con conceptos sencillos de mano de obra y monitoreo."
+          },
+          "sample-mixed-recurring": {
+            "label": "Servicios recurrentes + cargos únicos",
+            "description": "Factura con servicios recurrentes y cargos únicos de proyecto."
+          },
+          "sample-discount-credit": {
+            "label": "Descuento + crédito",
+            "description": "Factura con ajustes por descuento y crédito."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Detalle de tiempo por ticket",
+            "description": "Tiempo facturado asociado a tickets y agrupado por ticket, con un ticket de tarifas mixtas y tiempo de tareas de proyecto."
+          },
+          "sample-high-line-count": {
+            "label": "Gran cantidad de líneas",
+            "description": "Factura extensa para validar la visualización de tablas densas y totales."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Paquetes de servicios administrados",
+            "description": "Paquetes fijos con filas de componentes: cantidad de puestos, cambio +/- respecto al período anterior y un paquete mixto que combina cobro por puesto y reparto del precio del paquete."
+          },
+          "sample-simple-quote": {
+            "label": "Cotización simple",
+            "description": "Cotización pequeña de servicios con conceptos recurrentes sencillos."
+          },
+          "sample-phased-quote": {
+            "label": "Proyecto por fases",
+            "description": "Cotización de un proyecto de varias fases con complementos opcionales y descuentos."
+          },
+          "sample-large-quote": {
+            "label": "Gran empresa",
+            "description": "Cotización con una gran cantidad de líneas para una implementación empresarial."
+          }
         }
       },
       "tabs": {
@@ -3414,10 +3457,10 @@
       "pipeline": {
         "title": "Secuencia de transformaciones",
         "description": "Las operaciones se ejecutan de arriba abajo.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Orden",
-        "addGroup": "+ Grupo",
-        "addAggregate": "+ Agregación",
+        "addFilter": "Agregar filtro",
+        "addSort": "Agregar orden",
+        "addGroup": "Agregar grupo",
+        "addAggregate": "Agregar agregación",
         "empty": "Agregue operaciones para crear la secuencia de transformaciones.",
         "moveUp": "Mover {{operation}} hacia arriba",
         "moveDown": "Mover {{operation}} hacia abajo",
@@ -3436,13 +3479,13 @@
         "sortKey": "Clave de orden {{index}}",
         "remove": "Quitar",
         "direction": "Dirección",
-        "addSortKey": "+ Clave de orden",
+        "addSortKey": "Agregar clave de orden",
         "groupField": "Campo de agrupación",
         "groupLabel": "Etiqueta (opcional)",
         "aggregation": "Agregación {{index}}",
         "outputId": "ID de salida",
         "operation": "Operación",
-        "addAggregation": "+ Agregación"
+        "addAggregation": "Agregar agregación"
       },
       "output": {
         "title": "Vista previa de salida",
@@ -3552,7 +3595,7 @@
       },
       "columns": {
         "title": "Columnas de la tabla",
-        "add": "+ Columna",
+        "add": "Agregar columna",
         "quickAdd": "Adición rápida:",
         "newColumnHeader": "Nueva columna",
         "empty": "No hay columnas definidas. Agregue al menos una columna.",
@@ -3566,13 +3609,13 @@
         "type": "Tipo",
         "width": "Ancho",
         "stackedLines": "Líneas apiladas",
-        "addLine": "+ Línea",
+        "addLine": "Agregar línea",
         "clearLines": "Línea única",
         "stackedLinesHint": "Cada línea no vacía se muestra en su propia fila. Cuando todas las líneas están vacías, se muestra la clave de vinculación de la columna indicada arriba.",
         "removeLine": "Quitar la línea {{index}}",
         "valueLabels": "Texto de los valores",
-        "addKnownValues": "+ Valores conocidos",
-        "addValueLabel": "+ Valor",
+        "addKnownValues": "Agregar valores conocidos",
+        "addValueLabel": "Agregar valor",
         "valueLabelsHint": "Elija las palabras que se imprimen para un valor, por ejemplo true → Incluido. Una etiqueta vacía no imprime nada.",
         "valueLabelKey": "Valor",
         "valueLabelKeyPlaceholder": "true",
@@ -3676,7 +3719,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Diseños de {{type}}",
-    "description": "Configure los diseños utilizados para generar los PDF y las vistas previas de {{type}}.",
     "availableLayouts": "Diseños disponibles",
     "actions": {
       "newLayout": "Nuevo diseño",
@@ -3872,6 +3914,7 @@
       "emailNotConfigured": "El correo electrónico no está configurado. Configure los ajustes de correo electrónico en Configuración antes de enviar facturas.",
       "schedulePdfFailed": "No se pudo iniciar la generación de los PDF de las facturas. Inténtelo de nuevo.",
       "scheduleEmailFailed": "No se pudo iniciar el envío de las facturas por correo electrónico. Inténtelo de nuevo.",
+      "invoiceNumberPending": "Esta factura está esperando su número de factura de Xero. Expórtela a Xero, o espere a la próxima sincronización, antes de enviarla.",
       "recipientFailed": "No se pudo cargar la información del destinatario de esta factura.",
       "sendFailed": "No se pudo enviar la factura por correo electrónico. Inténtelo de nuevo."
     },

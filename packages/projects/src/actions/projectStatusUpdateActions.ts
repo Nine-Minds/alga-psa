@@ -2,6 +2,10 @@
 
 import Handlebars from 'handlebars';
 import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
+import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { isProjectReadFieldHidden, projectAuthorizedRecord } from '../lib/projectReadProjection';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
@@ -46,8 +50,8 @@ export interface ProjectStatusUpdateRecipient {
   taskCompletionPercent: number;
   tasksClosed: number;
   tasksTotal: number;
-  budgetedHours: number;
-  spentHours: number;
+  budgetedHours?: number;
+  spentHours?: number;
   recentlyCompleted: string[];
   portalUrl: string;
   /** The MSP identity the email is sent as, for the dialog's preview line. */
@@ -65,6 +69,7 @@ interface ProjectRow {
   project_name: string;
   project_number: string | null;
   client_id: string;
+  assigned_to: string | null;
   budgeted_hours: string | number | null;
   client_portal_config: IClientPortalConfig | null;
   client_name: string | null;
@@ -108,6 +113,8 @@ async function fetchProjectRow(knex: Knex, tenant: string, projectId: string): P
     'p.project_name',
     'p.project_number',
     'p.client_id',
+    'p.assigned_to',
+    'p.contact_name_id',
     'p.budgeted_hours',
     'p.client_portal_config',
     'c.client_name',
@@ -127,6 +134,33 @@ async function fetchProjectRow(knex: Knex, tenant: string, projectId: string): P
   });
 
   return query.where('p.project_id', projectId).first() as Promise<ProjectRow | undefined>;
+}
+
+async function readStatusUpdateProject(knex: Knex, tenant: string, user: IUserWithRoles, projectId: string) {
+  const row = await fetchProjectRow(knex, tenant, projectId);
+  if (!row) return { kind: 'error', error: actionError('Project not found', 'projects:errors.project.notFound') } as const;
+
+  const authorize = await createProjectReadAuthorizer(knex, tenant, user);
+  const decision = await authorize(row);
+  const project = projectAuthorizedRecord(row, decision);
+  if (!project) {
+    return { kind: 'error', error: permissionError('Permission denied: Cannot read project', 'projects:errors.permissions.readProject') } as const;
+  }
+
+  const config = portalConfig(project);
+  const budgetVisible = !isProjectReadFieldHidden(decision.redactedFields, 'budgeted_hours');
+  return {
+    kind: 'ok',
+    project,
+    row,
+    budgetVisible,
+    config: {
+      ...config,
+      show_budget_hours: config.show_budget_hours && budgetVisible,
+      show_phases: config.show_phases && !isRecordFieldHidden('phase', 'phase_name', decision.redactedFields),
+      show_tasks: config.show_tasks && !isRecordFieldHidden('task', 'task_name', decision.redactedFields),
+    },
+  } as const;
 }
 
 function resolveRecipient(project: ProjectRow): {
@@ -332,12 +366,9 @@ export const getProjectStatusUpdateRecipient = withAuth(
       return permissionError('Permission denied: Cannot read project', 'projects:errors.permissions.readProject');
     }
 
-    const project = await fetchProjectRow(knex, tenant, projectId);
-    if (!project) {
-      return actionError('Project not found', 'projects:errors.project.notFound');
-    }
-
-    const config = portalConfig(project);
+    const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
+    if (read.kind === 'error') return read.error;
+    const { project, config, budgetVisible } = read;
     const { recipientEmail, recipientName, recipientSource } = resolveRecipient(project);
     const locale = recipientEmail
       ? await resolveEmailLocale(tenant, { email: recipientEmail, userType: 'client', clientId: project.client_id })
@@ -354,7 +385,7 @@ export const getProjectStatusUpdateRecipient = withAuth(
     const defaultFrom = TenantEmailService.getDefaultFromAddress(emailSettings, companyName);
     return {
       projectId: project.project_id,
-      projectName: project.project_name,
+      projectName: project.project_name || '',
       projectNumber: project.project_number || '',
       clientName: project.client_name || '',
       recipientName,
@@ -366,8 +397,10 @@ export const getProjectStatusUpdateRecipient = withAuth(
       taskCompletionPercent: metrics.taskCompletionPercent,
       tasksClosed: metrics.tasksClosed,
       tasksTotal: metrics.tasksTotal,
-      budgetedHours: Math.round(metrics.budgetedHours * 10) / 10,
-      spentHours: Math.round(metrics.spentHours * 10) / 10,
+      ...(budgetVisible ? {
+        budgetedHours: Math.round(metrics.budgetedHours * 10) / 10,
+        spentHours: Math.round(metrics.spentHours * 10) / 10,
+      } : {}),
       recentlyCompleted,
       portalUrl,
       fromEmail: defaultFrom.email,
@@ -390,9 +423,12 @@ export const sendProjectStatusUpdate = withAuth(
       return permissionError('Permission denied: Cannot update project', 'projects:errors.permissions.updateProject');
     }
 
-    const project = await fetchProjectRow(knex, tenant, projectId);
-    if (!project) {
-      return actionError('Project not found', 'projects:errors.project.notFound');
+    const read = await readStatusUpdateProject(knex, tenant, user as IUserWithRoles, projectId);
+    if (read.kind === 'error') return read.error;
+    const { project, row, config } = read;
+    const authorizeUpdate = await createProjectReadAuthorizer(knex, tenant, user as IUserWithRoles, 'update');
+    if (!(await authorizeUpdate(row)).allowed) {
+      return permissionError('Permission denied: Cannot update project', 'projects:errors.permissions.updateProject');
     }
 
     const { recipientEmail, recipientName } = resolveRecipient(project);
@@ -403,7 +439,6 @@ export const sendProjectStatusUpdate = withAuth(
       );
     }
 
-    const config = portalConfig(project);
     const locale = await resolveEmailLocale(tenant, {
       email: recipientEmail,
       userType: 'client',

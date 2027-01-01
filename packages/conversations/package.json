@@ -18,6 +18,10 @@
       "types": "./src/files/index.ts",
       "import": "./src/files/index.ts"
     },
+    "./files/exportSource": {
+      "types": "./src/files/exportSource.ts",
+      "import": "./src/files/exportSource.ts"
+    },
     "./files/storage": {
       "types": "./src/files/storage.ts",
       "import": "./src/files/storage.ts"
@@ -33,8 +37,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alga-psa/authorization": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
+    "@alga-psa/event-bus": "*",
+    "@alga-psa/event-schemas": "*",
+    "@alga-psa/formatting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/storage": "*",
     "knex": "^3.1.0",

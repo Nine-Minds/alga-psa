@@ -7,27 +7,30 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { ClipboardList } from 'lucide-react';
 import {
   listClientCheckoutLedger,
   type ClientCheckoutLedgerRow,
-  type ClientCheckoutLedgerStatus,
   type ListClientCheckoutLedgerResponse,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
-type ItemKindFilter = ClientCheckoutLedgerRow['item_kind'] | 'all';
-type StatusFilter = ClientCheckoutLedgerStatus | 'all';
-
-const PAGE_SIZE = 10;
 
 const isReturnedActionError = (
   value: unknown,
@@ -56,10 +59,34 @@ export function ClientCheckoutLedgerPage() {
 
   useSetClientPortalHeader({ title: t('checkouts.pageTitle', 'Checkouts') }, [t]);
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [kindFilter, setKindFilter] = useState<ItemKindFilter>('all');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  const list = useListController({
+    id: 'checkouts',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('checkouts.columns.status', 'Status'),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('checkouts.filters.allStatuses', 'All statuses') },
+          { value: 'open', label: t('checkouts.status.open', 'Open') },
+          { value: 'overdue', label: t('checkouts.status.overdue', 'Overdue') },
+          { value: 'closed', label: t('checkouts.status.closed', 'Closed') },
+        ],
+      }),
+      selectFilter({
+        key: 'kind',
+        name: t('checkouts.columns.kind', 'Type'),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('checkouts.filters.allKinds', 'All types') },
+          { value: 'asset', label: t('checkouts.itemKinds.asset', 'Asset') },
+          { value: 'license', label: t('checkouts.itemKinds.license', 'License seat') },
+          { value: 'product', label: t('checkouts.itemKinds.product', 'Product') },
+        ],
+      }),
+    ],
+  });
+  const { page, pageSize, values: { status, kind } } = list.query;
   const [response, setResponse] = useState<ListClientCheckoutLedgerResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,8 +100,8 @@ export function ClientCheckoutLedgerPage() {
         const result = await listClientCheckoutLedger({
           page,
           limit: pageSize,
-          ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-          ...(kindFilter !== 'all' ? { item_kind: kindFilter } : {}),
+          ...(status !== 'all' ? { status } : {}),
+          ...(kind !== 'all' ? { item_kind: kind } : {}),
         });
         if (requestIdRef.current !== id) return;
         if (isReturnedActionError(result)) {
@@ -93,7 +120,7 @@ export function ClientCheckoutLedgerPage() {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize, statusFilter, kindFilter]);
+  }, [page, pageSize, status, kind]);
 
   const formatDay = (value: string | null) => {
     if (!value) return '—';
@@ -107,8 +134,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.item', 'Item'),
       dataIndex: 'item_name',
-      width: '220px',
-      minWidth: '160px',
+      kind: 'name',
       sortable: false,
       render: (_: unknown, row) => (
         <div className="min-w-0">
@@ -122,46 +148,55 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.kind', 'Type'),
       dataIndex: 'item_kind',
+      kind: 'text',
+      keep: 5,
       sortable: false,
       render: (_: unknown, row) => itemKindLabel(row.item_kind, t),
     },
     {
       title: t('checkouts.columns.quantity', 'Qty'),
       dataIndex: 'quantity',
-      width: '72px',
-      minWidth: '64px',
+      kind: 'number',
+      keep: 4,
       sortable: false,
     },
     {
       title: t('checkouts.columns.heldBy', 'Held by'),
       dataIndex: 'holder_name',
+      kind: 'person',
+      keep: 3,
       sortable: false,
       render: (_: unknown, row) => holderLabel(row, t),
     },
     {
       title: t('checkouts.columns.checkedOut', 'Checked out'),
       dataIndex: 'checked_out_at',
+      kind: 'date',
+      keep: 6,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.expectedBack', 'Expected back'),
       dataIndex: 'expected_checkin_at',
+      kind: 'date',
+      keep: 2,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.checkedIn', 'Returned'),
       dataIndex: 'checked_in_at',
+      kind: 'date',
+      keep: 7,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.status', 'Status'),
       dataIndex: 'state',
-      // Room for the state badge and the acceptance badge side by side; the table does not wrap cells.
-      width: '240px',
-      minWidth: '220px',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (_: unknown, row) => (
         <div className="flex flex-wrap items-center gap-1">
@@ -182,65 +217,37 @@ export function ClientCheckoutLedgerPage() {
 
   const rows = response?.checkouts ?? [];
   const total = response?.total ?? 0;
-  const filtered = statusFilter !== 'all' || kindFilter !== 'all';
   const showEmptyState = !loading && !error && rows.length === 0;
 
   return (
-    <div className="space-y-4" id="client-checkout-ledger">
-      <Card>
-        <CardContent className="p-4">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <CustomSelect
-              id="checkouts-status-filter"
-              data-automation-id="checkouts-status-filter"
-              value={statusFilter}
-              onValueChange={(v) => {
-                setStatusFilter(v as StatusFilter);
-                setPage(1);
-              }}
-              options={[
-                { value: 'all', label: t('checkouts.filters.allStatuses', 'All statuses') },
-                { value: 'open', label: t('checkouts.status.open', 'Open') },
-                { value: 'overdue', label: t('checkouts.status.overdue', 'Overdue') },
-                { value: 'closed', label: t('checkouts.status.closed', 'Closed') },
-              ]}
-            />
-            <CustomSelect
-              id="checkouts-kind-filter"
-              data-automation-id="checkouts-kind-filter"
-              value={kindFilter}
-              onValueChange={(v) => {
-                setKindFilter(v as ItemKindFilter);
-                setPage(1);
-              }}
-              options={[
-                { value: 'all', label: t('checkouts.filters.allKinds', 'All types') },
-                { value: 'asset', label: t('checkouts.itemKinds.asset', 'Asset') },
-                { value: 'license', label: t('checkouts.itemKinds.license', 'License seat') },
-                { value: 'product', label: t('checkouts.itemKinds.product', 'Product') },
-              ]}
-            />
-          </div>
-
+    <ListPage edge="shell" id="client-checkout-ledger">
+      <ListPageHeading
+        title={t('nav.checkouts', { defaultValue: 'Checkouts' })}
+      />
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+        <ListCardBody>
           {error ? (
-            <div className="p-8 text-center text-sm text-[rgb(var(--color-text-600))]" role="alert">
+            <div className="p-card text-center text-sm text-[rgb(var(--color-text-600))]" role="alert">
               {error}
             </div>
           ) : loading && !response ? (
-            <div className="space-y-2" data-automation-id="checkouts-loading">
+            <div className="space-y-head" data-automation-id="checkouts-loading">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+                <Skeleton key={i} className="h-control w-full" />
               ))}
             </div>
           ) : showEmptyState ? (
-            <div className="p-8 text-center" data-automation-id="checkouts-empty">
-              <ClipboardList className="mx-auto mb-3 h-12 w-12 text-[rgb(var(--color-text-400))]" />
+            <div className="p-card text-center" data-automation-id="checkouts-empty">
+              <ClipboardList className="mx-auto mb-head h-12 w-12 text-[rgb(var(--color-text-400))]" />
               <div className="text-base font-medium text-[rgb(var(--color-text-900))]">
-                {filtered
+                {list.isFiltered
                   ? t('checkouts.empty.filteredTitle', 'No checkouts match these filters')
                   : t('checkouts.empty.title', 'No checkouts yet')}
               </div>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+              <p className="mt-label text-sm text-[rgb(var(--color-text-600))]">
                 {t('checkouts.empty.body', 'Equipment, licenses and products lent to your organization will appear here.')}
               </p>
             </div>
@@ -250,20 +257,14 @@ export function ClientCheckoutLedgerPage() {
               data={rows}
               columns={columns}
               pagination
-              currentPage={page}
-              onPageChange={setPage}
-              pageSize={pageSize}
-              onItemsPerPageChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
+              {...list.paging}
               totalItems={total}
               manualSorting={true}
             />
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }
 

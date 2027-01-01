@@ -39,7 +39,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
           <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware specifications' })}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-gray-400 text-center py-8">
+          <p className="text-gray-400 text-center py-empty">
             {t('hardwareSpecsPanel.empty', { defaultValue: 'No hardware data available' })}
           </p>
         </CardContent>
@@ -57,15 +57,15 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
         <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware specifications' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-block">
           {/* CPU */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-toolbar">
             <span className="text-sm font-bold text-gray-700 w-12 shrink-0">
               {t('hardwareSpecsPanel.fields.cpu', { defaultValue: 'CPU' })}:
             </span>
-            <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-toolbar">
                <span className="text-sm text-gray-900 min-w-[120px]">{cpuModel}</span>
-               <div className="flex items-center gap-2 flex-1">
+               <div className="flex items-center gap-toolbar flex-1">
                  <span className="text-sm text-gray-500">
                    {t('hardwareSpecsPanel.fields.utilization', { defaultValue: 'Utilization' })}:
                  </span>
@@ -82,11 +82,11 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
           </div>
 
           {/* Memory */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-toolbar">
             <span className="text-sm font-bold text-gray-700 w-12 shrink-0">
               {t('hardwareSpecsPanel.fields.ram', { defaultValue: 'RAM' })}:
             </span>
-            <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-toolbar">
                <span className="text-sm text-gray-900 min-w-[120px]">
                  {effectiveData.memory_total_gb
                    ? t('hardwareSpecsPanel.values.unifiedMemory', {
@@ -95,7 +95,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
                    })
                    : t('hardwareSpecsPanel.values.unknown', { defaultValue: 'Unknown' })}
                </span>
-               <div className="flex items-center gap-2 flex-1">
+               <div className="flex items-center gap-toolbar flex-1">
                  <span className="text-sm text-gray-500">
                    {t('hardwareSpecsPanel.fields.utilization', { defaultValue: 'Utilization' })}:
                  </span>
@@ -122,13 +122,13 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
           {/* Storage */}
           <div>
              {effectiveData.storage.map((drive, index) => (
-              <div key={index} className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2 last:mb-0">
+              <div key={index} className="flex flex-col sm:flex-row sm:items-center gap-toolbar mb-head last:mb-0">
                  <span className="text-sm font-bold text-gray-700 w-16 shrink-0">
                    {t('hardwareSpecsPanel.fields.storage', { defaultValue: 'Storage' })}:
                  </span>
-                 <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2">
+                 <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-toolbar">
                    <span className="text-sm text-gray-900 min-w-[120px]">{drive.name}</span>
-                   <div className="flex items-center gap-2 flex-1">
+                   <div className="flex items-center gap-toolbar flex-1">
                      <div className="w-32">
                        <UtilizationBar 
                          value={drive.utilization_percent ?? null} 

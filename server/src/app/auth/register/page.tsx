@@ -115,7 +115,7 @@ function Register() {
     !hasStartedTyping ? null : met ? <CheckCircle className="h-4 w-4 text-green-500" /> : <XCircle className="h-4 w-4 text-destructive" />;
 
   return (
-    <div className="flex min-h-screen bg-[rgb(var(--color-border-50))]">
+    <div className="flex min-h-screen flex-col bg-[rgb(var(--color-border-50))] lg:flex-row">
 
     <Alert
         type={alertInfo.type}
@@ -125,19 +125,19 @@ function Register() {
         onClose={() => setIsAlertOpen(false)}
       />
 
-      <div className="absolute top-4 left-8 flex items-center">
+      <div className="flex items-center p-page-edge lg:absolute lg:left-0 lg:top-0">
         <Image
                 src="/images/avatar-purple-background.png"
                 alt="Pippa Wilkinson"
                 width={50}
                 height={50}
-                className="rounded-full mr-4 "
+                className="rounded-full mr-toolbar"
               />
           <span className="text-lg font-semibold text-[rgb(var(--color-text-800))]">{t('register.tagline', 'AI-enhanced PSA platform for MSPs')}</span>
         </div>
 
       {/* Left side with logo */}
-      <div className="hidden lg:flex lg:w-1/2 bg-card p-12 flex-col justify-center items-center">
+      <div className="hidden lg:flex lg:w-1/2 bg-card p-page-edge flex-col justify-center items-center">
         <Image
           src="/images/avatar-purple-big.png"
           alt={t('register.heroAlt', 'Client logo')}
@@ -145,20 +145,20 @@ function Register() {
           height={200}
           className="rounded-full"
         />
-        <p className="mt-4 text-center text-2xl font-bold text-[rgb(var(--color-text-700))]">
+        <p className="mt-block text-center text-2xl font-bold text-[rgb(var(--color-text-700))]">
           {t('register.heroText', 'An open source PSA, empowering the future of MSPs with AI-driven insights and automation.')}
         </p>
       </div>
 
       {/* Right side with sign up form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center">
-        <div className="max-w-md w-full space-y-8 p-8">
+      <div className="flex w-full flex-1 items-center justify-center lg:w-1/2 lg:flex-none">
+        <div className="max-w-md w-full space-y-block p-page-edge">
           <div>
-            <h2 className="mt-6 text-3xl font-extrabold text-[rgb(var(--color-text-900))] text-center">{t('register.title', 'Sign up')}</h2>
-            <p className="mt-2 text-sm text-[rgb(var(--color-text-600))] text-center">{t('register.subtitle', 'Start to use Alga MSP.')}</p>
+            <h2 className="text-3xl font-extrabold text-[rgb(var(--color-text-900))] text-center">{t('register.title', 'Sign up')}</h2>
+            <p className="mt-title text-sm text-[rgb(var(--color-text-600))] text-center">{t('register.subtitle', 'Start to use Alga MSP.')}</p>
           </div>
-          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
-            <div className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-block">
+            <div className="space-y-field">
               <div>
                 <Label.Root className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('register.clientNameLabel', 'Client name')}
@@ -171,7 +171,7 @@ function Register() {
                   onChange={handleChange}
                   required
                   placeholder={t('register.clientNamePlaceholder', 'Enter your client name')}
-                  className="mt-1 block w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
+                  className="mt-label block w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
                 />
               </div>
               <div>
@@ -186,7 +186,7 @@ function Register() {
                   onChange={handleChange}
                   required
                   placeholder={t('register.userNamePlaceholder', 'Enter your user name')}
-                  className="mt-1 block w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
+                  className="mt-label block w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
                 />
               </div>
               <div>
@@ -201,7 +201,7 @@ function Register() {
                   onChange={handleChange}
                   required
                   placeholder={t('register.emailPlaceholder', 'Enter your email')}
-                  className="mt-1 block w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
+                  className="mt-label block w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
                 />
               </div>
               <div>
@@ -218,7 +218,7 @@ function Register() {
                     onChange={handleChange}
                     required
                     placeholder={t('register.passwordPlaceholder', 'Create a password')}
-                    className="mt-1 block w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
+                    className="mt-label block w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm placeholder-[rgb(var(--color-text-400))] focus:outline-none focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))] sm:text-sm"
                   />
                   <button
                       type="button"
@@ -232,26 +232,26 @@ function Register() {
                       )}
                   </button>
                 </div>
-                <div className="mt-4 flex flex-wrap justify-center items-center gap-3 text-xs text-[rgb(var(--color-text-600))]">
+                <div className="mt-block flex flex-wrap justify-center items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
                   <div className="flex items-center">
                     <CriteriaIcon met={passwordCriteria.minLength} />
-                    <span className="ml-1">{t('register.criteria.minLength', '8+ chars')}</span>
+                    <span className="ml-label">{t('register.criteria.minLength', '8+ chars')}</span>
                   </div>
                   <div className="flex items-center">
                     <CriteriaIcon met={passwordCriteria.hasUppercase} />
-                    <span className="ml-1">{t('register.criteria.uppercase', 'Uppercase')}</span>
+                    <span className="ml-label">{t('register.criteria.uppercase', 'Uppercase')}</span>
                   </div>
                   <div className="flex items-center">
                     <CriteriaIcon met={passwordCriteria.hasLowercase} />
-                    <span className="ml-1">{t('register.criteria.lowercase', 'Lowercase')}</span>
+                    <span className="ml-label">{t('register.criteria.lowercase', 'Lowercase')}</span>
                   </div>
                   <div className="flex items-center">
                     <CriteriaIcon met={passwordCriteria.hasNumber} />
-                    <span className="ml-1">{t('register.criteria.number', 'Number')}</span>
+                    <span className="ml-label">{t('register.criteria.number', 'Number')}</span>
                   </div>
                   <div className="flex items-center">
                     <CriteriaIcon met={passwordCriteria.hasSpecial} />
-                    <span className="ml-1">{t('register.criteria.special', 'Special char')}</span>
+                    <span className="ml-label">{t('register.criteria.special', 'Special char')}</span>
                   </div>
                 </div>
               </div>

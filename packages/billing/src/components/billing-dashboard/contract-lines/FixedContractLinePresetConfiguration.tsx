@@ -2,12 +2,13 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -25,12 +26,12 @@ import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEn
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -61,7 +62,6 @@ export function FixedPresetConfiguration({
   className = '',
 }: FixedPresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [plan, setPlan] = useState<IContractLinePreset | null>(null);
   const [services, setServices] = useState<IService[]>([]);
@@ -75,7 +75,6 @@ export function FixedPresetConfiguration({
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -113,9 +112,6 @@ export function FixedPresetConfiguration({
           }
           if (cfg) {
             setBaseRate(cfg.base_rate ?? undefined);
-            if (cfg.base_rate !== undefined && cfg.base_rate !== null) {
-              setBaseRateInput((cfg.base_rate / 100).toFixed(2));
-            }
             setEnableProration(!!cfg.enable_proration);
             setBillingCycleAlignment(
               resolveBillingCycleAlignmentForCompatibility({
@@ -230,12 +226,12 @@ export function FixedPresetConfiguration({
 
 
   if (planLoading && !plan) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <div className={`m-4 flex items-start gap-3 ${className}`}>
+      <div className={`flex items-start gap-block ${className}`}>
         {back}
         <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
@@ -247,7 +243,7 @@ export function FixedPresetConfiguration({
 
   if (!plan) {
       return (
-        <div className="flex items-center gap-3 p-4">
+        <div className="flex items-center gap-toolbar">
           {back}
           {t('preset.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
@@ -257,29 +253,37 @@ export function FixedPresetConfiguration({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <>
+    <RecordHeading
+      back={back}
+      title={t('preset.fixed.cardTitle', {
+          defaultValue: 'Edit contract line preset: {{name}} (fixed)',
+          name: plan?.preset_name || '...',
+        })}
+      crumb={plan?.preset_name}
+    />
+    <div className={`space-y-block ${className}`}>
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-3">
-            {back}
-            <CardTitle>
-              {t('preset.fixed.cardTitle', {
-                defaultValue: 'Edit contract line preset: {{name}} (fixed)',
-                name: plan?.preset_name || '...',
-              })}
-            </CardTitle>
-          </div>
+          <CardTitle>
+            {t('preset.fixed.basics.heading', { defaultValue: 'Contract line preset basics' })}
+          </CardTitle>
+          <CardDescription>
+            {t('preset.fixed.basics.description', {
+              defaultValue: 'Name the contract line preset and choose how it should bill by default.',
+            })}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -288,18 +292,8 @@ export function FixedPresetConfiguration({
             </Alert>
           )}
 
-          <section className="space-y-4">
-            <div>
-              <h3 className="text-lg font-semibold">
-                {t('preset.fixed.basics.heading', { defaultValue: 'Contract line preset basics' })}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {t('preset.fixed.basics.description', {
-                  defaultValue: 'Name the contract line preset and choose how it should bill by default.',
-                })}
-              </p>
-            </div>
-            <div className="space-y-3">
+          <section>
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
                   {t('preset.fixed.basics.nameLabel', { defaultValue: 'Contract line preset name *' })}
@@ -337,7 +331,7 @@ export function FixedPresetConfiguration({
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('preset.fixed.settings.heading', { defaultValue: 'Fixed fee settings' })}
@@ -349,51 +343,30 @@ export function FixedPresetConfiguration({
                 })}
               </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-field md:grid-cols-2">
               <div>
                 <Label htmlFor="base-rate">
                   {t('preset.fixed.settings.baseRateLabel', {
                     defaultValue: 'Recurring base rate (optional)',
                   })}
                 </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                  <Input
-                    id="base-rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={baseRateInput}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setBaseRateInput(value);
-                        markDirty();
-                      }
-                    }}
-                    onBlur={() => {
-                      if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                        setBaseRateInput('');
-                        setBaseRate(undefined);
-                      } else {
-                        const dollars = parseFloat(baseRateInput) || 0;
-                        const cents = Math.round(dollars * 100);
-                        setBaseRate(cents);
-                        setBaseRateInput((cents / 100).toFixed(2));
-                      }
-                    }}
-                    placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
-                    className="pl-10"
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
+                <CurrencyInput
+                  id="base-rate"
+                  min={0}
+                  value={baseRate == null ? undefined : baseRate / 100}
+                  onChange={(rate) => {
+                    setBaseRate(rate === undefined ? undefined : Math.round(rate * 100));
+                    markDirty();
+                  }}
+                />
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('preset.fixed.settings.baseRateHelp', {
                     defaultValue:
                       'Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.',
                   })}
                 </p>
               </div>
-              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                     {t('preset.fixed.settings.adjustForPartialPeriodsLabel', {
@@ -467,7 +440,7 @@ export function FixedPresetConfiguration({
                     defaultValue: 'Select billing timing',
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('preset.fixed.settings.billingTimingHelp', {
                     defaultValue:
                       'This preset keeps its cadence owner explicit when it is copied to a recurring line. Billing timing still controls whether the copied recurring line bills at the start or end of each covered period.',
@@ -484,7 +457,7 @@ export function FixedPresetConfiguration({
             isSaving={isSaving}
             saveDisabled={!isDirty}
             onSave={handleSave}
-            className="pt-4 border-t"
+            className="pt-block border-t"
           >
             <Button
               id="reset-plan-basics"
@@ -516,5 +489,6 @@ export function FixedPresetConfiguration({
           </CardContent>
       </Card>
     </div>
+    </>
   );
 }

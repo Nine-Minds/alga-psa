@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
+import { resolveVaultToken, type VaultTokenReader } from '@alga-psa/core/vaultToken';
 import type { Knex } from 'knex';
 
 import { coerceProviders, normalizeCapability, withDefaultProviders } from './providers';
@@ -339,7 +340,7 @@ function encodeInlineCiphertext(payload: Record<string, string>): SecretEnvelope
 
 interface VaultConfig {
   addr: string;
-  token: string;
+  readToken: VaultTokenReader;
   key: string;
   mount: string;
   namespace?: string;
@@ -347,25 +348,29 @@ interface VaultConfig {
 
 function resolveVaultConfig(overrides?: { transitKey?: string; transitMount?: string }): VaultConfig | null {
   const addr = process.env.ALGA_VAULT_ADDR || process.env.VAULT_ADDR;
-  const token = process.env.ALGA_VAULT_TOKEN || process.env.VAULT_TOKEN;
+  const readToken = resolveVaultToken(process.env.ALGA_VAULT_TOKEN);
   const key = overrides?.transitKey || process.env.ALGA_VAULT_TRANSIT_KEY;
   const mount = overrides?.transitMount || process.env.ALGA_VAULT_TRANSIT_MOUNT || 'transit';
   const namespace = process.env.ALGA_VAULT_NAMESPACE || process.env.VAULT_NAMESPACE;
 
-  if (!addr || !token || !key) return null;
-  return { addr, token, key, mount, namespace: namespace || undefined };
+  if (!addr || !readToken || !key) return null;
+  return { addr, readToken, key, mount, namespace: namespace || undefined };
 }
 
 async function encryptWithVault(payload: Record<string, string>, overrides?: { transitKey?: string; transitMount?: string }): Promise<SecretEnvelopeRecord | null> {
   const cfg = resolveVaultConfig(overrides);
   if (!cfg) return null;
 
+  // Outside the try: a missing token is a broken deployment. Returning null would
+  // store secrets unencrypted, or drop the ones already saved.
+  const token = await cfg.readToken();
+
   try {
     const plaintextB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
     const url = `${cfg.addr.replace(/\/$/, '')}/v1/${cfg.mount.replace(/^\/|\/$/g, '')}/encrypt/${cfg.key.replace(/^\/|\/$/g, '')}`;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-vault-token': cfg.token,
+      'x-vault-token': token,
     };
     if (cfg.namespace) {
       headers['x-vault-namespace'] = cfg.namespace;
@@ -496,11 +501,15 @@ async function decryptWithVault(ciphertext: string, overrides?: { transitKey?: s
   const cfg = resolveVaultConfig(overrides);
   if (!cfg) return null;
 
+  // Outside the try: a missing token is a broken deployment. Returning null would
+  // store secrets unencrypted, or drop the ones already saved.
+  const token = await cfg.readToken();
+
   try {
     const url = `${cfg.addr.replace(/\/$/, '')}/v1/${cfg.mount.replace(/^\/|\/$/g, '')}/decrypt/${cfg.key.replace(/^\/|\/$/g, '')}`;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-vault-token': cfg.token,
+      'x-vault-token': token,
     };
     if (cfg.namespace) {
       headers['x-vault-namespace'] = cfg.namespace;

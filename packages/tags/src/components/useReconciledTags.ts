@@ -69,6 +69,14 @@ export function useReconciledTags(initialTags: ITag[]) {
   }, []);
 
   const signature = tagContentSignature(initialTags);
+  // New tags show in the render that brings them, not in one after an effect: a table that measures
+  // its cells right after they load must find the chips.
+  const [shownSignature, setShownSignature] = useState(signature);
+  if (shownSignature !== signature) {
+    setShownSignature(signature);
+    setTags(applyTagOps(initialTags, pendingRef.current.values()));
+  }
+
   const isFirstSignatureRef = useRef(true);
   useEffect(() => {
     if (isFirstSignatureRef.current) {

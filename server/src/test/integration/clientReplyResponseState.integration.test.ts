@@ -710,7 +710,10 @@ describe('portal and email client replies emit ticket.response_state_changed (37
       (EventSchemas as any).TICKET_RESPONSE_STATE_CHANGED.parse({
         id: uuidv4(), eventType: 'TICKET_RESPONSE_STATE_CHANGED', timestamp: new Date().toISOString(), payload: raw,
       });
-      eventKeys.set(name, Object.keys(raw).sort());
+      // `origin` comes from the entry point, not the payload builder. Only the durable
+      // pipeline enters its real one here; the other paths are called past theirs.
+      expect(raw.origin).toEqual(name === 'durable-email' ? { kind: 'inbound_email', id: providerId } : undefined);
+      eventKeys.set(name, Object.keys(raw).filter((key) => key !== 'origin').sort());
       bodyKeys.set(name, Object.keys(hit.body.data).sort());
     }
 

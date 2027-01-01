@@ -5,6 +5,8 @@ import type { ReportScopeResource } from '../../../catalog/reportCatalog';
 import { resolveReportClientScope } from './reportClientScope';
 import { ClientScopeRefusedError } from './refusal';
 
+export type ClientScopedTenantDb = TenantDb & { readonly clientScopeNarrowed: boolean };
+
 /**
  * A tenant-scoped db handle for a hand-written report: every query it starts is narrowed to the subject's clients.
  *
@@ -14,16 +16,17 @@ import { ClientScopeRefusedError } from './refusal';
  * the root already admitted. The escape hatches that start a query without a root check (`unscoped`, `scoped`,
  * `parentScopedTable`) refuse for a narrowed subject.
  *
- * A subject nothing narrows gets the plain `tenantDb` handle back, untouched, after one cached probe.
+ * `clientScopeNarrowed` lets a report add related ownership checks when its root alone cannot establish ownership.
+ * A subject nothing narrows gets the plain tenant queries after one cached probe.
  */
 export async function clientScopedTenantDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
   options: { reportId: string; passthrough?: readonly string[]; resources?: readonly ReportScopeResource[] }
-): Promise<TenantDb> {
-  const db = tenantDb(conn, tenant);
+): Promise<ClientScopedTenantDb> {
   const scope = await resolveReportClientScope(conn, { tenant, user, resources: options.resources });
+  const db = Object.assign(tenantDb(conn, tenant), { clientScopeNarrowed: scope.narrowed });
   if (!scope.narrowed) return db;
 
   const narrowRoot = <B extends Knex.QueryBuilder>(builder: B, tableExpression: string): B => {

@@ -14,7 +14,6 @@
       "selectAllExplanation": "Select parent groups or individual rows to control invoice generation.",
       "filterPlaceholder": "Filter by client",
       "dateRange": "Invoice window",
-      "search": "Apply",
       "groupedPreviewUnavailable": "Preview supports grouped selections; direct \"Generate from preview\" remains single-selection only.",
       "selectionHintCombined": "1 invoice if parent selected",
       "selectionHintSeparate": "Select items individually",
@@ -322,12 +321,10 @@
       "notYetDue": "Not yet due"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Window open",
       "charge": "Charge",
       "currency": "Currency",
-      "any": "any",
-      "clear": "Clear",
+      "any": "Any",
       "countSummary": "{{groups}} group(s) · {{obligations}} line item(s)"
     },
     "lateTime": {
@@ -344,6 +341,15 @@
       },
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
+    },
+    "inactiveLineWork": {
+      "title": "Not billed: work on inactive contract lines",
+      "description": "This approved time and usage was never invoiced, and its contract line was removed or deactivated. No invoice will include it while the line is inactive.",
+      "columns": {
+        "contractLine": "Contract line",
+        "quantity": "Quantity"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
@@ -673,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Recurring service periods",
     "description": "Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.",
     "fields": {
       "scheduleSelect": "Choose a schedule",
@@ -768,6 +773,8 @@
       "integrity_repair": "Repaired for integrity",
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
+      "contract_line_inactive": "Contract line was inactive",
+      "contract_line_fee_discarded": "Fee discarded when the contract line was removed",
       "initial_materialization": "Generated from source cadence",
       "backfill_materialization": "Generated during backfill",
       "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
@@ -817,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Billing cycles",
-    "tooltip": "Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.",
-    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
+    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client's default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
-    "search": "Search",
     "loading": "Loading billing cycles",
     "errors": {
       "loadFailed": "Failed to fetch data. Please try again later."
@@ -989,6 +993,7 @@
         "invoice-voided": "This invoice has been voided, so it has no payment link.",
         "invoice-paid": "This invoice is already paid, so it has no payment link.",
         "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "invoice-number-pending": "This invoice is waiting for its invoice number from Xero. Export it to Xero before sharing a payment link.",
         "credit-note": "A credit note has nothing to pay, so it has no payment link.",
         "nothing-due": "This invoice has no balance due, so it has no payment link.",
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
@@ -1139,7 +1144,6 @@
     }
   },
   "templates": {
-    "title": "Invoice layouts",
     "columns": {
       "templateName": "Template name",
       "type": "Type",
@@ -1157,7 +1161,7 @@
       "setDefault": "Set as default",
       "delete": "Delete",
       "openMenu": "Open menu",
-      "create": "Create new layout"
+      "create": "New layout"
     },
     "loading": "Loading invoice layouts",
     "values": {
@@ -1316,7 +1320,9 @@
       "notConfigured": "No email address is configured for this client.",
       "billingProfile": "Billing profile",
       "billingProfileNamed": "Billing profile: {{name}}",
-      "billingProfileDefault": "the client's default profile"
+      "billingProfileDefault": "the client's default profile",
+      "onlyCopies_one": "No main recipient. {{count}} person is set to get a copy, but the invoice needs a billing contact or billing email first.",
+      "onlyCopies_other": "No main recipient. {{count}} people are set to get copies, but the invoice needs a billing contact or billing email first."
     },
     "fields": {
       "due": "Due",
@@ -1431,7 +1437,6 @@
       "descriptionOptional": "Description (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "prepaymentDescription": "Prepayment for future services"
     },
     "errors": {
@@ -1461,7 +1466,6 @@
     }
   },
   "hub": {
-    "title": "Invoicing",
     "tabs": {
       "generate": "Generate",
       "drafts": "Drafts",
@@ -1484,7 +1488,8 @@
       "viewInQuickBooks": "View in QuickBooks",
       "viewInXero": "View in Xero",
       "xeroNumberPrefix": "Xero #"
-    }
+    },
+    "numberPending": "Number pending from Xero"
   },
   "templateManager": {
     "title": "Invoice template manager",
@@ -1958,7 +1963,7 @@
         "defaultLabel": "Attachment",
         "title": "Title",
         "items": "Items",
-        "add": "Add",
+        "add": "Add attachment",
         "empty": "No attachments defined."
       },
       "media": {
@@ -2042,6 +2047,44 @@
           "running": "Running",
           "success": "Success",
           "error": "Error"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Simple services",
+            "description": "Small services invoice with straightforward labor and monitoring items."
+          },
+          "sample-mixed-recurring": {
+            "label": "Mixed recurring + one-time",
+            "description": "Invoice with both recurring services and one-time project charges."
+          },
+          "sample-discount-credit": {
+            "label": "Discount + credit",
+            "description": "Invoice with discount and credit-style adjustments."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Ticket time detail",
+            "description": "Ticket-backed billed time with per-ticket grouping, a mixed-rate ticket, and project-task time."
+          },
+          "sample-high-line-count": {
+            "label": "High line count",
+            "description": "Large invoice to validate dense tables and totals rendering."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Managed services bundles",
+            "description": "Fixed bundles with component rows: seat counts, +/- change vs last period, and a mixed seat/allocated bundle."
+          },
+          "sample-simple-quote": {
+            "label": "Simple quote",
+            "description": "Small services quote with straightforward recurring items."
+          },
+          "sample-phased-quote": {
+            "label": "Phased project",
+            "description": "Multi-phase project quote with optional add-ons and discounts."
+          },
+          "sample-large-quote": {
+            "label": "Large enterprise",
+            "description": "High line count quote for enterprise deployment."
+          }
         }
       },
       "tabs": {
@@ -3377,10 +3420,10 @@
       "pipeline": {
         "title": "Transform pipeline",
         "description": "Operations run top to bottom.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sort",
-        "addGroup": "+ Group",
-        "addAggregate": "+ Aggregate",
+        "addFilter": "Add filter",
+        "addSort": "Add sort",
+        "addGroup": "Add group",
+        "addAggregate": "Add aggregate",
         "empty": "Add operations to build the transform pipeline.",
         "moveUp": "Move {{operation}} up",
         "moveDown": "Move {{operation}} down",
@@ -3399,13 +3442,13 @@
         "sortKey": "Sort key {{index}}",
         "remove": "Remove",
         "direction": "Direction",
-        "addSortKey": "+ Sort key",
+        "addSortKey": "Add sort key",
         "groupField": "Group field",
         "groupLabel": "Label (optional)",
         "aggregation": "Aggregation {{index}}",
         "outputId": "Output ID",
         "operation": "Operation",
-        "addAggregation": "+ Aggregation"
+        "addAggregation": "Add aggregation"
       },
       "output": {
         "title": "Output preview",
@@ -3515,7 +3558,7 @@
       },
       "columns": {
         "title": "Table columns",
-        "add": "+ Column",
+        "add": "Add column",
         "quickAdd": "Quick add:",
         "newColumnHeader": "New Column",
         "empty": "No columns defined. Add at least one column.",
@@ -3529,13 +3572,13 @@
         "type": "Type",
         "width": "Width",
         "stackedLines": "Stacked lines",
-        "addLine": "+ Line",
+        "addLine": "Add line",
         "clearLines": "Single line",
         "stackedLinesHint": "Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.",
         "removeLine": "Remove line {{index}}",
         "valueLabels": "Value wording",
-        "addKnownValues": "+ Known values",
-        "addValueLabel": "+ Value",
+        "addKnownValues": "Add known values",
+        "addValueLabel": "Add value",
         "valueLabelsHint": "Choose the words printed for a value, such as true → Included. An empty label prints nothing.",
         "valueLabelKey": "Value",
         "valueLabelKeyPlaceholder": "true",
@@ -3639,7 +3682,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "{{type}} layouts",
-    "description": "Design the layouts used to render {{type}} PDFs and previews.",
     "availableLayouts": "Available layouts",
     "actions": {
       "newLayout": "New layout",
@@ -3803,6 +3845,7 @@
       "emailNotConfigured": "Email is not configured. Please configure email settings in Settings before sending invoices.",
       "schedulePdfFailed": "Failed to start invoice PDF generation. Please try again.",
       "scheduleEmailFailed": "Failed to start invoice email sending. Please try again.",
+      "invoiceNumberPending": "This invoice is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.",
       "recipientFailed": "Failed to load recipient information for this invoice.",
       "sendFailed": "Failed to send invoice email. Please try again."
     },

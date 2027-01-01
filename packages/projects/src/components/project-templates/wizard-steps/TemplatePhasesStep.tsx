@@ -3,10 +3,12 @@
 import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { Plus, Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
+import { Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
 import type { TemplatePhase, TemplateWizardData } from '../../../types/templateWizard';
 import { useTranslation } from 'react-i18next';
 
@@ -130,8 +132,8 @@ export function TemplatePhasesStep({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h3 className="text-lg font-semibold">
           {t('templates.wizard.phases.title', 'Project phases')}
         </h3>
@@ -140,17 +142,14 @@ export function TemplatePhasesStep({
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-field">
         {data.phases.length === 0 ? (
-          <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-            <Layers className="w-12 h-12 mx-auto text-gray-400 mb-3" />
-            <p className="text-gray-600 mb-4">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+            <Layers className="w-12 h-12 mx-auto text-gray-400 mb-head" />
+            <p className="text-gray-600 mb-block">
               {t('templates.wizard.phases.empty', 'No phases added yet')}
             </p>
-            <Button id="add-first-phase" onClick={addPhase}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.phases.addFirstPhase', 'Add first phase')}
-            </Button>
+            <CreateButton id="add-first-phase" onClick={addPhase} label={t('projectPhases.addPhase', 'Add phase')} />
           </div>
         ) : (
           <>
@@ -163,12 +162,12 @@ export function TemplatePhasesStep({
                   onDragStart={() => handleDragStart(index)}
                   onDragOver={(e) => handleDragOver(e, index)}
                   onDragEnd={handleDragEnd}
-                  className={`p-4 bg-white border rounded-lg ${
+                  className={`p-tile bg-white border rounded-lg ${
                     draggedIndex === index ? 'opacity-50' : ''
                   }`}
                 >
                   {editingPhaseId === phase.temp_id ? (
-                    <div className="space-y-3">
+                    <div className="space-y-field">
                       <div>
                         <Label>{t('templates.wizard.phases.phaseName', 'Phase name *')}</Label>
                         <Input
@@ -193,35 +192,26 @@ export function TemplatePhasesStep({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-field">
                         <div>
                           <Label>{t('templates.wizard.phases.duration', 'Duration (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            value={phase.duration_days || ''}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                duration_days: e.target.value ? parseInt(e.target.value) : undefined,
-                              })
-                            }
-                            placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
+                            value={phase.duration_days}
+                            onChange={(duration_days) => updatePhase(phase.temp_id, { duration_days })}
                           />
                         </div>
 
                         <div>
                           <Label>{t('templates.wizard.phases.startOffset', 'Start offset (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
                             value={phase.start_offset_days}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                start_offset_days: parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(value) => updatePhase(phase.temp_id, { start_offset_days: value ?? 0 })}
                           />
-                          <p className="text-xs text-gray-500 mt-1">
+                          <p className="text-xs text-gray-500 mt-help">
                             {t('templates.wizard.phases.daysAfterProjectStart', 'Days after project start')}
                           </p>
                         </div>
@@ -229,11 +219,11 @@ export function TemplatePhasesStep({
 
                       <div>
                         {!phase.phase_name.trim() && saveAttempted.has(phase.temp_id) && (
-                          <p className="text-sm text-destructive mb-2">
+                          <p className="text-sm text-destructive mb-head">
                             {t('templates.wizard.phases.phaseNameRequired', 'Phase name is required')}
                           </p>
                         )}
-                        <div className="flex gap-2">
+                        <div className="flex gap-toolbar">
                           <Button
                             id={`save-phase-${phase.temp_id}`}
                             size="sm"
@@ -277,19 +267,19 @@ export function TemplatePhasesStep({
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-toolbar">
                       <div className="cursor-move pt-1">
                         <GripVertical className="w-5 h-5 text-gray-400" />
                       </div>
 
                       <div className="flex-1">
-                        <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-start justify-between mb-head">
                           <div>
                             <h4 className="font-semibold text-lg">
                               {index + 1}. {phase.phase_name}
                             </h4>
                             {phase.description && (
-                              <p className="text-sm text-gray-600 mt-1">{phase.description}</p>
+                              <p className="text-sm text-gray-600 mt-title">{phase.description}</p>
                             )}
                           </div>
                           <div className="flex gap-1">
@@ -312,7 +302,7 @@ export function TemplatePhasesStep({
                           </div>
                         </div>
 
-                        <div className="flex gap-4 text-sm text-gray-600">
+                        <div className="flex gap-block text-sm text-gray-600">
                           {phase.duration_days && (
                             <span>
                               {t('templates.wizard.phases.durationSummary', 'Duration: {{days}} days', {
@@ -339,15 +329,13 @@ export function TemplatePhasesStep({
                 </div>
               ))}
 
-            <Button
+            <CreateButton
               id="add-phase"
               variant="outline"
               onClick={addPhase}
               className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </>
         )}
       </div>
@@ -358,7 +346,7 @@ export function TemplatePhasesStep({
           <AlertDescription>
             {t('templates.wizard.phases.reorderedHint', 'Phases reordered. Would you like to recalculate offsets based on phase order and durations?')}
           </AlertDescription>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id="recalculate-offsets"
               size="sm"

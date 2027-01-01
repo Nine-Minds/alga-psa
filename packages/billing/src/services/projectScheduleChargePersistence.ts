@@ -7,6 +7,7 @@ import type { IBillingCharge, IClient } from '@alga-psa/types';
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import { deriveGeneratedChargeTaxTreatment, resolveGeneratedChargeTaxRegion } from './invoiceService';
 import { resolveDelegatedChargeTaxPolicy } from './accountingSync/delegatedTaxPolicy';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 
 /**
  * Persists approved project billing schedule entries as invoice charges and
@@ -37,7 +38,8 @@ export async function persistProjectScheduleCharges(
   // for provider calculation instead of silently as NoTax.
   const invoiceTaxSource = await tenantDb(trx, tenant).table('invoices')
     .where({ invoice_id: invoiceId, tenant })
-    .first('tax_source');
+    .first('tax_source', 'tax_provider');
+  const taxProviderInvoice = isTaxProviderInvoice(invoiceTaxSource);
   // Gated on the active adapter (Xero only): other providers keep main's rules.
   const { providerTaxesUnratedLines: projectProviderTaxesUnratedLines } =
     await resolveDelegatedChargeTaxPolicy(trx, tenant, invoiceTaxSource?.tax_source);
@@ -52,6 +54,8 @@ export async function persistProjectScheduleCharges(
       itemId = uuidv4();
       const projectTaxTreatment = deriveGeneratedChargeTaxTreatment({
         providerTaxesUnratedLines: projectProviderTaxesUnratedLines,
+        // Here the explicit flag is the billing configuration's own choice.
+        taxProviderInvoice,
         isTaxable: charge.is_taxable,
         isDiscount: false,
         clientIsTaxExempt: Boolean((client as { is_tax_exempt?: boolean | null } | undefined)?.is_tax_exempt),
@@ -81,7 +85,9 @@ export async function persistProjectScheduleCharges(
         total_price: charge.total + (charge.tax_amount || 0),
         is_manual: false,
         is_discount: false,
-        is_taxable: projectProviderTaxesUnratedLines ? projectTaxTreatment === 'taxable' : (charge.is_taxable ?? false),
+        is_taxable: projectProviderTaxesUnratedLines || taxProviderInvoice
+          ? projectTaxTreatment === 'taxable'
+          : (charge.is_taxable ?? false),
         tax_treatment: projectTaxTreatment,
         billing_profile_id: charge.billing_profile_id ?? null,
         billing_profile_source: charge.billing_profile_source ?? null,

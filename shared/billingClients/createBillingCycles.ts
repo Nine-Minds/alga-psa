@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from './billingProfiles';
+import { profileBillingCycle } from './clientCadenceFrequencyRule';
 import { listSeparatelyBillingProfiles } from './billingProfileSettings';
 import { Temporal } from '@js-temporal/polyfill';
 import type { IClientContractLineCycle, IClient, ISO8601String, BillingCycleType } from '@alga-psa/types';
@@ -181,6 +182,9 @@ export async function createClientContractLineCycles(
 
   const tenant = client.tenant;
   const defaultProfileId = await ensureClientDefaultBillingProfile(knex, tenant, client.client_id);
+  const defaultProfile = await tenantDb(knex, tenant).table('client_billing_profiles')
+    .where({ billing_profile_id: defaultProfileId })
+    .first('billing_cycle') as { billing_cycle: string | null } | undefined;
   const separatelyBilling = await listSeparatelyBillingProfiles(knex, tenant, client.client_id);
 
   // One pass per profile that produces its own invoice, plus always the
@@ -189,12 +193,12 @@ export async function createClientContractLineCycles(
   const passes = new Map<string, { billingProfileId: string; billingCycle: BillingCycleType }>();
   passes.set(defaultProfileId, {
     billingProfileId: defaultProfileId,
-    billingCycle: client.billing_cycle as BillingCycleType,
+    billingCycle: profileBillingCycle(defaultProfile?.billing_cycle) ?? (client.billing_cycle as BillingCycleType),
   });
   for (const profile of separatelyBilling) {
     passes.set(profile.billing_profile_id, {
       billingProfileId: profile.billing_profile_id,
-      billingCycle: (profile.billing_cycle ?? client.billing_cycle) as BillingCycleType,
+      billingCycle: profileBillingCycle(profile.billing_cycle) ?? (client.billing_cycle as BillingCycleType),
     });
   }
 

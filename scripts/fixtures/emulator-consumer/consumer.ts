@@ -24,6 +24,39 @@ interface RunIds {
   eventId: string;
 }
 
+/** A SetupIntent on a connected account, then a refund delivered as signed webhooks. */
+async function savedMethodAndRefund(stripe: Stripe, control: string, deliveries: Delivery[]): Promise<void> {
+  const post = async (path: string, body: unknown): Promise<any> => {
+    const response = await fetch(`${control}/control/stripe/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 200, path);
+    return ((await response.json()) as { result: unknown }).result;
+  };
+
+  const { id: account } = await post('seed/account', { id: 'acct_consumer', state: 'ready' });
+  const onAccount = { stripeAccount: account as string };
+  const customer = await stripe.customers.create({ metadata: { consumer: 'yes' } }, onAccount);
+  assert.equal(customer.email, null);
+  const intent = await stripe.setupIntents.create(
+    { customer: customer.id, confirm: true, payment_method_types: ['card'], payment_method: 'pm_card_visa' },
+    onAccount,
+  );
+  assert.equal(intent.status, 'succeeded');
+
+  const charge = await post('seed/charge', { account, amount: 2500, customer: customer.id });
+  const before = deliveries.length;
+  const { object: refund } = await post('actions/create-refund', { chargeId: charge.id, amount: 500 });
+  const [created] = deliveries.slice(before);
+  assert.ok(created, 'no refund webhook was delivered');
+  const event = stripe.webhooks.constructEvent(created.body, created.signature, webhookSecret);
+  assert.equal(event.type, 'refund.created');
+  assert.equal(event.account, account);
+  assert.equal((await stripe.refunds.retrieve(refund.id, {}, onAccount)).amount, 500);
+}
+
 async function run(seed: number): Promise<RunIds> {
   const deliveries: Delivery[] = [];
   const receiver = createServer(async (req, res) => {
@@ -75,7 +108,10 @@ async function run(seed: number): Promise<RunIds> {
     assert.equal(event.type, 'checkout.session.completed');
     assert.throws(() => stripe.webhooks.constructEvent(body, signature, 'whsec_algasim'), /signature/i);
 
-    return { sessionId: session.id, eventId: event.id };
+    // Read the ids first: the calls below draw more of them.
+    const ids = { sessionId: session.id, eventId: event.id };
+    await savedMethodAndRefund(stripe, control, deliveries);
+    return ids;
   } finally {
     await host.stop();
     receiver.closeAllConnections();

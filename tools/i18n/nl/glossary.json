@@ -2218,6 +2218,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
+      "Kit: {{kit}}",
+      "[Product] {{name}}",
       "AlgaPay",
       "filters: {{total}}",
       "Modern dashboard",
@@ -2272,6 +2276,7 @@
       "Antarctica",
       "Antivirus",
       "API",
+      "API & MCP",
       "App",
       "App ID",
       "App Store (iOS)",
@@ -2645,7 +2650,9 @@
       "Polling",
       "Database",
       "Conflict: {{reason}}",
-      "Afrikaans"
+      "Afrikaans",
+      "Parameters:",
+      "Items:"
     ],
     "caseInsensitive": [
       "account",

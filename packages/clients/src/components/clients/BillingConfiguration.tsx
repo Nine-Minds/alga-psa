@@ -28,6 +28,7 @@ import {
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -159,10 +160,12 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
 
     const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
     const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+    const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
 
     React.useEffect(() => {
         if (bundleState === 'loading') return;
         let cancelled = false;
+        setCopyGroups([]);
         const load = async () => {
             try {
                 const loaded = part(bundle?.invoiceCopyRecipients)
@@ -175,6 +178,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 }
                 setCopyRecipients(loaded);
                 setCopyRecipientsChanged(false);
+                const groups = await loadInvoiceCopyGroups(client.client_id);
+                if (!cancelled) setCopyGroups(groups);
             } catch (error) {
                 if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
             }
@@ -185,6 +190,22 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
+
+    /** Counts saved changes to the billing profiles: they decide what the billing schedule applies to. */
+    const [profilesVersion, setProfilesVersion] = useState(0);
+
+    // The default billing profile can hold the main recipient, and it is edited further down this screen.
+    // Only that answer is taken over: the list itself may have unsaved changes.
+    const refreshMainRecipient = async () => {
+        if (!copyRecipients) return;
+        try {
+            const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+            if (isReturnedActionError(latest)) return;
+            setCopyRecipients((current) => current && { ...current, hasOtherMainRecipient: latest.hasOtherMainRecipient });
+        } catch (error) {
+            console.error('Failed to refresh the main invoice recipient:', error);
+        }
+    };
 
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
@@ -326,7 +347,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     onClose={() => setErrorMessage(null)}
                     draggable={false}
                     footer={
-                        <div className="flex justify-end space-x-2">
+                        <div className="flex justify-end space-x-toolbar">
                             <Button
                                 id="close-error-dialog-btn"
                                 onClick={() => setErrorMessage(null)}
@@ -337,14 +358,14 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         </div>
                     }
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         <p className="text-sm text-red-600">{errorMessage}</p>
                     </div>
                 </Dialog>
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="mb-4">
+                <TabsList className="mb-head">
                     <TabsTrigger value="general">{t('billingConfiguration.general', { defaultValue: 'General' })}</TabsTrigger>
                     <TabsTrigger value="contracts">{t('billingConfiguration.contracts', { defaultValue: 'Contracts' })}</TabsTrigger>
                     <TabsTrigger value="taxRates">{t('billingConfiguration.taxRates', { defaultValue: 'Tax rates' })}</TabsTrigger>
@@ -355,7 +376,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
                     {bundleState === 'loading' ? (
-                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                        <div className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
                             {t('common.states.loading', { defaultValue: 'Loading...' })}
                         </div>
                     ) : (
@@ -370,6 +391,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
                             initialTaxRegions={part(bundle?.taxRegions)}
                             copyRecipients={copyRecipients}
+                            copyGroups={copyGroups}
                             onCopyRecipientsChange={(recipients) => {
                                 setCopyRecipients((current) => current && { ...current, recipients });
                                 setCopyRecipientsChanged(true);
@@ -379,12 +401,18 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         <ClientBillingSchedule
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
+                            initialProfileCycles={part(bundle?.billingProfileCycles)}
+                            profilesVersion={profilesVersion}
                         />
 
                         <ClientBillingProfiles
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                            onChanged={() => {
+                                setProfilesVersion((version) => version + 1);
+                                void refreshMainRecipient();
+                            }}
                         />
 
                         <ClientZeroDollarInvoiceSettings
@@ -438,7 +466,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     )}
                 </TabsContent>
 
-                <TabsContent value="contracts" className="space-y-6">
+                <TabsContent value="contracts" className="space-y-block">
                     <ClientContractAssignment clientId={client.client_id} />
                 </TabsContent>
 

@@ -26,7 +26,7 @@ export function isSupportedLocale(locale: string): locale is SupportedLocale {
  * this file must stay import-free for the Edge runtime. Keep the two in sync.
  */
 const PREVIEW_LOCALES: ReadonlyArray<SupportedLocale> = [];
-const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = ['af'];
+const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = [];
 
 function isAutoAssignable(locale: SupportedLocale): boolean {
   if (INCOMPLETE_LOCALES.includes(locale)) return false;

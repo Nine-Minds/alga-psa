@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "convertToSalesOrder": "Converteren naar verkooporder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Offerte bewerken",
-      "editTemplate": "Offertesjabloon bewerken",
       "newQuote": "Nieuwe offerte",
       "newTemplate": "Nieuwe offertesjabloon",
       "quote": "Offerte",
@@ -278,15 +276,13 @@
       "newTemplate": "Nieuw offertesjabloon",
       "editQuote": "Offerte bewerken",
       "newQuote": "Nieuwe offerte",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertetotaal"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nieuwe offerte",
       "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Voor {{clientName}}",
       "expires": "Verloopt op {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
+      "addLocation": "Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "locations": {
@@ -393,7 +389,8 @@
       "standardLayout": "Standaard",
       "customLayout": "Aangepast",
       "tenantDefault": "Tenant-standaard",
-      "changeLayout": "Wijzigen"
+      "changeLayout": "Wijzigen",
+      "totalsError": "Belasting en totalen konden niet worden berekend en blijven verborgen tot de volgende geslaagde update: pas de regels opnieuw aan of laad de pagina opnieuw."
     },
     "sectionTitles": {
       "title": "Sectietitels voor gegroepeerde offertes",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "Titel van eenmalige sectie",
       "monthlyPlaceholder": "Maandelijks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied van {{count}} regel aangepast aan {{clientName}}.",
+      "changed_other": "Belastinggebied van {{count}} regels aangepast aan {{clientName}}.",
+      "kept_one": "{{count}} regel behoudt een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "kept_other": "{{count}} regels behouden een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "useClientArea": "Belastinggebied van {{clientName}} gebruiken",
+      "newClient": "de nieuwe klant"
     }
   },
   "quoteDetail": {
@@ -555,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Regelitems",
     "actions": {
       "addDiscount": "Korting toevoegen",
       "collapse": "Instorten",
@@ -640,10 +644,22 @@
       "quoteWideHint": "Kortingen gelden voor de hele offerte en zijn dus niet aan een locatie gekoppeld.",
       "removeGroup": "Locatie verwijderen",
       "subtotal": "Subtotaal locatie",
-      "addLocationButton": "+ Locatie toevoegen",
+      "addLocationButton": "Locatie toevoegen",
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "productDescription": {
+      "edited": "Aangepast voor deze offerte",
+      "label": "Productbeschrijving",
+      "matchesProduct": "Komt overeen met het product",
+      "productGone": "Product staat niet meer in de catalogus",
+      "useCurrent": "Huidige productbeschrijving gebruiken"
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingtarief voor {{region}}",
+      "badgeNoRegion": "Standaardbelastingtarief niet beschikbaar",
+      "totalsNote": "De belasting kon niet worden berekend voor sommige regels. Die regels tonen 0 belasting."
     },
     "image": {
       "afterSave": "De huidige productafbeelding wordt na het opslaan gebruikt.",
@@ -755,7 +771,6 @@
   },
   "quoteApproval": {
     "title": "Goedkeuringen van offertes",
-    "description": "Beoordeel offertes die wachten op goedkeuring van de manager voordat ze naar klanten kunnen worden verzonden.",
     "settings": {
       "label": "Goedkeuring vereist vóór verzending",
       "enabled": "Conceptoffertes moeten worden goedgekeurd voordat ze worden verzonden.",
@@ -799,7 +814,7 @@
       "description": "Gebruik Opslaan als sjabloon uit een offerte om uw eerste herbruikbare sjabloon te maken."
     },
     "actions": {
-      "createQuoteFromTemplate": "Offerte maken op basis van sjabloon",
+      "createQuoteFromTemplate": "Nieuwe offerte op basis van sjabloon",
       "delete": "Verwijderen",
       "editTemplate": "Sjabloon bewerken",
       "templateActions": "Sjabloonacties"
@@ -922,12 +937,8 @@
   },
   "templatesPage": {
     "title": "Offertelayouts",
-    "description": "Ontwerp de lay-outs die worden gebruikt om offerte-PDF's en voorbeelden weer te geven.",
     "actions": {
       "openMenu": "Menu openen"
-    },
-    "cards": {
-      "availableLayouts": "Beschikbare lay-outs"
     },
     "dialogs": {
       "deleteConfirm": "Weet u zeker dat u \"{{name}}\" wilt verwijderen?"

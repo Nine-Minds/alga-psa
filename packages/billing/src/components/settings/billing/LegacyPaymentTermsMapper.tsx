@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -68,28 +69,23 @@ export function LegacyPaymentTermsMapper({
   };
 
   return (
-    <div className="space-y-3 border-t border-border pt-4">
-      <div className="space-y-1">
-        <h3 className="font-semibold">
-          {t('namedTerms.legacyTitle', { defaultValue: 'Unrecognized legacy payment terms' })}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {t('namedTerms.legacyHelp', {
-            defaultValue:
-              'These values currently fall back to your default payment terms. Map them to an active term or clear them to inherit the default. Issued invoices are not changed.',
-          })}
-        </p>
-      </div>
-      <div className="space-y-2">
+    <SettingsPart
+      title={t('namedTerms.legacyTitle', { defaultValue: 'Unrecognized legacy payment terms' })}
+      help={t('namedTerms.legacyHelp', {
+        defaultValue:
+          'These values currently fall back to your default payment terms. Map them to an active term or clear them to inherit the default. Issued invoices are not changed.',
+      })}
+    >
+      <div className="space-y-block">
         {unrecognized.map((item, index) => {
           const selected = targets[item.value] ?? '';
           const isBusy = busyValue !== null;
           return (
             <div
               key={item.value}
-              className="flex flex-col gap-2 rounded-md border border-border bg-[rgb(var(--color-card))] p-3 sm:flex-row sm:items-end"
+              className="flex flex-col gap-toolbar rounded-md border border-border bg-[rgb(var(--color-card))] p-tile sm:flex-row sm:items-center"
             >
-              <div className="flex-1 space-y-1">
+              <div className="flex-1">
                 <div className="font-medium break-words">{item.value}</div>
                 <div className="text-xs text-muted-foreground">
                   {t('namedTerms.legacyCounts', {
@@ -99,18 +95,16 @@ export function LegacyPaymentTermsMapper({
                   })}
                 </div>
               </div>
-              <div className="flex flex-1 items-end gap-2">
-                <div className="flex-1">
-                  <CustomSelect
-                    id={`legacy-term-target-${index}`}
-                    label={t('namedTerms.legacyTargetLabel', { defaultValue: 'Map to' })}
-                    placeholder={t('namedTerms.legacyTargetPlaceholder', { defaultValue: 'Choose payment term...' })}
-                    options={targetOptions}
-                    value={selected}
-                    onValueChange={value => setTargets(prev => ({ ...prev, [item.value]: value }))}
-                    disabled={isBusy}
-                  />
-                </div>
+              <SettingsRow className="flex-1">
+                <CustomSelect
+                  id={`legacy-term-target-${index}`}
+                  label={t('namedTerms.legacyTargetLabel', { defaultValue: 'Map to' })}
+                  placeholder={t('namedTerms.legacyTargetPlaceholder', { defaultValue: 'Choose payment term...' })}
+                  options={targetOptions}
+                  value={selected}
+                  onValueChange={value => setTargets(prev => ({ ...prev, [item.value]: value }))}
+                  disabled={isBusy}
+                />
                 <Button
                   id={`legacy-term-map-${index}`}
                   type="button"
@@ -120,12 +114,12 @@ export function LegacyPaymentTermsMapper({
                 >
                   {t('namedTerms.legacyMapButton', { defaultValue: 'Map' })}
                 </Button>
-              </div>
+              </SettingsRow>
             </div>
           );
         })}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </div>
+    </SettingsPart>
   );
 }

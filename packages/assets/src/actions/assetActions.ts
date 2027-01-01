@@ -1498,9 +1498,6 @@ export async function deleteAssetRecord(
             await tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)
                 .where({ entity_type: 'asset', entity_id: asset_id })
                 .delete();
-            await tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)
-                .where({ alga_entity_type: 'asset', alga_entity_id: asset_id })
-                .delete();
             await tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)
                 .where({ asset_id })
                 .delete();
@@ -3437,7 +3434,24 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            const { context, asset } = await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            if (validatedData.entity_type === 'ticket') {
+                // The same rule as every other ticket asset link: an internal user, record-level read of the asset
+                // (unreadable answers 'Asset not found') and the asset's client equal to the ticket's client.
+                if (user.user_type !== 'internal') {
+                    throw new Error('Permission denied: Cannot create asset associations');
+                }
+                await assertAssetReadAllowedById(trx, tenant, context, validatedData.asset_id);
+                const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+                    .where({ ticket_id: validatedData.entity_id })
+                    .first('client_id');
+                if (!ticket) {
+                    throw new Error('Ticket not found');
+                }
+                if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+                    throw new Error('Asset does not belong to the ticket\'s client');
+                }
+            }
         });
     } catch (error) {
         console.error('Error creating asset association:', error);

@@ -2,7 +2,7 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
@@ -29,6 +29,8 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string; [name: string]: unknown }) =>
       (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
@@ -43,6 +45,9 @@ vi.mock('@radix-ui/react-dropdown-menu', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
   return {
     Root: Pass,
+    Group: Pass,
+    Sub: Pass,
+    RadioGroup: Pass,
     Trigger: Pass,
     Portal: Pass,
     Content: ({ children }: { children?: React.ReactNode }) => <div role="menu">{children}</div>,
@@ -86,6 +91,8 @@ const rows = [
 describe('WorkflowList row actions and draft badge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A list keeps its filters in the page address, so no test may see those of the one before.
+    window.history.replaceState(null, '', '/');
     actionMocks.listWorkflowDefinitionsPagedAction.mockResolvedValue({
       items: rows,
       totalItems: rows.length,
@@ -96,6 +103,41 @@ describe('WorkflowList row actions and draft badge', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('shows the heading, actions and filters before the list arrives, with unseen counts holding their place', async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    actionMocks.listWorkflowDefinitionsPagedAction.mockReturnValue(new Promise((done) => { resolve = done; }));
+    render(<WorkflowList headingSummary={<span>quota</span>} />);
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    const create = document.getElementById('create-workflow-btn');
+    const search = screen.getByPlaceholderText('Search workflows...');
+    expect(create).toBeInTheDocument();
+    expect(document.getElementById('workflow-list-loading')).toBeInTheDocument();
+    expect(screen.getByText('0 total').parentElement).toHaveClass('invisible');
+
+    resolve({ items: rows, totalItems: rows.length, counts: { total: rows.length, active: 3, draft: 1, paused: 1 } });
+    await waitFor(() => expect(screen.getByText('Just published')).toBeInTheDocument());
+
+    // The same elements, not a second set drawn in the place of a skeleton.
+    expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+    expect(document.getElementById('create-workflow-btn')).toBe(create);
+    expect(screen.getByPlaceholderText('Search workflows...')).toBe(search);
+    expect(screen.getByText('4 total').parentElement).not.toHaveClass('invisible');
+  });
+
+  it('ignores the answer to an older filter when a newer one is on its way', async () => {
+    let resolveOld: (value: unknown) => void = () => undefined;
+    actionMocks.listWorkflowDefinitionsPagedAction.mockReturnValueOnce(new Promise((done) => { resolveOld = done; }));
+    render(<WorkflowList />);
+    fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
+    await waitFor(() => expect(screen.getByText('Just published')).toBeInTheDocument());
+
+    resolveOld({ items: [{ ...rows[0], workflow_id: 'wf-old', name: 'Old answer' }], totalItems: 1, counts: { total: 1, active: 1, draft: 0, paused: 0 } });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.queryByText('Old answer')).not.toBeInTheDocument();
+    expect(screen.getByText('Just published')).toBeInTheDocument();
+  });
 
   it('renders a row menu (not a second selection checkbox) in the Actions column', async () => {
     render(<WorkflowList onRunWorkflow={vi.fn()} />);
@@ -115,6 +157,23 @@ describe('WorkflowList row actions and draft badge', () => {
     expect(document.getElementById('workflow-list-unpublished-changes-wf-fresh')).not.toBeInTheDocument();
     expect(document.getElementById('workflow-list-unpublished-changes-wf-draft')).not.toBeInTheDocument();
     expect(screen.queryByText(/Draft: v/)).not.toBeInTheDocument();
+  });
+
+  it('takes the filters along in the link to a workflow', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<WorkflowList />);
+      fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
+      await act(async () => { await vi.runOnlyPendingTimersAsync(); });
+
+      expect(actionMocks.listWorkflowDefinitionsPagedAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'edited' }),
+      );
+      expect(screen.getByRole('link', { name: 'Edited after publish' }))
+        .toHaveAttribute('href', `/msp/workflow-editor/wf-edited?returnFilters=${encodeURIComponent(encodeURIComponent('search=edited'))}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers Run for published workflows when the host can start runs, disabled while paused', async () => {

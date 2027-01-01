@@ -6,13 +6,15 @@
       "security": "Sekuriteit",
       "sso": "Enkelaanmelding",
       "apiKeys": "API-sleutels",
+      "apiAndMcp": "API en MCP",
       "notifications": "Kennisgewings",
       "calendar": "Kalender",
       "keyboardShortcuts": "Sleutelbordkortpaaie",
       "equipment": "Toerusting"
     },
     "basicInfo": {
-      "title": "Basiese inligting"
+      "title": "Basiese inligting",
+      "description": "U naam en kontakbesonderhede soos ander dit sien, die e-posadres waarmee u aanmeld, en die tydsone wat bepaal vir watter dag u tydinskrywings tel."
     },
     "fields": {
       "firstName": {
@@ -36,6 +38,7 @@
     },
     "notifications": {
       "title": "Kennisgewingvoorkeure",
+      "description": "Kies watter kennisgewings u per e-pos en watter u in die toepassing ontvang. Dit verander slegs u eie kennisgewings.",
       "viewSwitcher": {
         "email": "E-pos",
         "internal": "Intern"
@@ -61,6 +64,7 @@
     },
     "changePassword": {
       "title": "Verander wagwoord",
+      "description": "Kies ’n nuwe wagwoord om mee aan te meld. U het u huidige wagwoord nodig om dit te verander.",
       "current": "Huidige wagwoord",
       "new": "Nuwe wagwoord",
       "confirm": "Bevestig nuwe wagwoord",
@@ -81,10 +85,14 @@
         "title": "Kalender",
         "description": "Kalenderinstellings word gelaai..."
       }
+    },
+    "equipment": {
+      "description": "Die bates, lisensieplekke en bykomstighede wat aan u toegewys is, en die komponente wat daarin geïnstalleer is."
     }
   },
   "security": {
     "title": "Sekuriteitsinstellings",
+    "description": "Bestuur rolle, toestemmings, aanmelding en API-toegang vir u span.",
     "tabs": {
       "roles": "Rolle",
       "sessions": "Sessies",
@@ -93,6 +101,7 @@
       "userRoles": "Gebruikersrolle",
       "policies": "Beleide",
       "apiKeys": "API-sleutels",
+      "apiAndMcp": "API en MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Gebruikersvoorsiening",
       "servicePrincipals": "Diensidentiteite"
@@ -144,6 +153,7 @@
       },
       "health": {
         "title": "Verbindingstatus",
+        "description": "Wanneer Microsoft Entra laas ’n versoek gestuur het, wanneer ’n versoek laas geslaag het, en wanneer die huidige token geskep is.",
         "lastRequest": "Laaste gestaafde versoek",
         "lastSuccess": "Laaste sukses",
         "tokenAge": "Huidige toegangsteken geskep",
@@ -161,6 +171,7 @@
       },
       "links": {
         "title": "Bestuurde gebruikers",
+        "description": "Gebruikers wie se toegang hul Microsoft Entra-rekening volg. As u ’n gebruiker ontkoppel, eindig dit en bly die huidige toegang soos dit is.",
         "user": "Alga-gebruiker",
         "directory": "Gidsidentiteit",
         "state": "Toestand",
@@ -235,8 +246,8 @@
     },
     "sessions": {
       "title": "Alle gebruikersessies",
+      "description": "Almal wat nou aangemeld is, u eie gebruikers en gebruikers van die kliënteportaal. As u ’n sessie herroep, word daardie persoon op daardie toestel afgemeld.",
       "filters": {
-        "search": "Soek",
         "searchPlaceholder": "Soek volgens naam, e-posadres, toestel of IP-adres...",
         "user": "Gebruiker",
         "allUsers": "Alle gebruikers",
@@ -245,9 +256,7 @@
         "userType": "Gebruikerstipe",
         "allTypes": "Alle tipes",
         "from": "Vanaf",
-        "to": "Tot",
-        "selectDate": "Kies datum",
-        "reset": "Stel terug"
+        "to": "Tot"
       },
       "loginMethods": {
         "password": "Wagwoord",
@@ -839,6 +848,7 @@
       },
       "generate": {
         "title": "Genereer API-sleutel",
+        "sectionDescription": "Met ’n sleutel kan ’n skrip of ’n ander program die API namens u gebruik, met u toestemmings. Die sleutel word slegs een keer gewys, direk nadat u dit genereer.",
         "description": "Beskrywing",
         "descriptionPlaceholder": "bv. API-sleutel vir ontwikkeling",
         "expiration": "Vervaldatum (opsioneel)",
@@ -847,14 +857,14 @@
       },
       "list": {
         "title": "U API-sleutels",
+        "description": "Die sleutels wat u gegenereer het. ’n Sleutel wat u deaktiveer, gee nie meer toegang tot die API nie.",
         "searchPlaceholder": "Soek volgens beskrywing",
         "filters": {
           "allStatuses": "Alle statusse",
           "active": "Aktief",
           "inactive": "Onaktief",
           "lastUsedAfter": "Laas gebruik ná",
-          "expiresBefore": "Verval voor",
-          "reset": "Stel terug"
+          "expiresBefore": "Verval voor"
         },
         "columns": {
           "description": "Beskrywing",
@@ -883,6 +893,7 @@
       },
       "admin": {
         "title": "Bestuur van API-sleutels",
+        "description": "Die API-sleutels van alle gebruikers. U kan ’n sleutel deaktiveer of dit sy eie versoeklimiet gee.",
         "searchPlaceholder": "Soek volgens gebruiker of beskrywing",
         "columns": {
           "user": "Gebruiker"
@@ -891,6 +902,33 @@
           "loadFailed": "Die API-sleutels kon nie gelaai word nie. Maak seker dat u administrateurregte het.",
           "deactivateFailed": "Die API-sleutel kon nie gedeaktiveer word nie. Maak seker dat u administrateurregte het."
         }
+      }
+    },
+    "mcpConnections": {
+      "title": "Gekoppelde MCP-kliënte",
+      "description": "Die KI-toepassings wat gebruikers via MCP aan AlgaPSA gekoppel het. Elke toepassing werk met sy eienaar se toegangsregte. Die datum van laaste aktiwiteit is ’n benadering: dit wys wanneer die toepassing laas sy toegang hernu het.",
+      "searchPlaceholder": "Soek volgens eienaar of toepassing",
+      "columns": {
+        "owner": "Eienaar",
+        "app": "Toepassing",
+        "host": "Gasheer",
+        "connected": "Gekoppel",
+        "lastActive": "Laas aktief (ong.)",
+        "actions": "Aksies"
+      },
+      "inactiveOwner": "Onaktief",
+      "unknownOwner": "Onbekende eienaar",
+      "neverActive": "Nooit",
+      "empty": "Geen gekoppelde kliënte nie.",
+      "disconnect": "Ontkoppel",
+      "subscriptionsLink": "Bekyk MCP-intekeninge",
+      "dialog": {
+        "title": "Ontkoppel kliënt",
+        "message": "Ontkoppel “{{app}}”? Hierdie verbinding behoort aan {{owner}}. Toegang verval onmiddellik en die kliënt se gebeurtenisintekeninge word ook uitgevee. Om weer te koppel, moet die eienaar die toepassing weer magtig."
+      },
+      "errors": {
+        "loadFailed": "Verbindings kon nie gelaai word nie.",
+        "disconnectFailed": "Ontkoppeling het misluk."
       }
     }
   },
@@ -972,6 +1010,10 @@
       "invalidExpiration": "Kies ’n geldige vervaldatum vir hierdie API-sleutel.",
       "notFound": "Die API-sleutel is nie gevind nie.",
       "rateLimitsPositive": "API-versoeklimiete moet positiewe heelgetalle wees."
+    },
+    "mcpConnections": {
+      "internalOnly": "Toegang geweier. Slegs interne gebruikers mag MCP-verbindings bestuur.",
+      "notFound": "Die verbinding is nie gevind nie."
     },
     "webhooks": {
       "invalidInput": "Gaan die webhookinstellings na en probeer weer.",

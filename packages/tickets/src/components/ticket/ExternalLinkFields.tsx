@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ExternalSystemDefinition } from '@alga-psa/types';
-import { renderExternalLinkUrl } from '../../lib/externalSystems';
+import { externalRealmFromUrl, renderExternalLinkUrl } from '../../lib/externalSystems';
 import type { ExternalSystemOption } from '../../actions/externalLinks/externalLinkActions';
 
 /**
@@ -115,15 +115,32 @@ export function ExternalLinkFields({
     [selectedSystem, value],
   );
 
+  // Fills the site from the URL while the user has not typed one. A value filled here keeps following
+  // the URL, so replacing the URL cannot leave the previous record's site behind.
+  const filledRealm = useRef<string | null>(null);
+  const changeIdentity = (patch: Partial<ExternalLinkFieldsValue>) => {
+    const next = { ...value, ...patch };
+    const typed = next.realm.trim() !== '' && next.realm !== filledRealm.current;
+    if (lockIdentity || typed) return onChange(patch);
+    const system = systems.find((candidate) => candidate.key === next.system) ?? null;
+    const fromUrl = externalRealmFromUrl(system as unknown as ExternalSystemDefinition | null, {
+      external_id: next.externalId,
+      url: next.url,
+    });
+    const realm = fromUrl ?? (next.url.trim() ? '' : next.realm);
+    filledRealm.current = realm || null;
+    onChange(realm === next.realm ? patch : { ...patch, realm });
+  };
+
   return (
     <>
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-system`}>{t('externalLinks.fields.system', 'System')}</Label>
         <CustomSelect
           id={`${id}-system`}
           options={systemOptions}
           value={value.system}
-          onValueChange={(next) => onChange({ system: next })}
+          onValueChange={(next) => changeIdentity({ system: next })}
           placeholder={
             systemsLoading
               ? t('externalLinks.fields.loadingSystems', 'Loading systems...')
@@ -134,36 +151,39 @@ export function ExternalLinkFields({
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-external-id`}>{t('externalLinks.fields.externalId', 'External ID')}</Label>
         <Input
           id={`${id}-external-id`}
           value={value.externalId}
-          onChange={(event) => onChange({ externalId: event.target.value })}
+          onChange={(event) => changeIdentity({ externalId: event.target.value })}
           disabled={disabled || lockIdentity}
           placeholder={t('externalLinks.fields.externalIdPlaceholder', 'e.g. 42 or 1234567890')}
         />
       </div>
 
       {realmField ? (
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-realm`}>{realmField.label}</Label>
           <Input
             id={`${id}-realm`}
             value={value.realm}
-            onChange={(event) => onChange({ realm: event.target.value })}
+            onChange={(event) => {
+              filledRealm.current = null;
+              onChange({ realm: event.target.value });
+            }}
             disabled={disabled || lockIdentity}
           />
         </div>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-url`}>{t('externalLinks.fields.url', 'URL')}</Label>
         <Input
           id={`${id}-url`}
           type="url"
           value={value.url}
-          onChange={(event) => onChange({ url: event.target.value })}
+          onChange={(event) => changeIdentity({ url: event.target.value })}
           disabled={disabled}
           placeholder={
             (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
@@ -184,7 +204,7 @@ export function ExternalLinkFields({
       </div>
 
       {showTitle ? (
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-title`}>{t('externalLinks.fields.title', 'Title')}</Label>
           <Input
             id={`${id}-title`}
