@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DOCS, message, useXero } from './harness';
+import { DOCS, message, setupXero } from './harness';
 
-const xero = useXero();
+const xero = setupXero();
 const contacts = async (query = '') => (await xero.api('GET', `/Contacts${query}`)).body.Contacts;
 const save = (contact: Record<string, unknown>, method = 'POST', path = '/Contacts') =>
   xero.api(method, path, { Contacts: [contact] });

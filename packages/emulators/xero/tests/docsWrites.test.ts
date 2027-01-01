@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DOCS, message, useXero } from './harness';
+import { DOCS, message, setupXero } from './harness';
 
-const xero = useXero();
+const xero = setupXero();
 const line = (extra: Record<string, unknown> = {}) => ({ Description: 'Line', Quantity: 1, UnitAmount: 100, ...extra });
 const body = (extra: Record<string, unknown> = {}) => ({
   Type: 'ACCREC', Contact: { ContactID: xero.contactId }, LineItems: [line()], ...extra,

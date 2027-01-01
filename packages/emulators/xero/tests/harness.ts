@@ -31,7 +31,7 @@ const read = async (response: Response): Promise<Reply> => {
 };
 
 /** One emulator per file, reset and connected afresh for each test. */
-export function useXero(): XeroHarness {
+export function setupXero(): XeroHarness {
   let host: EmulatorHost;
   let admin: string;
   const harness = { clientId: 'docs-app' } as XeroHarness;

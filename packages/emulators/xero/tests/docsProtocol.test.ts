@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { HostEnv } from '@alga-psa/emulator-host';
 import { XeroEmulatorCore } from '../src/core';
-import { DOCS, useXero } from './harness';
+import { DOCS, setupXero } from './harness';
 
-const xero = useXero();
+const xero = setupXero();
 const body = (extra: Record<string, unknown> = {}) => ({ Invoices: [{
   Type: 'ACCREC', Contact: { ContactID: xero.contactId },
   LineItems: [{ Description: 'Line', Quantity: 1, UnitAmount: 100 }], ...extra,

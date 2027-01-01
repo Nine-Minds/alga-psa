@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sortRecords } from '../src/present';
-import { DOCS, epoch, httpDate, useXero } from './harness';
+import { DOCS, epoch, httpDate, setupXero } from './harness';
 
-const xero = useXero();
+const xero = setupXero();
 const get = (path: string, headers?: Record<string, string>) => xero.api('GET', path, undefined, headers);
 const numbers = (reply: { body: any }) => reply.body.Invoices.map((invoice: any) => invoice.InvoiceNumber);
 const seed = (count: number, extra: Record<string, unknown> = {}) => Promise.all(Array.from({ length: count }, (_, index) =>
