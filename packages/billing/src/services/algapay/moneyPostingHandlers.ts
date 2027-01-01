@@ -1879,9 +1879,10 @@ async function applyReversalCorrection(
       { legId: matchedRefund?.attempt.leg_id, commandId: input.legacyRefundCommandId })
     : cumulativeReversed;
   if (isOverReversal || (originalAmountMinor > 0 && committed > originalAmountMinor)) {
+    const amountText = (minor: number) => `${minorUnitsToPlainDecimalText(minor, 'en-US', currency)} ${currency}`;
     const detail = isOverReversal
-      ? `Cumulative reversals (${cumulativeReversed} ${currency}) for original transaction ${input.originalTransactionId} exceeded original payment (${originalAmountMinor} ${currency}).`
-      : `Reversals, refund credit and outstanding refunds (${committed} ${currency}) for original transaction ${input.originalTransactionId} exceeded original payment (${originalAmountMinor} ${currency}). Issued credit was not changed.`;
+      ? `Cumulative reversals (${amountText(cumulativeReversed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}).`
+      : `Reversals, refund credit and outstanding refunds (${amountText(committed)}) for original transaction ${input.originalTransactionId} exceeded original payment (${amountText(originalAmountMinor)}). Issued credit was not changed.`;
     await recordBothDiscrepancies(ctx, {
       dedupeKey: `reversal_mismatch:${input.transactionId}`,
       conflictKind: 'reversal_mismatch',

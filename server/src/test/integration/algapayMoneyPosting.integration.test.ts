@@ -993,11 +993,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }, options.collectionEnabled ?? true);
     }
 
-    function sendReturn(f: Settled, amount: number, collectionEnabled = true) {
+    function sendReturn(f: Settled, amount: number, collectionEnabled = true, currency = 'USD') {
       return send(f, 'payment.returned', {
         payment_id: f.payment.payment_id, transaction_id: `txn_return_${randomUUID()}`,
         allocation_id: `alloc_return_${randomUUID()}`, original_transaction_id: f.payment.transaction_id,
-        attempt_id: null, method: 'ach_debit', amount, net_amount: amount, currency: 'USD', fee_amount: 0,
+        attempt_id: null, method: 'ach_debit', amount, net_amount: amount, currency, fee_amount: 0,
         return_code: 'R01', return_reason: 'Insufficient funds',
       }, collectionEnabled);
     }
@@ -1251,7 +1251,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await sendReturn(off, 50000, false);
       expect(await amounts(off)).toEqual([-50000, -10000, 50000]);
       // Only the pre-existing cumulative over-reversal check still applies.
-      expect((await reviews(off)).map(row => row.conflict_kind)).toEqual(['reversal_mismatch']);
+      const [mismatch, ...others] = await reviews(off);
+      expect(others).toEqual([]);
+      expect(mismatch.conflict_kind).toBe('reversal_mismatch');
+      expect(Number(mismatch.expected_amount_minor)).toBe(50000);
+      expect(Number(mismatch.actual_amount_minor)).toBe(60000);
+      expect(mismatch.detail).toMatch(
+        /^Cumulative reversals \(600\.00 USD\) for original transaction \S+ exceeded original payment \(500\.00 USD\)\.$/,
+      );
       expect(await holds(off)).toEqual([]);
 
       const f = await scenario();
@@ -1263,6 +1270,21 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await expect(resolveAlgaPayReviewDiscrepancyAction({ discrepancyId: row.discrepancy_id, resolutionNote: 'x' }))
         .resolves.not.toHaveProperty('discrepancy');
       expect(await holds(f)).toEqual([held.transaction_id]);
+    });
+
+    it('shows zero-decimal over-reversal amounts without decimals in the review item', async () => {
+      const f = await scenario();
+      await db('invoices').where({ tenant: f.tenant, invoice_id: f.invoiceId }).update({ currency_code: 'JPY' });
+      await db('algapay_transaction_identities')
+        .where({ tenant: f.tenant, connection_id: f.connectionId, transaction_id: f.payment.transaction_id })
+        .update({ currency_code: 'JPY' });
+
+      await expect(sendReturn(f, 60000, true, 'JPY')).resolves.toEqual({ status: 'applied' });
+
+      const [mismatch] = await reviews(f);
+      expect(mismatch.detail).toMatch(
+        /^Cumulative reversals \(60000 JPY\) for original transaction \S+ exceeded original payment \(50000 JPY\)\.$/,
+      );
     });
 
     it('keeps failed payments, ACH returns and lost disputes on their correction paths', async () => {
@@ -1536,8 +1558,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }
       // 50000 returned + 5000 issued credit + 10000 still reserved for cash.
       expect(flagged).toEqual([expect.objectContaining({ conflict_kind: 'reversal_mismatch', status: 'open' })]);
+      expect(Number(flagged[0].expected_amount_minor)).toBe(50000);
       expect(Number(flagged[0].actual_amount_minor)).toBe(65000);
-      expect(flagged[0].detail).toContain('Issued credit was not changed');
+      expect(flagged[0].detail).toMatch(
+        /^Reversals, refund credit and outstanding refunds \(650\.00 USD\) for original transaction \S+ exceeded original payment \(500\.00 USD\)\. Issued credit was not changed\.$/,
+      );
       await db('algapay_reconciliation_discrepancies').where({ tenant: a.tenant }).update({ status: 'resolved' });
       await expect(db.transaction(trx => readAlgaPayLegacyRefundCapacity(trx, a.tenant, {
         invoiceId: a.invoiceId, connectionId: a.connectionId,
