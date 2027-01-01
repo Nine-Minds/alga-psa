@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setTicketUpdateEventBusLoaderForTests } from '../lib/liveUpdates';
 
 let currentUser: any;
 
@@ -381,6 +382,15 @@ function buildTrx(params: {
   trx.raw = vi.fn(async () => ({ rows: [{ comment_id: 'comment-1', thread_id: 'thread-1' }] }));
   return trx;
 }
+
+beforeEach(() => {
+  setTicketUpdateEventBusLoaderForTests(async () => ({
+    getSharedRedisClient: vi.fn(async () => ({
+      publish: publishRedisMock,
+      disconnect: disconnectRedisMock,
+    })),
+  }));
+});
 
 describe('status-after-posting: comment + status in one transaction', () => {
   beforeEach(() => {
