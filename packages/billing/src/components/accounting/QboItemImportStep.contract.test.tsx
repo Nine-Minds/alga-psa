@@ -188,6 +188,18 @@ describe('QboItemImportStep contracts', () => {
     expect(screen.getByText(/categories are not imported/i)).toBeInTheDocument();
   });
 
+  it('shows the permission notice and retains the visible changes when costs are hidden', async () => {
+    previewQboItemImportMock.mockResolvedValue({ ...previewFixture, costsHidden: true });
+    render(<QboItemImportStep />);
+    const previewButton = await screen.findByRole('button', { name: /preview import/i });
+    await selectServiceType();
+    fireEvent.click(previewButton);
+
+    expect(await screen.findByText('Your permissions hide cost information in this preview.')).toBeInTheDocument();
+    expect(screen.getByText(/^Rate: 15\.00 → 19\.99$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Cost:/)).not.toBeInTheDocument();
+  });
+
   it('names every imported field and QuickBooks item type, and formats amounts and yes/no values', async () => {
     const preview = await previewQboItemImportMock();
     const updateRow = preview.rows.find((row: { action: string }) => row.action === 'update');
@@ -203,7 +215,7 @@ describe('QboItemImportStep contracts', () => {
             { field: 'default_rate', from: 150000, to: 199900 },
             { field: 'sku', from: null, to: 'W-1' },
             { field: 'description', from: '', to: 'Text' },
-            { field: 'cost', from: null, to: 750 },
+            { field: 'cost', from: null, to: 0 },
             { field: 'is_active', from: true, to: false },
             { field: 'brand_new', from: 'a', to: 'b' },
           ],
@@ -220,7 +232,8 @@ describe('QboItemImportStep contracts', () => {
     expect(screen.getByText('Rate: 1,500.00 → 1,999.00')).toBeInTheDocument();
     expect(screen.getByText('SKU: — → W-1')).toBeInTheDocument();
     expect(screen.getByText('Description: — → Text')).toBeInTheDocument();
-    expect(screen.getByText('Cost: — → 7.50')).toBeInTheDocument();
+    expect(screen.getByText('Cost: — → 0.00')).toBeInTheDocument();
+    expect(screen.queryByText('Your permissions hide cost information in this preview.')).not.toBeInTheDocument();
     expect(screen.getByText('Active: Yes → No')).toBeInTheDocument();
     expect(screen.getByText('brand_new: a → b')).toBeInTheDocument();
     expect(screen.getByText('Non-inventory')).toBeInTheDocument();

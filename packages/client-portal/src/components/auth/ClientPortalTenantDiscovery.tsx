@@ -8,6 +8,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Mail } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import toast from 'react-hot-toast';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface ClientPortalTenantDiscoveryProps {
   /** Server action that emails per-organization login links; bound by the page (it needs @alga-psa/email). */
@@ -64,10 +65,10 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
 
   if (isSubmitted) {
     return (
-      <div className="min-h-screen auth-page-surface flex items-center justify-center p-8">
-        <Card className="max-w-md w-full bg-white shadow-xl">
-          <CardHeader className="space-y-1">
-            <div className="flex justify-center mb-4">
+      <PublicPage className="auth-page-surface">
+        <Card className="bg-white shadow-xl">
+          <CardHeader className="space-y-fact">
+            <div className="flex justify-center mb-head">
               <div className="bg-success/10 rounded-full p-3">
                 <Mail className="w-8 h-8 text-success" />
               </div>
@@ -79,10 +80,10 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
               {t('auth.tenantDiscovery.sent.description', "If an account exists with that email address, we've sent you login links for each organization you have access to.")}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-field">
             <div className="text-sm text-gray-600 text-center">
-              <p className="mb-2">{t('auth.tenantDiscovery.sent.noEmailReceived', "Didn't receive an email?")}</p>
-              <ul className="list-disc list-inside text-left space-y-1">
+              <p className="mb-head">{t('auth.tenantDiscovery.sent.noEmailReceived', "Didn't receive an email?")}</p>
+              <ul className="list-disc list-inside text-left space-y-fact">
                 <li>{t('auth.tenantDiscovery.sent.checkSpam', 'Check your spam folder')}</li>
                 <li>{t('auth.tenantDiscovery.sent.verifyAddress', 'Verify the email address is correct')}</li>
                 <li>{t('auth.tenantDiscovery.sent.contactSupport', "Contact your organization's support team")}</li>
@@ -101,15 +102,15 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   return (
-    <div className="min-h-screen auth-page-surface flex flex-col items-center justify-center p-8 gap-4">
+    <PublicPage className="auth-page-surface">
       {notice}
-      <Card className="max-w-md w-full bg-white shadow-xl">
-        <CardHeader className="space-y-1">
+      <Card className="bg-white shadow-xl">
+        <CardHeader className="space-y-title">
           <CardTitle className="text-2xl font-bold text-center">
             {t('auth.tenantDiscovery.title', 'Find your organization')}
           </CardTitle>
@@ -118,8 +119,8 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form id="tenant-discovery-form" onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
+          <form id="tenant-discovery-form" onSubmit={handleSubmit} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="tenant-discovery-email">{t('auth.tenantDiscovery.emailLabel', 'Email address')}</Label>
               <Input
                 id="tenant-discovery-email"
@@ -141,25 +142,25 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
             >
               {isSubmitting ? (
                 <>
-                  <Mail className="w-4 h-4 mr-2 animate-pulse" />
+                  <Mail className="w-4 h-4 mr-toolbar animate-pulse" />
                   {t('auth.tenantDiscovery.submitting', 'Sending...')}
                 </>
               ) : (
                 <>
-                  <Mail className="w-4 h-4 mr-2" />
+                  <Mail className="w-4 h-4 mr-toolbar" />
                   {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}
             </Button>
           </form>
 
-          <div className="mt-6 pt-6 border-t text-center">
+          <div className="mt-block pt-block border-t text-center">
             <a href="/auth/msp/signin" className="text-sm text-gray-600 hover:text-indigo-600">
               {t('auth.mspStaffLogin', 'MSP staff? Login here →')}
             </a>
           </div>
         </CardContent>
       </Card>
-    </div>
+    </PublicPage>
   );
 }

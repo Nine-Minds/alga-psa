@@ -3,9 +3,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -102,12 +102,12 @@ function BreachDrill({
     };
   }, [dimension, dimensionId, range, t]);
 
-  if (error) return <p className="px-4 py-3 text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
-  if (!result) return <Skeleton className="m-3 h-16" />;
+  if (error) return <p className="p-tile text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
+  if (!result) return <Skeleton className="mx-tile-x my-tile-y h-16" />;
   const rows = result.rows;
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-3 text-sm text-[rgb(var(--color-text-500))]">
+      <p className="p-tile text-sm text-[rgb(var(--color-text-500))]">
         {t('slaBreach.empty.noBreachedTickets', { defaultValue: 'No breached tickets in this window.' })}
       </p>
     );
@@ -116,7 +116,7 @@ function BreachDrill({
   return (
     <>
     {result.truncated && (
-      <p className="px-4 pt-3 text-xs text-[rgb(var(--color-text-500))]" id="sla-breach-drill-truncated">
+      <p className="px-tile-x pt-tile-y text-xs text-[rgb(var(--color-text-500))]" id="sla-breach-drill-truncated">
         {t('slaBreach.detail.truncatedNotice', {
           defaultValue:
             'Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all.',
@@ -127,16 +127,16 @@ function BreachDrill({
     <table className="min-w-full text-sm">
       <thead>
         <tr>
-          <th className="px-4 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.ticket', { defaultValue: 'Ticket' })}
           </th>
-          <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.client', { defaultValue: 'Client' })}
           </th>
-          <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.priority', { defaultValue: 'Priority' })}
           </th>
-          <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.breached', { defaultValue: 'Breached' })}
           </th>
         </tr>
@@ -144,7 +144,7 @@ function BreachDrill({
       <tbody>
         {rows.map((row) => (
           <tr key={row.ticketId}>
-            <td className="px-4 py-2">
+            <td className="px-tile-x py-list-row">
               <Link
                 id={`sla-breach-ticket-${row.ticketId}`}
                 href={`/msp/tickets/${row.ticketId}`}
@@ -154,9 +154,9 @@ function BreachDrill({
               </Link>
               {row.title ? <span className="ml-2 text-[rgb(var(--color-text-600))]">{row.title}</span> : null}
             </td>
-            <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">{row.clientName ?? ''}</td>
-            <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">{row.priorityName ?? ''}</td>
-            <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{row.clientName ?? ''}</td>
+            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{row.priorityName ?? ''}</td>
+            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
               {[
                 row.responseBreached ? t('slaBreach.columns.response', { defaultValue: 'Response' }) : null,
                 row.resolutionBreached ? t('slaBreach.columns.resolution', { defaultValue: 'Resolution' }) : null,
@@ -284,8 +284,8 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
   const emptyMessage = t('slaBreach.empty.noRows', { defaultValue: 'No SLA outcomes recorded in this window.' });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-block">
+      <div className="flex flex-col gap-toolbar md:flex-row md:items-end md:justify-between">
         <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
           {t('slaBreach.description', {
             defaultValue:
@@ -294,24 +294,22 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         </p>
         {/* Which roster the rates are cut by: the report's own control, not a window, so it sits in the
             pane rather than competing with the hub's header. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="sla-breach-dimension-technician"
-            size="sm"
-            variant={dimension === 'technician' ? 'default' : 'outline'}
-            onClick={() => setDimension('technician')}
-          >
-            {t('slaBreach.columns.technician', { defaultValue: 'Technician' })}
-          </Button>
-          <Button
-            id="sla-breach-dimension-client"
-            size="sm"
-            variant={dimension === 'client' ? 'default' : 'outline'}
-            onClick={() => setDimension('client')}
-          >
-            {t('slaBreach.columns.client', { defaultValue: 'Client' })}
-          </Button>
-        </div>
+        <ViewSwitcher
+          currentView={dimension}
+          onChange={setDimension}
+          options={[
+            {
+              value: 'technician',
+              label: t('slaBreach.columns.technician', { defaultValue: 'Technician' }),
+              id: 'sla-breach-dimension-technician',
+            },
+            {
+              value: 'client',
+              label: t('slaBreach.columns.client', { defaultValue: 'Client' }),
+              id: 'sla-breach-dimension-client',
+            },
+          ]}
+        />
       </div>
 
       {error ? (
@@ -321,7 +319,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
       ) : !report ? (
         <Skeleton className="h-72" />
       ) : report.rows.length === 0 ? (
-        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-tile-x py-tile-y text-sm text-[rgb(var(--color-text-500))]">
           {emptyMessage}
         </p>
       ) : (
@@ -329,16 +327,16 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
           <table id="sla-breach-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
                   {csvLabels.dimension}
                 </th>
-                <th className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {csvLabels.tickets}
                 </th>
-                <th className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {t('slaBreach.columns.responseBreachRate', { defaultValue: 'Response breach rate' })}
                 </th>
-                <th className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {t('slaBreach.columns.resolutionBreachRate', { defaultValue: 'Resolution breach rate' })}
                 </th>
               </tr>
@@ -350,11 +348,11 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                 return (
                   <Fragment key={key}>
                     <tr className="hover:bg-[rgb(var(--color-border-50))]">
-                      <td className="px-4 py-3">
+                      <td className="px-tile-x py-list-row">
                         <button
                           type="button"
                           id={`sla-breach-row-${key}`}
-                          className="flex items-center gap-2 text-left"
+                          className="flex items-center gap-toolbar text-left"
                           aria-expanded={isExpanded}
                           onClick={() => toggle(key)}
                         >
@@ -368,13 +366,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-3 text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                      <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                         {row.ticketCount}
                       </td>
-                      <td className="px-3 py-3 text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
                         <RateCell outcome={row.response} t={t} />
                       </td>
-                      <td className="px-3 py-3 text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
                         <RateCell outcome={row.resolution} t={t} />
                       </td>
                     </tr>
@@ -389,14 +387,14 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                 );
               })}
               <tr className="bg-[rgb(var(--color-border-100))]">
-                <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
-                <td className="px-3 py-3 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+                <td className="px-tile-x py-list-row font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
+                <td className="px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
                   {report.totals.ticketCount}
                 </td>
-                <td className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-900))]">
+                <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
                   <RateCell outcome={report.totals.response} t={t} />
                 </td>
-                <td className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-900))]">
+                <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
                   <RateCell outcome={report.totals.resolution} t={t} />
                 </td>
               </tr>

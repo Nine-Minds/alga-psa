@@ -749,7 +749,7 @@ const WorkflowTicketPicker: React.FC<{
   const placeholder = field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('automation.actionInput.fallbacks.ticketSearchPlaceholder', { defaultValue: 'Search tickets by number or title' });
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <Input
         id={`${idPrefix}-literal-ticket-search`}
         value={search}

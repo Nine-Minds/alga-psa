@@ -38,6 +38,8 @@ export interface QboItemImportOptions {
   defaults: Omit<QboItemImportDefaults, 'currencyCode'>;
 }
 
+type PreviewFields = NonNullable<ItemResolution['fields']>;
+
 export interface QboItemImportPreviewRow {
   qboItemId: string;
   qboName: string;
@@ -45,13 +47,14 @@ export interface QboItemImportPreviewRow {
   qboType: QboItem['Type'];
   action: ItemResolution['action'];
   matchedServiceId: string | null;
-  fields: ItemResolution['fields'] | null;
+  fields: (Omit<PreviewFields, 'cost'> & Partial<Pick<PreviewFields, 'cost'>>) | null;
   fieldChanges: ItemResolution['fieldChanges'] | null;
   flags: ItemResolution['flags'];
   reason: string | null;
 }
 
 export interface QboItemImportPreview {
+  costsHidden?: true;
   realm: string;
   currencyCode: string;
   totalQboItems: number;

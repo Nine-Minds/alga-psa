@@ -12,6 +12,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { Button } from '@alga-psa/ui/components/Button';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useTranslation } from '../../../lib/i18n/client';
+import { FormFieldBoundary, useFormFieldButton } from '../../FormFieldContext';
 
 interface BoardPickerProps {
   id?: string;
@@ -38,6 +39,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
   "data-automation-type": dataAutomationType = 'picker'
 }) => {
   const { t } = useTranslation('common');
+  const field = useFormFieldButton(id);
   const resolvedPlaceholder = placeholder ?? t('pickers.selectBoard', { defaultValue: 'Select board' });
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -188,6 +190,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
             aria-expanded={isOpen}
             aria-controls={`${id}-boards-listbox`}
             {...withDataAutomationId({ id })}
+            {...field.aria}
             data-automation-type={dataAutomationType}
           >
             <span className={`flex-1 text-left ${!selectedBoardId ? 'text-gray-400' : ''}`}>
@@ -218,6 +221,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
               // Calling it manually here causes conflicts with the trigger's own toggle logic.
             }}
           >
+            <FormFieldBoundary>
             <div className="p-3 space-y-3">
               <div className="w-full">
                 <CustomSelect
@@ -272,6 +276,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                 ))
               )}
             </div>
+            </FormFieldBoundary>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

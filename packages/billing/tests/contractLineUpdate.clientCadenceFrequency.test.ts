@@ -84,7 +84,7 @@ vi.mock('../src/lib/billing/contractLineWindow', async (importOriginal) => ({
 const trx: any = (table: string) => {
   if (table === 'contracts' || table === 'client_contracts') {
     const builder: any = {};
-    builder.where = vi.fn(() => builder);
+    builder.where = builder.orderBy = vi.fn(() => builder);
     builder.first = vi.fn(async () => ({ owner_client_id: 'owner-client' }));
     builder.select = vi.fn(async () => [{ client_id: 'assigned-client' }]);
     return builder;
@@ -119,7 +119,7 @@ const trx: any = (table: string) => {
     builder.first = vi.fn(async () => ({ is_system_managed_default: false }));
     return builder;
   }
-  if (table === 'contracts as ct') {
+  if (table === 'clients') {
     actionMocks.cycleRead();
     const builder: any = {};
     builder.where = vi.fn(() => builder);

@@ -7,7 +7,7 @@
  * owning and assigned clients FIRST, or a caller whose bundle rules narrow them
  * to a portfolio learns a hidden client's schedule from a 400.
  *
- * Lives in `shared/` beside `getOwnerClientBillingCycleForContract` so the
+ * Lives in `shared/` beside `getContractLineBillingCycle` so the
  * billing package, the clients package and the REST services all gate the read
  * with the same check rather than three copies of it.
  */

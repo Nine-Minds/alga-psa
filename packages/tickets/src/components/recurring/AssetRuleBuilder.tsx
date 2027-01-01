@@ -8,6 +8,7 @@ import {
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { RecurringAssetRule } from '../../lib/recurring/definitionInput';
 import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
@@ -57,7 +58,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
   };
 
   const row = (key: string, label: string, enabled: boolean, onToggle: (enabled: boolean) => void, body: React.ReactNode) => (
-    <div key={key} className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+    <div key={key} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <Checkbox
         id={`${idPrefix}-${key}`}
         checked={enabled}
@@ -70,7 +71,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
   );
 
   return (
-    <div id={idPrefix} className="space-y-3">
+    <div id={idPrefix} className="space-y-block">
       <p className="text-sm text-[rgb(var(--color-text-500))]">
         {t('recurring.assetRule.allMustHold', 'Every condition you turn on must hold for a device to be linked. A device that reports nothing for a condition never matches it.')}
       </p>
@@ -80,17 +81,15 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
         t(`recurring.assetRule.conditions.${condition.labelKey}`, condition.label),
         rule[condition.key] !== undefined,
         (enabled) => (enabled ? patch({ [condition.key]: condition.initial } as Partial<RecurringAssetRule>) : clear(condition.key)),
-        <Input
+        <NumericInput
           id={`${idPrefix}-${condition.key}-value`}
-          type="number"
+          maxDecimals={0}
           min={condition.min}
           max={condition.max}
           className="max-w-[12rem]"
-          value={String(rule[condition.key] ?? condition.initial)}
+          value={rule[condition.key] ?? condition.initial}
           disabled={disabled}
-          onChange={(event) => patch({
-            [condition.key]: Number.parseInt(event.target.value || String(condition.initial), 10),
-          } as Partial<RecurringAssetRule>)}
+          onChange={(entered) => patch({ [condition.key]: entered ?? condition.initial } as Partial<RecurringAssetRule>)}
         />
       ))}
 
@@ -133,7 +132,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
         t('recurring.assetRule.conditions.antivirusStatus', 'Antivirus status is'),
         rule.antivirus_status !== undefined,
         (enabled) => (enabled ? patch({ antivirus_status: 'at_risk' }) : clear('antivirus_status')),
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <Input
             id={`${idPrefix}-antivirus-status-value`}
             className="max-w-[16rem]"

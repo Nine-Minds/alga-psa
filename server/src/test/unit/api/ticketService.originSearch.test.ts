@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TicketService } from '@/lib/api/services/TicketService';
 import { buildPredicateGuard } from '@/lib/api/controllers/authorizationKernel';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
@@ -22,7 +22,7 @@ beforeEach(async () => {
     CREATE TABLE clients (tenant text, client_id text, client_name text);
     CREATE TABLE contacts (tenant text, contact_name_id text, full_name text);
     CREATE TABLE statuses (tenant text, status_id text, name text, is_closed boolean);
-    CREATE TABLE external_entity_links (tenant text, link_id text, ticket_id text, entity_id text, entity_type text, relationship text, external_id text, portal_visible boolean);
+    CREATE TABLE external_entity_links (tenant text, link_id text, ticket_id text, entity_id text, entity_type text, relationship text, system text, realm text, external_id text, portal_visible boolean);
   `);
   await fixture.db('statuses').insert({ tenant: context.tenant, status_id: 'open', name: 'Open', is_closed: false });
   for (const id of ['public', 'private', 'foreign-link', 'comment-link', 'reference', 'foreign-ticket']) {
@@ -31,7 +31,7 @@ beforeEach(async () => {
     await fixture.db('external_entity_links').insert({
       tenant: id === 'foreign-link' ? 'tenant-b' : tenant, link_id: id, ticket_id: id, entity_id: id,
       entity_type: id === 'comment-link' ? 'comment' : 'ticket', relationship: id === 'reference' ? 'reference' : 'origin',
-      external_id: '10421', portal_visible: id !== 'private',
+      system: 'psa_import', realm: id === 'public' ? 'halo' : 'autotask', external_id: '10421', portal_visible: id !== 'private',
     });
   }
   service = new TicketService();
@@ -40,9 +40,9 @@ beforeEach(async () => {
 });
 afterEach(async () => fixture.close());
 
-const filtered = async (publicOnly = false) => {
+const filtered = async (publicOnly = false, filters: Record<string, string> = { search: '10421' }) => {
   const query = fixture.db('tickets as t').where('t.tenant', context.tenant).select('t.ticket_id');
-  (service as any).applyTicketFilters(query, { search: '10421' }, fixture.db, context.tenant, buildPredicateGuard('ticket', state.redactions), publicOnly);
+  (service as any).applyTicketFilters(query, filters, fixture.db, context.tenant, buildPredicateGuard('ticket', state.redactions), publicOnly);
   return (await query).map(row => row.ticket_id).sort();
 };
 it('REST list search matches only ticket origins in the tenant and respects portal visibility', async () => {
@@ -64,3 +64,39 @@ it.each(['ticket_number', 'external_links', 'external_links.external_id', 'exter
     expect(await service.search({ query: '10421', include_closed: true } as any, context)).toEqual([]);
   },
 );
+
+describe('external link list filters', () => {
+  const byLink = (filters: Record<string, string>) => filtered(false, filters);
+
+  it('narrows by site on the same link row', async () => {
+    expect(await byLink({ external_system: 'psa_import', external_id: '10421' })).toEqual(['private', 'public', 'reference']);
+    expect(await byLink({ external_id: '10421', external_realm: 'halo' })).toEqual(['public']);
+    expect(await byLink({ external_realm: 'autotask' })).toEqual(['private', 'reference']);
+    await fixture.db('external_entity_links').insert({
+      tenant: context.tenant, link_id: 'public-2', ticket_id: 'public', entity_id: 'public', entity_type: 'ticket',
+      relationship: 'reference', system: 'jira', realm: 'acme.atlassian.net', external_id: 'OPS-1', portal_visible: false,
+    });
+    expect(await byLink({ external_id: '10421', external_realm: 'acme.atlassian.net' })).toEqual([]);
+  });
+
+  it.each([
+    ['external_entity_links.realm', { external_realm: 'halo' }],
+    ['external_links.realm', { external_id: '10421', external_realm: 'halo' }],
+    ['external_entity_links.system', { external_system: 'psa_import' }],
+    ['external_entity_links.external_id', { external_id: '10421' }],
+    // The lookup and the link list withhold every link once any of its fields is hidden.
+    ['external_entity_links.external_id', { external_system: 'psa_import' }],
+    ['external_entity_links.external_status', { external_id: '10421' }],
+    ['external_entity_links.link_id', { external_system: 'psa_import' }],
+    ['external_links', { external_id: '10421' }],
+  ])('matches nothing when %s is hidden from the caller', async (hidden, filters) => {
+    expect(await byLink(filters as Record<string, string>)).not.toEqual([]);
+    state.redactions = [hidden];
+    expect(await byLink(filters as Record<string, string>)).toEqual([]);
+  });
+
+  it('keeps filtering by link when only unrelated fields are hidden', async () => {
+    state.redactions = ['comments.note', 'tickets.title'];
+    expect(await byLink({ external_system: 'psa_import', external_id: '10421' })).toEqual(['private', 'public', 'reference']);
+  });
+});

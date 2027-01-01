@@ -34,6 +34,8 @@ import { AccountingExportService, type AccountingExportExecutionResult } from '.
 import { drainApplyCreditOps } from './creditApplicationApplier';
 import { drainVoidInvoiceOps } from './invoiceVoidApplier';
 import { drainRecordPaymentOps } from './paymentPushApplier';
+import { filterAdjustmentEchoes, planAdjustmentSync, reconcileAdjustmentSync } from './algapayAccounting';
+import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { enqueueEligibleTaxPendingDraftExports } from './syncProducers';
 import { ADAPTER_EXPORT_CAPABILITIES } from '../../adapters/accounting/registry';
 
@@ -208,8 +210,9 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     stats.truncated = changeSet.truncated;
 
     try {
+      const changes = await filterAdjustmentEchoes({ knex, tenantId, adapterType, targetRealm }, changeSet.changes, params.adapter);
       const byType = (entityType: AccountingExternalChange['entityType']) =>
-        changeSet.changes.filter((change) => change.entityType === entityType);
+        changes.filter((change) => change.entityType === entityType);
 
       for (const change of byType('Customer')) {
         await applyExternalCustomerChange({ tenantId, targetRealm, ledger, exceptions, stats }, change);
@@ -286,9 +289,26 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     });
   }
 
+  const scope = { knex, tenantId, adapterType, targetRealm };
+  const plan = await planAdjustmentSync(scope).catch(error => {
+    logger.error('[accountingSync] Adjustment dependency check failed', { tenantId, targetRealm, error });
+    return null;
+  });
+  // A planner failure cannot release an original export that still needs
+  // verification. Read the bound sources without running the planner again.
+  const originalHolds = plan === null
+    ? await ops.readAdjustmentOriginalHolds(tenantId, adapterType, targetRealm).catch(error => {
+        logger.error('[accountingSync] Could not identify adjustment-bound originals', { tenantId, targetRealm, error });
+        return null;
+      })
+    : plan;
+
   // ── Outbound ───────────────────────────────────────────────────────────
   try {
-    await drainExportInvoiceOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
+    if (originalHolds !== null) {
+      await drainExportInvoiceOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
+        heldInvoices: originalHolds?.heldInvoices, allowedOriginals: plan?.allowedOriginals });
+    }
     if (adapterSupportsExportType(adapterType, 'vendor_bill')) {
       await drainExportVendorBillOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
     }
@@ -326,13 +346,30 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
 
   // ── Outbound payment push (Stripe → QBO) ────────────────────────────────
   try {
-    await drainRecordPaymentOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
+    if (originalHolds !== null) {
+      await drainRecordPaymentOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
+        heldPayments: originalHolds?.heldPayments, allowedOriginals: plan?.allowedOriginals });
+    }
   } catch (error) {
     logger.error('[accountingSync] Record-payment drain error', {
       tenantId,
       targetRealm,
       error: error instanceof Error ? error.message : error
     });
+  }
+
+  if (plan?.work.length) {
+    try {
+      await planAdjustmentSync(scope, false);
+    } catch (error) {
+      logger.error('[accountingSync] Adjustment dependency refresh failed', { tenantId, targetRealm, error });
+    }
+  }
+
+  try {
+    await reconcileAdjustmentSync(scope, params.adapter);
+  } catch (error) {
+    logger.error('[accountingSync] Adjustment reconciliation failed', { tenantId, targetRealm, error });
   }
 
   if (stats.exceptionsCreated > 0) {
@@ -366,6 +403,8 @@ interface DrainDeps {
   exceptions: SyncExceptionService;
   stats: AccountingSyncCycleStats;
   adapter?: AccountingExportAdapter;
+  heldInvoices?: Set<string>;
+  allowedOriginals?: Set<string>;
 }
 
 /**
@@ -384,14 +423,18 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       targetRealm: deps.targetRealm
     })
   ]);
-  const pending = [...invoiceOps, ...creditMemoOps];
+  const eligible = await omitRepresentedOperations(deps.knex, deps.tenantId, deps.ops, [
+    ...invoiceOps.filter(op => !deps.heldInvoices?.has(op.alga_entity_id) &&
+      (!op.payload?.adjustmentPrerequisiteOrganisation || deps.allowedOriginals?.has(op.op_id))),
+    ...creditMemoOps,
+  ]);
+  const pending: AccountingSyncOperation[] = [];
+  for (const op of eligible) {
+    if (await deps.ops.markInProgress(deps.tenantId, op.op_id) !== false) pending.push(op);
+  }
 
   if (pending.length === 0) {
     return;
-  }
-
-  for (const op of pending) {
-    await deps.ops.markInProgress(deps.tenantId, op.op_id);
   }
 
   const invoiceIds = Array.from(new Set(pending.map((op) => op.alga_entity_id)));

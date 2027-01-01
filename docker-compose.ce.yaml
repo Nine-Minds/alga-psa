@@ -68,6 +68,7 @@ services:
       WORKFLOW_REDIS_CONSUMER_GROUP: "workflow-workers"
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
+      OIDC_PRIVATE_TARGET_ALLOWLIST: ${OIDC_PRIVATE_TARGET_ALLOWLIST:-}
     volumes:
       # Persist user-uploaded documents and generated files
       - files_data:/data/files

@@ -8,6 +8,7 @@ import { buildDefaultAssetExtension, buildDefaultAssetSeeds } from '@alga-psa/in
 import type CustomSelect from '@alga-psa/ui/components/CustomSelect';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
 vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({

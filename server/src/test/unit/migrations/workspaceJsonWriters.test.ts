@@ -55,6 +55,24 @@ function identityKeys(path: string): string[] {
   return [...keys];
 }
 
+/** The documents of marketplace pricing. Its services write them under the names of the columns, or build them apart. */
+const MARKETPLACE_SERVICES = /ee\/server\/src\/lib\/integrations\/marketplace\/(?!profitabilityReadService|renewalWindowContracts|workflowOccurrenceContracts)/; // those answer a screen or start a workflow
+const MARKETPLACE_DOCUMENT = /^(decision_?payload|impact_?summary|details|provenance|last_?good_?evidence)$/i, MARKETPLACE_BUILDER = /^build\w*(Payload|Details|Provenance|Summary)/;
+function marketplaceKeys(path: string): string[] {
+  const source = ts.createSourceFile(path, readFileSync(resolve(root, path), 'utf8'), ts.ScriptTarget.Latest, true), keys = new Set<string>();
+  const collect = (node: ts.Node): void => {
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && IDENTITY.test(node.name.getText())) keys.add(node.name.getText());
+    ts.forEachChild(node, collect);
+  };
+  const visit = (node: ts.Node): void => {
+    if ((ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && node.initializer && MARKETPLACE_DOCUMENT.test(node.name.getText())) collect(node.initializer);
+    if (ts.isFunctionDeclaration(node) && MARKETPLACE_BUILDER.test(node.name?.getText() ?? '')) collect(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...keys];
+}
+
 const tracked = execFileSync('git', ['ls-files', ':(glob)packages/*/src/**', 'shared', 'server/src', 'ee/server/src', 'ee/packages'], { cwd: root, encoding: 'utf8', maxBuffer: 64_000_000 })
   .split('\n').filter(path => /\.tsx?$/.test(path) && !/\.d\.ts$|\.test\.|\/tests?\/|__tests__|packages\/jobs\/src\/lib\/migrations/.test(path));
 const writers = tracked.filter(path => { try { return WRITES.test(readFileSync(resolve(root, path), 'utf8')); } catch { return false; } });
@@ -67,6 +85,12 @@ describe('identities inside billing documents', () => {
       ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id', 'revisionId', 'catalogPriceId', 'externalInvoiceId']));
     const missing = [...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`));
     expect(missing).toEqual([]);
+  });
+
+  it('knows every key marketplace pricing writes one under', () => {
+    const found = new Map(tracked.filter(path => MARKETPLACE_SERVICES.test(path)).map(path => [path, marketplaceKeys(path)] as const));
+    expect([...new Set([...found.values()].flat())]).toEqual(expect.arrayContaining(['costEntryId', 'supplierOfferId', 'policyVersionId', 'bindingId', 'invoiceId', 'observationIds']));
+    expect([...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`))).toEqual([]);
   });
 
   it('keeps an identifier another system issued, and clears what stays behind', () => {
@@ -92,6 +116,35 @@ describe('identities inside billing documents', () => {
     expect(map({ revisionId: id })).toEqual({ revisionId: null });
     expect(mapJsonReferences('effective_pricing', { revisionId: `unit_pricing_revisions:${id}` }, (entity, value) => value.replace(`${entity}:`, 'native '))).toEqual({ revisionId: `native ${id}` });
     expect(unknown).toBe(1);
+  });
+
+  it('carries what a client change did to the tax areas of a quote', () => {
+    const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b';
+    let unknown = 0;
+    expect(mapJsonReferences('details', {
+      old_client_id: id, new_client_id: null,
+      tax_area_changes: { changed: [{ quote_item_id: id, from: 'NY', to: 'CA' }], kept: [{ quote_item_id: id, tax_region: 'TX' }] },
+      cleared_locations: [{ quote_item_id: id, location_id: id }],
+    }, (entity, value) => `${entity}:${value}`, () => { unknown += 1; })).toEqual({
+      old_client_id: `organizations:${id}`, new_client_id: null,
+      tax_area_changes: { changed: [{ quote_item_id: `quote_items:${id}`, from: 'NY', to: 'CA' }], kept: [{ quote_item_id: `quote_items:${id}`, tax_region: 'TX' }] },
+      cleared_locations: [{ quote_item_id: `quote_items:${id}`, location_id: `locations:${id}` }],
+    });
+    expect(unknown).toBe(0);
+  });
+
+  it('reads the default discounts of a contract template, and keeps what one was for when that is gone', () => {
+    const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', none = '00000000-0000-0000-0000-000000000000';
+    let unknown = 0;
+    const map = (document: unknown, found = true) => mapJsonReferences('guidance', document, (entity, value) => found ? `${entity}:${value}` : null, () => { unknown += 1; });
+    const discount = (more = {}) => ({ discount_name: 'Welcome', template_discount_key: id, contract_line_id: null, scope_service_id: null, ...more });
+    const guidance = { usage_notes: 'Ask for the device count', recommended_services: [{ service_id: id, quantity: 2 }],
+      default_discounts: [discount(), discount({ contract_line_id: id }), discount({ scope_service_id: id })] };
+    expect(map(guidance)).toEqual({ ...guidance, recommended_services: [{ service_id: `services:${id}`, quantity: 2 }],
+      default_discounts: [discount(), discount({ contract_line_id: `contract_template_lines:${id}` }), discount({ scope_service_id: `services:${id}` })] });
+    expect(map(guidance, false)).toMatchObject({ recommended_services: [{ service_id: null }],
+      default_discounts: [discount(), discount({ contract_line_id: none }), discount({ scope_service_id: none })] });
+    expect(unknown).toBe(0);
   });
 });
 

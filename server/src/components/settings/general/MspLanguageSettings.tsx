@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { LanguageHierarchyTable } from '@alga-psa/ui/components/LanguageHierarchyTable';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { Globe } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { LOCALE_CONFIG, filterPseudoLocales, type SupportedLocale } from '@alga-psa/core/i18n/config';
@@ -94,68 +93,48 @@ const MspLanguageSettings = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <span className="flex items-center gap-2">
-            <Globe className="h-5 w-5" />
-            {t('mspLanguage.title')}
-          </span>
-        </CardTitle>
-        <CardDescription>
-          {t('mspLanguage.description')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <CustomSelect
-              id="msp-default-language"
-              label={t('mspLanguage.fields.defaultLanguage')}
-              options={languageOptions}
-              value={defaultLocale}
-              onValueChange={handleDefaultLanguageChange}
-              disabled={loading || saving}
-              placeholder={t('language.selectLanguage')}
-              data-automation-id="msp-default-language-select"
+    <SettingsSection title={t('mspLanguage.title')} description={t('mspLanguage.description')}>
+      <SettingsField help={t('mspLanguage.help.defaultLanguage')}>
+        <CustomSelect
+          id="msp-default-language"
+          label={t('mspLanguage.fields.defaultLanguage')}
+          containerClassName="mb-0"
+          options={languageOptions}
+          value={defaultLocale}
+          onValueChange={handleDefaultLanguageChange}
+          disabled={loading || saving}
+          placeholder={t('language.selectLanguage')}
+          data-automation-id="msp-default-language-select"
+        />
+      </SettingsField>
+
+      <SettingsField
+        label={t('mspLanguage.fields.availableLanguages')}
+        help={t('mspLanguage.help.availableLanguages')}
+      >
+        <div className="space-y-head">
+          {visibleLocales.map((locale) => (
+            <Checkbox
+              key={locale}
+              id={`msp-locale-${locale}`}
+              label={`${LOCALE_CONFIG.localeNames[locale]} (${locale.toUpperCase()})${locale === defaultLocale ? ' (default)' : ''}`}
+              checked={enabledLocales.includes(locale)}
+              disabled={locale === defaultLocale || loading || saving}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  handleEnabledLanguagesChange([...enabledLocales, locale]);
+                } else {
+                  handleEnabledLanguagesChange(enabledLocales.filter((l) => l !== locale));
+                }
+              }}
+              className={locale === defaultLocale ? 'font-medium' : ''}
             />
-            <p className="text-sm text-gray-500">
-              {t('mspLanguage.help.defaultLanguage')}
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('mspLanguage.fields.availableLanguages')}
-            </label>
-            <p className="text-sm text-gray-500 mb-2">
-              {t('mspLanguage.help.availableLanguages')}
-            </p>
-            <div className="space-y-2">
-              {visibleLocales.map((locale) => (
-                <Checkbox
-                  key={locale}
-                  id={`msp-locale-${locale}`}
-                  label={`${LOCALE_CONFIG.localeNames[locale]} (${locale.toUpperCase()})${locale === defaultLocale ? ' (default)' : ''}`}
-                  checked={enabledLocales.includes(locale)}
-                  disabled={locale === defaultLocale || loading || saving}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      handleEnabledLanguagesChange([...enabledLocales, locale]);
-                    } else {
-                      handleEnabledLanguagesChange(enabledLocales.filter((l) => l !== locale));
-                    }
-                  }}
-                  className={locale === defaultLocale ? 'font-medium' : ''}
-                />
-              ))}
-            </div>
-          </div>
-
-          <LanguageHierarchyTable />
+          ))}
         </div>
-      </CardContent>
-    </Card>
+      </SettingsField>
+
+      <LanguageHierarchyTable />
+    </SettingsSection>
   );
 };
 

@@ -21,6 +21,7 @@ export const createBoardSchema = z.object({
   display_itil_urgency: z.boolean().optional(),
   enable_live_ticket_timer: z.boolean().optional().describe('Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board\'s tickets; a stopwatch already running keeps running. Defaults to true.'),
   client_portal_visible: z.boolean().optional(),
+  use_client_default_contact_group: z.boolean().optional().describe('Whether new tickets on this board are shared with their client\'s default contact group. A group named on the ticket always applies. Defaults to true.'),
 }).strict(); // unknown keys (tenant, board_id, made-up columns) are rejected, not silently dropped
 
 // Update board schema (all fields optional)
@@ -46,6 +47,7 @@ export const boardResponseSchema = z.object({
   inbound_reply_ai_ack_suppression_enabled: z.boolean().optional(),
   enable_live_ticket_timer: z.boolean().nullable().describe('Show the stopwatch on tickets in this board. When false, the stopwatch cannot be started on this board\'s tickets; a stopwatch already running keeps running. Defaults to true.'),
   client_portal_visible: z.boolean().nullable(),
+  use_client_default_contact_group: z.boolean().describe('Whether new tickets on this board are shared with their client\'s default contact group. A group named on the ticket always applies. Defaults to true.'),
   tenant: uuidSchema
 });
 

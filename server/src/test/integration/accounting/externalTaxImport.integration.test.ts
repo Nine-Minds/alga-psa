@@ -12,6 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { TestContext } from '../../../../test-utils/testContext';
 import { createTestService } from '../../../../test-utils/billingTestHelpers';
 import { ExternalInvoiceFetchResult } from '@alga-psa/types';
+import { XeroClientService } from '@alga-psa/integrations/lib/xero/xeroClientService';
 
 // We need to import the service after mocking createTenantKnex
 let ExternalTaxImportService: any;
@@ -234,6 +235,46 @@ describe('External Tax Import', () => {
       expect(await financialState(invoiceId)).toEqual(before);
     }
   );
+
+  it('imports tax from a Xero-assigned invoice by its mapped UUID and pinned realm', async () => {
+    const { invoiceId, chargeIds } = await createInvoiceWithPendingExternalTax([10000]);
+    const xeroInvoiceId = uuidv4();
+    const xeroNumber = 'AUTO-0017';
+    await ctx.db('invoices').where({ tenant: ctx.tenantId, invoice_id: invoiceId })
+      .update({ invoice_number: xeroNumber, invoice_number_source: 'external' });
+    await createExternalMapping(invoiceId, xeroInvoiceId, 'xero', 'xero-realm');
+    await mappingRows(invoiceId).update({ metadata: {
+      invoiceNumber: xeroNumber,
+      doc_number: xeroNumber,
+      algaInvoiceNumber: 'PROVISIONAL-17',
+      chargeLineMappings: [{ chargeId: chargeIds[0], xeroLineItemId: 'xero-line' }],
+    } });
+    const getInvoice = vi.fn<XeroClientService['getInvoice']>().mockResolvedValue({
+      invoiceId: xeroInvoiceId, invoiceNumber: xeroNumber, reference: 'PROVISIONAL-17',
+      total: 10500, totalTax: 500, subTotal: 10000, currencyCode: 'USD',
+      lineItems: [{ lineItemId: 'xero-line', quantity: 1, unitAmount: 10000, lineAmount: 10000, taxAmount: 500, taxType: 'OUTPUT' }],
+    });
+    const connect = vi.spyOn(XeroClientService, 'create').mockResolvedValue({ getInvoice } as unknown as XeroClientService);
+
+    for (const target of [
+      { adapterType: 'quickbooks_online', targetRealm: 'xero-realm' },
+      { adapterType: 'xero', targetRealm: 'another-realm' },
+    ]) {
+      const before = await financialState(invoiceId);
+      await expect(service.importTaxForInvoice(invoiceId, undefined, target)).resolves.toMatchObject({ success: false });
+      expect(await financialState(invoiceId)).toEqual(before);
+    }
+    expect(connect).not.toHaveBeenCalled();
+
+    await expect(service.importTaxForInvoice(invoiceId, undefined, { adapterType: 'xero', targetRealm: 'xero-realm' }))
+      .resolves.toMatchObject({ success: true, importedTax: 500 });
+    expect(connect).toHaveBeenCalledWith(ctx.tenantId, 'xero-realm');
+    expect(getInvoice).toHaveBeenCalledExactlyOnceWith(xeroInvoiceId);
+    const imported = await financialState(invoiceId);
+    expect(imported.invoice).toMatchObject({ invoice_number: xeroNumber, tax_source: 'external' });
+    expect(Number(imported.charges[0].tax_amount)).toBe(500);
+    expect(imported.imports).toHaveLength(1);
+  });
 
   it('rejects unlink during fetch and continues the batch with another live invoice', async () => {
     const unlinked = await createInvoiceWithPendingExternalTax([10000]);

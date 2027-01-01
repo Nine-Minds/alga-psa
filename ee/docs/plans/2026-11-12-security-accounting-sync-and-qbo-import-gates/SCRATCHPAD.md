@@ -161,3 +161,11 @@ NEXT_BUILD_CPUS=2 NEXT_TELEMETRY_DISABLED=1 EDITION=ee NEXT_PUBLIC_EDITION=enter
 ```
 
 The isolated Enterprise Webpack build exited successfully. It compiled the application, generated all 78 static pages, and collected the build traces. The build ID, billing page bundle, and bulk invoice API bundle were present. Server typechecking ran separately in the primary checkout. Verification used direct commands without starting the application server.
+
+## PR reconciliation
+
+GitHub reported a conflict at `f98af636e06e8c8c18744d040986a8ac6af1f966`. The branch merges `9a41f92d3b710ca37bbd18fc0b2a7775936857e7` once. All five plan files were already tracked. The board copy remains at revision 1.
+
+The moved engine was compared with main's `creditActions.ts` from the original base `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. The engine carries main's direct Checkout and debit exposure checks, refund-credit finalization cutoff and eligibility, whole-minor-unit checks, locked credit pool, project deposit eligibility, and expanded invoice selection. The application action retains main's term and date snapshots, payment-link handling, and error messages. Apart from whitespace cleanup, the moved code differs through the transaction-scoped remote-mutate callback and the exports needed by the action. The callback retains the default browser check and allows trusted REST callers to intersect both actors. The same transaction rolls back when the callback denies remote mutation.
+
+T007 now also checks the serialized preview with and without `service:update`, including zero-valued incoming cost, prior cost in changes, and cost on new products. The UI renders the permission notice and preserves other visible changes. T008 now covers an actor missing only `billing:read`, with no feature flag lookup, realm resolution, provider import or write. T013 also covers the Xero-assigned invoice number from #4424. Tax import fetches the mapped external UUID in its pinned realm, and a mismatched provider or realm leaves finances unchanged.

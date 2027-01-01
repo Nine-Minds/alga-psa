@@ -23,6 +23,7 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(),
   checkMultiplePermissions: vi.fn()
 }));
 
@@ -48,7 +49,7 @@ vi.mock('../services/accountingSync/qboItemImportService', () => ({
 }));
 
 import { previewQboItemImport, executeQboItemImport } from './qboItemImportActions';
-import { checkMultiplePermissions } from '@alga-psa/auth/rbac';
+import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { featureFlags } from '@alga-psa/core/server';
 import { getDefaultQboRealmId } from '@alga-psa/integrations/lib/qbo/qboClientService';
 
@@ -68,6 +69,7 @@ describe('qboItemImportActions', () => {
     process.env.EDITION = 'ee';
     vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
       checks.map(check => ({ ...check, granted: true })));
+    vi.mocked(hasPermission).mockResolvedValue(true);
     (featureFlags.isEnabled as any).mockResolvedValue(true);
     (getDefaultQboRealmId as any).mockResolvedValue('realm-1');
   });
@@ -91,6 +93,36 @@ describe('qboItemImportActions', () => {
     expect(executeForTenant).toHaveBeenCalledWith({
       tenant: 'tenant-test', realm: 'realm-1', options: OPTIONS, userId: 'user-1'
     });
+  });
+
+  it.each([false, true])('serializes cost fields only with service:update (%s)', async (granted) => {
+    vi.mocked(hasPermission).mockResolvedValue(granted);
+    const rateChange = { field: 'default_rate', from: 1500, to: 1700 };
+    const costChange = { field: 'cost', from: 875, to: 0 };
+    const fields = { service_name: 'Widget', default_rate: 1700, cost: 0 };
+    previewForTenant.mockResolvedValue({
+      realm: 'realm-1',
+      rows: [
+        { action: 'update', fields, fieldChanges: [rateChange, costChange] },
+        { action: 'create', fields: { service_name: 'Cable', cost: 925 }, fieldChanges: null },
+      ],
+    });
+
+    const response = JSON.parse(JSON.stringify(await previewQboItemImport(OPTIONS as any)));
+    expect(hasPermission).toHaveBeenCalledWith({ user_id: 'user-1' }, 'service', 'update');
+    expect(response.costsHidden).toBe(granted ? undefined : true);
+    expect(response.rows).toEqual([
+      {
+        action: 'update',
+        fields: granted ? fields : { service_name: 'Widget', default_rate: 1700 },
+        fieldChanges: granted ? [rateChange, costChange] : [rateChange],
+      },
+      {
+        action: 'create',
+        fields: granted ? { service_name: 'Cable', cost: 925 } : { service_name: 'Cable' },
+        fieldChanges: null,
+      },
+    ]);
   });
 
   it('throws the typed "not enabled" error when the flag is off (never silent success)', async () => {
@@ -126,12 +158,13 @@ describe('qboItemImportActions', () => {
   );
 
   it.each([
-    'accounting_integrations:exports_execute', 'service:create',
+    'accounting_integrations:exports_execute', 'billing:read', 'service:create',
     'service:update', 'accounting_integrations:mappings_manage',
   ])('denies execution without %s before resolving or mutating anything', async (missing) => {
     vi.mocked(checkMultiplePermissions).mockImplementation(async (_user, checks) =>
       checks.map(check => ({ ...check, granted: `${check.resource}:${check.action}` !== missing })));
     await expect(executeQboItemImport(OPTIONS as any)).rejects.toThrow('Forbidden');
+    expect(featureFlags.isEnabled).not.toHaveBeenCalled();
     expect(getDefaultQboRealmId).not.toHaveBeenCalled();
     expect(executeForTenant).not.toHaveBeenCalled();
   });

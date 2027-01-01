@@ -389,9 +389,9 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
             title={mode === 'create' ? t('timeEntry.periods.form.createTitle') : t('timeEntry.periods.form.editTitle')}
             footer={mainFooter}
         >
-            <div className="p-4">
+            <div>
                 {error && (
-                    <div className="text-red-600 mb-2">
+                    <div className="text-red-600 mb-head">
                         {error}
                         {errorCode === 'NO_SETTINGS' && (
                             <>
@@ -406,7 +406,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                 {settings ? (
                     <>
                         {mode === 'create' && (
-                            <div className="mb-4">
+                            <div className="mb-block">
                                 <p>{t('timeEntry.periods.form.suggestion')}</p>
                                 {settings[0] && (
                                     <p>
@@ -419,7 +419,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                             </div>
                         )}
                         {canSave && (
-                            <div className="mb-4">
+                            <div className="mb-field">
                                 <Checkbox
                                     label={t('timeEntry.periods.form.overrideDates')}
                                     checked={override}
@@ -427,19 +427,18 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                 />
                             </div>
                         )}
-                        <div className="mb-4">
+                        <div className="mb-field">
                             <Label htmlFor="time-period-start-date-picker">{t('timeEntry.periods.form.startDate')}</Label>
                             <DatePicker
                                 id="time-period-start-date-picker"
                                 value={plainDateToDate(startDate)}
                                 onChange={handleStartDateChange}
                                 disabled={!override}
-                                placeholder={t('timeEntry.periods.form.startDatePlaceholder')}
                             />
                         </div>
-                        <div className="mb-4">
+                        <div className="mb-field">
                             {canSave && (
-                                <div className="mb-2">
+                                <div className="mb-field">
                                     <Checkbox
                                         label={t('timeEntry.periods.form.noEndDate')}
                                         checked={noEndDate}
@@ -460,9 +459,8 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                         value={plainDateToDate(lastDay)}
                                         onChange={handleEndDateChange}
                                         disabled={!override}
-                                        placeholder={t('timeEntry.periods.form.endDatePlaceholder')}
                                     />
-                                    <p className="text-sm text-muted-foreground mt-1">
+                                    <p className="text-sm text-muted-foreground mt-help">
                                         {t('timeEntry.periods.form.endDateHelp')}
                                     </p>
                                 </>
@@ -476,8 +474,8 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                             title={t('timeEntry.periods.form.confirmDeleteTitle')}
                             footer={deleteFooter}
                         >
-                            <div className="p-4">
-                                <p className="mb-4">{t('timeEntry.periods.form.confirmDeleteBody')}</p>
+                            <div>
+                                <p className="mb-block">{t('timeEntry.periods.form.confirmDeleteBody')}</p>
                             </div>
                         </Dialog>
                     </>

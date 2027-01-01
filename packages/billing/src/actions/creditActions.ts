@@ -12,8 +12,14 @@ import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSetting
 import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility } from '../lib/creditBalance';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import {
     applyCreditToInvoiceInternal,
+    DIRECT_COLLECTION_IN_PROGRESS,
+    positiveCreditRequestError,
+    refundCreditPrecisionError,
+    restrictProjectDepositEligibility,
     loadCreditLineageInvoice,
     reconcileInvoicePaymentLinksAfterCredit,
     tenantScopedTable,
@@ -29,6 +35,7 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
     buildCreditNoteCreatedPayload,
 } from '@alga-psa/workflow-streams';
+import { canApplyRefundCredit } from '../lib/refundCreditApplication';
 import {
     isAlgaPayDelegationBlockedError,
 } from '../services/algapay/delegationMutationGuard';
@@ -79,6 +86,7 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
         }
 
         const expectedMessages = new Set([
+            DIRECT_COLLECTION_IN_PROGRESS,
             'Insufficient credit balance',
             'Credit balance validation failed',
             'Cannot update expiration date for an expired credit',
@@ -86,6 +94,8 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             'Cannot expire a credit with no remaining amount',
             'Transfer amount must be greater than zero',
             'Cannot transfer from an expired credit',
+            positiveCreditRequestError,
+            refundCreditPrecisionError,
             'Refund credits do not expire',
             'Refund credits cannot be transferred',
         ]);
@@ -446,27 +456,31 @@ export async function createPrepaymentInvoiceInternal(
     if (!Number.isInteger(amount) || amount <= 0) {
         throw new Error('Prepayment amount must be a positive integer in minor units');
     }
-    const now = new Date().toISOString();
     const prepaymentProfileId = await resolvePaymentBillingProfileId(
         trx,
         tenant,
         clientId,
         billingProfileId ?? null,
     );
+    const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+        clientId,
+        billingProfileId: prepaymentProfileId,
+    });
     const [createdInvoice] = await tenantScopedTable(trx, tenant, 'invoices')
         .insert({
             client_id: clientId,
             billing_profile_id: prepaymentProfileId,
+            payment_method: billingTerms!.paymentMethod,
             tenant,
-            invoice_date: now,
-            due_date: now,
+            invoice_date: invoiceDate,
+            ...invoiceTermSnapshot(billingTerms!, invoiceDate),
             subtotal: amount,
             tax: 0,
             total_amount: amount,
             status: 'draft',
             invoice_number: invoiceNumber,
-            billing_period_start: now,
-            billing_period_end: now,
+            billing_period_start: invoiceDate,
+            billing_period_end: invoiceDate,
             credit_applied: 0,
             currency_code: client.default_currency_code || 'USD',
             is_prepayment: true,
@@ -562,6 +576,7 @@ export const getCreditHistory = withAuth(async (
  * @param includeExpired Whether to include expired credits (default: false)
  * @param page Page number for pagination (default: 1)
  * @param pageSize Number of items per page (default: 20)
+ * @param spendableOnly Request application amounts when protected credit is in scope
  * @returns Paginated list of credits with detailed information
  */
 export const listClientCredits = withAuth(async (
@@ -573,12 +588,15 @@ export const listClientCredits = withAuth(async (
     pageSize: number = 20,
     status?: 'active' | 'expiring_soon' | 'depleted' | 'expired',
     targetInvoiceId?: string,
+    spendableOnly: boolean = false,
 ): Promise<{
     credits: ICreditTracking[],
     total: number,
     page: number,
     pageSize: number,
-    totalPages: number
+    totalPages: number,
+    spendableTotal?: number,
+    remainingInvoiceAmount?: number
 } | CreditActionError> => {
     return withCreditActionErrors(async () => {
     // Check permission for credit reading
@@ -592,8 +610,13 @@ export const listClientCredits = withAuth(async (
     const offset = (page - 1) * pageSize;
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        if (spendableOnly && targetInvoiceId && clientId) {
+            // Keep metadata eligibility, totals, and page rows on one PostgreSQL snapshot.
+            await trx.raw('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        }
+
         // Build base query; an absent clientId lists credits across all clients.
-        const baseQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
+        let baseQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
             .where({
                 'credit_tracking.tenant': tenant
             });
@@ -602,10 +625,42 @@ export const listClientCredits = withAuth(async (
             baseQuery.where('credit_tracking.client_id', clientId);
         }
 
+        let protectedListing = false;
+        let remainingInvoiceAmount: number | undefined;
         if (targetInvoiceId) {
             const invoice = await findCreditTargetInvoice(trx, tenant, clientId, targetInvoiceId);
             if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
-            restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+            if (spendableOnly && clientId && canApplyRefundCredit(invoice)) {
+                const eligible = baseQuery.clone();
+                scopeCreditsToInvoice(eligible, trx, tenant, invoice);
+                const protectedCredits = eligible.clone().whereNotNull('refund_origin_leg_id');
+                const refundCredit = await protectedCredits.first('credit_id');
+                protectedListing = Boolean(refundCredit) ||
+                    (Number(invoice.credit_applied) > 0 && await hasAppliedRefundCredit(trx, tenant, targetInvoiceId));
+                if (protectedListing) {
+                    if (invoice.project_id) {
+                        await restrictProjectDepositEligibility(eligible, trx, tenant, invoice.project_id);
+                    }
+                    baseQuery = eligible;
+                }
+            }
+
+            if (protectedListing && clientId) {
+                const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
+                const eligibleAmount = await computeEligibleCreditAmount(trx, tenant, targetInvoiceId, policy);
+                const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')
+                    .where({ invoice_id: targetInvoiceId })
+                    .sum('amount as total')
+                    .first();
+                const alreadyApplied = Number(invoice.credit_applied ?? 0);
+                remainingInvoiceAmount = Math.max(0, Math.min(
+                    eligibleAmount - alreadyApplied,
+                    Number(invoice.total_amount) - alreadyApplied - Number(payments?.total ?? 0)
+                ));
+            } else {
+                restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+                if (spendableOnly && !canApplyRefundCredit(invoice)) baseQuery.whereNull('refund_origin_leg_id');
+            }
         } else if (!includeExpired) {
             restrictRefundCreditEligibility(baseQuery, trx, tenant);
         }
@@ -644,9 +699,20 @@ export const listClientCredits = withAuth(async (
             }
         }
 
-        // Get total count for pagination
-        const [{ count }] = await baseQuery.clone().count('credit_id as count');
-        const total = parseInt(count as string);
+        // Keep depleted and fractional-only rows out of application pagination.
+        if (protectedListing) {
+            baseQuery.where('credit_tracking.remaining_amount', '>=', 1);
+        }
+
+        // Count and sum the same eligible rows before applying pagination.
+        const totalsQuery = baseQuery.clone().count('credit_id as count');
+        if (protectedListing) {
+            totalsQuery.select(trx.raw('COALESCE(SUM(FLOOR(??)), 0) AS ??', [
+                'credit_tracking.remaining_amount', 'spendable_total',
+            ]));
+        }
+        const [totals] = await totalsQuery;
+        const total = Number(totals.count);
         const totalPages = Math.ceil(total / pageSize);
 
         // Get paginated credits with transaction details
@@ -677,7 +743,8 @@ export const listClientCredits = withAuth(async (
             .orderBy([
                 { column: 'is_expired', order: 'asc' },
                 { column: 'expiration_date', order: 'asc', nulls: 'last' },
-                { column: 'created_at', order: 'desc' }
+                { column: 'created_at', order: 'desc' },
+                ...(protectedListing ? [{ column: 'credit_tracking.credit_id', order: 'asc' as const }] : []),
             ])
             .limit(pageSize)
             .offset(offset) as unknown as CreditTrackingRow[];
@@ -713,7 +780,9 @@ export const listClientCredits = withAuth(async (
             total,
             page,
             pageSize,
-            totalPages
+            totalPages,
+            ...(protectedListing ? { spendableTotal: Number(totals.spendable_total) } : {}),
+            ...(remainingInvoiceAmount === undefined ? {} : { remainingInvoiceAmount })
         };
     });
     });

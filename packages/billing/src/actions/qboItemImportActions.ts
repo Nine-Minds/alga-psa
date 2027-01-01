@@ -2,6 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- import actions resolve the connected QuickBooks realm */
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { requireAccountingPermissions } from '../lib/requireAccountingPermissions';
 import { featureFlags } from '@alga-psa/core/server';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -66,10 +67,26 @@ export const previewQboItemImport = withAuth(async (
   );
 
   await assertFeatureEnabled(user, tenant);
+  const canViewCost = await hasPermission(user, 'service', 'update');
   const realm = await requireDefaultRealm(tenant);
 
   try {
-    return await previewQboItemImportForTenant({ tenant, realm, options });
+    const preview = await previewQboItemImportForTenant({ tenant, realm, options });
+    if (canViewCost) return preview;
+
+    return {
+      ...preview,
+      costsHidden: true,
+      rows: preview.rows.map((row) => {
+        const fields = row.fields && { ...row.fields };
+        if (fields) delete fields.cost;
+        return {
+          ...row,
+          fields,
+          fieldChanges: row.fieldChanges?.filter(({ field }) => field !== 'cost') ?? null,
+        };
+      }),
+    };
   } catch (error) {
     logger.error('[qboItemImport] Preview failed', {
       tenant, realm, error: error instanceof Error ? error.message : error
@@ -87,6 +104,7 @@ export const executeQboItemImport = withAuth(async (
   await requireAccountingPermissions(
     user,
     { resource: 'accounting_integrations', action: 'exports_execute' },
+    { resource: 'billing', action: 'read' },
     { resource: 'service', action: 'create' },
     { resource: 'service', action: 'update' },
     { resource: 'accounting_integrations', action: 'mappings_manage' },

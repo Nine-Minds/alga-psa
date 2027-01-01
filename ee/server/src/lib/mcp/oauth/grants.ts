@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
+import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import { deleteMcpWebhooksForOwner, deleteMcpWebhooksForOwnerOrThrow } from '@/lib/webhooks/ownerLifecycle';
 import { AUTH_CODE_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens';
@@ -264,11 +266,11 @@ async function revokeGrantRows(conn: Knex | Knex.Transaction, tenant: string, gr
 /**
  * Revokes a grant, then deletes its event subscriptions. The grant tables are coordinator-local and
  * `webhooks` is distributed, so one transaction cannot cover both: inside a transaction use
- * `revokeGrantRows` and clean up after the commit.
+ * `revokeGrantRows` and clean up after the commit. Returns the number of deleted subscriptions.
  */
-async function revokeGrantById(knex: Knex, tenant: string, grantId: string): Promise<void> {
+async function revokeGrantById(knex: Knex, tenant: string, grantId: string): Promise<number> {
   await revokeGrantRows(knex, tenant, grantId);
-  await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_user', connectionId: grantId });
+  return deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_user', connectionId: grantId });
 }
 
 /** RFC 7009: revoke the grant behind a presented refresh token (idempotent). */
@@ -287,4 +289,50 @@ export async function revokeGrant(params: { tenant: string; userId: string; gran
   const grants = await q.select('grant_id');
   for (const g of grants) await revokeGrantById(knex, params.tenant, g.grant_id);
   return grants.length;
+}
+
+/**
+ * An admin's disconnect of any connection of the tenant. False when the tenant has no such active grant.
+ * The caller checks that the actor is an admin.
+ */
+export async function adminRevokeGrant(params: { tenant: string; grantId: string; actorUserId: string }): Promise<boolean> {
+  const { tenant, grantId, actorUserId } = params;
+  const knex = await getConnection(null);
+  const grant = await knex('mcp_oauth_grants as g')
+    .leftJoin('mcp_oauth_clients as c', 'c.client_id', 'g.client_id')
+    .where({ 'g.tenant': tenant, 'g.grant_id': grantId })
+    .whereNull('g.revoked_at')
+    .first('g.user_id', 'g.client_id', 'c.client_name');
+  if (!grant) return false;
+
+  const deletedSubscriptions = await revokeGrantById(knex, tenant, grantId);
+
+  // `audit_logs` is distributed as well, so the entry follows the revocation instead of sharing its transaction.
+  try {
+    await tenantDb(await getConnection(tenant), tenant).table('audit_logs').insert({
+      tenant,
+      audit_id: crypto.randomUUID(),
+      user_id: actorUserId,
+      operation: 'mcp_connection.admin_revoked',
+      table_name: 'mcp_oauth_grants',
+      record_id: grantId,
+      changed_data: JSON.stringify({ revoked: true }),
+      details: JSON.stringify({
+        owner_user_id: grant.user_id,
+        client_id: grant.client_id,
+        client_name: grant.client_name,
+        deleted_subscriptions: deletedSubscriptions,
+      }),
+      timestamp: new Date(),
+    });
+  } catch (error) {
+    // The connection is already cut, so the admin must not be told that it failed.
+    logger.error('[McpOAuth] Could not write the audit entry of an admin disconnect', {
+      tenant,
+      grantId,
+      actorUserId,
+      errorClass: error instanceof Error ? error.constructor.name : typeof error,
+    });
+  }
+  return true;
 }
