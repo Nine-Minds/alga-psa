@@ -11,6 +11,10 @@ import axios, { AxiosInstance } from 'axios';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
+import {
+  assertStoredHuntressUrl,
+  HUNTRESS_DEFAULT_BASE_URL,
+} from '@alga-psa/shared/rmm/huntressEndpoint';
 import { createTenantKnex } from '@/lib/db';
 import type {
   HuntressAccount,
@@ -22,7 +26,6 @@ import type {
   HuntressOrganizationsPage,
 } from '../../../interfaces/huntress.interfaces';
 
-export const HUNTRESS_DEFAULT_BASE_URL = 'https://api.huntress.io';
 export const HUNTRESS_API_KEY_SECRET = 'huntress_api_key';
 export const HUNTRESS_API_SECRET_SECRET = 'huntress_api_secret';
 
@@ -64,6 +67,8 @@ export class HuntressClient {
     this.http = axios.create({
       baseURL: config.baseUrl || HUNTRESS_DEFAULT_BASE_URL,
       timeout: DEFAULT_TIMEOUT_MS,
+      // A redirect would leave the trusted origin.
+      maxRedirects: 0,
       headers: {
         Accept: 'application/json',
         Authorization: `Basic ${token}`,
@@ -172,9 +177,17 @@ export class HuntressClient {
 
 /**
  * Build a client from tenant-scoped secrets. Returns null when credentials
- * are not configured (caller surfaces the error state).
+ * are not configured (caller surfaces the error state). Throws
+ * HuntressEndpointError, before reading any secret, when the integration row
+ * holds a URL that is not the trusted Huntress origin.
  */
 export async function createHuntressClient(tenantId: string): Promise<HuntressClient | null> {
+  const { knex } = await createTenantKnex();
+  const row = await tenantDb(knex, tenantId).table('rmm_integrations')
+    .where({ provider: 'huntress' })
+    .first('instance_url');
+  const baseUrl = assertStoredHuntressUrl(row?.instance_url);
+
   const secretProvider = await getSecretProviderInstance();
   const [apiKey, apiSecret] = await Promise.all([
     secretProvider.getTenantSecret(tenantId, HUNTRESS_API_KEY_SECRET),
@@ -182,17 +195,5 @@ export async function createHuntressClient(tenantId: string): Promise<HuntressCl
   ]);
   if (!apiKey || !apiSecret) return null;
 
-  const { knex } = await createTenantKnex();
-  const row = await tenantDb(knex, tenantId).table('rmm_integrations')
-    .where({ provider: 'huntress' })
-    .first('instance_url');
-
-  return new HuntressClient({
-    apiKey,
-    apiSecret,
-    // The tenant's stored Base URL wins; HUNTRESS_API_BASE_URL is the
-    // suite-wide default (the algasim Huntress emulator), as
-    // LEVELIO_API_BASE_URL is for Level.
-    baseUrl: row?.instance_url || process.env.HUNTRESS_API_BASE_URL || undefined,
-  });
+  return new HuntressClient({ apiKey, apiSecret, baseUrl });
 }

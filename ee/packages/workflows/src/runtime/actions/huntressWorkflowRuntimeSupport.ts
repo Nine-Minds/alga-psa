@@ -1,8 +1,11 @@
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import {
+  assertStoredHuntressUrl,
+  HUNTRESS_DEFAULT_BASE_URL
+} from '../../../../../../shared/rmm/huntressEndpoint';
 
 const HUNTRESS_API_KEY_SECRET = 'huntress_api_key';
 const HUNTRESS_API_SECRET_SECRET = 'huntress_api_secret';
-const DEFAULT_HUNTRESS_BASE_URL = 'https://api.huntress.io';
 
 // Mirrors the ee/server HuntressClient throttle: 60 req/min sliding window,
 // spaced requests plus bounded 429 retries.
@@ -46,7 +49,7 @@ export class FetchHuntressWorkflowClient implements HuntressWorkflowClient {
 
   constructor(
     private readonly tenantId: string,
-    private readonly baseUrl: string = DEFAULT_HUNTRESS_BASE_URL,
+    private readonly baseUrl: string = HUNTRESS_DEFAULT_BASE_URL,
     private readonly minIntervalMs: number = DEFAULT_MIN_REQUEST_INTERVAL_MS,
     private readonly sleep: (ms: number) => Promise<void> = defaultSleep
   ) {}
@@ -81,6 +84,8 @@ export class FetchHuntressWorkflowClient implements HuntressWorkflowClient {
 
       const response = await fetch(url.toString(), {
         method: options.method ?? 'GET',
+        // A redirect would leave the trusted origin.
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           Authorization: `Basic ${token}`
@@ -193,5 +198,7 @@ export async function createHuntressWorkflowClient(
   tenantId: string,
   baseUrl?: string
 ): Promise<HuntressWorkflowClient> {
-  return new FetchHuntressWorkflowClient(tenantId, baseUrl || DEFAULT_HUNTRESS_BASE_URL);
+  // Every workflow action builds its client here, so none can skip the check.
+  // Credentials load on the first request, after it.
+  return new FetchHuntressWorkflowClient(tenantId, assertStoredHuntressUrl(baseUrl));
 }

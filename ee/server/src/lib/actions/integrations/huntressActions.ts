@@ -10,20 +10,23 @@ import type { Knex } from 'knex';
 import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 import { resolveMappingBillingProfileId } from '@alga-psa/shared/rmm/mappingBillingProfile';
 import { isRmmContactAssignmentMode } from '@alga-psa/shared/rmm/userMatching';
+import {
+  HuntressEndpointError,
+  resolveHuntressBaseUrl,
+} from '@alga-psa/shared/rmm/huntressEndpoint';
 import axios from 'axios';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import { TIER_FEATURES } from '@alga-psa/types';
+import { isMspPrincipalUserType, TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex } from '@/lib/db';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import {
   HuntressClient,
   HUNTRESS_API_KEY_SECRET,
   HUNTRESS_API_SECRET_SECRET,
-  HUNTRESS_DEFAULT_BASE_URL,
   createHuntressClient,
 } from '../../integrations/huntress/huntressClient';
 import {
@@ -63,6 +66,10 @@ function huntressActionErrorMessage(error: unknown, fallback: string): string {
     return fallback;
   }
 
+  if (error instanceof HuntressEndpointError) {
+    return error.message;
+  }
+
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   if (message.startsWith('You do not have permission')) {
     return message;
@@ -71,21 +78,24 @@ function huntressActionErrorMessage(error: unknown, fallback: string): string {
 }
 
 // Huntress visibility in the UI is EE-gated (requiresEnterprise); server
-// actions enforce tier + permissions only.
+// actions enforce MSP principal, system_settings permission and tier. The
+// principal check comes first: client portal roles can hold settings grants.
 function withHuntressAccess<TArgs extends unknown[], TResult>(
+  operation: 'read' | 'update',
   handler: (user: any, context: { tenant: string }, ...args: TArgs) => Promise<TResult>
 ) {
   return withAuth(async (user, context, ...args: TArgs): Promise<TResult> => {
+    if (!isMspPrincipalUserType(user.user_type)) {
+      throw new Error('Huntress integration actions are restricted to MSP users.');
+    }
+    if (!(await hasPermission(user, 'system_settings', operation))) {
+      throw new Error(
+        `You do not have permission to ${operation === 'read' ? 'view' : 'manage'} integrations`
+      );
+    }
     await assertTierAccess(TIER_FEATURES.INTEGRATIONS);
     return handler(user, context as { tenant: string }, ...args);
   });
-}
-
-async function requireSettingsUpdatePermission(user: any): Promise<void> {
-  const allowed = await hasPermission(user, 'settings', 'update');
-  if (!allowed) {
-    throw new Error('You do not have permission to manage integrations');
-  }
 }
 
 async function getIntegrationRow(knex: any, tenant: string) {
@@ -108,19 +118,27 @@ export interface HuntressConnectionStatus {
 }
 
 export const connectHuntress = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
-    input: { apiKey: string; apiSecret: string; baseUrl?: string }
+    input: { apiKey: string; apiSecret: string }
   ): Promise<{ success: boolean; error?: string; accountName?: string }> => {
-    await requireSettingsUpdatePermission(user);
-
     const apiKey = input.apiKey?.trim();
     const apiSecret = input.apiSecret?.trim();
-    const baseUrl =
-      input.baseUrl?.trim() || process.env.HUNTRESS_API_BASE_URL || HUNTRESS_DEFAULT_BASE_URL;
     if (!apiKey || !apiSecret) {
       return { success: false, error: 'API key and secret are required' };
+    }
+
+    // Server configuration alone decides the endpoint; nothing from the caller.
+    let baseUrl: string;
+    try {
+      baseUrl = resolveHuntressBaseUrl();
+    } catch (error) {
+      return {
+        success: false,
+        error: huntressActionErrorMessage(error, 'Unable to connect to Huntress.'),
+      };
     }
 
     // Validate the credentials before storing anything.
@@ -203,6 +221,7 @@ export const connectHuntress = withHuntressAccess(
 );
 
 export const getHuntressConnectionStatus = withHuntressAccess(
+  'read',
   async (_user, { tenant }): Promise<HuntressConnectionStatus> => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -273,13 +292,12 @@ export interface HuntressSettingsUpdate {
 }
 
 export const updateHuntressSettings = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
     updates: HuntressSettingsUpdate
   ): Promise<{ success: boolean; error?: string; routing_config_complete?: boolean }> => {
-    await requireSettingsUpdatePermission(user);
-
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
     const row = await getIntegrationRow(knex, tenant);
@@ -333,9 +351,8 @@ export const updateHuntressSettings = withHuntressAccess(
 );
 
 export const disconnectHuntressIntegration = withHuntressAccess(
+  'update',
   async (user, { tenant }): Promise<{ success: boolean; error?: string }> => {
-    await requireSettingsUpdatePermission(user);
-
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
     const row = await getIntegrationRow(knex, tenant);
@@ -355,20 +372,19 @@ export const disconnectHuntressIntegration = withHuntressAccess(
 );
 
 export const syncHuntressOrganizationMappings = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant }
   ): Promise<{ success: boolean; error?: string; created?: number; autoMatched?: number }> => {
-    await requireSettingsUpdatePermission(user);
-
     const { knex } = await createTenantKnex();
     const row = await getIntegrationRow(knex, tenant);
     if (!row || !row.is_active) return { success: false, error: 'Huntress is not connected' };
 
-    const client = await createHuntressClient(tenant);
-    if (!client) return { success: false, error: 'Huntress credentials are missing' };
-
     try {
+      const client = await createHuntressClient(tenant);
+      if (!client) return { success: false, error: 'Huntress credentials are missing' };
+
       const result = await syncHuntressOrganizations(knex, tenant, row.integration_id, client);
       revalidatePath(SETTINGS_PATH);
       return { success: true, created: result.created, autoMatched: result.autoMatched };
@@ -378,12 +394,19 @@ export const syncHuntressOrganizationMappings = withHuntressAccess(
         tenant,
         error: error instanceof Error ? error.message : String(error),
       });
+      if (error instanceof HuntressEndpointError) {
+        await tenantDb(knex, tenant).table('rmm_integrations')
+          .where({ integration_id: row.integration_id })
+          .update({ sync_status: 'error', sync_error: message, updated_at: knex.fn.now() });
+        revalidatePath(SETTINGS_PATH);
+      }
       return { success: false, error: message };
     }
   }
 );
 
 export const getHuntressOrganizationMappings = withHuntressAccess(
+  'read',
   async (_user, { tenant }): Promise<RmmOrganizationMapping[]> => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -400,6 +423,7 @@ export const getHuntressOrganizationMappings = withHuntressAccess(
 );
 
 export const updateHuntressOrganizationMapping = withHuntressAccess(
+  'update',
   async (
     user,
     { tenant },
@@ -414,8 +438,6 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
       billing_profile_id?: string | null;
     }
   ): Promise<{ success: boolean; error?: string }> => {
-    await requireSettingsUpdatePermission(user);
-
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
     const mapping = await db.table('rmm_organization_mappings')
@@ -484,6 +506,7 @@ export const updateHuntressOrganizationMapping = withHuntressAccess(
 );
 
 export const getHuntressRoutingOptions = withHuntressAccess(
+  'read',
   async (_user, { tenant }) => {
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
@@ -508,9 +531,8 @@ export const getHuntressRoutingOptions = withHuntressAccess(
 );
 
 export const runHuntressPollNow = withHuntressAccess(
+  'update',
   async (user, { tenant }): Promise<HuntressPollResult & { error?: string }> => {
-    await requireSettingsUpdatePermission(user);
-
     const { knex } = await createTenantKnex();
     const row = await getIntegrationRow(knex, tenant);
     if (!row || !row.is_active) {

@@ -16,7 +16,9 @@ describe('RMM default contact action contracts', () => {
     expect(types).toContain('default_contact_id?: string | null');
     expect(source).toContain('export const getHuntressOrganizationMappings = withHuntressAccess');
     expect(source).toContain(".select('rom.*', 'c.client_name as company_name')");
-    expect(source).toContain('await requireSettingsUpdatePermission(user)');
+    expect(source).toMatch(
+      /export const updateHuntressOrganizationMapping = withHuntressAccess\(\s*'update',/
+    );
     expect(source).toContain('default_contact_id?: string | null');
     expect(source).toContain('if (updates.default_contact_id !== undefined)');
     expect(source).toContain('changes.default_contact_id = updates.default_contact_id');

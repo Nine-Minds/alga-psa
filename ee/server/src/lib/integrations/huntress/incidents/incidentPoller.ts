@@ -9,6 +9,7 @@
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
+import { HuntressEndpointError } from '@alga-psa/shared/rmm/huntressEndpoint';
 import { createTenantKnex } from '@/lib/db';
 import { runRmmSyncWithTransport } from '../../rmm/sync/syncOrchestration';
 import { createHuntressClient } from '../huntressClient';
@@ -29,7 +30,11 @@ export interface HuntressPollInput {
 
 export interface HuntressPollResult {
   success: boolean;
-  skipped?: 'integration_not_found' | 'routing_config_incomplete' | 'missing_credentials';
+  skipped?:
+    | 'integration_not_found'
+    | 'routing_config_incomplete'
+    | 'missing_credentials'
+    | 'untrusted_endpoint';
   processed: number;
   failed: number;
   cursor?: string | null;
@@ -63,23 +68,26 @@ export async function pollHuntressIncidents(
     return { success: true, skipped: 'routing_config_incomplete', processed: 0, failed: 0 };
   }
 
-  const client = await createHuntressClient(tenantId);
-  if (!client) {
+  // A poll that cannot start records why on the row for the settings screen.
+  const abort = async (
+    skipped: NonNullable<HuntressPollResult['skipped']>,
+    error: string
+  ): Promise<HuntressPollResult> => {
     await db.table('rmm_integrations')
       .where({ integration_id: integrationId })
-      .update({
-        sync_status: 'error',
-        sync_error: 'Missing Huntress API credentials',
-        updated_at: knex.fn.now(),
-      });
-    return {
-      success: false,
-      skipped: 'missing_credentials',
-      processed: 0,
-      failed: 0,
-      error: 'Missing Huntress API credentials',
-    };
+      .update({ sync_status: 'error', sync_error: error, updated_at: knex.fn.now() });
+    return { success: false, skipped, processed: 0, failed: 0, error };
+  };
+
+  let client: Awaited<ReturnType<typeof createHuntressClient>>;
+  try {
+    client = await createHuntressClient(tenantId);
+  } catch (error) {
+    if (!(error instanceof HuntressEndpointError)) throw error;
+    logger.error('[Huntress] Poll refused', { tenantId, integrationId, error: error.message });
+    return abort('untrusted_endpoint', error.message);
   }
+  if (!client) return abort('missing_credentials', 'Missing Huntress API credentials');
 
   await db.table('rmm_integrations')
     .where({ integration_id: integrationId })

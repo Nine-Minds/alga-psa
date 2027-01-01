@@ -76,8 +76,8 @@ function pagination(req: Request, token: string | null, limit: number): Record<s
 /**
  * Huntress's documented `/v1` surface as Alga's HuntressClient uses it:
  * account, organizations, agents, incident reports and escalations, each
- * Basic-authenticated and cursor-paginated. Point `HUNTRESS_API_BASE_URL` (or
- * the integration card's Base URL) at this origin.
+ * Basic-authenticated and cursor-paginated. Point `HUNTRESS_API_BASE_URL` at
+ * this origin.
  */
 export function wire(router: Router, core: HuntressEmulatorCore, _env: HostEnv): void {
   router.use(express.json());
