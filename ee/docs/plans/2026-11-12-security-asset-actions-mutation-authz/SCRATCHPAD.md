@@ -219,3 +219,59 @@ The combined Vitest run passed 731 tests across 28 files with zero skipped. It u
 The Assets package build and fresh server typecheck passed. The typecheck used `--incremental --tsBuildInfoFile /tmp/asset-authz-repair.tsbuildinfo` and the documented 12 GiB heap. The documented Nx dependency command passed 74 tasks, with 38 cache hits.
 
 The package's Nx typecheck also passed without a cache hit. For Enterprise webpack verification, use the command above with a temporary `server/.env` copied from `.env.example`. Bind an empty directory over `secrets/` inside a private mount namespace as shown above when the workspace's tenant secret directory cannot be traversed by webpack. Remove the temporary env file and move the build output outside the checkout after verification.
+
+### PR #5120 merge with main (2027-01-01)
+
+Merged `origin/main` at `bfad416076a56399bd45453755a104b7aca15a6c` into `df5ef6c775`. The tested merge commit is `ddb15b7829eb0f79b456a1271d3949ee1592a23d`. The commit after it changes only this file.
+
+#### Conflict resolutions
+
+Main's `7d174cf6ad` and `89caf89d32` fixed parts of the same problem. The merged code enforces the checks from both sides.
+
+| Site | Resolution |
+|---|---|
+| Imports | The branch's helpers. The actions no longer import main's core directly; they reach it through those helpers. |
+| `createOccurrenceTicket` | Main's up-front coarse `asset:update`, `ticket:read` and `ticket:update` check, then the branch's occurrence lock, `authorizeAssetLinkedRecord` and linked-ticket guard. |
+| `setOccurrenceTicketAssignee` | Occurrence lock, asset authority before the no-linked-ticket answer, `authorizeAssetLinkedRecord` for the asset, then `setPrimaryTicketAssignee`. The ticket decision is made once, by `assignTicketToUser` (`ticketCheckedByWrite`). |
+| `createAssetAssociation` | Internal user for ticket links, `authorizeAssetLinkedRecord` for tickets and projects, then asset client equal to ticket client. The client comparison runs after both records are authorized, so it reveals nothing about a hidden ticket. |
+| `assetServiceRepair.integration.test.ts` | One actor line. No `hasPermission` mock. The link retry test now grants `ticket:read`, which main's coarse check needs and main's mock used to supply. |
+| `ticketStatusWriteSites.contract.test.ts` | Main's `ticketAssigneeCore.ts` exemption. The branch's narrow rule is removed because the branch helper no longer calls `TicketModel.updateTicket`. |
+
+**One assignment write path.** `setPrimaryTicketAssignee` wraps `assignTicketToUser` and adds the activity row and post-commit event. It keeps the assignee row lock and the eligibility check for an unchanged assignee. `assignTicketToUser` keeps its signature and return value, and now skips the write when the assignee is unchanged, after every check. `authorizeAssetLinkedRecord` uses `authorizeTicketUpdate` for every ticket link.
+
+**Lock order:** schedule and occurrence, then asset, ticket, assignee.
+
+**Merged without conflict, then adjusted.** The maintenance queue now selects `contact_group_id`, which main's ticket record reads. `authorizeAssetNoteDocumentCreate` now states `audience: 'organization_private'`, no attached tickets and no attached project tasks, matching the stored row; main's record guards deny when a fact is absent.
+
+#### Behavior that differs from one side
+
+- Ticket links through `createAssetAssociation` need `ticket:update`. Main allowed them without it. Main's `ticketAssetLinkPaths.db.test.ts` success and cross-client cases now use an actor with `ticket:update`, and a new case asserts the refusal for one without it.
+- A missing ticket grant now answers `Permission denied` (main's shape) where the branch answered `Ticket not found`. An ineligible assignee answers `assigneeInvalid` (main's shape) where the branch answered a permission error. T012 asserts the new shapes. Both are refusals on either side.
+- Reassignment from Maintenance is refused for a bundled child in `sync_updates` mode, including a repeat of the current assignee.
+
+#### Observed, not changed
+
+These are outside the 16 findings.
+
+- `TicketService.linkAsset` (REST, ticket side) checks asset read and client equality, and makes no ticket record decision in that method. Its controller guard was not reviewed here. `TicketService.unlinkAsset` makes no asset decision in that method.
+- The workflow `tickets.link_entities` action and ticket creation with assets follow main's rule from `89caf89d32`, which needs no `ticket:update` on the asset-link step.
+- `fetchAssetLinkedTickets` builds its own ticket record without contact, contact group or billing profile. It is a read path.
+
+#### Verification on `ddb15b7829`
+
+Dependencies were refreshed with `npm ci`. No `server/.env` was present. The app server was not started, and the shared `server` database was not migrated or seeded.
+
+| Check | Result |
+|---|---|
+| `NX_DAEMON=false ./node_modules/.bin/nx build-deps server --output-style=static --parallel=2` | exit 0; 76 tasks, 22 from cache |
+| `NODE_OPTIONS=--max-old-space-size=12288 npm --workspace server run typecheck -- --incremental --tsBuildInfoFile /tmp/asset-merge-typecheck-final.tsbuildinfo` | exit 0 |
+| Regression run from `server/` (below) | 874 passed in 35 files, 0 skipped |
+| `npx vitest run --maxWorkers=2` in `packages/assets` | 1348 passed in 164 files |
+
+The regression run used the workspace PostgreSQL settings with `TEST_DB_NAME=asset_merge_5120_test TEST_DB_PORT=5432`, `--no-file-parallelism --maxWorkers=1 --coverage.enabled=false`, and these files: the assetMutationAuthorization (17 tests, T001–T016 plus a second T008 case), assetApiAuthorization (both), assetNumberingPersistence, assetDocuments, assetSummaryRedaction, assetServiceRepair, occurrenceTicketAuthorization, ticketAssetLinkPaths, assetLinkTicketCreate, coManagedSeatDevices, seededBoardTicketLifecycle and ticketConversationsLifecycle integration suites; the assets action suites (assignment, note, note authorization, document, numbering, record authorization, custom types, post-commit, contract, numeric fields); bundleProvider.assetAction, ticketRecordAuthorization, documentAuthorization.ruleLoadFault, ticketLifecycleEvents, ticketLifecycleHooks, sharedAssetIngestionService, assetSummaryActions, assetSummaryReadRoutes, restReadRedaction, assetInboundActions, ticketStatusWriteSites and readAuthorizationCoverage.
+
+With the client comparison and the bundle lock temporarily removed, the new T008 case and T012 both failed.
+
+The full Enterprise webpack build was not run. CI runs it.
+
+**Trial merge:** main had moved to `327898c4b8` after testing. A trial merge of `ddb15b7829` into it in a throwaway clone reported no conflicts, so main was not merged again.
