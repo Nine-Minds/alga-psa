@@ -80,7 +80,7 @@ export async function resolveContractLineChargesWithDiagnostics(
   const entries = CHARGE_FAMILY_REGISTRY.filter(
     (entry) => !options.families || options.families.has(entry.family),
   );
-  if (entries.length === 0) return { charges: [], diagnostics: NO_DIAGNOSTICS };
+  if (entries.length === 0) return { charges: [], diagnostics: NO_DIAGNOSTICS, hasPools: false };
 
   const applyPools = (options.pools ?? "apply") === "apply";
   const pools = applyPools ? await source.pools() : [];
@@ -135,7 +135,7 @@ export async function resolveContractLineChargesWithDiagnostics(
   if (diagnostics.unhandledLineType || diagnostics.unhandledServices.length > 0) {
     source.reportUnhandled?.(diagnostics);
   }
-  return { charges, diagnostics };
+  return { charges, diagnostics, hasPools: pools.length > 0 };
 }
 
 /**

@@ -1358,7 +1358,10 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
       contractStart: "2025-11-01",
       contractEnd: "2026-01-15",
     });
-    await expect(billWindow(context, contract, "2026-02-01")).rejects.toThrow("No active contract lines");
+    await expect(billWindow(context, contract, "2026-02-01")).rejects.toMatchObject({
+      code: "NO_ACTIVE_CONTRACT_LINES",
+      message: expect.stringContaining("No contract line is active for this billing period"),
+    });
     for (const params of openings(context, contract)) {
       // 15 of January's 31 days.
       expect(netsOf(await simulatedDated(context, params, "2026-02-01"))).toEqual([2_422, 4_839]);

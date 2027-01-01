@@ -286,7 +286,8 @@
       "separate": "Séparé",
       "notYetDue": "Pas encore dû",
       "approval": "Approbation",
-      "blocked": "Bloqué"
+      "blocked": "Bloqué",
+      "noBillableActivity": "Aucune activité facturable"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -306,7 +307,8 @@
     },
     "amount": {
       "atGeneration": "Calculé à la génération",
-      "plusAtGeneration": "+ {{count}} à la génération"
+      "plusAtGeneration": "+ {{count}} à la génération",
+      "nothingToBill": "Rien à facturer"
     },
     "window": {
       "open": "Ouverte",
@@ -364,6 +366,32 @@
     },
     "labels": {
       "recurringInvoiceWindow": "Période de facturation récurrente"
+    },
+    "noBillableActivity": {
+      "detail": "Aucun temps ni usage approuvé n'est daté dans cette période."
+    },
+    "skip": {
+      "action": "Ignorer la période",
+      "confirming": "Exclusion en cours…",
+      "dialogTitle": "Ignorer la période de service",
+      "dialogDescription": "Aucune facture ne sera créée pour cette période. Seul le temps approuvé affecté à cette ligne de contrat dans la fenêtre rétroactive de 90 jours sera facturé sur la prochaine facture ; sinon, restaurez la période ignorée.",
+      "labels": {
+        "client": "Client",
+        "contractLine": "Ligne de contrat",
+        "period": "Période de service"
+      },
+      "confirmAction": "Ignorer la période",
+      "errors": {
+        "failed": "Impossible d'ignorer cette période de service. Veuillez réessayer.",
+        "hasBillableActivity": "Cette période de service comporte désormais une activité facturable approuvée et ne peut pas être ignorée. Actualisez et vérifiez la période avant de facturer.",
+        "usageRecordsMissing": "Cette période de service à l'usage comporte des services non déclarés et ne peut pas être ignorée comme vide. Enregistrez plutôt l'usage (ou une saisie explicite d'usage nul) pour cette période.",
+        "usageAttributionExcluded": "Cette période de service à l'usage comporte un usage non attribué partagé entre plusieurs lignes de contrat et ne peut pas être ignorée. Résolvez plutôt l'attribution de la ligne de contrat pour ces enregistrements d'usage.",
+        "usageAlreadyInvoiced": "Cette période de service à l'usage comporte déjà des enregistrements d'usage facturés et ne peut pas être ignorée. Actualisez et vérifiez la période.",
+        "unsupportedChargeFamily": "Seules les périodes de service horaires et basées sur la consommation peuvent être ignorées comme vides.",
+        "periodNotEnded": "Cette période de service n’est pas encore terminée et ne peut pas être ignorée avant sa fin.",
+        "hasUnapprovedBillableTime": "Cette période de service contient du temps facturable non approuvé et ne peut pas être ignorée. Approuvez ou vérifiez d’abord les saisies de temps en attente.",
+        "clientUnresolved": "Le client de cette période de service n’a pas pu être identifié ; l’activité facturable ne peut donc pas être vérifiée."
+      }
     }
   },
   "manualInvoices": {
@@ -453,7 +481,7 @@
       "USAGE_CALCULATION_ERROR": "L'utilisation de {{services}} sur la période de service du {{periodStart}} au {{periodEnd}} est enregistrée mais n'a pas pu être tarifée. Corrigez la tarification du service (prix catalogue dans la devise du contrat, tarif personnalisé ou paliers de tarifs), puis réessayez. N'enregistrez pas d'utilisation de remplacement.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Les périodes de service de cette fenêtre de facturation n'ont pas encore été générées. Utilisez Tout corriger sur la page des factures automatiques, ou régénérez-les dans Facturation > Périodes de service, puis relancez l'aperçu.",
       "NO_ACTIVE_CONTRACT_LINES": "Aucune ligne de contrat n'est active pour cette période de facturation. Vérifiez les dates de début et de fin du contrat et que le contrat est actif.",
-      "NOTHING_TO_BILL": "Rien n'est prêt à être facturé pour cette fenêtre. Les lignes facturées à terme échu ne peuvent l'être qu'après la fin de leur période de service ; vérifiez donc l'échéance de facturation et les dates.",
+      "NOTHING_TO_BILL": "Rien n'est prêt à être facturé pour cette fenêtre. Aucun frais facturable ne s'applique à cette période.",
       "FIXED_LINE_RATE_UNRESOLVED": "La ligne à tarif forfaitaire {{lines}} n'a pas de tarif. Définissez un tarif sur la ligne de contrat (ou un prix pour ses services dans la devise du contrat), puis réessayez.",
       "FIXED_LINE_NO_SERVICES": "La ligne à tarif fixe {{lines}} a un tarif mais aucun service sur lequel le facturer. Ajoutez un service à la ligne de contrat, puis réessayez.",
       "SOURCE_ALREADY_BILLED": "Certains éléments sélectionnés ne sont plus facturables (déjà facturés, non approuvés ou supprimés). Actualisez et réessayez.",
@@ -469,7 +497,8 @@
       "TAX_RATE_NOT_FOUND": "Le traitement fiscal sélectionné est introuvable pour ce locataire.",
       "STALE_ADJUSTMENT_REVISION": "Cette facture a été modifiée depuis son chargement. Rechargez-la avant d’enregistrer vos ajustements.",
       "TAX_RATE_COVERAGE_GAP": "Aucun taux de taxes actif ne couvre la période du {{startDate}} au {{endDate}}",
-      "TAX_RATE_COVERAGE_GAP_REGION": "Aucun taux de taxes actif ne couvre la période du {{startDate}} au {{endDate}} pour la région {{region}}"
+      "TAX_RATE_COVERAGE_GAP_REGION": "Aucun taux de taxes actif ne couvre la période du {{startDate}} au {{endDate}} pour la région {{region}}",
+      "NO_BILLABLE_ACTIVITY": "Aucun temps ni usage facturable approuvé ne relève de la période de service du {{periodStart}} au {{periodEnd}}. Vous pouvez ignorer cette période sans créer de facture ; seul le temps approuvé affecté à cette ligne de contrat dans la fenêtre rétroactive de 90 jours sera facturé sur la prochaine facture (sinon, restaurez la période ignorée)."
     },
     "warnings": {
       "noBillingEmail": "Ce client n'a pas d'e-mail de facturation. La facture peut être générée, mais elle ne pourra pas être envoyée par e-mail ni payée en ligne tant que vous n'aurez pas défini un contact de facturation, un e-mail de facturation du client ou un e-mail sur le site de facturation ou par défaut."
@@ -699,14 +728,20 @@
       "repairMissing": "Réparer les périodes de service manquantes",
       "repairing": "Réparation…",
       "previewRegeneration": "Aperçu de la régénération",
-      "previewing": "Aperçu…"
+      "previewing": "Aperçu…",
+      "skip": "Ignorer",
+      "skipping": "Exclusion…",
+      "restore": "Restaurer",
+      "restoring": "Restauration…"
     },
     "errors": {
       "enterScheduleKey": "Entrez une clé de planification pour inspecter les périodes de service récurrentes.",
       "loadFailed": "Échec du chargement des périodes de service récurrentes.",
       "candidateRecordsArray": "Les enregistrements candidats JSON doivent être un tableau.",
       "previewFailed": "Échec de la prévisualisation de la régénération récurrente des périodes de service.",
-      "repairFailed": "Échec de la réparation de la matérialisation de la période de service récurrente."
+      "repairFailed": "Échec de la réparation de la matérialisation de la période de service récurrente.",
+      "skipFailed": "Échec de l'exclusion de cette période de service.",
+      "restoreFailed": "Échec de la restauration de cette période de service."
     },
     "labels": {
       "recurringObligation": "Obligation récurrente",
@@ -780,7 +815,8 @@
       "initial_materialization": "Généré à partir de la cadence source",
       "backfill_materialization": "Généré lors du remplissage",
       "hourly_usage_arrears_repair": "Passé à la facturation à terme échu (les lignes horaires et à l’usage sont facturées à terme échu)",
-      "stranded_advance_catch_up": "Rattrapage du temps saisi après l’émission d’une facture anticipée"
+      "stranded_advance_catch_up": "Rattrapage du temps saisi après l’émission d’une facture anticipée",
+      "restore": "Rétablie comme due par l'équipe de facturation"
     },
     "governanceActions": {
       "view": "voir",

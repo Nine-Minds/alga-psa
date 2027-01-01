@@ -1,19 +1,31 @@
 'use client';
 
 import React, { startTransition, useEffect, useMemo, useState } from 'react';
-import { type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+  type ActionPermissionErrorShape,
+} from '@alga-psa/ui/lib/errorHandling';
 import {
   getRecurringServicePeriodManagementView,
   listRecurringServicePeriodScheduleSummaries,
   previewRecurringServicePeriodRegeneration,
   repairMissingRecurringServicePeriods,
+  restoreRecurringServicePeriod,
+  skipRecurringServicePeriod,
   type PreviewRecurringServicePeriodRegenerationInput,
   type RepairRecurringServicePeriodMaterializationResult,
   type RecurringServicePeriodManagementView,
   type RecurringServicePeriodScheduleSummary,
 } from '@alga-psa/billing/actions/recurringServicePeriodActions';
+import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  SkipServicePeriodDialog,
+  type SkipServicePeriodDialogTarget,
+} from './SkipServicePeriodDialog';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
@@ -127,6 +139,34 @@ function translateConflictReason(kind: string, reason: string, t: TranslateFn) {
   });
 }
 
+function isRowEligibleForSkipAction(
+  row: ManagementRow,
+  view: RecurringServicePeriodManagementView,
+): boolean {
+  if (view.canManageFuture !== true) {
+    return false;
+  }
+  if (row.record.lifecycleState !== 'generated' && row.record.lifecycleState !== 'edited') {
+    return false;
+  }
+  const chargeFamily = row.record.sourceObligation.chargeFamily;
+  if (chargeFamily !== 'hourly' && chargeFamily !== 'usage') {
+    return false;
+  }
+  const tenantToday = view.tenantToday;
+  if (!tenantToday) {
+    return false;
+  }
+  const periodEndExclusive = (
+    row.record.activityWindow?.end ?? row.record.servicePeriod.end
+  ).slice(0, 10);
+  return periodEndExclusive <= tenantToday.slice(0, 10);
+}
+
+interface PendingSkipTarget extends SkipServicePeriodDialogTarget {
+  recordId: string;
+}
+
 interface RecurringServicePeriodsTabProps {
   initialScheduleKey?: string;
 }
@@ -146,6 +186,9 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
   const [regenerationPreview, setRegenerationPreview] = useState<RegenerationPreviewResult>(null);
   const [repairLoading, setRepairLoading] = useState(false);
   const [repairResult, setRepairResult] = useState<RepairResult>(null);
+  const [mutatingRecordId, setMutatingRecordId] = useState<string | null>(null);
+  const [skipDialogTarget, setSkipDialogTarget] = useState<PendingSkipTarget | null>(null);
+  const [skipDialogError, setSkipDialogError] = useState<string | null>(null);
 
   const loadView = async (
     targetScheduleKey: string,
@@ -285,6 +328,84 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
       );
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  const openSkipDialog = (row: ManagementRow) => {
+    if (!view || view.status !== 'ready') {
+      return;
+    }
+    const windowStart = row.record.activityWindow?.start ?? row.record.servicePeriod.start;
+    const windowEnd = row.record.activityWindow?.end ?? row.record.servicePeriod.end;
+    setSkipDialogError(null);
+    setSkipDialogTarget({
+      recordId: row.record.recordId,
+      clientName:
+        row.clientName
+        ?? view.clientName
+        ?? t('recurringServicePeriods.values.notLinked', { defaultValue: 'Not linked' }),
+      contractLineLabel:
+        row.contractLineName
+        ?? view.contractLineName
+        ?? contextLabel
+        ?? view.obligationId,
+      periodLabel: formatRange(windowStart, windowEnd, t),
+    });
+  };
+
+  const handleConfirmSkipPeriod = async () => {
+    if (!view || view.status !== 'ready' || !skipDialogTarget) {
+      return;
+    }
+
+    setMutatingRecordId(skipDialogTarget.recordId);
+    setSkipDialogError(null);
+    try {
+      const result = await skipRecurringServicePeriod(skipDialogTarget.recordId);
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
+        setSkipDialogError(getErrorMessage(result));
+        return;
+      }
+      setSkipDialogTarget(null);
+      setSkipDialogError(null);
+      await loadView(view.scheduleKey);
+    } catch (skipError) {
+      setSkipDialogError(
+        skipError instanceof Error
+          ? skipError.message
+          : t('automaticInvoices.skip.errors.failed', {
+            defaultValue: 'Could not skip this service period. Please try again.',
+          }),
+      );
+    } finally {
+      setMutatingRecordId(null);
+    }
+  };
+
+  const handleRestorePeriod = async (recordId: string) => {
+    if (!view || view.status !== 'ready') {
+      return;
+    }
+
+    setMutatingRecordId(recordId);
+    setError(null);
+    try {
+      const result = await restoreRecurringServicePeriod(recordId);
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
+        setError(getErrorMessage(result));
+        return;
+      }
+      await loadView(view.scheduleKey);
+    } catch (restoreError) {
+      setError(
+        restoreError instanceof Error
+          ? restoreError.message
+          : t('recurringServicePeriods.errors.restoreFailed', {
+            defaultValue: 'Failed to restore this service period.',
+          }),
+      );
+    } finally {
+      setMutatingRecordId(null);
     }
   };
 
@@ -604,15 +725,67 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                           )}
                         </td>
                         <td className="px-block py-head">
-                          <div className="flex flex-wrap gap-label">
-                            {allowedGovernanceActions(row).map((action) => (
-                              <span
-                                key={`${row.record.recordId}:${action}`}
-                                className="rounded-full border px-2 py-0.5 text-xs"
-                              >
-                                {translateGovernanceAction(action, t)}
-                              </span>
-                            ))}
+                          <div className="flex flex-wrap items-center gap-label">
+                            {allowedGovernanceActions(row).map((action) => {
+                              const canManageFuture = view.canManageFuture === true;
+                              if (
+                                action === 'skip'
+                                && canManageFuture
+                                && (row.record.lifecycleState === 'generated' || row.record.lifecycleState === 'edited')
+                              ) {
+                                if (!isRowEligibleForSkipAction(row, view)) {
+                                  return null;
+                                }
+                                const isBusy = mutatingRecordId === row.record.recordId;
+                                return (
+                                  <Button
+                                    key={`${row.record.recordId}:skip`}
+                                    id={`skip-service-period-${row.record.recordId}`}
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={mutatingRecordId !== null}
+                                    onClick={() => openSkipDialog(row)}
+                                  >
+                                    {isBusy
+                                      ? t('recurringServicePeriods.actions.skipping', { defaultValue: 'Skipping…' })
+                                      : t('recurringServicePeriods.actions.skip', { defaultValue: 'Skip' })}
+                                  </Button>
+                                );
+                              }
+                              if (
+                                action === 'skip'
+                                && canManageFuture
+                                && row.record.lifecycleState === 'skipped'
+                              ) {
+                                const isBusy = mutatingRecordId === row.record.recordId;
+                                return (
+                                  <Button
+                                    key={`${row.record.recordId}:restore`}
+                                    id={`restore-service-period-${row.record.recordId}`}
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={mutatingRecordId !== null}
+                                    onClick={() => {
+                                      startTransition(() => {
+                                        void handleRestorePeriod(row.record.recordId);
+                                      });
+                                    }}
+                                  >
+                                    {isBusy
+                                      ? t('recurringServicePeriods.actions.restoring', { defaultValue: 'Restoring…' })
+                                      : t('recurringServicePeriods.actions.restore', { defaultValue: 'Restore' })}
+                                  </Button>
+                                );
+                              }
+                              return (
+                                <span
+                                  key={`${row.record.recordId}:${action}`}
+                                  className="rounded-full border px-2 py-0.5 text-xs"
+                                >
+                                  {translateGovernanceAction(action, t)}
+                                </span>
+                              );
+                            })}
                           </div>
                         </td>
                       </tr>
@@ -701,6 +874,21 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           )}
         </>
       ) : null}
+
+      <SkipServicePeriodDialog
+        target={skipDialogTarget}
+        isSubmitting={mutatingRecordId !== null && skipDialogTarget !== null && mutatingRecordId === skipDialogTarget.recordId}
+        error={skipDialogError}
+        onClose={() => {
+          setSkipDialogTarget(null);
+          setSkipDialogError(null);
+        }}
+        onConfirm={() => {
+          startTransition(() => {
+            void handleConfirmSkipPeriod();
+          });
+        }}
+      />
     </ListPage>
   );
 };
