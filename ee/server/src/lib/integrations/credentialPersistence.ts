@@ -19,7 +19,7 @@ export function readLegacySecrets(provider: ISecretProvider, tenant: string, nam
  * Serialize lazy migration with credential writes and deletion across replicas.
  * The transaction holds the lock only for persistence, never for endpoint I/O.
  */
-export function withCredentialLock<T>(knex: Knex, tenant: string, operation: (trx: Knex) => Promise<T>): Promise<T> {
+export function withCredentialLock<T>(knex: Knex, tenant: string, operation: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
   const locked = async (trx: Knex.Transaction) => {
     await trx.raw('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', ['integration-credential-envelope', tenant]);
     return operation(trx);

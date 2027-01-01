@@ -211,6 +211,7 @@ export async function runHuduTenantSync(
   const { knex } = await createTenantKnex(tenant);
 
   const connection = await getHuduIntegration(knex, tenant);
+  const connectionVersion = huduConnectionVersion(connection);
   const writeState = async (state: HuduSyncRunState) => {
     // Environment-only credentials can run without a connection row.
     if (connection && !(await setHuduSyncRunState(knex, tenant, state, connection))) {
@@ -296,7 +297,14 @@ export async function runHuduTenantSync(
       const clientId = mapping.alga_entity_id;
 
       if (options.importNew && assetsPhase) {
-        const imp = await importUnmatchedHuduAssetsCore(tenant, actorUserId, clientId);
+        const imp = await importUnmatchedHuduAssetsCore(tenant, actorUserId, clientId, {
+          connectionVersion,
+          huduCompanyId: mapping.external_entity_id,
+        });
+        if (imp.success === false && imp.code === 'connection_changed' &&
+            huduConnectionVersion(await getHuduIntegration(knex, tenant)) !== connectionVersion) {
+          throw new HuduSyncSupersededError();
+        }
         // EE tsconfig doesn't narrow the discriminated union on `.success`, so
         // read both result shapes (data on success, partial on failure) through
         // a permissive view.
@@ -318,7 +326,7 @@ export async function runHuduTenantSync(
       }
 
       if (assetsPhase) {
-        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId, huduConnectionVersion(connection));
+        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId, connectionVersion);
         if (syn.state === 'ok') {
           summary.items_updated += syn.updated;
           summary.stale += syn.stale;

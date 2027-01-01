@@ -13,6 +13,8 @@ import { createTestDbConnection } from '@main-test-utils/dbConfig';
 import { buildMergedEeMigrationsDir } from '@main-test-utils/eeMigrations';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const actorUserId = '79b69f1c-6478-4e26-992f-deaff7845448';
+
 const state = vi.hoisted(() => ({
   knex: vi.fn(), tenant: '', secrets: new Map<string, string>(),
   get: vi.fn(), set: vi.fn(), delete: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: state.knex }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (callback: Function) => (...args: unknown[]) =>
-    callback({ user_id: '79b69f1c-6478-4e26-992f-deaff7845448', user_type: 'internal' }, { tenant: state.tenant }, ...args),
+    callback({ user_id: actorUserId, user_type: 'internal' }, { tenant: state.tenant }, ...args),
   hasPermission: async () => true,
 }));
 vi.mock('server/src/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
@@ -37,6 +39,7 @@ vi.mock('../../app/api/integrations/hudu/_guards', () => ({
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 vi.mock('server/src/lib/eventBus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', () => ({ reconcileRmmPollingSchedules: vi.fn() }));
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
 
@@ -65,6 +68,10 @@ import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
 import { connectHuduIntegration, getHuduIntegration, mergeHuduSettings, setHuduSyncRunState, touchHuduIntegrationLastSynced } from '../../lib/integrations/hudu/huduIntegrationRepository';
 import * as huduIntegrationRepository from '../../lib/integrations/hudu/huduIntegrationRepository';
 import * as huduAssetSync from '../../lib/integrations/hudu/assetSyncCore';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { importHuduAsset, importAllUnmatchedHuduAssets } from '../../lib/actions/integrations/huduAssetImportActions';
+import * as assetMappings from '../../lib/integrations/hudu/assetMapping';
+import * as huduData from '../../lib/integrations/hudu/huduDataCore';
 import { fetchHuduCompanyAssets } from '../../lib/integrations/hudu/huduDataCore';
 import { runHuduTenantSync } from '../../lib/integrations/hudu/tenantSync';
 import { resolveHuduCompanyIdForClient, setHuduCompanyMappingRow } from '../../lib/integrations/hudu/companyMapping';
@@ -672,6 +679,196 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
         await db('users').where({ tenant }).delete();
         await db('tenants').where({ tenant }).delete();
       }
+    });
+
+    describe('import binding and atomic writes', () => {
+      let tenant: string;
+      let clientId: string;
+      let existingAssetId: string;
+
+      beforeEach(async () => {
+        tenant = randomUUID();
+        clientId = randomUUID();
+        state.tenant = tenant;
+        state.knex.mockResolvedValue(db);
+        await db('tenants').insert({ tenant, client_name: 'Import fixture', email: `${tenant}@example.test` });
+        await db('users').insert({ tenant, user_id: actorUserId, username: tenant,
+          email: `${tenant}@example.test`, hashed_password: 'fixture' });
+        const [existing] = await createAssets(db, clientId);
+        existingAssetId = existing.asset_id;
+        respondToAssets = (instance, response) => {
+          response.end(JSON.stringify({ assets: [41, 42].map((id) => ({
+            id, name: `${instance}-device-${id}`, primary_serial: `${instance}-serial-${id}`,
+          })) }));
+        };
+        await connect('a');
+        await mapCompany(db, clientId);
+      });
+
+      afterEach(async () => {
+        await db('asset_history').where({ tenant }).delete();
+        await db('assets').where({ tenant }).delete();
+        await db('clients').where({ tenant }).delete();
+        await db('users').where({ tenant }).delete();
+        await db('next_number').where({ tenant }).delete();
+        await db('tenants').where({ tenant }).delete();
+      });
+
+      const importOne = () => importHuduAsset({ clientId, huduAssetId: 41 });
+      const snapshot = async () => ({
+        assets: await db('assets').where({ tenant }).orderBy('asset_id'),
+        mappings: (await getHuduAssetMappingRows(db, tenant)).sort((a, b) => a.id.localeCompare(b.id)),
+        connection: await getHuduIntegration(db, tenant),
+      });
+
+      async function switchToB() {
+        await connect('b', otherKey);
+        await mapCompany(db, clientId);
+        expect(await setHuduAssetMappingRow(db, tenant, {
+          assetId: existingAssetId, huduAssetId: 43, huduCompanyId: 7,
+          metadata: { hudu_asset_name: 'Existing B mapping' },
+        })).toMatchObject({ ok: true });
+        expect(await setHuduSyncRunState(db, tenant, {
+          status: 'completed', summary: { fixture: 'instance B' },
+        }, (await getHuduIntegration(db, tenant))!)).toBe(true);
+      }
+
+      async function pauseFetch<T>(
+        callNumber: number,
+        point: 'before' | 'after',
+        start: () => Promise<T>,
+        whilePaused: () => Promise<void>
+      ) {
+        const entered = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        let calls = 0;
+        const fetch = huduData.fetchHuduCompanyAssets;
+        const pause = async () => {
+          entered.resolve();
+          await resume.promise;
+        };
+        const spy = vi.spyOn(huduData, 'fetchHuduCompanyAssets').mockImplementation(async (...args) => {
+          const pausedCall = ++calls === callNumber;
+          if (pausedCall && point === 'before') await pause();
+          const result = await fetch(...args);
+          if (pausedCall && point === 'after') await pause();
+          return result;
+        });
+        const run = start();
+        const settled = run.catch((error: Error) => error);
+        try {
+          await Promise.race([entered.promise, settled.then(() => { throw new Error('Import ended before the fetch barrier'); })]);
+          await whilePaused();
+          resume.resolve();
+          return await settled;
+        } finally {
+          resume.resolve();
+          await settled;
+          spy.mockRestore();
+        }
+      }
+
+      it.each(['instance switch', 'company remap'] as const)('rejects a single import after %s', async (change) => {
+        let before: Awaited<ReturnType<typeof snapshot>> | undefined;
+        const result = await pauseFetch(1, 'after', importOne, async () => {
+          if (change === 'instance switch') {
+            await switchToB();
+          } else {
+            const connection = await getHuduIntegration(db, tenant);
+            const instanceId = huduIntegrationRepository.huduInstanceId(connection)!;
+            expect(await clearHuduCompanyMapping({ huduCompanyId: 7, instanceId })).toMatchObject({ success: true });
+            expect(await setHuduCompanyMapping({ clientId, huduCompanyId: 8, instanceId })).toMatchObject({ success: true });
+            expect(await getHuduIntegration(db, tenant)).toEqual(connection);
+          }
+          before = await snapshot();
+          expect(before.assets).toHaveLength(3);
+        });
+
+        expect(await snapshot()).toEqual(before);
+        expect(result).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/i) });
+        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+
+        if (change === 'instance switch') {
+          let mappingAtPublication: unknown;
+          vi.mocked(publishWorkflowEvent).mockImplementationOnce(async (event) => {
+            mappingAtPublication = await db('tenant_external_entity_mappings')
+              .where({ tenant, alga_entity_type: 'asset', alga_entity_id: event.payload.assetId })
+              .first('external_entity_id');
+          });
+          expect(await importOne()).toMatchObject({ success: true });
+          const fresh = await snapshot();
+          expect(fresh.assets).toHaveLength(4);
+          const asset = fresh.assets.find((row) => row.name === 'b-device-41');
+          expect(asset).toMatchObject({ client_id: clientId, serial_number: 'b-serial-41' });
+          expect(fresh.mappings).toHaveLength(2);
+          expect(fresh.mappings).toEqual(expect.arrayContaining([
+            before!.mappings[0],
+            expect.objectContaining({ external_entity_id: '41', external_realm_id: '7',
+              alga_entity_id: asset.asset_id, metadata: expect.objectContaining({ hudu_asset_name: 'b-device-41' }) }),
+          ]));
+          expect(mappingAtPublication).toEqual({ external_entity_id: '41' });
+          expect(publishWorkflowEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            eventType: 'ASSET_CREATED', payload: expect.objectContaining({ assetId: asset.asset_id }),
+          }));
+        }
+      });
+
+      it('stops the old bulk batch after its first committed item', async () => {
+        let before: Awaited<ReturnType<typeof snapshot>> | undefined;
+        const run = () => importAllUnmatchedHuduAssets({ clientId });
+        const result = await pauseFetch(3, 'before', run, async () => {
+          const committed = await snapshot();
+          expect(committed.assets).toHaveLength(4);
+          expect(committed.mappings).toHaveLength(1);
+          expect(committed.mappings[0]).toMatchObject({
+            external_entity_id: '41', external_realm_id: '7', asset_name: 'a-device-41',
+          });
+          await switchToB();
+          before = await snapshot();
+          expect(before.mappings).toHaveLength(1);
+        });
+        expect(await snapshot()).toEqual(before);
+        expect(result).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/i),
+          partial: { created: 1, skipped: 0, failed: [] } });
+        expect(publishWorkflowEvent).toHaveBeenCalledOnce();
+      });
+
+      it('keeps the tenant sync generation at the start of the import phase', async () => {
+        let before: Awaited<ReturnType<typeof snapshot>> | undefined;
+        const run = () => runHuduTenantSync(tenant, { importNew: true, actorUserId });
+        const result = await pauseFetch(1, 'before', run, async () => {
+          expect(await getHuduIntegration(db, tenant)).toMatchObject({ sync_status: 'syncing' });
+          await switchToB();
+          before = await snapshot();
+        });
+        expect(await snapshot()).toEqual(before);
+        expect(result).toMatchObject({ message: expect.stringMatching(/connection changed/i) });
+        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+      });
+
+      it('rolls back the new asset and suppresses creation effects when mapping fails', async () => {
+        expect(await setHuduAssetMappingRow(db, tenant, {
+          assetId: existingAssetId, huduAssetId: 43, huduCompanyId: 7,
+        })).toMatchObject({ ok: true });
+        const before = await snapshot();
+        const setMapping = assetMappings.setHuduAssetMappingRow;
+        let assetAtMapping: unknown;
+        let visibleOutsideTransaction: unknown;
+        const spy = vi.spyOn(assetMappings, 'setHuduAssetMappingRow').mockImplementationOnce(async (knex, tenant, input) => {
+          assetAtMapping = await knex('assets').where({ tenant, asset_id: input.assetId }).first();
+          visibleOutsideTransaction = await db('assets').where({ tenant, asset_id: input.assetId }).first();
+          return setMapping(knex, tenant, { ...input, huduAssetId: 43 });
+        });
+        try {
+          expect(await importOne()).toMatchObject({ success: false, code: 'mapping_failed' });
+          expect(assetAtMapping).toMatchObject({ name: 'a-device-41', serial_number: 'a-serial-41' });
+          expect(visibleOutsideTransaction).toBeUndefined();
+          expect(await snapshot()).toEqual(before);
+          expect(publishWorkflowEvent).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
+      });
     });
 
     it.each(['with metadata', 'without metadata', 'clear'] as const)('rejects a delayed A technician edit (%s)', async (operation) => {

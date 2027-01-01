@@ -34,6 +34,11 @@ import type {
 } from './huduDataTypes';
 export type { HuduCompanyDataResult, HuduCompanyFetchOptions, HuduLinkedItem } from './huduDataTypes';
 
+export type HuduCompanyAssetsBinding = Pick<
+  Extract<HuduCompanyDataResult<unknown>, { state: 'ok' }>,
+  'connectionVersion' | 'huduCompanyId'
+>;
+
 export function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -76,6 +81,7 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
   fetcher: (client: HuduClient, companyId: number) => Promise<TRaw[]>,
   project: (raw: TRaw) => TItem,
   expectedVersion?: string | null,
+  expectedCompanyId?: string,
 ): Promise<HuduCompanyDataResult<TItem>> {
   try {
     const { knex } = await createTenantKnex(tenant);
@@ -86,6 +92,9 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
         throw new HuduConnectionChangedError();
       }
       const huduCompanyId = await resolveHuduCompanyIdForClient(db, tenant, clientId);
+      if (expectedCompanyId !== undefined && huduCompanyId !== expectedCompanyId) {
+        throw new HuduConnectionChangedError();
+      }
       return { connection, huduCompanyId };
     };
     const { connection, huduCompanyId } = resource === 'assets'
@@ -146,6 +155,7 @@ export async function fetchHuduCompanyAssets(
   clientId: string,
   options?: HuduCompanyFetchOptions,
   expectedVersion?: string | null,
+  expectedCompanyId?: string,
 ): Promise<HuduCompanyDataResult<import('./contracts').HuduAsset>> {
   return fetchCompanyList(
     tenant,
@@ -155,6 +165,7 @@ export async function fetchHuduCompanyAssets(
     (client, companyId) => client.getAssets(companyId),
     (asset) => asset,
     expectedVersion,
+    expectedCompanyId,
   );
 }
 
@@ -163,8 +174,8 @@ export function withHuduCompanyAssetsConnection<T>(
   knex: Knex,
   tenant: string,
   clientId: string,
-  origin: { connectionVersion: string | null; huduCompanyId: string },
-  operation: (trx: Knex) => Promise<T>,
+  origin: HuduCompanyAssetsBinding,
+  operation: (trx: Knex.Transaction) => Promise<T>,
 ): Promise<T> {
   return withCredentialLock(knex, tenant, async (trx) => {
     const current = await getHuduIntegration(trx, tenant);

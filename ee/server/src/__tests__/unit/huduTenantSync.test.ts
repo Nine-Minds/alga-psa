@@ -91,8 +91,8 @@ beforeEach(() => {
   anyUsers = [{ user_id: 'audit-user' }];
   createTenantKnexMock.mockResolvedValue({ knex: knexMock, tenant: TENANT });
   getHuduCompanyMappingRowsMock.mockResolvedValue([
-    { alga_entity_id: CLIENT_A },
-    { alga_entity_id: CLIENT_B },
+    { alga_entity_id: CLIENT_A, external_entity_id: '7' },
+    { alga_entity_id: CLIENT_B, external_entity_id: '8' },
   ]);
   importUnmatchedCoreMock.mockResolvedValue({
     success: true,
@@ -175,7 +175,9 @@ describe('runHuduTenantSync', () => {
 
     // import + sync called once per mapped client, with the supplied actor
     expect(importUnmatchedCoreMock).toHaveBeenCalledTimes(2);
-    expect(importUnmatchedCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_A);
+    expect(importUnmatchedCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_A, {
+      connectionVersion: expect.any(String), huduCompanyId: '7',
+    });
     expect(syncCoreMock).toHaveBeenCalledTimes(2);
     expect(syncCoreMock).toHaveBeenCalledWith(TENANT, 'clicker', CLIENT_B, expect.any(String));
 
@@ -229,7 +231,9 @@ describe('runHuduTenantSync', () => {
 
     await runHuduTenantSync(TENANT, { importNew: true });
 
-    expect(importUnmatchedCoreMock).toHaveBeenCalledWith(TENANT, 'audit-user', CLIENT_A);
+    expect(importUnmatchedCoreMock).toHaveBeenCalledWith(TENANT, 'audit-user', CLIENT_A, {
+      connectionVersion: expect.any(String), huduCompanyId: '7',
+    });
   });
 
   it('fails closed when the tenant has no user to attribute writes to', async () => {
