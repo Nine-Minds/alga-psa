@@ -1172,7 +1172,7 @@
         "cancel": "Annuleren"
       },
       "dialog": {
-        "addTitle": "Nieuwe prioriteit toevoegen",
+        "addTitle": "Nieuwe prioriteit",
         "editTitle": "Prioriteit bewerken",
         "submitAdd": "Prioriteit toevoegen",
         "submitUpdate": "Prioriteit bijwerken"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Checklistsjabloon toevoegen",
+        "addTemplate": "Nieuwe checklistsjabloon",
         "editTemplate": "Checklistsjabloon bewerken",
         "createFirstHelp": "Maak eerst het sjabloon aan en voeg daarna checklistitems en automatisch-toepassenregels toe.",
         "deleteTitle": "Checklistsjabloon verwijderen",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Optioneel. Gebruik de plaatsaanduidingen {realm} en {external_id}."
       },
       "dialog": {
-        "addTitle": "Extern systeem toevoegen",
+        "addTitle": "Nieuw extern systeem",
         "editTitle": "Extern systeem bewerken"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Interactietype aanmaken",
+        "createTitle": "Nieuw interactietype",
         "editTitle": "Interactietype bewerken"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Acties"
       },
       "form": {
-        "createTitle": "Nieuwe periode maken",
+        "createTitle": "Nieuwe periode",
         "editTitle": "Periode bewerken",
         "suggestion": "Op basis van uw instellingen wordt de volgende periode voorgesteld.",
         "frequency": "Frequentie: elke {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Rol maken"
     },
     "createDialog": {
-      "title": "Nieuwe rol maken"
+      "title": "Nieuwe rol"
     },
     "deleteDialog": {
       "entityFallback": "deze rol"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Wordt jaarlijks herhaald"
       },
       "dialog": {
+        "newHoliday": "Nieuwe feestdag",
         "editTitle": "Schema bewerken",
-        "createTitle": "Schema aanmaken",
+        "createTitle": "Nieuw schema",
         "deleteScheduleTitle": "Schema verwijderen",
         "deleteScheduleMessage": "Weet u zeker dat u \"{{name}}\" wilt verwijderen? Hiermee worden ook alle bijbehorende feestdagen verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
         "deleteHolidayTitle": "Feestdag verwijderen",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Verwijderen"
       },
       "dialog": {
-        "createTitle": "Assettype toevoegen",
+        "createTitle": "Nieuw activatype",
         "editTitle": "Assettype bewerken",
         "nameLabel": "Naam",
         "namePlaceholder": "bijv. Firewall",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Klant niet gevonden",
+      "prefixTaken": "Dit voorvoegsel is al toegewezen aan een andere klant in deze tenant",
       "title": "Assetnummering",
       "description": "Eén tenantbrede reeks wordt opgemaakt met het voorvoegsel van elke klant. Voorbeelden en afdrukken wijzen geen nummers toe. Uitgegeven nummers die worden verlaten, laten gaten achter en worden nooit hergebruikt.",
       "clientPrefixes": "Klantvoorvoegsels",
@@ -6700,7 +6703,7 @@
         "prefix": "Prefix"
       },
       "addPrefix": "Prefix toevoegen",
-      "addPrefixTitle": "Klantprefix toevoegen",
+      "addPrefixTitle": "Nieuw klantvoorvoegsel",
       "editPrefixTitle": "Klantprefix bewerken",
       "prefixHelp": "Maximaal 10 letters, cijfers of koppeltekens.",
       "edit": "Bewerken",

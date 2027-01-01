@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Utwórz pakiet autoryzacji",
+      "title": "Nowy pakiet uprawnień",
       "cancel": "Anuluj",
       "create": "Utwórz pakiet",
       "creating": "Tworzenie...",

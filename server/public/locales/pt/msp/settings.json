@@ -1172,7 +1172,7 @@
         "cancel": "Cancelar"
       },
       "dialog": {
-        "addTitle": "Adicionar nova prioridade",
+        "addTitle": "Nova prioridade",
         "editTitle": "Editar prioridade",
         "submitAdd": "Adicionar prioridade",
         "submitUpdate": "Prioridade de atualização"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Adicionar modelo de lista de verificação",
+        "addTemplate": "Novo modelo de lista de verificação",
         "editTemplate": "Editar modelo de lista de verificação",
         "createFirstHelp": "Crie o modelo primeiro e, em seguida, adicione itens da lista de verificação e aplique regras automaticamente.",
         "deleteTitle": "Excluir modelo de lista de verificação",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Opcional. Use os marcadores {realm} e {external_id}."
       },
       "dialog": {
-        "addTitle": "Adicionar sistema externo",
+        "addTitle": "Novo sistema externo",
         "editTitle": "Editar sistema externo"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Criar tipo de interação",
+        "createTitle": "Novo tipo de interação",
         "editTitle": "Editar tipo de interação"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Ações"
       },
       "form": {
-        "createTitle": "Criar novo período",
+        "createTitle": "Novo período",
         "editTitle": "Editar período",
         "suggestion": "Com base nas suas configurações, o próximo período é sugerido.",
         "frequency": "Frequência: a cada {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Criar função"
     },
     "createDialog": {
-      "title": "Criar nova função"
+      "title": "Nova função"
     },
     "deleteDialog": {
       "entityFallback": "esta função"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Repetir anualmente"
       },
       "dialog": {
+        "newHoliday": "Novo feriado",
         "editTitle": "Editar agenda",
-        "createTitle": "Criar agenda",
+        "createTitle": "Novo horário",
         "deleteScheduleTitle": "Excluir agenda",
         "deleteScheduleMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Isso também excluirá todos os feriados associados. Esta ação não pode ser desfeita.",
         "deleteHolidayTitle": "Excluir feriado",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Excluir"
       },
       "dialog": {
-        "createTitle": "Adicionar tipo de ativo",
+        "createTitle": "Novo tipo de ativo",
         "editTitle": "Editar tipo de ativo",
         "nameLabel": "Nome",
         "namePlaceholder": "por exemplo Firewall",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Cliente não encontrado",
+      "prefixTaken": "Este prefixo já foi atribuído a outro cliente neste locatário",
       "title": "Numeração de ativos",
       "description": "Uma sequência única para todo o locatário é formatada com o prefixo de cada cliente. A prévia e a impressão não atribuem números. Números emitidos e abandonados deixam lacunas e nunca são reutilizados.",
       "clientPrefixes": "Prefixos dos clientes",
@@ -6700,7 +6703,7 @@
         "prefix": "Prefixo"
       },
       "addPrefix": "Adicionar prefixo",
-      "addPrefixTitle": "Adicionar prefixo do cliente",
+      "addPrefixTitle": "Novo prefixo de cliente",
       "editPrefixTitle": "Editar prefixo do cliente",
       "prefixHelp": "Até 10 letras, dígitos ou hífens.",
       "edit": "Editar",

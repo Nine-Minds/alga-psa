@@ -182,12 +182,24 @@
     "attention_other": "{{count}} fields need attention",
     "helpFor": "Help for {{label}}",
     "label": {
+      "type": "Type",
+      "name": "Name",
+      "action": "Action",
+      "unit": "Unit",
+      "body": "Body",
+      "client": "Client",
+      "task": "Task",
+      "value": "Value",
+      "search": "Search",
+      "relationship": "Relationship",
       "servicesAndProducts": "Services and products",
       "presets": "Presets",
       "reason": "Reason",
       "billingModel": "Billing model"
     },
     "missing": {
+      "twoCharacters": "Enter at least two characters.",
+      "selectFile": "Select a file.",
       "enterName": "Enter a name.",
       "enterDisplayOrder": "Enter a display order.",
       "selectUser": "Select a user.",
@@ -710,7 +722,7 @@
         "setDefault": "Default location updated"
       },
       "dialog": {
-        "addTitle": "Add new location",
+        "addTitle": "New location",
         "editTitle": "Edit location",
         "deleteTitle": "Delete location",
         "deleteMessage": "Are you sure you want to delete the location \"{{name}}\"? This action cannot be undone."
@@ -1108,7 +1120,7 @@
       "show": "Show folders"
     },
     "folderManager": {
-      "title": "Create new folder",
+      "title": "New folder",
       "nameLabel": "Folder name",
       "namePlaceholder": "Enter folder name",
       "willCreateIn": "Will be created in: {{folder}}"
@@ -2152,7 +2164,7 @@
     "submitUpdate": "Update status",
     "submitAdd": "Add status",
     "editTitle": "Edit status",
-    "addTitle": "Add new status",
+    "addTitle": "New status",
     "nameLabel": "Status name",
     "namePlaceholder": "e.g., In progress",
     "orderLabel": "Order number (1-100, lower numbers appear first)",

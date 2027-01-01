@@ -427,7 +427,7 @@
         "setDefault": "Emplacement par défaut mis à jour"
       },
       "dialog": {
-        "addTitle": "Ajouter un nouvel emplacement",
+        "addTitle": "Nouvel emplacement",
         "editTitle": "Modifier l'emplacement",
         "deleteTitle": "Supprimer l'emplacement",
         "deleteMessage": "Voulez-vous vraiment supprimer l'emplacement \"{{name}}\" ? Cette action est irréversible."
@@ -825,7 +825,7 @@
       "show": "Afficher les dossiers"
     },
     "folderManager": {
-      "title": "Créer un nouveau dossier",
+      "title": "Nouveau dossier",
       "nameLabel": "Nom du dossier",
       "namePlaceholder": "Saisissez le nom du dossier",
       "willCreateIn": "Sera créé dans : {{folder}}"
@@ -1580,12 +1580,24 @@
     "attention_other": "{{count}} champs à corriger",
     "helpFor": "Aide pour {{label}}",
     "label": {
+      "type": "Type",
+      "name": "Nom",
+      "action": "Action",
+      "unit": "Unité",
+      "body": "Contenu",
+      "client": "Client",
+      "task": "Tâche",
+      "value": "Valeur",
+      "search": "Recherche",
+      "relationship": "Relation",
       "servicesAndProducts": "Services et produits",
       "presets": "Préréglages",
       "reason": "Motif",
       "billingModel": "Modèle de facturation"
     },
     "missing": {
+      "twoCharacters": "Saisissez au moins deux caractères.",
+      "selectFile": "Sélectionnez un fichier.",
       "enterName": "Saisissez un nom.",
       "enterDisplayOrder": "Saisissez un ordre d’affichage.",
       "selectUser": "Sélectionnez un utilisateur.",
@@ -2155,7 +2167,7 @@
     "submitUpdate": "Mettre à jour le statut",
     "submitAdd": "Ajouter un statut",
     "editTitle": "Modifier le statut",
-    "addTitle": "Ajouter un nouveau statut",
+    "addTitle": "Nouveau statut",
     "nameLabel": "Nom du statut",
     "namePlaceholder": "p. ex. En cours",
     "orderLabel": "Numéro d'ordre (1-100, les numéros les plus bas apparaissent en premier)",

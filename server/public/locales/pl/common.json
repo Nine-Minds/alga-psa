@@ -581,7 +581,7 @@
         "setDefault": "Domyślna lokalizacja zaktualizowana"
       },
       "dialog": {
-        "addTitle": "Dodaj nową lokalizację",
+        "addTitle": "Nowa lokalizacja",
         "editTitle": "Edytuj lokalizację",
         "deleteTitle": "Usuń lokalizację",
         "deleteMessage": "Czy na pewno chcesz usunąć lokalizację \"{{name}}\"? Tej operacji nie można cofnąć."
@@ -979,7 +979,7 @@
       "show": "Pokaż foldery"
     },
     "folderManager": {
-      "title": "Utwórz nowy folder",
+      "title": "Nowy folder",
       "nameLabel": "Nazwa folderu",
       "namePlaceholder": "Wprowadź nazwę folderu",
       "willCreateIn": "Zostanie utworzony w: {{folder}}"
@@ -1587,12 +1587,24 @@
     "attention_other": "{{count}} pola wymaga poprawy",
     "helpFor": "Pomoc do pola {{label}}",
     "label": {
+      "type": "Typ",
+      "name": "Nazwa",
+      "action": "Działanie",
+      "unit": "Jednostka",
+      "body": "Treść",
+      "client": "Klient",
+      "task": "Zadanie",
+      "value": "Wartość",
+      "search": "Szukaj",
+      "relationship": "Relacja",
       "servicesAndProducts": "Usługi i produkty",
       "presets": "Ustawienia wstępne",
       "reason": "Powód",
       "billingModel": "Model rozliczeń"
     },
     "missing": {
+      "twoCharacters": "Wpisz co najmniej dwa znaki.",
+      "selectFile": "Wybierz plik.",
       "enterName": "Podaj nazwę.",
       "enterDisplayOrder": "Podaj kolejność wyświetlania.",
       "selectUser": "Wybierz użytkownika.",
@@ -2184,7 +2196,7 @@
     "submitUpdate": "Zaktualizuj status",
     "submitAdd": "Dodaj status",
     "editTitle": "Edytuj status",
-    "addTitle": "Dodaj nowy status",
+    "addTitle": "Nowy status",
     "nameLabel": "Nazwa statusu",
     "namePlaceholder": "np. W toku",
     "orderLabel": "Numer kolejności (1-100, niższe numery pojawiają się jako pierwsze)",

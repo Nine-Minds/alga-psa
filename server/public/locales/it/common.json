@@ -575,7 +575,7 @@
         "setDefault": "Sede predefinita aggiornata"
       },
       "dialog": {
-        "addTitle": "Aggiungi nuova sede",
+        "addTitle": "Nuova sede",
         "editTitle": "Modifica sede",
         "deleteTitle": "Elimina sede",
         "deleteMessage": "Sei sicuro di voler eliminare la sede \"{{name}}\"? Questa azione non può essere annullata."
@@ -973,7 +973,7 @@
       "show": "Mostra cartelle"
     },
     "folderManager": {
-      "title": "Crea nuova cartella",
+      "title": "Nuova cartella",
       "nameLabel": "Nome cartella",
       "namePlaceholder": "Inserisci il nome della cartella",
       "willCreateIn": "Verrà creata in: {{folder}}"
@@ -1580,12 +1580,24 @@
     "attention_other": "{{count}} campi da correggere",
     "helpFor": "Aiuto per {{label}}",
     "label": {
+      "type": "Tipo",
+      "name": "Nome",
+      "action": "Azione",
+      "unit": "Unità",
+      "body": "Contenuto",
+      "client": "Cliente",
+      "task": "Attività",
+      "value": "Valore",
+      "search": "Cerca",
+      "relationship": "Relazione",
       "servicesAndProducts": "Servizi e prodotti",
       "presets": "Preimpostazioni",
       "reason": "Motivo",
       "billingModel": "Modello di fatturazione"
     },
     "missing": {
+      "twoCharacters": "Inserisci almeno due caratteri.",
+      "selectFile": "Seleziona un file.",
       "enterName": "Inserisci un nome.",
       "enterDisplayOrder": "Inserisci un ordine di visualizzazione.",
       "selectUser": "Seleziona un utente.",
@@ -2155,7 +2167,7 @@
     "submitUpdate": "Aggiorna stato",
     "submitAdd": "Aggiungi stato",
     "editTitle": "Modifica stato",
-    "addTitle": "Aggiungi nuovo stato",
+    "addTitle": "Nuovo stato",
     "nameLabel": "Nome dello stato",
     "namePlaceholder": "ad es. In corso",
     "orderLabel": "Numero d'ordine (1-100, i numeri più bassi compaiono per primi)",

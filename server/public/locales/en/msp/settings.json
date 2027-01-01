@@ -1172,7 +1172,7 @@
         "cancel": "Cancel"
       },
       "dialog": {
-        "addTitle": "Add new priority",
+        "addTitle": "New priority",
         "editTitle": "Edit priority",
         "submitAdd": "Add priority",
         "submitUpdate": "Update priority"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Add checklist template",
+        "addTemplate": "New checklist template",
         "editTemplate": "Edit checklist template",
         "createFirstHelp": "Create the template first, then add checklist items and auto-apply rules.",
         "deleteTitle": "Delete checklist template",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Optional. Use {realm} and {external_id} placeholders."
       },
       "dialog": {
-        "addTitle": "Add external system",
+        "addTitle": "New external system",
         "editTitle": "Edit external system"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Create interaction type",
+        "createTitle": "New interaction type",
         "editTitle": "Edit interaction type"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Actions"
       },
       "form": {
-        "createTitle": "Create new time period",
+        "createTitle": "New time period",
         "editTitle": "Edit time period",
         "suggestion": "Based on your settings, the next time period is suggested.",
         "frequency": "Frequency: every {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Create role"
     },
     "createDialog": {
-      "title": "Create new role"
+      "title": "New role"
     },
     "deleteDialog": {
       "entityFallback": "this role"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Repeats annually"
       },
       "dialog": {
+        "newHoliday": "New holiday",
         "editTitle": "Edit schedule",
-        "createTitle": "Create schedule",
+        "createTitle": "New schedule",
         "deleteScheduleTitle": "Delete schedule",
         "deleteScheduleMessage": "Are you sure you want to delete \"{{name}}\"? This will also delete all associated holidays. This action cannot be undone.",
         "deleteHolidayTitle": "Delete holiday",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Delete"
       },
       "dialog": {
-        "createTitle": "Add asset type",
+        "createTitle": "New asset type",
         "editTitle": "Edit asset type",
         "nameLabel": "Name",
         "namePlaceholder": "e.g. Firewall",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Client not found",
+      "prefixTaken": "This prefix is already assigned to another client in this tenant",
       "title": "Asset numbering",
       "description": "One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.",
       "clientPrefixes": "Client prefixes",
@@ -6700,7 +6703,7 @@
         "prefix": "Prefix"
       },
       "addPrefix": "Add prefix",
-      "addPrefixTitle": "Add client prefix",
+      "addPrefixTitle": "New client prefix",
       "editPrefixTitle": "Edit client prefix",
       "prefixHelp": "Up to 10 letters, digits, or hyphens.",
       "edit": "Edit",

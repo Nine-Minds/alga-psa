@@ -266,7 +266,7 @@
     "requesterLocation": "Beställarens plats"
   },
   "create": {
-    "title": "Skapa supportärende",
+    "title": "Nytt supportärende",
     "titlePlaceholder": "Ärendetitel",
     "descriptionPlaceholder": "Beskriv ditt problem…",
     "priorityPlaceholder": "Välj prioritet",

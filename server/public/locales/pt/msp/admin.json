@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Criar pacote de autorização",
+      "title": "Novo pacote de autorização",
       "cancel": "Cancelar",
       "create": "Criar pacote",
       "creating": "Criando...",

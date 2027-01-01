@@ -266,7 +266,7 @@
     "requesterLocation": "Standort des Anfragenden"
   },
   "create": {
-    "title": "Support-Ticket erstellen",
+    "title": "Neues Supportticket",
     "titlePlaceholder": "Ticket-Titel",
     "descriptionPlaceholder": "Beschreiben Sie Ihr Problem...",
     "priorityPlaceholder": "Priorität auswählen",

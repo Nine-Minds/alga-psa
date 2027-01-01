@@ -260,7 +260,7 @@
           "missingRequiredFields": "Mappez une valeur pour les champs requis : {{fields}}"
         },
         "dialog": {
-          "createTitle": "Créer un webhook entrant",
+          "createTitle": "Nouveau webhook entrant",
           "editTitle": "Modifier le webhook entrant",
           "cancel": "Annuler",
           "create": "Créer le webhook",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Créer un webhook",
+        "createTitle": "Nouveau webhook",
         "editTitle": "Modifier le webhook",
         "helper": "La configuration des nouvelles tentatives est stockée au format JSON ; la cadence de livraison utilise toujours le calendrier de backoff standard de la plateforme en v1.",
         "name": "Nom",

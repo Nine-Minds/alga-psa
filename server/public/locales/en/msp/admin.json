@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Create authorization bundle",
+      "title": "New authorization bundle",
       "cancel": "Cancel",
       "create": "Create bundle",
       "creating": "Creating...",

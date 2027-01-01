@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Créer un bundle d'autorisation",
+      "title": "Nouveau groupe d’autorisations",
       "cancel": "Annuler",
       "create": "Créer le bundle",
       "creating": "Création...",

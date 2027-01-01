@@ -335,7 +335,7 @@
           "missingRequiredFields": "Karteer ’n waarde vir elke verpligte veld: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Skep inkomende webhook",
+          "createTitle": "Nuwe inkomende webhaak",
           "editTitle": "Wysig inkomende webhook",
           "cancel": "Kanselleer",
           "create": "Skep webhook",
@@ -651,7 +651,7 @@
         }
       },
       "form": {
-        "createTitle": "Skep webhook",
+        "createTitle": "Nuwe webhaak",
         "editTitle": "Wysig webhook",
         "helper": "Die instellings vir herhaalde pogings word as JSON gestoor. In v1 bepaal die platform se standaardskedule steeds hoe lank die stelsel tussen afleweringspogings wag.",
         "name": "Naam",

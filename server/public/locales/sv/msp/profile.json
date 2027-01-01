@@ -335,7 +335,7 @@
           "missingRequiredFields": "Mappa ett värde för obligatoriska fält: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Skapa inkommande webhook",
+          "createTitle": "Ny inkommande webhook",
           "editTitle": "Redigera inkommande webhook",
           "cancel": "Avbryt",
           "create": "Skapa webhook",
@@ -651,7 +651,7 @@
         }
       },
       "form": {
-        "createTitle": "Skapa webhook",
+        "createTitle": "Ny webhook",
         "editTitle": "Redigera webhook",
         "helper": "Inställningarna för nya försök sparas som JSON. Leveransförsöken i v1 använder fortfarande plattformens standardschema för ökande väntetider.",
         "name": "Namn",

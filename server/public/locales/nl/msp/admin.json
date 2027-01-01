@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Autorisatiebundel aanmaken",
+      "title": "Nieuwe autorisatiebundel",
       "cancel": "Annuleren",
       "create": "Bundel aanmaken",
       "creating": "Aanmaken...",

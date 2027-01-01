@@ -292,7 +292,7 @@
     "requesterLocation": "Lokalizacja zgłaszającego"
   },
   "create": {
-    "title": "Utwórz zgłoszenie wsparcia",
+    "title": "Nowe zgłoszenie pomocy",
     "titlePlaceholder": "Tytuł zgłoszenia",
     "descriptionPlaceholder": "Opisz problem...",
     "priorityPlaceholder": "Wybierz priorytet",

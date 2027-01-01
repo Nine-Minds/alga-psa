@@ -260,7 +260,7 @@
           "missingRequiredFields": "Mappa un valore per i campi obbligatori: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Crea webhook in entrata",
+          "createTitle": "Nuovo webhook in entrata",
           "editTitle": "Modifica webhook in entrata",
           "cancel": "Annulla",
           "create": "Crea webhook",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Crea webhook",
+        "createTitle": "Nuovo webhook",
         "editTitle": "Modifica webhook",
         "helper": "La configurazione dei tentativi è memorizzata come JSON; la cadenza di consegna utilizza ancora la pianificazione di backoff standard della piattaforma in v1.",
         "name": "Nome",

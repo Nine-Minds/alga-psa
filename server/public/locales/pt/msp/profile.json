@@ -260,7 +260,7 @@
           "missingRequiredFields": "Mapeie um valor para campos obrigatórios: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Criar webhook de entrada",
+          "createTitle": "Novo webhook de entrada",
           "editTitle": "Editar webhook de entrada",
           "cancel": "Cancelar",
           "create": "Criar webhook",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Criar webhook",
+        "createTitle": "Novo webhook",
         "editTitle": "Editar webhook",
         "helper": "A configuração de nova tentativa é armazenada como JSON; a cadência de entrega ainda usa o cronograma de espera padrão da plataforma na v1.",
         "name": "Nome",

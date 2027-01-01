@@ -290,7 +290,7 @@
     "requesterLocation": "Versoeker se ligging"
   },
   "create": {
-    "title": "Skep ondersteuningskaartjie",
+    "title": "Nuwe ondersteuningskaartjie",
     "titlePlaceholder": "Titel van ondersteuningskaartjie",
     "descriptionPlaceholder": "Beskryf u probleem...",
     "priorityPlaceholder": "Kies prioriteit",

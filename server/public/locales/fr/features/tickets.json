@@ -290,7 +290,7 @@
     "requesterLocation": "Site du demandeur"
   },
   "create": {
-    "title": "Créer un ticket d'assistance",
+    "title": "Nouveau ticket d’assistance",
     "titlePlaceholder": "Titre du ticket",
     "descriptionPlaceholder": "Décrivez votre problème...",
     "priorityPlaceholder": "Sélectionner la priorité",

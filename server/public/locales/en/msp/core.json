@@ -735,7 +735,7 @@
       "contact": "Add new contact",
       "opportunity": "New opportunity",
       "project": "Add new project",
-      "service": "Add new service"
+      "service": "New service"
     },
     "contactFallbackName": "Contact"
   },

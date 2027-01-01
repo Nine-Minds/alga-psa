@@ -182,12 +182,24 @@
     "attention_other": "⟦{{count}} ƒīḗŀḓş ƞḗḗḓ ȧŧŧḗƞŧīȯƞ⟧",
     "helpFor": "⟦Ħḗŀƥ ƒȯř {{label}}⟧",
     "label": {
+      "type": "⟦Ŧẏƥḗ⟧",
+      "name": "⟦Ƞȧḿḗ⟧",
+      "action": "⟦Ȧƈŧīȯƞ⟧",
+      "unit": "⟦Ŭƞīŧ⟧",
+      "body": "⟦Ɓȯḓẏ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "task": "⟦Ŧȧşķ⟧",
+      "value": "⟦Ṽȧŀŭḗ⟧",
+      "search": "⟦Şḗȧřƈħ⟧",
+      "relationship": "⟦Řḗŀȧŧīȯƞşħīƥ⟧",
       "servicesAndProducts": "⟦Şḗřṽīƈḗş ȧƞḓ ƥřȯḓŭƈŧş⟧",
       "presets": "⟦Ƥřḗşḗŧş⟧",
       "reason": "⟦Řḗȧşȯƞ⟧",
       "billingModel": "⟦Ɓīŀŀīƞɠ ḿȯḓḗŀ⟧"
     },
     "missing": {
+      "twoCharacters": "⟦Ḗƞŧḗř ȧŧ ŀḗȧşŧ ŧẇȯ ƈħȧřȧƈŧḗřş.⟧",
+      "selectFile": "⟦Şḗŀḗƈŧ ȧ ƒīŀḗ.⟧",
       "enterName": "⟦Ḗƞŧḗř ȧ ƞȧḿḗ.⟧",
       "enterDisplayOrder": "⟦Ḗƞŧḗř ȧ ḓīşƥŀȧẏ ȯřḓḗř.⟧",
       "selectUser": "⟦Şḗŀḗƈŧ ȧ ŭşḗř.⟧",
@@ -710,7 +722,7 @@
         "setDefault": "⟦Ḓḗƒȧŭŀŧ ŀȯƈȧŧīȯƞ ŭƥḓȧŧḗḓ⟧"
       },
       "dialog": {
-        "addTitle": "⟦Ȧḓḓ ƞḗẇ ŀȯƈȧŧīȯƞ⟧",
+        "addTitle": "⟦Ƞḗẇ ŀȯƈȧŧīȯƞ⟧",
         "editTitle": "⟦Ḗḓīŧ ŀȯƈȧŧīȯƞ⟧",
         "deleteTitle": "⟦Ḓḗŀḗŧḗ ŀȯƈȧŧīȯƞ⟧",
         "deleteMessage": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ ŧħḗ ŀȯƈȧŧīȯƞ \"{{name}}\"? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧"
@@ -1108,7 +1120,7 @@
       "show": "⟦Şħȯẇ ƒȯŀḓḗřş⟧"
     },
     "folderManager": {
-      "title": "⟦Ƈřḗȧŧḗ ƞḗẇ ƒȯŀḓḗř⟧",
+      "title": "⟦Ƞḗẇ ƒȯŀḓḗř⟧",
       "nameLabel": "⟦Ƒȯŀḓḗř ƞȧḿḗ⟧",
       "namePlaceholder": "⟦Ḗƞŧḗř ƒȯŀḓḗř ƞȧḿḗ⟧",
       "willCreateIn": "⟦Ẇīŀŀ ƀḗ ƈřḗȧŧḗḓ īƞ: {{folder}}⟧"
@@ -1941,6 +1953,11 @@
     }
   },
   "deleteEntity": {
+    "affectedRecords": "⟦Ŧħīş ḓḗŀḗŧīȯƞ ȧŀşȯ ȧƒƒḗƈŧş ŧħḗ ƒȯŀŀȯẇīƞɠ řḗƈȯřḓş.⟧",
+    "assigned_asset_one": "⟦ȧşşīɠƞḗḓ ȧşşḗŧ⟧",
+    "assigned_asset_other": "⟦ȧşşīɠƞḗḓ ȧşşḗŧş⟧",
+    "invoice_copy_recipient_one": "⟦īƞṽȯīƈḗ ƈȯƥẏ řḗƈīƥīḗƞŧ⟧",
+    "invoice_copy_recipient_other": "⟦īƞṽȯīƈḗ ƈȯƥẏ řḗƈīƥīḗƞŧş⟧",
     "checkingDependenciesTitle": "⟦Ƈħḗƈķīƞɠ ḓḗƥḗƞḓḗƞƈīḗş⟧",
     "deleteTitle": "⟦Ḓḗŀḗŧḗ {{entityName}}⟧",
     "cannotDeleteTitle": "⟦Ƈȧƞƞȯŧ ḓḗŀḗŧḗ⟧",
@@ -2147,7 +2164,7 @@
     "submitUpdate": "⟦Ŭƥḓȧŧḗ şŧȧŧŭş⟧",
     "submitAdd": "⟦Ȧḓḓ şŧȧŧŭş⟧",
     "editTitle": "⟦Ḗḓīŧ şŧȧŧŭş⟧",
-    "addTitle": "⟦Ȧḓḓ ƞḗẇ şŧȧŧŭş⟧",
+    "addTitle": "⟦Ƞḗẇ şŧȧŧŭş⟧",
     "nameLabel": "⟦Şŧȧŧŭş ƞȧḿḗ⟧",
     "namePlaceholder": "⟦ḗ.ɠ., Īƞ ƥřȯɠřḗşş⟧",
     "orderLabel": "⟦Ȯřḓḗř ƞŭḿƀḗř (1-100, ŀȯẇḗř ƞŭḿƀḗřş ȧƥƥḗȧř ƒīřşŧ)⟧",

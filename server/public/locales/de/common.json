@@ -427,7 +427,7 @@
         "setDefault": "Standardstandort aktualisiert"
       },
       "dialog": {
-        "addTitle": "Neuen Standort hinzufügen",
+        "addTitle": "Neuer Standort",
         "editTitle": "Standort bearbeiten",
         "deleteTitle": "Standort löschen",
         "deleteMessage": "Möchten Sie den Standort \"{{name}}\" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
@@ -825,7 +825,7 @@
       "show": "Ordner anzeigen"
     },
     "folderManager": {
-      "title": "Neuen Ordner erstellen",
+      "title": "Neuer Ordner",
       "nameLabel": "Ordnername",
       "namePlaceholder": "Ordnernamen eingeben",
       "willCreateIn": "Wird erstellt in: {{folder}}"
@@ -1579,12 +1579,24 @@
     "attention_other": "{{count}} Felder müssen korrigiert werden",
     "helpFor": "Hilfe zu {{label}}",
     "label": {
+      "type": "Typ",
+      "name": "Name",
+      "action": "Aktion",
+      "unit": "Einheit",
+      "body": "Inhalt",
+      "client": "Kunde",
+      "task": "Aufgabe",
+      "value": "Wert",
+      "search": "Suche",
+      "relationship": "Beziehung",
       "servicesAndProducts": "Dienste und Produkte",
       "presets": "Vorgaben",
       "reason": "Grund",
       "billingModel": "Abrechnungsmodell"
     },
     "missing": {
+      "twoCharacters": "Geben Sie mindestens zwei Zeichen ein.",
+      "selectFile": "Wählen Sie eine Datei.",
       "enterName": "Geben Sie einen Namen ein.",
       "enterDisplayOrder": "Geben Sie eine Anzeigereihenfolge ein.",
       "selectUser": "Wählen Sie einen Benutzer aus.",
@@ -2150,7 +2162,7 @@
     "submitUpdate": "Status aktualisieren",
     "submitAdd": "Status hinzufügen",
     "editTitle": "Status bearbeiten",
-    "addTitle": "Neuen Status hinzufügen",
+    "addTitle": "Neuer Status",
     "nameLabel": "Statusname",
     "namePlaceholder": "z. B. In Bearbeitung",
     "orderLabel": "Reihenfolgennummer (1–100, niedrigere Nummern erscheinen zuerst)",

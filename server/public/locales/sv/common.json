@@ -182,12 +182,24 @@
     "attention_other": "{{count}} fält behöver åtgärdas",
     "helpFor": "Hjälp för {{label}}",
     "label": {
+      "type": "Typ",
+      "name": "Namn",
+      "action": "Åtgärd",
+      "unit": "Enhet",
+      "body": "Innehåll",
+      "client": "Kund",
+      "task": "Uppgift",
+      "value": "Värde",
+      "search": "Sök",
+      "relationship": "Relation",
       "servicesAndProducts": "Tjänster och produkter",
       "presets": "Förinställningar",
       "reason": "Orsak",
       "billingModel": "Debiteringsmodell"
     },
     "missing": {
+      "twoCharacters": "Ange minst två tecken.",
+      "selectFile": "Välj en fil.",
       "enterName": "Ange ett namn.",
       "enterDisplayOrder": "Ange en visningsordning.",
       "selectUser": "Välj en användare.",
@@ -710,7 +722,7 @@
         "setDefault": "Standardplatsen har uppdaterats"
       },
       "dialog": {
-        "addTitle": "Lägg till ny plats",
+        "addTitle": "Ny plats",
         "editTitle": "Redigera plats",
         "deleteTitle": "Radera plats",
         "deleteMessage": "Vill du radera platsen ”{{name}}”? Åtgärden går inte att ångra."
@@ -1108,7 +1120,7 @@
       "show": "Visa mappar"
     },
     "folderManager": {
-      "title": "Skapa ny mapp",
+      "title": "Ny mapp",
       "nameLabel": "Mappnamn",
       "namePlaceholder": "Ange mappnamn",
       "willCreateIn": "Skapas i: {{folder}}"
@@ -2152,7 +2164,7 @@
     "submitUpdate": "Uppdatera status",
     "submitAdd": "Lägg till status",
     "editTitle": "Redigera status",
-    "addTitle": "Lägg till ny status",
+    "addTitle": "Ny status",
     "nameLabel": "Statusnamn",
     "namePlaceholder": "t.ex. Pågår",
     "orderLabel": "Ordningstal (1–100, lägre tal visas först)",

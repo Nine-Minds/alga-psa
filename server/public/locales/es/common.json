@@ -575,7 +575,7 @@
         "setDefault": "Ubicación predeterminada actualizada"
       },
       "dialog": {
-        "addTitle": "Agregar nueva ubicación",
+        "addTitle": "Nueva ubicación",
         "editTitle": "Editar ubicación",
         "deleteTitle": "Eliminar ubicación",
         "deleteMessage": "¿Seguro que deseas eliminar la ubicación \"{{name}}\"? Esta acción no se puede deshacer."
@@ -973,7 +973,7 @@
       "show": "Mostrar carpetas"
     },
     "folderManager": {
-      "title": "Crear nueva carpeta",
+      "title": "Nueva carpeta",
       "nameLabel": "Nombre de la carpeta",
       "namePlaceholder": "Ingrese el nombre de la carpeta",
       "willCreateIn": "Se creará en: {{folder}}"
@@ -1580,12 +1580,24 @@
     "attention_other": "{{count}} campos requieren atención",
     "helpFor": "Ayuda para {{label}}",
     "label": {
+      "type": "Tipo",
+      "name": "Nombre",
+      "action": "Acción",
+      "unit": "Unidad",
+      "body": "Contenido",
+      "client": "Cliente",
+      "task": "Tarea",
+      "value": "Valor",
+      "search": "Buscar",
+      "relationship": "Relación",
       "servicesAndProducts": "Servicios y productos",
       "presets": "Preajustes",
       "reason": "Motivo",
       "billingModel": "Modelo de facturación"
     },
     "missing": {
+      "twoCharacters": "Escriba al menos dos caracteres.",
+      "selectFile": "Seleccione un archivo.",
       "enterName": "Introduzca un nombre.",
       "enterDisplayOrder": "Introduzca un orden de visualización.",
       "selectUser": "Seleccione un usuario.",
@@ -2155,7 +2167,7 @@
     "submitUpdate": "Actualizar estado",
     "submitAdd": "Agregar estado",
     "editTitle": "Editar estado",
-    "addTitle": "Agregar nuevo estado",
+    "addTitle": "Nuevo estado",
     "nameLabel": "Nombre del estado",
     "namePlaceholder": "p. ej., En curso",
     "orderLabel": "Número de orden (1-100, los números más bajos aparecen primero)",

@@ -290,7 +290,7 @@
     "requesterLocation": "Ubicación del solicitante"
   },
   "create": {
-    "title": "Crear ticket de soporte",
+    "title": "Nuevo ticket de soporte",
     "titlePlaceholder": "Título del ticket",
     "descriptionPlaceholder": "Describa su problema...",
     "priorityPlaceholder": "Seleccionar prioridad",

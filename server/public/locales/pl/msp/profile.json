@@ -262,7 +262,7 @@
           "missingRequiredFields": "Przypisz wartość dla wymaganych pól: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Utwórz webhook przychodzący",
+          "createTitle": "Nowy przychodzący webhook",
           "editTitle": "Edytuj webhook przychodzący",
           "cancel": "Anuluj",
           "create": "Utwórz webhook",
@@ -578,7 +578,7 @@
         }
       },
       "form": {
-        "createTitle": "Utwórz webhook",
+        "createTitle": "Nowy webhook",
         "editTitle": "Edytuj webhook",
         "helper": "Konfiguracja ponownych prób jest zapisywana jako JSON; częstotliwość dostarczania nadal korzysta ze standardowego harmonogramu backoff platformy w wersji v1.",
         "name": "Nazwa",

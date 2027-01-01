@@ -1178,7 +1178,7 @@
         "cancel": "Anuluj"
       },
       "dialog": {
-        "addTitle": "Dodaj nowy priorytet",
+        "addTitle": "Nowy priorytet",
         "editTitle": "Edytuj priorytet",
         "submitAdd": "Dodaj priorytet",
         "submitUpdate": "Zaktualizuj priorytet"
@@ -1321,7 +1321,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Dodaj szablon listy kontrolnej",
+        "addTemplate": "Nowy szablon listy kontrolnej",
         "editTemplate": "Edytuj szablon listy kontrolnej",
         "createFirstHelp": "Najpierw utwórz szablon, a następnie dodaj elementy listy kontrolnej i reguły automatycznego stosowania.",
         "deleteTitle": "Usuń szablon listy kontrolnej",
@@ -1431,7 +1431,7 @@
         "urlTemplateHint": "Opcjonalne. Użyj symboli zastępczych {realm} i {external_id}."
       },
       "dialog": {
-        "addTitle": "Dodaj system zewnętrzny",
+        "addTitle": "Nowy system zewnętrzny",
         "editTitle": "Edytuj system zewnętrzny"
       },
       "deleteDialog": {
@@ -1554,7 +1554,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Utwórz typ interakcji",
+        "createTitle": "Nowy typ interakcji",
         "editTitle": "Edytuj typ interakcji"
       },
       "fields": {
@@ -2532,7 +2532,7 @@
         "actions": "Akcje"
       },
       "form": {
-        "createTitle": "Utwórz nowy okres",
+        "createTitle": "Nowy okres",
         "editTitle": "Edytuj okres",
         "suggestion": "Na podstawie ustawień proponowany jest kolejny okres.",
         "frequency": "Częstotliwość: co {{value}} × {{unit}}",
@@ -4666,7 +4666,7 @@
       "createRole": "Utwórz rolę"
     },
     "createDialog": {
-      "title": "Utwórz nową rolę"
+      "title": "Nowa rola"
     },
     "deleteDialog": {
       "entityFallback": "ta rola"
@@ -5769,8 +5769,9 @@
         "isRecurring": "Powtarza się co roku"
       },
       "dialog": {
+        "newHoliday": "Nowe święto",
         "editTitle": "Edytuj harmonogram",
-        "createTitle": "Utwórz harmonogram",
+        "createTitle": "Nowy harmonogram",
         "deleteScheduleTitle": "Usuń harmonogram",
         "deleteScheduleMessage": "Czy na pewno chcesz usunąć „{{name}}”? Spowoduje to również usunięcie wszystkich powiązanych dni wolnych. Tej operacji nie można cofnąć.",
         "deleteHolidayTitle": "Usuń dzień wolny",
@@ -5839,7 +5840,7 @@
         "confirmDelete": "Usuń"
       },
       "dialog": {
-        "createTitle": "Dodaj typ zasobu",
+        "createTitle": "Nowy typ zasobu",
         "editTitle": "Edytuj typ zasobu",
         "nameLabel": "Nazwa",
         "namePlaceholder": "np. Firewall",
@@ -6705,6 +6706,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Nie znaleziono klienta",
+      "prefixTaken": "Ten prefiks jest już przypisany do innego klienta w tej organizacji",
       "title": "Numeracja zasobów",
       "description": "Jedna sekwencja dla całej organizacji jest formatowana z prefiksem każdego klienta. Podgląd i drukowanie nie przydzielają numerów. Porzucone wydane numery pozostawiają luki i nigdy nie są ponownie używane.",
       "clientPrefixes": "Prefiksy klientów",
@@ -6730,7 +6733,7 @@
         "prefix": "Prefiks"
       },
       "addPrefix": "Dodaj prefiks",
-      "addPrefixTitle": "Dodaj prefiks klienta",
+      "addPrefixTitle": "Nowy prefiks klienta",
       "editPrefixTitle": "Edytuj prefiks klienta",
       "prefixHelp": "Do 10 liter, cyfr lub łączników.",
       "edit": "Edytuj",

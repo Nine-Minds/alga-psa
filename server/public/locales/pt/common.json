@@ -183,12 +183,24 @@
     "attention_other": "{{count}} campos precisam de atenção",
     "helpFor": "Ajuda para {{label}}",
     "label": {
+      "type": "Tipo",
+      "name": "Nome",
+      "action": "Ação",
+      "unit": "Unidade",
+      "body": "Conteúdo",
+      "client": "Cliente",
+      "task": "Tarefa",
+      "value": "Valor",
+      "search": "Pesquisar",
+      "relationship": "Relação",
       "servicesAndProducts": "Serviços e produtos",
       "presets": "Predefinições",
       "reason": "Motivo",
       "billingModel": "Modelo de cobrança"
     },
     "missing": {
+      "twoCharacters": "Digite pelo menos dois caracteres.",
+      "selectFile": "Selecione um arquivo.",
       "enterName": "Digite um nome.",
       "enterDisplayOrder": "Digite uma ordem de exibição.",
       "selectUser": "Selecione um usuário.",
@@ -711,7 +723,7 @@
         "setDefault": "Local padrão atualizado"
       },
       "dialog": {
-        "addTitle": "Adicionar novo local",
+        "addTitle": "Novo local",
         "editTitle": "Editar local",
         "deleteTitle": "Excluir local",
         "deleteMessage": "Tem certeza de que deseja excluir o local \"{{name}}\"? Esta ação não pode ser desfeita."
@@ -1109,7 +1121,7 @@
       "show": "Mostrar pastas"
     },
     "folderManager": {
-      "title": "Criar nova pasta",
+      "title": "Nova pasta",
       "nameLabel": "Nome da pasta",
       "namePlaceholder": "Digite o nome da pasta",
       "willCreateIn": "Será criado em: {{folder}}"
@@ -2155,7 +2167,7 @@
     "submitUpdate": "Atualizar status",
     "submitAdd": "Adicionar status",
     "editTitle": "Editar status",
-    "addTitle": "Adicionar novo status",
+    "addTitle": "Novo status",
     "nameLabel": "Nome do status",
     "namePlaceholder": "por exemplo, Em andamento",
     "orderLabel": "Número de ordem (1-100, números menores aparecem primeiro)",

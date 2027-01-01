@@ -260,7 +260,7 @@
           "missingRequiredFields": "Ordnen Sie einen Wert für erforderliche Felder zu: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Eingehenden Webhook erstellen",
+          "createTitle": "Neuer eingehender Webhook",
           "editTitle": "Eingehenden Webhook bearbeiten",
           "cancel": "Abbrechen",
           "create": "Webhook erstellen",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Webhook erstellen",
+        "createTitle": "Neuer Webhook",
         "editTitle": "Webhook bearbeiten",
         "helper": "Die Retry-Konfiguration wird als JSON gespeichert; die Zustellfrequenz folgt in v1 weiterhin dem Standard-Backoff-Plan der Plattform.",
         "name": "Name",

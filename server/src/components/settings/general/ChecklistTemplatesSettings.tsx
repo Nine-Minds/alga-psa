@@ -797,26 +797,19 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={closeDialog}
         title={editingTemplate ? t('ticketing.checklistTemplates.dialog.editTemplate') : t('ticketing.checklistTemplates.dialog.addTemplate')}
         footer={(
-          <div className="space-y-block">
-            {dialogError && (
-              <Alert variant="destructive">
-                <AlertDescription>{dialogError}</AlertDescription>
-              </Alert>
-            )}
-            <FormActions
-              id="checklist-templates-settings-2"
-              isSaving={savingTemplate}
-              form="checklist-templates-settings-2-form"
-              mode={editingTemplate ? 'edit' : 'create'}
-              cancelId="cancel-checklist-template-dialog"
-              saveId="save-checklist-template-button"
-              onCancel={closeDialog}
-            />
-          </div>
+          <FormActions
+            id="checklist-templates-settings-2"
+            isSaving={savingTemplate}
+            form="checklist-templates-settings-2-form"
+            mode={editingTemplate ? 'edit' : 'create'}
+            cancelId="cancel-checklist-template-dialog"
+            saveId="save-checklist-template-button"
+            onCancel={closeDialog}
+          />
         )}
       >
         <DialogContent>
-          <Form id="checklist-templates-settings-2-form" onSubmit={() => submitTemplate(handleSaveTemplate)}>
+          <Form error={dialogError} id="checklist-templates-settings-2-form" onSubmit={() => submitTemplate(handleSaveTemplate)}>
             <FormField label={t('ticketing.checklistTemplates.fields.name.label')} required error={String((formData.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="checklist-template-name"

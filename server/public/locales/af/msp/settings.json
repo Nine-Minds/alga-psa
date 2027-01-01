@@ -1172,7 +1172,7 @@
         "cancel": "Kanselleer"
       },
       "dialog": {
-        "addTitle": "Voeg nuwe prioriteit by",
+        "addTitle": "Nuwe prioriteit",
         "editTitle": "Wysig prioriteit",
         "submitAdd": "Voeg prioriteit by",
         "submitUpdate": "Werk prioriteit by"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Voeg kontrolelyssjabloon by",
+        "addTemplate": "Nuwe kontrolelyssjabloon",
         "editTemplate": "Wysig kontrolelyssjabloon",
         "createFirstHelp": "Skep eers die sjabloon en voeg dan kontrolelysitems en reëls vir outomatiese toepassing by.",
         "deleteTitle": "Skrap kontrolelyssjabloon",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Opsioneel. Gebruik die plekhouers {realm} en {external_id}."
       },
       "dialog": {
-        "addTitle": "Voeg eksterne stelsel by",
+        "addTitle": "Nuwe eksterne stelsel",
         "editTitle": "Wysig eksterne stelsel"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Skep interaksietipe",
+        "createTitle": "Nuwe interaksietipe",
         "editTitle": "Wysig interaksietipe"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Aksies"
       },
       "form": {
-        "createTitle": "Skep nuwe tydperk",
+        "createTitle": "Nuwe tydperk",
         "editTitle": "Wysig tydperk",
         "suggestion": "Die volgende tydperk word op grond van u instellings voorgestel.",
         "frequency": "Frekwensie: elke {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Skep rol"
     },
     "createDialog": {
-      "title": "Skep nuwe rol"
+      "title": "Nuwe rol"
     },
     "deleteDialog": {
       "entityFallback": "hierdie rol"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Herhaal jaarliks"
       },
       "dialog": {
+        "newHoliday": "Nuwe vakansiedag",
         "editTitle": "Wysig skedule",
-        "createTitle": "Skep skedule",
+        "createTitle": "Nuwe skedule",
         "deleteScheduleTitle": "Skrap skedule",
         "deleteScheduleMessage": "Is u seker u wil “{{name}}” skrap? Alle gekoppelde vakansiedae sal ook geskrap word. Hierdie aksie kan nie ongedaan gemaak word nie.",
         "deleteHolidayTitle": "Skrap vakansiedag",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Skrap"
       },
       "dialog": {
-        "createTitle": "Voeg batetipe by",
+        "createTitle": "Nuwe batetipe",
         "editTitle": "Wysig batetipe",
         "nameLabel": "Naam",
         "namePlaceholder": "bv. Brandmuur",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Kliënt nie gevind nie",
+      "prefixTaken": "Hierdie voorvoegsel is reeds aan ’n ander kliënt in hierdie huurder toegeken",
       "title": "Batenommering",
       "description": "Alle kliënte van die huurder deel een nommerreeks. Elke batenommer kry die betrokke kliënt se voorvoegsel. Geen nommers word toegeken wanneer u ’n voorskou bekyk of etikette druk nie. Uitgereikte nommers wat nie gebruik word nie, laat gapings en word nooit hergebruik nie.",
       "clientPrefixes": "Kliëntvoorvoegsels",
@@ -6700,7 +6703,7 @@
         "prefix": "Voorvoegsel"
       },
       "addPrefix": "Voeg voorvoegsel by",
-      "addPrefixTitle": "Voeg kliëntvoorvoegsel by",
+      "addPrefixTitle": "Nuwe kliëntvoorvoegsel",
       "editPrefixTitle": "Wysig kliëntvoorvoegsel",
       "prefixHelp": "Hoogstens 10 letters, syfers of koppeltekens.",
       "edit": "Wysig",

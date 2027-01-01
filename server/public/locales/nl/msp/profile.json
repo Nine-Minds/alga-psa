@@ -260,7 +260,7 @@
           "missingRequiredFields": "Wijs een waarde toe voor verplichte velden: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Inkomende webhook maken",
+          "createTitle": "Nieuwe inkomende webhook",
           "editTitle": "Inkomende webhook bewerken",
           "cancel": "Annuleren",
           "create": "Webhook maken",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Webhook aanmaken",
+        "createTitle": "Nieuwe webhook",
         "editTitle": "Webhook bewerken",
         "helper": "De retry-configuratie wordt opgeslagen als JSON; de afleverfrequentie gebruikt in v1 nog steeds het standaard backoff-schema van het platform.",
         "name": "Naam",

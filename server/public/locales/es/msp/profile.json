@@ -260,7 +260,7 @@
           "missingRequiredFields": "Asigne un valor para los campos obligatorios: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Crear webhook entrante",
+          "createTitle": "Nuevo webhook entrante",
           "editTitle": "Editar webhook entrante",
           "cancel": "Cancelar",
           "create": "Crear webhook",
@@ -576,7 +576,7 @@
         }
       },
       "form": {
-        "createTitle": "Crear webhook",
+        "createTitle": "Nuevo webhook",
         "editTitle": "Editar webhook",
         "helper": "La configuración de reintentos se guarda como JSON; la cadencia de entrega sigue usando el plan de backoff estándar de la plataforma en v1.",
         "name": "Nombre",

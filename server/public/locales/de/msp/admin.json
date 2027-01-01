@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Autorisierungspaket erstellen",
+      "title": "Neues Berechtigungspaket",
       "cancel": "Abbrechen",
       "create": "Paket erstellen",
       "creating": "Wird erstellt...",

@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Skapa behörighetspaket",
+      "title": "Nytt behörighetspaket",
       "cancel": "Avbryt",
       "create": "Skapa paket",
       "creating": "Skapar…",

@@ -335,7 +335,7 @@
           "missingRequiredFields": "Map a value for required fields: {{fields}}"
         },
         "dialog": {
-          "createTitle": "Create inbound webhook",
+          "createTitle": "New inbound webhook",
           "editTitle": "Edit inbound webhook",
           "cancel": "Cancel",
           "create": "Create webhook",
@@ -651,7 +651,7 @@
         }
       },
       "form": {
-        "createTitle": "Create webhook",
+        "createTitle": "New webhook",
         "editTitle": "Edit webhook",
         "helper": "Retry config is stored as JSON; delivery cadence still uses the platform's standard backoff schedule in v1.",
         "name": "Name",

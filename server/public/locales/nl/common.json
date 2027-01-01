@@ -427,7 +427,7 @@
         "setDefault": "Standaardlocatie bijgewerkt"
       },
       "dialog": {
-        "addTitle": "Nieuwe locatie toevoegen",
+        "addTitle": "Nieuwe locatie",
         "editTitle": "Locatie bewerken",
         "deleteTitle": "Locatie verwijderen",
         "deleteMessage": "Weet u zeker dat u de locatie \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt."
@@ -825,7 +825,7 @@
       "show": "Mappen tonen"
     },
     "folderManager": {
-      "title": "Nieuwe map maken",
+      "title": "Nieuwe map",
       "nameLabel": "Mapnaam",
       "namePlaceholder": "Voer de mapnaam in",
       "willCreateIn": "Wordt aangemaakt in: {{folder}}"
@@ -1579,12 +1579,24 @@
     "attention_other": "{{count}} velden vragen aandacht",
     "helpFor": "Hulp bij {{label}}",
     "label": {
+      "type": "Type",
+      "name": "Naam",
+      "action": "Actie",
+      "unit": "Eenheid",
+      "body": "Inhoud",
+      "client": "Klant",
+      "task": "Taak",
+      "value": "Waarde",
+      "search": "Zoeken",
+      "relationship": "Relatie",
       "servicesAndProducts": "Diensten en producten",
       "presets": "Voorinstellingen",
       "reason": "Reden",
       "billingModel": "Factureringsmodel"
     },
     "missing": {
+      "twoCharacters": "Voer minstens twee tekens in.",
+      "selectFile": "Selecteer een bestand.",
       "enterName": "Voer een naam in.",
       "enterDisplayOrder": "Voer een weergavevolgorde in.",
       "selectUser": "Selecteer een gebruiker.",
@@ -2152,7 +2164,7 @@
     "submitUpdate": "Status bijwerken",
     "submitAdd": "Status toevoegen",
     "editTitle": "Status bewerken",
-    "addTitle": "Nieuwe status toevoegen",
+    "addTitle": "Nieuwe status",
     "nameLabel": "Statusnaam",
     "namePlaceholder": "bijv. In behandeling",
     "orderLabel": "Volgordenummer (1-100, lagere nummers verschijnen eerst)",

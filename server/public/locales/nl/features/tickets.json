@@ -290,7 +290,7 @@
     "requesterLocation": "Locatie van aanvrager"
   },
   "create": {
-    "title": "Supportticket aanmaken",
+    "title": "Nieuw supportticket",
     "titlePlaceholder": "Titel van ticket",
     "descriptionPlaceholder": "Beschrijf uw probleem...",
     "priorityPlaceholder": "Selecteer prioriteit",

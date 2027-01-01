@@ -1172,7 +1172,7 @@
         "cancel": "Annuler"
       },
       "dialog": {
-        "addTitle": "Ajouter une nouvelle priorité",
+        "addTitle": "Nouvelle priorité",
         "editTitle": "Modifier la priorité",
         "submitAdd": "Ajouter la priorité",
         "submitUpdate": "Mettre à jour la priorité"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Ajouter un modèle de checklist",
+        "addTemplate": "Nouveau modèle de liste de contrôle",
         "editTemplate": "Modifier le modèle de checklist",
         "createFirstHelp": "Créez d'abord le modèle, puis ajoutez des éléments de checklist et des règles d'application automatique.",
         "deleteTitle": "Supprimer le modèle de checklist",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Facultatif. Utilisez les espaces réservés {realm} et {external_id}."
       },
       "dialog": {
-        "addTitle": "Ajouter un système externe",
+        "addTitle": "Nouveau système externe",
         "editTitle": "Modifier le système externe"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Créer un type d'interaction",
+        "createTitle": "Nouveau type d’interaction",
         "editTitle": "Modifier le type d'interaction"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Actions"
       },
       "form": {
-        "createTitle": "Créer une période",
+        "createTitle": "Nouvelle période",
         "editTitle": "Modifier la période",
         "suggestion": "D’après vos paramètres, la prochaine période est suggérée.",
         "frequency": "Fréquence : tous les {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Créer le rôle"
     },
     "createDialog": {
-      "title": "Créer un rôle"
+      "title": "Nouveau rôle"
     },
     "deleteDialog": {
       "entityFallback": "ce rôle"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Répéter chaque année"
       },
       "dialog": {
+        "newHoliday": "Nouveau jour férié",
         "editTitle": "Modifier le planning",
-        "createTitle": "Créer un planning",
+        "createTitle": "Nouvel horaire",
         "deleteScheduleTitle": "Supprimer le planning",
         "deleteScheduleMessage": "Voulez-vous vraiment supprimer « {{name}} » ? Tous les jours fériés associés seront également supprimés. Cette action est irréversible.",
         "deleteHolidayTitle": "Supprimer le jour férié",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Supprimer"
       },
       "dialog": {
-        "createTitle": "Ajouter un type d'actif",
+        "createTitle": "Nouveau type d’actif",
         "editTitle": "Modifier le type d'actif",
         "nameLabel": "Nom",
         "namePlaceholder": "p. ex. Pare-feu",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Client introuvable",
+      "prefixTaken": "Ce préfixe est déjà attribué à un autre client de ce locataire",
       "title": "Numérotation des actifs",
       "description": "Une séquence unique pour le locataire est formatée avec le préfixe de chaque client. L’aperçu et l’impression n’attribuent aucun numéro. Les numéros attribués puis abandonnés laissent des trous et ne sont jamais réutilisés.",
       "clientPrefixes": "Préfixes des clients",
@@ -6700,7 +6703,7 @@
         "prefix": "Préfixe"
       },
       "addPrefix": "Ajouter un préfixe",
-      "addPrefixTitle": "Ajouter un préfixe client",
+      "addPrefixTitle": "Nouveau préfixe client",
       "editPrefixTitle": "Modifier le préfixe client",
       "prefixHelp": "Jusqu’à 10 lettres, chiffres ou tirets.",
       "edit": "Modifier",

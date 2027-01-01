@@ -1172,7 +1172,7 @@
         "cancel": "Avbryt"
       },
       "dialog": {
-        "addTitle": "Lägg till ny prioritet",
+        "addTitle": "Ny prioritet",
         "editTitle": "Redigera prioritet",
         "submitAdd": "Lägg till prioritet",
         "submitUpdate": "Uppdatera prioritet"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Lägg till checklistemall",
+        "addTemplate": "Ny mall för checklista",
         "editTemplate": "Redigera checklistemall",
         "createFirstHelp": "Skapa mallen först och lägg sedan till checklistans poster och regler för automatisk tillämpning.",
         "deleteTitle": "Radera checklistemall",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Valfritt. Använd platshållarna {realm} och {external_id}."
       },
       "dialog": {
-        "addTitle": "Lägg till externt system",
+        "addTitle": "Nytt externt system",
         "editTitle": "Redigera externt system"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Skapa interaktionstyp",
+        "createTitle": "Ny interaktionstyp",
         "editTitle": "Redigera interaktionstyp"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Åtgärder"
       },
       "form": {
-        "createTitle": "Skapa ny tidsperiod",
+        "createTitle": "Ny tidsperiod",
         "editTitle": "Redigera tidsperiod",
         "suggestion": "Nästa tidsperiod föreslås utifrån dina inställningar.",
         "frequency": "Intervall: var {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Skapa roll"
     },
     "createDialog": {
-      "title": "Skapa ny roll"
+      "title": "Ny roll"
     },
     "deleteDialog": {
       "entityFallback": "denna roll"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Upprepas årligen"
       },
       "dialog": {
+        "newHoliday": "Ny helgdag",
         "editTitle": "Redigera schema",
-        "createTitle": "Skapa schema",
+        "createTitle": "Nytt schema",
         "deleteScheduleTitle": "Radera schema",
         "deleteScheduleMessage": "Är du säker på att du vill radera ”{{name}}”? Alla tillhörande helgdagar raderas också. Åtgärden kan inte ångras.",
         "deleteHolidayTitle": "Radera helgdag",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Radera"
       },
       "dialog": {
-        "createTitle": "Lägg till tillgångstyp",
+        "createTitle": "Ny tillgångstyp",
         "editTitle": "Redigera tillgångstyp",
         "nameLabel": "Namn",
         "namePlaceholder": "T.ex. Brandvägg",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Kunden hittades inte",
+      "prefixTaken": "Det här prefixet har redan tilldelats en annan kund i den här klientorganisationen",
       "title": "Tillgångsnumrering",
       "description": "En gemensam nummerserie för klientorganisationen formateras med varje kunds prefix. Förhandsgranskning och utskrift tilldelar inga nummer. Utfärdade nummer som överges lämnar luckor och återanvänds aldrig.",
       "clientPrefixes": "Kundprefix",
@@ -6700,7 +6703,7 @@
         "prefix": "Prefix"
       },
       "addPrefix": "Lägg till prefix",
-      "addPrefixTitle": "Lägg till kundprefix",
+      "addPrefixTitle": "Nytt kundprefix",
       "editPrefixTitle": "Redigera kundprefix",
       "prefixHelp": "Upp till 10 bokstäver, siffror eller bindestreck.",
       "edit": "Redigera",

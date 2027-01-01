@@ -182,12 +182,24 @@
     "attention_other": "{{count}} velde verg aandag",
     "helpFor": "Hulp vir {{label}}",
     "label": {
+      "type": "Tipe",
+      "name": "Naam",
+      "action": "Aksie",
+      "unit": "Eenheid",
+      "body": "Inhoud",
+      "client": "Kliënt",
+      "task": "Taak",
+      "value": "Waarde",
+      "search": "Soek",
+      "relationship": "Verhouding",
       "servicesAndProducts": "Dienste en produkte",
       "presets": "Voorafinstellings",
       "reason": "Rede",
       "billingModel": "Faktureringsmodel"
     },
     "missing": {
+      "twoCharacters": "Voer minstens twee karakters in.",
+      "selectFile": "Kies ’n lêer.",
       "enterName": "Voer ’n naam in.",
       "enterDisplayOrder": "Voer ’n vertoonvolgorde in.",
       "selectUser": "Kies ’n gebruiker.",
@@ -710,7 +722,7 @@
         "setDefault": "Die verstekligging is bygewerk."
       },
       "dialog": {
-        "addTitle": "Voeg nuwe ligging by",
+        "addTitle": "Nuwe ligging",
         "editTitle": "Wysig ligging",
         "deleteTitle": "Skrap ligging",
         "deleteMessage": "Is u seker u wil die ligging “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
@@ -1108,7 +1120,7 @@
       "show": "Wys vouers"
     },
     "folderManager": {
-      "title": "Skep nuwe vouer",
+      "title": "Nuwe vouer",
       "nameLabel": "Vouernaam",
       "namePlaceholder": "Voer vouernaam in",
       "willCreateIn": "Word geskep in: {{folder}}"
@@ -2152,7 +2164,7 @@
     "submitUpdate": "Werk status by",
     "submitAdd": "Voeg status by",
     "editTitle": "Wysig status",
-    "addTitle": "Voeg nuwe status by",
+    "addTitle": "Nuwe status",
     "nameLabel": "Statusnaam",
     "namePlaceholder": "bv. Aan die gang",
     "orderLabel": "Volgordenommer (1–100, laer nommers verskyn eerste)",

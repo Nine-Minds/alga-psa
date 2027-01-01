@@ -608,7 +608,7 @@
       }
     },
     "createDialog": {
-      "title": "Skep magtigingsbundel",
+      "title": "Nuwe magtigingsbundel",
       "cancel": "Kanselleer",
       "create": "Skep bundel",
       "creating": "Skep tans...",

@@ -290,7 +290,7 @@
     "requesterLocation": "Requester location"
   },
   "create": {
-    "title": "Create support ticket",
+    "title": "New support ticket",
     "titlePlaceholder": "Ticket title",
     "descriptionPlaceholder": "Describe your issue...",
     "priorityPlaceholder": "Select priority",

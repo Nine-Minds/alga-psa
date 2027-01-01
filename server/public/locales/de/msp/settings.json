@@ -1172,7 +1172,7 @@
         "cancel": "Abbrechen"
       },
       "dialog": {
-        "addTitle": "Neue Priorität hinzufügen",
+        "addTitle": "Neue Priorität",
         "editTitle": "Priorität bearbeiten",
         "submitAdd": "Priorität hinzufügen",
         "submitUpdate": "Priorität aktualisieren"
@@ -1315,7 +1315,7 @@
         }
       },
       "dialog": {
-        "addTemplate": "Checklisten-Vorlage hinzufügen",
+        "addTemplate": "Neue Checklistenvorlage",
         "editTemplate": "Checklisten-Vorlage bearbeiten",
         "createFirstHelp": "Erstellen Sie zuerst die Vorlage, dann fügen Sie Checklisten-Elemente und Regeln für die automatische Anwendung hinzu.",
         "deleteTitle": "Checklisten-Vorlage löschen",
@@ -1425,7 +1425,7 @@
         "urlTemplateHint": "Optional. Verwenden Sie die Platzhalter {realm} und {external_id}."
       },
       "dialog": {
-        "addTitle": "Externes System hinzufügen",
+        "addTitle": "Neues externes System",
         "editTitle": "Externes System bearbeiten"
       },
       "deleteDialog": {
@@ -1548,7 +1548,7 @@
     },
     "quickAdd": {
       "dialog": {
-        "createTitle": "Interaktionstyp erstellen",
+        "createTitle": "Neuer Interaktionstyp",
         "editTitle": "Interaktionstyp bearbeiten"
       },
       "fields": {
@@ -2526,7 +2526,7 @@
         "actions": "Aktionen"
       },
       "form": {
-        "createTitle": "Neuen Zeitraum erstellen",
+        "createTitle": "Neuer Zeitraum",
         "editTitle": "Zeitraum bearbeiten",
         "suggestion": "Basierend auf Ihren Einstellungen wird der nächste Zeitraum vorgeschlagen.",
         "frequency": "Häufigkeit: alle {{value}} × {{unit}}",
@@ -4652,7 +4652,7 @@
       "createRole": "Rolle erstellen"
     },
     "createDialog": {
-      "title": "Neue Rolle erstellen"
+      "title": "Neue Rolle"
     },
     "deleteDialog": {
       "entityFallback": "diese Rolle"
@@ -5739,8 +5739,9 @@
         "isRecurring": "Wiederholt sich jährlich"
       },
       "dialog": {
+        "newHoliday": "Neuer Feiertag",
         "editTitle": "Zeitplan bearbeiten",
-        "createTitle": "Zeitplan erstellen",
+        "createTitle": "Neuer Zeitplan",
         "deleteScheduleTitle": "Zeitplan löschen",
         "deleteScheduleMessage": "Möchten Sie „{{name}}“ wirklich löschen? Dabei werden auch alle zugehörigen Feiertage gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
         "deleteHolidayTitle": "Feiertag löschen",
@@ -5809,7 +5810,7 @@
         "confirmDelete": "Löschen"
       },
       "dialog": {
-        "createTitle": "Asset-Typ hinzufügen",
+        "createTitle": "Neuer Asset-Typ",
         "editTitle": "Asset-Typ bearbeiten",
         "nameLabel": "Name",
         "namePlaceholder": "z. B. Firewall",
@@ -6675,6 +6676,8 @@
   },
   "assets": {
     "numbering": {
+      "prefixClientMissing": "Kunde nicht gefunden",
+      "prefixTaken": "Dieses Präfix ist bereits einem anderen Kunden in diesem Mandanten zugewiesen",
       "title": "Asset-Nummerierung",
       "description": "Eine mandantenweite Nummernfolge wird mit dem Präfix des jeweiligen Kunden formatiert. Vorschau und Druck vergeben keine Nummern. Nicht verwendete vergebene Nummern hinterlassen Lücken und werden nie erneut verwendet.",
       "clientPrefixes": "Kundenpräfixe",
@@ -6700,7 +6703,7 @@
         "prefix": "Präfix"
       },
       "addPrefix": "Präfix hinzufügen",
-      "addPrefixTitle": "Kundenpräfix hinzufügen",
+      "addPrefixTitle": "Neues Kundenpräfix",
       "editPrefixTitle": "Kundenpräfix bearbeiten",
       "prefixHelp": "Bis zu 10 Buchstaben, Ziffern oder Bindestriche.",
       "edit": "Bearbeiten",
