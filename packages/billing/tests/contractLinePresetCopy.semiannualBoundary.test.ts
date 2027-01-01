@@ -30,7 +30,7 @@ vi.mock('../src/lib/billing/contractLineWindow', () => ({
   validateContractLineWindow: async () => null,
   normalizeContractLineDate: () => null,
 }));
-vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({ upsertBucketOverlayInTransaction: vi.fn() }));
+vi.mock('../src/lib/billing/bucketOverlayWrites', () => ({ writeBucketOverlayInTransaction: vi.fn() }));
 vi.mock('../src/actions/recurringServicePeriodSync', () => ({ syncRecurringServicePeriodsForContractLine: vi.fn() }));
 vi.mock('../src/services/prepaidBlockConfigService', () => ({ copyPresetPrepaidBlockToLine: vi.fn() }));
 vi.mock('../src/services/prepaidBlockIssuanceSync', () => ({ syncPrepaidBlockIssuancesForContractLine: vi.fn() }));

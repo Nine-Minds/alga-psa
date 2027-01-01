@@ -396,6 +396,70 @@ describe('MSP contract actions authorization boundary', () => {
     expect(await snapshot()).not.toEqual(before);
   });
 
+  async function expectCreatedOverlay(contractId: string, lineId: unknown, totalMinutes: number, overageRate: number) {
+    expect(lineId).toEqual(expect.any(String));
+    const line = await tenantTable(db, tenantId, 'contract_lines')
+      .where({ contract_line_id: lineId }).first('contract_id');
+    expect(line).toEqual({ contract_id: contractId });
+    expect(await tenantTable(db, tenantId, 'contract_line_services')
+      .where({ contract_line_id: lineId }).select('service_id')).toEqual([{ service_id: serviceId }]);
+    const pools = await tenantTable(db, tenantId, 'contract_line_buckets')
+      .where({ contract_line_id: lineId }).select('bucket_id', 'total_minutes', 'overage_rate');
+    expect(pools.map((pool: any) => ({
+      total_minutes: Number(pool.total_minutes), overage_rate: Number(pool.overage_rate),
+    }))).toEqual([{ total_minutes: totalMinutes, overage_rate: overageRate }]);
+    expect(await tenantTable(db, tenantId, 'contract_line_bucket_services')
+      .where({ bucket_id: pools[0].bucket_id }).select('contract_line_id', 'service_id'))
+      .toEqual([{ contract_line_id: lineId, service_id: serviceId }]);
+  }
+
+  /** The update refusal proves the grants really are create-only at the time of the write under test. */
+  async function dropToCreateOnly(contractId: string, lineId: string) {
+    authState.canRead = authState.canUpdate = authState.canDelete = false;
+    setupCommonMocks({ tenantId, userId: authState.userId, permissionCheck: (_user, _resource, action) => action === 'create' });
+    expect(await updateContractLineRate(contractId, lineId, 100)).toHaveProperty('permissionError');
+  }
+
+  it('lets a create-only MSP user create a custom line with a bucket overlay', async () => {
+    const { contractId, lineId: existingLineId } = await seedContract();
+    const presets = await import('@alga-psa/billing/actions/contractLinePresetActions');
+    await dropToCreateOnly(contractId, existingLineId);
+
+    const lineId = await presets.createCustomContractLine(contractId, {
+      contract_line_name: 'Create-only custom bucket line',
+      contract_line_type: 'Hourly',
+      billing_frequency: 'monthly',
+      services: [{
+        service_id: serviceId,
+        custom_rate: 13700,
+        bucket_overlay: { total_minutes: 435, overage_rate: 8765, allow_rollover: true, billing_period: 'monthly' },
+      }],
+    });
+
+    await expectCreatedOverlay(contractId, lineId, 435, 8765);
+  }, 180_000);
+
+  it('lets a create-only MSP user copy a preset with bucket values', async () => {
+    const { contractId, lineId: existingLineId } = await seedContract();
+    const presets = await import('@alga-psa/billing/actions/contractLinePresetActions');
+    const preset = await presets.createContractLinePreset({
+      preset_name: `Create-only bucket preset ${uuidv4().slice(0, 8)}`,
+      contract_line_type: 'Hourly',
+      billing_frequency: 'monthly',
+    } as any);
+    expect(preset).toHaveProperty('preset_id');
+    const presetId = (preset as { preset_id: string }).preset_id;
+    await presets.updateContractLinePresetServices(presetId, [{
+      preset_id: presetId, service_id: serviceId, quantity: 1, custom_rate: 14100,
+      bucket_total_minutes: 615, bucket_overage_rate: 9321, bucket_allow_rollover: true,
+    } as any]);
+    await dropToCreateOnly(contractId, existingLineId);
+
+    const lineId = await presets.copyPresetToContractLine(contractId, presetId);
+
+    await expectCreatedOverlay(contractId, lineId, 615, 9321);
+  }, 180_000);
+
   it('keeps the client billing calendar and recurring periods intact on a portal denial', async () => {
     const { clientId: cycleClientId } = await createSeatClient(db, tenantId);
     await seedContract(cycleClientId);

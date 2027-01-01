@@ -26,7 +26,7 @@ import ContractLineFixedConfig from '../models/contractLineFixedConfig';
 import ContractLinePreset from '../models/contractLinePreset';
 import ContractLinePresetFixedConfig from '../models/contractLinePresetFixedConfig';
 import ContractLinePresetService from '../models/contractLinePresetService';
-import { upsertBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
+import { writeBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import { syncRecurringServicePeriodsForContractLine } from '../actions/recurringServicePeriodSync';
 import { copyPresetPrepaidBlockToLine } from './prepaidBlockConfigService';
 import { syncPrepaidBlockIssuancesForContractLine } from './prepaidBlockIssuanceSync';
@@ -147,8 +147,8 @@ export type ContractLinePresetCopyOverrides = {
  * The preset copy itself, on a caller-owned transaction, so a flow that must
  * also write the contract header and its client assignment atomically (the
  * quick-add contract save) commits the lines with them instead of leaving a
- * half-built contract behind. Billing permission and error mapping belong to
- * the caller; client scope is checked here before reading the destination's
+ * half-built contract behind. The caller must enforce MSP `billing:create` (the
+ * bucket overlay write does not authorize) and map errors; client scope is checked here before reading the destination's
  * schedule. `copyPresetToContractLine` is the standalone action wrapper.
  */
 export async function copyPresetToContractLineInTransaction(
@@ -378,11 +378,13 @@ export async function copyPresetToContractLineInTransaction(
 
                 // Route through the compat layer so the overlay is
                 // created as the single-member 1x pool for this
-                // (line, service) under the weighted-burn model.
-                await upsertBucketOverlayInTransaction(
+                // (line, service) under the weighted-burn model. The caller
+                // authorized billing:create and this line is new, so skip the
+                // upsert: it would take the membership inserted above for an
+                // existing one and demand billing:update.
+                await writeBucketOverlayInTransaction(
                     trx,
                     tenantId,
-                    user,
                     contractLineId,
                     presetService.service_id,
                     {

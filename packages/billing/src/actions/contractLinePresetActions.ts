@@ -46,7 +46,7 @@ import {
     getFixedServiceBasisIssue,
     isUnitFixedService,
 } from '../lib/fixedServiceBasis';
-import { upsertBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
+import { writeBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
 import {
     assertNonNegativeRate,
     captureCopiedLineAnalytics,
@@ -740,10 +740,12 @@ export const createCustomContractLine = withAuth(async (
 
                     // Route through the compat layer so the overlay is created
                     // as the single-member 1x pool for this (line, service).
-                    await upsertBucketOverlayInTransaction(
+                    // billing:create and client scope were checked above. The
+                    // upsert would take the membership this transaction just
+                    // inserted for an existing one and demand billing:update.
+                    await writeBucketOverlayInTransaction(
                         trx,
                         tenantId,
-                        user,
                         contractLineId,
                         serviceConfig.service_id,
                         {
