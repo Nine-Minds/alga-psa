@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let locationRow: Record<string, any> | undefined;
 let onboardingData: unknown;
+let billingSettingsRow: Record<string, any> | undefined;
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
@@ -14,6 +15,7 @@ vi.mock('@alga-psa/db', () => ({
         first: async () => {
           if (name === 'clients') return { client_id: 'client-1', client_name: 'Acme MSP' };
           if (name === 'tenant_settings') return { onboarding_data: onboardingData };
+          if (name === 'default_billing_settings') return billingSettingsRow;
           return locationRow;
         },
       };
@@ -71,6 +73,7 @@ describe('getOnboardingInitialData company address prefill', () => {
   beforeEach(() => {
     locationRow = undefined;
     onboardingData = null;
+    billingSettingsRow = undefined;
   });
 
   it('T006: placeholder location returns blank fields and companyAddressPrefilled=false', async () => {
@@ -130,5 +133,17 @@ describe('getOnboardingInitialData company address prefill', () => {
 
     onboardingData = { tenantName: 'Acme' };
     expect((await (getOnboardingInitialData as any)()).data.companyAddressPrefilled).toBe(true);
+  });
+
+  it('returns normalized currencyCode from default_billing_settings when saved and omits it when absent', async () => {
+    billingSettingsRow = undefined;
+    const withoutSettings = await (getOnboardingInitialData as any)();
+    expect(withoutSettings.success).toBe(true);
+    expect(withoutSettings.data.currencyCode).toBeUndefined();
+
+    billingSettingsRow = { default_currency_code: ' aud ' };
+    const withSettings = await (getOnboardingInitialData as any)();
+    expect(withSettings.success).toBe(true);
+    expect(withSettings.data.currencyCode).toBe('AUD');
   });
 });
