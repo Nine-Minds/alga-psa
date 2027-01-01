@@ -306,7 +306,7 @@ export async function handleStatusChange(
 
     if (shouldBePaused && !isPaused) {
       // Need to pause
-      return pauseSla(trx, tenant, ticketId, newStatusPauses ? 'status_pause' : (registeredCondition ?? 'status_pause'), triggeredBy);
+      return await pauseSla(trx, tenant, ticketId, newStatusPauses ? 'status_pause' : (registeredCondition ?? 'status_pause'), triggeredBy);
     } else if (!shouldBePaused && isPaused) {
       // Need to resume (only if the pause wasn't due to awaiting_client)
       // If awaiting_client is still active and that caused the pause, don't resume
@@ -314,7 +314,7 @@ export async function handleStatusChange(
         // Keep paused due to awaiting_client
         return { success: true, was_paused: true, is_now_paused: true };
       }
-      return resumeSla(trx, tenant, ticketId, triggeredBy);
+      return await resumeSla(trx, tenant, ticketId, triggeredBy);
     }
 
     // No change needed
@@ -400,14 +400,14 @@ export async function handleResponseStateChange(
 
     if (isNowAwaitingClient && !isPaused) {
       // Changing to awaiting_client - should pause
-      return pauseSla(trx, tenant, ticketId, 'awaiting_client', triggeredBy);
+      return await pauseSla(trx, tenant, ticketId, 'awaiting_client', triggeredBy);
     } else if (wasAwaitingClient && !isNowAwaitingClient && isPaused) {
       // Changing away from awaiting_client - should resume (unless status also pauses)
       if (statusPauses || await activeSlaPauseCondition(trx, tenant, ticketId)) {
         // Keep paused due to status, or a registered condition (e.g. the ticket is with client IT)
         return { success: true, was_paused: true, is_now_paused: true };
       }
-      return resumeSla(trx, tenant, ticketId, triggeredBy);
+      return await resumeSla(trx, tenant, ticketId, triggeredBy);
     }
 
     // No change needed
@@ -527,10 +527,10 @@ export async function syncPauseState(
 
     if (paused && !isPaused) {
       // Should be paused but isn't
-      return pauseSla(trx, tenant, ticketId, reason!, triggeredBy);
+      return await pauseSla(trx, tenant, ticketId, reason!, triggeredBy);
     } else if (!paused && isPaused) {
       // Should not be paused but is
-      return resumeSla(trx, tenant, ticketId, triggeredBy);
+      return await resumeSla(trx, tenant, ticketId, triggeredBy);
     }
 
     // A creation retry can start the backend after the pause already committed, but before

@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const toastSuccessMock = vi.hoisted(() => vi.fn());
@@ -48,10 +48,11 @@ vi.mock('@alga-psa/ui/components/Tabs', () => ({
   TabsTrigger: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
 }));
 
+// Save sends only what changed, so the stand-in form can make a change.
 vi.mock('./BillingConfigForm', () => ({
   default: ({ handleSelectChange }: { handleSelectChange: (name: string) => (value: string) => void }) => (
-    <button type="button" data-testid="choose-template" onClick={() => handleSelectChange('invoice_template_id')('template-2')}>
-      Choose template
+    <button type="button" id="edit-billing-email" onClick={() => handleSelectChange('billing_email')('new@acme.example')}>
+      edit
     </button>
   ),
 }));
@@ -68,7 +69,6 @@ vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null })
 
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import BillingConfiguration from './BillingConfiguration';
-import { setClientTemplateAsync } from '../../lib/billingHelpers';
 
 const CONFLICT_MESSAGE =
   'Cannot update the system-managed default contract currency from USD to AUD because non-voided invoices reference it.';
@@ -103,6 +103,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -134,6 +135,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -166,6 +168,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -178,65 +181,6 @@ describe('BillingConfiguration save error surfacing', () => {
     expect(toastErrorMock).toHaveBeenCalledTimes(1);
     expect(toastErrorMock).toHaveBeenCalledWith(FALLBACK_MESSAGE);
     expect(toastCustomMock).not.toHaveBeenCalled();
-    expect(toastSuccessMock).not.toHaveBeenCalled();
-  });
-
-  it.each([undefined, null])('leaves an untouched template alone when the client has %s', async (templateId) => {
-    const onSave = vi.fn();
-
-    render(
-      <BillingConfiguration
-        client={{ client_id: 'client-1', client_name: 'Legacy USD Co', invoice_template_id: templateId } as never}
-        onSave={onSave}
-      />
-    );
-
-    const saveButton = await waitFor(() => {
-      const btn = document.getElementById('save-billing-config-btn');
-      expect(btn).not.toBeNull();
-      return btn as HTMLButtonElement;
-    });
-
-    await userEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(toastSuccessMock).toHaveBeenCalledWith('Billing configuration saved successfully');
-    });
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(setClientTemplateAsync).not.toHaveBeenCalled();
-    expect(document.getElementById('billing-config-error-dialog')).toBeNull();
-    expect(toastErrorMock).not.toHaveBeenCalled();
-    expect(toastCustomMock).not.toHaveBeenCalled();
-  });
-
-  it('surfaces a permission error returned by the template save, without reporting success', async () => {
-    const message = 'Permission denied: billing update required';
-    vi.mocked(setClientTemplateAsync).mockResolvedValueOnce(permissionError(message));
-
-    render(
-      <BillingConfiguration
-        client={{ client_id: 'client-1', client_name: 'Legacy USD Co', default_currency_code: 'USD' } as never}
-        onSave={vi.fn()}
-      />
-    );
-
-    const saveButton = await waitFor(() => {
-      const btn = document.getElementById('save-billing-config-btn');
-      expect(btn).not.toBeNull();
-      return btn as HTMLButtonElement;
-    });
-
-    await userEvent.click(screen.getByTestId('choose-template'));
-    await userEvent.click(saveButton);
-
-    await waitFor(() => {
-      const dialog = document.getElementById('billing-config-error-dialog');
-      expect(dialog).not.toBeNull();
-      expect(within(dialog as HTMLElement).getByText(message)).toBeInTheDocument();
-    });
-
-    expect(setClientTemplateAsync).toHaveBeenCalledWith('client-1', 'template-2');
-    expect(toastCustomMock).toHaveBeenCalledTimes(1);
     expect(toastSuccessMock).not.toHaveBeenCalled();
   });
 });

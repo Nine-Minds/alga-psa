@@ -225,7 +225,7 @@ export const findTicketByNumberAction = withAuth(async (user, { tenant }, input:
   const data = findTicketByNumberSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -416,7 +416,7 @@ export const getBundleMasterClosedContextAction = withAuth(async (
   const data = getBundleMasterClosedContextSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -635,7 +635,7 @@ export const getBundleMasterStatusAction = withAuth(async (
   const data = getBundleMasterStatusSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }
@@ -669,7 +669,7 @@ export const searchEligibleChildTicketsAction = withAuth(async (user, { tenant }
   const data = searchEligibleChildTicketsSchema.parse(input);
   const { knex: db } = await createTenantKnex();
 
-  return withTransaction(db, async (trx) => {
+  return await withTransaction(db, async (trx) => {
     if (!await hasPermission(user, 'ticket', 'read', trx)) {
       throw new Error('Permission denied: Cannot view tickets');
     }

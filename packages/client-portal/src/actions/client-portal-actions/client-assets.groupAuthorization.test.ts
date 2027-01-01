@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
     roles: [],
     tenant: 'tenant-1',
   },
+  visibilityError: undefined as Error | undefined,
   trx: { transactionId: 'portal-asset-read' },
   assets: [] as Array<Record<string, any>>,
   memberIds: [] as string[],
@@ -61,7 +62,10 @@ vi.mock('@alga-psa/assets/lib/assetStatusRegistry', () => ({
 }));
 
 vi.mock('./visibilityResolver', () => ({
-  getClientContactVisibilityContext: async () => h.visibility,
+  getClientContactVisibilityContext: async () => {
+    if (h.visibilityError) throw h.visibilityError;
+    return h.visibility;
+  },
 }));
 
 vi.mock('@alga-psa/assets/lib/assetGroups', () => ({
@@ -94,9 +98,26 @@ describe('client asset group summary authorization', () => {
       contactId: 'contact-1',
       visibleAssetIds: new Set(['visible-asset']),
     };
+    h.visibilityError = undefined;
     h.authzCalls = [];
     h.checks = [];
     vi.resetModules();
+  });
+
+  it('returns the permission error from the asset transaction', async () => {
+    h.visibilityError = new Error('Permission denied: Cannot read assets');
+    const { getClientAssetById } = await import('./client-assets');
+
+    await expect(getClientAssetById('visible-asset')).resolves.toEqual({
+      permissionError: 'Permission denied: Cannot read assets',
+    });
+  });
+
+  it('propagates an unexpected rejection from the asset transaction', async () => {
+    h.visibilityError = new Error('Connection interrupted');
+    const { getClientAssetById } = await import('./client-assets');
+
+    await expect(getClientAssetById('visible-asset')).rejects.toBe(h.visibilityError);
   });
 
   it('keeps the visible portal asset but suppresses metadata when a group member is hidden', async () => {

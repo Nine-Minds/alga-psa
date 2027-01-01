@@ -1,0 +1,11 @@
+[
+  {"id":"F001","description":"Deferred by the captain: detect thenable returns that bypass async error-handling blocks","implemented":false,"prdRefs":["Design/Guard"]},
+  {"id":"F002","description":"Deferred by the captain: run the return-await check in CI","implemented":false,"prdRefs":["Design/Guard","Acceptance criteria"]},
+  {"id":"F003","description":"Fix billing sites (contractActions, contractLineServiceActions, renewalsQueueActions, serviceActions, taxSettingsActions): return await, catch/finally bodies reviewed","implemented":true,"prdRefs":["Evidence","Design/Fix"]},
+  {"id":"F004","description":"Await client-portal asset, document and knowledge-base actions inside their handlers. Asset lookup returns accessible data, returns null for another client’s asset or a nonexistent asset, and maps a missing linked contact to the existing permission message","implemented":true,"prdRefs":["Evidence","Design/Fix"]},
+  {"id":"F005","description":"Fix clients contactActions sites: return await, catch/finally bodies reviewed","implemented":true,"prdRefs":["Evidence","Design/Fix"]},
+  {"id":"F006","description":"Fix tickets sites (ticketBentoActions, ticketBundleActions, ticketLayoutPreference): return await, catch/finally bodies reviewed","implemented":true,"prdRefs":["Evidence","Design/Fix"]},
+  {"id":"F007","description":"Fix projects projectTemplateActions and scheduling scheduleActions sites: return await, catch/finally bodies reviewed","implemented":true,"prdRefs":["Evidence","Design/Fix"]},
+  {"id":"F008","description":"Fix the additional thenable returns found by the historical typed scan","implemented":true,"prdRefs":["Evidence","Goals"]},
+  {"id":"F009","description":"Record the withAuth error-mapper idea as a LEVERAGE marker or follow-up card; no refactor in this plan","implemented":true,"prdRefs":["Open questions"]}
+]
