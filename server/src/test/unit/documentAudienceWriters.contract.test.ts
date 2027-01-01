@@ -63,8 +63,11 @@ describe('document and folder writers store an audience', () => {
 
 // A builder that names its own row type or is cast to any opts out of the knex `Tables` typing for `documents` and `document_folders`.
 const TYPING_ESCAPE = /(?:table|knex|trx|db|conn)\s*<[^()]*>\s*\(\s*['"`](?:documents|document_folders)['"`]|\(\s*['"`](?:documents|document_folders)['"`]\s*\)\s*as\s+any|as\s+any\s*\)?\s*\.table\(\s*['"`](?:documents|document_folders)['"`]/;
-// Legacy path that writes columns `documents` does not have; it is untyped on purpose and marked as friction in the source.
-const TYPING_ESCAPE_ALLOWED = new Set(['shared/workflow/actions/emailWorkflowActions.ts']);
+// Legacy paths (the two `processEmailAttachment` twins) write columns `documents` does not have; they are untyped on purpose and marked as friction in the source.
+const TYPING_ESCAPE_ALLOWED = new Set([
+  'shared/workflow/actions/emailWorkflowActions.ts',
+  'packages/integrations/src/actions/email-actions/emailActions.ts',
+]);
 
 describe('document and folder writers stay typed', () => {
   for (const file of WRITERS) {
