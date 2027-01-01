@@ -34,13 +34,9 @@
     "description": "Hauptseite zur Kontaktverwaltung mit Suche, Filtern, Listenansicht und Sammelaktionen",
     "heading": "Kontakte",
     "sharedMailbox": "Freigegebenes Postfach",
-    "addContact": "+ Kontakt hinzufügen",
+    "addContact": "Neuer Kontakt",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
-    "clientFilter": {
-      "placeholder": "Alle Kunden"
-    },
-    "resetFilters": "Zurücksetzen",
     "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
@@ -550,6 +546,7 @@
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein"
     },
     "errors": {
+      "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExists": "E-Mail-Adresse existiert bereits: Es gibt bereits einen Kontakt mit dieser E-Mail-Adresse im System",
       "invalidReferencePrefix": "Ungültige Referenz:",
@@ -652,7 +649,6 @@
       "portalInvitation": "Portal-Einladung"
     },
     "filter": {
-      "show": "Anzeigen:",
       "active": "Aktive Kontakte",
       "inactive": "Inaktive Kontakte",
       "all": "Alle Kontakte",
@@ -667,7 +663,7 @@
     "actions": {
       "openMenu": "Menü öffnen",
       "quickView": "Schnellansicht",
-      "addNewContact": "Neuen Kontakt hinzufügen",
+      "addNewContact": "Kontakt hinzufügen",
       "selectAll": "Alle Kontakte auswählen",
       "selectContact": "{{name}} auswählen",
       "inviteSelected": "Zum Portal einladen ({{selected}})",
@@ -786,12 +782,7 @@
       "addTicket": "Ticket hinzufügen",
       "empty": "Keine Tickets für diesen Kontakt gefunden",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",
@@ -888,8 +879,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket erstellen",
-      "createFirst": "Ticket erstellen",
+      "create": "Ticket hinzufügen",
       "empty": "Noch keine Tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -904,7 +894,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Dokument hinzufügen",
-      "addFirst": "Dokument hinzufügen",
       "empty": "Noch keine Dokumente",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktdokumente"
@@ -934,6 +923,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
+        "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}.",
+        "additionalInactive": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "additionalInactiveAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",
+        "namedNoClient": "Diese E-Mail-Adresse gehört bereits {{name}}, einem Kontakt ohne Kunde."
+      },
       "notFound": "Kontakt nicht gefunden",
       "otherClient": "Berechtigung verweigert: Kontakte eines anderen Kunden können nicht verwaltet werden",
       "notAssociatedWithClient": "Der Kontakt ist keinem Kunden zugeordnet",

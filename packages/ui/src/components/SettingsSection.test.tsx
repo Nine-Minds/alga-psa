@@ -7,11 +7,14 @@ import type { IUser } from '@alga-psa/types';
 import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CurrencyInput } from './CurrencyInput';
 import CustomSelect from './CustomSelect';
+import { FormActions } from './FormActions';
 import { Input } from './Input';
+import { NumericInput } from './NumericInput';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
-import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
+import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from './SettingsSection';
 import UserPicker from './UserPicker';
 
 afterEach(cleanup);
@@ -40,6 +43,12 @@ describe('SettingsSection', () => {
     const heading = layout().firstElementChild!;
     expect(heading).toContainElement(screen.getByRole('heading', { name: 'Domains' }));
     expect(heading).toContainElement(screen.getByRole('button', { name: 'Refresh' }));
+  });
+
+  it('breaks a word too long for its heading instead of letting it run under the actions', () => {
+    render(<SettingsSection id="group" title="Benachrichtigungsschwellen" actions={<button>Add</button>}><input /></SettingsSection>);
+    const text = screen.getByRole('heading', { name: 'Benachrichtigungsschwellen' }).parentElement!;
+    expect(text).toHaveClass('min-w-0', '[overflow-wrap:anywhere]', 'supports-[hyphenate-limit-chars:20]:hyphens-auto');
   });
 
   it('marks a danger group and no other', () => {
@@ -127,6 +136,32 @@ describe('SettingsPart', () => {
   });
 });
 
+describe('the save row', () => {
+  const row = (id: string) => <FormActions id={id} mode="edit" onSave={vi.fn()} />;
+  const placeOf = (id: string) => styleOf(document.getElementById(`${id}-save`)!.closest('[data-form-actions]')!);
+
+  it('starts at the left in a group and under the groups it saves, and nowhere else', () => {
+    render(
+      <>
+        <SettingsSections>
+          <SettingsSection title="Reminders">
+            <form>{row('group')}</form>
+            <div role="dialog">{row('nested-dialog')}</div>
+          </SettingsSection>
+          {row('all-groups')}
+          <div>{row('list-editor')}</div>
+        </SettingsSections>
+        {row('page')}
+      </>,
+    );
+    expect(placeOf('group')).toEqual({ 'justify-content': 'flex-start' });
+    expect(placeOf('all-groups')).toEqual({ 'justify-content': 'flex-start' });
+    expect(placeOf('nested-dialog')).toEqual({ 'justify-content': 'flex-end' });
+    expect(placeOf('list-editor')).toEqual({});
+    expect(placeOf('page')).toEqual({});
+  });
+});
+
 describe('the width of a short control', () => {
   const dropdown = (id: string) => <CustomSelect id={id} value="7" options={[{ value: '7', label: '7 days' }]} onValueChange={vi.fn()} />;
 
@@ -135,7 +170,8 @@ describe('the width of a short control', () => {
       <>
         <SettingsSection title="Invitations">
           {dropdown('validity')}
-          <Input id="days" type="number" />
+          <NumericInput id="days" />
+          <CurrencyInput id="amount" currencyCode="USD" />
           <Input id="name" />
         </SettingsSection>
         {dropdown('outside')}
@@ -149,6 +185,7 @@ describe('the width of a short control', () => {
       'vertical-align': 'top',
     });
     expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
+    expect(style('amount')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
     expect(style('name')).toEqual({});
     expect(style('outside')).toEqual({});
   });

@@ -14,7 +14,7 @@ Serialized products (tracked one unit at a time) are not handled here.
 
 ## Set up a pool
 
-1. **Add a stock location for the client.** Go to **Inventory → Stock Locations**, select **Add Location**, give it a name such as *Emerald City spare closet*, set **Type** to **Client site**, and pick the **Client**. Client-site locations cannot be your default location.
+1. **Add a stock location for the client.** Go to **Inventory → Stock Locations**, select **New location**, give it a name such as *Emerald City spare closet*, set **Type** to **Client site**, and pick the **Client**. Client-site locations cannot be your default location.
 2. **Make the product trackable.** When you add a product (Quick Create → **Product**, or **Billing → Products**), open **Inventory**, tick **Track inventory**, and set **Asset role** to Accessory, Consumable or Component. Leave **Serialized** off.
 3. **Receive stock into the location.** Go to **Inventory → Stock**, select **Receive stock**, choose the product, the client's location, the quantity and the unit cost.
 

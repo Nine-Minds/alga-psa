@@ -34,13 +34,9 @@
     "description": "Hoofbladsy vir die bestuur van kontakpersone met ’n soekfunksie, filters, ’n lysaansig en grootmaataksies",
     "heading": "Kontakpersone",
     "sharedMailbox": "Gedeelde posbus",
-    "addContact": "+ Voeg kontakpersoon by",
+    "addContact": "Nuwe kontakpersoon",
     "actions": "Aksies",
     "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
-    "clientFilter": {
-      "placeholder": "Alle kliënte"
-    },
-    "resetFilters": "Stel terug",
     "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
     "unknownClient": "Onbekende kliënt",
     "noClient": "Geen kliënt",
@@ -555,7 +551,8 @@
       "invalidReferencePrefix": "Ongeldige verwysing:",
       "systemPrefix": "Stelselfout:",
       "saveFailed": "’n Fout het voorgekom toe die wysigings gestoor is. Probeer weer.",
-      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer."
+      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer.",
+      "emailExistsPrefix": "E-pos bestaan reeds:"
     },
     "fields": {
       "fullName": "Volle naam",
@@ -652,7 +649,6 @@
       "portalInvitation": "Portaaluitnodiging"
     },
     "filter": {
-      "show": "Wys:",
       "active": "Aktiewe kontakpersone",
       "inactive": "Onaktiewe kontakpersone",
       "all": "Alle kontakpersone",
@@ -786,12 +782,7 @@
       "addTicket": "Voeg ondersteuningskaartjie by",
       "empty": "Geen ondersteuningskaartjies vir hierdie kontakpersoon gevind nie",
       "filters": {
-        "allAssignees": "Alle toegewysde persone",
-        "allPriorities": "Alle prioriteite",
-        "categoryPlaceholder": "Filtreer volgens kategorie",
-        "reset": "Stel terug",
-        "searchPlaceholder": "Soek ondersteuningskaartjies...",
-        "statusPlaceholder": "Kies status"
+        "searchPlaceholder": "Soek ondersteuningskaartjies..."
       },
       "loadMore": {
         "label": "Laai meer ondersteuningskaartjies",
@@ -858,9 +849,9 @@
       "phone": "Telefoon",
       "primaryMeta": "primêr",
       "noEmails": "Geen e-posadresse",
-      "addEmail": "Voeg ’n e-posadres by",
+      "addEmail": "Voeg e-posadres by",
       "noPhones": "Geen telefoonnommers",
-      "addPhone": "Voeg ’n telefoonnommer by"
+      "addPhone": "Voeg telefoonnommer by"
     },
     "portalChip": {
       "deactivated": "Portaal · gedeaktiveer",
@@ -888,8 +879,7 @@
     },
     "tickets": {
       "title": "Ondersteuningskaartjies",
-      "create": "Skep ondersteuningskaartjie",
-      "createFirst": "Skep ’n ondersteuningskaartjie",
+      "create": "Voeg ondersteuningskaartjie by",
       "empty": "Nog geen ondersteuningskaartjies nie",
       "fallbackTitle": "Ondersteuningskaartjie {{number}}"
     },
@@ -904,7 +894,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Voeg dokument by",
-      "addFirst": "Voeg ’n dokument by",
       "empty": "Nog geen dokumente nie",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontakpersoon se dokumente"
@@ -1019,7 +1008,17 @@
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
       "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
       "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
-      "emailInUse": "Hierdie e-posadres is reeds in gebruik."
+      "emailInUse": "Hierdie e-posadres is reeds in gebruik.",
+      "emailConflict": {
+        "additional": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}.",
+        "additionalAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}.",
+        "additionalInactive": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "additionalInactiveAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "inactive": "Hierdie e-posadres behoort reeds aan {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "inactiveAtClient": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "named": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}.",
+        "namedNoClient": "Hierdie e-posadres behoort reeds aan {{name}}, ’n kontak sonder kliënt."
+      }
     }
   },
   "portal": {

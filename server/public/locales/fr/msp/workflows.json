@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Total",
-      "activeWorkflows": "Workflows actifs",
       "runCount": "{{count}} exécutions"
     },
     "filters": {
-      "all": "Tous",
       "allWorkflows": "Tous les workflows",
-      "searchLabel": "ID d’exécution ou clé de corrélation",
       "searchPlaceholder": "Rechercher par ID d’exécution ou clé de corrélation",
       "statusLabel": "Statut",
       "workflowLabel": "Workflow",
       "versionLabel": "Version du workflow",
-      "versionPlaceholder": "Toute version",
-      "fromLabel": "De",
-      "toLabel": "À",
       "sortLabel": "Trier"
     },
     "actions": {
-      "applyFilters": "Appliquer les filtres",
-      "reset": "Réinitialiser",
       "viewLatestRun": "Voir la dernière exécution",
       "runNow": "Exécuter maintenant",
       "exportCsv": "Exporter en CSV",
@@ -159,8 +151,6 @@
       "replay": "Rejouer",
       "close": "Fermer",
       "view": "Voir",
-      "apply": "Appliquer",
-      "reset": "Réinitialiser",
       "exportCsv": "Exporter en CSV",
       "loadMore": "Charger plus",
       "exportAuditCsv": "Exporter l’audit en CSV"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Journaux d’exécution",
       "description": "Événements de journal opérationnel pour cette exécution.",
-      "searchLabel": "Recherche",
       "searchPlaceholder": "Rechercher dans les journaux",
       "levelLabel": "Niveau",
       "empty": "Aucune entrée de journal trouvée.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Nom de l’événement",
       "eventNamePlaceholder": "Nom de l’événement…",
       "correlationKeyLabel": "Clé de corrélation",
-      "correlationKeyPlaceholder": "Clé de corrélation…",
-      "statusLabel": "Statut",
-      "fromLabel": "De",
-      "toLabel": "À",
-      "datePlaceholder": "Toute date"
+      "statusLabel": "Statut"
     },
     "actions": {
       "applyFilters": "Appliquer les filtres",
-      "reset": "Réinitialiser",
       "exportCsv": "Exporter en CSV",
       "exportJson": "Exporter en JSON",
       "close": "Fermer",
@@ -1479,7 +1463,6 @@
       "modeLabel": "Mode :",
       "modePinned": "Épinglé",
       "modeInferred": "Inféré",
-      "close": "Fermer",
       "loadingSchema": "Chargement du schéma…",
       "publishedContractSchema": "Schéma du contrat publié",
       "publishedSnapshot": "Instantané du schéma publié.",
@@ -1569,7 +1552,6 @@
       "selectValue": "Sélectionner une valeur",
       "booleanTrue": "vrai",
       "booleanFalse": "faux",
-      "numberPlaceholder": "Nombre",
       "textPlaceholder": "Valeur",
       "removeValue": "Supprimer la valeur",
       "addValue": "Ajouter une valeur",
@@ -1674,7 +1656,8 @@
         "issueRoot": "(charge utile)",
         "openEvent": "Ouvrir l'événement",
         "loadError": "Impossible de charger les événements ignorés.",
-        "empty": "Aucun événement ignoré sur cette période."
+        "empty": "Aucun événement ignoré sur cette période.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3656,7 +3639,6 @@
       "actions": {
         "eventCatalog": "Catalogue d'événements",
         "newWorkflow": "Nouveau workflow",
-        "createFirst": "Créez votre premier workflow",
         "retry": "Réessayer",
         "resetFilters": "Réinitialiser"
       },
@@ -3781,10 +3763,9 @@
           "categoryName": "Catégorie · Nom",
           "mostActive": "Plus actifs (7 j)"
         },
-        "apply": "Appliquer",
-        "clear": "Effacer",
         "viewGrid": "Vue grille",
-        "viewList": "Vue liste"
+        "viewList": "Vue liste",
+        "category": "Catégorie"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",
@@ -3970,7 +3951,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Échec du chargement des événements",
         "workflowCreated": "Workflow créé",
         "createWorkflowFailed": "Échec de la création du workflow",
         "detachConfirm": "Détacher ce workflow de l'événement ? Cela publie une nouvelle version sans le déclencheur.",

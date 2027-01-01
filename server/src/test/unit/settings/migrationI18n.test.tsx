@@ -34,7 +34,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     'msp/assets': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/assets.json`), 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
-  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
+  return { useFormatters: () => ({ formatDate: String }), useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
 const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), preflightRecords: vi.fn(), resolveConflict: vi.fn(), setImporterWins: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
 vi.mock('@/lib/migrations/tenantImportActions', () => ({}));
@@ -331,15 +331,15 @@ it('localizes missing parents in failed contract and time entry outcomes', async
 it('updates result filter and target labels on a language switch without reloading records', async () => {
   const view = render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
   await screen.findByText('SOURCE-123');
-  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  expect(within(element('migration-results-filter-entity')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
   locale.language = 'sv';
   view.rerender(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
-  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
-  expect(screen.getByText(`${copy().entities.work_items}: TARGET-123`)).toBeTruthy();
+  expect(within(element('migration-results-filter-entity')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  expect(screen.getByText('TARGET-123').parentElement).toHaveTextContent(`${copy().entities.work_items}: TARGET-123`);
   expect(actions.summary).toHaveBeenCalledOnce();
   expect(actions.records).toHaveBeenCalledOnce();
   expect(actions.provenance).toHaveBeenCalledOnce();
-  fireEvent.change(element('amp-outcome-entity-filter'), { target: { value: 'work_items' } });
+  fireEvent.change(element('migration-results-filter-entity'), { target: { value: 'work_items' } });
   await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', { entityType: 'work_items', action: undefined, limit: 200 }));
 });
 

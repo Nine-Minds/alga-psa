@@ -1,6 +1,8 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -220,20 +222,20 @@ export function EmailProviderCard({
 
   return (
     <div className={`space-y-field rounded-md border border-border p-tile transition-all ${!provider.isActive ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="text-2xl">{getProviderIcon(provider.providerType)}</div>
-          <div>
-            <div className="font-semibold">{provider.providerName}</div>
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-              <span>{provider.mailbox}</span>
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex min-w-0 items-center gap-toolbar">
+          <div className="shrink-0 text-2xl">{getProviderIcon(provider.providerType)}</div>
+          <div className="min-w-0">
+            <div className="break-words font-semibold">{provider.providerName}</div>
+            <div className="flex flex-wrap items-center gap-x-fact text-sm text-muted-foreground">
+              <span className="min-w-0 break-words">{provider.mailbox}</span>
               <span>•</span>
               <span>{t(`providerCard.types.${provider.providerType}`, { defaultValue: provider.providerType })}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-toolbar">
           {getStatusBadge(provider.status, provider.isActive, Boolean(provider.inboundPausedAt))}
 
           <DropdownMenu>
@@ -244,11 +246,11 @@ export function EmailProviderCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => onEdit(provider)} disabled={interactionBusy}>
-                <Settings className="h-4 w-4 mr-2" />
+                <Settings className="h-4 w-4 mr-toolbar" />
                 {t('providerCard.actions.edit', { defaultValue: 'Edit configuration' })}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onTestConnection(provider)} disabled={interactionBusy}>
-                <TestTube className="h-4 w-4 mr-2" />
+                <TestTube className="h-4 w-4 mr-toolbar" />
                 {busy && busyAction === 'test'
                   ? t('providerCard.actions.testing', { defaultValue: 'Testing…' })
                   : t('providerCard.actions.testConnection', { defaultValue: 'Test connection' })}
@@ -256,7 +258,7 @@ export function EmailProviderCard({
               {provider.providerType === 'google' && (
                 <>
                   <DropdownMenuItem onClick={() => onRefreshWatchSubscription(provider)} disabled={interactionBusy}>
-                    <Repeat className="h-4 w-4 mr-2" />
+                    <Repeat className="h-4 w-4 mr-toolbar" />
                     {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & watch' })}
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -264,7 +266,7 @@ export function EmailProviderCard({
                     onClick={() => onRunDiagnostics(provider)}
                     disabled={interactionBusy}
                   >
-                    <Stethoscope className="h-4 w-4 mr-2" />
+                    <Stethoscope className="h-4 w-4 mr-toolbar" />
                     {t('providerCard.actions.runGmailDiagnostics', { defaultValue: 'Run Gmail delivery diagnostics' })}
                   </DropdownMenuItem>
                 </>
@@ -272,24 +274,24 @@ export function EmailProviderCard({
               {provider.providerType === 'microsoft' && (
                 <>
                   <DropdownMenuItem onClick={() => onRetryRenewal(provider)} disabled={interactionBusy}>
-                    <RefreshCw className="h-4 w-4 mr-2" />
+                    <RefreshCw className="h-4 w-4 mr-toolbar" />
                     {t('providerCard.actions.retryRenewal', { defaultValue: 'Retry renewal' })}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onRunDiagnostics(provider)} disabled={interactionBusy}>
-                    <Stethoscope className="h-4 w-4 mr-2" />
+                    <Stethoscope className="h-4 w-4 mr-toolbar" />
                     {t('providerCard.actions.runDiagnostics', { defaultValue: 'Run Microsoft 365 diagnostics' })}
                   </DropdownMenuItem>
                 </>
               )}
               {provider.providerType === 'imap' && provider.imapConfig?.auth_type === 'oauth2' && onReconnectOAuth && (
                 <DropdownMenuItem onClick={() => onReconnectOAuth(provider)} disabled={interactionBusy}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
+                  <RefreshCw className="h-4 w-4 mr-toolbar" />
                   {t('providerCard.actions.reconnectOauth', { defaultValue: 'Reconnect OAuth' })}
                 </DropdownMenuItem>
               )}
               {provider.providerType === 'imap' && onResyncProvider && (
                 <DropdownMenuItem onClick={() => onResyncProvider(provider)} disabled={interactionBusy}>
-                  <Repeat className="h-4 w-4 mr-2" />
+                  <Repeat className="h-4 w-4 mr-toolbar" />
                   {busy && busyAction === 'resync'
                     ? t('providerCard.actions.resyncing', { defaultValue: 'Resyncing…' })
                     : t('providerCard.actions.resyncMailbox', { defaultValue: 'Resync mailbox' })}
@@ -305,8 +307,8 @@ export function EmailProviderCard({
                   disabled={interactionBusy}
                 >
                   {provider.inboundPausedAt
-                    ? <PlayCircle className="h-4 w-4 mr-2" />
-                    : <PauseCircle className="h-4 w-4 mr-2" />}
+                    ? <PlayCircle className="h-4 w-4 mr-toolbar" />
+                    : <PauseCircle className="h-4 w-4 mr-toolbar" />}
                   {provider.inboundPausedAt
                     ? t('providerCard.actions.resume')
                     : t('providerCard.actions.pause')}
@@ -318,7 +320,7 @@ export function EmailProviderCard({
                 className="text-red-600"
                 disabled={interactionBusy}
               >
-                <Trash2 className="h-4 w-4 mr-2" />
+                <Trash2 className="h-4 w-4 mr-toolbar" />
                 {t('providerCard.actions.delete', { defaultValue: 'Delete provider' })}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -328,7 +330,7 @@ export function EmailProviderCard({
 
       <div className="grid grid-cols-2 gap-field text-sm lg:grid-cols-4">
         <div>
-          <div className="flex items-center space-x-1 text-muted-foreground mb-label">
+          <div className="mb-label flex items-center gap-fact text-muted-foreground">
             {getStatusIcon(provider.status)}
             <span>{t('providerCard.fields.status', { defaultValue: 'Status' })}</span>
           </div>
@@ -402,12 +404,12 @@ export function EmailProviderCard({
           role="alert"
         >
           <AlertDescription>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <strong id={`provider-auth-failure-title-${provider.id}`}>
                   {t('providerCard.authFailure.title')}
                 </strong>
-                <p className="mt-1">
+                <p className="mt-fact">
                   {t('providerCard.authFailure.description', {
                     defaultValue: 'Inbound email for {{mailbox}} is paused because its credentials no longer work. Messages are not lost — they remain in the source mailbox and will be imported after you reconnect.',
                     mailbox: provider.mailbox,
@@ -422,7 +424,7 @@ export function EmailProviderCard({
                 disabled={interactionBusy}
                 className="shrink-0"
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-toolbar" />
                 {t('providerCard.authFailure.action')}
               </Button>
             </div>
@@ -441,7 +443,7 @@ export function EmailProviderCard({
           role="alert"
         >
           <AlertDescription>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <strong>
                   {gmailWatchLapsed
@@ -450,7 +452,7 @@ export function EmailProviderCard({
                     ? t('providerCard.gmailWatch.missingTitle', { defaultValue: 'Gmail push delivery is not registered' })
                     : t('providerCard.gmailWatch.expiringTitle', { defaultValue: 'Gmail push delivery expires within a day' })}
                 </strong>
-                <p className="mt-1">
+                <p className="mt-fact">
                   {gmailWatchLapsed
                     ? t('providerCard.gmailWatch.expiredDescription', {
                         defaultValue:
@@ -477,7 +479,7 @@ export function EmailProviderCard({
                 disabled={interactionBusy}
                 className="shrink-0"
               >
-                <Repeat className="h-4 w-4 mr-2" />
+                <Repeat className="h-4 w-4 mr-toolbar" />
                 {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & watch' })}
               </Button>
             </div>
@@ -493,7 +495,7 @@ export function EmailProviderCard({
         </Alert>
       )}
 
-        <div className="text-sm text-muted-foreground space-x-4 empty:hidden">
+        <div className="text-sm text-muted-foreground empty:hidden">
           {provider.providerType === 'microsoft' && provider.microsoftConfig && (
             <>
               {provider.microsoftConfig.folder_filters && provider.microsoftConfig.folder_filters.length > 0 && (
@@ -554,17 +556,14 @@ export function EmptyProviderPlaceholder({ onAddClick }: { onAddClick?: () => vo
   const { t } = useTranslation('msp/email-providers');
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-border py-12">
-      <Mail className="h-12 w-12 text-muted-foreground mb-4" />
-      <p className="mb-2 font-medium">{t('providerCard.empty.title', { defaultValue: 'No email providers configured' })}</p>
-      <p className="text-muted-foreground text-center mb-4">
-        {t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
-      </p>
-      {onAddClick && (
-        <Button id="empty-add-provider-btn" onClick={onAddClick}>
-          {t('providerCard.empty.action', { defaultValue: 'Add email provider' })}
-        </Button>
+    <EmptyState
+      className="rounded-md border border-border"
+      icon={<Mail className="h-6 w-6" />}
+      title={t('providerCard.empty.title', { defaultValue: 'No email providers configured' })}
+      description={t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
+      action={onAddClick && (
+        <CreateButton id="empty-add-provider-btn" onClick={onAddClick} label={t('providerCard.empty.action', { defaultValue: 'Add email provider' })} />
       )}
-    </div>
+    />
   );
 }

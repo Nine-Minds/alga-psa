@@ -41,13 +41,13 @@ describe('small ticket component i18n wiring contract', () => {
     const source = read('../QuickAddCategory.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('settings.categories.addCategory', 'Add category')");
-    expect(source).toContain("t('settings.categories.categoryName', 'Category name *')");
+    expect(source).toContain("t('settings.categories.newCategory', 'New category')");
+    expect(source).toContain("t('settings.categories.categoryName', 'Category name')");
     expect(source).toContain("t('settings.categories.enterCategoryName', 'Enter category name')");
     expect(source).toContain("t('settings.categories.selectBoard', 'Select a board')");
     expect(source).toContain("t('settings.categories.selectParentCategory', 'Select parent category')");
-    expect(source).toContain("t('validation.category.nameRequired', 'Category name is required')");
-    expect(source).toContain("t('validation.category.boardRequiredForTopLevel', 'Board is required for top-level categories')");
+    expect(source).toContain("t('validation.category.nameRequired', 'Enter a category name.')");
+    expect(source).toContain("t('validation.category.boardRequiredForTopLevel', 'Select a board, or a parent category.')");
     expect(source).toContain("t('settings.categories.createSuccess', 'Category created successfully')");
     expect(source).toContain("t('errors.createCategoryFailed', 'Failed to create category')");
   });
@@ -87,7 +87,7 @@ describe('small ticket component i18n wiring contract', () => {
     expect(source).toContain("t('categoryPicker.excludingNoCategory', 'excluding No category')");
     expect(source).toContain("t('categoryPicker.excludingPrefix', {");
     expect(source).toContain("t('categoryPicker.excludingCount', {");
-    expect(source).toContain("t('categoryPicker.addNew', 'Add new category')");
+    expect(source).toContain("t('categoryPicker.addNew', 'New category')");
   });
 
   it('T096: routes ticket navigation aria labels through translations', () => {

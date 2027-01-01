@@ -1,3 +1,4 @@
+import type { AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import type { Knex } from 'knex';
 import type {
   AlgaPayClient,
@@ -13,6 +14,7 @@ import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
 import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
+import type { AlgaPayServerConfig } from './connectionConfig';
 
 /**
  * Typed handler registry core for the AlgaPay outbound sync engine (plan pl-9b55ce36, slice S5).
@@ -28,6 +30,7 @@ export interface AlgaPayCommandHandlerContext {
   client: AlgaPayClient;
   route: ResolvedAlgaPayRoute;
   store: AlgaPaySyncStore;
+  referenceConfig?: Pick<AlgaPayServerConfig, 'environment' | 'installationId'>;
   clock: () => Date;
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
@@ -96,6 +99,7 @@ export interface AlgaPayCommandHandler {
 }
 
 export interface AlgaPayEventHandlerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   event: AlgaPayEventEnvelope;
@@ -133,6 +137,7 @@ export interface AlgaPaySnapshotDiscrepancyInput {
 }
 
 export interface AlgaPaySnapshotReconcilerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   snapshot: AlgaPayCompleteSnapshot;

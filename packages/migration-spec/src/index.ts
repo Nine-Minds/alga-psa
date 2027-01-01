@@ -11,6 +11,9 @@ export {
   AMP_TAG_TARGETS,
   AMP_POLYMORPHIC_REFERENCES,
   AMP_DIAGNOSTIC_SEVERITIES,
+  AMP_DOCUMENT_AUDIENCES,
+  AMP_PROTECTED_FILE_AUDIENCES,
+  AMP_PROTECTED_FILE_ID_PREFIX,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
@@ -22,7 +25,7 @@ export {
 export { conversionDiagnosticCopy } from './conversionDiagnosticCopy';
 export { normalizeContractBillingFrequency } from './billingFrequency';
 export type { AmpContractBillingFrequency } from './billingFrequency';
-export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
+export type { AmpDocumentAudience, AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
 
 export { AMP_ERROR_CODES, AMP_CLI_EXIT_CODES } from './errors';
 export type { AmpErrorCode } from './errors';
@@ -33,6 +36,11 @@ export type { AmpLimits } from './limits';
 export {
   AMP_FORMAT_VERSION,
   AMP_FORMAT_SERIES,
+  AMP_PROTECTED_FILES_VERSION,
+  AMP_DOCUMENT_AUDIENCE_VERSION,
+  AMP_TAX_PROVIDER_VERSION,
+  AMP_QUOTE_SNAPSHOT_VERSION,
+  packageFormatVersion,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
   AMP_28_COLUMNS,
@@ -41,6 +49,11 @@ export {
   AMP_211_COLUMNS,
   AMP_212_COLUMNS,
   AMP_213_COLUMNS,
+  AMP_215_COLUMNS,
+  AMP_216_COLUMNS,
+  AMP_217_COLUMNS,
+  AMP_218_COLUMNS,
+  AMP_QUOTE_DESCRIPTION_EDITED_VERSION,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
@@ -56,6 +69,11 @@ export {
   columnsRequiringAmp212,
   tablesRequiringAmp213,
   columnsRequiringAmp213,
+  tablesRequiringAmp214,
+  columnsRequiringAmp215,
+  columnsRequiringAmp216,
+  columnsRequiringAmp217,
+  columnsRequiringAmp218,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -103,6 +121,7 @@ export type {
   AmpCustomFieldValueRecord,
   AmpPackageDiagnosticRecord,
   AmpAttachmentRecord,
+  AmpProtectedFileRecord,
   AmpExclusionRecord,
   AmpEntityRecordMap,
   AmpEntityRecord,

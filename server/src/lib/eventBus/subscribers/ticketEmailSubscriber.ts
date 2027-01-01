@@ -829,6 +829,8 @@ async function sendTicketEmailMessage(
     params = {
       ...params,
       template: resolvedTemplate.template,
+      // Plain value, so it rides the retry queue with the rest of the params.
+      ticketAudience: rendering,
       context: { ...projection.context, ...ticketEmailRecipientVariables(rendering) },
     };
 

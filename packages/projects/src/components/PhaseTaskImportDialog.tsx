@@ -54,6 +54,7 @@ import {
 import type { IProjectStatusMapping } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 interface PhaseTaskImportDialogProps {
   isOpen: boolean;
@@ -709,7 +710,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         disabled={isProcessing}
         containerClassName="mb-0"
       />
-      <p id="phase-task-import-notify-help" className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+      <p id="phase-task-import-notify-help" className="mt-help text-sm text-[rgb(var(--color-text-500))]">
         {notifyAssignees
           ? importT('notifyAssigneesOnHelp', 'People who will get an email and a notification for each of their tasks: {{people}}. Tasks: {{tasks}}.', {
             people: formatNumber(importFile.assigneeCount), tasks: formatNumber(importFile.assignedTaskCount),
@@ -724,7 +725,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     footer = <RecordsImportFooter idPrefix="project-tasks" run={run} onClose={handleClose} />;
   } else if (step === 'mapping' && contents) {
     footer = (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         <Button
           id="mapping-back-btn"
           variant="outline"
@@ -740,7 +741,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     );
   } else if (step === 'preview' && validationResults.length > 0) {
     footer = (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         <Button
           id="preview-back-btn"
           variant="outline"
@@ -771,7 +772,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     );
   } else if (step === 'agent_resolution' && unmatchedAgentInfo.length > 0) {
     footer = (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         <Button
           id="agent-resolution-back-btn"
           variant="outline"
@@ -795,7 +796,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
     );
   } else if (step === 'status_resolution' && unmatchedStatusInfo.length > 0) {
     footer = (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         <Button
           id="status-resolution-back-btn"
           variant="outline"
@@ -823,11 +824,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       onClose={handleClose}
       title={importT('title', 'Import phases & tasks')}
       className="max-w-5xl"
-      footer={notifyChoice ? <div className="space-y-4">{notifyChoice}{footer}</div> : footer}
+      footer={notifyChoice ? <div className="space-y-block">{notifyChoice}{footer}</div> : footer}
     >
       <DialogContent>
         {(run.error || errors.length > 0) && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <ul className="list-none">
                 {[...(run.error ? [run.error] : []), ...errors].map((error, index) => (
@@ -841,7 +842,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {run.shown && (
           <>
             {otherProjectId && (
-              <Alert id="phase-task-import-other-project" variant="info" className="mb-4">
+              <Alert id="phase-task-import-other-project" variant="info" className="mb-block">
                 <AlertDescription>
                   {isActive
                     ? importT('otherProjectRunning', 'This import adds tasks to another project. You can start one here when it has ended.')
@@ -870,15 +871,15 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
         {/* Step 1: Upload */}
         {!run.shown && step === 'upload' && (
-          <div className="text-center p-8 border-2 border-dashed border-[rgb(var(--color-border-300))] rounded-lg">
+          <div className="text-center p-empty border-2 border-dashed border-[rgb(var(--color-border-300))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-[rgb(var(--color-text-400))]" />
             <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{importT('uploadIntro', 'Upload a CSV file with phase and task data')}</p>
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
               <strong>{importT('requiredFields', 'Required:')}</strong> {importT('requiredFieldsList', 'task_name')}<br />
               <strong>{importT('optionalFields', 'Optional:')}</strong> {importT('optionalFieldsList', 'phase_name, task_description, assigned_to, estimated_hours, start_date, due_date, priority, service, task_type, status, tags')}<br />
               <strong>{importT('noteLabel', 'Note:')}</strong> {importT('defaultPhaseNote', 'Tasks without a phase_name will be grouped into "{{phaseName}}"', { phaseName: DEFAULT_PHASE_NAME })}
             </p>
-            <div className="mt-4 space-y-3">
+            <div className="mt-block space-y-field">
               <Input
                 id="phase-task-csv-upload"
                 type="file"
@@ -913,8 +914,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 2: Mapping */}
         {!run.shown && step === 'mapping' && contents && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('mapFieldsTitle', 'Map task fields to CSV columns')}</h3>
-            <p className="text-sm text-[rgb(var(--color-text-600))] mb-4">
+            <h3 className="text-lg font-medium mb-title">{importT('mapFieldsTitle', 'Map task fields to CSV columns')}</h3>
+            <p className="text-sm text-[rgb(var(--color-text-600))] mb-block">
               {importT('fieldInstructions', 'Select which CSV column contains the data for each field. Fields marked with * are required.')}
             </p>
             <CsvFileFormatControls
@@ -933,11 +934,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               textOf={csv.unevenRowText}
             />
             <div className="max-h-[60vh] overflow-y-auto pr-2">
-              <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-[rgb(var(--color-text-700))]">
+              <div className="mb-head flex items-center gap-block text-sm font-semibold text-[rgb(var(--color-text-700))]">
                 <span className="w-1/3">{importT('fieldColumn', 'Field')}</span>
                 <span className="w-2/3">{importT('selectCsvColumn', 'Select CSV column')}</span>
               </div>
-              <div className="border-t pt-4 space-y-3">
+              <div className="border-t pt-field space-y-block">
                 {Object.entries(TASK_IMPORT_FIELDS).map(([fieldKey, { label }]) => {
                   const currentMapping = columnMappings.find(m => m.taskField === fieldKey);
                   const csvHeader = currentMapping?.csvHeader || 'unassigned';
@@ -948,7 +949,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     .map(m => m.csvHeader);
 
                   return (
-                    <div key={fieldKey} className="flex items-center gap-4">
+                    <div key={fieldKey} className="flex items-center gap-block">
                       <span className="w-1/3 text-sm font-medium">{importFieldLabel(fieldKey, label)}</span>
                       <span className="text-[rgb(var(--color-text-400))]">←</span>
                       <CustomSelect
@@ -986,7 +987,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               </div>
             </div>
             {rowsTruncated && (
-              <Alert variant="destructive" className="mt-4">
+              <Alert variant="destructive" className="mt-block">
                 <AlertDescription>
                   <strong>{importT('rowLimitExceeded', 'Row limit exceeded:')}</strong>{' '}
                   {importT('rowLimitDescription', 'Your CSV has {{original}} rows, but only the first {{kept}} rows will be imported. Please split your file into smaller batches for the remaining rows.', {
@@ -997,7 +998,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               </Alert>
             )}
             {contents.rows.length > 100 && !rowsTruncated && (
-              <Alert variant="info" className="mt-4">
+              <Alert variant="info" className="mt-block">
                 <AlertDescription>
                   {importT('largeImportHelp', 'You are importing {{tasks}} tasks. Processing may take a moment.', {
                     tasks: contents.rows.length,
@@ -1011,8 +1012,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 3: Preview */}
         {!run.shown && step === 'preview' && validationResults.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('previewTitle', 'Preview import')}</h3>
-            <Alert variant="info" className="mb-4">
+            <h3 className="text-lg font-medium mb-head">{importT('previewTitle', 'Preview import')}</h3>
+            <Alert variant="info" className="mb-block">
               <AlertDescription>
                 <strong>{importT('totalRows', 'Total rows:')}</strong> {validationResults.length} |
                 <strong className="ml-2">{importT('validRows', 'Valid:')}</strong> {validCount} |
@@ -1023,13 +1024,13 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </Alert>
 
             {/* Import Options */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between py-3 border-b">
+            <div className="mb-block">
+              <div className="flex items-center justify-between py-list-row border-b">
                 <div>
                   <div className="text-[rgb(var(--color-text-900))] font-medium">{importT('skipInvalidRows', 'Skip invalid rows')}</div>
                   <div className="text-sm text-[rgb(var(--color-text-500))]">{importT('skipInvalidRowsHelp', 'Continue import even if some rows have validation errors')}</div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-[rgb(var(--color-text-700))]">
                     {importOptions.skipInvalidRows ? importT('yes', 'Yes') : importT('no', 'No')}
                   </span>
@@ -1045,7 +1046,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
               {/* Fallback phase picker — only shown when at least one valid row has no phase */}
               {unphasedRowCount > 0 && (
-                <div className="flex items-center justify-between py-3 border-b">
+                <div className="flex items-center justify-between py-list-row border-b">
                   <div>
                     <div className="text-[rgb(var(--color-text-900))] font-medium">
                       {importT('fallbackPhaseLabel', 'Default phase for tasks without phase_name')}
@@ -1076,7 +1077,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
               {/* Fallback status picker — scoped to the statuses available for the selected default phase */}
               {unstatusedRowCount > 0 && fallbackStatusOptions.length > 0 && (
-                <div className="flex items-center justify-between py-3 border-b">
+                <div className="flex items-center justify-between py-list-row border-b">
                   <div>
                     <div className="text-[rgb(var(--color-text-900))] font-medium">
                       {importT('fallbackStatusLabel', 'Default status for tasks without status')}
@@ -1101,8 +1102,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </div>
 
             {/* Grouped Preview */}
-            <div className="mb-4">
-              <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">{importT('structureTitle', 'Import structure')}</h4>
+            <div className="mb-block">
+              <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">{importT('structureTitle', 'Import structure')}</h4>
               <div className="border rounded-lg max-h-64 overflow-y-auto">
                 {groupedPhases.map((phase) => {
                   const isExpanded = (totalTasks <= MAX_TASKS_EXPANDED_AT_FIRST) !== toggledPhases.has(phase.phase_name);
@@ -1112,7 +1113,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     <button
                       type="button"
                       onClick={() => togglePhaseExpanded(phase.phase_name)}
-                      className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[rgb(var(--color-border-50))] text-left"
+                      className="w-full flex items-center gap-toolbar px-3 py-2 hover:bg-[rgb(var(--color-border-50))] text-left"
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -1125,7 +1126,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     {isExpanded && (
                       <div className="pl-9 pb-2">
                         {phase.tasks.slice(0, MAX_LISTED_TASKS_PER_PHASE).map((task, index) => (
-                          <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-2 py-1 text-sm">
+                          <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-toolbar py-1 text-sm">
                             <span className="text-[rgb(var(--color-text-400))]">•</span>
                             <span>{task.task_name}</span>
                             {task.estimated_hours ? (
@@ -1146,11 +1147,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </div>
 
             {/* Row filter — lets users focus on rows that will be skipped vs. imported */}
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-head flex items-center justify-between">
               <h4 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                 {importT('rowResultsTitle', 'Row results')}
               </h4>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('rowFilterLabel', 'Show:')}</span>
                 <CustomSelect
                   options={[
@@ -1196,6 +1197,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.valid', 'Valid'),
                     dataIndex: 'status',
+                    kind: 'status',
+                    keep: 1,
                     render: (value: boolean) =>
                       value ? (
                         <div className="flex justify-center">
@@ -1214,24 +1217,32 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.row', 'Row'),
                     dataIndex: 'rowNumber',
+                    kind: 'number',
+                    keep: 5,
                   },
                   {
                     title: importT('table.phase', 'Phase'),
                     dataIndex: 'phase_name',
+                    kind: 'text',
+                    keep: 3,
                   },
                   {
                     title: importT('table.task', 'Task'),
                     dataIndex: 'task_name',
+                    kind: 'name',
+                    keep: 'always',
                   },
                   {
                     title: importT('table.status', 'Status'),
                     dataIndex: 'resolvedStatus',
+                    kind: 'status',
+                    keep: 4,
                     render: (value: unknown) => {
                       const v = value as { name: string; isUnmatched: boolean; isFallback: boolean };
                       if (v.isUnmatched) {
                         return (
                           <Tooltip content={importT('statusUnmatchedTooltip', 'Status does not match any existing status for this phase. Resolve in the mapping steps before import.')}>
-                            <div className="flex flex-col items-start gap-1 cursor-help min-w-0">
+                            <div className="flex flex-col items-start gap-fact cursor-help min-w-0">
                               <span className="text-sm break-words whitespace-normal">{v.name}</span>
                               <Badge variant="warning" size="sm">{importT('statusUnmatchedSuffix', 'Unmatched')}</Badge>
                             </div>
@@ -1241,7 +1252,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       if (v.isFallback) {
                         return (
                           <Tooltip content={importT('statusFallbackTooltip', 'Using the default fallback status for this phase.')}>
-                            <div className="flex flex-col items-start gap-1 cursor-help min-w-0">
+                            <div className="flex flex-col items-start gap-fact cursor-help min-w-0">
                               <span className="text-sm break-words whitespace-normal">{v.name}</span>
                               <Badge variant="default-muted" size="sm">{importT('statusFallbackSuffix', 'Default')}</Badge>
                             </div>
@@ -1254,7 +1265,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.issues', 'Issues'),
                     dataIndex: 'issues',
-                    width: '30%',
+                    kind: 'longText',
+                    keep: 2,
                     render: (value: unknown, record: Record<string, unknown>) => {
                       const recordErrors = (record.errors || []) as string[];
                       const recordWarnings = (record.warnings || []) as string[];
@@ -1292,7 +1304,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </div>
             {/* Show warning if there are unmatched agents */}
             {unmatchedAgents.length > 0 && (
-              <Alert variant="info" className="mt-4">
+              <Alert variant="info" className="mt-block">
                 <AlertDescription>
                   <strong>{importT('unmatchedAgentsCount', '{{count}} agent(s)', { count: unmatchedAgents.length })}</strong>{' '}
                   {importT('unmatchedAgentsWarning', "from your CSV don't match existing users. You'll be asked to map these in the next step.")}
@@ -1302,7 +1314,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
             {/* Show warning if there are unmatched statuses */}
             {unmatchedStatuses.length > 0 && (
-              <Alert variant="info" className="mt-4">
+              <Alert variant="info" className="mt-block">
                 <AlertDescription>
                   <strong>{importT('unmatchedStatusesCount', '{{count}} status(es)', { count: unmatchedStatuses.length })}</strong>{' '}
                   {importT('unmatchedStatusesWarning', "from your CSV don't match existing project statuses. You'll be asked to resolve these {{timing}}.", {
@@ -1316,7 +1328,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
             {/* Show error if there are invalid rows and skip is disabled */}
             {invalidCount > 0 && !importOptions.skipInvalidRows && (
-              <Alert variant="destructive" className="mt-4">
+              <Alert variant="destructive" className="mt-block">
                 <AlertDescription>
                   <strong>{importT('invalidRowsCount', '{{count}} row(s)', { count: invalidCount })}</strong>{' '}
                   {importT('invalidRowsBlockingError', 'have validation errors. Enable "Skip invalid rows" to proceed with only the valid rows, or go back and fix your CSV.')}
@@ -1326,7 +1338,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
             {/* Show notice when skip is enabled so users see how many rows are being dropped */}
             {invalidCount > 0 && importOptions.skipInvalidRows && (
-              <Alert variant="warning" className="mt-4">
+              <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   <strong>{importT('rowsToBeSkippedCount', '{{count}} row(s) will be skipped', { count: invalidCount })}</strong>{' '}
                   {importT('rowsToBeSkippedHelp', 'because they failed validation. Use the filter above to review them.')}
@@ -1340,14 +1352,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 4: Agent Resolution */}
         {!run.shown && step === 'agent_resolution' && unmatchedAgentInfo.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('mapUnmatchedAgentsTitle', 'Map unmatched agents')}</h3>
-            <Alert variant="info" className="mb-4">
+            <h3 className="text-lg font-medium mb-head">{importT('mapUnmatchedAgentsTitle', 'Map unmatched agents')}</h3>
+            <Alert variant="info" className="mb-block">
               <AlertDescription>
                 {importT('agentResolutionIntro', "The following agent names from your CSV don't match any existing users. Choose how to handle each one. The first agent in a comma-separated list becomes the primary assignee, and additional agents become task resources.")}
               </AlertDescription>
             </Alert>
 
-            <div className="space-y-4 max-h-96 overflow-y-auto">
+            <div className="space-y-block max-h-96 overflow-y-auto">
               {unmatchedAgentInfo.map((agentInfo) => {
                 const resolution = agentResolutions.find(
                   r => r.originalAgentName === agentInfo.agentName
@@ -1356,9 +1368,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 return (
                   <div
                     key={agentInfo.agentName}
-                    className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4"
+                    className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
                   >
-                    <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start justify-between mb-head">
                       <div>
                         <span className="font-medium text-[rgb(var(--color-text-900))]">&quot;{agentInfo.agentName}&quot;</span>
                         <span className="ml-2 text-sm text-[rgb(var(--color-text-500))]">
@@ -1371,7 +1383,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             {importT('primaryAgent', 'Primary agent')}
                           </span>
                         )}
-                        <div className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+                        <div className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                           {importT('tasksList', 'Tasks: {{tasks}}', { tasks: agentInfo.taskNames.join(', ') })}
                           {agentInfo.taskCount > 3 && importT('andMore', ' and {{count}} more...', { count: agentInfo.taskCount - 3 })}
                         </div>
@@ -1380,20 +1392,19 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                     <div className="space-y-2">
                       <div>
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
+                        <label className="flex items-center gap-toolbar cursor-pointer">
+                          <Radio
+                            id={`agent-${agentInfo.agentName}-skip`}
                             name={`agent-${agentInfo.agentName}`}
                             checked={resolution?.action === 'skip'}
                             onChange={() => handleAgentResolutionChange(agentInfo.agentName, 'skip')}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">
                             {importT('skipAgent', 'Skip this agent')}
                           </span>
                         </label>
                         {resolution?.action === 'skip' && (
-                          <p className="ml-6 text-xs text-[rgb(var(--color-text-500))] mt-1">
+                          <p className="ml-6 text-xs text-[rgb(var(--color-text-500))] mt-help">
                             {agentInfo.isPrimaryAgent
                               ? importT('skipPrimaryAgentHelp', 'Tasks where this is the primary agent will be imported without an assignee.')
                               : importT('skipAdditionalAgentHelp', 'This additional agent will not be added to the affected tasks.')}
@@ -1401,17 +1412,16 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
+                      <div className="flex items-center gap-toolbar">
+                        <label className="flex items-center gap-toolbar cursor-pointer">
+                          <Radio
+                            id={`agent-${agentInfo.agentName}-map_to_existing`}
                             name={`agent-${agentInfo.agentName}`}
                             checked={resolution?.action === 'map_to_existing'}
                             onChange={() => {
                               const firstUser = referenceData?.users[0]?.user_id;
                               handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', firstUser);
                             }}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">{importT('mapToExistingUser', 'Map to existing user:')}</span>
                         </label>
@@ -1438,7 +1448,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </div>
 
             {hasIncompleteAgentMappings && (
-              <Alert variant="destructive" className="mt-4">
+              <Alert variant="destructive" className="mt-block">
                 <AlertDescription>
                   {importT('mapAgentRequiredError', 'Please select a target user for all "Map to existing user" resolutions before proceeding.')}
                 </AlertDescription>
@@ -1451,14 +1461,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {/* Step 5: Status Resolution */}
         {!run.shown && step === 'status_resolution' && unmatchedStatusInfo.length > 0 && (
           <div>
-            <h3 className="text-lg font-medium mb-4">{importT('resolveStatusesTitle', 'Resolve unmatched statuses')}</h3>
-            <Alert variant="info" className="mb-4">
+            <h3 className="text-lg font-medium mb-head">{importT('resolveStatusesTitle', 'Resolve unmatched statuses')}</h3>
+            <Alert variant="info" className="mb-block">
               <AlertDescription>
                 {importT('statusResolutionIntro', "The following statuses from your CSV don't match any existing project statuses. Choose how to handle each one:")}
               </AlertDescription>
             </Alert>
 
-            <div className="space-y-4 max-h-96 overflow-y-auto">
+            <div className="space-y-block max-h-96 overflow-y-auto">
               {unmatchedStatusInfo.map((statusInfo) => {
                 const resolution = statusResolutions.find(
                   r => r.originalStatusName === statusInfo.statusName && r.phaseName === statusInfo.phaseName
@@ -1473,9 +1483,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                 return (
                   <div
                     key={cardKey}
-                    className="border rounded-lg p-4 bg-[rgb(var(--color-border-50))]"
+                    className="border rounded-lg p-tile bg-[rgb(var(--color-border-50))]"
                   >
-                    <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start justify-between mb-head">
                       <div>
                         <span className="font-medium text-[rgb(var(--color-text-900))]">&quot;{statusInfo.statusName}&quot;</span>
                         <Badge variant="default-muted" size="sm" className="ml-2">
@@ -1486,51 +1496,48 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             count: statusInfo.taskCount,
                           })}
                         </span>
-                        <div className="text-sm text-[rgb(var(--color-text-500))] mt-1">
+                        <div className="text-sm text-[rgb(var(--color-text-500))] mt-fact">
                           {importT('tasksList', 'Tasks: {{tasks}}', { tasks: statusInfo.taskNames.join(', ') })}
                           {statusInfo.taskCount > 3 && importT('andMore', ' and {{count}} more...', { count: statusInfo.taskCount - 3 })}
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
+                    <div className="space-y-field">
+                      <label className="flex items-center gap-toolbar cursor-pointer">
+                        <Radio
+                          id={`${radioName}-create`}
                           name={radioName}
                           checked={resolution?.action === 'create'}
                           onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'create')}
-                          className="text-primary-500"
                         />
                         <span className="text-sm">
                           {importT('createNewStatus', 'Create new status column "{{statusName}}"', { statusName: statusInfo.statusName })}
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
+                      <label className="flex items-center gap-toolbar cursor-pointer">
+                        <Radio
+                          id={`${radioName}-use_default`}
                           name={radioName}
                           checked={resolution?.action === 'use_default'}
                           onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'use_default')}
-                          className="text-primary-500"
                         />
                         <span className="text-sm">
                           {importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)')}
                         </span>
                       </label>
 
-                      <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
+                      <div className="flex items-center gap-toolbar">
+                        <label className="flex items-center gap-toolbar cursor-pointer">
+                          <Radio
+                            id={`${radioName}-map_to_existing`}
                             name={radioName}
                             checked={resolution?.action === 'map_to_existing'}
                             onChange={() => {
                               const firstStatus = mapOptions[0]?.project_status_mapping_id;
                               handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'map_to_existing', firstStatus);
                             }}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">{importT('mapToExistingStatus', 'Map to existing:')}</span>
                         </label>
@@ -1554,7 +1561,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             </div>
 
             {hasIncompleteStatusMappings && (
-              <Alert variant="destructive" className="mt-4">
+              <Alert variant="destructive" className="mt-block">
                 <AlertDescription>
                   {importT('mapStatusRequiredError', 'Please select a target status for all "Map to existing" resolutions before importing.')}
                 </AlertDescription>
@@ -1566,26 +1573,25 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
         {/* What stands between the last step and the import */}
         {importsNow && importBlocker && (
-          <Alert id="phase-task-import-blocked" variant="destructive" className="mt-4">
+          <Alert id="phase-task-import-blocked" variant="destructive" className="mt-block">
             <AlertDescription>{importBlocker}</AlertDescription>
           </Alert>
         )}
         {importsNow && looksRepeated && (
-          <Alert variant="warning" className="mt-4">
+          <Alert variant="warning" className="mt-block">
             <AlertDescription>
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
+              <label className="flex items-start gap-toolbar cursor-pointer">
+                <Checkbox
                   id="phase-task-import-repeat-confirm"
-                  type="checkbox"
                   checked={repeatConfirmed}
                   onChange={(e) => setRepeatConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
+                  className="mt-0.5"
                 />
                 <div>
                   <span className="font-medium">
                     {importT('repeatedFile.title', 'This looks like the file you imported last')}
                   </span>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {importT('repeatedFile.help', 'It has the same name and the same number of tasks. I understand that every task will be created again.')}
                   </p>
                 </div>
@@ -1594,21 +1600,20 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           </Alert>
         )}
         {importsNow && requiresConfirmation && (
-          <Alert variant="warning" className="mt-4">
+          <Alert variant="warning" className="mt-block">
             <AlertDescription>
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
+              <label className="flex items-start gap-toolbar cursor-pointer">
+                <Checkbox
                   id="phase-task-import-large-confirm"
-                  type="checkbox"
                   checked={importConfirmed}
                   onChange={(e) => setImportConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
+                  className="mt-0.5"
                 />
                 <div>
                   <span className="font-medium">
                     {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
                   </span>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
                       phases: groupedPhases.length,
                       tasks: totalTasks,

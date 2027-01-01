@@ -17,6 +17,7 @@ import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { templateUsesComponentPricing, decideBundleLoad } from '@alga-psa/billing/lib/invoice-template-ast/componentPricing';
 import { extractBundleRowsLayout } from '@alga-psa/billing/lib/invoice-template-ast/bundleChildRows';
+import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplate';
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -79,6 +80,8 @@ async function assertClientPortalInvoiceAccess(
   const invoice = await tenantDb(knex, tenant).table('invoices')
     .where({ invoice_id: invoiceId })
     .whereNot('status', 'draft')
+    // Waiting for its accounting-system number: not client-facing yet.
+    .whereNot('invoice_number_source', 'pending_external')
     .first('client_id');
   if (!invoice || invoice.client_id !== portalClientId) {
     return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
@@ -253,6 +256,7 @@ async function getBasicInvoiceViewModel(invoice: IInvoice, client: any): Promise
   return {
     invoice_id: invoice.invoice_id,
     invoice_number: invoice.invoice_number,
+    invoice_number_source: invoice.invoice_number_source ?? 'alga',
     client_id: invoice.client_id,
     po_number: invoice.po_number ?? null,
     ...readInvoiceSnapshot(invoice),
@@ -496,6 +500,7 @@ export const fetchInvoicesPaginated = withAuth(async (
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.po_number',
           'invoices.client_contract_id',
           'invoices.billing_profile_id',
@@ -640,15 +645,21 @@ export const fetchInvoicesByClient = withAuth(async (
         }
       );
 
-      return await query
+      const clientQuery = query
         .where({
           'invoices.client_id': clientId,
           'invoices.tenant': tenant
-        })
+        });
+      // Portal callers never see an invoice still waiting for its accounting-system number.
+      if (user.user_type === 'client') {
+        clientQuery.where('invoices.invoice_number_source', '<>', 'pending_external');
+      }
+      return await clientQuery
         .select(
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.invoice_date',
           'invoices.due_date',
           'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
@@ -755,15 +766,20 @@ export const fetchInvoicesByContract = withAuth(async (
       db.tenantJoin(query, 'client_contracts', 'invoices.client_contract_id', 'client_contracts.client_contract_id');
       db.tenantJoin(query, 'clients', 'invoices.client_id', 'clients.client_id');
 
-      return await query
+      const contractQuery = query
         .where({
           'invoices.client_contract_id': contractId,
           'invoices.tenant': tenant
-        })
+        });
+      if (user.user_type === 'client') {
+        contractQuery.where('invoices.invoice_number_source', '<>', 'pending_external');
+      }
+      return await contractQuery
         .select(
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.po_number',
           'invoices.client_contract_id',
           'invoices.invoice_date',
@@ -806,35 +822,6 @@ export const fetchInvoicesByContract = withAuth(async (
     throw new Error('Error fetching contract invoices');
   }
 });
-
-/**
- * The one definition of "which template renders this client's invoices": the
- * client's own assignment, else the tenant default, else the first template.
- * Shared by the portal's template id lookup and the bundle price gate so the
- * data a client receives always matches the template that renders it.
- */
-async function resolveClientInvoiceTemplate(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  clientId: string | null | undefined,
-): Promise<{ templateId: string | null; templates: Awaited<ReturnType<typeof Invoice.getAllTemplates>> }> {
-  let assigned: string | null = null;
-  if (clientId) {
-    try {
-      const client = await tenantDb(knex, tenant).table('clients')
-        .select('invoice_template_id')
-        .where({ client_id: clientId, tenant })
-        .first();
-      assigned = client?.invoice_template_id ?? null;
-    } catch {
-      // Fall back to tenant default template selection below.
-    }
-  }
-  const templates = await Invoice.getAllTemplates(knex, tenant);
-  if (assigned) return { templateId: assigned, templates };
-  const defaultTemplate = templates.find((template) => template.is_default || template.isTenantDefault) ?? templates[0];
-  return { templateId: defaultTemplate?.template_id ?? null, templates };
-}
 
 /**
  * Bundle-component load options for an invoice read.

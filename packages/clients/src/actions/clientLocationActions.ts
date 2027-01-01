@@ -2,6 +2,7 @@
 
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import type { IClientLocation } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { withTransaction } from '@alga-psa/db';
@@ -77,6 +78,10 @@ function applyLocationStructuralSchema<T extends Record<string, any>>(
 function clientLocationActionErrorFrom(error: unknown): ClientLocationActionError | null {
   if (error instanceof StructuralLocationError) {
     return error.actionError;
+  }
+  if (error instanceof BillingProfileAssignmentError) {
+    const key = error.code === 'noOwningClient' ? 'recordNotFound' : error.code;
+    return actionError(error.message, `msp/clients:errors.billingProfile.${key}`);
   }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {

@@ -1036,29 +1036,37 @@ export interface MigrationMappingProfile {
  */
 export async function listMigrationMappingProfiles(
   entityType: string,
-  sourceSignature?: string
+  sourceSignature?: string,
+  permission: 'read' | 'manage' = 'read',
 ): Promise<MigrationMappingProfile[]> {
-  const { tenant } = await requirePermission('read');
+  const { tenant } = await requirePermission(permission === 'manage' ? 'manage' : 'read');
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
   let query = db
     .table('migration_mapping_profiles')
     .where({ entity_type: entityType })
-    .orderBy('updated_at', 'desc')
-    .limit(50);
-  if (sourceSignature) {
-    query = query.where({ source_signature: sourceSignature });
-  }
+    .orderBy('updated_at', 'desc');
+  query = sourceSignature ? query.where({ source_signature: sourceSignature }) : query.limit(50);
   const rows = await query;
   return rows.map((row) => ({
     migrationMappingProfileId: row.migration_mapping_profile_id,
     entityType: row.entity_type,
     sourceSignature: row.source_signature,
     name: row.name,
-    mapping: typeof row.mapping === 'string' ? JSON.parse(row.mapping) : row.mapping,
+    mapping: readProfileMapping(row.mapping),
     updatedAt: new Date(row.updated_at).toISOString(),
   }));
+}
+
+function readProfileMapping(value: unknown): Record<string, string> {
+  try {
+    const mapping = typeof value === 'string' ? JSON.parse(value) : value;
+    return mapping && typeof mapping === 'object' && !Array.isArray(mapping) ? mapping : {};
+  } catch {
+    // A malformed profile can be skipped while the next matching one is considered.
+    return {};
+  }
 }
 
 export async function saveMigrationMappingProfile(profile: {

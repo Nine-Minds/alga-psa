@@ -13,7 +13,7 @@ import { Card, CardContent } from '@alga-psa/ui/components/Card';
 export default function InventoryReportNoAccess({ message, id }: { message: string; id: string }) {
   return (
     <Card>
-      <CardContent className="py-10">
+      <CardContent className="p-empty">
         <p id={id} className="text-center text-sm text-[rgb(var(--color-text-600))]">
           {message}
         </p>

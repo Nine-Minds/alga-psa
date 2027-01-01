@@ -173,6 +173,24 @@ describe('ticket emails to the contact group (migrated database)', () => {
     expect(recipients()).toEqual([ANN, BOB]);
   });
 
+  it.each([['with a requester', true], ['without one', false]] as const)(
+    'a ticket created with the client’s default group mails its members when it closes, %s', async (_name, hasRequester) => {
+      const groups = () => table('client_portal_visibility_groups').where({ group_id: fx.group });
+      await groups().update({ is_client_default: true });
+      try {
+        const { ticket_id } = await db.transaction((trx) => TicketModel.createTicket({
+          title: 'Printer offline', client_id: fx.client, board_id: fx.board, status_id: fx.open, priority_id: fx.priority,
+          contact_id: hasRequester ? contacts[REQUESTER] : undefined, entered_by: fx.author,
+        } as any, tenant, trx, {}, { publishTicketCreated: async () => undefined } as any, undefined, fx.author));
+        await closedEvent(ticket_id);
+        expect(recipients()).toEqual(expect.arrayContaining([ANN, BOB]));
+        expect(recipients().includes(REQUESTER)).toBe(hasRequester);
+        expect(await rounds(ticket_id)).toMatchObject([{ notification: 'closed', group_id: fx.group, notified_count: 2 }]);
+      } finally {
+        await groups().update({ is_client_default: false });
+      }
+    });
+
   it('bundles updates for members as for the requester, leaving out the silent ones', async () => {
     const accumulated = (ticketId: string, silent: boolean[]) => runWithTenant(tenant, () => handlers.handleAccumulatedTicketUpdates({
       tenantId: tenant, ticketId, eventType: 'TICKET_UPDATED',

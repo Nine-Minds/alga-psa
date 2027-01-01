@@ -15,6 +15,8 @@ import {
   updateClientLocationSchema,
   clientMergePreviewRequestSchema,
   clientMergeRequestSchema,
+  createClientBillingProfileSchema,
+  updateClientBillingProfileSchema,
   setBillingProfileContactsSchema,
   setBillingProfileInvoiceCopyRecipientsSchema,
   setInvoiceCopyRecipientsSchema
@@ -477,6 +479,72 @@ export class ApiClientController extends ApiBaseController {
           }
           const profile = await this.clientService.getBillingProfile(clientId, profileId, apiRequest.context!);
           return createSuccessResponse(profile);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  createBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const body = await this.parseBody(req, createClientBillingProfileSchema);
+          const profile = await this.clientService.createBillingProfile(clientId, body, apiRequest.context!);
+          return createSuccessResponse(profile, 201);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /** PATCH and PUT: both change only the fields that are sent. */
+  updateBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const body = await this.parseBody(req, updateClientBillingProfileSchema);
+          const profile = await this.clientService.updateBillingProfile(clientId, profileId, body, apiRequest.context!);
+          return createSuccessResponse(profile);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /** Needs client:update, like the web app: a profile is a part of the client, not a client. */
+  deleteBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          await this.clientService.deleteBillingProfile(clientId, profileId, apiRequest.context!);
+          return new NextResponse(null, { status: 204 });
         });
       } catch (error) {
         return handleApiError(error);

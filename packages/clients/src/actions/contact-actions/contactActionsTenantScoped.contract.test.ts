@@ -64,6 +64,8 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(phoneTypeSection).not.toContain('.where({ tenant })');
 
     expect(updateSection).toContain("updateContactAs(trx");
+    // The duplicate-email pre-check reads through the tenant-scoped ownership resolver rather than its own contacts root.
+    expect(updateSection).toContain('resolveContactEmailOwnership(tenant, contactData.email, trx)');
     expect(updateSection).toContain("tenantScopedTable(trx, 'inbound_ticket_defaults', tenant)");
     expect(commandSource).toContain("tenantDb(trx, tenant).table('users')");
     expect(updateSection).not.toContain("trx('contacts')");

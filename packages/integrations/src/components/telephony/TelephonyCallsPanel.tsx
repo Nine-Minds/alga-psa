@@ -182,7 +182,7 @@ export function TelephonyCallsPanel({
   }
 
   return (
-    <div className="space-y-6" id="telephony-calls-panel">
+    <div className="space-y-block" id="telephony-calls-panel">
       {showHeading && (
         <h2 className="text-xl font-bold">
           {t('integrations.telephony.callsPanel.title', { defaultValue: 'Calls' })}
@@ -214,7 +214,7 @@ export function TelephonyCallsPanel({
           ) : (
             <ul className="divide-y">
               {overview?.recentCalls.map((call) => (
-                <li key={call.callRecordId} className="flex items-center gap-3 py-2 text-sm" id={`telephony-call-row-${call.callRecordId}`}>
+                <li key={call.callRecordId} className="flex items-center gap-toolbar py-2 text-sm" id={`telephony-call-row-${call.callRecordId}`}>
                   <DirectionIcon direction={call.direction} />
                   <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
                   <span className="text-muted-foreground">{call.durationSeconds == null ? '—' : formatDuration(call.durationSeconds, locale)}</span>
@@ -301,8 +301,8 @@ export function TelephonyCallsPanel({
           ) : (
             <ul className="divide-y">
               {overview?.unresolvedCalls.map((call) => (
-                <li key={call.callRecordId} className="space-y-2 py-3 text-sm" id={`telephony-unmatched-row-${call.callRecordId}`}>
-                  <div className="flex items-center gap-3">
+                <li key={call.callRecordId} className="space-y-2 py-list-row text-sm" id={`telephony-unmatched-row-${call.callRecordId}`}>
+                  <div className="flex items-center gap-toolbar">
                     <DirectionIcon direction={call.direction} />
                     <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
                     <Badge variant="secondary">
@@ -313,7 +313,7 @@ export function TelephonyCallsPanel({
                     </span>
                   </div>
                   {call.candidates.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-toolbar">
                       {call.candidates.map((candidate, index) => (
                         <Button
                           key={`${call.callRecordId}-${candidate.contactId ?? candidate.clientId ?? index}`}
@@ -345,8 +345,8 @@ export function TelephonyCallsPanel({
                 </li>
               ))}
               {chats.map((chat) => (
-                <li key={chat.chatRecordId} className="space-y-2 py-3 text-sm" id={`telephony-unmatched-chat-row-${chat.chatRecordId}`}>
-                  <div className="flex items-center gap-3">
+                <li key={chat.chatRecordId} className="space-y-2 py-list-row text-sm" id={`telephony-unmatched-chat-row-${chat.chatRecordId}`}>
+                  <div className="flex items-center gap-toolbar">
                     <MessageSquare className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">
                       {chat.partyName ?? chat.partyEmail ?? chat.partyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}
@@ -361,7 +361,7 @@ export function TelephonyCallsPanel({
                   </div>
                   <p className="truncate text-xs text-muted-foreground" id={`telephony-unmatched-chat-preview-${chat.chatRecordId}`}>{chat.preview}</p>
                   {chat.candidates.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-toolbar">
                       {chat.candidates.map((candidate, index) => (
                         <Button
                           key={`${chat.chatRecordId}-${candidate.contactId ?? candidate.clientId ?? index}`}

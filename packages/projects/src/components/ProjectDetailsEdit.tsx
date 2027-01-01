@@ -9,7 +9,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -42,6 +42,7 @@ import ClientPortalConfigEditor from './ClientPortalConfigEditor';
 import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectDetailsEditProps {
   initialProject: IProject;
@@ -190,6 +191,8 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
+
       toast.success(t('projectEdit.updatedSuccess', 'Project updated successfully'));
       if ((updatedProject.products_moved_to_hold ?? 0) > 0) {
         toast(t('materials.productsMovedToHoldOnClose', '{{count}} linked product(s) moved to On hold because their billing event was canceled.', {
@@ -202,7 +205,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         toast((toastInstance) => (
           <span className="flex flex-col gap-2" id="project-close-staging-claims">
             {t('staging.closeWarning', '{{count}} reserved or staged item(s) still hold stock for this project.', { count: activeStagingClaims })}
-            <span className="flex gap-2">
+            <span className="flex gap-toolbar">
               <Button
                 id="project-close-release-staging"
                 size="sm"
@@ -259,13 +262,13 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   };
 
   return (
-    <div className="p-4 w-full max-w-[480px] mx-auto">
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <div className="mx-auto w-full max-w-[480px]">
+      <form onSubmit={handleSubmit} className="space-y-field" noValidate>
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive">
             <AlertDescription>
-              <p className="font-medium mb-2">{t('projectEdit.validationTitle', 'Please fill in the required fields:')}</p>
-              <ul className="list-disc list-inside space-y-1">
+              <p className="font-medium mb-head">{t('projectEdit.validationTitle', 'Please fill in the required fields:')}</p>
+              <ul className="list-disc list-inside space-y-fact">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>
                 ))}
@@ -273,9 +276,9 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </AlertDescription>
           </Alert>
         )}
-        <div className="space-y-3">
+        <div className="space-y-field">
           {isVisible('project_name') && (<div>
-            <label htmlFor="project_name" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="project_name" className="block text-sm font-medium text-gray-700 mb-label">
               {t('projectEdit.projectNameLabel', 'Project name *')}
             </label>
             <TextArea
@@ -293,7 +296,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('description') && (<div>
-            <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-label">
               {t('fields.description', 'Description')}
             </label>
             <TextArea
@@ -308,7 +311,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('status') && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.statusLabel', 'Status *')}</label>
+            <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.statusLabel', 'Status *')}</label>
             <CustomSelect
               value={project.status}
               onValueChange={(value) => {
@@ -326,7 +329,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('client_id') && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('quickAdd.clientLabel', 'Client *')}
             </label>
             <ClientPicker
@@ -342,7 +345,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {showContact && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.contactLabel', 'Contact')}</label>
+            <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.contactLabel', 'Contact')}</label>
             <CustomSelect
               value={project.contact_name_id || ''}
               onValueChange={(value) => {
@@ -356,7 +359,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('assigned_to') && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('fields.projectManager', 'Project manager')}
             </label>
             <UserPicker
@@ -375,44 +378,29 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('budgeted_hours') && (<div>
-            <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-label">
               {t('projectEdit.budgetedHoursLabel', 'Budgeted hours')}
             </label>
-            <Input
+            <NumericInput
               id="budgeted_hours"
               name="budgeted_hours"
-              type="number"
-              // Convert from minutes to hours for display
-              value={project.budgeted_hours ? (project.budgeted_hours / 60).toString() : ''}
-              onChange={(e) => {
-                const { name, value } = e.target;
-                // Only allow numbers and decimal point, prevent 'e'
-                if (value === '' || (/^\d*\.?\d*$/.test(value) && !value.includes('e'))) {
-                  const hoursValue = parseFloat(value);
-                  const minutesValue = value ? Math.round(hoursValue * 60) : null; // Store null if empty
-                  setProject(prev => ({
-                    ...prev,
-                    // Convert from hours to minutes for storage
-                    [name]: minutesValue,
-                  }));
-                  setHasChanges(true);
-                  clearErrorIfSubmitted();
-                }
+              min={0}
+              step={0.25}
+              // Stored in minutes; an empty field is stored as null
+              value={project.budgeted_hours ? project.budgeted_hours / 60 : undefined}
+              onChange={(hours) => {
+                setProject(prev => ({
+                  ...prev,
+                  budgeted_hours: hours === undefined ? null : Math.round(hours * 60),
+                }));
+                setHasChanges(true);
+                clearErrorIfSubmitted();
               }}
-              onKeyDown={(e) => {
-                // Prevent 'e' character from being entered
-                if (e.key === 'e' || e.key === 'E') {
-                  e.preventDefault();
-                }
-              }}
-              min="0"
-              step="0.25" // Allow quarter-hour increments
-              placeholder={t('projectEdit.budgetedHoursPlaceholder', 'Enter budgeted hours')}
             />
           </div>)}
 
           {isVisible('service_id') && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('projectEdit.serviceLabel', 'Default service (for time entries)')}
             </label>
             <CustomSelect
@@ -432,13 +420,13 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               ]}
               placeholder={t('projectEdit.servicePlaceholder', 'Select default service')}
             />
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 mt-help">
               {t('projectEdit.serviceHelp', 'Used for time entries on this project when neither the task nor its phase sets a service.')}
             </p>
           </div>)}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('projectEdit.tagsLabel', 'Tags')}</label>
+            <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectEdit.tagsLabel', 'Tags')}</label>
             <TagManager
               id="project-tags-edit"
               entityId={project.project_id}
@@ -453,9 +441,9 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             {isVisible('start_date') && (<div>
-              <label htmlFor="start_date" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="start_date" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('fields.startDate', 'Start date')}
               </label>
               <DatePicker
@@ -469,12 +457,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   setHasChanges(true);
                   clearErrorIfSubmitted();
                 }}
-                placeholder={t('projectEdit.startDatePlaceholder', 'Select start date')}
               />
             </div>)}
 
             {isVisible('end_date') && (<div>
-              <label htmlFor="end_date" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="end_date" className="block text-sm font-medium text-gray-700 mb-label">
                 {t('fields.endDate', 'End date')}
               </label>
               <DatePicker
@@ -488,12 +475,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
                   setHasChanges(true);
                   clearErrorIfSubmitted();
                 }}
-                placeholder={t('projectEdit.endDatePlaceholder', 'Select end date')}
               />
             </div>)}
           </div>
 
-          {isVisible('is_inactive') && (<div className="flex items-center space-x-2">
+          {isVisible('is_inactive') && (<div className="flex items-center space-x-toolbar">
             <span className={`px-2 py-1 rounded text-sm ${project.is_inactive ? 'text-gray-800' : 'text-gray-800'}`}>
               {project.is_inactive
                 ? t('common:status.inactive', 'Inactive')
@@ -521,11 +507,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>
 
           {/* Client Portal Visibility - Expandable Section */}
-          {isVisible('client_portal_config') && (<div className="border-t pt-4 mt-4">
+          {isVisible('client_portal_config') && (<div className="border-t pt-field mt-block">
             <button
               type="button"
               onClick={() => setShowClientPortalConfig(!showClientPortalConfig)}
-              className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+              className="flex items-center gap-toolbar text-sm font-medium text-gray-700 hover:text-gray-900"
             >
               {showClientPortalConfig ? (
                 <ChevronDown className="h-4 w-4" />
@@ -536,7 +522,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               <span>{t('projectEdit.clientPortalVisibility', 'Client portal visibility')}</span>
             </button>
             {showClientPortalConfig && (
-              <div className="mt-3">
+              <div className="mt-block">
                 <ClientPortalConfigEditor
                   config={project.client_portal_config || DEFAULT_CLIENT_PORTAL_CONFIG}
                   onChange={(config) => {
@@ -550,7 +536,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
         </div>
 
-        <DrawerFooter className="gap-3">
+        <DrawerFooter>
           <Dialog
             isOpen={showCancelConfirm}
             onClose={() => setShowCancelConfirm(false)}
@@ -559,7 +545,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             className="max-w-md"
             draggable={false}
             footer={
-              <div className="flex justify-end space-x-3">
+              <div className="flex justify-end space-x-toolbar">
                 <Button
                   id="cancel-button"
                   type="button"
@@ -581,7 +567,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </div>
             }
           >
-            <p className="mb-4">{t('projectEdit.unsavedMessage', 'You have unsaved changes. Are you sure you want to cancel?')}</p>
+            <p className="mb-block">{t('projectEdit.unsavedMessage', 'You have unsaved changes. Are you sure you want to cancel?')}</p>
           </Dialog>
 
           <Dialog
@@ -592,7 +578,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             className="max-w-md"
             draggable={false}
             footer={
-              <div className="flex justify-end space-x-3">
+              <div className="flex justify-end space-x-toolbar">
                 <Button
                   id="continue-button"
                   type="button"
@@ -614,7 +600,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               </div>
             }
           >
-            <p className="mb-4">{t('projectEdit.saveMessage', 'Are you sure you want to save your changes and close the drawer?')}</p>
+            <p className="mb-block">{t('projectEdit.saveMessage', 'Are you sure you want to save your changes and close the drawer?')}</p>
           </Dialog>
 
           <FormActions

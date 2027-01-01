@@ -12,6 +12,11 @@ import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
+import {
   INVOICE_COPY_RECIPIENTS_TABLE,
   InvoiceCopyRecipientError,
   listInvoiceCopyRecipients,
@@ -19,6 +24,16 @@ import {
   type InvoiceCopyRecipientInput,
   type InvoiceCopyRecipientRow,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import {
+  BILLING_PROFILE_SETTINGS_FIELDS,
+  BillingProfileRuleError,
+  createBillingProfile,
+  deleteBillingProfile,
+  updateBillingProfile,
+  type BillingProfileRuleCode,
+  type ClientBillingProfileSettingsInput,
+} from '@alga-psa/shared/billingClients/billingProfileMutations';
+import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -49,10 +64,13 @@ import {
   deleteLocation as deleteClientLocation,
   updateLocation as updateClientLocation,
 } from '@alga-psa/clients/models';
-import type {
-  BillingProfileInvoiceCopyRecipientsResponse,
-  ClientBillingProfileResponse,
-  InvoiceCopyRecipientsResponse
+import {
+  BILLING_PROFILE_PERMISSIONED_FIELDS,
+  type BillingProfileInvoiceCopyRecipientsResponse,
+  type ClientBillingProfileResponse,
+  type CreateClientBillingProfileData,
+  type InvoiceCopyRecipientsResponse,
+  type UpdateClientBillingProfileData
 } from '../schemas/client';
 import { withClientSinceDateString } from '@alga-psa/clients/lib/clientSince';
 import {
@@ -89,6 +107,7 @@ import {
   type ClientMergePreview,
   type ClientMergeResult,
 } from '@alga-psa/clients/lib/clientMergeEngine';
+import { findClientDefaultContactGroup, listClientDefaultContactGroupIds } from '@alga-psa/shared/models/clientDefaultContactGroup';
 import { mergeClientWebsiteUpdate } from '@alga-psa/clients/lib/clientWebsiteUpdate';
 
 export function normalizeLegacyClientTaxId<T extends { tax_id_number?: string; properties?: any }>(data: T): T {
@@ -126,9 +145,49 @@ function throwClientWriteApiError(error: unknown, clientName?: string | null): n
   throw error;
 }
 
+const BILLING_PROFILE_CONFLICTS: ReadonlySet<BillingProfileRuleCode> = new Set([
+  'archivedCannotBeDefault', 'defaultCannotArchive', 'defaultCannotDelete', 'defaultCannotBeUnset',
+]);
+
+function throwBillingProfileApiError(error: unknown): never {
+  if (error instanceof BillingProfileRuleError) {
+    if (error.code === 'notThisClient') throw new NotFoundError('Billing profile not found for this client');
+    if (error.code === 'inUse') {
+      throw new ConflictError(
+        `This billing profile is used by ${error.references.join(', ')} and cannot be deleted. Archive it instead: PATCH the profile with is_active false.`,
+        { code: error.code, references: error.references },
+      );
+    }
+    if (BILLING_PROFILE_CONFLICTS.has(error.code)) throw new ConflictError(error.message, { code: error.code });
+    throw new ValidationError(error.message, { code: error.code });
+  }
+  const dbError = error as { code?: string };
+  if (dbError?.code === '23503') {
+    throw new ConflictError('The billing profile is still referenced and cannot be deleted. Archive it instead: PATCH the profile with is_active false.');
+  }
+  if (dbError?.code === '23505') throw new ConflictError('This client already has a default billing profile.');
+  throw error;
+}
+
+/** The billing settings present in a profile body, apart from name, is_default and is_active. */
+function billingProfileSettingsFrom(
+  data: CreateClientBillingProfileData | UpdateClientBillingProfileData,
+): ClientBillingProfileSettingsInput {
+  return Object.fromEntries(
+    BILLING_PROFILE_SETTINGS_FIELDS
+      .filter((field) => data[field] !== undefined)
+      .map((field) => [field, data[field]]),
+  );
+}
+
 function throwClientLocationApiError(error: unknown): never {
   if ((error as { code?: string })?.code === '23505') {
     throw new ConflictError('Another location is already the default for this client');
+  }
+  if (error instanceof BillingProfileAssignmentError) {
+    throw new ValidationError('Validation failed', [
+      { path: ['default_billing_profile_id'], message: error.message },
+    ]);
   }
 
   if (error instanceof Error) {
@@ -417,10 +476,17 @@ export class ClientService extends BaseService<IClient> {
       const displayTags = await loadDisplayTagsForEntities(trx, context.tenant, displayAudienceForUser(context.user), [
         { taggedType: 'client', ids: clientsWithLogos.map((client) => client.client_id) },
       ]);
+      const defaultGroupIds = await listClientDefaultContactGroupIds(
+        trx, context.tenant, clientsWithLogos.map((client) => client.client_id),
+      );
 
       return {
         data: clientsWithLogos.map((client) => {
-          const row = { ...client, display_tags: displayTags.get(displayTagKey('client', client.client_id)) ?? [] };
+          const row = {
+            ...client,
+            default_contact_group_id: defaultGroupIds.get(client.client_id) ?? null,
+            display_tags: displayTags.get(displayTagKey('client', client.client_id)) ?? [],
+          };
           return billingVisible ? row : omitClientBillingColumns(row);
         }),
         total: parseInt(count as string)
@@ -470,8 +536,9 @@ export class ClientService extends BaseService<IClient> {
         return null;
       }
 
-      const [logoUrl, displayTags] = await Promise.all([
+      const [logoUrl, defaultGroup, displayTags] = await Promise.all([
         getClientLogoUrl(id, context.tenant),
+        findClientDefaultContactGroup(trx, context.tenant, id),
         loadDisplayTagsForEntities(trx, context.tenant, displayAudienceForUser(context.user), [
           { taggedType: 'client', ids: [id] },
         ]),
@@ -482,6 +549,7 @@ export class ClientService extends BaseService<IClient> {
         ...stripLegacyClientTaxId(clientFields),
         address: formatRestLocationAddress(location_address_parts),
         logoUrl,
+        default_contact_group_id: defaultGroup?.group_id ?? null,
         // Chip tags (tag display rules for the caller's audience), as the web pickers and ticket header show them.
         display_tags: displayTags.get(displayTagKey('client', id)) ?? [],
       }) as unknown as IClient;
@@ -806,6 +874,14 @@ export class ClientService extends BaseService<IClient> {
         const value = (normalized as Record<string, unknown>)[column];
         if (value !== undefined) updateData[column] = value;
       }
+      if (Object.prototype.hasOwnProperty.call(updateData, 'default_currency_code')) {
+        const rawCurrency = updateData.default_currency_code;
+        if (typeof rawCurrency === 'string' && rawCurrency.trim().length > 0) {
+          updateData.default_currency_code = normalizeBillingCurrencyCode(rawCurrency);
+        } else {
+          delete updateData.default_currency_code;
+        }
+      }
       if (normalized.properties !== undefined && normalized.properties !== null) {
         updateData.properties = { ...(before.properties ?? {}), ...normalized.properties };
       }
@@ -829,6 +905,23 @@ export class ClientService extends BaseService<IClient> {
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {
         throw error instanceof ClientSeatArrangementError ? new ConflictError(error.message) : error;
       });
+
+      const previousCurrencyCode = normalizeBillingCurrencyCode(before.default_currency_code);
+      const nextCurrencyCode = typeof updateData.default_currency_code === 'string'
+        ? updateData.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant: context.tenant,
+          clientId: id,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        }).catch((error: unknown) => {
+          throw error instanceof SystemManagedDefaultContractCurrencyConflictError
+            ? new ConflictError(error.message)
+            : error;
+        });
+      }
 
       // Update client
       const [client] = await db.table('clients')
@@ -1450,7 +1543,8 @@ export class ClientService extends BaseService<IClient> {
         .orderBy('cbp.is_default', 'desc')
         .orderBy('cbp.name', 'asc')
         .orderBy('cbp.billing_profile_id', 'asc');
-      return rows.map((row: any) => this.mapBillingProfileRow(row));
+      const billingVisible = await this.clientBillingVisible(context, trx);
+      return rows.map((row: any) => this.mapBillingProfileRow(row, billingVisible));
     });
   }
 
@@ -1466,14 +1560,87 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     return withTransaction(knex, async (trx) => {
       await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context);
-      const row = await this.billingProfileQuery(trx, context)
-        .where({ 'cbp.client_id': clientId, 'cbp.billing_profile_id': billingProfileId })
-        .first();
-      if (!row) {
-        throw new NotFoundError('Billing profile not found for this client');
-      }
-      return this.mapBillingProfileRow(row);
+      return this.readBillingProfile(trx, clientId, billingProfileId, context);
     });
+  }
+
+  private async readBillingProfile(
+    trx: Knex.Transaction,
+    clientId: string,
+    billingProfileId: string,
+    context: ServiceContext
+  ): Promise<ClientBillingProfileResponse> {
+    const row = await this.billingProfileQuery(trx, context)
+      .where({ 'cbp.client_id': clientId, 'cbp.billing_profile_id': billingProfileId })
+      .first();
+    if (!row) {
+      throw new NotFoundError('Billing profile not found for this client');
+    }
+    return this.mapBillingProfileRow(row, await this.clientBillingVisible(context, trx));
+  }
+
+  async createBillingProfile(
+    clientId: string,
+    data: CreateClientBillingProfileData,
+    context: ServiceContext
+  ): Promise<ClientBillingProfileResponse> {
+    return this.withBillingProfileWrite(clientId, billingProfileSettingsFrom(data), context, async (trx, settings) => {
+      const created = await createBillingProfile(trx, context.tenant, {
+        clientId, name: data.name, settings, actorUserId: context.userId,
+      });
+      return this.readBillingProfile(trx, clientId, created.billing_profile_id, context);
+    });
+  }
+
+  async updateBillingProfile(
+    clientId: string,
+    billingProfileId: string,
+    data: UpdateClientBillingProfileData,
+    context: ServiceContext
+  ): Promise<ClientBillingProfileResponse> {
+    return this.withBillingProfileWrite(clientId, billingProfileSettingsFrom(data), context, async (trx, settings) => {
+      await updateBillingProfile(trx, context.tenant, {
+        clientId,
+        billingProfileId,
+        name: data.name,
+        isDefault: data.is_default,
+        isActive: data.is_active,
+        settings,
+        actorUserId: context.userId,
+      });
+      return this.readBillingProfile(trx, clientId, billingProfileId, context);
+    });
+  }
+
+  async deleteBillingProfile(clientId: string, billingProfileId: string, context: ServiceContext): Promise<void> {
+    await this.withBillingProfileWrite(clientId, {}, context, (trx) =>
+      deleteBillingProfile(trx, context.tenant, { clientId, billingProfileId }));
+  }
+
+  /**
+   * One transaction holding the tenant billing lock and then update on the client, permission checks,
+   * and the shared rules' refusals as API errors. A body that carries a billing setting needs `billing:update` on top of the client
+   * permission the controller checks: `update()` refuses the same fields on the client itself.
+   */
+  private async withBillingProfileWrite<T>(
+    clientId: string,
+    settings: ClientBillingProfileSettingsInput,
+    context: ServiceContext,
+    write: (trx: Knex.Transaction, settings: ClientBillingProfileSettingsInput) => Promise<T>
+  ): Promise<T> {
+    const { knex } = await this.getKnex();
+    try {
+      return await withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
+        await this.authorizeClientWrite(trx, clientId, context);
+        if (Object.keys(settings).length > 0 && !(await this.clientBillingWritable(context, trx))) {
+          throw new ForbiddenError('Permission denied: Cannot change billing profile settings without billing:update');
+        }
+        return write(trx, settings);
+      });
+    } catch (error) {
+      return throwBillingProfileApiError(error);
+    }
   }
 
   /**
@@ -1518,10 +1685,10 @@ export class ClientService extends BaseService<IClient> {
     );
   }
 
-  private mapBillingProfileRow(row: any): ClientBillingProfileResponse {
+  private mapBillingProfileRow(row: any, billingVisible: boolean): ClientBillingProfileResponse {
     const iso = (value: unknown): string | null =>
       value == null ? null : value instanceof Date ? value.toISOString() : String(value);
-    return {
+    const profile: ClientBillingProfileResponse = {
       billing_profile_id: row.billing_profile_id,
       client_id: row.client_id,
       name: row.name,
@@ -1550,6 +1717,10 @@ export class ClientService extends BaseService<IClient> {
       created_at: iso(row.created_at),
       updated_at: iso(row.updated_at),
     };
+    if (!billingVisible) {
+      for (const field of BILLING_PROFILE_PERMISSIONED_FIELDS) delete profile[field];
+    }
+    return profile;
   }
 
   /** Replaces the profile's contact list; omitting a contact removes it. */

@@ -5,6 +5,7 @@ import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateA
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { ContactModel, type CreateContactInput } from './contactModel';
+import { EmailOwnershipError, resolveContactEmailOwnership } from './contactEmailOwnership';
 import { queueContactCreated } from '../lib/contacts/contactEvents';
 
 /** The caller's identity, as the authorization kernel and RBAC read it. */
@@ -183,7 +184,9 @@ export async function createContactAs(
     const holder = await findEmailHolder(trx, tenant, email);
     if (holder) {
       if (!(await mayDiscloseHolder(trx, tenant, actor, holder, input.client_id))) throw new ContactEmailInUseError();
-      throw new Error(CONTACT_EMAIL_EXISTS_MESSAGE);
+      // Same text as before, now carrying the owner so a caller that may read it can name it.
+      const owner = await resolveContactEmailOwnership(tenant, email, trx);
+      throw owner ? new EmailOwnershipError(owner, CONTACT_EMAIL_EXISTS_MESSAGE) : new Error(CONTACT_EMAIL_EXISTS_MESSAGE);
     }
   }
 
@@ -233,14 +236,19 @@ export async function findOrCreateContactAs(
       if (!(await mayDiscloseHolder(trx, tenant, actor, holder, input.client_id))) throw new ContactEmailInUseError();
 
       if (holder.client_id !== (input.client_id ?? null)) {
+        let message: string;
         if (!holder.client_id) {
-          throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment');
+          message = 'EMAIL_EXISTS: A contact with this email address already exists in the system without a client assignment';
+        } else {
+          const client = await tenantDb(trx, tenant)
+            .table('clients')
+            .where({ client_id: holder.client_id })
+            .first<{ client_name: string }>('client_name');
+          message = `EMAIL_EXISTS: This email is already associated with ${client?.client_name || 'another client'}`;
         }
-        const client = await tenantDb(trx, tenant)
-          .table('clients')
-          .where({ client_id: holder.client_id })
-          .first<{ client_name: string }>('client_name');
-        throw new Error(`EMAIL_EXISTS: This email is already associated with ${client?.client_name || 'another client'}`);
+        // Same text as before, now carrying the owner so a caller that may read it can name the contact too.
+        const owner = await resolveContactEmailOwnership(tenant, email, trx);
+        throw owner ? new EmailOwnershipError(owner, message) : new Error(message);
       }
 
       const existing = await ContactModel.getContactByEmail(email, tenant, trx);

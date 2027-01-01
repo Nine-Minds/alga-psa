@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Vervaldatum (optioneel)",
     "hoursLabel": "Uren",
-    "hoursPlaceholder": "bijv. 10",
     "hoursRequired": "Voer het aantal uren in.",
     "invoiceError": "Kan de factuur voor de aankoop van het blok niet maken.",
     "noServices": "Geen services beschikbaar",

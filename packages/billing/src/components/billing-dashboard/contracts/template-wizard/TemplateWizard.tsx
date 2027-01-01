@@ -19,7 +19,7 @@ import {
   getUnsupportedRecurringAuthoringCombinationMessage,
 } from '@shared/billingClients/recurringAuthoringValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getFixedServiceBasisIssue } from '../../../../lib/fixedServiceBasis';
+import { getFixedServiceBasisIssue, isUnitFixedService } from '../../../../lib/fixedServiceBasis';
 import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { prepaidLineDraftsToSubmission, type PrepaidBlockLineDraft } from '../prepaidBlockConfigDraft';
 
@@ -94,6 +94,7 @@ interface TemplateWizardProps {
 
 export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizardProps) {
   const { t } = useTranslation('msp/contracts');
+  const { t: tLines } = useTranslation('msp/contract-lines');
   const [currentStep, setCurrentStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<number, string>>({});
@@ -284,6 +285,18 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     }
   };
 
+  // Contract creation reads a $0 unit price as "use the catalog price".
+  const getZeroUnitRateError = (): string | null => {
+    const free = wizardData.fixed_services.find(
+      (service) => service.service_id && isUnitFixedService(service) && service.unit_rate === 0,
+    );
+    if (!free) return null;
+    return tLines('errors.service.unitRateZero', {
+      defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank to use the catalog price.',
+      service: free.service_name || free.service_id,
+    });
+  };
+
   const validateStep = async (stepIndex: number): Promise<boolean> => {
     setErrors((prev) => ({ ...prev, [stepIndex]: '' }));
 
@@ -334,6 +347,14 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         }
         return true;
       }
+      case 1: {
+        const zeroUnitRateError = getZeroUnitRateError();
+        if (zeroUnitRateError) {
+          setErrors((prev) => ({ ...prev, [stepIndex]: zeroUnitRateError }));
+          return false;
+        }
+        return true;
+      }
       case 5: {
         const hasServices =
           wizardData.fixed_services.length > 0 ||
@@ -364,6 +385,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         const recurringAuthoringError = getRecurringAuthoringValidationError();
         if (recurringAuthoringError) {
           setErrors((prev) => ({ ...prev, [stepIndex]: recurringAuthoringError }));
+          return false;
+        }
+        // Again here: Skip and the step markers leave step 1 unvalidated.
+        const zeroUnitRateError = getZeroUnitRateError();
+        if (zeroUnitRateError) {
+          setErrors((prev) => ({ ...prev, [stepIndex]: zeroUnitRateError }));
           return false;
         }
         const invalidUnitService = wizardData.fixed_services.find((service) => {
@@ -503,8 +530,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       className="max-w-4xl max-h-[90vh]"
       footer={wizardFooter}
     >
-      <div className="flex flex-col h-full bg-[rgb(var(--color-card))] rounded-lg">
-        <div className="flex-shrink-0 px-6 pt-6">
+      <div>
+        <div className="mb-block">
           <WizardProgress
             steps={stepLabels}
             currentStep={currentStep}
@@ -513,7 +540,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+        <div className="space-y-block">
           {currentStep === 0 && (
             <TemplateContractBasicsStep
               data={wizardData}

@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Gesamt",
-      "activeWorkflows": "Aktive Workflows",
       "runCount": "{{count}} Ausführungen"
     },
     "filters": {
-      "all": "Alle",
       "allWorkflows": "Alle Workflows",
-      "searchLabel": "Ausführungs-ID oder Korrelationsschlüssel",
       "searchPlaceholder": "Nach Ausführungs-ID oder Korrelationsschlüssel suchen",
       "statusLabel": "Status",
       "workflowLabel": "Workflow",
       "versionLabel": "Workflow-Version",
-      "versionPlaceholder": "Beliebige Version",
-      "fromLabel": "Von",
-      "toLabel": "Bis",
       "sortLabel": "Sortieren"
     },
     "actions": {
-      "applyFilters": "Filter anwenden",
-      "reset": "Zurücksetzen",
       "viewLatestRun": "Letzte Ausführung anzeigen",
       "runNow": "Jetzt ausführen",
       "exportCsv": "CSV exportieren",
@@ -159,8 +151,6 @@
       "replay": "Wiederholen",
       "close": "Schließen",
       "view": "Anzeigen",
-      "apply": "Anwenden",
-      "reset": "Zurücksetzen",
       "exportCsv": "CSV exportieren",
       "loadMore": "Mehr laden",
       "exportAuditCsv": "Audit als CSV exportieren"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Ausführungsprotokolle",
       "description": "Betriebs-Protokollereignisse für diese Ausführung.",
-      "searchLabel": "Suchen",
       "searchPlaceholder": "Protokollnachrichten durchsuchen",
       "levelLabel": "Ebene",
       "empty": "Keine Protokolleinträge gefunden.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Ereignisname",
       "eventNamePlaceholder": "Ereignisname…",
       "correlationKeyLabel": "Korrelationsschlüssel",
-      "correlationKeyPlaceholder": "Korrelationsschlüssel…",
-      "statusLabel": "Status",
-      "fromLabel": "Von",
-      "toLabel": "Bis",
-      "datePlaceholder": "Beliebiges Datum"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Filter anwenden",
-      "reset": "Zurücksetzen",
       "exportCsv": "CSV exportieren",
       "exportJson": "JSON exportieren",
       "close": "Schließen",
@@ -1479,7 +1463,6 @@
       "modeLabel": "Modus:",
       "modePinned": "Angepinnt",
       "modeInferred": "Abgeleitet",
-      "close": "Schließen",
       "loadingSchema": "Schema wird geladen…",
       "publishedContractSchema": "Veröffentlichtes Vertragsschema",
       "publishedSnapshot": "Veröffentlichter Schema-Snapshot.",
@@ -1569,7 +1552,6 @@
       "selectValue": "Wert auswählen",
       "booleanTrue": "wahr",
       "booleanFalse": "falsch",
-      "numberPlaceholder": "Zahl",
       "textPlaceholder": "Wert",
       "removeValue": "Wert entfernen",
       "addValue": "Wert hinzufügen",
@@ -1674,7 +1656,8 @@
         "issueRoot": "(Payload)",
         "openEvent": "Ereignis öffnen",
         "loadError": "Übersprungene Ereignisse konnten nicht geladen werden.",
-        "empty": "Keine übersprungenen Ereignisse in diesem Zeitraum."
+        "empty": "Keine übersprungenen Ereignisse in diesem Zeitraum.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -3656,7 +3639,6 @@
       "actions": {
         "eventCatalog": "Ereigniskatalog",
         "newWorkflow": "Neuer Workflow",
-        "createFirst": "Erstellen Sie Ihren ersten Workflow",
         "retry": "Wiederholen",
         "resetFilters": "Zurücksetzen"
       },
@@ -3781,10 +3763,9 @@
           "categoryName": "Kategorie · Name",
           "mostActive": "Aktivste (7 Tage)"
         },
-        "apply": "Anwenden",
-        "clear": "Löschen",
         "viewGrid": "Rasteransicht",
-        "viewList": "Listenansicht"
+        "viewList": "Listenansicht",
+        "category": "Kategorie"
       },
       "card": {
         "workflowsCount": "{{count}} Workflows",
@@ -3970,7 +3951,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Ereignisse konnten nicht geladen werden",
         "workflowCreated": "Workflow erstellt",
         "createWorkflowFailed": "Workflow konnte nicht erstellt werden",
         "detachConfirm": "Diesen Workflow vom Ereignis lösen? Dadurch wird eine neue Version ohne den Auslöser veröffentlicht.",

@@ -9,9 +9,9 @@ import type { TicketViewSettings } from '../lib/ticketViewSettings';
  * `tenant_settings.ticket_display_settings.list` has two writers that own
  * different subsets of the same document:
  *
- *   Settings → Display   authors columnVisibility + tagsInlineUnderTitle
- *   View ▾ → save default authors the whole document (incl. columnOrder,
- *                          densityLevel, filters)
+ *   Settings → Display         authors columnVisibility + tagsInlineUnderTitle
+ *   View panel → save default  authors the whole document (incl. columnOrder,
+ *                              densityLevel, filters)
  *
  * Before `list` widened past two keys both writers happened to send exactly the
  * same keys, so replacing the group wholesale was lossless. It is not any more:
@@ -34,7 +34,7 @@ function mergeDisplaySettings(
 }
 
 describe('tenant display settings list merge', () => {
-  const savedFromViewMenu: TicketViewSettings = {
+  const savedFromViewPanel: TicketViewSettings = {
     columnVisibility: { status: true, client: false },
     columnOrder: ['client', 'status'],
     tagsInlineUnderTitle: true,
@@ -46,7 +46,7 @@ describe('tenant display settings list merge', () => {
     // The reported data loss: save an All-tickets default view, then change
     // anything on Settings → Display and save.
     const merged = mergeDisplaySettings(
-      { list: savedFromViewMenu },
+      { list: savedFromViewPanel },
       { list: { columnVisibility: { status: false }, tagsInlineUnderTitle: false } },
     );
 
@@ -58,7 +58,7 @@ describe('tenant display settings list merge', () => {
     expect(merged.list.tagsInlineUnderTitle).toBe(false);
   });
 
-  it('keeps tagsInlineUnderTitle when the View menu saves without it', () => {
+  it('keeps tagsInlineUnderTitle when the view panel saves without it', () => {
     // The reverse direction of the same bug.
     const merged = mergeDisplaySettings(
       { list: { columnVisibility: { status: true }, tagsInlineUnderTitle: false } },
@@ -80,10 +80,10 @@ describe('tenant display settings list merge', () => {
 
   it('leaves the whole list alone when a writer does not mention it', () => {
     const merged = mergeDisplaySettings(
-      { list: savedFromViewMenu },
+      { list: savedFromViewPanel },
       { showWeekday: true },
     );
-    expect(merged.list).toEqual(savedFromViewMenu);
+    expect(merged.list).toEqual(savedFromViewPanel);
     expect(merged.showWeekday).toBe(true);
   });
 

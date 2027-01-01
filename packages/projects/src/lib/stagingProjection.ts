@@ -12,9 +12,23 @@ function stagedItem<T extends { description?: string | null; status?: string }>(
   return { ...projectFamilyRow('task', item, redactedFields), ...own };
 }
 
+/** Whether the project decision leaves `project_number` visible; uses the same projection as the boxes. */
+function isProjectNumberVisible(redactedFields: readonly string[]): boolean {
+  const project = projectAuthorizedRecord(
+    { project_number: 'visible' },
+    { allowed: true, redactedFields: [...redactedFields] },
+  );
+  return Boolean(project?.project_number);
+}
+
 export function projectStagingLines(lines: StagingLineView[], redactedFields: readonly string[]): StagingLineView[] {
   if (redactedFields.length === 0) return lines;
-  return lines.map((line) => stagedItem(line, redactedFields));
+  const numberVisible = isProjectNumberVisible(redactedFields);
+  return lines.map((line) => {
+    const item = stagedItem(line, redactedFields);
+    // The custody box identifier (PRJ-xxxx-Bnn) embeds the project number.
+    return numberVisible ? item : { ...item, custody_bin: null };
+  });
 }
 
 export function projectStagingBoxes(boxes: StagingContainerView[], redactedFields: readonly string[]): StagingContainerView[] {

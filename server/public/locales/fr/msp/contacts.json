@@ -34,13 +34,9 @@
     "description": "Page principale de gestion des contacts avec recherche, filtres, vue en liste et actions groupées",
     "heading": "Contacts",
     "sharedMailbox": "Boîte aux lettres partagée",
-    "addContact": "+ Ajouter un contact",
+    "addContact": "Nouveau contact",
     "actions": "Actions",
     "searchPlaceholder": "Rechercher des contacts, notes et interactions",
-    "clientFilter": {
-      "placeholder": "Tous les clients"
-    },
-    "resetFilters": "Réinitialiser",
     "loadFailed": "Impossible de charger les contacts.",
     "unknownClient": "Client inconnu",
     "noClient": "Aucun client",
@@ -554,6 +550,7 @@
       "invalidEmail": "Veuillez saisir une adresse e-mail valide"
     },
     "errors": {
+      "emailExistsPrefix": "L’e-mail existe déjà :",
       "validationPrefix": "Veuillez corriger ce qui suit :",
       "emailExists": "L’e-mail existe déjà : un contact avec cette adresse e-mail existe déjà dans le système",
       "invalidReferencePrefix": "Référence invalide :",
@@ -656,7 +653,6 @@
       "portalInvitation": "Invitation au portail"
     },
     "filter": {
-      "show": "Afficher :",
       "active": "Contacts actifs",
       "inactive": "Contacts inactifs",
       "all": "Tous les contacts",
@@ -671,7 +667,7 @@
     "actions": {
       "openMenu": "Ouvrir le menu",
       "quickView": "Aperçu rapide",
-      "addNewContact": "Ajouter un nouveau contact",
+      "addNewContact": "Ajouter un contact",
       "selectAll": "Sélectionner tous les contacts",
       "selectContact": "Sélectionner {{name}}",
       "inviteSelected": "Inviter au portail ({{selected}})",
@@ -790,12 +786,7 @@
       "addTicket": "Ajouter un ticket",
       "empty": "Aucun ticket trouvé pour ce contact",
       "filters": {
-        "allAssignees": "Tous les assignés",
-        "allPriorities": "Toutes les priorités",
-        "categoryPlaceholder": "Filtrer par catégorie",
-        "reset": "Réinitialiser",
-        "searchPlaceholder": "Rechercher des tickets...",
-        "statusPlaceholder": "Sélectionner un statut"
+        "searchPlaceholder": "Rechercher des tickets..."
       },
       "loadMore": {
         "label": "Charger plus de tickets",
@@ -892,8 +883,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Créer un ticket",
-      "createFirst": "Créer un ticket",
+      "create": "Ajouter un ticket",
       "empty": "Aucun ticket pour le moment",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -908,7 +898,6 @@
     "documents": {
       "title": "Documents",
       "add": "Ajouter un document",
-      "addFirst": "Ajouter un document",
       "empty": "Aucun document pour le moment",
       "fallbackTitle": "Document",
       "dialogTitle": "Documents du contact"
@@ -938,6 +927,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}.",
+        "additionalAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}.",
+        "additionalInactive": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "additionalInactiveAtClient": "Cette adresse e-mail est déjà une adresse supplémentaire de {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactive": "Cette adresse e-mail appartient déjà à {{name}}, un contact inactif. Réactivez plutôt ce contact.",
+        "inactiveAtClient": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}, un contact inactif. Réactivez plutôt ce contact.",
+        "named": "Cette adresse e-mail appartient déjà à {{name}} chez {{client}}.",
+        "namedNoClient": "Cette adresse e-mail appartient déjà à {{name}}, un contact sans client."
+      },
       "notFound": "Contact introuvable",
       "otherClient": "Autorisation refusée : impossible de gérer les contacts d’un autre client",
       "notAssociatedWithClient": "Le contact n’est associé à aucun client",

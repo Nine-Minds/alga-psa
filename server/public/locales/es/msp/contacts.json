@@ -34,13 +34,9 @@
     "description": "Página principal de gestión de contactos con búsqueda, filtros, vista de lista y acciones masivas",
     "heading": "Contactos",
     "sharedMailbox": "Buzón compartido",
-    "addContact": "+ Añadir contacto",
+    "addContact": "Nuevo contacto",
     "actions": "Acciones",
     "searchPlaceholder": "Buscar contactos, notas e interacciones",
-    "clientFilter": {
-      "placeholder": "Todos los clientes"
-    },
-    "resetFilters": "Restablecer",
     "loadFailed": "No se pudieron cargar los contactos.",
     "unknownClient": "Cliente desconocido",
     "noClient": "Sin cliente",
@@ -263,7 +259,7 @@
     "title": "Direcciones de correo electrónico",
     "description": "Añada una o más direcciones de correo electrónico y elija exactamente una predeterminada.",
     "actions": {
-      "addEmail": "Añadir correo"
+      "addEmail": "Agregar correo"
     },
     "emailTypes": {
       "work": "Trabajo",
@@ -314,7 +310,7 @@
     "title": "Números de teléfono",
     "description": "Añada uno o más números de teléfono y elija exactamente uno predeterminado.",
     "actions": {
-      "addPhone": "Añadir teléfono"
+      "addPhone": "Agregar teléfono"
     },
     "empty": "Todavía no hay números de teléfono.",
     "phoneTypes": {
@@ -382,7 +378,7 @@
       "label": "Roles del portal",
       "none": "Sin roles asignados",
       "placeholder": "Seleccione un rol para añadir",
-      "addButton": "Añadir rol"
+      "addButton": "Agregar rol"
     },
     "userStatus": {
       "label": "Estado del usuario",
@@ -554,6 +550,7 @@
       "invalidEmail": "Introduzca una dirección de correo electrónico válida"
     },
     "errors": {
+      "emailExistsPrefix": "El correo electrónico ya existe:",
       "validationPrefix": "Corrija lo siguiente:",
       "emailExists": "El correo electrónico ya existe: ya existe en el sistema un contacto con esta dirección",
       "invalidReferencePrefix": "Referencia no válida:",
@@ -656,7 +653,6 @@
       "portalInvitation": "Invitación al portal"
     },
     "filter": {
-      "show": "Mostrar:",
       "active": "Contactos activos",
       "inactive": "Contactos inactivos",
       "all": "Todos los contactos",
@@ -671,7 +667,7 @@
     "actions": {
       "openMenu": "Abrir menú",
       "quickView": "Vista rápida",
-      "addNewContact": "Añadir nuevo contacto",
+      "addNewContact": "Agregar contacto",
       "selectAll": "Seleccionar todos los contactos",
       "selectContact": "Seleccionar a {{name}}",
       "inviteSelected": "Invitar al portal ({{selected}})",
@@ -790,12 +786,7 @@
       "addTicket": "Agregar ticket",
       "empty": "No se encontraron tickets para este contacto",
       "filters": {
-        "allAssignees": "Todos los asignados",
-        "allPriorities": "Todas las prioridades",
-        "categoryPlaceholder": "Filtrar por categoría",
-        "reset": "Restablecer",
-        "searchPlaceholder": "Buscar tickets...",
-        "statusPlaceholder": "Seleccionar estado"
+        "searchPlaceholder": "Buscar tickets..."
       },
       "loadMore": {
         "label": "Cargar más tickets",
@@ -862,9 +853,9 @@
       "phone": "Teléfono",
       "primaryMeta": "principal",
       "noEmails": "Sin direcciones de correo electrónico",
-      "addEmail": "Agregar un correo electrónico",
+      "addEmail": "Agregar correo electrónico",
       "noPhones": "Sin números de teléfono",
-      "addPhone": "Agregar un número de teléfono"
+      "addPhone": "Agregar número de teléfono"
     },
     "portalChip": {
       "deactivated": "Portal · desactivado",
@@ -892,8 +883,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Crear ticket",
-      "createFirst": "Crear un ticket",
+      "create": "Agregar ticket",
       "empty": "Aún no hay tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -908,7 +898,6 @@
     "documents": {
       "title": "Documentos",
       "add": "Agregar documento",
-      "addFirst": "Agregar un documento",
       "empty": "Aún no hay documentos",
       "fallbackTitle": "Documento",
       "dialogTitle": "Documentos del contacto"
@@ -938,6 +927,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Esta dirección de correo ya es una dirección adicional de {{name}}.",
+        "additionalAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}.",
+        "additionalInactive": "Esta dirección de correo ya es una dirección adicional de {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "additionalInactiveAtClient": "Esta dirección de correo ya es una dirección adicional de {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "inactive": "Esta dirección de correo ya pertenece a {{name}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "inactiveAtClient": "Esta dirección de correo ya pertenece a {{name}} en {{client}}, un contacto inactivo. Reactive ese contacto en su lugar.",
+        "named": "Esta dirección de correo ya pertenece a {{name}} en {{client}}.",
+        "namedNoClient": "Esta dirección de correo ya pertenece a {{name}}, un contacto sin cliente."
+      },
       "notFound": "Contacto no encontrado",
       "otherClient": "Permiso denegado: no se pueden gestionar contactos de otro cliente",
       "notAssociatedWithClient": "El contacto no está asociado a un cliente",
@@ -1073,7 +1072,7 @@
   },
   "contactLocations": {
     "locations": "Ubicaciones",
-    "addLocation": "Añadir ubicación",
+    "addLocation": "Agregar ubicación",
     "workArrangement": "Modalidad de trabajo",
     "primary": "Principal",
     "none": "Sin ubicaciones",

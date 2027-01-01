@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialDaysRemaining_many": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialExpiresIn_few": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
-    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten."
+    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
+    "trialWithWrongTenantLicense": "Pro-Testphase aktiv bis {{date}}. Die gespeicherte Lizenz wurde für eine andere Appliance ausgestellt und greift danach nicht. Aktivieren Sie die richtige Lizenz, um Pro zu behalten."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -592,7 +593,7 @@
     "delete": "Löschen",
     "deletePermanently": "Dauerhaft löschen",
     "previewUnavailable": "Vorschau nicht verfügbar",
-    "newDocument": "Neues Dokument",
+    "newDocument": "Dokument hinzufügen",
     "uploadFile": "Datei hochladen",
     "deleteTitle": "Dokument dauerhaft löschen",
     "deleteMessage": "Möchten Sie \"{{name}}\" wirklich dauerhaft aus dem System löschen?\\n\\nDadurch wird die Datei vollständig entfernt und ist nirgendwo mehr verfügbar. Dieser Vorgang kann nicht rückgängig gemacht werden.",
@@ -924,7 +925,8 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "close": "Schließen"
     },
     "viewMode": {
       "grid": "Raster",
@@ -1574,12 +1576,14 @@
     "selected": "Ausgewählt",
     "selectedOption": "{{label}} ausgewählt",
     "useCustomValue": "\"{{value}}\" verwenden",
-    "addNew": "Neu hinzufügen"
+    "attention_one": "{{count}} Feld muss korrigiert werden",
+    "attention_other": "{{count}} Felder müssen korrigiert werden",
+    "helpFor": "Hilfe zu {{label}}"
   },
   "pickers": {
-    "addNewClient": "Neuen Kunden hinzufügen",
+    "addNewClient": "Neuer Kunde",
     "clientsSelectedCount": "{{count}} Kunden",
-    "addNewContact": "Neuen Kontakt hinzufügen",
+    "addNewContact": "Neuer Kontakt",
     "loadingUsers": "Benutzer werden geladen...",
     "errorLoadingUsers": "Fehler beim Laden der Benutzer",
     "searchUsers": "Benutzer suchen...",
@@ -1631,7 +1635,7 @@
   "serviceTypeSelect": {
     "placeholder": "Servicetyp auswählen ...",
     "newNamePlaceholder": "Name des neuen Servicetyps ...",
-    "addNew": "Neuen Servicetyp hinzufügen",
+    "addNew": "Neuer Servicetyp",
     "deleteTitle": "Servicetyp löschen",
     "deleteConfirm": "Möchten Sie diesen Servicetyp wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
     "errors": {
@@ -1645,12 +1649,42 @@
     "selectedCount": "{{count}} ausgewählt",
     "clearAll": "Alle löschen"
   },
+  "datePicker": {
+    "clear": "Leeren",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "yesterday": "Gestern",
+    "selectToday": "Heute auswählen",
+    "openCalendar": "Kalender öffnen",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "monthAndYear": "Monat und Jahr auswählen",
+    "format": {
+      "day": "TT",
+      "month": "MM",
+      "year": "JJJJ"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Schließen",
+    "empty": "leer",
+    "footerBoth": "Mit einem Tag geht es weiter, mit einer Uhrzeit wird gespeichert und geschlossen",
+    "footerDateOnly": "Ein Klick auf einen Tag speichert und schließt",
+    "footerTimeOnly": "Ein Klick auf eine Uhrzeit speichert und schließt",
+    "invalidDate": "Kein Datum – Wert bleibt: {{value}}",
+    "invalidTime": "Keine Uhrzeit – Wert bleibt: {{value}}",
+    "unavailableDate": "Dieser Tag ist nicht wählbar – Wert bleibt: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Uhrzeit auswählen",
-    "hour": "Stunde",
-    "minute": "Minute",
-    "period": "Zeitraum",
-    "open": "Zeitauswahl öffnen"
+    "open": "Zeitauswahl öffnen",
+    "heading": "Uhrzeit",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Zeitzone auswählen...",
@@ -1726,7 +1760,7 @@
     "teamsTab": {
       "signedInAs": "Angemeldet als {{name}}",
       "openInFullPsa": "In vollständiger PSA öffnen",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Verwenden Sie \"In vollständiger PSA öffnen\", um mehr Kontext anzuzeigen, als eine Teams-Karte bietet.",
       "fallback": {
         "label": "Angeforderter Datensatz nicht verfügbar:",
@@ -1780,7 +1814,7 @@
       "documentTitle": "{{client}} autorisieren",
       "consentTitle": "Zugriff autorisieren",
       "consentRequest": "<strong>{{client}}</strong> fordert Zugriff auf AlgaPSA <em>in Ihrem Namen</em> an.",
-      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Einstellungen → MCP trennen.",
+      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Profil → API & MCP trennen.",
       "approve": "Genehmigen",
       "deny": "Ablehnen"
     },
@@ -2004,8 +2038,7 @@
     "skip": "Diesen Eintrag überspringen",
     "rename": "Mit einem anderen Namen importieren",
     "newNamePlaceholder": "Neuen Namen eingeben",
-    "reorder": "Mit einer anderen Reihenfolge importieren",
-    "newOrderPlaceholder": "Neue Reihenfolge eingeben"
+    "reorder": "Mit einer anderen Reihenfolge importieren"
   },
   "tags": {
     "editTitle": "Tag bearbeiten",
@@ -2071,6 +2104,7 @@
     },
     "actions": {
       "removeTag": "Tag {{tag}} entfernen",
+      "addTag": "Tag hinzufügen",
       "saving": "..."
     },
     "errors": {
@@ -2145,14 +2179,36 @@
     "mixed": "Teilweise aktiviert",
     "empty": "Keine E-Mail-Benachrichtigungskategorien verfügbar."
   },
+  "listToolbar": {
+    "filters": "Filter",
+    "removeFilter": "Filter entfernen: {{label}}"
+  },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Spalten",
-      "moveUp": "{{column}} nach oben verschieben",
-      "moveDown": "{{column}} nach unten verschieben"
+      "hidden": "Ausgeblendet",
+      "someHidden": "Einige Spalten sind ausgeblendet",
+      "alwaysShown": "Immer sichtbar",
+      "move": "{{column}} verschieben: ziehen oder die Pfeiltasten nach oben und unten verwenden",
+      "moved": "{{column}}, Position {{position}} von {{total}}"
+    },
+    "density": "Dichte",
+    "display": {
+      "title": "Anzeige"
     },
     "defaultView": "Standardansicht",
-    "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
+    "view": "Ansicht",
+    "changed": {
+      "view": "Seit dem Speichern dieser Ansicht geändert",
+      "default": "Weicht von der Standardansicht ab"
+    },
+    "defaults": {
+      "board": "Standard dieses Boards",
+      "everyone": "Standard für alle",
+      "saveBoard": "Als Standard dieses Boards speichern",
+      "saveEveryone": "Als Standard für alle speichern",
+      "resetBoard": "Dieses Board auf den Standard für alle zurücksetzen"
+    },
     "searchPlaceholder": "Ansichten durchsuchen",
     "noMatches": "Keine passenden Ansichten",
     "sections": {
@@ -2162,7 +2218,7 @@
       "sharedEmpty": "Noch keine geteilten Ansichten"
     },
     "labels": {
-      "myDefault": "Mein Standard",
+      "startView": "Meine Startansicht",
       "sharedByYou": "Von Ihnen geteilt"
     },
     "visibility": {
@@ -2172,8 +2228,8 @@
     "actions": {
       "delete": "Löschen",
       "manage": "Verwalten",
-      "setDefault": "Als meinen Standard festlegen",
-      "clearDefault": "Meinen Standard entfernen",
+      "setStartView": "Als meine Startansicht festlegen",
+      "clearStartView": "Nicht mehr als meine Startansicht verwenden",
       "copyLink": "Link kopieren",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
@@ -2208,8 +2264,8 @@
       "saved": "„{{name}}“ gespeichert",
       "updated": "„{{name}}“ aktualisiert",
       "deleted": "Ansicht gelöscht",
-      "defaultSet": "Standardansicht festgelegt",
-      "defaultCleared": "Standardansicht entfernt",
+      "startViewSet": "Startansicht festgelegt",
+      "startViewCleared": "Startansicht entfernt",
       "linkCopied": "Link kopiert",
       "droppedReferences": "Einige Elemente in „{{name}}“ existieren nicht mehr und wurden übersprungen: {{fields}}"
     },
@@ -2225,7 +2281,7 @@
       "cannotReadList": "Sie haben keine Berechtigung, diese Liste anzuzeigen.",
       "saveFailed": "Die Ansicht konnte nicht gespeichert werden.",
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
-      "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
+      "startViewFailed": "Ihre Startansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
     },
     "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
@@ -2616,6 +2672,7 @@
   },
   "backTo": {
     "previous": "Zurück",
+    "ticket": "Zurück zum Ticket",
     "tickets": "Zurück zu den Tickets",
     "cannedResponses": "Zurück zu den Textbausteinen",
     "ticketTemplates": "Zurück zu den Ticket-Vorlagen",
@@ -2624,7 +2681,9 @@
     "boards": "Zurück zu den Boards",
     "clients": "Zurück zu den Kunden",
     "contacts": "Zurück zu den Kontakten",
+    "contact": "Zurück zum Kontakt",
     "assets": "Zurück zu den Vermögenswerten",
+    "asset": "Zurück zum Asset",
     "siteAudits": "Zurück zu den Standortinventuren",
     "licenses": "Zurück zu den Lizenzen",
     "projects": "Zurück zu den Projekten",
@@ -2650,6 +2709,8 @@
     "taxRates": "Zurück zu den Steuersätzen",
     "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
     "serviceRequests": "Zurück zu den Serviceanfragen",
+    "serviceRequest": "Zurück zur Serviceanfrage",
+    "surveyTemplates": "Zurück zu den Umfragevorlagen",
     "myRequests": "Zurück zu Meine Anfragen",
     "knowledgeBase": "Zurück zur Wissensdatenbank",
     "articles": "Zurück zu den Artikeln",

@@ -1,5 +1,5 @@
 /**
- * T002, T006, T008, T009, the mutation portion of T010, T011, T012, T016 and the attention clauses of T014
+ * T002, T006, T008, T009, T010, T011, T012, T016 and the attention clauses of T014
  * against migrated PostgreSQL.
  */
 import { GET as getOpenEmailConversationCount } from '../../app/api/tickets/[id]/open-email-conversations/route';
@@ -33,12 +33,20 @@ import {
   assertConversationPostable, INTERNAL_CONVERSATION_KIND, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
   registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
-  registerConversationNotificationDispatcher,
+  prepareConversationMessageFiles, prepareConversationShare, getConversationShareOrigin, savePreparedConversationDraft,
+  registerConversationNotificationDispatcher, cleanupConversationFiles,
   type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
-import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
+import {
+  CONVERSATION_FILE_RETENTION_DAYS, prepareConversationFilePublication, readConversationFile,
+  registerConversationFileRetention, unregisterConversationFileRetention, uploadConversationFile, type ConversationFileStorage,
+} from '@alga-psa/conversations/files';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
+import { createConversationFileDownloadHandler } from '@alga-psa/conversations/files/download';
+import { updateComment, deleteComment, findCommentById, findCommentsByTicketId } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
 import Comment from '@alga-psa/tickets/models/comment';
+import { deleteTicket } from '@alga-psa/tickets/actions/ticketActions';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { resetMutationAdmissionGate } from '@alga-psa/authorization/kernel/mutationAdmission';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
@@ -47,7 +55,7 @@ import { isTicketSharedAcrossTenants } from '@alga-psa/tickets/lib/conversations
 import { loadCoManagedGrantFacts } from '@alga-psa/co-managed/sharedWork';
 import { effectiveCoManagedGrant, type CoManagedVisibilityMode } from '@alga-psa/co-managed/policy';
 import {
-  createTicketConversation, getTicketConversation, getTicketConversationCreationAudiences, listTicketConversations,
+  canReadTicketConversationAnchor, createTicketConversation, getTicketConversation, getTicketConversationActivity, getTicketConversationCreationAudiences, listTicketConversations,
   postTicketConversationMessage, replyToTicketConversationMessage,
   acknowledgeTicketConversationMessages, getTicketConversationAttention, setTicketConversationFollowing,
   setTicketConversationStatus, countOpenTicketEmailConversations,
@@ -57,10 +65,22 @@ import {
 import {
   consumePreparedTicketConversationDraft, discardTicketConversationDraft, getTicketConversationDraft,
   publishTicketConversationDraft, saveTicketConversationDraft,
+  listTicketConversationShareFiles, listTicketConversationShareDetails, prepareTicketConversationShare,
 } from '@alga-psa/tickets/actions/ticketConversationDraftActions';
+import {
+  describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
+} from '@alga-psa/tickets/actions/ticketConversationComposerActions';
+import { GET as downloadConversationFile } from '../../app/api/conversation-files/[fileId]/route';
+import { GET as downloadDocumentRoute } from '../../app/api/documents/download/[fileId]/route';
+import { registerCoManagedSeatPeopleProjector } from '@alga-psa/co-managed/seatPeopleProjection';
+import { runMaintenanceJob } from '@alga-psa/jobs/fanout';
+import { registerServerMaintenanceJobs } from '../../lib/jobs/registerServerMaintenanceJobs';
 
 vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
   throw new Error('Community boot loaded the Enterprise email registration');
+});
+vi.mock('../../../../ee/server/src/components/tickets/conversationComposerModes', () => {
+  throw new Error('Community boot loaded the Enterprise composer modes');
 });
 vi.mock('@alga-psa/ee-email-conversations', () => {
   throw new Error('Community boot loaded the Enterprise email engine');
@@ -101,7 +121,25 @@ vi.mock('../../lib/notifications/sendEventEmail', async (load) => ({
 
 const harness = vi.hoisted(() => ({
   admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string; user_type: string } | null,
+  apiKeyOverride: undefined as unknown,
 }));
+const objects = vi.hoisted(() => new Map<string, Uint8Array>());
+vi.mock('@alga-psa/conversations/files/storage', () => ({
+  createConversationFileStorage: () => ({
+    upload: async (path: string, content: Uint8Array) => { objects.set(path, new Uint8Array(content)); },
+    download: async (path: string) => objects.get(path)!,
+    delete: async (path: string) => { objects.delete(path); },
+  }),
+}));
+// Deleted files are removed through the upload recovery, which uses the storage provider directly.
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({
+    delete: async (path: string) => { objects.delete(path); },
+    download: async (path: string) => objects.get(path)!,
+  }) },
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load<typeof import('@alga-psa/db')>(),
@@ -112,6 +150,11 @@ vi.mock('@alga-psa/auth', async (load) => ({
   ...await load<typeof import('@alga-psa/auth')>(),
   ...await import('@alga-psa/auth/withAuth'),
   ...await import('@alga-psa/authorization/rbac'),
+  getSession: async () => harness.session && {
+    user: { id: harness.session.user_id, tenant: harness.session.tenant, user_type: harness.session.user_type },
+  },
+  getApiKeyUserOverride: () => harness.apiKeyOverride,
+  getCurrentUser: async () => harness.session,
 }));
 vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
   getCurrentUserWithRevocationCheck: async () => harness.session,
@@ -202,8 +245,10 @@ async function storeRow(owner: ConversationOwnerRef, overrides: Record<string, u
 }
 
 /** A seat technician of `clientId` on `boardId`, with the rows accepting an invitation would leave. */
-async function makeSeat(tenant: string, clientId: string, boardId: string): Promise<ConversationActor> {
-  const seat = await createUser(tenant);
+async function makeSeat(
+  tenant: string, clientId: string, boardId: string, existingUser?: ConversationActor,
+): Promise<ConversationActor> {
+  const seat = existingUser ?? await createUser(tenant);
   const arrangementId = randomUUID();
   await insert('co_managed_seat_arrangements', {
     tenant, arrangement_id: arrangementId, client_id: clientId, allocation_id: randomUUID(), state: 'active',
@@ -540,6 +585,50 @@ describe('Community conversation composition', () => {
   });
 });
 
+it('T029 serves the flag-on Community conversation journey without a paid composer mode', async () => {
+  const { registerEmailConversationKindAtBoot } = await import('../../lib/conversations/emailConversationBoot');
+  const { conversationComposerMode } = await import('@alga-psa/tickets/components/ticket/conversation/conversationComposers');
+  await registerEmailConversationKindAtBoot();
+  setFlag(true);
+  const { owner, tech } = await world();
+  const ticketId = owner.ownerId;
+  signIn(tech);
+  expect(await listTicketConversations(ticketId)).toEqual([]);
+  const { conversationId } = await createViaAction(ticketId, actionInput({ name: 'Community triage' }));
+  expect(await listTicketConversations(ticketId)).toMatchObject([{ conversationId, kind: 'internal' }]);
+  expect(await getTicketConversation(ticketId, conversationId)).toMatchObject({ composer: 'internal', messages: [] });
+  expect(conversationComposerMode('internal')).toBeNull();
+  const draft = draftInput(0, 'Saved notes');
+  expect(await saveTicketConversationDraft(ticketId, conversationId, draft)).toEqual({ ok: true, result: 1 });
+  expect(await getTicketConversationDraft(ticketId, conversationId))
+    .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
+  const post = await publishTicketConversationDraft(ticketId, conversationId, { revision: 1, operationId: randomUUID() });
+  if (!post.ok) throw new Error(post.code);
+  expect(await saveTicketConversationDraft(ticketId, conversationId, draftInput(2, 'A reply', post.result.commentId)))
+    .toEqual({ ok: true, result: 3 });
+  const reply = await publishTicketConversationDraft(ticketId, conversationId, { revision: 3, operationId: randomUUID() });
+  if (!reply.ok) throw new Error(reply.code);
+  expect(await getTicketConversation(ticketId, conversationId)).toMatchObject({
+    messages: expect.arrayContaining([
+      expect.objectContaining({ comment_id: post.result.commentId, author_type: 'internal' }),
+      expect.objectContaining({ comment_id: reply.result.commentId, parent_comment_id: post.result.commentId }),
+    ]),
+  });
+  expect(await getTicketConversationActivity(ticketId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ conversationId, commentId: reply.result.commentId }),
+  ]));
+  expect(await setTicketConversationFollowing(ticketId, conversationId, false)).toEqual({ ok: true });
+  expect(await getTicketConversationAttention(ticketId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ conversationId, follow: 'off' }),
+  ]));
+  expect(await prepareConversationShare(appDb, tech, owner, {
+    sourceCommentId: reply.result.commentId, destinationConversationId: null, expectedRevision: 0,
+  })).toBe(1);
+  expect(await getConversationDraft(appDb, tech, owner, null)).toMatchObject({
+    revision: 1, payload: { content: expect.stringContaining('A reply') },
+  });
+});
+
 describe('T006: unregistered kinds', () => {
   it('reads as read-only and cannot be created or posted to', async () => {
     const { owner, tech } = await world();
@@ -677,6 +766,168 @@ async function seedConversationThread(
   });
   return { threadId, root, reply };
 }
+
+describe('S17: authorized ticket activity and message anchors', () => {
+  it('checks native shared-ticket anchors independently of named admission', async () => {
+    const { tenant, clientId, tech } = await world();
+    const sponsor = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const id = owner.ownerId;
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const main = await seedConversationThread(owner, null, null, 'Original report');
+    const hidden = await seedConversationThread(owner, null, 'organization_private', 'Staff note');
+    const other = await seedConversationThread(await createTicket(tenant, clientId), null, null, 'Other ticket');
+    const foreign = await seedConversationThread(sponsor.owner, null, null, 'Other tenant');
+    const deleted = await seedConversationThread(owner, null, null, 'Deleted report');
+    const scheduled = await seedConversationThread(owner, null, null, 'Scheduled update');
+    const token = await seedConversationThread(owner, null, null, '[ALGA-REPLY-TOKEN fixture]');
+    await db('comments').where({ tenant, comment_id: deleted.reply }).update({ deleted_at: new Date() });
+    await db('comments').where({ tenant, comment_id: scheduled.reply }).update({ publish_state: 'scheduled' });
+
+    await shareTicket(owner, sponsor.tenant, { escalation: 'live', mode: 'escalation_only' });
+    expect(await resolveConversationAccess(owner, tech, { db })).toEqual({ status: 'unsupported' });
+    signIn(tech);
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+    expect(await getTicketConversationCreationAudiences(id)).toEqual([]);
+
+    // A named thread may already exist when a ticket becomes shared.
+    const namedId = await storeRow(owner, { name: 'Private investigation' });
+    const named = await seedConversationThread(owner, namedId, 'organization_private', 'Private findings');
+    for (const flag of [true, false]) {
+      setFlag(flag);
+      expect(await listTicketConversations(id)).toEqual([]);
+      expect(await getTicketConversation(id, namedId, named.reply)).toBeNull();
+      expect(await getTicketConversationActivity(id)).toBeNull();
+      expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+      expect(await canReadTicketConversationAnchor(id, hidden.reply)).toBe(true);
+      for (const denied of [randomUUID(), other.reply, foreign.reply, deleted.reply, scheduled.reply, token.root, named.reply]) {
+        expect(await canReadTicketConversationAnchor(id, denied)).toBe(false);
+      }
+    }
+
+    signIn(seat);
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+    expect(await canReadTicketConversationAnchor(id, hidden.reply)).toBe(false);
+    for (const denied of [otherSeat, sponsor.tech, await createUser(tenant, [])]) {
+      signIn(denied);
+      expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+    }
+
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations');
+    signIn(tech);
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+  });
+
+  it('revokes both private destinations when the same staff reader becomes a seat technician', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const id = owner.ownerId;
+    const first = await storeRow(owner, { name: 'Private investigation' });
+    const second = await storeRow(owner, { name: 'Private handoff' });
+    const shared = await storeRow(owner, { name: 'Shared follow-up', audience: 'shared_it' });
+    await seedConversationThread(owner, first, 'organization_private', 'Private findings');
+    await seedConversationThread(owner, second, 'organization_private', 'Private notes');
+    const sharedThread = await seedConversationThread(owner, shared, 'shared_it', 'Shared findings');
+
+    signIn(tech);
+    expect((await listTicketConversations(id)).map(({ conversationId }) => conversationId).sort()).toEqual(
+      [first, second, shared].sort(),
+    );
+    await makeSeat(tenant, clientId, boardId, tech);
+    expect(await getTicketConversation(id, first)).toBeNull();
+    expect(await getTicketConversation(id, second)).toBeNull();
+    expect(await getTicketConversation(id, randomUUID())).toBeNull();
+    expect((await listTicketConversations(id)).map(({ conversationId }) => conversationId)).toEqual([shared]);
+    expect((await getTicketConversationActivity(id))?.map(({ commentId }) => commentId)).toEqual(
+      [sharedThread.root, sharedThread.reply],
+    );
+  });
+
+  it('includes every published reply in deterministic order and filters each audience, ticket and tenant', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const id = owner.ownerId;
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const foreign = await world();
+    const other = await createTicket(tenant, clientId, boardId);
+    const plain = await createTicket(tenant, clientId, boardId);
+    const main = await seedConversationThread(owner, null, null, 'Main');
+    const privateMain = await seedConversationThread(owner, null, 'organization_private', 'Private main');
+
+    signIn(tech);
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+
+    const shared = await createViaAction(id, actionInput({ name: 'Shared', audience: 'shared_it' }));
+    const secret = await createViaAction(id, actionInput({ name: 'Secret' }));
+    const sharedThread = await seedConversationThread(owner, shared.conversationId, 'shared_it', 'Shared');
+    const privateThread = await seedConversationThread(owner, secret.conversationId, 'organization_private', 'Secret');
+    const longThread = Array.from({ length: 125 }, () => randomUUID()).sort();
+    await db('comments').insert(longThread.map((commentId) => ({
+      tenant, ticket_id: id, thread_id: main.threadId, comment_id: commentId, parent_comment_id: main.root,
+      is_internal: false, is_resolution: false, note: 'Additional reply', created_at: new Date('2026-12-27T00:00:00Z'),
+    })));
+    const otherMain = await seedConversationThread(other, null, null, 'Another ticket');
+    await seedConversationThread(other, await storeRow(other), 'organization_private', 'Another conversation');
+    await seedConversationThread(foreign.owner, await storeRow(foreign.owner), 'organization_private', 'Foreign');
+    await db('comments').where({ tenant, comment_id: privateThread.reply }).update({ deleted_at: new Date() });
+
+    const staff = (await getTicketConversationActivity(id))!;
+    expect(staff.map(({ commentId }) => commentId)).toEqual([
+      ...[main.root, privateMain.root, sharedThread.root, privateThread.root].sort(),
+      ...[main.reply, privateMain.reply, sharedThread.reply].sort(), ...longThread,
+    ]);
+    expect(staff.find(({ commentId }) => commentId === main.reply)).toMatchObject({
+      note: 'Main reply', conversationId: null, conversationName: null,
+    });
+    expect(staff.find(({ commentId }) => commentId === sharedThread.reply)).toMatchObject({
+      note: 'Shared reply', conversationId: shared.conversationId, conversationName: 'Shared',
+    });
+    expect(await getTicketConversationActivity(plain.ownerId)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, otherMain.reply)).toBe(false);
+    expect(await canReadTicketConversationAnchor(id, sharedThread.reply)).toBe(false);
+    expect(await canReadTicketConversationAnchor(id, 'malformed')).toBe(false);
+
+    setFlag(false);
+    signIn(seat);
+    const visible = (await getTicketConversationActivity(id))!;
+    expect(visible.map(({ commentId }) => commentId)).toEqual([
+      ...[main.root, sharedThread.root].sort(), ...[main.reply, sharedThread.reply].sort(), ...longThread,
+    ]);
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(true);
+    expect(await canReadTicketConversationAnchor(id, privateMain.reply)).toBe(false);
+    expect(await getTicketConversation(id, secret.conversationId)).toBeNull();
+    expect(await getTicketConversation(id, randomUUID())).toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, sharedThread.reply)).not.toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, privateThread.root)).toBeNull();
+    expect(await getTicketConversation(id, shared.conversationId, 'malformed')).toBeNull();
+    expect(await getTicketConversationActivity(id, main.reply)).toEqual(visible);
+    expect(await getTicketConversationActivity(id, privateMain.reply)).toBeNull();
+
+    for (const actor of [otherSeat, foreign.tech]) {
+      signIn(actor);
+      expect(await getTicketConversationActivity(id)).toBeNull();
+      expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+    }
+    await db('users').where({ tenant, user_id: seat.userId }).update({ is_inactive: true });
+    signIn(seat);
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+
+    signIn(tech);
+    expect(await getTicketConversationActivity(id)).toEqual(staff);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations');
+    expect(await getTicketConversationActivity(id)).toBeNull();
+    expect(await canReadTicketConversationAnchor(id, main.reply)).toBe(false);
+  });
+});
 
 describe('T008: ticket actions', () => {
   it('checks the conversation audience before querying its message threads', async () => {
@@ -869,8 +1120,8 @@ describe('T008: ticket actions', () => {
     harness.session = null;
     await expect(getTicketConversationCreationAudiences(ticketId)).rejects.toThrow('User not authenticated');
     await expect(createTicketConversation(ticketId, actionInput())).rejects.toThrow('User not authenticated');
-    await expect(listTicketConversations(ticketId)).rejects.toThrow('User not authenticated');
-    await expect(getTicketConversation(ticketId, shared.conversationId)).rejects.toThrow('User not authenticated');
+    expect(await listTicketConversations(ticketId)).toEqual([]);
+    expect(await getTicketConversation(ticketId, shared.conversationId)).toBeNull();
   });
 
   it('checks the actual ticket client again during creation, including ended and expired arrangements', async () => {
@@ -1025,7 +1276,9 @@ describe('T008: ticket actions', () => {
     appDb.on('query', recordWrite);
     try {
       const opened = await createViaAction(owner.ownerId);
-      expect(await getTicketConversation(owner.ownerId, opened.conversationId)).toEqual({ conversation: opened, messages: [] });
+      expect(await getTicketConversation(owner.ownerId, opened.conversationId)).toEqual({
+        conversation: opened, messages: [], composer: 'internal', messagesEditable: true, maxFileBytes: expect.any(Number), userNames: {},
+      });
     } finally {
       appDb.removeListener('query', recordWrite);
     }
@@ -1154,7 +1407,11 @@ describe('T008: post and reply through the ticket actions', () => {
         .toEqual({ ok: false, code });
     };
 
+    const editable = async (conversationId: string) =>
+      (await getTicketConversation(owner.ownerId, conversationId))?.messagesEditable;
+
     await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
+    expect(await editable(email)).toBe(false);
     registerConversationKind({
       kind: 'email',
       publish: 'reviewed_send',
@@ -1166,6 +1423,8 @@ describe('T008: post and reply through the ticket actions', () => {
     });
     try {
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
+      expect(await editable(email)).toBe(false);
+      expect(await editable(internal)).toBe(true);
       registerConversationKind({ kind: 'email', publish: 'post', audiences: ['organization_private'], composer: 'email' });
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
       await shareTicket(owner, (await world()).tenant, { escalation: 'live', mode: 'escalation_only' });
@@ -1847,7 +2106,7 @@ describe('T012: private revisioned drafts', () => {
     expect(await getConversationDraft(appDb, tech, owner, sharedId)).toEqual(empty);
   });
 
-  it('rejects a reply draft with selected files and preserves the full draft for retry', async () => {
+  it('publishes a reply draft with its selected files once, and preserves the full draft when it fails', async () => {
     const { owner, tech, tenant } = await world();
     const conversationId = await storeRow(owner);
     const root = await publishConversationMessage(appDb, tech, owner, conversationId, messageInput(), null);
@@ -1863,26 +2122,59 @@ describe('T012: private revisioned drafts', () => {
     const beforeDraft = await db('conversation_drafts').where(scope).first();
     const beforePublication = await publicationState(tenant);
 
+    // A selected file that does not exist: nothing is published and the draft stays.
     expect(await publishTicketConversationDraft(ticket, conversationId, request))
-      .toEqual({ ok: false, code: 'CONVERSATION_DRAFT_FILES_UNSUPPORTED' });
+      .toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
     expect(await db('conversation_drafts').where(scope).first()).toEqual(beforeDraft);
     expect(await getTicketConversationDraft(ticket, conversationId))
       .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
     expect(await publicationState(tenant)).toEqual(beforePublication);
 
-    const textOnly = { ...draft.payload, selectedFileIds: [] };
-    expect(await saveTicketConversationDraft(ticket, conversationId, { expectedRevision: 1, payload: textOnly }))
+    // The bytes are copied, then the publish transaction refuses the mention.
+    const first = await stageFile(tech, conversationId, 'alpha');
+    const second = await stageFile(tech, conversationId, 'bravo');
+    const refused = {
+      ...draft.payload, selectedFileIds: [first, second],
+      content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'mention', props: { userId: randomUUID() } }] }]),
+    };
+    expect(await saveTicketConversationDraft(ticket, conversationId, { expectedRevision: 1, payload: refused }))
       .toEqual({ ok: true, result: 2 });
-    const retry = { ...request, revision: 2 };
-    const publishedReply = await publishTicketConversationDraft(ticket, conversationId, retry);
-    expect(publishedReply).toEqual({
-      ok: true, result: { commentId: expect.any(String), threadId: root.threadId },
-    });
-    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 3 }))
-      .toEqual({ ok: true, result: 4 });
-    expect(await publishTicketConversationDraft(ticket, conversationId, retry)).toEqual(publishedReply);
+    expect(await publishTicketConversationDraft(ticket, conversationId, { revision: 2, operationId: randomUUID() }))
+      .toEqual({ ok: false, code: 'CONVERSATION_MENTION_NOT_ALLOWED' });
     expect(await getTicketConversationDraft(ticket, conversationId))
-      .toEqual({ ok: true, result: { revision: 4, payload: draft.payload } });
+      .toEqual({ ok: true, result: { revision: 2, payload: refused } });
+    expect(await publicationState(tenant)).toEqual(beforePublication);
+
+    // A stale revision copies and publishes nothing, even though it once selected files.
+    const corrected = { ...refused, content: draft.payload.content, selectedFileIds: [second] };
+    expect(await saveTicketConversationDraft(ticket, conversationId, { expectedRevision: 2, payload: corrected }))
+      .toEqual({ ok: true, result: 3 });
+    const stale = { revision: 2, operationId: randomUUID() };
+    expect(await publishTicketConversationDraft(ticket, conversationId, stale))
+      .toEqual({ ok: false, code: 'CONVERSATION_DRAFT_CONFLICT' });
+    expect(await db('conversation_file_publications').where({ tenant, operation_id: stale.operationId })).toEqual([]);
+
+    const retry = { revision: 3, operationId: randomUUID() };
+    const [publishedReply, concurrent] = await Promise.all([
+      publishTicketConversationDraft(ticket, conversationId, retry),
+      publishTicketConversationDraft(ticket, conversationId, retry),
+    ]);
+    expect(publishedReply).toEqual({ ok: true, result: { commentId: expect.any(String), threadId: root.threadId } });
+    expect(concurrent).toEqual(publishedReply);
+    // Only the requested revision's files.
+    expect((await copiesOf(tenant, retry.operationId)).map((copy) => copy.source_file_id)).toEqual([second]);
+    expect(await db('comments').where({ tenant, parent_comment_id: root.commentId })).toHaveLength(1);
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 4, payload: null } });
+
+    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 4 }))
+      .toEqual({ ok: true, result: 5 });
+    expect(await publishTicketConversationDraft(ticket, conversationId, retry)).toEqual(publishedReply);
+    expect(await publishTicketConversationDraft(ticket, conversationId, { ...retry, revision: 5 }))
+      .toEqual({ ok: false, code: 'CONVERSATION_OPERATION_CONFLICT' });
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 5, payload: draft.payload } });
+    expect(await copiesOf(tenant, retry.operationId)).toHaveLength(1);
   });
 
   it('publishes the stored root and reply once and replays after later saves without changing the draft', async () => {
@@ -2627,6 +2919,884 @@ describe('T011: named conversations through v1 API-key routes', () => {
   });
 });
 
+const memory: ConversationFileStorage = {
+  upload: async (path, content) => { objects.set(path, new Uint8Array(content)); },
+  download: async (path) => objects.get(path)!,
+  delete: async (path) => { objects.delete(path); },
+};
+
+/** A file staged on the conversation by its author, as a later upload control would. */
+async function stageFile(actor: ConversationActor, conversationId: string, text = 'file body'): Promise<string> {
+  const file = await uploadConversationFile(appDb, actor,
+    { ownerType: 'conversation', ownerId: conversationId, conversationId },
+    { fileId: randomUUID(), fileName: `${text}.txt`, mimeType: 'text/plain', content: Buffer.from(text) }, memory);
+  return file.fileId;
+}
+
+const fileState = (tenant: string, connection: Knex | Knex.Transaction = db) => Promise.all([
+  connection('conversation_file_publications').where({ tenant }).orderBy('operation_id'),
+  connection('conversation_files').where({ tenant }).orderBy('file_id'),
+]);
+const copiesOf = (tenant: string, operationId: string) =>
+  db('conversation_files').where({ tenant, publication_operation_id: operationId }).orderBy('file_name');
+const documentTables = ['documents', 'document_associations', 'external_files', 'ticket_comment_attachments'];
+const documentRows = (tenant: string) => Promise.all(documentTables.map((table) => db(table).where({ tenant })));
+
+describe('T020: sharing into a private prepared draft', () => {
+  const lineage = (tenant: string) => db('conversation_lineage').where({ tenant });
+
+  it('discovers and downloads a main-stream copy for a seat with read scope and no write allocation', async ({ onTestFinished }) => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const privateConversation = await storeRow(owner);
+    const ticketId = owner.ownerId;
+    signIn(tech);
+    const request = { ...messageInput('Private source'), fileIds: [await stageFile(tech, privateConversation, 'published bytes')] };
+    const { commentId: sourceCommentId } = published(await postTicketConversationMessage(ticketId, privateConversation, request));
+    const [original] = await copiesOf(tenant, request.operationId);
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId, destinationConversationId: null, selectedFileIds: [original.file_id], expectedRevision: 0,
+    }, memory);
+    const [copyId] = (await getConversationDraft(appDb, tech, owner, null)).payload!.selectedFileIds;
+    const nativeComment = { ticket_id: ticketId, user_id: tech.userId, author_type: 'internal' as const,
+      is_internal: false, is_resolution: false, note: 'Public reply' };
+    const ordinary = await Comment.insert(db, tenant, { ...nativeComment, note: 'Ordinary comment' });
+    const reply = await Comment.insert(db, tenant, nativeComment);
+    expect(await findCommentById(reply)).toMatchObject({ has_published_share_files: false });
+    expect(await consumePreparedTicketConversationDraft(ticketId, { revision, commentId: reply }))
+      .toEqual({ ok: true, result: null });
+
+    // The review fixture has an active client/board assignment without a backing allocation.
+    // Install the same mutation gate as the server so read and update authority differ.
+    const { registerCoManagedSeatWriteAdmission } = await import('@alga-psa/co-managed/seatWriteAdmission');
+    registerCoManagedSeatWriteAdmission();
+    onTestFinished(resetMutationAdmissionGate);
+
+    const files = [{ fileId: copyId, fileName: 'published bytes.txt', size: 15 }];
+    const readFile = (fileId: string) => downloadConversationFile(new Request('http://localhost/file'),
+      { params: Promise.resolve({ fileId }) });
+    const expectHints = async () => {
+      expect(await findCommentsByTicketId(ticketId)).toEqual([
+        expect.objectContaining({ comment_id: ordinary, has_published_share_files: false }),
+        expect.objectContaining({ comment_id: reply, has_published_share_files: true }),
+      ]);
+      expect(await findCommentById(reply)).toMatchObject({ has_published_share_files: true });
+    };
+    await expectHints();
+    expect(await listTicketConversationShareDetails(ticketId, [ordinary, reply])).toEqual({
+      ok: true, result: { [reply]: { files, origin: expect.objectContaining({ sourceCommentId, sourceConversationId: privateConversation }) } },
+    });
+    for (const fileId of [copyId, original.file_id]) {
+      const download = await readFile(fileId);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toBe('published bytes');
+    }
+
+    signIn(seat);
+    expect(await listTicketConversations(ticketId)).toEqual([]);
+    await expectHints();
+    const details = await listTicketConversationShareDetails(ticketId, [ordinary, reply, sourceCommentId]);
+    const download = await readFile(copyId);
+    expect({ details, downloadStatus: download.status }).toEqual({
+      details: { ok: true, result: { [reply]: { files, origin: null } } },
+      downloadStatus: 200,
+    });
+    expect(await download.text()).toBe('published bytes');
+    expect((await readFile(original.file_id)).status).toBe(404);
+    await expect(getConversationDraft(appDb, seat, owner, null))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+
+    await db('users').where({ tenant, user_id: seat.userId }).update({ is_inactive: true });
+    for (const denied of [seat, await makeSeat(tenant, await createClient(tenant), boardId), (await world()).tech]) {
+      signIn(denied);
+      expect(await listTicketConversationShareDetails(ticketId, [reply])).toEqual({ ok: true, result: {} });
+      expect((await readFile(copyId)).status).toBe(404);
+    }
+
+    signIn(tech);
+    setFlag(false);
+    expect(await listTicketConversations(ticketId)).toHaveLength(1);
+    expect(await findCommentById(reply)).not.toHaveProperty('has_published_share_files');
+    expect(await listTicketConversationShareDetails(ticketId, [reply]))
+      .toEqual({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect((await readFile(copyId)).status).toBe(404);
+  });
+
+  it('preserves ordinary JSON and prose while extracting text from rich messages', async () => {
+    const { owner, tech } = await world();
+    const conversation = await storeRow(owner);
+    const cases = [
+      ['{"error":"timeout","code":504}', '{"error":"timeout","code":504}'],
+      ['[1,2,3]', '[1,2,3]'],
+      ['{"type":"event","content":"<b>literal</b>"}', '{"type":"event","content":"<b>literal</b>"}'],
+      ['{"type":"paragraph","content":[1,2,3]}', '{"type":"paragraph","content":[1,2,3]}'],
+      ['[{"type":"paragraph","content":"Edited message"}]', 'Edited message'],
+      [JSON.stringify([
+        { type: 'paragraph', content: [
+          { type: 'link', href: 'https://example.com/hidden', content: [{ type: 'text', text: 'Visible link label' }] },
+        ] },
+        { type: 'divider' },
+      ]), 'Visible link label'],
+      ['[{"type":"paragraph","content":"Before"},{"type":"horizontalRule"},{"type":"paragraph","content":"After"}]', 'Before\n\nAfter'],
+      ['[]', '[]'],
+      ['Diagnostic data:12345', 'Diagnostic data:12345'],
+      ['Before <strong>bold</strong><br>After', 'Before bold\nAfter'],
+      ['Report data:text/plain;charset=utf-8,secret', 'Report'],
+      ['Report data:;base64,AAAA', 'Report'],
+      ['{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Rich text"}]}]}', 'Rich text'],
+    ];
+    let revision = 0;
+    for (const [note, expected] of cases) {
+      const source = await publishConversationMessage(appDb, tech, owner, conversation, messageInput(note), null);
+      revision = await prepareConversationShare(appDb, tech, owner, {
+        sourceCommentId: source.commentId, destinationConversationId: null,
+        expectedRevision: revision, confirmedReplacementRevision: revision,
+      });
+      expect((await getConversationDraft(appDb, tech, owner, null)).payload?.content).toBe(expected);
+    }
+  });
+
+  it.each([
+    { label: 'an inline username', destination: 'main', username: 'Sam', inline: true, expected: 'Ask @Sam before sending' },
+    { label: 'a mention-only paragraph', destination: 'named', username: 'Sam', inline: false, expected: '@Sam' },
+    { label: 'a display name without a username', destination: 'named', username: undefined, inline: false, expected: '@[Sam Rivera]' },
+  ])('preserves $label as plain text in a $destination draft', async ({ destination, username, inline, expected }) => {
+    const { tenant, owner, tech } = await world();
+    const sourceConversation = await storeRow(owner);
+    const destinationConversationId = destination === 'main' ? null : await storeRow(owner);
+    const { userId } = await createUser(tenant);
+    const mentionNode = { type: 'mention', attrs: { userId, username, displayName: 'Sam Rivera' } };
+    const content = inline
+      ? [{ type: 'text', text: 'Ask ' }, mentionNode, { type: 'text', text: ' before sending' }]
+      : [mentionNode];
+    const note = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content }] });
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, messageInput(note), null);
+
+    expect(await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId, expectedRevision: 0,
+    })).toBe(1);
+
+    const draft = await getConversationDraft(appDb, tech, owner, destinationConversationId);
+    expect(draft.payload?.content).toBe(expected);
+    expect(draft.payload?.content).not.toContain(userId);
+    expect(draft.payload?.content).not.toMatch(/<[^>]+>|"(?:mention|attrs)"/);
+  });
+
+  it('prepares a named reply in the main stream and records only its edited native publication', async () => {
+    const { tenant, owner, tech } = await world();
+    const sourceConversation = await storeRow(owner);
+    const root = await publishConversationMessage(appDb, tech, owner, sourceConversation, messageInput(), null);
+    const content = JSON.stringify([{ type: 'paragraph', content: [
+      { type: 'link', href: 'https://example.com/hidden', content: [{ type: 'text', text: 'Vendor answer', styles: { bold: true } }] },
+    ] }]);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, messageInput(content), root.commentId);
+    const neighbour = await createUser(tenant);
+    const publishedState = () => Promise.all(['comments', 'conversation_message_events',
+      'conversation_notification_deliveries', 'conversation_message_publications'].map(table => db(table).where({ tenant }).pluck('comment_id')));
+    const snapshot = await publishedState();
+    const files = await fileState(tenant);
+    signIn(tech);
+    const request = { sourceCommentId: source.commentId, destinationConversationId: null, expectedRevision: 0 };
+    expect(await prepareTicketConversationShare(owner.ownerId, request)).toEqual({ ok: true, result: 1 });
+    expect(await getConversationDraft(appDb, tech, owner, null)).toEqual({ revision: 1, payload: draftInput(1, 'Vendor answer').payload });
+    expect(await getConversationDraft(appDb, neighbour, owner, null)).toEqual({ revision: 0, payload: null });
+    expect(await publishedState()).toEqual(snapshot);
+    expect(await fileState(tenant)).toEqual(files);
+    expect(await lineage(tenant)).toEqual([]);
+    expect(effects.sendEventEmail).not.toHaveBeenCalled();
+
+    await saveConversationDraft(appDb, tech, owner, null, draftInput(1, 'My edited answer'));
+    await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 2, commentId: source.commentId }))
+      .rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
+    const commentId = await Comment.insert(db, tenant, {
+      ticket_id: owner.ownerId, user_id: tech.userId, author_type: 'internal', is_internal: false,
+      is_resolution: false, note: 'My edited answer',
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await consumePreparedConversationDraft(appDb, tech, owner, { revision: 2, commentId });
+    }
+    expect(await lineage(tenant)).toHaveLength(1);
+    const origin = await getConversationShareOrigin(appDb, neighbour, owner, commentId);
+    expect(origin).toMatchObject({ sourceCommentId: source.commentId, sourceConversationId: sourceConversation,
+      sourceContentHash: createHash('sha256').update(content).digest('hex') });
+    const published = await db('comments').where({ tenant, comment_id: commentId }).first();
+    expect(published.note).toBe('My edited answer');
+    expect(JSON.stringify(published.metadata ?? {})).not.toContain(source.commentId);
+    await db('comments').where({ tenant, comment_id: source.commentId }).update({ note: 'Edited source', updated_at: new Date() });
+    expect(await getConversationShareOrigin(appDb, neighbour, owner, commentId)).toEqual(origin);
+    expect(await db('comments').where({ tenant, comment_id: commentId }).first('note')).toEqual({ note: 'My edited answer' });
+
+    expect(await listTicketConversationShareDetails(owner.ownerId, [commentId])).toMatchObject({
+      ok: true, result: { [commentId]: { origin: { sourceCommentId: source.commentId }, files: [] } },
+    });
+    setFlag(false);
+    const unavailable = { ok: false, code: 'CONVERSATION_UNAVAILABLE' };
+    expect(await getTicketConversationDraft(owner.ownerId, null)).toEqual(unavailable);
+    expect(await prepareTicketConversationShare(owner.ownerId, request)).toEqual(unavailable);
+    expect(await listTicketConversationShareDetails(owner.ownerId, [commentId])).toEqual(unavailable);
+    expect(await listTicketConversationShareFiles(owner.ownerId, source.commentId)).toEqual(unavailable);
+    expect(await consumePreparedTicketConversationDraft(owner.ownerId, { revision: 2, commentId })).toEqual(unavailable);
+    expect(await getConversationShareOrigin(appDb, neighbour, owner, commentId)).toEqual(origin);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations');
+    expect(await getConversationShareOrigin(appDb, neighbour, owner, commentId)).toBeNull();
+  });
+
+  it('fences replacement and named publication, and keeps ordinary and AI provenance separate', async () => {
+    const { tenant, owner, tech } = await world();
+    const destination = await storeRow(owner);
+    const source = await Comment.insert(db, tenant, {
+      ticket_id: owner.ownerId, user_id: tech.userId, author_type: 'internal', is_internal: true,
+      is_resolution: false, note: '<p>Native message</p><script>hidden()</script>',
+    });
+    const request = { sourceCommentId: source, destinationConversationId: destination, expectedRevision: 1, selectedFileIds: [] };
+    await saveConversationDraft(appDb, tech, owner, destination, draftInput(0, 'Keep my work'));
+    await expect(prepareConversationShare(appDb, tech, owner, request)).rejects.toMatchObject(draftConflict);
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 1, payload: draftInput(1, 'Keep my work').payload });
+    await expect(prepareConversationShare(appDb, tech, owner, { ...request, confirmedReplacementRevision: 0 }))
+      .rejects.toMatchObject(draftConflict);
+
+    const confirmed = { ...request, confirmedReplacementRevision: 1 };
+    const racers = await Promise.allSettled([prepareConversationShare(appDb, tech, owner, confirmed),
+      prepareConversationShare(appDb, tech, owner, confirmed)]);
+    expect(racers.filter(result => result.status === 'fulfilled')).toEqual([{ status: 'fulfilled', value: 2 }]);
+    expect(racers.find(result => result.status === 'rejected')).toMatchObject({ reason: draftConflict });
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 2, payload: draftInput(2, 'Native message').payload });
+
+    await saveConversationDraft(appDb, tech, owner, destination, draftInput(2, ''));
+    const post = { revision: 3, operationId: randomUUID() };
+    await expect(publishConversationDraft(appDb, tech, owner, destination, post)).rejects.toMatchObject({ code: 'INVALID_CONVERSATION_MESSAGE' });
+    expect(await lineage(tenant)).toHaveLength(0);
+    expect((await getConversationDraft(appDb, tech, owner, destination)).revision).toBe(3);
+    await saveConversationDraft(appDb, tech, owner, destination, draftInput(3, 'Reviewed message'));
+    const published = await publishConversationDraft(appDb, tech, owner, destination, { ...post, revision: 4 });
+    expect(await publishConversationDraft(appDb, tech, owner, destination, { ...post, revision: 4 })).toEqual(published);
+    await expect(publishConversationDraft(appDb, tech, owner, destination, post)).rejects.toMatchObject({ code: 'CONVERSATION_OPERATION_CONFLICT' });
+    expect(await lineage(tenant)).toHaveLength(1);
+    expect(await db('comments').where({ tenant, comment_id: published.commentId }).first('note')).toEqual({ note: 'Reviewed message' });
+    expect(await getConversationShareOrigin(appDb, tech, owner, published.commentId))
+      .toMatchObject({ sourceCommentId: source, sourceConversationId: null });
+    expect(await fileState(tenant)).toEqual([[], []]);
+
+    await prepareConversationShare(appDb, tech, owner, { ...request, expectedRevision: 5 });
+    await discardConversationDraft(appDb, tech, owner, destination, 6);
+    await savePreparedConversationDraft(appDb, tech, owner, destination, { content: 'AI preparation', expectedRevision: 7 }, { kind: 'ai', sourceCommentId: source });
+    await publishConversationDraft(appDb, tech, owner, destination, { revision: 8, operationId: randomUUID() });
+    await saveConversationDraft(appDb, tech, owner, destination, draftInput(9, 'Ordinary draft'));
+    await publishConversationDraft(appDb, tech, owner, destination, { revision: 10, operationId: randomUUID() });
+    expect(await lineage(tenant)).toHaveLength(1);
+  });
+
+  it('moves selected bytes between native attachments and protected copies without creating documents', async () => {
+    const { tenant, owner, tech } = await world();
+    const destination = await storeRow(owner);
+    const body = Buffer.from('Document attachment');
+    const fileId = randomUUID();
+    const path = `test/${tenant}/${fileId}`;
+    const documentId = randomUUID();
+    const commentId = await Comment.insert(db, tenant, {
+      ticket_id: owner.ownerId, user_id: tech.userId, author_type: 'internal', is_internal: true,
+      is_resolution: false, note: 'Original native message',
+    });
+    const { role_id } = await db('user_roles').where({ tenant, user_id: tech.userId }).first();
+    const permissionId = randomUUID();
+    await insert('permissions', { tenant, permission_id: permissionId, resource: 'document', action: 'read', msp: true, client: false });
+    await insert('role_permissions', { tenant, role_id, permission_id: permissionId });
+    await insert('external_files', {
+      tenant, file_id: fileId, file_name: 'source.txt', original_name: 'source.txt', mime_type: 'text/plain',
+      file_size: body.length, storage_path: path, uploaded_by_id: tech.userId,
+    });
+    objects.set(path, body);
+    await insert('documents', {
+      tenant, document_id: documentId, document_name: 'source.txt', file_id: fileId, user_id: tech.userId, created_by: tech.userId,
+    });
+    await insert('document_associations', { tenant, document_id: documentId, entity_type: 'ticket', entity_id: owner.ownerId });
+    await insert('ticket_comment_attachments', {
+      tenant, ticket_id: owner.ownerId, comment_id: commentId, created_by: tech.userId, document_id: documentId,
+      state: 'attached', expires_at: new Date(),
+    });
+    signIn(tech);
+    expect(await listTicketConversationShareFiles(owner.ownerId, commentId)).toEqual({
+      ok: true, result: [{ fileId, fileName: 'source.txt', size: body.length }],
+    });
+    const colleague = await createUser(tenant);
+    signIn(colleague);
+    expect(await listTicketConversationShareFiles(owner.ownerId, commentId)).toEqual({ ok: true, result: [] });
+    signIn(tech);
+    const before = await documentRows(tenant);
+
+    const prepare = { sourceCommentId: commentId, destinationConversationId: destination, expectedRevision: 0, selectedFileIds: [fileId] };
+    const interrupted: ConversationFileStorage = { ...memory, async upload(path, content, mimeType) {
+      await memory.upload(path, content, mimeType);
+      throw new Error('Storage interrupted');
+    } };
+    await expect(prepareConversationShare(appDb, tech, owner, prepare, interrupted)).rejects.toThrow('Storage interrupted');
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 0, payload: null });
+    expect(await lineage(tenant)).toEqual([]);
+    const [[expired], [oldFile]] = await fileState(tenant);
+    expect(objects.has(oldFile.storage_path)).toBe(true);
+    await expect(prepareConversationShare(appDb, tech, owner, prepare, interrupted)).rejects.toThrow('Storage interrupted');
+    expect((await fileState(tenant)).map(rows => rows.length)).toEqual([1, 1]);
+
+    const afterRetention = new Date(Date.now() + (CONVERSATION_FILE_RETENTION_DAYS + 1) * 86_400_000);
+    expect(await cleanupConversationFiles(appDb, tenant, memory.delete, 100, afterRetention))
+      .toMatchObject({ abandonedReceipts: 1, purgedFiles: 1, completedReceipts: 1 });
+    expect(objects.has(oldFile.storage_path)).toBe(false);
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 0, payload: null });
+
+    const attempts = await Promise.allSettled([
+      prepareConversationShare(appDb, tech, owner, prepare, memory),
+      prepareConversationShare(appDb, tech, owner, prepare, memory),
+    ]);
+    expect(attempts.filter(attempt => attempt.status === 'fulfilled')).toEqual([{ status: 'fulfilled', value: 1 }]);
+    expect(attempts.find(attempt => attempt.status === 'rejected')).toMatchObject({ reason: draftConflict });
+    expect((await fileState(tenant)).map(rows => rows.length)).toEqual([2, 2]);
+    const [namedFile] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
+    expect(namedFile).not.toBe(oldFile.file_id);
+    expect(await getTicketConversationDraft(owner.ownerId, destination)).toMatchObject({
+      ok: true, result: { revision: 1, contentFormat: 'plain-text' },
+    });
+    expect(await describeTicketConversationFiles(owner.ownerId, destination, [namedFile])).toEqual([
+      { fileId: namedFile, fileName: 'source.txt', size: body.length },
+    ]);
+    signIn(colleague);
+    expect(await describeTicketConversationFiles(owner.ownerId, destination, [namedFile])).toEqual([]);
+    signIn(tech);
+    const operation = { revision: 1, operationId: randomUUID() };
+    const named = await publishConversationDraft(appDb, tech, owner, destination, operation);
+    expect(await publishConversationDraft(appDb, tech, owner, destination, operation)).toEqual(named);
+    const [receipts, copies] = await fileState(tenant);
+    const published = receipts.filter(receipt => receipt.status === 'published');
+    expect(published).toHaveLength(1);
+    expect(published[0].operation_id).not.toBe(expired.operation_id);
+    expect(copies.filter(copy => copy.publication_operation_id === published[0].operation_id))
+      .toEqual([expect.objectContaining({ file_id: namedFile, purged_at: null })]);
+    expect(await lineage(tenant)).toHaveLength(1);
+
+    await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: named.commentId, destinationConversationId: null, expectedRevision: 0, selectedFileIds: [namedFile],
+    }, memory);
+    const [mainFile] = (await getConversationDraft(appDb, tech, owner, null)).payload!.selectedFileIds;
+    await expect(readConversationFile(appDb, tech, mainFile, memory)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    const mainComment = await Comment.insert(db, tenant, {
+      ticket_id: owner.ownerId, user_id: tech.userId, author_type: 'internal', is_internal: true,
+      is_resolution: false, note: 'Reposted to main stream',
+    });
+    await consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId: mainComment });
+    expect(Buffer.from((await readConversationFile(appDb, tech, mainFile, memory)).content)).toEqual(body);
+    expect(await listTicketConversationShareDetails(owner.ownerId, [mainComment])).toMatchObject({
+      ok: true, result: { [mainComment]: { files: [{ fileId: mainFile, fileName: 'source.txt', size: body.length }] } },
+    });
+    expect(await documentRows(tenant)).toEqual(before);
+    expect(await lineage(tenant)).toHaveLength(2);
+  });
+
+  it('publishes a shared draft with its shared files, or with the author’s own instead', async () => {
+    const { owner, tech } = await world();
+    signIn(tech);
+    const sourceConversation = await storeRow(owner);
+    const destination = await storeRow(owner);
+    const sourceRequest = { ...messageInput('Note with a file'), fileIds: [await stageFile(tech, sourceConversation, 'shared')] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, sourceRequest, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, sourceRequest, null);
+    const [sourceCopy] = await copiesOf(owner.tenant, sourceRequest.operationId);
+    const share = { sourceCommentId: source.commentId, destinationConversationId: destination, selectedFileIds: [sourceCopy.file_id] };
+    const filesOf = async (commentId: string) => (await getTicketConversation(owner.ownerId, destination))
+      ?.messages.find((message) => message.comment_id === commentId)?.files?.map((file) => file.fileId);
+
+    let revision = await prepareConversationShare(appDb, tech, owner, { ...share, expectedRevision: 0 }, memory);
+    const [shared] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
+    const first = await publishConversationDraft(appDb, tech, owner, destination, { revision, operationId: randomUUID() }, memory);
+    expect(await filesOf(first.commentId)).toEqual([shared]);
+
+    revision = await prepareConversationShare(appDb, tech, owner, { ...share, expectedRevision: revision + 1 }, memory);
+    const upload = await stageFile(tech, destination, 'own');
+    revision = await saveConversationDraft(appDb, tech, owner, destination, {
+      expectedRevision: revision,
+      payload: { ...draftInput(revision, 'Replaced the file').payload, selectedFileIds: [upload] },
+    });
+    const operationId = randomUUID();
+    const second = await publishConversationDraft(appDb, tech, owner, destination, { revision, operationId }, memory);
+    expect(await filesOf(second.commentId)).toEqual((await copiesOf(owner.tenant, operationId)).map((copy) => copy.file_id));
+    expect(await filesOf(second.commentId)).toHaveLength(1);
+    expect(await db('conversation_lineage').where({ tenant: owner.tenant, destination_comment_id: second.commentId })
+      .first('file_operation_id')).toEqual({ file_operation_id: null });
+  });
+
+  it('publishes an untouched file-only prepared draft with the empty editor content', async () => {
+    const { owner, tech, tenant } = await world();
+    signIn(tech);
+    const sourceConversation = await storeRow(owner);
+    const destination = await storeRow(owner);
+    const emptyEditor = '[{"type":"paragraph","content":[]}]';
+    const request = { ...messageInput(emptyEditor), fileIds: [await stageFile(tech, sourceConversation, 'file-only')] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, request, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, request, null);
+    const [sourceCopy] = await copiesOf(tenant, request.operationId);
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId: destination, expectedRevision: 0,
+      selectedFileIds: [sourceCopy.file_id],
+    }, memory);
+    const draft = await getConversationDraft(appDb, tech, owner, destination);
+    expect(draft.payload?.content).toBe('');
+    const [fileId] = draft.payload!.selectedFileIds;
+    const publication = { revision, operationId: randomUUID() };
+    const result = await publishConversationDraft(appDb, tech, owner, destination, publication, memory);
+    expect(await publishConversationDraft(appDb, tech, owner, destination, publication, memory)).toEqual(result);
+    expect((await getTicketConversation(owner.ownerId, destination))?.messages).toMatchObject([
+      { comment_id: result.commentId, note: emptyEditor, files: [{ fileId }] },
+    ]);
+    expect(await readConversationFile(appDb, tech, fileId, memory)).toMatchObject({ file: { fileName: 'file-only.txt' } });
+  });
+
+  it.each([false, true])('publishes only the edited share selection (new upload: %s)', async (withUpload) => {
+    const { owner, tenant } = await world();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const sourceConversation = await storeRow(owner);
+    const destination = await storeRow(owner);
+    const request = { ...messageInput('With files'), fileIds: [
+      await stageFile(tech, sourceConversation, 'keep'),
+      await stageFile(tech, sourceConversation, 'remove'),
+    ] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, request, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, request, null);
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId: destination, expectedRevision: 0,
+      selectedFileIds: (await copiesOf(tenant, request.operationId)).map(copy => copy.file_id),
+    }, memory);
+    const draft = await getConversationDraft(appDb, tech, owner, destination);
+    const [kept, removed] = draft.payload!.selectedFileIds;
+    const upload = withUpload ? await stageFile(tech, destination, 'new') : null;
+    const editedRevision = await saveConversationDraft(appDb, tech, owner, destination, {
+      expectedRevision: revision,
+      payload: { ...draft.payload!, selectedFileIds: upload ? [kept, upload] : [kept] },
+    });
+    const publication = { revision: editedRevision, operationId: randomUUID() };
+    const result = await publishConversationDraft(appDb, tech, owner, destination, publication, memory);
+    expect(await publishConversationDraft(appDb, tech, owner, destination, publication, memory)).toEqual(result);
+    const uploadedCopies = await copiesOf(tenant, publication.operationId);
+    expect(uploadedCopies.map(copy => copy.source_file_id)).toEqual(upload ? [upload] : []);
+    const expectedIds = [kept, ...uploadedCopies.map(copy => copy.file_id)].sort();
+    const message = (await getTicketConversation(owner.ownerId, destination))?.messages.find(
+      message => message.comment_id === result.commentId);
+    expect(message?.files?.map(file => file.fileId).sort()).toEqual(expectedIds);
+    await expect(readConversationFile(appDb, tech, removed, memory)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(await db('conversation_files').where({ tenant, file_id: removed }).first()).toMatchObject({
+      discarded_at: expect.any(Date), cleanup_next_attempt_at: expect.any(Date),
+    });
+    const share = await lineage(tenant).where({ destination_comment_id: result.commentId }).first();
+    const receipt = await db('conversation_file_publications').where({ tenant, operation_id: share.file_operation_id }).first();
+    expect(receipt.manifest.map((entry: { fileId: string }) => entry.fileId)).toEqual([kept]);
+    const listed = await listTicketConversationShareFiles(owner.ownerId, result.commentId);
+    expect(listed.ok && listed.result.map(file => file.fileId).sort()).toEqual(expectedIds);
+    const another = await storeRow(owner);
+    await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: result.commentId, destinationConversationId: another, expectedRevision: 0,
+      selectedFileIds: expectedIds,
+    }, memory);
+    expect((await getConversationDraft(appDb, tech, owner, another)).payload?.selectedFileIds).toHaveLength(expectedIds.length);
+
+    const originalIds = (await copiesOf(tenant, request.operationId)).map(copy => copy.file_id);
+    expect(await deleteComment(result.commentId)).toBeUndefined();
+    expect(await db('conversation_files').where({ tenant }).whereIn('file_id', [removed, ...expectedIds, ...(upload ? [upload] : [])])).toEqual([]);
+    expect((await copiesOf(tenant, request.operationId)).map(copy => copy.file_id)).toEqual(originalIds);
+  });
+
+  it('copies only files of the selected message and guards the origin separately from the copy', async () => {
+    const { tenant, tech, clientId } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const sourceConversation = await storeRow(owner);
+    const destination = await storeRow(owner, { audience: 'shared_it' });
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const colleague = await createUser(tenant);
+    const upload = await stageFile(tech, sourceConversation, 'chosen');
+    const omitted = await stageFile(tech, sourceConversation, 'omitted');
+    const sourceRequest = { ...messageInput('Original note'), fileIds: [upload, omitted] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, sourceRequest, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, sourceRequest, null);
+    const [selected] = await copiesOf(tenant, sourceRequest.operationId);
+    await saveConversationDraft(appDb, tech, owner, destination, draftInput(0, 'Keep this'));
+    const request = { sourceCommentId: source.commentId, destinationConversationId: destination,
+      expectedRevision: 1, confirmedReplacementRevision: 1 };
+    const before = await fileState(tenant);
+    await expect(prepareConversationShare(appDb, tech, owner, { ...request, selectedFileIds: [selected.file_id, upload] }, memory))
+      .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(await fileState(tenant)).toEqual(before);
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 1, payload: draftInput(1, 'Keep this').payload });
+    for (const actor of [seat, await createUser(tenant, []), (await world()).tech]) {
+      await expect(prepareConversationShare(appDb, actor, owner, { ...request, selectedFileIds: [selected.file_id] }, memory))
+        .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    }
+    await prepareConversationShare(appDb, tech, owner, { ...request, selectedFileIds: [selected.file_id] }, memory);
+    const draft = await getConversationDraft(appDb, tech, owner, destination);
+    const [copyId] = draft.payload!.selectedFileIds;
+    expect(draft.payload!.selectedFileIds).toHaveLength(1);
+    expect(copyId).not.toBe(selected.file_id);
+    await expect(readConversationFile(appDb, tech, copyId, memory)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+    const operation = { revision: 2, operationId: randomUUID() };
+    await db.transaction(async trx => {
+      await trx.raw('ALTER TABLE conversation_lineage ADD CONSTRAINT reject_test_share CHECK (false) NOT VALID');
+      const messagesBefore = await trx('comments').where({ tenant }).pluck('comment_id');
+      await expect(publishConversationDraft(trx, tech, owner, destination, operation)).rejects.toMatchObject({ code: '23514' });
+      expect(await trx('comments').where({ tenant }).pluck('comment_id')).toEqual(messagesBefore);
+      expect(await trx('conversation_lineage').where({ tenant })).toEqual([]);
+      expect(await getConversationDraft(trx, tech, owner, destination)).toEqual(draft);
+      expect(await trx('conversation_file_publications').where({ tenant }).pluck('status')).toEqual(expect.arrayContaining(['prepared', 'published']));
+      await trx.raw('ALTER TABLE conversation_lineage DROP CONSTRAINT reject_test_share');
+    });
+    const copy = await publishConversationDraft(appDb, tech, owner, destination, operation);
+    const origin = await getConversationShareOrigin(appDb, colleague, owner, copy.commentId);
+    expect(origin).toMatchObject({ sourceCommentId: source.commentId });
+    signIn(seat);
+    const seatView = await getTicketConversation(owner.ownerId, destination);
+    expect(seatView?.messages).toEqual(expect.arrayContaining([expect.objectContaining({ note: 'Original note' })]));
+    expect(JSON.stringify(seatView)).not.toContain(source.commentId);
+    expect(await getConversationShareOrigin(appDb, seat, owner, copy.commentId)).toBeNull();
+    await expect(readConversationFile(appDb, seat, selected.file_id, memory)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(Buffer.from((await readConversationFile(appDb, seat, copyId, memory)).content).toString()).toBe('chosen');
+    await db('comments').where({ tenant, comment_id: source.commentId }).update({ note: 'Updated private source', updated_at: new Date() });
+    expect(await getConversationShareOrigin(appDb, colleague, owner, copy.commentId)).toEqual(origin);
+    expect((await db('comments').where({ tenant, comment_id: copy.commentId }).first('note')).note).toBe('Original note');
+    await db('comments').where({ tenant, comment_id: source.commentId }).update({ deleted_at: new Date() });
+    expect(await getConversationShareOrigin(appDb, colleague, owner, copy.commentId)).toBeNull();
+    expect(Buffer.from((await readConversationFile(appDb, seat, copyId, memory)).content).toString()).toBe('chosen');
+  });
+});
+
+describe('files on named messages', () => {
+  async function conversationWorld() {
+    const base = await world();
+    signIn(base.tech);
+    const { conversationId } = await createViaAction(base.owner.ownerId);
+    return { ...base, ticketId: base.owner.ownerId, conversationId };
+  }
+
+  it('publishes a post and a reply with their files, and creates no document rows', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const first = await stageFile(tech, conversationId, 'alpha');
+    const second = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [first, second] };
+    const root = published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const replyRequest = { ...messageInput('Reply'), fileIds: [first], parentCommentId: root.commentId };
+    published(await replyToTicketConversationMessage(ticketId, conversationId, replyRequest));
+
+    expect(await db('conversation_file_publications').where({ tenant, operation_id: request.operationId }).first())
+      .toMatchObject({ status: 'published', owner_type: 'conversation', owner_id: conversationId, actor_user_id: tech.userId });
+    expect((await copiesOf(tenant, request.operationId)).map((copy) => copy.source_file_id)).toEqual([first, second]);
+    expect(await copiesOf(tenant, replyRequest.operationId)).toHaveLength(1);
+    // The message and its files share the operation id.
+    expect(await db('conversation_message_publications').where({ tenant, operation_id: request.operationId }).first('comment_id'))
+      .toEqual({ comment_id: root.commentId });
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+
+  it('keeps the request hash of a message without files, and writes no file row for it', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+
+    const legacy = createHash('sha256').update(JSON.stringify([
+      tenant, tech.userId, 'ticket', ticketId, conversationId, 'internal', 'organization_private', null, request.content,
+    ])).digest('hex');
+    expect(await db('conversation_message_publications').where({ tenant }).pluck('request_hash')).toEqual([legacy]);
+    expect(await fileState(tenant)).toEqual([[], []]);
+  });
+
+  it('returns the first message to sequential and concurrent retries without a second copy', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    const post = () => postTicketConversationMessage(ticketId, conversationId, request);
+    const results = await Promise.all([post(), post(), post()]);
+    published(results[0]);
+    expect(results).toEqual(Array(3).fill(results[0]));
+    expect(await post()).toEqual(results[0]);
+    expect(await copiesOf(tenant, request.operationId)).toHaveLength(1);
+    expect((await publicationState(tenant)).map((records) => records.length)).toEqual([1, 1, 1]);
+  });
+
+  it('conflicts when the same operation names different files', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const file = await stageFile(tech, conversationId, 'alpha');
+    const other = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [file] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    for (const [changed, code] of [
+      [{ ...request, fileIds: [other] }, 'FILE_OPERATION_CONFLICT'],
+      [{ ...request, fileIds: [file, other] }, 'FILE_OPERATION_CONFLICT'],
+      [{ ...request, fileIds: [] }, 'CONVERSATION_OPERATION_CONFLICT'],
+      [{ ...request, content: 'Changed' }, 'CONVERSATION_OPERATION_CONFLICT'],
+    ] as const) {
+      expect(await postTicketConversationMessage(ticketId, conversationId, changed)).toEqual({ ok: false, code });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+  });
+
+  it('refuses a publication of another author or conversation, or for other files, and writes nothing', async () => {
+    const { tenant, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const colleague = await createUser(tenant);
+    const other = (await createViaAction(ticketId, actionInput({ name: 'Other' }))).conversationId;
+    const file = await stageFile(tech, conversationId, 'alpha');
+    const spare = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [file] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, request, memory);
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    for (const [actor, destination, attempt, code] of [
+      [colleague, conversationId, request, 'FILE_NOT_FOUND'],
+      [tech, other, request, 'FILE_NOT_FOUND'],
+      [tech, conversationId, { ...request, fileIds: [spare] }, 'FILE_OPERATION_CONFLICT'],
+      [tech, conversationId, { ...messageInput(), fileIds: [file] }, 'FILE_NOT_FOUND'],
+      [tech, conversationId, { ...request, fileIds: [file, file] }, 'INVALID_CONVERSATION_MESSAGE'],
+    ] as const) {
+      await expect(publishConversationMessage(appDb, actor, owner, destination, attempt, null)).rejects.toMatchObject({ code });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+  });
+
+  it('rolls the file publication back with a failed message, then accepts the same operation', async () => {
+    const { tenant, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, request, memory);
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    await db.transaction(async (trx) => {
+      // The files are published before the message insert, which this constraint rejects.
+      await trx.raw('ALTER TABLE comments ADD CONSTRAINT reject_s9_fixture CHECK (false) NOT VALID');
+      await expect(publishConversationMessage(trx, tech, owner, conversationId, request, null))
+        .rejects.toMatchObject({ code: '23514', constraint: 'reject_s9_fixture' });
+      expect([await publicationState(tenant, trx), await fileState(tenant, trx)]).toEqual(before);
+      await trx.raw('ALTER TABLE comments DROP CONSTRAINT reject_s9_fixture');
+    });
+    expect((await fileState(tenant))[0]).toMatchObject([{ status: 'prepared' }]);
+
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    expect((await fileState(tenant))[0]).toMatchObject([{ status: 'published' }]);
+  });
+
+  it('returns expected file errors as codes, after the conversation checks', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const colleague = await createUser(tenant);
+    const theirs = await stageFile(colleague, conversationId);
+    const before = await publicationState(tenant);
+    const post = (fileIds: string[]) => postTicketConversationMessage(ticketId, conversationId, { ...messageInput(), fileIds });
+
+    signIn(tech);
+    expect(await post([randomUUID()])).toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+    expect(await post([theirs])).toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+    expect(await post(['nope'])).toEqual({ ok: false, code: 'INVALID_FILE' });
+    expect(await post(Array.from({ length: 21 }, () => randomUUID()))).toEqual({ ok: false, code: 'FILE_LIMIT_EXCEEDED' });
+    signIn(await createUser(tenant, ['read']));
+    expect(await post([theirs])).toEqual({ ok: false, code: 'CONVERSATION_FORBIDDEN' });
+    expect(await publicationState(tenant)).toEqual(before);
+  });
+
+  it('refuses a source from another conversation, on this ticket or another, and writes nothing', async () => {
+    const { tenant, clientId, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const sibling = (await createViaAction(ticketId, actionInput({ name: 'Sibling' }))).conversationId;
+    const elsewhereTicket = await createTicket(tenant, clientId);
+    const elsewhere = (await createViaAction(elsewhereTicket.ownerId)).conversationId;
+    // Staged by the same author, and published: readable to them, still not this conversation's.
+    const staged = await stageFile(tech, sibling, 'sibling staged');
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, elsewhere, 'elsewhere published')] };
+    published(await postTicketConversationMessage(elsewhereTicket.ownerId, elsewhere, request));
+    const copy = (await copiesOf(tenant, request.operationId))[0].file_id as string;
+    const before = [await publicationState(tenant), await fileState(tenant)];
+    const stored = [...objects.keys()].sort();
+
+    for (const source of [staged, request.fileIds[0], copy]) {
+      expect(await postTicketConversationMessage(ticketId, conversationId, { ...messageInput(), fileIds: [source] }))
+        .toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+      await expect(prepareConversationFilePublication(appDb, tech,
+        { ownerType: 'conversation', ownerId: conversationId, conversationId }, randomUUID(), [source], memory))
+        .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+    expect([...objects.keys()].sort()).toEqual(stored);
+
+    // Checked again as the message publishes, so a source that moved after preparing is refused too.
+    const own = await stageFile(tech, conversationId, 'own');
+    const prepared = { ...messageInput(), fileIds: [own] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, prepared, memory);
+    await db('conversation_files').where({ tenant, file_id: own }).update({ owner_id: sibling });
+    await expect(publishConversationMessage(appDb, tech, owner, conversationId, prepared, null))
+      .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+  });
+
+  it('leaves no object behind when the conversation is deleted while its upload is running', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const fileId = randomUUID();
+    const path = `conversations/${tenant}/${fileId}`;
+    const destination = { ownerType: 'conversation', ownerId: conversationId, conversationId };
+    const source = { fileId, fileName: 'late.txt', mimeType: 'text/plain', content: Buffer.from('late bytes') };
+    // The ticket goes while the bytes are in flight, and the object lands afterwards.
+    const overtaken: ConversationFileStorage = {
+      ...memory,
+      upload: async (at, content) => {
+        const remove = await db.transaction(async (trx) => {
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).forUpdate();
+          const sessions = await deleteConversationFileRows(trx, tenant, [conversationId]);
+          await trx('conversation_participants').where({ tenant, conversation_id: conversationId }).delete();
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).delete();
+          return () => removeDeletedConversationFiles(db, tenant, sessions);
+        });
+        await remove();
+        await memory.upload(at, content);
+      },
+    };
+
+    await expect(uploadConversationFile(appDb, tech, destination, source, overtaken)).rejects.toThrow();
+    expect(objects.has(path)).toBe(false);
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    // Nor can a later upload reserve a file for the conversation that is gone.
+    await expect(uploadConversationFile(appDb, tech, destination, { ...source, fileId: randomUUID() }, memory)).rejects.toThrow();
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    expect(await db('tickets').where({ tenant, ticket_id: ticketId })).toHaveLength(1);
+  });
+
+  it('removes stored files after a ticket delete commits, and keeps them when it rolls back', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    // Unlike the conversation actions, delete decides from the session user itself.
+    harness.session = { tenant, user_id: tech.userId, user_type: 'internal' } as typeof harness.session;
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const paths: string[] = await db('conversation_files').where({ tenant }).pluck('storage_path');
+    expect(paths).toHaveLength(2);
+    const before = await fileState(tenant);
+
+    // The delete event is published inside the transaction, after the file rows are gone.
+    effects.publishEvent.mockRejectedValueOnce(new Error('event bus down'));
+    expect(await deleteTicket(ticketId)).toMatchObject({ success: false });
+    expect(await fileState(tenant)).toEqual(before);
+    expect(paths.every((path) => objects.has(path))).toBe(true);
+
+    expect(await deleteTicket(ticketId)).toMatchObject({ success: true });
+    expect(await fileState(tenant)).toEqual([[], []]);
+    expect(paths.filter((path) => objects.has(path))).toEqual([]);
+  });
+
+  it('removes a deleted message\'s files, and each upload once no other message was made from it', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const shared = await stageFile(tech, conversationId, 'reused');
+    const own = await stageFile(tech, conversationId, 'only-on-root');
+    const rootRequest = { ...messageInput(), fileIds: [shared, own] };
+    const root = published(await postTicketConversationMessage(ticketId, conversationId, rootRequest));
+    const replyRequest = { ...messageInput('Reply'), fileIds: [shared], parentCommentId: root.commentId };
+    const reply = published(await replyToTicketConversationMessage(ticketId, conversationId, replyRequest));
+    const rootCopies = await copiesOf(tenant, rootRequest.operationId);
+    const [replyCopy] = await copiesOf(tenant, replyRequest.operationId);
+    const paths = async (): Promise<string[]> => (await db('conversation_files').where({ tenant }).pluck('storage_path')).sort();
+    const stored = () => [...objects.keys()].filter((path) => path.startsWith(`conversations/${tenant}/`)).sort();
+    const ids = async () => (await db('conversation_files').where({ tenant }).pluck('file_id')).sort();
+    expect(stored()).toHaveLength(5);
+
+    const GET = createConversationFileDownloadHandler({
+      guard: () => null, resolveActor: async () => tech, getDb: async () => appDb, storage: () => memory,
+    });
+    const status = async (fileId: string) => (await GET(new Request('http://localhost/file'), { params: { fileId } })).status;
+
+    // The root has a reply, so its row stays as a tombstone. Its files do not.
+    expect(await deleteComment(root.commentId)).toBeUndefined();
+    expect(await db('comments').where({ tenant, comment_id: root.commentId }).first('note')).toEqual({ note: '[deleted]' });
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+    expect(stored()).toEqual(await paths());
+    for (const fileId of [own, ...rootCopies.map((copy) => copy.file_id)]) expect(await status(fileId)).toBe(404);
+    expect(await status(replyCopy.file_id)).toBe(200);
+    const receipt = await db('conversation_file_publications').where({ tenant, operation_id: rootRequest.operationId }).first();
+    expect(receipt.manifest.map((entry: { fileName: string }) => entry.fileName)).toEqual(['Removed file', 'Removed file']);
+    // A retried post still answers with the first message, and brings nothing back.
+    expect(published(await postTicketConversationMessage(ticketId, conversationId, rootRequest))).toEqual(root);
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+
+    expect(await deleteComment(reply.commentId)).toBeUndefined();
+    expect(await ids()).toEqual([]);
+    expect(stored()).toEqual([]);
+  });
+
+  it('keeps a message\'s files when its deletion rolls back', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    const message = published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const before = await fileState(tenant);
+    const paths: string[] = await db('conversation_files').where({ tenant }).pluck('storage_path');
+
+    // Refuses the comment delete itself, after the file rows are already gone.
+    try {
+      await db.raw(`CREATE FUNCTION reject_s9_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'reject_s9'; END $$`);
+      await db.raw('CREATE TRIGGER reject_s9_delete BEFORE DELETE ON comments FOR EACH ROW EXECUTE FUNCTION reject_s9_delete()');
+      await expect(deleteComment(message.commentId)).rejects.toThrow('reject_s9');
+    } finally {
+      await db.raw('DROP TRIGGER IF EXISTS reject_s9_delete ON comments');
+      await db.raw('DROP FUNCTION IF EXISTS reject_s9_delete()');
+    }
+    expect(await fileState(tenant)).toEqual(before);
+    expect(paths.every((path) => objects.has(path))).toBe(true);
+  });
+
+  it('T010: serves a published file to the conversation audience only, and refuses like a missing file', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const colleague = await createUser(tenant);
+    const nobody = await createUser(tenant, []);
+    const stranger = await world();
+    await storeRow(stranger.owner);
+    signIn(tech);
+    const secret = (await createViaAction(owner.ownerId)).conversationId;
+    const shared = (await createViaAction(owner.ownerId, actionInput({ audience: 'shared_it' }))).conversationId;
+
+    const attach = async (conversationId: string, text: string) => {
+      const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId, text)] };
+      published(await postTicketConversationMessage(owner.ownerId, conversationId, request));
+      return { upload: request.fileIds[0], copy: (await copiesOf(tenant, request.operationId))[0].file_id as string };
+    };
+    const privateFile = await attach(secret, 'private bytes');
+    const sharedFile = await attach(shared, 'shared bytes');
+    const pendingUpload = await stageFile(tech, shared, 'pending bytes');
+    const prepared = await prepareConversationFilePublication(appDb, tech,
+      { ownerType: 'conversation', ownerId: shared, conversationId: shared }, randomUUID(), [pendingUpload], memory);
+
+    let actor: ConversationActor | null = tech;
+    const GET = createConversationFileDownloadHandler({
+      guard: () => null, resolveActor: async () => actor, getDb: async () => appDb, storage: () => memory,
+    });
+    const get = async (as: ConversationActor | null, fileId: string) => {
+      actor = as;
+      const response = await GET(new Request('http://localhost/file'), { params: { fileId } });
+      return { status: response.status, body: await response.text() };
+    };
+    const missing = await get(tech, randomUUID());
+    expect(missing.status).toBe(404);
+
+    expect(await get(tech, privateFile.copy)).toEqual({ status: 200, body: 'private bytes' });
+    expect(await get(colleague, privateFile.copy)).toEqual({ status: 200, body: 'private bytes' });
+    expect(await get(seat, sharedFile.copy)).toEqual({ status: 200, body: 'shared bytes' });
+    for (const [as, fileId] of [
+      [seat, privateFile.copy], [nobody, privateFile.copy], [nobody, sharedFile.copy],
+      [stranger.tech, sharedFile.copy], [null, sharedFile.copy],
+      // Not yet part of a message: the staged originals and the prepared copy.
+      [colleague, pendingUpload], [seat, pendingUpload], [colleague, sharedFile.upload],
+      [colleague, prepared.manifest[0].fileId], [tech, prepared.manifest[0].fileId],
+    ] as const) {
+      expect(await get(as, fileId)).toEqual(missing);
+    }
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+});
+
 describe('T014: attention and saved drafts', () => {
   it('records nothing for a saved or discarded draft, and one event when the draft is published', async () => {
     const w = await attentionWorld();
@@ -3071,6 +4241,743 @@ describe('S18 attention and close warning projections', () => {
     } finally {
       appDb.removeListener('query', capture);
       db.removeListener('query', capture);
+    }
+  });
+});
+
+describe('S16: what the named composer reads', () => {
+  const rename = (actor: ConversationActor, first: string, last = 'Person') =>
+    db('users').where({ tenant: actor.tenant, user_id: actor.userId }).update({ first_name: first, last_name: last });
+
+  async function composerWorld() {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const colleague = await createUser(tenant);
+    signIn(tech);
+    const secret = (await createViaAction(owner.ownerId, actionInput({ name: 'Private' }))).conversationId;
+    const shared = (await createViaAction(owner.ownerId, actionInput({ audience: 'shared_it' }))).conversationId;
+    await rename(tech, 'Terry');
+    await rename(seat, 'Sam');
+    await rename(otherSeat, 'Oscar');
+    await rename(colleague, 'Casey');
+    return { tenant, owner, ticketId: owner.ownerId, tech, seat, otherSeat, colleague, secret, shared };
+  }
+  const found = async (ticketId: string, conversationId: string, query = '') =>
+    (await searchTicketConversationMentions(ticketId, conversationId, query)).map((user) => user.user_id).sort();
+
+  it('offers only readers as mentions, before the limit, to staff', async () => {
+    const { tenant, ticketId, tech, seat, colleague, secret, shared } = await composerWorld();
+    // More non-readers than the limit, all sorting ahead of the readers.
+    for (let index = 0; index < 12; index += 1) await rename(await createUser(tenant, []), `Aaron${index}`);
+    signIn(tech);
+    expect(await found(ticketId, secret)).toEqual([tech.userId, colleague.userId].sort());
+    expect(await found(ticketId, shared)).toEqual([tech.userId, colleague.userId, seat.userId].sort());
+    expect(await found(ticketId, secret, 'casey')).toEqual([colleague.userId]);
+    expect(await found(ticketId, secret, 'sam')).toEqual([]);
+    expect(await found(ticketId, randomUUID())).toEqual([]);
+  });
+
+  it('gives a seat technician only readers from their people projection', async () => {
+    registerCoManagedSeatPeopleProjector();
+    const { tenant, ticketId, tech, seat, otherSeat, colleague, secret, shared } = await composerWorld();
+    // The projection releases the MSP staff working the client's tickets, not every colleague.
+    await db('tickets').where({ tenant, ticket_id: ticketId }).update({ assigned_to: tech.userId });
+    signIn(seat);
+    const people = await searchTicketConversationMentions(ticketId, shared, '');
+    const ids = people.map((user) => user.user_id);
+    expect(ids.sort()).toEqual([tech.userId, seat.userId].sort());
+    expect(ids).not.toContain(colleague.userId);
+    expect(ids).not.toContain(otherSeat.userId);
+    // MSP staff are released by name only.
+    expect(people.find((user) => user.user_id === tech.userId)).toMatchObject({ email: '', username: '' });
+    expect(await found(ticketId, secret)).toEqual([]);
+  });
+
+  it('refuses files, reactions and file names outside the audience', async () => {
+    const { tenant, ticketId, tech, seat, otherSeat, secret, shared } = await composerWorld();
+    signIn(tech);
+    const attach = async (conversationId: string) => {
+      const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId, 'bytes')] };
+      const { commentId } = published(await postTicketConversationMessage(ticketId, conversationId, request));
+      await toggleCommentReaction(commentId, '👍');
+      return { commentId, upload: request.fileIds[0],
+        copy: (await copiesOf(tenant, request.operationId))[0].file_id as string };
+    };
+    const hidden = await attach(secret);
+    const visible = await attach(shared);
+
+    expect(await getTicketConversation(ticketId, secret)).toMatchObject({
+      composer: 'internal',
+      messages: [{
+        authorName: 'Terry Person', isOwn: true, files: [{ fileId: hidden.copy, fileName: 'bytes.txt', size: 5 }],
+        reactions: [{ emoji: '👍', count: 1, currentUserReacted: true }],
+      }],
+    });
+    expect(await describeTicketConversationFiles(ticketId, secret, [hidden.upload, randomUUID(), visible.upload]))
+      .toEqual([{ fileId: hidden.upload, fileName: 'bytes.txt', size: 5 }]);
+
+    signIn(seat);
+    expect(await getTicketConversation(ticketId, secret)).toBeNull();
+    await expect(describeTicketConversationFiles(ticketId, secret, [hidden.upload])).rejects.toThrow();
+    expect(await getCommentsReactionsBatch([hidden.commentId])).toEqual({ reactions: {}, userNames: {} });
+    expect(await getTicketConversation(ticketId, shared)).toMatchObject({
+      messages: [{ isOwn: false, files: [{ fileId: visible.copy }] }],
+    });
+    // Another author's staged upload is not described.
+    expect(await describeTicketConversationFiles(ticketId, shared, [visible.upload])).toEqual([]);
+
+    signIn(otherSeat);
+    expect(await getTicketConversation(ticketId, shared)).toBeNull();
+  });
+
+  it('lists each named message’s own files in All activity, within the reader’s audience', async () => {
+    const { tenant, owner, ticketId, tech, seat, secret, shared } = await composerWorld();
+    signIn(tech);
+    // What the composer posts when a message has attachments and no text.
+    const noText = JSON.stringify([{ type: 'paragraph', content: [] }]);
+    const attach = async (conversationId: string, name: string, content = noText) => {
+      const request = { ...messageInput(content), fileIds: [await stageFile(tech, conversationId, name)] };
+      const { commentId } = published(await postTicketConversationMessage(ticketId, conversationId, request));
+      return { commentId, operationId: request.operationId,
+        fileId: (await copiesOf(tenant, request.operationId))[0].file_id as string };
+    };
+    const hidden = await attach(secret, 'private-notes');
+    const visible = await attach(shared, 'shared-notes');
+    const file = (fileId: string, name: string) => ({ fileId, fileName: `${name}.txt`, size: name.length });
+    const activityFiles = async () => Object.fromEntries(
+      (await getTicketConversationActivity(ticketId))!.map((entry) => [entry.commentId, entry.files]));
+    const expected = {
+      [hidden.commentId]: [file(hidden.fileId, 'private-notes')],
+      [visible.commentId]: [file(visible.fileId, 'shared-notes')],
+    };
+
+    expect(await activityFiles()).toEqual(expected);
+    for (const [conversationId, { commentId }] of [[secret, hidden], [shared, visible]] as const) {
+      expect((await getTicketConversation(ticketId, conversationId))!.messages)
+        .toEqual([expect.objectContaining({ comment_id: commentId, note: noText, files: expected[commentId] })]);
+    }
+
+    // A manifest naming another conversation's file does not move that file onto this message.
+    await db('conversation_file_publications').where({ tenant, operation_id: visible.operationId })
+      .update({ manifest: JSON.stringify([{ fileId: hidden.fileId }, { fileId: visible.fileId }]) });
+    expect(await activityFiles()).toEqual(expected);
+
+    signIn(seat);
+    expect(await activityFiles()).toEqual({ [visible.commentId]: expected[visible.commentId] });
+    expect(JSON.stringify(await getTicketConversationActivity(ticketId))).not.toContain('private-notes');
+
+    // A file that arrived through a share is listed on the destination message.
+    signIn(tech);
+    const source = await attach(secret, 'handover', 'Handover note');
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId: shared,
+      expectedRevision: 0, selectedFileIds: [source.fileId],
+    }, memory);
+    const [copyId] = (await getConversationDraft(appDb, tech, owner, shared)).payload!.selectedFileIds;
+    const copy = await publishConversationDraft(appDb, tech, owner, shared, { revision, operationId: randomUUID() }, memory);
+    signIn(seat);
+    expect(await activityFiles()).toEqual({
+      [visible.commentId]: expected[visible.commentId],
+      [copy.commentId]: [file(copyId, 'handover')],
+    });
+  });
+
+  describe('files on main-conversation messages in All activity', () => {
+    async function grant(actor: ConversationActor, resource: string, action = 'read') {
+      const { tenant, userId } = actor;
+      let permission = await db('permissions').where({ tenant, resource, action, msp: true }).first('permission_id');
+      if (!permission) {
+        permission = { permission_id: randomUUID() };
+        await insert('permissions', { tenant, permission_id: permission.permission_id, resource, action, msp: true, client: false });
+      }
+      const { role_id } = await db('user_roles').where({ tenant, user_id: userId }).first();
+      await insert('role_permissions', { tenant, role_id, permission_id: permission.permission_id });
+    }
+
+    /** A ticket document with bytes, as the ticket composer's upload leaves it. */
+    async function upload(owner: ConversationOwnerRef, uploader: ConversationActor, name: string, mimeType = 'application/pdf') {
+      const { tenant } = owner;
+      const fileId = randomUUID(), documentId = randomUUID(), path = `test/${tenant}/${fileId}`;
+      const body = `bytes of ${name}`;
+      await insert('external_files', {
+        tenant, file_id: fileId, file_name: name, original_name: name, mime_type: mimeType,
+        file_size: body.length, storage_path: path, uploaded_by_id: uploader.userId,
+      });
+      objects.set(path, Buffer.from(body));
+      await insert('documents', {
+        tenant, document_id: documentId, document_name: name, file_id: fileId, mime_type: mimeType,
+        user_id: uploader.userId, created_by: uploader.userId,
+      });
+      await insert('document_associations', { tenant, document_id: documentId, entity_type: 'ticket', entity_id: owner.ownerId });
+      return { fileId, documentId, name, body, size: body.length,
+        url: `/api/documents/download/${fileId}`, viewUrl: `/api/documents/view/${fileId}` };
+    }
+    type Upload = Awaited<ReturnType<typeof upload>>;
+
+    async function mainMessage(owner: ConversationOwnerRef, author: ConversationActor, note: string,
+      options: { attached?: Upload[]; internal?: boolean; markdown?: string } = {}) {
+      const { tenant } = owner;
+      const commentId = await Comment.insert(db, tenant, {
+        ticket_id: owner.ownerId, user_id: author.userId, author_type: 'internal',
+        is_internal: options.internal ?? false, is_resolution: false, note,
+      });
+      await db('comments').where({ tenant, comment_id: commentId })
+        .update({ note, markdown_content: options.markdown ?? null });
+      for (const file of options.attached ?? []) {
+        await insert('ticket_comment_attachments', {
+          tenant, ticket_id: owner.ownerId, comment_id: commentId, created_by: author.userId,
+          document_id: file.documentId, state: 'attached', expires_at: new Date(),
+        });
+      }
+      return commentId;
+    }
+
+    const text = (value: string) => ({ type: 'text', text: value, styles: {} });
+    const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+    const fileBlock = (file: Upload) => ({ type: 'file', props: { url: file.url, name: file.name } });
+    const listed = (file: Upload) => ({ fileId: file.fileId, fileName: file.name, size: file.size, source: 'document' });
+    const activity = async (ticketId: string) => (await getTicketConversationActivity(ticketId))!;
+    const entry = async (ticketId: string, commentId: string) =>
+      (await activity(ticketId)).find((row) => row.commentId === commentId)!;
+    const fetchDocument = async (actor: ConversationActor, fileId: string) => {
+      signIn(actor);
+      const response = await downloadDocumentRoute(new NextRequest(`http://localhost/api/documents/download/${fileId}`),
+        { params: Promise.resolve({ fileId }) });
+      return { status: response.status, body: await response.text() };
+    };
+
+    it('lists an attachment-only message’s file once and serves its bytes', async () => {
+      const { owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'document');
+      const file = await upload(owner, tech, 'quarterly-report.pdf');
+      const note = JSON.stringify([fileBlock(file), paragraph()]);
+      const commentId = await mainMessage(owner, tech, note, { attached: [file], markdown: `[${file.name}](${file.url})` });
+
+      signIn(tech);
+      const message = await entry(ticketId, commentId);
+      expect(message.files).toEqual([listed(file)]);
+      expect(JSON.parse(message.note!)).toEqual([paragraph()]);
+      expect(message.markdownContent).toBeNull();
+      expect(await fetchDocument(tech, file.fileId)).toEqual({ status: 200, body: file.body });
+      // The stored message keeps its block.
+      expect((await db('comments').where({ tenant: owner.tenant, comment_id: commentId }).first()).note).toBe(note);
+    });
+
+    it('lists older uploads named only by their URL, keeps readable images inline and follows ticket attachment access', async () => {
+      const { owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'ticket_attachment');
+      const older = await upload(owner, tech, 'older-upload.log', 'text/plain');
+      const picture = await upload(owner, tech, 'screenshot.png', 'image/png');
+      const olderId = await mainMessage(owner, tech, `[log](${older.url})\n\n![](${picture.viewUrl})`);
+      const image = { type: 'image', props: { url: picture.viewUrl, name: picture.name } };
+      const imageId = await mainMessage(owner, tech, JSON.stringify([image]), { attached: [picture] });
+
+      signIn(tech);
+      expect(await entry(ticketId, olderId)).toMatchObject({
+        note: `[log](${older.url})\n\n![](${picture.viewUrl})`, files: [listed(older)],
+      });
+      const inline = await entry(ticketId, imageId);
+      expect(inline.files).toEqual([]);
+      expect(JSON.parse(inline.note!)).toEqual([image]);
+    });
+
+    it('lists nothing for a removed attachment or a deleted message', async () => {
+      const { tenant, owner, ticketId, tech } = await composerWorld();
+      await grant(tech, 'document');
+      const removed = await upload(owner, tech, 'withdrawn.pdf');
+      const gone = await upload(owner, tech, 'deleted-with-message.pdf');
+      const removedId = await mainMessage(owner, tech, JSON.stringify([paragraph(text('Kept'))]), { attached: [removed] });
+      await db('ticket_comment_attachments').where({ tenant, document_id: removed.documentId }).update({ state: 'removed' });
+      const deletedId = await mainMessage(owner, tech, JSON.stringify([fileBlock(gone)]), { attached: [gone] });
+      await db('comments').where({ tenant, comment_id: deletedId }).update({ deleted_at: new Date() });
+
+      signIn(tech);
+      expect((await entry(ticketId, removedId)).files).toEqual([]);
+      expect(await entry(ticketId, deletedId)).toBeUndefined();
+      expect(JSON.stringify(await activity(ticketId))).not.toContain('deleted-with-message');
+    });
+
+    it('never names a file to a reader who cannot open it', async () => {
+      const { tenant, owner, ticketId, tech, seat, otherSeat } = await composerWorld();
+      const author = await createUser(tenant);
+      await grant(author, 'document');
+      const names = ['block', 'byid', 'image', 'link', 'markdown', 'html', 'internal'];
+      const files = Object.fromEntries(await Promise.all(names.map(async (name) =>
+        [name, await upload(owner, author, `sekrit-${name}.pdf`)] as const)));
+      const rich = await mainMessage(owner, author, JSON.stringify([
+        paragraph(text('Visible words')),
+        fileBlock(files.block),
+        // The URL form workspace transfers write, naming the document instead of its file.
+        { type: 'file', props: { url: `/api/documents/${files.byid.documentId}/download`, name: files.byid.name } },
+        { type: 'image', props: { url: files.image.viewUrl, name: files.image.name, caption: 'sekrit-caption' } },
+        paragraph({ type: 'link', href: files.link.url, content: [text(files.link.name)] }),
+      ]), { attached: [files.block, files.byid, files.image, files.link], markdown: `[${files.block.name}](${files.block.url})` });
+      const markdown = await mainMessage(owner, author, `Also visible\n\n[${files.markdown.name}](${files.markdown.url})`);
+      const html = await mainMessage(owner, author, `<a href="${files.html.url}">${files.html.name}</a>`);
+      const internal = await mainMessage(owner, author, JSON.stringify([fileBlock(files.internal)]),
+        { attached: [files.internal], internal: true });
+      const expectNoFiles = async (actor: ConversationActor) => {
+        signIn(actor);
+        const serialized = JSON.stringify(await getTicketConversationActivity(ticketId));
+        expect(serialized).not.toContain('sekrit');
+        for (const file of Object.values(files)) {
+          expect(serialized).not.toContain(file.fileId);
+          expect(serialized).not.toContain(file.documentId);
+          expect((await fetchDocument(actor, file.fileId)).status).not.toBe(200);
+        }
+      };
+
+      // Reads the ticket, holds no document permission.
+      await expectNoFiles(tech);
+      signIn(tech);
+      expect((await activity(ticketId)).map((row) => row.commentId)).toEqual(expect.arrayContaining([rich, markdown, html, internal]));
+      expect((await entry(ticketId, rich)).note).toContain('Visible words');
+      expect((await entry(ticketId, markdown)).note).toContain('Also visible');
+
+      // A reader with access gets each file of the message once.
+      signIn(author);
+      const offered = (await entry(ticketId, rich)).files!;
+      expect(offered.filter((file) => file.fileId === files.byid.fileId)).toEqual([listed(files.byid)]);
+      expect((await entry(ticketId, rich)).note).not.toContain(files.byid.documentId);
+
+      // A seat technician with document access still reads no internal-only message.
+      await grant(seat, 'document');
+      signIn(seat);
+      const seen = JSON.stringify(await activity(ticketId));
+      expect(seen).not.toContain(internal);
+      expect(seen).not.toContain('sekrit-internal');
+      expect(seen).not.toContain(files.internal.fileId);
+      expect((await fetchDocument(seat, files.internal.fileId)).status).not.toBe(200);
+
+      // A seat of another client and a user of another tenant read nothing at all.
+      await grant(otherSeat, 'document');
+      await expectNoFiles(otherSeat);
+      const foreign = (await world()).tech;
+      await grant(foreign, 'document');
+      await expectNoFiles(foreign);
+    });
+
+    it('lists a protected file shared into the main conversation', async () => {
+      const { tenant, owner, ticketId, tech, seat, secret } = await composerWorld();
+      signIn(tech);
+      const request = { ...messageInput('Private handover'), fileIds: [await stageFile(tech, secret, 'handover')] };
+      const source = published(await postTicketConversationMessage(ticketId, secret, request));
+      const sourceFileId = (await copiesOf(tenant, request.operationId))[0].file_id as string;
+      const revision = await prepareConversationShare(appDb, tech, owner, {
+        sourceCommentId: source.commentId, destinationConversationId: null,
+        expectedRevision: 0, selectedFileIds: [sourceFileId],
+      }, memory);
+      const [copyId] = (await getConversationDraft(appDb, tech, owner, null)).payload!.selectedFileIds;
+      // Posted with no text.
+      const commentId = await mainMessage(owner, tech, '');
+      await consumePreparedConversationDraft(appDb, tech, owner, { revision, commentId });
+      const shared = { fileId: copyId, fileName: 'handover.txt', size: 'handover'.length };
+
+      for (const reader of [tech, seat]) {
+        signIn(reader);
+        expect((await entry(ticketId, commentId)).files).toEqual([shared]);
+        const response = await downloadConversationFile(new Request('http://localhost/file'),
+          { params: Promise.resolve({ fileId: copyId }) });
+        expect(await response.text()).toBe('handover');
+      }
+      const seen = JSON.stringify(await activity(ticketId));
+      expect(seen).not.toContain(source.commentId);
+      expect(seen).not.toContain(sourceFileId);
+
+      // More messages than one share read takes.
+      for (let index = 0; index < 101; index += 1) await mainMessage(owner, tech, `Filler ${index}`);
+      signIn(tech);
+      expect((await entry(ticketId, commentId)).files).toEqual([shared]);
+
+      // The main conversation hides shared files with rollout off, so All activity does too.
+      setFlag(false);
+      expect((await entry(ticketId, commentId)).files).toEqual([]);
+    });
+  });
+
+  it('returns the same 404 from the mounted download route for denied and missing files', async () => {
+    const { tenant, ticketId, tech, seat, otherSeat, secret, shared } = await composerWorld();
+    signIn(tech);
+    const attach = async (conversationId: string) => {
+      const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId, 'bytes')] };
+      published(await postTicketConversationMessage(ticketId, conversationId, request));
+      return (await copiesOf(tenant, request.operationId))[0].file_id as string;
+    };
+    const hidden = await attach(secret);
+    const visible = await attach(shared);
+    const get = async (actor: ConversationActor | null, fileId: string) => {
+      if (actor) signIn(actor); else harness.session = null;
+      const response = await downloadConversationFile(new Request('http://localhost/file'),
+        { params: Promise.resolve({ fileId }) });
+      return { status: response.status, body: await response.text() };
+    };
+
+    const missing = await get(tech, randomUUID());
+    expect(missing.status).toBe(404);
+    expect(await get(tech, hidden)).toEqual({ status: 200, body: 'bytes' });
+    expect(await get(seat, visible)).toEqual({ status: 200, body: 'bytes' });
+    for (const [actor, fileId] of [[seat, hidden], [otherSeat, visible], [null, visible]] as const) {
+      expect(await get(actor, fileId)).toEqual(missing);
+    }
+    harness.apiKeyOverride = { user_id: tech.userId };
+    expect(await get(tech, visible)).toEqual(missing);
+    harness.apiKeyOverride = undefined;
+    // A tenant with conversations is served with the flag off; the kill switch closes the route.
+    setFlag(false);
+    expect((await get(tech, visible)).status).toBe(200);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations');
+    expect((await get(tech, visible)).status).toBe(404);
+  });
+
+  it('uploads for a draft only into a conversation of this ticket that the author may write', async () => {
+    const { tenant, ticketId, tech, seat, secret } = await composerWorld();
+    const form = () => {
+      const data = new FormData();
+      data.set('fileId', randomUUID());
+      data.set('file', new File(['notes'], 'notes.txt', { type: 'text/plain' }));
+      return data;
+    };
+    signIn(tech);
+    const data = form();
+    const stored = await uploadTicketConversationFile(ticketId, secret, data);
+    expect(stored).toEqual({ ok: true, file: { fileId: data.get('fileId'), fileName: 'notes.txt', size: 5 } });
+    expect(await uploadTicketConversationFile(ticketId, secret, data)).toEqual(stored);
+    const elsewhere = await createTicket(tenant, await createClient(tenant));
+    expect(await uploadTicketConversationFile(elsewhere.ownerId, secret, form()))
+      .toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
+    signIn(seat);
+    expect(await uploadTicketConversationFile(ticketId, secret, form()))
+      .toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+});
+
+describe('conversation file cleanup and saved drafts', () => {
+  // The draft retention hook is registered by importing the server entry; nothing here registers it.
+  const afterRetention = () => new Date(Date.now() + (CONVERSATION_FILE_RETENTION_DAYS + 1) * 86_400_000);
+  const clean = (tenant: string, limit = 100) => cleanupConversationFiles(appDb, tenant, memory.delete, limit, afterRetention());
+  const fileRow = (tenant: string, fileId: string) => db('conversation_files').where({ tenant, file_id: fileId }).first();
+  const saveSelecting = (actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+    selectedFileIds: string[], revision = 0) => saveConversationDraft(appDb, actor, owner, conversationId, {
+    expectedRevision: revision, payload: { ...draftInput(revision, 'With files').payload, selectedFileIds },
+  });
+  async function expectKept(tenant: string, fileId: string) {
+    const row = await fileRow(tenant, fileId);
+    expect(row).toMatchObject({ discarded_at: null, purged_at: null });
+    expect(objects.has(row.storage_path)).toBe(true);
+  }
+  async function expectRemoved(tenant: string, fileId: string) {
+    const row = await fileRow(tenant, fileId);
+    expect(row.discarded_at).not.toBeNull();
+    expect(row.purged_at).not.toBeNull();
+    expect(objects.has(row.storage_path)).toBe(false);
+  }
+
+  it('keeps a file selected in a saved draft and removes an abandoned one, until the draft is discarded', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const held = await stageFile(tech, conversationId, 'held');
+    const abandoned = await stageFile(tech, conversationId, 'abandoned');
+    const revision = await saveSelecting(tech, owner, conversationId, [held]);
+
+    expect(await clean(tenant)).toMatchObject({ discardedFiles: 1, purgedFiles: 1, failedFiles: 0 });
+    await expectKept(tenant, held);
+    await expectRemoved(tenant, abandoned);
+
+    await discardConversationDraft(appDb, tech, owner, conversationId, revision);
+    expect(await clean(tenant)).toMatchObject({ discardedFiles: 1, purgedFiles: 1, failedFiles: 0 });
+    await expectRemoved(tenant, held);
+  });
+
+  it('confines a draft and a cleanup run to their own tenant', async () => {
+    const first = await world();
+    const second = await world();
+    // The same file id in both tenants: only the first tenant has a draft naming it.
+    const fileId = randomUUID();
+    const conversations: string[] = [];
+    for (const { owner, tech } of [first, second]) {
+      const conversationId = await storeRow(owner);
+      conversations.push(conversationId);
+      await uploadConversationFile(appDb, tech, { ownerType: 'conversation', ownerId: conversationId, conversationId },
+        { fileId, fileName: 'same.txt', mimeType: 'text/plain', content: Buffer.from('same') }, memory);
+    }
+    await saveSelecting(first.tech, first.owner, conversations[0], [fileId]);
+
+    expect(await clean(first.tenant)).toMatchObject({ discardedFiles: 0, purgedFiles: 0 });
+    await expectKept(first.tenant, fileId);
+    await expectKept(second.tenant, fileId);
+
+    expect(await clean(second.tenant)).toMatchObject({ discardedFiles: 1, purgedFiles: 1 });
+    await expectRemoved(second.tenant, fileId);
+    await expectKept(first.tenant, fileId);
+  });
+
+  it('keeps a prepared share while its draft is saved and cleans it up after the discard', async () => {
+    const { tenant, owner, tech } = await world();
+    const sourceConversation = await storeRow(owner);
+    const destination = await storeRow(owner);
+    const request = { ...messageInput('Note with a file'), fileIds: [await stageFile(tech, sourceConversation, 'source')] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, request, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, request, null);
+    const [published] = await copiesOf(tenant, request.operationId);
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId: destination, expectedRevision: 0,
+      selectedFileIds: [published.file_id],
+    }, memory);
+    const [copy] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
+    const receipt = async () => db('conversation_file_publications')
+      .where({ tenant, operation_id: (await fileRow(tenant, copy)).publication_operation_id }).first();
+
+    expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 0 });
+    expect(await receipt()).toMatchObject({ status: 'prepared' });
+    await expectKept(tenant, copy);
+
+    await discardConversationDraft(appDb, tech, owner, destination, revision);
+    expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 1, purgedFiles: 1, completedReceipts: 1 });
+    expect(await receipt()).toMatchObject({ status: 'abandoned' });
+    await expectRemoved(tenant, copy);
+    await expectKept(tenant, published.file_id);
+  });
+
+  it('protects a file whose id the draft stored in uppercase', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const held = await stageFile(tech, conversationId, 'uppercase');
+    await saveSelecting(tech, owner, null, [held.toUpperCase()]);
+    expect(await db('conversation_drafts').where({ tenant }).first('selected_files'))
+      .toEqual({ selected_files: [held.toUpperCase()] });
+
+    expect(await clean(tenant)).toMatchObject({ discardedFiles: 0, purgedFiles: 0 });
+    await expectKept(tenant, held);
+  });
+
+  it('reaches abandoned uploads behind more held files than one batch takes', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const held: string[] = [];
+    for (let index = 0; index < 5; index++) held.push(await stageFile(tech, conversationId, `held-${index}`));
+    const abandoned = await stageFile(tech, conversationId, 'behind');
+    await saveSelecting(tech, owner, conversationId, held);
+    const activity = () => db('conversation_files').where({ tenant }).whereIn('file_id', held)
+      .orderBy('file_id').pluck('last_activity_at');
+    const before = await activity();
+
+    // Two files a run: the sixth upload is examined by the third.
+    for (let run = 0; run < 3; run++) await clean(tenant, 2);
+    await expectRemoved(tenant, abandoned);
+    for (const fileId of held) await expectKept(tenant, fileId);
+    // Re-queueing a held file does not restart its retention window.
+    expect(await activity()).toEqual(before);
+  });
+
+  it('runs from the registered maintenance job for ordinary and suspended tenants', async () => {
+    registerServerMaintenanceJobs();
+    const expired = new Date(Date.now() - (CONVERSATION_FILE_RETENTION_DAYS + 1) * 86_400_000);
+    const stale = async () => {
+      const { tenant, owner, tech } = await world();
+      const conversationId = await storeRow(owner);
+      const held = await stageFile(tech, conversationId, 'held');
+      const abandoned = await stageFile(tech, conversationId, 'abandoned');
+      await saveSelecting(tech, owner, conversationId, [held]);
+      await db('conversation_files').where({ tenant }).update({ last_activity_at: expired });
+      return { tenant, held, abandoned };
+    };
+    const active = await stale();
+    const suspended = await stale();
+    await db('tenants').where({ tenant: suspended.tenant }).update({ suspended_at: new Date() });
+
+    expect(await runMaintenanceJob('conversation-file-cleanup')).toMatchObject({ scope: 'tenant', failed: 0 });
+    for (const { tenant, held, abandoned } of [active, suspended]) {
+      await expectKept(tenant, held);
+      await expectRemoved(tenant, abandoned);
+    }
+  });
+
+  const fileGone = { code: 'FILE_NOT_FOUND' };
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>(resolve => { open = resolve; });
+    return { open, opened };
+  };
+  const awaitLockWaiter = () => vi.waitFor(async () => {
+    const { rows } = await db.raw("select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    expect(rows).not.toHaveLength(0);
+  }, { timeout: 10_000, interval: 20 });
+
+  it('skips a file that an uncommitted save selects', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const held = await stageFile(tech, conversationId, 'saving');
+
+    await appDb.transaction(async trx => {
+      await saveConversationDraft(trx, tech, owner, conversationId, {
+        expectedRevision: 0, payload: { ...draftInput(0, 'With files').payload, selectedFileIds: [held] },
+      });
+      // Another connection, which cannot see the draft yet.
+      expect(await clean(tenant)).toMatchObject({ discardedFiles: 0, purgedFiles: 0, failedFiles: 0 });
+      await expectKept(tenant, held);
+    });
+    await expectKept(tenant, held);
+    expect(await clean(tenant)).toMatchObject({ discardedFiles: 0, purgedFiles: 0 });
+    await expectKept(tenant, held);
+  });
+
+  it('refuses a save that waited for cleanup to discard its file', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const fileId = await stageFile(tech, conversationId, 'discarding');
+    await saveSelecting(tech, owner, conversationId, []);
+    const before = await getConversationDraft(appDb, tech, owner, conversationId);
+    const claimsRead = gate();
+    const resume = gate();
+    let cleaning: ReturnType<typeof clean> | undefined;
+    let saving: Promise<unknown> | undefined;
+    try {
+      // Registered after the draft hook, so the drafts have been read when this one pauses.
+      registerConversationFileRetention('pause', async () => {
+        claimsRead.open();
+        await resume.opened;
+        return new Set();
+      });
+      cleaning = clean(tenant);
+      await claimsRead.opened;
+      saving = saveSelecting(tech, owner, conversationId, [fileId], before.revision).then(() => 'saved', error => error);
+      await awaitLockWaiter();
+    } finally {
+      resume.open();
+      unregisterConversationFileRetention('pause');
+    }
+
+    expect(await cleaning).toMatchObject({ discardedFiles: 1, purgedFiles: 1 });
+    expect(await saving).toMatchObject(fileGone);
+    expect(await getConversationDraft(appDb, tech, owner, conversationId)).toEqual(before);
+    await expectRemoved(tenant, fileId);
+  });
+
+  it('refuses to select a file cleanup has already discarded', async () => {
+    const { tenant, owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const fileId = await stageFile(tech, conversationId, 'gone');
+    await clean(tenant);
+    await expectRemoved(tenant, fileId);
+
+    await expect(saveSelecting(tech, owner, conversationId, [fileId.toUpperCase()])).rejects.toMatchObject(fileGone);
+    expect(await db('conversation_drafts').where({ tenant })).toEqual([]);
+    // Discarded but not yet purged is refused too.
+    await db('conversation_files').where({ tenant, file_id: fileId }).update({ purged_at: null });
+    await expect(saveSelecting(tech, owner, conversationId, [fileId])).rejects.toMatchObject(fileGone);
+  });
+
+  /** Share drafts whose copies the author has removed, leaving their receipts stale. */
+  async function deselectedShares(count: number) {
+    const { tenant, owner, tech } = await world();
+    const sourceConversation = await storeRow(owner);
+    const request = { ...messageInput('Note with a file'), fileIds: [await stageFile(tech, sourceConversation, 'source')] };
+    await prepareConversationMessageFiles(appDb, tech, owner, sourceConversation, request, memory);
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, request, null);
+    const [published] = await copiesOf(tenant, request.operationId);
+    const shares = [];
+    for (let index = 0; index < count; index++) {
+      const destination = await storeRow(owner);
+      const revision = await prepareConversationShare(appDb, tech, owner, {
+        sourceCommentId: source.commentId, destinationConversationId: destination, expectedRevision: 0,
+        selectedFileIds: [published.file_id],
+      }, memory);
+      const [copy] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
+      const operationId: string = (await fileRow(tenant, copy)).publication_operation_id;
+      // Oldest first, so cleanup takes the shares in this order.
+      await db('conversation_file_publications').where({ tenant, operation_id: operationId })
+        .update({ last_activity_at: new Date(Date.now() - (count - index) * 1000) });
+      shares.push({ destination, copy, operationId, revision: await saveSelecting(tech, owner, destination, [], revision) });
+    }
+    const status = async (operationId: string) =>
+      (await db('conversation_file_publications').where({ tenant, operation_id: operationId }).first('status')).status;
+    return { tenant, owner, tech, shares, status };
+  }
+
+  it('leaves a prepared share whose copy an uncommitted save selects again', async () => {
+    const { tenant, owner, tech, shares: [share], status } = await deselectedShares(1);
+
+    await appDb.transaction(async trx => {
+      await saveConversationDraft(trx, tech, owner, share.destination, {
+        expectedRevision: share.revision,
+        payload: { ...draftInput(share.revision, 'Again').payload, selectedFileIds: [share.copy] },
+      });
+      expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 0, failedFiles: 0 });
+    });
+    expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 0 });
+    expect(await status(share.operationId)).toBe('prepared');
+    await expectKept(tenant, share.copy);
+  });
+
+  it('keeps a share copy selected again after cleanup read it as unclaimed', async () => {
+    const { tenant, owner, tech, shares: [first, second], status } = await deselectedShares(2);
+    let cleaning: ReturnType<typeof clean> | undefined;
+    // Pauses cleanup as it abandons the first receipt, after it has read both.
+    await db.raw(`create function pause_abandon() returns trigger language plpgsql as
+      $$ begin perform pg_advisory_xact_lock(5235); return new; end $$`);
+    try {
+      await db.raw(`create trigger pause_abandon before update on conversation_file_publications
+        for each row when (old.tenant = '${tenant}') execute function pause_abandon()`);
+      await db.transaction(async blocker => {
+        await blocker.raw('select pg_advisory_xact_lock(5235)');
+        cleaning = clean(tenant);
+        await awaitLockWaiter();
+        await saveSelecting(tech, owner, second.destination, [second.copy], second.revision);
+      });
+      expect(await cleaning).toMatchObject({ abandonedReceipts: 1, failedFiles: 0 });
+    } finally {
+      await db.raw('drop function pause_abandon() cascade');
+    }
+    expect(await status(first.operationId)).toBe('abandoned');
+    await expectRemoved(tenant, first.copy);
+    expect(await status(second.operationId)).toBe('prepared');
+    await expectKept(tenant, second.copy);
+  });
+
+  /** Discarding clears the draft's share provenance, which an ordinary save does not restore. */
+  async function reselectAfterDiscard(actor: ConversationActor, owner: ConversationOwnerRef,
+    share: { destination: string; revision: number }, selectedFileId: string) {
+    const discarded = await discardConversationDraft(appDb, actor, owner, share.destination, share.revision);
+    return saveSelecting(actor, owner, share.destination, [selectedFileId], discarded);
+  }
+
+  it.each([
+    ['as stored', (fileId: string) => fileId],
+    ['in uppercase', (fileId: string) => fileId.toUpperCase()],
+  ])('keeps a share copy that a draft without share provenance selects %s', async (_, spell) => {
+    const { tenant, owner, tech, shares: [share], status } = await deselectedShares(1);
+    const revision = await reselectAfterDiscard(tech, owner, share, spell(share.copy));
+    expect(await db('conversation_drafts').where({ tenant, conversation_id: share.destination })
+      .first('provenance', 'selected_files')).toEqual({ provenance: null, selected_files: [spell(share.copy)] });
+
+    const first = await clean(tenant);
+    await expectKept(tenant, share.copy);
+    expect(await status(share.operationId)).toBe('prepared');
+    expect(first).toMatchObject({ abandonedReceipts: 0, failedFiles: 0 });
+
+    await discardConversationDraft(appDb, tech, owner, share.destination, revision);
+    expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 1, purgedFiles: 1, completedReceipts: 1 });
+    expect(await status(share.operationId)).toBe('abandoned');
+    await expectRemoved(tenant, share.copy);
+  });
+
+  it('reaches an abandoned share behind more held shares without provenance than one batch takes', async () => {
+    const { tenant, owner, tech, shares, status } = await deselectedShares(4);
+    const held = shares.slice(0, 3);
+    const abandoned = shares[3];
+    for (const share of held) await reselectAfterDiscard(tech, owner, share, share.copy);
+
+    expect(await clean(tenant, 2)).toMatchObject({ abandonedReceipts: 1, failedFiles: 0 });
+    expect(await status(abandoned.operationId)).toBe('abandoned');
+    await expectRemoved(tenant, abandoned.copy);
+    for (const share of held) {
+      expect(await status(share.operationId)).toBe('prepared');
+      await expectKept(tenant, share.copy);
     }
   });
 });

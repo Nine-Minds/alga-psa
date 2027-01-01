@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
+import { CreateButton } from '@alga-psa/ui/components/CreateButton'
 import { Input } from '@alga-psa/ui/components/Input'
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput'
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions'
@@ -13,10 +14,13 @@ import { Switch } from '@alga-psa/ui/components/Switch'
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert'
 import { createServiceWithPricing, type CreateServiceInput, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '@alga-psa/billing/actions/serviceActions'
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions'
-import { CURRENCY_OPTIONS, getCurrencySymbol } from '@alga-psa/core'
-import { minorUnitsToRateText, rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
+import { CURRENCY_OPTIONS } from '@alga-psa/core'
+import { rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
 // Import getTaxRates and ITaxRate instead
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions'; // Removed getActiveTaxRegions
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { getTenantTaxSettings } from '@alga-psa/billing/actions/taxSettingsActions';
 import {
   INHERIT_TAX_RATE_VALUE,
@@ -424,13 +428,12 @@ if (isActionMessageError(createdService)) {
     <>
       {/* Only render trigger button in uncontrolled mode */}
       {!isControlled && (
-        <Button
+        <CreateButton
           ref={setTriggerButton}
           id={triggerId}
           onClick={() => setInternalOpen(true)}
-        >
-          {t('quickAddService.actions.trigger', { defaultValue: 'Add service' })}
-        </Button>
+          label={t('quickAddService.actions.trigger', { defaultValue: 'New service' })}
+        />
       )}
       <Dialog
         isOpen={dialogOpen}
@@ -438,7 +441,7 @@ if (isActionMessageError(createdService)) {
         title={t('quickAddService.dialog.title', { defaultValue: 'Add new service' })}
         className="max-w-[550px]"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id='cancel-button' type="button" variant="outline" onClick={handleDialogClose}>
               {t('quickAddService.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -462,10 +465,10 @@ if (isActionMessageError(createdService)) {
         )}
       >
         <DialogContent>
-          {error && <div className="text-red-500 mb-4">{error}</div>}
-          {errorTaxRates && <div className="text-red-500 mb-4">{errorTaxRates}</div>} {/* Show tax rate error */}
+          {error && <div className="text-red-500 mb-block">{error}</div>}
+          {errorTaxRates && <div className="text-red-500 mb-block">{errorTaxRates}</div>} {/* Show tax rate error */}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAddService.validation.summary', {
                   defaultValue: 'Please fix the following errors:'
@@ -478,9 +481,9 @@ if (isActionMessageError(createdService)) {
               </AlertDescription>
             </Alert>
           )}
-          <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
             <div>
-              <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service name *' })}
               </Label>
               <Input
@@ -539,7 +542,7 @@ if (isActionMessageError(createdService)) {
             </div>
 
             <div>
-              <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing method *' })}
               </Label>
               <CustomSelect
@@ -554,7 +557,7 @@ if (isActionMessageError(createdService)) {
             </div>
 
             <div>
-              <Label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.description.label', { defaultValue: 'Description' })}
               </Label>
               <Input
@@ -568,8 +571,8 @@ if (isActionMessageError(createdService)) {
             </div>
 
             {/* Multi-Currency Pricing Section */}
-            <div className="border rounded-lg p-4 bg-muted">
-              <div className="flex justify-between items-center mb-3">
+            <div className="border rounded-lg p-tile bg-muted">
+              <div className="flex justify-between items-center mb-field">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('quickAddService.fields.pricing.label', { defaultValue: 'Pricing *' })}
                   <span className="text-xs font-normal text-muted-foreground ml-2">
@@ -584,7 +587,7 @@ if (isActionMessageError(createdService)) {
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -599,14 +602,13 @@ if (isActionMessageError(createdService)) {
                     }
                   }}
                   disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add currency' })}
-                </Button>
+                  label={t('quickAddService.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-block">
                 {prices.map((price, index) => (
-                  <div key={index} className="flex items-center gap-3">
+                  <div key={index} className="flex items-center gap-toolbar">
                     <div className="w-28">
                       <CurrencyPicker
                         id={`price-currency-${index}`}
@@ -625,46 +627,23 @@ if (isActionMessageError(createdService)) {
                         })}
                       />
                     </div>
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        {getCurrencySymbol(price.currency_code)}
-                      </span>
-                      <Input
-                        id={`price-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={priceInputs[index] ?? ''}
-                        onChange={(e) => {
-                          // Allow any input during editing - only filter non-numeric except decimal
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            const newInputs = [...priceInputs];
-                            newInputs[index] = value;
-                            setPriceInputs(newInputs);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (!price.currency_code) return;
-                          // Convert to the currency's minor units and update prices on blur
-                          const inputValue = priceInputs[index] ?? '';
-                          const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);
-                          const newPrices = [...prices];
-                          newPrices[index] = { ...newPrices[index], rate: minorUnits };
-                          setPrices(newPrices);
-                          // Format the display value
-                          const newInputs = [...priceInputs];
-                          newInputs[index] = inputValue.trim() !== ''
-                            ? minorUnitsToRateText(minorUnits, price.currency_code)
-                            : '';
-                          setPriceInputs(newInputs);
-                        }}
-                        placeholder={t('quickAddService.fields.pricing.placeholders.rate', {
-                          defaultValue: '0.00'
-                        })}
-                        className={`pl-10 ${hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}`}
-                      />
-                    </div>
+                    <CurrencyInput
+                      id={`price-rate-${index}`}
+                      containerClassName="flex-1"
+                      className={hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}
+                      currencyCode={price.currency_code}
+                      min={0}
+                      value={textToNumber(priceInputs[index])}
+                      onChange={(rate) => {
+                        const newInputs = [...priceInputs];
+                        newInputs[index] = numberToText(rate);
+                        setPriceInputs(newInputs);
+                        if (!price.currency_code) return;
+                        const newPrices = [...prices];
+                        newPrices[index] = { ...newPrices[index], rate: rateTextToMinorUnits(rate ?? 0, price.currency_code) };
+                        setPrices(newPrices);
+                      }}
+                    />
                     {prices.length > 1 && (
                       <Button
                         id={`remove-price-${index}`}
@@ -695,7 +674,7 @@ if (isActionMessageError(createdService)) {
             {/* Unit of Measure */}
             {Boolean(serviceData.billing_method) && (
               <div>
-                <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('quickAddService.fields.unitOfMeasure.label', {
                     defaultValue: 'Unit of measure'
                   })}{serviceData.billing_method === 'usage' ? ' *' : ''}
@@ -712,7 +691,7 @@ if (isActionMessageError(createdService)) {
                     defaultValue: 'e.g., GB, API call, user'
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('quickAddService.fields.unitOfMeasure.help', {
                     defaultValue: 'The measurable unit for billing (e.g., GB, API call, user)'
                   })}
@@ -725,7 +704,7 @@ if (isActionMessageError(createdService)) {
 
             {/* Replaced Is Taxable Switch and Tax Region Select with Tax Rate Select */}
             <div>
-              <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
               </Label>
               <CustomSelect
@@ -787,7 +766,7 @@ if (isActionMessageError(createdService)) {
             {selectedServiceTypeName === 'Hardware' && (
               <>
                 <div>
-                  <Label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.sku.label', { defaultValue: 'SKU' })}
                   </Label>
                   <Input
@@ -798,19 +777,16 @@ if (isActionMessageError(createdService)) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.inventoryCount.label', {
                       defaultValue: 'Inventory count'
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="inventoryCount"
-                    type="number"
-                    value={serviceData.inventory_count || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, inventory_count: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory count'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.inventory_count || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, inventory_count: count ?? 0 })}
                   />
                 </div>
               </>
@@ -820,21 +796,18 @@ if (isActionMessageError(createdService)) {
             {selectedServiceTypeName === 'Software License' && (
               <>
                 <div>
-                  <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="seatLimit"
-                    type="number"
-                    value={serviceData.seat_limit || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, seat_limit: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat limit'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.seat_limit || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, seat_limit: count ?? 0 })}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.licenseTerm.label', {
                       defaultValue: 'License term'
                     })}

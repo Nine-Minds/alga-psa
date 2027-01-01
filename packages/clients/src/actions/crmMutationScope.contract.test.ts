@@ -9,7 +9,7 @@ const gateNames = new Set([
   'authorizeRecordMutation',
   'assertRecordCreateAllowed',
   'authorizeRecordCreate',
-  'authorizeBillingProfileWrite',
+  'runProfileWrite',
   'createContactAs',
   'findOrCreateContactAs',
   'updateContactAs',
@@ -104,6 +104,7 @@ const gatedActions: Record<string, readonly string[]> = {
     'deleteClientContactGroup',
     'addContactToGroup',
     'removeContactFromGroup',
+    'setClientDefaultContactGroup',
   ],
   'contact-actions/contactNoteActions.ts': [
     'saveContactNote',
@@ -160,6 +161,9 @@ const nonMutatingActions: Record<string, readonly string[]> = {
     'getClientPaymentTerms',
     'getClientBillingProfileSettings',
     'getClientBillingProfileCardOnFile',
+    'getClientBillingProfileCycles',
+    // Writes nothing; it shares the write gate because only someone who may save the change asks.
+    'previewClientBillingProfileCadenceChange',
   ],
   'clientChecklistTemplateActions.ts': [
     'getClientChecklistTemplates',
@@ -233,6 +237,7 @@ const nonMutatingActions: Record<string, readonly string[]> = {
     'listClientContactGroups',
     'getClientContactGroupOptions',
     'getContactGroupDeleteImpact',
+    'listClientContactGroupOptions',
   ],
   'contact-actions/contactBentoActions.ts': [
     'getContactTicketsSummary',
@@ -557,6 +562,16 @@ it('T005 classifies every action export and checks the write gates and exception
     .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name)!;
   expect(calls('authorizeRecordMutation')(helper('authorizeGroupRecordWrite'))).toBe(true);
   expect(calls('authorizeGroupRecordWrite')(helper('authorizeMembershipWrite'))).toBe(true);
+  const setDefault = groupSource.statements.find((node) => ts.isVariableStatement(node)
+    && node.declarationList.declarations[0].name.getText() === 'setClientDefaultContactGroup')!;
+  expect(calls('authorizeGroupRecordWrite')(setDefault)).toBe(true);
+
+  // Every billing profile write goes through one wrapper, which locks the client.
+  const profileFile = join(actionRoot, 'clientBillingProfileActions.ts');
+  const profileSource = ts.createSourceFile(profileFile, sources.get(profileFile)!, ts.ScriptTarget.Latest, true);
+  const profileWrite = profileSource.statements
+    .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'runProfileWrite')!;
+  expect(authorizedResources(profileWrite)).toEqual(["'client'"]);
 
   // Replacing a contact's groups locks its client and then the contact.
   const contactFile = join(actionRoot, 'contact-actions/contactActions.tsx');

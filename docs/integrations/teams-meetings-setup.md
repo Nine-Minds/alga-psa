@@ -76,7 +76,34 @@ Grant-CsApplicationAccessPolicy `
 
 Wait up to 30 minutes for policy propagation before verification.
 
-## 4. Save the organizer in AlgaPSA
+## 4. Allow transcript access
+
+Since the end of July 2026 Microsoft has two tenant-wide settings for transcripts. Both are off by default, and the Graph permissions above do not replace them.
+
+| Setting | When it is off |
+| --- | --- |
+| `Microsoft Graph access` | Microsoft refuses every transcript. AlgaPSA still saves recordings. |
+| `Include speaker attribution` | AlgaPSA saves transcripts without speaker names, and ticket summaries do not name speakers. |
+
+In the Teams admin center:
+
+1. Go to `Meetings > Meeting settings > Transcript API access`.
+2. Turn on `Microsoft Graph access`.
+3. Select `Configure` and turn on `Include speaker attribution`.
+
+Or use PowerShell:
+
+```powershell
+Connect-MicrosoftTeams
+
+Set-CsTeamsMeetingConfiguration -EnableGraphTranscriptAccess $true -EnableAttributedTranscripts $true -Identity Global
+```
+
+AlgaPSA keeps asking for a refused transcript for 48 hours after the meeting ends, so transcripts of recent meetings arrive by themselves once access is on. For an older meeting, open its interaction and click `Refresh recordings`. A transcript that was saved without speaker names stays that way.
+
+The same settings apply to Teams Phone call transcripts. AlgaPSA asks for those for 6 hours after the call ends.
+
+## 5. Save the organizer in AlgaPSA
 
 In the MSP app:
 
@@ -88,7 +115,7 @@ In the MSP app:
 
 Saving resolves and stores the organizer's Microsoft Entra object ID for Graph recording/transcript calls.
 
-## 5. Run diagnostics
+## 6. Run diagnostics
 
 In `Settings -> Integrations -> Microsoft Teams`, click `Run diagnostics`.
 
@@ -98,8 +125,9 @@ The diagnostics panel reports:
 - Whether a Microsoft profile and Teams package are configured.
 - Whether the organizer can be resolved for recording/transcript capture.
 - The recording/transcript permission checklist: `Calendars.ReadWrite`, `OnlineMeetingRecording.Read.All`, `OnlineMeetingTranscript.Read.All`, and Exchange mailbox scoping.
+- Whether Microsoft refused a recording or transcript in the last 7 days, and which setting to change. The warning goes away once a later meeting is fetched without a refusal.
 
-## 6. Legacy verification
+## 7. Legacy verification
 
 Older builds exposed a verify button in `Scheduling -> Availability Settings -> Teams Meetings`.
 
@@ -114,7 +142,7 @@ Verification does two checks:
 - `GET /users/{id}` to confirm the Microsoft user exists.
 - A short create/delete meeting round-trip to confirm the Application Access Policy is actually allowing app-only meeting creation.
 
-## 7. Expected behavior after setup
+## 8. Expected behavior after setup
 
 - MSP approvers see the `Generate Microsoft Teams meeting link` toggle during approval.
 - Approved-client and assigned-technician emails include a Teams join button when the toggle stays enabled.
@@ -153,6 +181,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 ### Refresh recordings returns no artifacts or 403
 
+- If the recording is there but the transcript is not, check `Transcript API access` (step 4) and run diagnostics.
 - Confirm admin consent for `OnlineMeetingRecording.Read.All` and `OnlineMeetingTranscript.Read.All`.
 - Confirm `Calendars.ReadWrite` is granted and scoped to the organizer mailbox through Exchange Application Access Policy or RBAC for Applications.
 - Confirm the meeting was created by AlgaPSA as a calendar-backed event. Legacy standalone meetings cannot reliably return artifacts.
@@ -160,6 +189,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 ## References
 
+- Transcript API access: https://learn.microsoft.com/en-us/microsoftteams/meeting-transcript-api-access
 - Microsoft Graph events: https://learn.microsoft.com/en-us/graph/api/user-post-events
 - Microsoft Graph online meetings: https://learn.microsoft.com/en-us/graph/api/application-post-onlinemeetings
 - Application Access Policy: https://learn.microsoft.com/en-us/graph/cloud-communication-online-meeting-application-access-policy

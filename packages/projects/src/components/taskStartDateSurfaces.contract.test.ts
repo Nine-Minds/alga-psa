@@ -50,8 +50,8 @@ describe('template start offset wiring', () => {
   it('passes the offset when the editor creates a task and when the wizard builds one', () => {
     expect(read('project-templates/TemplateEditor.tsx')).toContain('start_offset_days: taskData.start_offset_days,');
     const wizard = read('project-templates/wizard-steps/TemplateTasksStep.tsx');
-    expect(wizard).toContain('start_offset_days: parseStartOffsetDays(e.target.value) ?? undefined,');
-    expect(wizard).toContain('value={formatStartOffsetDays(task.start_offset_days)}');
+    expect(wizard).toContain('onChange={(start_offset_days) => updateTask(task.temp_id, { start_offset_days })}');
+    expect(wizard).toContain('value={task.start_offset_days}');
   });
 
   it('copies the offset when a template is duplicated or created from the wizard, keeping zero', () => {

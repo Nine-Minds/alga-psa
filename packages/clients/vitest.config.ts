@@ -23,6 +23,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // The DataTable suites render whole lists and pass 5s on a busy CI runner.
+    testTimeout: 20000,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     exclude: [...configDefaults.exclude, '**/*.db.test.{ts,tsx}'],

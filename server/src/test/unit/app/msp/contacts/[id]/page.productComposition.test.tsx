@@ -71,7 +71,7 @@ vi.mock('@alga-psa/assets/components/ContactAssetsSection', () => ({ ContactAsse
 vi.mock('@/components/marketing/ContactMarketingGate', () => ({ ContactMarketingGate: () => null }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ usePageCreateShortcut: () => undefined }));
-vi.mock('@alga-psa/ui/components/RecordCrumb', () => ({ useRecordCrumb: () => undefined }));
+vi.mock('@alga-psa/ui/components/RecordCrumb', () => ({ useRecordCrumb: () => undefined, PageHeaderCrumb: () => null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? <div>{children}</div> : null,
   DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

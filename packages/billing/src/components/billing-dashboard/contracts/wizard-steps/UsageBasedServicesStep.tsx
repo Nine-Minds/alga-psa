@@ -4,15 +4,16 @@
 import { BillingTimingField } from '../BillingTimingField';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { Plus, X, Activity, Coins } from 'lucide-react';
+import { X, Activity, Coins } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -56,20 +57,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
       isActive = false;
     };
   }, []);
-  const [rateInputs, setRateInputs] = useState<Record<number, string>>({});
   // Legacy default_rate (untagged), shown as a hint when no service_prices row exists for the contract currency.
   const [legacyDefaultRates, setLegacyDefaultRates] = useState<Record<number, number | null>>({});
   const [missingCurrencyPrice, setMissingCurrencyPrice] = useState<Record<number, boolean>>({});
-
-  useEffect(() => {
-    const inputs: Record<number, string> = {};
-    data.usage_services?.forEach((service, index) => {
-      if (service.unit_rate !== undefined) {
-        inputs[index] = (service.unit_rate / 100).toFixed(2);
-      }
-    });
-    setRateInputs(inputs);
-  }, [data.usage_services]);
 
   const handleAddService = () => {
     updateData({
@@ -148,9 +138,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
   });
 
   return (
-    <div className="space-y-6">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-2">
+    <div className="space-y-field">
+      <div className="mb-block">
+        <h3 className="text-lg font-semibold mb-title">
           {t('wizardUsage.heading', { defaultValue: 'Usage-based services' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -160,14 +150,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </p>
       </div>
 
-      <div className="mb-6 space-y-1">
+      <div className="mb-field space-y-fact">
         <Label className="text-sm font-medium">
           {t('wizardUsage.billingTimingLabel', { defaultValue: 'Billing timing' })}
         </Label>
         <BillingTimingField id="usage-billing-timing" lineType="Usage" value="arrears" onChange={() => undefined} />
       </div>
 
-      <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-6">
+      <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-block">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
           <strong>{t('wizardUsage.explainer.title', { defaultValue: 'What are usage-based services?' })}</strong>{' '}
           {t('wizardUsage.explainer.description', {
@@ -176,8 +166,8 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </p>
       </div>
 
-      <div className="space-y-4">
-        <Label className="text-sm flex items-center gap-2">
+      <div className="space-y-field">
+        <Label className="text-sm flex items-center gap-toolbar">
           <Activity className="h-4 w-4" />
           {t('wizardUsage.labels.services', { defaultValue: 'Services' })}
         </Label>
@@ -185,10 +175,10 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         {(data.usage_services ?? []).map((service, index) => (
           <div
             key={index}
-            className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
           >
-            <div className="flex-1 space-y-3">
-              <div className="space-y-2">
+            <div className="flex-1 space-y-field">
+              <div className="space-y-label">
                 <Label htmlFor={`usage-service-${index}`} className="text-sm">
                   {t('wizardUsage.labels.serviceItem', {
                     defaultValue: 'Service {{index}}',
@@ -218,44 +208,19 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2 h-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+                <div className="space-y-label">
+                  <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar h-5">
                     <Coins className="h-3 w-3" />
                     {t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per unit' })}
                   </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-                      {currencySymbol}
-                    </span>
-                    <Input
-                      id={`unit-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={rateInputs[index] ?? ''}
-                      onChange={(event) => {
-                        const value = event.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setRateInputs((prev) => ({ ...prev, [index]: value }));
-                        }
-                      }}
-                      onBlur={() => {
-                        const inputValue = rateInputs[index] ?? '';
-                        if (inputValue.trim() === '' || inputValue === '.') {
-                          setRateInputs((prev) => ({ ...prev, [index]: '' }));
-                          handleRateChange(index, 0);
-                        } else {
-                          const dollars = parseFloat(inputValue) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleRateChange(index, cents);
-                          setRateInputs((prev) => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                        }
-                      }}
-                      placeholder={t('wizardUsage.labels.ratePerUnitPlaceholder', { defaultValue: '0.00' })}
-                      className="pl-10"
-                    />
-                  </div>
+                  <CurrencyInput
+                    id={`unit-rate-${index}`}
+                    currencyCode={data.currency_code}
+                    min={0}
+                    value={service.unit_rate === undefined ? undefined : service.unit_rate / 100}
+                    onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
+                  />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">
                     {service.unit_rate
                       ? t('wizardUsage.labels.ratePerUnitValue', {
@@ -286,8 +251,8 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                   ) : null}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor={`unit-measure-${index}`} className="text-sm flex items-center gap-2 h-5">
+                <div className="space-y-label">
+                  <Label htmlFor={`unit-measure-${index}`} className="text-sm flex items-center gap-toolbar h-5">
                     {t('wizardUsage.labels.unitOfMeasure', { defaultValue: 'Unit of measure' })}
                   </Label>
                   <UnitOfMeasureInput
@@ -311,27 +276,25 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
               variant="ghost"
               size="sm"
               onClick={() => handleRemoveService(index)}
-              className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id="add-usage-service-button"
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
-        </Button>
+          label={t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
+        />
       </div>
 
       {(data.usage_services?.length ?? 0) === 0 && (
-        <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
+        <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
           <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
             {t('wizardUsage.emptyState', {
               defaultValue: 'No usage-based services added yet. Click “Add usage-based service” above or “Skip” if you don’t need consumption billing.',
@@ -340,7 +303,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </div>
       )}
 
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-4">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-muted p-tile">
         <BucketPoolDraftEditor
           pools={(data.bucket_pools ?? []).filter((pool) => (pool.line_key ?? 'hourly') === 'usage')}
           lineServices={(data.usage_services ?? [])
@@ -363,9 +326,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
       </div>
 
       {(data.usage_services?.length ?? 0) > 0 && (
-        <Alert variant="info" className="mt-6">
+        <Alert variant="info" className="mt-block">
           <AlertDescription>
-            <h4 className="text-sm font-semibold mb-2">
+            <h4 className="text-sm font-semibold mb-head">
               {t('wizardUsage.summary.title', { defaultValue: 'Usage-based summary' })}
             </h4>
             <div className="text-sm space-y-1">
@@ -373,7 +336,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                 <strong>{t('wizardUsage.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.usage_services?.length ?? 0}
               </p>
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {data.usage_services?.map(
                   (service, idx) =>
                     service.unit_rate && (

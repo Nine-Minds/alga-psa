@@ -18,6 +18,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -112,6 +113,8 @@ export const createTicketFromAssetSchema = z.object({
   client_id: z.string().guid('Client ID must be a valid UUID'),
   // FR-E8: the asset's assignee, or a shared workspace's single user.
   contact_name_id: z.string().guid('Contact ID must be a valid UUID').nullable().optional(),
+  // As in CreateTicketInput: omitted takes the client's default group, null means none.
+  contact_group_id: z.string().guid('Contact group ID must be a valid UUID').nullable().optional(),
   // FR-F2: an explicit pick wins; omitted means "inherit from the asset".
   billing_profile_id: z.string().guid('Billing profile ID must be a valid UUID').nullable().optional()
 });
@@ -221,7 +224,10 @@ export interface CreateTicketInput {
   description?: string;
   client_id?: string;
   contact_id?: string; // Note: Maps to contact_name_id in database
-  /** A contact group of the ticket's client, next to the requester and never instead of one. */
+  /**
+   * A contact group of the ticket's client, next to the requester and never instead of one.
+   * undefined = nobody said (the client's default group applies, if the board allows it); null = explicitly none.
+   */
   contact_group_id?: string | null;
   /** undefined = nobody said (resolved from the contact); null = explicitly none. */
   location_id?: string | null;
@@ -292,6 +298,8 @@ export interface CreateTicketFromAssetInput {
   client_id: string;
   /** FR-E8: the asset's assignee, or a shared workspace's single user. */
   contact_name_id?: string | null;
+  /** Omitted takes the client's default group; null means none. */
+  contact_group_id?: string | null;
   /** FR-F3: the profile resolved from the asset (or its location). */
   billing_profile_id?: string | null;
 }
@@ -435,6 +443,13 @@ export interface CreateCommentInput {
    * CHECK does.
    */
   retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
 }
 
 export interface HistoricalCommentInput {
@@ -1198,9 +1213,14 @@ export class TicketModel {
       }
     }
 
+    // The same two meanings of `undefined` and `null` for the contact group. An imported or
+    // backdated ticket is a record of the past, so it never takes today's default.
+    const recordsThePast = Boolean(input.historical)
+      || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
     cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
       clientId: cleanedInput.client_id,
-      contactGroupId: cleanedInput.contact_group_id,
+      boardId: cleanedInput.board_id,
+      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
     });
 
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
@@ -1524,6 +1544,7 @@ export class TicketModel {
       status_id: validatedData.status_id,
       board_id: validatedData.board_id,
       contact_id: validatedData.contact_name_id ?? null,
+      contact_group_id: validatedData.contact_group_id,
       billing_profile_id: billingProfileId,
       entered_by: enteredBy,
       attributes: {
@@ -2050,6 +2071,26 @@ export class TicketModel {
             ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
+    }
+
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
+    if (
+      input.reopenBundleMasterOnChildReply === true &&
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
     }
 
     // An imported comment is not a live client reply: it never changes the
