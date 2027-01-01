@@ -225,7 +225,6 @@ export default function ApiKeysSetup() {
           <DateTimePicker
             id="api-key-expiration"
             label={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
-            placeholder={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
             clearable
             value={dateTimeFromString(expirationDate)}
             onChange={(date) => setExpirationDate(dateTimeToString(date))}

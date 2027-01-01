@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { ServiceCatalogPicker } from './ServiceCatalogPicker';
@@ -1187,22 +1189,22 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <Label htmlFor="line-start-date">
                     {t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    clearable
+                    value={dateFromString(startDate)}
+                    onChange={(date) => setStartDate(dateToString(date))}
                   />
                 </div>
                 <div>
                   <Label htmlFor="line-end-date">
                     {t('createCustomLine.endDateLabel', { defaultValue: 'Line end date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-end-date"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    clearable
+                    value={dateFromString(endDate)}
+                    onChange={(date) => setEndDate(dateToString(date))}
                   />
                 </div>
               </div>

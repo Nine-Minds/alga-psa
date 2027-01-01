@@ -2148,7 +2148,6 @@ export function QuickAddTicket({
                     value={dueDate}
                     onChange={(date) => setDueDate(date)}
                     clearable
-                    placeholder={t('quickAdd.selectDate', 'Select date')}
                   />
                 </div>
               </FormField>
