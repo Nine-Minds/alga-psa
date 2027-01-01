@@ -3,7 +3,7 @@ import { headers } from 'next/headers.js';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex, runWithTenant } from '../../../../../lib/db';
-import { configureGmailProvider } from '@alga-psa/integrations/actions/email-actions/configureGmailProvider';
+import { configureGmailProvider } from '@alga-psa/integrations/services/email/gmailProviderConfiguration';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import axios from 'axios';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -13,6 +13,7 @@ import {
   verifyGoogleEmailOAuthState,
   verifyGoogleEmailOAuthStateRelationships,
 } from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
+import { assertProviderMutationAuthority } from '@/lib/email/providerMutationAuthority';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 // make this dynamic
@@ -97,6 +98,27 @@ export async function GET(request: NextRequest) {
     const canWrite = await hasPermission(sessionUser as any, 'system_settings', stateData.recordId ? 'update' : 'create');
     if (!canWrite) {
       return fail('forbidden', 'You do not have permission to configure email providers.');
+    }
+
+    // Signing in is not enough: finishing this flow replaces mailbox tokens and
+    // provisions Gmail delivery, so require the same authority as saving a
+    // provider. A permission lookup that fails refuses too.
+    try {
+      const { knex } = await createTenantKnex(sessionUser.tenant);
+      await assertProviderMutationAuthority(sessionUser, knex);
+    } catch (authorityError: any) {
+      console.error('[Google OAuth] Refusing callback: not authorized to manage email providers', {
+        tenant: sessionUser.tenant,
+        userId: sessionUser.user_id,
+        error: authorityError?.message,
+      });
+      return respondWithPostMessage({
+        type: 'oauth-callback',
+        provider: 'google',
+        success: false,
+        error: 'forbidden',
+        errorDescription: 'You do not have permission to manage email providers.'
+      });
     }
 
     // Get OAuth client credentials - check if this is a hosted EE flow

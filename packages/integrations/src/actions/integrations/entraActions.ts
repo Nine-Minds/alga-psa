@@ -492,6 +492,8 @@ export type EntraPreflightBucketId =
   | 'create'
   | 'link'
   | 'needs_decision'
+  | 'conflict'
+  | 'dismissed'
   | 'no_change'
   | 'mark_inactive';
 
@@ -582,7 +584,7 @@ export type EntraPreflightCompetingOwner = {
 };
 
 export type EntraPreflightAmbiguousSample = EntraPreflightIdentitySample & {
-  kind: 'multiple_email_matches' | 'ownership_conflict';
+  kind: 'multiple_email_matches' | 'ownership_conflict' | 'email_owned_by_other_client';
   priorOwnerClientId?: string | null;
   priorOwnerClientName?: string | null;
   competingOwners?: EntraPreflightCompetingOwner[];
@@ -632,9 +634,12 @@ export type EntraPreflightClientGroup = {
     deletedCount: number;
   };
   unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  /** Email held at another client, review item already dismissed: skipped, not waiting for a decision. */
+  dismissed?: EntraPreflightCategory<EntraPreflightIdentitySample>;
   ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
     localMatchCount: number;
     ownershipConflictCount: number;
+    emailConflictCount: number;
   };
 };
 
@@ -717,6 +722,7 @@ export type EntraPreflightResponse = {
     linked: number;
     updated: number;
     ambiguous: number;
+    conflict: number;
     inactivated: number;
   };
   buckets: Array<{
@@ -825,6 +831,23 @@ export type EntraReconciliationQueueItem = {
   candidateContacts: Array<Record<string, unknown>>;
   payload?: Record<string, unknown>;
   reason?: string;
+  /**
+   * For `email_owned_by_other_client`: the contact (and client) that already holds the address.
+   * `visible: false` when the signed-in user may not read that contact or its client; the server
+   * then sends nothing that names either.
+   */
+  owner?:
+    | {
+        visible: true;
+        contactNameId: string;
+        fullName: string;
+        clientId: string | null;
+        clientName: string | null;
+        kind: 'primary' | 'additional';
+        isInactive: boolean;
+      }
+    | { visible: false }
+    | null;
   competingOwners?: EntraReconciliationQueueCompetingOwner[];
   priorOwner?: EntraReconciliationQueuePriorOwner | null;
   groupDisplayNames?: Record<string, string>;
