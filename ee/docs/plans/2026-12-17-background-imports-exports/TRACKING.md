@@ -314,9 +314,23 @@ download, REST, contacts and project tasks.
 **Worker build.** `verify-migration-build.mjs` now walks the imports of the export engine and its registry. It finds no server action
 and no Next.js module in them.
 
+**The lists in a headless browser, Enterprise edition.** `records-export-lists.playwright.test.ts` passes without retries against the
+development web server and the built Temporal worker. For each list it starts the export, checks that no menu stays open over the
+notice, leaves the page, comes back, downloads the file and compares its rows with the database:
+
+| List | Rows in the file and in the database |
+|---|---|
+| Clients, nothing ticked | 3 |
+| Contacts | 3 |
+| Tickets, ticked | 3 |
+| Project tasks | 2 |
+| Co-managed ticket queue | 2 |
+
+It compares one column per list: the names, or the ticket numbers. A second project does not show the first one's file, and the
+Exports screen lists all five. Without `closeOnSelect` on their export action, the Tickets list and the co-managed queue fail the
+menu check: the share menu stayed open and blocked the buttons of the notice.
+
 **Not run.**
 
-- The lists in a browser: this card had no running app. The spec is `records-export-lists.playwright.test.ts`. It covers all five
-  lists and the Exports screen, and still has to run in both editions. Its records and the columns it compares were checked
-  against a database without a browser.
+- The lists in a browser in the Community edition, under pg-boss. The same spec covers it.
 - A `202` answer through a live MCP connection or AI chat. The REST suite sends keys like the ones both create.
