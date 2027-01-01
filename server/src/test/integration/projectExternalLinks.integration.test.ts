@@ -47,7 +47,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 
 import { registerBuiltinRuleResolver, unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel/builtinRuleResolvers';
 import { BaseService, getConnection, runWithTenant, withTransaction } from '@alga-psa/db';
-import { deleteProjectTasks } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { deleteProjectTasks, moveProjectTaskToPhase } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import {
   addProjectExternalLink,
   addTaskExternalLink,
@@ -58,14 +58,14 @@ import {
   removeProjectExternalLink,
   updateProjectExternalLink,
 } from '../../../../packages/projects/src/actions/externalLinks/externalLinkActions';
-import { removeExternalLink as removeTicketLink } from '../../../../packages/tickets/src/actions/externalLinks/externalLinkActions';
+import { removeExternalLink as removeTicketLink, updateExternalLink as updateTicketLink } from '../../../../packages/tickets/src/actions/externalLinks/externalLinkActions';
 import { createTaskCommentWithDb } from '../../../../packages/projects/src/lib/taskComments/taskCommentService';
 import { createEnterpriseAuthorizationKernel } from '../../../../ee/server/src/lib/authorization/kernel';
 import { projectIndexer } from '@alga-psa/search/indexers/project';
 import { projectTaskIndexer } from '@alga-psa/search/indexers/project_task';
 import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { searchProjectListIds } from '../../../../packages/projects/src/actions/projectActions';
+import { searchProjectListIds, updatePhase } from '../../../../packages/projects/src/actions/projectActions';
 import { ProjectService } from '../../lib/api/services/ProjectService';
 import { GET as listProjects } from '../../app/api/v1/projects/route';
 import { GET as listProjectLinks, POST as postProjectLink } from '../../app/api/v1/projects/[id]/external-links/route';
@@ -211,10 +211,80 @@ describe('project and task external links', () => {
     ok(await addTaskExternalLink({ task_id: other, ...jira('OPS-1', { relationship: 'reference' }) }));
   });
 
-  it('refuses a ticket action a project link', async () => {
+  it('does not announce an update that only says when the link was synced', async () => {
+    const link = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1', { external_status: 'To Do', metadata: { board: 'Garden' } }) }));
+    events.length = 0;
+    const unchanged = { external_status: 'To Do', metadata: { board: 'Garden' } };
+    expect(ok(await updateProjectExternalLink(link.link_id, { ...unchanged, last_synced_at: '2026-12-31T08:00:00.000Z' })).last_synced_at).toBeTruthy();
+    expect(events).toEqual([]);
+    ok(await updateProjectExternalLink(link.link_id, { external_status: 'Done', last_synced_at: '2026-12-31T09:00:00.000Z' }));
+    expect(events.map((event) => event.eventType)).toEqual(['PROJECT_TASK_EXTERNAL_LINK_UPDATED']);
+  });
+
+  it('finds no link of the other family, from a ticket or from a project', async () => {
+    const url = `https://${SITE}/jira/software/projects/OPS`;
+    const notFound = expect.objectContaining({ code: 'link_not_found' });
+    for (const link of [
+      ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') })),
+      ok(await addProjectExternalLink({ project_id: world.projectId, ...jira('OPS', { url }) })),
+    ]) {
+      expect(await updateTicketLink(link.link_id, { title: 'x' })).toEqual(notFound);
+      expect(await removeTicketLink(link.link_id)).toEqual(notFound);
+    }
+
+    const [ticketId, linkId] = [uuidv4(), uuidv4()];
+    await db('tickets').insert({ tenant: world.tenant, ticket_id: ticketId, ticket_number: '1', title: 'Jam tomorrow', client_id: world.clientId });
+    await db('external_entity_links').insert({
+      tenant: world.tenant, link_id: linkId, entity_type: 'ticket', entity_id: ticketId, ticket_id: ticketId, ...jira('OPS-2'), relationship: 'reference',
+    });
+    const before = await stored();
+    events.length = 0;
+    expect(await updateProjectExternalLink(linkId, { title: 'x' })).toEqual(notFound);
+    expect(await removeProjectExternalLink(linkId)).toEqual(notFound);
+    expect(await stored()).toEqual(before);
+    expect(events).toEqual([]);
+  });
+
+  it.each([
+    {
+      moved: 'a task',
+      move: (phase_id: string, project_id: string, statusMappingId: string) => withTransaction(db, (trx) =>
+        moveProjectTaskToPhase(trx, world.tenant, { userId: world.alice }, { taskId, phaseId: phase_id, statusMappingId })),
+    },
+    { moved: 'a phase', move: async (_phase: string, project_id: string) => ok(await updatePhase(world.phaseA, { project_id })) },
+  ])('follows $moved to another project and answers to that project', async ({ move }) => {
+    const otherClient = uuidv4();
+    await db('clients').insert({ tenant: world.tenant, client_id: otherClient, client_name: 'Other', client_type: 'company', is_tax_exempt: false });
+    const target = await secondProject(otherClient);
+    const [phase, mapping] = [uuidv4(), uuidv4()];
+    await db('project_phases').insert({
+      tenant: world.tenant, phase_id: phase, project_id: target, phase_name: 'Target', wbs_code: '2.1', status: 'active', order_number: 1, order_key: 'a0',
+    });
+    const todo = await db('project_status_mappings').where({ tenant: world.tenant, project_status_mapping_id: world.todo }).first();
+    await db('project_status_mappings').insert({ ...todo, project_status_mapping_id: mapping, project_id: target });
+
     const link = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') }));
-    expect(await removeTicketLink(link.link_id)).toMatchObject({ code: 'link_not_found' });
-    expect(await stored()).toHaveLength(1);
+    const commentId = await comment(taskId);
+    ok(await addTaskExternalLink({ task_id: taskId, entity_type: 'project_task_comment', comment_id: commentId, ...jira('OPS-1-1') }));
+    const onProject = ok(await addProjectExternalLink({ project_id: world.projectId, ...jira('OPS', { url: `https://${SITE}/jira/software/projects/OPS` }) }));
+
+    await move(phase, target, mapping);
+    expect((await stored()).map((row) => [row.entity_type, row.project_id])).toEqual([
+      ['project_task', target], ['project_task_comment', target], ['project', world.projectId],
+    ]);
+
+    const onlyClient = (clientId: string) => narrow(['read', 'update'].map((action) => ({ action, clientId })));
+    await onlyClient(world.clientId);
+    expect(await findTaskByExternalLink(jira('OPS-1'))).toEqual(denied);
+    expect(await updateProjectExternalLink(link.link_id, { title: 'x' })).toEqual(denied);
+    expect(await removeProjectExternalLink(link.link_id)).toEqual(denied);
+    expect(await findProjectByExternalLink(jira('OPS'))).toMatchObject({ project_id: world.projectId, link: { link_id: onProject.link_id } });
+
+    await onlyClient(otherClient);
+    expect(await findTaskByExternalLink(jira('OPS-1'))).toMatchObject({ project_id: target, task_id: taskId });
+    expect(ok(await updateProjectExternalLink(link.link_id, { title: 'Moved' }))).toMatchObject({ project_id: target, title: 'Moved' });
+    expect(await removeProjectExternalLink(link.link_id)).toEqual({ link_id: link.link_id });
+    expect(events.at(-1)).toMatchObject({ eventType: 'PROJECT_TASK_EXTERNAL_LINK_REMOVED', payload: { projectId: target, taskId } });
   });
 
   it('links a comment of the task and of no other task', async () => {
