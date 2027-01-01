@@ -1,107 +1,152 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarProviderConfig } from '@alga-psa/types';
+import {
+  MicrosoftCalendarRefreshError,
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
+import { MicrosoftCalendarAdapter as ServerAdapter } from '../../../services/calendar/providers/MicrosoftCalendarAdapter';
+import { MicrosoftCalendarAdapter as IntegrationsAdapter } from '@alga-psa/integrations/services/calendar/providers/MicrosoftCalendarAdapter';
+import { MicrosoftCalendarAdapter as EnterpriseAdapter } from '@alga-psa/ee-calendar/lib/services/calendar/providers/MicrosoftCalendarAdapter';
 
-const axiosPost = vi.hoisted(() => vi.fn());
+const { axiosPost, persistTokens } = vi.hoisted(() => ({ axiosPost: vi.fn(), persistTokens: vi.fn() }));
 
 vi.mock('axios', async (importOriginal) => {
   const actual = await importOriginal<typeof import('axios')>();
   return { ...actual, default: { ...actual.default, post: axiosPost, create: actual.default.create } };
 });
 
-vi.mock('../../../../../ee/packages/calendar/src/lib/microsoftConsumerProfileResolution', () => ({
+vi.mock('@alga-psa/ee-calendar/lib/microsoftConsumerProfileResolution', () => ({
   resolveMicrosoftConsumerProfileConfig: async () => ({
     status: 'ready',
-    clientId: 'app-id',
-    clientSecret: 'app-secret',
+    clientId: 'private-client-id',
+    clientSecret: 'private-client-secret',
     credentialSource: 'tenant-secret',
     microsoftTenantId: null,
   }),
 }));
 
-import { MicrosoftCalendarAdapter } from '../../../../../ee/packages/calendar/src/lib/services/calendar/providers/MicrosoftCalendarAdapter';
-import {
-  describeMicrosoftOAuthFailureForMailboxFlow,
-} from '../../../../../shared/services/email/microsoftOAuthErrors';
+vi.mock('../../../services/calendar/CalendarProviderService', () => ({
+  CalendarProviderService: class { updateProvider = persistTokens; },
+}));
+vi.mock('@alga-psa/integrations/services/calendar/CalendarProviderService', () => ({
+  CalendarProviderService: class { updateProvider = persistTokens; },
+}));
+vi.mock('@alga-psa/ee-calendar/lib/services/calendar/CalendarProviderService', () => ({
+  CalendarProviderService: class { updateProvider = persistTokens; },
+}));
 
-const config: CalendarProviderConfig = {
+const makeConfig = (errorMessage?: string): CalendarProviderConfig => ({
   id: 'provider', tenant: 'tenant', user_id: 'user', name: 'Outlook',
   provider_type: 'microsoft', calendar_id: 'calendar', active: true,
   sync_direction: 'bidirectional', connection_status: 'connected',
-  created_at: '', updated_at: '', provider_config: {},
-};
+  created_at: '', updated_at: '', error_message: errorMessage,
+  provider_config: {
+    clientId: 'private-client-id', clientSecret: 'private-client-secret',
+    tokenExpiresAt: new Date(0).toISOString(), refreshToken: 'private-refresh-token',
+    accessToken: 'private-access-token',
+  },
+});
 
-const rejection = (status: number, data: Record<string, unknown>) =>
-  Object.assign(new Error(`Request failed with status code ${status}`), {
-    isAxiosError: true,
-    response: { status, data, headers: {} },
-    config: { data: 'client_id=app-id&client_secret=app-secret&refresh_token=refresh-token' },
+const traceId = 'a989725d-9942-4805-aa48-5e70be6bf911';
+const correlationId = 'a26b337d-3d2c-4e83-b169-676a8d087663';
+
+function violation(status?: number, body?: unknown) {
+  return Object.assign(new Error('private-axios-message'), {
+    response: status === undefined ? undefined : { status, data: body },
+    config: { data: 'client_secret=private-client-secret&refresh_token=private-refresh-token' },
+    cause: new Error('private-cause'),
   });
-
-function makeAdapter() {
-  const adapter = new MicrosoftCalendarAdapter(config) as any;
-  adapter.refreshToken = 'refresh-token';
-  return adapter;
 }
 
-describe('enterprise MicrosoftCalendarAdapter refresh classification', () => {
-  beforeEach(() => { axiosPost.mockReset(); });
+const cases = [
+  { status: 401, errorCode: 'invalid_client', aadstsCode: 7000222, code: 'aadsts_7000222_expired_secret', kind: 'expired_client_secret', guidance: /Create a new secret/ },
+  { status: 400, errorCode: 'invalid_grant', aadstsCode: 50173, code: 'microsoft_refresh_grant_invalid', kind: 'refresh_grant_invalid', guidance: /Reconnect the Microsoft calendar/ },
+  { status: 400, errorCode: 'invalid_grant', aadstsCode: 700082, code: 'microsoft_refresh_grant_invalid', kind: 'refresh_grant_invalid', guidance: /Reconnect the Microsoft calendar/ },
+  { status: 400, errorCode: 'private-custom-error', aadstsCode: 1234567, code: 'microsoft_token_refresh_failed', kind: undefined, guidance: /Check the Microsoft app credentials/ },
+  { status: 400, code: 'microsoft_token_refresh_failed', kind: undefined, guidance: /Check the Microsoft app credentials/ },
+  { status: 429, code: 'microsoft_oauth_temporarily_unavailable', kind: 'transient', guidance: /Try again in a few minutes/ },
+  { status: 503, code: 'microsoft_oauth_temporarily_unavailable', kind: 'transient', guidance: /Try again in a few minutes/ },
+  { status: undefined, code: 'microsoft_oauth_temporarily_unavailable', kind: 'transient', guidance: /Try again in a few minutes/ },
+];
 
-  it('throws <code>: <message> for an expired client secret without leaking secrets', async () => {
-    axiosPost.mockImplementation(async () => { throw rejection(401, {
-      error: 'invalid_client',
-      error_codes: [7000222],
-      error_description: "AADSTS7000222: The provided client secret keys for app 'app-id' are expired.",
-    }); });
-    const logSpies = (['log', 'info', 'warn', 'error'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
-    const adapter = makeAdapter();
-    const error: any = await adapter.refreshAccessToken().catch((e: unknown) => e);
-    expect(error.message).toBe(
-      `aadsts_7000222_expired_secret: ${describeMicrosoftOAuthFailureForMailboxFlow('expired_client_secret')}`
-    );
-    expect(error.message).not.toContain('Request failed with status code');
-    expect(error.status).toBe(401);
-    expect(JSON.stringify(error)).not.toMatch(/app-secret|refresh-token/);
+describe.each([
+  { name: 'server', Adapter: ServerAdapter },
+  { name: 'integrations', Adapter: IntegrationsAdapter },
+  { name: 'enterprise', Adapter: EnterpriseAdapter },
+])('$name MicrosoftCalendarAdapter refresh classification', ({ Adapter }) => {
+  beforeEach(() => {
+    axiosPost.mockReset();
+    persistTokens.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
-    // testConnection (used by the UI / sync error state) carries the same text.
-    adapter.accessToken = 'stale-access-token';
-    adapter.tokenExpiresAt = new Date(0);
-    const result = await adapter.testConnection();
-    expect(result.success).toBe(false);
-    expect(result.error).toBe(error.message);
+  it.each(cases)('uses $code for $status / $aadstsCode', async ({ status, errorCode, aadstsCode, code, kind, guidance }) => {
+    const body = aadstsCode ? {
+      error: errorCode,
+      error_codes: [aadstsCode],
+      error_description: `private-provider-text\nTrace ID: ${traceId}`,
+      correlation_id: correlationId,
+    } : '<html>private-provider-text</html>';
+    axiosPost.mockRejectedValue(violation(status, body));
 
-    const logged = JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls));
-    expect(logged).not.toContain('client_secret');
-    expect(logged).not.toContain('app-secret');
-    expect(logged).not.toContain('refresh-token');
-    logSpies.forEach((spy) => spy.mockRestore());
+    const logs = (['log', 'info', 'warn', 'error'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => undefined));
+    const adapter = new Adapter(makeConfig());
+    // listCalendars catches and wraps failures after ensuring the token.
+    const error = await adapter.listCalendars().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MicrosoftCalendarRefreshError);
+    expect(error).toMatchObject({
+      code, status, microsoftOAuthFailureKind: kind,
+      message: expect.stringMatching(guidance),
+      microsoftOAuthFailure: { support: aadstsCode ? { aadstsCode, traceId, correlationId } : {} },
+    });
+    expect(error).not.toHaveProperty('config');
+    expect(error).not.toHaveProperty('cause');
+    expect(error).not.toHaveProperty('response');
+    expect(error).not.toHaveProperty('responseBody');
+    expect(await adapter.testConnection()).toEqual({
+      success: false, error: (error as Error).message,
+    });
+    expect(persistTokens).not.toHaveBeenCalled();
+    expect(JSON.stringify([error, (error as Error).stack, logs.flatMap(spy => spy.mock.calls)]))
+      .not.toMatch(/private-|client_secret=|responseBody|error_description/);
   });
 
-  it('keeps the existing wrapped message for an unmapped 401 (AADSTS70008)', async () => {
-    axiosPost.mockImplementation(async () => { throw rejection(401, {
-      error: 'invalid_grant',
-      error_codes: [70008],
-      error_description: 'AADSTS70008: The refresh token has expired.',
-    }); });
-    const error: any = await makeAdapter().refreshAccessToken().catch((e: unknown) => e);
-    expect(error.message).toMatch(/^Error in refreshAccessToken: /);
-    expect(error.microsoftOAuthFailureKind).toBeUndefined();
+  it('rejects a malformed 200 token response safely', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    axiosPost.mockResolvedValue({ status: 200, data: { access_token: 'private-incomplete-token' } });
+    await expect(new Adapter(makeConfig()).listCalendars()).rejects.toMatchObject({
+      code: 'microsoft_token_refresh_failed', status: 200,
+    });
+    expect(persistTokens).not.toHaveBeenCalled();
   });
 
-  it('handleError returns a classified Microsoft OAuth error unchanged, but still prefixes other errors', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const adapter = makeAdapter();
-    const mapped = Object.assign(
-      new Error(`aadsts_7000215_invalid_secret: ${describeMicrosoftOAuthFailureForMailboxFlow('invalid_client_secret')}`),
-      { code: 'aadsts_7000215_invalid_secret', microsoftOAuthFailureKind: 'invalid_client_secret' }
-    );
+  it.each([undefined, 'rotated-refresh-token'])('resumes calendar operations after a transient failure, with rotated token %s', async (rotated) => {
+    const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+    const adapter = new Adapter(makeConfig(warning));
+    const graphGet = vi.spyOn(Reflect.get(adapter, 'httpClient'), 'get')
+      .mockResolvedValue({ data: { value: [{ id: 'calendar', name: 'Calendar', isDefaultCalendar: true }] } });
+    axiosPost.mockRejectedValueOnce(violation(503)).mockResolvedValueOnce({
+      status: 200, data: { access_token: 'refreshed-access-token', refresh_token: rotated, expires_in: 3600 },
+    });
+    const error = await adapter.listCalendars().catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      code: 'microsoft_oauth_temporarily_unavailable',
+      message: expect.stringContaining(warning),
+    });
+    expect(new Adapter(makeConfig((error as Error).message)).getProviderStatusWarning()).toBe(warning);
+    expect(graphGet).not.toHaveBeenCalled();
 
-    const passed = adapter.handleError(mapped, 'createEvent');
-    expect(passed).toBe(mapped);
-    expect(passed.message).toBe(mapped.message);
-    expect(passed.message.startsWith('Error in')).toBe(false);
-    expect(passed.microsoftOAuthFailureKind).toBe('invalid_client_secret');
-
-    const plain = adapter.handleError(new Error('boom'), 'createEvent');
-    expect(plain.message).toBe('Error in createEvent: boom');
+    const before = Date.now();
+    expect(await adapter.listCalendars()).toMatchObject([{ id: 'calendar', name: 'Calendar' }]);
+    expect(graphGet).toHaveBeenCalledTimes(1);
+    expect(persistTokens).toHaveBeenCalledTimes(1);
+    const { vendorConfig } = persistTokens.mock.calls[0][2];
+    expect(vendorConfig).toEqual({
+      accessToken: 'refreshed-access-token', refreshToken: rotated ?? 'private-refresh-token',
+      tokenExpiresAt: expect.any(String),
+    });
+    expect(Date.parse(vendorConfig.tokenExpiresAt)).toBeGreaterThanOrEqual(before + 3_300_000);
+    expect(Date.parse(vendorConfig.tokenExpiresAt)).toBeLessThanOrEqual(Date.now() + 3_300_000);
   });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyMicrosoftOAuthFailure,
+  normalizeMicrosoftOAuthFailure,
+  normalizeMicrosoftTokenRequestFailure,
   describeMicrosoftOAuthFailureForMailboxFlow,
   extractRedirectUriFromDescription,
   MICROSOFT_OAUTH_FAILURE_ERROR_CODES,
@@ -98,5 +100,86 @@ describe('isMappedMicrosoftOAuthMessage', () => {
     expect(isMappedMicrosoftOAuthMessage('Error in createEvent: aadsts_7000215_invalid_secret: x')).toBe(false);
     expect(isMappedMicrosoftOAuthMessage('no colon')).toBe(false);
     expect(isMappedMicrosoftOAuthMessage(undefined)).toBe(false);
+  });
+});
+
+describe('normalizeMicrosoftOAuthFailure', () => {
+  const traceId = 'a26b337d-3d2c-4e83-b169-676a8d087663';
+  const correlationId = 'e6e5e632-8f9e-42a4-8849-58d07bdff076';
+
+  it('prefers the first recognized structured code over description codes', () => {
+    const result = normalizeMicrosoftOAuthFailure('exchange', {
+      error_codes: [1234567, {}, '7000222', 50020],
+      error_description: `AADSTS50011: private text https://provider.example/secret\nTrace ID: ${traceId}`,
+      correlation_id: correlationId.toUpperCase(),
+      trace_id: 'fake-id-secret',
+    }, { status: 401 });
+    expect(result).toEqual({
+      code: 'aadsts_7000222_expired_secret', kind: 'expired_client_secret',
+      message: describeMicrosoftOAuthFailureForMailboxFlow('expired_client_secret'), status: 401,
+      support: { aadstsCode: 7000222, traceId, correlationId },
+    });
+  });
+
+  it('maps seven-digit description codes and preserves known consent codes', () => {
+    expect(normalizeMicrosoftOAuthFailure('authorize', {
+      error_description: 'AADSTS1234567 followed by AADSTS7000215',
+    })).toMatchObject({ code: 'aadsts_7000215_invalid_secret', support: { aadstsCode: 7000215 } });
+    for (const input of [{ error: 'consent_required' }, { error_codes: [65001] }, { error_codes: [90094] }]) {
+      expect(normalizeMicrosoftOAuthFailure('authorize', input).code).toBe('pending_admin_consent');
+    }
+  });
+
+  it('returns at most one bounded numeric code and one full GUID per labeled field', () => {
+    const result = normalizeMicrosoftOAuthFailure('authorize', {
+      error_codes: [999999999, -50011, '5e4', 1234567, ...Array(100).fill(7000222)],
+      error_description: `Trace ID: ${traceId}extra\nCorrelation ID: ${correlationId}`,
+      trace_id: `https://provider.example/${traceId}`,
+      correlation_id: `${correlationId}/secret`,
+    });
+    expect(result.support).toEqual({ aadstsCode: 7000222, correlationId });
+    const unknown = normalizeMicrosoftOAuthFailure('authorize', {
+      error_codes: [...Array(32).fill(1234567), 50011],
+      error: 'secret-oauth-code',
+      error_description: 'AADSTS12345678 \nTrace ID: 123-456-789',
+    });
+    expect(unknown).toEqual({
+      code: 'microsoft_authorization_failed',
+      message: 'Microsoft authorization failed. Start authorization again from the mailbox form.',
+      support: { aadstsCode: 1234567 },
+    });
+  });
+
+  it.each([undefined, null, '<html>private body</html>', [], { error_codes: 50011, error_description: {} }])(
+    'uses a safe exchange fallback for malformed input %j', payload => {
+      expect(normalizeMicrosoftOAuthFailure('exchange', payload, { status: '400-secret' })).toEqual({
+        code: 'token_exchange_failed',
+        message: 'Microsoft authorization failed. Start authorization again from the mailbox form.',
+        support: {},
+      });
+    }
+  );
+
+  it.each([70008, 70043, 700082, 700084, 50173])('gives refresh-specific reconnect guidance for AADSTS%s', code => {
+    const payload = { error: 'invalid_grant', error_codes: [code] };
+    expect(normalizeMicrosoftOAuthFailure('refresh', payload)).toMatchObject({
+      code: 'microsoft_refresh_grant_invalid', message: expect.stringContaining('Reconnect'),
+      kind: 'refresh_grant_invalid', support: { aadstsCode: code },
+    });
+    expect(normalizeMicrosoftOAuthFailure('exchange', payload).code).toBe('token_exchange_failed');
+  });
+
+  it('returns retry guidance for network errors, rate limits and transient service failures', () => {
+    const error = Object.assign(new Error('https://provider.example/private-request'), {
+      config: { data: 'client_secret=fake-secret' },
+    });
+    const result = normalizeMicrosoftTokenRequestFailure('refresh', error);
+    expect(result).toEqual({
+      code: 'microsoft_oauth_temporarily_unavailable', kind: 'transient',
+      message: 'Microsoft could not complete the request. Try again in a few minutes.', support: {},
+    });
+    for (const status of [408, 429, 500, 503]) {
+      expect(normalizeMicrosoftOAuthFailure('refresh', 'private body', { status })).toEqual({ ...result, status });
+    }
   });
 });

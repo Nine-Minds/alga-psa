@@ -445,7 +445,7 @@ export function CalendarIntegrationsSettings() {
                               className="mt-2"
                               id={`calendar-provider-${index}-status-error`}
                             >
-                              <AlertDescription>
+                              <AlertDescription className="whitespace-pre-line">
                                 {provider.error_message}
                               </AlertDescription>
                             </Alert>

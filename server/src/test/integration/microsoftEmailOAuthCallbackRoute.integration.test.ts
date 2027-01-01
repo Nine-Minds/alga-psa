@@ -55,6 +55,10 @@ const appSecrets = new Map<string, string>();
 
 const capturedAdapterConfigs: any[] = [];
 const deletedSubscriptions: string[] = [];
+const reconcileProviderMessages = vi.fn(async (_params: { providerId: string; tenant: string; since: Date }) => ({
+  queuedMessages: 0,
+  moreRemaining: false,
+}));
 const usePollingDeliveryCalls: Array<{ providerId: string; tenant: string; reason: string }> = [];
 let registerWebhookCalls = 0;
 let isSharedMailbox = false;
@@ -115,17 +119,8 @@ vi.mock('@alga-psa/core/secrets', () => ({
   }),
 }));
 
-vi.mock('axios', () => ({
-  default: {
-    post: async () => ({
-      data: {
-        access_token: 'new-access-token',
-        refresh_token: 'new-refresh-token',
-        expires_in: 3600,
-      },
-    }),
-  },
-}));
+const tokenPost = vi.hoisted(() => vi.fn());
+vi.mock('axios', () => ({ default: { post: tokenPost } }));
 
 vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter')>();
@@ -201,6 +196,7 @@ vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', async
 vi.mock('@alga-psa/shared/services/email/EmailWebhookMaintenanceService', () => ({
   EmailWebhookMaintenanceService: class {
     async recordWebhookDeliveryMode() {}
+    reconcileProviderMessages = reconcileProviderMessages;
     async usePollingDelivery(params: { providerId: string; tenant: string; reason: string }) {
       usePollingDeliveryCalls.push(params);
       const nextProbeAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -372,7 +368,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
   beforeAll(async () => {
     wireLocalTestDbEnv();
 
-    testDb = await createTestDbConnection();
+    testDb = await createTestDbConnection({ recreate: false });
     testTenant = uuidv4();
     sessionUserId = uuidv4();
     await tenantFixtureTable().insert({
@@ -397,6 +393,10 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
   }, 30_000);
 
   beforeEach(() => {
+    tokenPost.mockReset().mockResolvedValue({
+      data: { access_token: 'new-access-token', refresh_token: 'new-refresh-token', expires_in: 3600 },
+    });
+    reconcileProviderMessages.mockClear();
     capturedAdapterConfigs.length = 0;
     deletedSubscriptions.length = 0;
     usePollingDeliveryCalls.length = 0;
@@ -516,6 +516,106 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     });
   });
 
+  it('writes safe OAuth guidance and references, then recovers an authorization-paused mailbox', async () => {
+    const providerId = await seedProvider({});
+    const pausedAt = new Date();
+    await tenantTable('email_providers').where({ id: providerId }).update({
+      inbound_paused_at: pausedAt,
+      inbound_pause_reason: 'auth_failure',
+      inbound_auth_failure_count: 3,
+    });
+    await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).update({
+      last_callback_diagnostic: JSON.stringify({ status: 'stale-diagnostic' }),
+    });
+
+    const traceId = uuidv4();
+    const correlationId = uuidv4();
+    const fakeDescription = "private-description redirect URI 'https://provider.example/fake-url-secret'";
+    const redirectState = await signAndStoreState({ purpose: 'reconnect', providerId });
+    const exchangeState = await signAndStoreState({ purpose: 'reconnect', providerId });
+    const fallbackState = await signAndStoreState({ purpose: 'reconnect', providerId });
+    const logs = (['error', 'warn', 'log', 'info'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => undefined));
+    const checkFailure = async (payload: Record<string, unknown>, code: string, message: RegExp, reference = '') => {
+      expect(payload).toMatchObject({
+        type: 'oauth-callback', provider: 'microsoft', success: false, error: code,
+        errorDescription: expect.stringMatching(message),
+      });
+      const provider = await readProviderStatus(providerId);
+      expect(provider.status).toBe('error');
+      expect(provider.error_message).toBe(`${code}: ${payload.errorDescription}${reference}`);
+      const emitted = JSON.stringify([payload, provider.error_message, logs.flatMap(spy => spy.mock.calls)]);
+      for (const secret of [
+        'private-description', 'fake-url-secret', 'fake-id-secret', 'fake-auth-code', 'fake-provider-code',
+        'fake-token-secret', 'profile-secret-value', redirectState, exchangeState, fallbackState,
+      ]) expect(emitted).not.toContain(secret);
+      return provider;
+    };
+
+    try {
+      const redirect = await invokeCallback({
+        state: redirectState,
+        error: 'fake-provider-code',
+        error_description: `AADSTS50011: ${fakeDescription}\nTrace ID: ${traceId}`,
+        correlation_id: `${correlationId}-fake-id-secret`,
+      });
+      expect(redirect.payload.support).toEqual({ aadstsCode: 50011, traceId });
+      const afterRedirect = await checkFailure(redirect.payload, 'aadsts_50011_redirect_uri', /Web redirect URIs/,
+        ` (Microsoft reference: AADSTS50011, Trace ID: ${traceId})`);
+
+      const tampered = await invokeCallback({ error: 'fake-provider-code', state: redirectState + 'fake-token-secret' });
+      expect(tampered.payload.error).toBe(MICROSOFT_EMAIL_ISSUER_ERRORS.INVALID_STATE);
+      await invokeCallback({ error: 'fake-provider-code', state: redirectState });
+      expect(await readProviderStatus(providerId)).toEqual(afterRedirect);
+
+      tokenPost.mockImplementationOnce(async (_url, data) => {
+        expect(new URLSearchParams(data).get('code')).toBe('fake-auth-code');
+        throw Object.assign(new Error('fake-token-secret'), {
+          config: { data },
+          response: { status: 401, data: {
+            error: 'invalid_client', error_codes: [7000222],
+            error_description: `AADSTS50011: ${fakeDescription}`, trace_id: 'fake-id-secret', correlation_id: correlationId,
+          } },
+        });
+      });
+      const exchange = await invokeCallback({ code: 'fake-auth-code', state: exchangeState });
+      expect(exchange.payload.support).toEqual({ aadstsCode: 7000222, correlationId });
+      await checkFailure(exchange.payload, 'aadsts_7000222_expired_secret', /create a new secret in Azure/i,
+        ` (Microsoft reference: AADSTS7000222, Correlation ID: ${correlationId})`);
+
+      tokenPost.mockRejectedValueOnce({
+        response: { status: 400, data: { error: 'fake-provider-code', error_description: fakeDescription } },
+        config: { data: 'client_secret=fake-token-secret' },
+      });
+      const fallback = await invokeCallback({ code: 'fake-auth-code', state: fallbackState });
+      await checkFailure(fallback.payload, 'token_exchange_failed', /Start authorization again/);
+      expect((await readProviderRow(providerId)).refresh_token).toBe('old-refresh');
+
+      isSharedMailbox = true;
+      const freshState = await signAndStoreState({ purpose: 'reconnect', providerId });
+      const recovered = await invokeCallback({ code: 'fresh-code', state: freshState });
+      expect(recovered.payload.success).toBe(true);
+      expect(reconcileProviderMessages).toHaveBeenCalledWith(expect.objectContaining({
+        providerId, tenant: testTenant, since: pausedAt,
+      }));
+      expect(usePollingDeliveryCalls).toHaveLength(1);
+      expect(registerWebhookCalls).toBe(0);
+      expect(await readProviderRow(providerId)).toMatchObject({
+        refresh_token: 'new-refresh-token',
+        access_token: 'new-access-token',
+        webhook_subscription_id: null,
+        delivery_mode: 'polling',
+        last_callback_diagnostic: null,
+      });
+      expect(await readProviderStatus(providerId)).toMatchObject({
+        status: 'connected', error_message: null,
+        inbound_paused_at: null, inbound_pause_reason: null, inbound_auth_failure_count: 0,
+      });
+    } finally {
+      logs.forEach(spy => spy.mockRestore());
+    }
+  });
+
   describe('blocker 1: Microsoft-error callbacks are fully guarded', () => {
     it('does not log authorization code, signed state or provider error description on denial', async () => {
       const providerId = await seedProvider({});
@@ -615,17 +715,21 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
         })
         .onConflict('tenant')
         .ignore();
-      const state = await signAndStoreState({ purpose: 'reconnect', providerId, tenant: otherTenant });
+      try {
+        const state = await signAndStoreState({ purpose: 'reconnect', providerId, tenant: otherTenant });
 
-      const { payload } = await invokeCallback({ error: 'access_denied', state }, {
-        user_id: sessionUserId,
-        tenant: testTenant,
-      });
-      expect(payload.success).toBe(false);
+        const { payload } = await invokeCallback({ error: 'access_denied', state }, {
+          user_id: sessionUserId,
+          tenant: testTenant,
+        });
+        expect(payload.success).toBe(false);
 
-      const provider = await readProviderStatus(providerId);
-      expect(provider.status).toBe('connected');
-      expect(provider.error_message).toBeNull();
+        const provider = await readProviderStatus(providerId);
+        expect(provider.status).toBe('connected');
+        expect(provider.error_message).toBeNull();
+      } finally {
+        await tenantFixtureTable().where('tenant', otherTenant).delete();
+      }
     });
 
     it('a replayed error callback (nonce already consumed) does not write again', async () => {
