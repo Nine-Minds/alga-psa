@@ -131,7 +131,7 @@ describe('permission catalog synchronization integration', () => {
       .orderBy(['role_id', 'permission_id']);
     const originalGrants = await grants();
 
-    const migration = require('../../../migrations/20261228120000_refresh_invoice_permission_descriptions.cjs');
+    const migration = require('../../../migrations/20270101001200_refresh_invoice_permission_descriptions.cjs');
     await migration.up(ctx.db);
     await migration.up(ctx.db);
 
