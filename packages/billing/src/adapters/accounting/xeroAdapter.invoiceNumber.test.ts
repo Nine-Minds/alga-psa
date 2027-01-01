@@ -306,14 +306,15 @@ describe('XeroAdapter number source of a delegated-tax draft before its first ex
     expect(payload.numberSource).toBe('alga');
   });
 
-  it('re-decides a stale pending mark left by an attempt that never reached Xero', async () => {
+  it('keeps an unmapped pending mark and flags it for the Xero lookup when the setting is now off', async () => {
     numberSource.resolve.mockResolvedValue('alga');
     const lines = seed('PROV-000009', '77', 'pending_external', { finalized_at: null, tax_source: 'pending_external' });
     const { XeroAdapter } = await import('./xeroAdapter');
     const payload = (await new XeroAdapter().transform(context(lines))).documents[0].payload as any;
     expect(numberSource.resolve).toHaveBeenCalledTimes(1);
-    expect(payload.numberSource).toBe('alga');
-    expect(payload.invoice.invoiceNumber).toBe('PROV-000009');
+    expect(payload.numberSource).toBe('pending_external');
+    expect(payload.invoice.invoiceNumber).toBeNull();
+    expect(payload.useAlgaNumberIfNotInXero).toBe(true);
   });
 
   it.each([

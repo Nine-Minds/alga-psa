@@ -6,8 +6,18 @@ const state = vi.hoisted(() => ({ references: [] as any[], redactedFields: [] as
 vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_db: any, work: any) => work({}),
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
-    const builder: any = { where: () => builder, whereIn: (_field: string, ids: string[]) => { state.taskIds = ids; return builder; }, orderBy: () => builder, limit: () => builder,
-      first: async () => ({ client_name: 'Acme' }), select: async () => name === 'project_tasks as task' ? state.taskIds.map(task_id => ({ task_id })) : name === 'co_managed_project_task_references' ? state.references : [] };
+    let after = '', limit = Infinity;
+    const builder: any = {
+      where: (field: unknown, operator: unknown, value: string) => {
+        if (field === 'reference_id' && operator === '>') after = value;
+        return builder;
+      },
+      whereIn: (_field: string, ids: string[]) => { state.taskIds = ids; return builder; },
+      orderBy: () => builder, limit: (size: number) => { limit = size; return builder; },
+      first: async () => ({ client_name: 'Acme' }),
+      select: async () => name === 'project_tasks as task' ? state.taskIds.map(task_id => ({ task_id }))
+        : name === 'co_managed_project_task_references' ? state.references.filter(row => row.reference_id > after).slice(0, limit) : [],
+    };
     return builder;
   } }),
 }));
@@ -49,13 +59,12 @@ describe('listCoManagedAssignedTasks redaction', () => {
     const [row] = (await listCoManagedAssignedTasks({} as any, actor)).rows;
     expect(row).toMatchObject({ taskName: 'Task 1', projectName: null, organizationName: null, assigneeName: 'Alex', assignedToMe: true });
   });
-  it('redactions change neither row count nor cursor', async () => {
+  it('drops fully redacted rows and their cursors', async () => {
     const plain = await listCoManagedAssignedTasks({} as any, actor, { limit: 1 });
     state.redactedFields = ['*'];
     const redacted = await listCoManagedAssignedTasks({} as any, actor, { limit: 1 });
-    expect(redacted.rows).toHaveLength(plain.rows.length);
-    expect(redacted.next).toEqual(plain.next);
-    expect(redacted.rows[0]).toMatchObject({ taskName: null, assigneeName: null, taskId: U(201) });
+    expect(plain.next).toEqual({ referenceId: U(101) });
+    expect(redacted).toEqual({ rows: [], next: null });
   });
   it('still drops a denied row', async () => {
     state.denied.add(U(201));

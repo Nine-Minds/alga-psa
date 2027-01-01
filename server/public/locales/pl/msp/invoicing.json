@@ -3226,6 +3226,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Sformatowany opis zgłoszenia",
         "description": "Ustrukturyzowany opis zgłoszenia dla elementów tekstu sformatowanego na całostronicowych kartach pracy klienta."
+      },
+      "label_ownershipNote": {
+        "label": "Informacja o własności",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
@@ -3891,7 +3895,8 @@
       "missingFieldNamed": "Brakuje wymaganego pola faktury: {{field}}.",
       "billingProfileUnavailable": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta.",
       "deleteNotDraft": "Można usuwać tylko faktury robocze; zamiast tego unieważnij fakturę.",
-      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami."
+      "deleteHasPayments": "Nie można usunąć faktur z zarejestrowanymi płatnościami.",
+      "linkedAdjustmentSource": "Dla tej faktury zarejestrowano zwrot AlgaPay. Nie można cofnąć jej zatwierdzenia ani jej usunąć."
     },
     "billingCycle": {
       "notFoundRefresh": "Nie znaleziono cyklu rozliczeniowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
@@ -3939,7 +3944,9 @@
       "paymentsRecordedMixed": "Wycofaj płatności na tej fakturze ({{sources}}) przed jej anulowaniem.",
       "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem.",
       "activeAttemptReservation": "Dla tej faktury trwa próba pobrania płatności przez AlgaPay. Przed anulowaniem poczekaj na jej zakończenie i uzgodnienie.",
-      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem."
+      "remoteAlreadySettled": "Ta faktura została już rozliczona w AlgaPay. Uzgodnij płatność przed anulowaniem.",
+      "linkedRefundNote": "Ta faktura korygująca dokumentuje korektę zwrotu AlgaPay. Nie można jej anulować, usunąć, cofnąć jej zatwierdzenia ani zmienić.",
+      "linkedAdjustmentSource": "Dla tej faktury korekta zwrotu AlgaPay jest zaksięgowana lub nadal w toku. Anulowanie spowodowałoby dwukrotne uwzględnienie zwrotu."
     },
     "reversePayment": {
       "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",

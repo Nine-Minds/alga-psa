@@ -615,7 +615,7 @@
     "id": "F069",
     "area": "Board policy",
     "description": "Pro: a board option, off by default, applies the existing reopen policy to email conversations",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
