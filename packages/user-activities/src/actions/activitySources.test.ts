@@ -35,7 +35,9 @@ import {
   fetchUserActivitiesForApi,
 } from './activityAggregationActions';
 
-vi.mock('./describableProjects', () => ({ describableProjectIds: vi.fn(async () => new Set<string>()) }));
+vi.mock('./describableProjects', () => ({
+  listedProjectAccess: vi.fn(async () => ({ openable: new Set<string>(), describable: new Set<string>() })),
+}));
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';

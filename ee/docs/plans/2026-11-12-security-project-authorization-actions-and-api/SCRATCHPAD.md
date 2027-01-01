@@ -906,7 +906,7 @@ Started at `cc1ce38466`. `main` was merged once at `afbde5aefe`.
 - **Template checklist reads** require `project:read`.
 - **Dispatch and schedule lookups.** Someone who can open the project gets the task with hidden fields removed. A user who is an assignee on a schedule entry for the task, and cannot open the project, gets task name, project name, client, start date, due date and status (`lib/projectTaskAccess.ts`). Anyone else gets the same answer as for a missing task. Time entry prefill does not read these lookups.
 - **Project tags** use the same decision and lock order as task tags (`projectTaskTagAccess.ts`): reading takes project read, changing takes project update. Ticket, client and contact tagging keep their rules.
-- **My Activities.** A listed task carries its description only when the reader can open its project and no rule hides the description. The decision is the reader's, once per project, and description search follows it. Cache keys include the reader.
+- **My Activities.** A listed task of a project the reader cannot open shows the basic details (task name, project, client, dates and status) with the identifiers the list needs, and a neutral priority tier; priority filtering and sorting use what is shown. Where the reader can open the project and a rule hides the description, only the description is left out. The decision is the reader's, once per project, and description search follows it. Cache keys include the reader.
 - **Release note:** `RELEASE_NOTES.md` in this folder.
 
 ### Decisions applied
@@ -925,6 +925,8 @@ Run on the final code of this round, without starting the application or switchi
 - The new refusal cases fail when their source change is removed.
 - Typecheck: server and each touched package. Build: authorization, auth, projects, tags, reference data, opportunities, billing, types. `test:nx` 19; no new circular dependencies; `test:i18n` passed.
 - Not verified: no live application check this round; the full community production build. The scheduling package has no working build configuration.
+
+After the My Activities basic-details change: mutation suite 761; user activities 359 passed, 1 skipped, the same two files not loading locally; activities API integration 47; product and coverage contracts 776; release note contract 6; typechecks for server, projects and user activities pass. The new basic-details and priority cases fail without the source change. The figures above for other suites were not rerun.
 
 ## Current open items
 

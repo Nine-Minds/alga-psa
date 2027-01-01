@@ -9,7 +9,8 @@
 - **Shared project and task status lists** need Project: Update to change. Changing a status that several projects use,
   from one project, needs edit access to all of them.
 - **Dispatch and schedule details** need Project: Read and access to the project. A technician booked on a task without
-  that access sees only its name, project, client, dates and status. **My Activities** leaves out its description.
+  that access sees only its name, project, client, dates and status. **My Activities** shows the same basic
+  details for it.
 - **Creating a project** is refused if you fill in a field your rules hide from you. The access rule has to change.
 - **Winning a deal with a project template** needs Project: Create, access to the client and no hidden fields filled in.
 - **Materials through connected apps** need Project: Update on that project. Adding or removing them from billing

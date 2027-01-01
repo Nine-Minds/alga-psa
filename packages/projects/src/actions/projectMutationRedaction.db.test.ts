@@ -4490,32 +4490,101 @@ describe('project authorization acceptance against persisted records', () => {
       const f = await apiFixture(` activities ${label}`);
       testState.permissions = new Set(['project:read', 'user_schedule:read_all']);
       const word = randomUUID().slice(0, 8);
+      const priorityId = randomUUID();
+      await trx()('priorities').insert({
+        tenant, priority_id: priorityId, priority_name: 'High', color: '#ff0000', order_number: 7,
+        item_type: 'project_task', created_by: f.userId,
+      });
       for (const [taskId, prefix] of [[f.taskId, 'open'], [f.foreignTaskId, 'closed']] as const) {
         await trx()('project_tasks').where({ tenant, task_id: taskId }).update({
           task_name: `${prefix}-name-${word}`, description: `${prefix}-notes-${word}`, description_rich_text: null,
-          assigned_to: f.userId,
+          assigned_to: f.userId, wbs_code: `${prefix}-wbs-${word}`, estimated_hours: 8, actual_hours: 3,
+          priority_id: priorityId, due_date: '2027-03-04',
         });
+        const task = await trx()('project_tasks').where({ tenant, task_id: taskId }).first('phase_id');
+        await trx()('project_phases').where({ tenant, phase_id: task.phase_id }).update({ phase_name: `${prefix}-phase-${word}` });
       }
       const reader = { user_id: f.userId, user_type: 'internal', roles: [] };
-      return { ...f, word, reader };
+      return { ...f, word, reader, priorityId };
     }
     type Fixture = Awaited<ReturnType<typeof listFixture>>;
 
-    /** What `reader` is told of the fixture's tasks on `targetUserId`'s list, by task. */
-    async function listed(f: Fixture, reader: Fixture['reader'], search?: string, targetUserId = f.userId) {
+    /** The fixture's tasks as `reader` is given them from `targetUserId`'s list, by task. */
+    async function rows(f: Fixture, reader: Fixture['reader'], filters: Record<string, unknown> = {}) {
       testState.user = reader;
       const result = await fetchUserActivitiesForApi(reader, tenant, {
-        types: ['projectTask' as never], targetUserId, ...(search ? { search } : {}),
+        types: ['projectTask' as never], targetUserId: f.userId, ...filters,
       }, 1, 100);
       return Object.fromEntries(result.activities.filter((activity) => activity.title.endsWith(f.word))
-        .map((activity) => [activity.title.split('-')[0], activity.description ?? null]));
+        .map((activity) => [activity.title.split('-')[0], activity as unknown as Record<string, unknown>]));
+    }
+    /** The same, reduced to each task's description. */
+    async function listed(f: Fixture, reader: Fixture['reader'], search?: string) {
+      const found = await rows(f, reader, search ? { search } : {});
+      return Object.fromEntries(Object.entries(found).map(([task, row]) => [task, row.description ?? null]));
+    }
+    const withheld = ['phaseName', 'wbsCode', 'estimatedHours', 'actualHours', 'priorityName', 'priorityColor'];
+    function expectBasicDetailsOnly(row: Record<string, unknown>) {
+      for (const field of [...withheld, 'description']) expect(row[field], field).toBeUndefined();
+      expect(row).toMatchObject({
+        priority: 'medium', projectName: expect.any(String), clientName: expect.any(String), clientId: expect.any(String),
+        dueDate: expect.stringContaining('2027-03-0'), status: expect.any(String), assignedTo: [expect.any(String)],
+      });
+    }
+    function expectEveryField(row: Record<string, unknown>, task: string, word: string) {
+      expect(row).toMatchObject({
+        priority: 'high', priorityName: 'High', priorityColor: '#ff0000', phaseName: `${task}-phase-${word}`,
+        wbsCode: `${task}-wbs-${word}`,
+      });
+      expect([Number(row.estimatedHours), Number(row.actualHours)]).toEqual([8, 3]);
     }
     const restrict = (userId: string, f: Fixture) => assignProjectRule(userId, [], [f.clientId], 'read');
 
     it('shows every description to a reader who can open both projects', async () => {
       const f = await listFixture('unrestricted');
       await expect(listed(f, f.reader)).resolves.toEqual({ open: `open-notes-${f.word}`, closed: `closed-notes-${f.word}` });
+      const found = await rows(f, f.reader, { priorityIds: [f.priorityId] });
+      expectEveryField(found.open, 'open', f.word);
+      expectEveryField(found.closed, 'closed', f.word);
       await expect(listed(f, f.reader, `closed-notes-${f.word}`)).resolves.toEqual({ closed: `closed-notes-${f.word}` });
+    });
+
+    it.each(['a record rule denies the project', 'the reader lacks project read'] as const)(
+      'gives the basic details only when %s', async reason => {
+        const f = await listFixture(`basic ${reason}`);
+        if (reason === 'a record rule denies the project') await restrict(f.userId, f);
+        else testState.permissions.delete('project:read');
+
+        const found = await rows(f, f.reader);
+        expectBasicDetailsOnly(found.closed);
+        if (reason === 'a record rule denies the project') expectEveryField(found.open, 'open', f.word);
+        else expectBasicDetailsOnly(found.open);
+      });
+
+    it.each(['a record rule denies the project', 'the reader lacks project read'] as const)(
+      'matches and orders priority by what is shown when %s', async reason => {
+        const f = await listFixture(`priority ${reason}`);
+        if (reason === 'a record rule denies the project') await restrict(f.userId, f);
+        else testState.permissions.delete('project:read');
+        const open = reason === 'a record rule denies the project' ? ['open'] : [];
+        const tasksFor = async (filters: Record<string, unknown>) => Object.keys(await rows(f, f.reader, filters)).sort();
+
+        await expect(tasksFor({ priorityIds: [f.priorityId] })).resolves.toEqual(open);
+        await expect(tasksFor({ priority: ['high'] })).resolves.toEqual(open);
+        await expect(tasksFor({ priority: ['medium'] })).resolves.toEqual(['closed', 'open'].filter((task) => !open.includes(task)));
+        // An unnamed priority sorts last in either direction.
+        for (const sortDirection of ['asc', 'desc']) {
+          const order = Object.keys(await rows(f, f.reader, { sortBy: 'priority', sortDirection }));
+          if (open.length) expect(order).toEqual(['open', 'closed']);
+        }
+      });
+
+    it('keeps every other field when a rule hides task descriptions', async () => {
+      const f = await listFixture('hidden descriptions kept fields');
+      await assignProjectRule(f.userId, ['project_tasks.description'], [f.clientId, f.foreignClientId], 'read');
+      const found = await rows(f, f.reader, { priorityIds: [f.priorityId] });
+      expectEveryField(found.open, 'open', f.word);
+      expectEveryField(found.closed, 'closed', f.word);
     });
 
     it.each(['a record rule denies the project', 'a rule hides task descriptions'] as const)(
@@ -4544,12 +4613,17 @@ describe('project authorization acceptance against persisted records', () => {
       // The owner reads first, so a cached answer of theirs would show through.
       await expect(listed(f, f.reader)).resolves.toMatchObject({ closed: `closed-notes-${f.word}` });
       await expect(listed(f, manager)).resolves.toEqual({ open: `open-notes-${f.word}`, closed: null });
+      const managed = await rows(f, manager);
+      expectEveryField(managed.open, 'open', f.word);
+      expectBasicDetailsOnly(managed.closed);
       await expect(listed(f, manager, `closed-notes-${f.word}`)).resolves.toEqual({});
 
       await trx()('authorization_bundle_assignments').where({ tenant, target_id: manager.user_id }).delete();
       await restrict(f.userId, f);
       await expect(listed(f, manager)).resolves.toMatchObject({ closed: `closed-notes-${f.word}` });
+      expectEveryField((await rows(f, manager)).closed, 'closed', f.word);
       await expect(listed(f, f.reader)).resolves.toMatchObject({ closed: null });
+      expectBasicDetailsOnly((await rows(f, f.reader)).closed);
     });
   });
 });

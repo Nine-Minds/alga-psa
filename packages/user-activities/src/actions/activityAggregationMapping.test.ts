@@ -59,7 +59,9 @@ vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({
 }));
 
 // The project decision has its own database tests; here the caller may see the fixture's project.
-vi.mock('./describableProjects', () => ({ describableProjectIds: vi.fn(async () => new Set(['project-1'])) }));
+vi.mock('./describableProjects', () => ({
+  listedProjectAccess: vi.fn(async () => ({ openable: new Set(['project-1']), describable: new Set(['project-1']) })),
+}));
 
 import { fetchProjectActivities, fetchTicketActivities } from './activityAggregationActions';
 

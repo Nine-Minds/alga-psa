@@ -41,7 +41,7 @@ import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { sortActivityResults } from '../lib/activityOrdering';
 import { activityClientIds } from '../lib/activityClientIds';
 import { applyAdHocScheduleSearch } from './adHocScheduleSearch';
-import { describableProjectIds } from './describableProjects';
+import { listedProjectAccess } from './describableProjects';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
 import { createScheduleReadCursor, readScheduleReadCursor, readScheduleReadCursorContext } from '@alga-psa/shared/utils/scheduleReadCursor';
 import { ScheduleReadLimitError } from '@alga-psa/shared/utils/recurrenceUtils';
@@ -857,11 +857,11 @@ export async function fetchProjectActivities(
     }
 
     // Query for project tasks assigned to the user
-    const { tasks, describable } = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const { tasks, openable, describable } = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
 
-      // Decided ahead of the list query, so a search matches only descriptions the caller sees.
-      const describable = await describableProjectIds(trx, tenant, caller, userId);
+      // Decided ahead of the list query, so search and priority filters match only what the caller is shown.
+      const { openable, describable } = await listedProjectAccess(trx, tenant, caller, userId);
 
       const projectTasksQuery = scopedDb.table("project_tasks")
         .select(
@@ -1051,7 +1051,8 @@ export async function fetchProjectActivities(
 
         // Apply priority filter by priority IDs if provided
         if (filters.priorityIds && filters.priorityIds.length > 0) {
-          queryBuilder.whereIn("project_tasks.priority_id", filters.priorityIds);
+          queryBuilder.whereIn("project_phases.project_id", [...openable])
+            .whereIn("project_tasks.priority_id", filters.priorityIds);
         }
 
         // Tag filter: task must have at least one of the requested tags
@@ -1077,14 +1078,15 @@ export async function fetchProjectActivities(
           });
         }
       });
-      return { tasks, describable };
+      return { tasks, openable, describable };
     });
 
     // Convert to activities
     const activities = tasks.map((task: any) => {
-      // Map priority from project task to ActivityPriority
+      const canOpen = openable.has(task.project_id);
+      // Map priority from project task to ActivityPriority. A project the caller cannot open gives the neutral tier.
       let priority: ActivityPriority;
-      switch (task.priority_name?.toLowerCase()) {
+      switch (canOpen ? task.priority_name?.toLowerCase() : undefined) {
         case 'high':
         case 'urgent':
         case 'critical':
@@ -1098,6 +1100,18 @@ export async function fetchProjectActivities(
           priority = ActivityPriority.MEDIUM;
       }
 
+      // Shown only to a caller who can open the project; the rest of the row is its basic details and identifiers.
+      const projectDetails = canOpen
+        ? {
+            priorityName: task.priority_name || undefined,
+            priorityColor: task.priority_color || undefined,
+            phaseName: task.phase_name,
+            estimatedHours: task.estimated_hours || undefined,
+            actualHours: task.actual_hours || undefined,
+            wbsCode: task.wbs_code,
+          }
+        : {};
+
       return {
         id: task.task_id,
         title: task.task_name,
@@ -1110,8 +1124,7 @@ export async function fetchProjectActivities(
         // A task is effectively closed when its own status is closed OR its project is closed.
         isClosed: Boolean(task.is_closed) || Boolean(task.project_is_closed),
         priority,
-        priorityName: task.priority_name || undefined,
-        priorityColor: task.priority_color || undefined,
+        ...projectDetails,
         dueDate: toIsoOrNull(task.due_date) ?? undefined,
         assignedTo: task.assigned_to ? [task.assigned_to] : [],
         sourceId: task.task_id,
@@ -1121,11 +1134,7 @@ export async function fetchProjectActivities(
         projectName: task.project_name,
         clientId: task.client_id || undefined,
         clientName: task.client_name || undefined,
-        phaseName: task.phase_name,
         statusMappingId: task.project_status_mapping_id,
-        estimatedHours: task.estimated_hours || undefined,
-        actualHours: task.actual_hours || undefined,
-        wbsCode: task.wbs_code,
         actions: [
           { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
