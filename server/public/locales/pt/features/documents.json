@@ -331,7 +331,8 @@
     "edit": "Editar",
     "upload": "Enviar",
     "closePreview": "Fechar prévia",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Fechar"
   },
   "card": {
     "noDate": "Sem data",

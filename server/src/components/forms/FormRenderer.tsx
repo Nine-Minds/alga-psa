@@ -34,7 +34,6 @@ import {
 
 export interface FormRendererLabels {
   selectPlaceholder: string;
-  datePlaceholder: string;
   /** Shown instead of an input for a question whose type this build does not support. */
   unsupportedField?: string;
   /** Appended to a label to mark it required, e.g. "Full name *". */
@@ -246,7 +245,6 @@ export function FormRenderer({
           describedBy={describedBy}
           labels={{
             selectPlaceholder: labels.selectPlaceholder,
-            datePlaceholder: labels.datePlaceholder,
           }}
         />
         {errorText ? (

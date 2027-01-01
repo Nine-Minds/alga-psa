@@ -449,9 +449,6 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               id="next-maintenance"
               value={nextMaintenance}
               onChange={setNextMaintenance}
-              placeholder={t('createMaintenanceScheduleDialog.placeholders.nextMaintenanceDate', {
-                defaultValue: 'Select date'
-              })}
               className="mt-label"
               required
             />
