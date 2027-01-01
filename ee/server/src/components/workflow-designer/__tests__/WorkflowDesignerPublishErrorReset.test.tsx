@@ -12,7 +12,9 @@ const {
   updateWorkflowDefinitionDraftActionMock,
   updateWorkflowDefinitionMetadataActionMock,
   toastErrorMock,
+  toastSuccessMock,
 } = vi.hoisted(() => ({
+  toastSuccessMock: vi.fn(),
   updateWorkflowDefinitionMetadataActionMock: vi.fn(),
   toastErrorMock: vi.fn(),
   getCurrentUserMock: vi.fn(),
@@ -34,7 +36,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('react-hot-toast', () => ({
-  toast: { success: vi.fn(), error: (...args: unknown[]) => toastErrorMock(...args) },
+  toast: { success: (...args: unknown[]) => toastSuccessMock(...args), error: (...args: unknown[]) => toastErrorMock(...args) },
 }));
 
 vi.mock('@hello-pangea/dnd', () => ({
@@ -214,6 +216,7 @@ vi.mock('../WorkflowActionInputSection', () => ({ WorkflowActionInputSection: ()
 vi.mock('../WorkflowActionInputFixedPicker', () => ({ WorkflowActionInputFixedPicker: () => <div /> }));
 
 import WorkflowDesigner from '../WorkflowDesigner';
+import { workflowDraftBackupKey } from '../workflowDraftBackup';
 
 const WORKFLOW_ID = 'wf-publish-error-reset';
 const EMPTY_EXPR_MESSAGE = 'Expression is empty. Pick a source field or enter an expression.';
@@ -269,6 +272,7 @@ describe('WorkflowDesigner publish error reset', () => {
     updateWorkflowDefinitionMetadataActionMock.mockReset();
     updateWorkflowDefinitionMetadataActionMock.mockResolvedValue({});
     toastErrorMock.mockReset();
+    toastSuccessMock.mockReset();
     window.localStorage.clear();
   });
 
@@ -420,5 +424,51 @@ describe('WorkflowDesigner publish error reset', () => {
     // stays disabled until the page is reloaded.
     await waitFor(() => expect(publishButton()).toBeEnabled());
     expect(publishButton()).not.toHaveAttribute('title');
+  });
+
+  const REFUSAL = 'A selected tag no longer exists.';
+  const backup = () => window.localStorage.getItem(workflowDraftBackupKey(WORKFLOW_ID));
+
+  async function editName() {
+    render(<WorkflowDesigner mode="editor-designer" workflowId={WORKFLOW_ID} />);
+    await waitFor(() => expect(publishButton()).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Workflow name'), { target: { value: 'Unsaved name' } });
+    // The local backup is written shortly after an edit.
+    await waitFor(() => expect(backup()).toContain('Unsaved name'), { timeout: 3000 });
+  }
+
+  it.each([
+    ['save', 'Save draft', updateWorkflowDefinitionDraftActionMock],
+    ['publish', 'Publish', publishWorkflowDefinitionActionMock],
+  ])('shows why a %s was refused, and keeps the edits and their local backup', async (_name, button, action) => {
+    action.mockResolvedValue({ actionError: REFUSAL, messageKey: 'msp/workflows:serverErrors.tagDefinitionDeleted' });
+    await editName();
+
+    fireEvent.click(screen.getByRole('button', { name: button }));
+
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith(REFUSAL));
+    await waitFor(() => expect(publishButton()).toBeEnabled());
+    expect(toastSuccessMock).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Unsaved name');
+    expect(backup()).toContain('Unsaved name');
+  });
+
+  it('translates the tag target mismatch that publish validation reports', async () => {
+    publishWorkflowDefinitionActionMock.mockResolvedValue({
+      ok: false,
+      errors: [{
+        severity: 'error', stepPath: 'root.steps[0]', stepId: 'if-1',
+        code: 'WORKFLOW_TAG_TARGET_MISMATCH', message: 'untranslated server text',
+      }],
+      warnings: [],
+    });
+    render(<WorkflowDesigner mode="editor-designer" workflowId={WORKFLOW_ID} />);
+    await waitFor(() => expect(publishButton()).toBeEnabled());
+
+    fireEvent.click(publishButton());
+
+    // The translation mock reads the shipped English bundle, which differs from the server's text here.
+    await waitFor(() => expect(publishButton()).toHaveAttribute('title', expect.stringContaining('Remove and re-add')));
+    expect(screen.queryByText('untranslated server text')).not.toBeInTheDocument();
   });
 });

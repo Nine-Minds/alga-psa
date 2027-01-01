@@ -24,7 +24,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CodeBlock } from '@alga-psa/ui/components/Code';
 import {
@@ -1166,6 +1166,10 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
         payloadSchemaRef: entry.payload_schema_ref ?? undefined,
         sourcePayloadSchemaRef: entry.payload_schema_ref ?? undefined
       });
+      if (isActionMessageError(created)) {
+        handleError(created);
+        return;
+      }
       const workflowId = (created as any)?.workflowId;
       toast.success(t('automation.eventsCatalog.toasts.workflowCreated', { defaultValue: 'Workflow created' }));
       if (workflowId) {
@@ -1182,6 +1186,10 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
     if (!confirm(t('automation.eventsCatalog.toasts.detachConfirm', { defaultValue: 'Detach this workflow from the event? This publishes a new version with the trigger removed.' }))) return;
     try {
       const res = await detachWorkflowTriggerFromEventAction({ workflowId, eventType });
+      if (isActionMessageError(res)) {
+        handleError(res);
+        return;
+      }
       if ((res as any)?.ok === false) {
         toast.error(t('automation.eventsCatalog.toasts.detachValidationFailed', { defaultValue: 'Detach failed (validation errors)' }));
         return;

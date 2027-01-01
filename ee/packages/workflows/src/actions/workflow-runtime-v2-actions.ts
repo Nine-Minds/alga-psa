@@ -127,6 +127,8 @@ import {
 import { workflowTenantDb, workflowTenantTable } from '../lib/workflowTenantDb';
 import { runWithEvaluationRequestBudget } from '@alga-psa/workflows/runtime/expressionEngine';
 import { installExpressionAdmissionTelemetry } from '../runtime/expressionAdmissionTelemetry';
+import { isActionMessageError, type ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
+import { workflowTagRefusal } from '../lib/workflowTagRefusal';
 import { consumeWorkflowSimulationQuota, WorkflowSimulationRateLimitError } from '../lib/workflowSimulationRateLimit';
 import { describeManualRunPayloadFailure, type WorkflowPayloadValidationFailure } from '../authoring/payloadIssues';
 
@@ -1615,7 +1617,8 @@ export const createWorkflowDefinitionAction = withAuth(async (user, { tenant }, 
     validated_at: new Date().toISOString(),
     created_by: user.user_id,
     updated_by: user.user_id
-  });
+  }).catch(workflowTagRefusal);
+  if (isActionMessageError(record)) return record as ActionMessageError;
 
   await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_create',
@@ -2072,7 +2075,9 @@ export const updateWorkflowDefinitionDraftAction = withAuth(async (user, { tenan
     validation_context_json: (validation as any).contextJson ?? null,
     validation_payload_schema_hash: (validation as any).payloadSchemaHash ?? null,
     validated_at: new Date().toISOString()
-  }, parsed.expectedDraftVersion !== undefined ? { expectedDraftVersion: parsed.expectedDraftVersion } : undefined);
+  }, parsed.expectedDraftVersion !== undefined ? { expectedDraftVersion: parsed.expectedDraftVersion } : undefined)
+    .catch(workflowTagRefusal);
+  if (isActionMessageError(updated)) return updated as ActionMessageError;
 
   if (!updated) {
     if (parsed.expectedDraftVersion !== undefined) {
@@ -2510,7 +2515,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
     if (err?.code === '23505' && /^workflow_definition_versions_workflow_version_unique(?:_\d+)?$/.test(err?.constraint)) {
       return throwHttpError(409, `Workflow version ${versionToPublish} already exists. Refresh and retry.`);
     }
-    throw err;
+    return workflowTagRefusal(err);
   }
 
   if (tenant && await hasWorkflowScheduleTable(knex)) {

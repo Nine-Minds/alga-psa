@@ -1728,6 +1728,8 @@
     "schedulePayloadInvalid": "Valideringen av schemats nyttolast mot arbetsflödets nyttolastschema misslyckades.",
     "processEventFailed": "Det gick inte att behandla arbetsflödeshändelsen.",
     "workflowEngineUnavailable": "Det gick inte att nå arbetsflödesmotorn. Försök igen om några minuter. Om problemet kvarstår ber du en administratör kontrollera arbetsflödestjänsten.",
+    "tagInvalidName": "Ett taggnamn är ogiltigt. Använd högst 50 tecken: bokstäver utan accenter eller prickar, siffror, blanksteg och vanliga skiljetecken.",
+    "tagDefinitionDeleted": "En vald tagg finns inte längre. Ta bort varje tagg som är märkt ”Otillgänglig tagg”, lägg till en aktuell tagg och försök igen.",
     "invalidFields": "Vissa värden är inte giltiga: {{details}}",
     "sessionExpired": "Din session har avslutats. Logga in igen och försök sedan på nytt.",
     "fieldValue": "Ett värde",

@@ -35,6 +35,27 @@ export function workflowTagTypes(actionId: string, entityType?: unknown): readon
 
 export const WORKFLOW_TAG_TARGET_MISMATCH = 'Remove and re-add the affected tags to select definitions for the current target type(s).';
 
+const WORKFLOW_TAG_ERRORS = {
+  WORKFLOW_TAG_TARGET_MISMATCH,
+  WORKFLOW_TAG_INVALID_NAME: 'A tag name isn’t valid. Use up to 50 characters: unaccented letters, numbers, spaces, and common punctuation.',
+  WORKFLOW_TAG_DEFINITION_DELETED: 'A selected tag no longer exists. Remove each tag marked “Unavailable tag”, add a current tag, and try again.',
+};
+
+export type WorkflowTagErrorCode = keyof typeof WORKFLOW_TAG_ERRORS;
+
+/** A workflow refused because of its tags. Callers branch on `code`; the message is the untranslated fallback. */
+export class WorkflowTagError extends Error {
+  constructor(readonly code: WorkflowTagErrorCode) {
+    super(WORKFLOW_TAG_ERRORS[code]);
+    this.name = 'WorkflowTagError';
+  }
+}
+
+export function isWorkflowTagError(error: unknown): error is WorkflowTagError {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    && Object.hasOwn(WORKFLOW_TAG_ERRORS, error.code);
+}
+
 export function workflowTagSelectionMatchesTypes(
   tagIds: Record<string, unknown>,
   types: readonly WorkflowTagType[],

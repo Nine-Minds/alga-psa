@@ -1,11 +1,11 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { deleteOrphanedTagDefinitions, deleteTagReferences, replaceTagReferences } from '../../models/tagReferences';
-import { TagModel, validateTagText } from '../../models/tagModel';
+import { TagModel, UnknownTagDefinitionError, validateTagText } from '../../models/tagModel';
 import type { InputMapping } from '../runtime/types';
 import {
   bindLegacyWorkflowTags, isGenericWorkflowTagAction, mapWorkflowTagArray, workflowTagArray, workflowTagBindingKey, workflowTagTypes,
-  WORKFLOW_TAG_TARGET_MISMATCH, workflowTagSelectionMatchesTypes, type WorkflowTagBindings, type WorkflowTagType,
+  WorkflowTagError, workflowTagSelectionMatchesTypes, type WorkflowTagBindings, type WorkflowTagType,
 } from '../runtime/actions/workflowTagMappings';
 import { crmTagTextSchema, workflowTagReferenceSchema } from '../runtime/actions/workflowTagValues';
 import { z } from 'zod';
@@ -40,7 +40,7 @@ export async function bindWorkflowTagSelections(
       if (typeof tag === 'string' && tag.trim()) {
         if (actionId === 'crm.tag_activity' && !crmTagTextSchema.safeParse(tag).success) continue;
         if ((actionId === 'tags.add' || actionId === 'tickets.update_fields') && !validateTagText(tag).valid) {
-          throw new Error('Invalid workflow tag name');
+          throw new WorkflowTagError('WORKFLOW_TAG_INVALID_NAME');
         }
         const key = workflowTagBindingKey(actionId, tag, inputMapping);
         if (!bindings[key]) {
@@ -66,7 +66,7 @@ export async function bindWorkflowTagSelections(
     for (const value of workflowTagArray(actionId, config.inputMapping) ?? []) {
       if (!value || typeof value !== 'object' || !('tag_ids' in value)) continue;
       const { tag_ids } = workflowTagReferenceSchema.parse(value);
-      if (!workflowTagSelectionMatchesTypes(tag_ids, types)) throw new Error(WORKFLOW_TAG_TARGET_MISMATCH);
+      if (!workflowTagSelectionMatchesTypes(tag_ids, types)) throw new WorkflowTagError('WORKFLOW_TAG_TARGET_MISMATCH');
       for (const type of types) {
         const ids = selected.get(type) ?? new Set<string>();
         ids.add(tag_ids[type]);
@@ -76,7 +76,9 @@ export async function bindWorkflowTagSelections(
   }
   const tagIds: string[] = [];
   for (const [type, ids] of [...selected.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const rows = await TagModel.getDefinitionsByIds(trx, tenant, type, [...ids], true);
+    const rows = await TagModel.getDefinitionsByIds(trx, tenant, type, [...ids], true).catch((error) => {
+      throw error instanceof UnknownTagDefinitionError ? new WorkflowTagError('WORKFLOW_TAG_DEFINITION_DELETED') : error;
+    });
     tagIds.push(...rows.map((row) => row.tag_id));
   }
   return { definition, tagIds };

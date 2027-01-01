@@ -1728,6 +1728,8 @@
     "schedulePayloadInvalid": "Die skedule se datalading voldoen nie aan die werkvloei se dataladingskema nie.",
     "processEventFailed": "Kon nie die werkvloeigebeurtenis verwerk nie.",
     "workflowEngineUnavailable": "Kon nie die werkvloeienjin bereik nie. Probeer oor ’n paar minute weer. As die probleem voortduur, vra ’n administrateur om die werkvloeidiens na te gaan.",
+    "tagInvalidName": "’n Etiketnaam is ongeldig. Gebruik hoogstens 50 karakters: letters sonder aksente, syfers, spasies en algemene leestekens.",
+    "tagDefinitionDeleted": "’n Gekose etiket bestaan nie meer nie. Verwyder elke etiket wat as “Onbeskikbare etiket” gemerk is, voeg ’n huidige etiket by en probeer weer.",
     "invalidFields": "Sommige waardes is ongeldig: {{details}}",
     "sessionExpired": "U sessie het geëindig. Meld weer aan en probeer dan weer.",
     "fieldValue": "’n Waarde",

@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "Payload harmonogramu nie przeszedł walidacji względem schematu workflow.",
     "processEventFailed": "Nie udało się przetworzyć zdarzenia workflow.",
     "workflowEngineUnavailable": "Nie można połączyć się z silnikiem workflow. Spróbuj ponownie za kilka minut. Jeśli problem się powtarza, poproś administratora o sprawdzenie usługi workflow.",
+    "tagInvalidName": "Nazwa tagu jest nieprawidłowa. Użyj maksymalnie 50 znaków: liter bez znaków diakrytycznych, cyfr, spacji i typowych znaków interpunkcyjnych.",
+    "tagDefinitionDeleted": "Wybrany tag już nie istnieje. Usuń każdy tag oznaczony jako „Niedostępny tag”, dodaj aktualny tag i spróbuj ponownie.",
     "invalidFields": "Niektóre wartości są nieprawidłowe: {{details}}",
     "sessionExpired": "Twoja sesja wygasła. Zaloguj się ponownie, a następnie spróbuj jeszcze raz.",
     "fieldValue": "Wartość",

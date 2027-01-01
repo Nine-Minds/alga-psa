@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "De planning-payload is niet gevalideerd tegen het payload-schema van de workflow.",
     "processEventFailed": "Kan de workflow-gebeurtenis niet verwerken.",
     "workflowEngineUnavailable": "De workflow-engine kon niet worden bereikt. Probeer het over een paar minuten opnieuw. Als dit blijft gebeuren, vraag dan een beheerder de workflowservice te controleren.",
+    "tagInvalidName": "Een tagnaam is niet geldig. Gebruik maximaal 50 tekens: letters zonder accenten, cijfers, spaties en gangbare leestekens.",
+    "tagDefinitionDeleted": "Een geselecteerde tag bestaat niet meer. Verwijder elke tag die is gemarkeerd als “Niet-beschikbare tag”, voeg een actuele tag toe en probeer het opnieuw.",
     "invalidFields": "Sommige waarden zijn ongeldig: {{details}}",
     "sessionExpired": "Uw sessie is beëindigd. Meld u opnieuw aan en probeer het daarna opnieuw.",
     "fieldValue": "Een waarde",

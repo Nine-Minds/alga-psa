@@ -1850,6 +1850,8 @@
     "schedulePayloadInvalid": "Il payload della pianificazione non ha superato la validazione rispetto allo schema del workflow.",
     "processEventFailed": "Impossibile elaborare l’evento del workflow.",
     "workflowEngineUnavailable": "Impossibile raggiungere il motore dei workflow. Riprova tra qualche minuto. Se il problema persiste, chiedi a un amministratore di controllare il servizio dei workflow.",
+    "tagInvalidName": "Il nome di un tag non è valido. Usa al massimo 50 caratteri: lettere senza accenti, numeri, spazi e la punteggiatura comune.",
+    "tagDefinitionDeleted": "Un tag selezionato non esiste più. Rimuovi tutti i tag contrassegnati come “Tag non disponibile”, aggiungi un tag attuale e riprova.",
     "invalidFields": "Alcuni valori non sono validi: {{details}}",
     "sessionExpired": "La tua sessione è terminata. Accedi di nuovo, poi riprova.",
     "fieldValue": "Un valore",

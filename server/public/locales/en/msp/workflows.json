@@ -1728,6 +1728,8 @@
     "schedulePayloadInvalid": "The schedule payload failed validation against the workflow payload schema.",
     "processEventFailed": "Failed to process the workflow event.",
     "workflowEngineUnavailable": "The workflow engine could not be reached. Try again in a few minutes. If this keeps happening, ask an administrator to check the workflow service.",
+    "tagInvalidName": "A tag name isn’t valid. Use up to 50 characters: unaccented letters, numbers, spaces, and common punctuation.",
+    "tagDefinitionDeleted": "A selected tag no longer exists. Remove each tag marked “Unavailable tag”, add a current tag, and try again.",
     "invalidFields": "Some values are not valid: {{details}}",
     "sessionExpired": "Your session has ended. Sign in again, then retry.",
     "fieldValue": "A value",

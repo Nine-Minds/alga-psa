@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { DragDropContext, Draggable, Droppable, DropResult, type DraggableProvided } from '@hello-pangea/dnd';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
@@ -2017,7 +2018,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const currentValidationErrors = (publishErrors.length > 0 ? publishErrors : draftValidationErrors).filter((error) => {
     if (!suppressTriggerMappingValidation) return true;
     return !(typeof error?.stepPath === 'string' && error.stepPath.startsWith('root.trigger.payloadMapping'));
-  });
+  }).map((error) => error.code === 'WORKFLOW_TAG_TARGET_MISMATCH'
+    ? { ...error, message: t('inputMappingEditor.tagTargetMismatch', { defaultValue: error.message }) }
+    : error);
   const currentValidationWarnings = (publishWarnings.length > 0 ? publishWarnings : draftValidationWarnings).filter((warning) => {
     if (!suppressTriggerMappingValidation) return true;
     return !(typeof warning?.stepPath === 'string' && warning.stepPath.startsWith('root.trigger.payloadMapping'));
@@ -3078,6 +3081,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           payloadSchemaMode: payloadSchemaModeDraft,
           pinnedPayloadSchemaRef: pinnedPayloadSchemaRefDraft ? pinnedPayloadSchemaRefDraft : undefined
         });
+        // A refusal is returned, not thrown. Stop here so the edits and their local backup survive.
+        if (isActionMessageError(data)) {
+          toast.error(data.actionError);
+          return;
+        }
         createdWorkflowId = data.workflowId;
         setActiveWorkflowId(data.workflowId);
         savedDefinition = normalizeDesignerDefinition((data.definition as WorkflowDefinition | undefined) ?? { ...normalizedDefinition, id: data.workflowId });
@@ -3097,6 +3105,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           payloadSchemaMode: payloadSchemaModeDraft,
           pinnedPayloadSchemaRef: pinnedPayloadSchemaRefDraft ? pinnedPayloadSchemaRefDraft : undefined
         });
+        if (isActionMessageError(saved)) {
+          toast.error(saved.actionError);
+          return;
+        }
         if (saved?.draft_definition) savedDefinition = normalizeDesignerDefinition(saved.draft_definition as WorkflowDefinition);
         toast.success(t('designer.toasts.saved', { defaultValue: 'Workflow saved' }));
       }
@@ -3281,6 +3293,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         version: normalizedDefinition.version,
         definition: normalizedDefinition
       });
+      if (isActionMessageError(data)) {
+        toast.error(data.actionError);
+        return;
+      }
       setPublishErrors(Array.isArray((data as any)?.errors) ? ((data as any).errors as PublishError[]) : []);
       setPublishWarnings(Array.isArray((data as any)?.warnings) ? ((data as any).warnings as PublishError[]) : []);
       if (data.ok === false) {

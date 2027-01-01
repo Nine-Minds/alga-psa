@@ -160,6 +160,12 @@ export function validateTagText(tagText: string): ValidationResult {
 // CORE TAG MODEL
 // =============================================================================
 
+export class UnknownTagDefinitionError extends Error {
+  constructor(taggedType: TagDefinition['tagged_type']) {
+    super(`Invalid ${taggedType} tag definition ID`);
+  }
+}
+
 export class TagModel {
   /**
    * Validates tag creation input
@@ -200,7 +206,7 @@ export class TagModel {
   ): Promise<TagDefinition[]> {
     const definitions = await TagModel.findDefinitionsByIds(trx, tenant, taggedType, ids, lock);
     if (definitions.length !== new Set(ids.map((id) => id.toLowerCase())).size) {
-      throw new Error(`Invalid ${taggedType} tag definition ID`);
+      throw new UnknownTagDefinitionError(taggedType);
     }
     return definitions;
   }
