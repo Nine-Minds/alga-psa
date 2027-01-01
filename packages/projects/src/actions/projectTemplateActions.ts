@@ -2171,11 +2171,13 @@ export const removeTaskAdditionalAgent = withAuth(async (
  * Get all checklist items for a template task
  */
 export const getTemplateTaskChecklistItems = withAuth(async (
-  _user,
+  user,
   { tenant },
   taskId: string
 ): Promise<IProjectTemplateChecklistItem[]> => {
   const { knex } = await createTenantKnex();
+
+  await checkPermission(user, 'project', 'read', knex);
 
   const items = await tenantScopedTable(knex, 'project_template_checklist_items', tenant)
     .where({ template_task_id: taskId })

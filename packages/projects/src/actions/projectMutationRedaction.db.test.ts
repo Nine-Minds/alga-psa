@@ -102,7 +102,7 @@ import { writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEnt
 import { updateContainer } from '@alga-psa/inventory/lib';
 import { bulkApplyTagsToEntities, findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import ProjectModel from '../models/project';
-import { applyTemplate, createTemplateFromProject } from './projectTemplateActions';
+import { applyTemplate, createTemplateFromProject, getTemplateTaskChecklistItems } from './projectTemplateActions';
 import { reorderProjectStatuses } from './projectTaskStatusActions';
 import { createStatus, updateStatus, deleteStatus } from '../../../reference-data/src/actions/status-actions/statusActions';
 import { deleteReferenceDataItem } from '../../../reference-data/src/actions/referenceDataActions';
@@ -4153,5 +4153,34 @@ describe('project authorization acceptance against persisted records', () => {
       await vi.waitFor(() => expect(publishWorkflowEvent).toHaveBeenCalledWith(
         expect.objectContaining({ eventType: 'PROJECT_TASK_UPDATED' })));
     });
+  });
+});
+
+describe('template checklist reads require project read', () => {
+  async function templateTaskWithChecklist(): Promise<string> {
+    await createInternalUser();
+    const projectId = await createProject(await createClient('Checklist template'), 'Template source');
+    const taskId = await createTask(await createPhase(projectId, 'Template phase'), 'Template task');
+    await trx()('task_checklist_items').insert({ tenant, task_id: taskId, item_name: 'Template step', order_number: 1 });
+    const templateId = await createTemplateFromProject(projectId, { template_name: `Checklist ${randomUUID()}` }) as string;
+    const task = await trx()('project_template_tasks as t')
+      .join('project_template_phases as p', function () {
+        this.on('p.template_phase_id', 't.template_phase_id').andOn('p.tenant', 't.tenant');
+      })
+      .where({ 'p.tenant': tenant, 'p.template_id': templateId })
+      .first('t.template_task_id');
+    return task.template_task_id;
+  }
+
+  it('returns the items to a caller with project read', async () => {
+    const templateTaskId = await templateTaskWithChecklist();
+    testState.permissions = new Set(['project:read']);
+    expect(await getTemplateTaskChecklistItems(templateTaskId)).toEqual([expect.objectContaining({ item_name: 'Template step' })]);
+  });
+
+  it('refuses a caller without project read', async () => {
+    const templateTaskId = await templateTaskWithChecklist();
+    testState.permissions = new Set();
+    await expect(getTemplateTaskChecklistItems(templateTaskId)).rejects.toThrow('Permission denied');
   });
 });
