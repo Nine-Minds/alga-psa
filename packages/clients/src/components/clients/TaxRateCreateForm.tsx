@@ -226,7 +226,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-start-date"
                     label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
-                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
+                    required
                     clearable
                     value={dateFromString(startDate)}
                     onChange={(date) => {
@@ -242,7 +242,6 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-end-date"
                     label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate)}

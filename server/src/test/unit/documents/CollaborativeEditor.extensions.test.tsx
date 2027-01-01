@@ -58,11 +58,11 @@ vi.mock('@tiptap/extension-collaboration-caret', () => ({
   },
 }));
 
-vi.mock('@alga-psa/ui/editor', () => ({
+// The real nodes: stored content is checked against the schema they build.
+vi.mock('@alga-psa/ui/editor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/editor')>()),
   Emoticon: { name: 'emoticon-extension' },
   createYjsProvider: (...args: unknown[]) => createYjsProviderMock(...args),
-  MentionNode: { name: 'mention-node-extension' },
-  AiResponseBlock: { name: 'ai-response-block-extension' },
   EmojiSuggestionExtension: {
     name: 'emoji-suggestion-extension',
     configure: () => ({ name: 'emoji-suggestion-extension' }),
