@@ -23,11 +23,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     }),
   };
 });
-vi.mock('@alga-psa/ui/components/DatePicker', () => ({
-  DatePicker: ({ id, onChange }: { id: string; onChange: (date: Date | undefined) => void }) => (
-    <input id={id} type="date" onChange={event => onChange(event.target.value ? new Date(event.target.value + 'T00:00:00') : undefined)} />
-  ),
-}));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children, footer }: any) => <div>{children}{footer}</div>,
   DialogContent: ({ children }: any) => <div>{children}</div>,
@@ -55,8 +50,8 @@ describe('next due date in the completion dialog', () => {
       <MaintenanceCompletionDialog occurrence={occurrence} isOpen onClose={vi.fn()} onComplete={onComplete} idPrefix="test" />,
     );
     const date = container.querySelector('#test-maintenance-performed-date')!;
-    fireEvent.change(date, { target: { value: '2026-12-24' } });
     fireEvent.change(date, { target: { value: '' } });
+    fireEvent.blur(date);
     fireEvent.submit(container.querySelector('form')!);
     expect(onComplete).not.toHaveBeenCalled();
     expect(container.querySelector('[data-field-link]')?.textContent).toBe('Performed date');
@@ -85,7 +80,7 @@ describe('performed date', () => {
     language.current = 'en';
     const onComplete = vi.fn().mockResolvedValue(undefined);
     render(<MaintenanceCompletionDialog occurrence={occurrence} isOpen onClose={vi.fn()} onComplete={onComplete} idPrefix="test" />);
-    const performed = screen.getByLabelText('Performed date');
+    const performed = screen.getByRole('combobox', { name: 'Performed date' });
     const complete = screen.getByRole('button', { name: 'Complete' });
 
     fireEvent.change(performed, { target: { value: '' } });
