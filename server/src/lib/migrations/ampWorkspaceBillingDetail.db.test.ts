@@ -268,7 +268,7 @@ describe('final periods of ended contracts in a full transfer', () => {
     await db('client_contracts').where({ tenant: source }).update({ arrears_hold_through: '2026-08-01' });
     const { path, notes } = await exportPackage(source, 'with-cutoff');
     expect(blocking(notes)).toEqual([]);
-    expect(assignmentOf(path)).toMatchObject({ version: '2.19.0', row: { arrears_hold_through: '2026-08-01' } });
+    expect(assignmentOf(path)).toMatchObject({ version: '2.20.0', row: { arrears_hold_through: '2026-08-01' } });
 
     const { target, activate } = await transfer(path);
     expect((await activate()).state).toBe('activated');
@@ -318,7 +318,7 @@ describe('final periods of ended contracts in a full transfer', () => {
     const source = randomUUID(), id = await seed(source);
     await endedLine(source, id, 'support', 'due');
     const { path } = await exportPackage(source, 'ended-after-upgrade');
-    expect(assignmentOf(path)).toMatchObject({ version: '2.19.0', row: { arrears_hold_through: null } });
+    expect(assignmentOf(path)).toMatchObject({ version: '2.20.0', row: { arrears_hold_through: null } });
     const { target, activate } = await transfer(path);
     expect((await activate()).state).toBe('activated');
     expect(await cutoffOf(target)).toEqual({ cutoff: null, is_active: true });
@@ -392,7 +392,7 @@ describe('billing details of a full transfer', () => {
     expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', catalog_description: 'On-site', catalog_description_edited: true, tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
     expect(await own('quote_items').where({ description: 'Setup' }).first()).toMatchObject({ catalog_description: 'Per the catalog', catalog_description_edited: false });
     // The assignment has an end date, so the package needs the minor that says what an end date without a cutoff means.
-    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.19.0');
+    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.20.0');
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 

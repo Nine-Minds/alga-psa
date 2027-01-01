@@ -3969,7 +3969,8 @@
       "activeAttemptReservation": "’n AlgaPay-invorderingspoging is vir hierdie faktuur aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur nietig verklaar.",
       "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar.",
       "linkedRefundNote": "Hierdie kredietnota teken 'n AlgaPay-terugbetalingsregstelling aan. Dit kan nie nietig verklaar, uitgevee, oopgemaak of verander word nie.",
-      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel."
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel.",
+      "algaPayCreditInAccounting": "Hierdie faktuur het AlgaPay-krediet gebruik wat in u rekeningkundige stelsel aangeteken is, of kan wees, en kan dus nie slegs in AlgaPSA nietig verklaar word nie. Verklaar dit eerder in albei stelsels nietig: gebruik die gewone nietigverklaring, wat die krediet in die rekeningkunde teruggee. As u rekeningkundige stelsel Xero is, verklaar die faktuur daarna self in Xero nietig nadat die krediet teruggegee is."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",

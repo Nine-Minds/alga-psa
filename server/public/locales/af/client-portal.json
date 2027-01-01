@@ -284,7 +284,9 @@
           "pending": "Diensversoek ingedien: {{name}}",
           "succeeded": "Diensversoek afgehandel: {{name}}",
           "failed": "Diensversoek het misluk: {{name}}",
-          "cancelled": "Diensversoek gekanselleer: {{name}}"
+          "cancelled": "Diensversoek gekanselleer: {{name}}",
+          "awaiting_payment": "Diensversoek wag vir betaling: {{name}}",
+          "unpaid": "Diensversoek nie betaal nie: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",

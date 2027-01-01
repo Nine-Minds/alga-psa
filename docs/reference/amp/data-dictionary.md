@@ -808,7 +808,7 @@ Fields 2.10 added to workspace and billing entities:
 | `projects` | `number`, `contact_package_record_id`, `inactive`, `client_view` |
 | `project_phases` | `completed_at` |
 | `work_items` | `starts_at`, `team_package_record_id`, `kind`, `rich_description` |
-| `time_sheets` | `approver_package_record_id` |
+| `time_sheets` | `approver_package_record_id`, `reversal_reason` (2.19), `reversed_at` (2.19), `reversed_by_package_record_id` (2.19) |
 | `calendar_entries` | `all_day` |
 | `interactions` | `duration_minutes`, `state_package_record_id`, `labels` |
 | `appointments` | `approver_package_record_id`, `approved_at`, `decline_reason`, `requester_phone`, `preferred_person_package_record_id`, `company_name` |
@@ -1075,13 +1075,21 @@ an entry that travels.
 The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
 rewrites; the hash of the restored content differs from `snapshot_hash`.
 
-### Arrears hold cutoff (AMP 2.19)
+### Time sheet reversal audit (AMP 2.19)
+
+| `time_sheets` field | Meaning |
+| --- | --- |
+| `reversal_reason` | Why an approval was reversed |
+| `reversed_at` | When it was reversed |
+| `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
+
+### Arrears hold cutoff (AMP 2.20)
 
 | Entity | Field | Type | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `client_contracts` | `arrears_hold_through` | date | empty | Final arrears periods that had started by this day, of an assignment that had then ended, are billed only if a person releases them |
 
-A package in which an assignment has this field or `ends_on` declares `2.19.0`. The [spec](spec.md#compatibility-and-validation)
+A package in which an assignment has this field or `ends_on` declares `2.20.0`. The [spec](spec.md#compatibility-and-validation)
 says what an importer does with a package of an earlier version.
 
 ### Price book, cadence and work item fields

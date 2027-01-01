@@ -3969,7 +3969,8 @@
       "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
       "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding.",
       "linkedRefundNote": "This credit note records an AlgaPay refund correction. It cannot be voided, deleted, unfinalized or changed.",
-      "linkedAdjustmentSource": "This invoice has an AlgaPay refund correction that is posted or still in progress. Voiding it would count the refund twice."
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund correction that is posted or still in progress. Voiding it would count the refund twice.",
+      "algaPayCreditInAccounting": "This invoice used AlgaPay credit that is, or may be, recorded in your accounting system, so it cannot be voided in AlgaPSA only. Void it in both systems instead: use the normal void, which returns the credit in accounting. If your accounting system is Xero, then void the invoice in Xero yourself after the credit is returned."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",

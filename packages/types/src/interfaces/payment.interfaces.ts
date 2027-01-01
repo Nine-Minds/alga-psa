@@ -548,6 +548,12 @@ export interface IInvoiceAutopayAttempt extends TenantEntity {
   processed_at: ISO8601String | null;
 }
 
+/** Extracts the tenant secret name published with a Stripe webhook configuration. */
+export function stripeWebhookSecretName(config: { webhook_secret_vault_path?: string | null }): string | undefined {
+  const name = config.webhook_secret_vault_path?.split('/').pop();
+  if (name && /^stripe_payment_webhook_secret(?:_[a-f0-9-]+)?$/.test(name)) return name;
+}
+
 /** Profile-scoped auto-pay data safe to return to billing screens. */
 export interface AutopayOverview {
   enabled: true;

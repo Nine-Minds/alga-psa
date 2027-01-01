@@ -1,4 +1,4 @@
-# AMP format v2.19.0
+# AMP format v2.20.0
 
 ## Container
 
@@ -33,8 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.19.0` for a package in which a contract assignment has an end date or an arrears hold cutoff, else
-`2.18.0` for one in which a quote decision holds signed content, else `2.17.0` for one in which a quote
+(`2.20.0` for a package in which a contract assignment has an end date or an arrears hold cutoff, else
+`2.19.0` for a package in which a time sheet holds the audit of a reversal, else `2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
 line's description was edited for its quote, else `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
@@ -102,7 +102,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.19.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.20.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -170,11 +170,16 @@ columns holds a value declares at least `2.18.0`, whatever lower minors its othe
 older version leaves these columns out and refuses a value it would have to drop. See
 [Signed quote content](#signed-quote-content-amp-218).
 
-AMP 2.19 adds the optional column `client_contracts.arrears_hold_through`, a date. An assignment that had ended
+AMP 2.19 adds to `time_sheets` the audit of a reversed approval: `reversal_reason`, `reversed_at` and
+`reversed_by_package_record_id`. It adds no table. Only a package in which one of these columns holds a value declares
+`2.19.0`, whatever lower minors its other data needs. A writer that declares an older version leaves these columns out
+and refuses a value it would have to drop.
+
+AMP 2.20 adds the optional column `client_contracts.arrears_hold_through`, a date. An assignment that had ended
 when its installation began billing final arrears periods has the day of that upgrade here, and the periods it
-owed by then are billed only if a person releases them. A package declares `2.19.0` when any assignment has a
+owed by then are billed only if a person releases them. A package declares `2.20.0` when any assignment has a
 cutoff **or an end date** (`ends_on`), so a destination older than that refuses such a package. The end date
-counts because it tells the two producers apart: in a 2.19 package an end date without a cutoff means the
+counts because it tells the two producers apart: in a 2.20 package an end date without a cutoff means the
 assignment bills as usual, while in an older package it says nothing about what was already owed. An importer of
 an older package therefore gives every restored assignment that has ended by the day of the import that day as its
 cutoff, and holds the restored periods that fall under it. A package without ended assignments keeps the version
