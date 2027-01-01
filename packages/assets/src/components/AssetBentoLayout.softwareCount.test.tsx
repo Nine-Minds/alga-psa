@@ -8,6 +8,7 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getAssetSoftwareSummary = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../actions/softwareActions', () => ({
   getAssetSoftwareSummary: (id: string) => getAssetSoftwareSummary(id),
