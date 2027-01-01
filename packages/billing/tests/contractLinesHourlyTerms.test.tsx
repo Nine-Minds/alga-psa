@@ -389,6 +389,30 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     expect(await screen.findByText(formatCurrencyFromMinorUnits(stored, 'en-US', currency))).toBeTruthy();
   });
 
+  it.each([
+    // A $75 base and a $100 hourly override on a legacy Fixed line: Lines shows the rate billing uses.
+    { label: 'the hourly override', typeRate: 10000, effective: 10000 },
+    // Both overrides cleared: Lines shows the inherited published price, not a blank or the base.
+    { label: 'the inherited published price', typeRate: null, effective: 12500 },
+  ])('shows $label on a legacy Fixed line with an Hourly service', async ({ typeRate, effective }) => {
+    const configured = hourlyService({ minimum: 0, roundUp: 0 });
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      ...(await actionMocks.getDetailedContractLines()) [0], contract_line_type: 'Fixed',
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+      ...configured,
+      configuration: { ...configured.configuration, custom_rate: typeRate == null ? null : 7500 },
+      typeConfig: { ...configured.typeConfig, hourly_rate: typeRate },
+      effective_hourly_rate: effective,
+    }]);
+
+    renderContractLines('USD');
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+
+    expect(await screen.findByText(formatCurrencyFromMinorUnits(effective, 'en-US', 'USD'))).toBeTruthy();
+    expect(screen.queryByText(formatCurrencyFromMinorUnits(7500, 'en-US', 'USD'))).toBeNull();
+  });
+
   it('sends a cleared override as null and reopens at the inherited rate', async () => {
     const configured = hourlyService({ minimum: 15, roundUp: 15 });
     actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{ ...configured, effective_hourly_rate: 12000 }]);

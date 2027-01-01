@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { tenantDb } = require('./utils/tenantDb.cjs');
+const { tenantDb, lockTenantBilling } = require('./utils/tenantDb.cjs');
 
 // Writers serialize membership with configuration in application transactions.
 // A database constraint is deferred because overlays can share a member's
@@ -52,7 +52,7 @@ async function repairTenant(knex, tenant, { repairPoolUsage = false, today } = {
   do {
     batchSize = await knex.transaction(async (trx) => {
       // Coordinate with the live membership writers before checking for a config.
-      await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
+      await lockTenantBilling(trx, tenant);
       const db = tenantDb(trx, tenant);
       const query = db.table('contract_line_services as member');
       db.tenantJoin(query, 'contract_line_service_configuration as cfg', 'member.contract_line_id', 'cfg.contract_line_id', {

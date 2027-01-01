@@ -161,20 +161,39 @@ export function preservesMembershipPoolScope(config: MeteredConfiguration): bool
     (config.configuration_type === 'Bucket' && config.bucket_membership_only === true);
 }
 
-/** Resolve legacy coexisting Usage rows in configuration ID order. An authored row takes priority. */
+/**
+ * The one Usage row a member bills when legacy rows coexist: an authored row beats a
+ * pool-only row, and among rows with the same coverage semantics the last in
+ * configuration ID order wins. Billing, the simulator and the roster all use this.
+ */
+export function selectPreferredUsageRow<T>(
+  rows: readonly T[],
+  read: (row: T) => MeteredConfiguration,
+): T | undefined {
+  let selected: T | undefined;
+  for (const row of rows) {
+    if (read(row).configuration_type !== 'Usage') continue;
+    if (selected === undefined || isUsagePoolOnly(read(selected)) || !isUsagePoolOnly(read(row))) {
+      selected = row;
+    }
+  }
+  return selected;
+}
+
+/** Resolve legacy coexisting Usage rows per service with selectPreferredUsageRow. */
 export function selectUsageConfigurations<T extends {
   serviceId: string;
   baseConfig: MeteredConfiguration;
   typeConfig: unknown;
 }>(configs: readonly T[]): Map<string, T> {
-  const selected = new Map<string, T>();
+  const byService = new Map<string, T[]>();
   for (const config of configs) {
     if (config.baseConfig.configuration_type !== 'Usage' || !config.typeConfig) continue;
-    const current = selected.get(config.serviceId);
-    // Keep production's last-row precedence among rows with the same coverage semantics.
-    if (!current || isUsagePoolOnly(current.baseConfig) || !isUsagePoolOnly(config.baseConfig)) {
-      selected.set(config.serviceId, config);
-    }
+    byService.set(config.serviceId, [...(byService.get(config.serviceId) ?? []), config]);
+  }
+  const selected = new Map<string, T>();
+  for (const [serviceId, rows] of byService) {
+    selected.set(serviceId, selectPreferredUsageRow(rows, (row) => row.baseConfig)!);
   }
   return selected;
 }

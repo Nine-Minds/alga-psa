@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IService, IContractLineServiceConfiguration } from '@alga-psa/types';
 import { joinEffectiveServicePrice } from './pricing/joinEffectiveServicePrice';
-import { readStoredHourlyRate, resolveHourlyServiceRate } from '../contractLineServiceConfigPolicy';
+import { readStoredHourlyRate, resolveHourlyServiceRate, selectPreferredUsageRow } from '../contractLineServiceConfigPolicy';
 
 /** Membership drives the read; overlays and legacy duplicate configs decorate it. */
 export async function loadContractLineServiceRoster(
@@ -59,11 +59,17 @@ export async function loadContractLineServiceRoster(
     byService.set(row.service_id, group);
   }
   return Array.from(byService.values(), (group) => {
+    // Usage rows follow billing's preference (authored over pool-only), not ID order.
+    const preferredUsage = selectPreferredUsageRow(
+      group.filter((row) => row.usage != null),
+      (row) => row.configuration!,
+    );
     const primary = group.find((row) => row.configuration?.configuration_type === lineType)
       ?? group.find((row) => row.configuration && row.configuration.configuration_type !== 'Bucket')
       ?? group[0];
+    const chosen = primary.configuration?.configuration_type === 'Usage' && preferredUsage ? preferredUsage : primary;
     const bucket = group.find((row) => row.configuration?.configuration_type === 'Bucket');
-    const { configuration, hourly_rate, hourly_rate_explicit_zero, currency_rate, member_rate, member_quantity, fixed, usage, ...service } = primary;
+    const { configuration, hourly_rate, hourly_rate_explicit_zero, currency_rate, member_rate, member_quantity, fixed, usage, ...service } = chosen;
     return {
       service,
       configuration,
@@ -72,7 +78,7 @@ export async function loadContractLineServiceRoster(
       quantity: member_quantity,
       memberRate: member_rate == null ? null : Number(member_rate),
       bucketConfiguration: bucket?.configuration ?? null,
-      effectiveHourlyRate: lineType === 'Hourly'
+      effectiveHourlyRate: lineType === 'Hourly' || configuration?.configuration_type === 'Hourly'
         ? resolveHourlyServiceRate(readStoredHourlyRate(hourly_rate, hourly_rate_explicit_zero ?? false), configuration?.custom_rate, currency_rate) ?? null
         : null,
     };

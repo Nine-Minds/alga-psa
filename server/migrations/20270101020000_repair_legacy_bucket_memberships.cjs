@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { tenantDb } = require('./utils/tenantDb.cjs');
+const { tenantDb, lockTenantBilling } = require('./utils/tenantDb.cjs');
 
 exports.config = { transaction: false };
 
@@ -26,9 +26,10 @@ async function repairMemberships(knex, tenant, target, { today } = {}) {
   let batchSize;
   do {
     batchSize = await knex.transaction(async (trx) => {
-      await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
       if (lineId === 'contract_line_id') {
-        await trx.raw('insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant', [tenant]);
+        await lockTenantBilling(trx, tenant);
+      } else {
+        await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
       }
       const db = tenantDb(trx, tenant);
       const query = db.table(`${member} as member`);

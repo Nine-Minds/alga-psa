@@ -1527,7 +1527,9 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
               service_name: svc.service_name || 'Unknown Service',
               billing_method: svc.billing_method || 'fixed',
               item_kind: svc.item_kind ?? null,
-              custom_rate: line.contract_line_type === 'Hourly'
+              // An Hourly service reads its effective hourly rate whatever the line type,
+              // as Lines, the simulator and billing do.
+              custom_rate: line.contract_line_type === 'Hourly' || config?.configuration_type === 'Hourly'
                 ? members.get(svc.service_id)?.effectiveHourlyRate ?? null
                 : config?.custom_rate != null ? Number(config.custom_rate) : null,
               // Usage lines bill recorded usage only; legacy configured
@@ -1541,7 +1543,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
               config_id: config?.config_id ?? null,
               repair_effective_from: config?.repair_effective_from ?? null,
               pricing_basis: semantics?.pricing_basis ?? (isScheduledUnit ? 'unit' : null),
-              measurement_mode: (config && usageSemanticsMap.get(config.config_id)?.measurement_mode) ?? null,
+              measurement_mode: (config ? usageSemanticsMap.get(config.config_id)?.measurement_mode : null) ?? null,
               // A catalog-policy revision inherits the catalog price; do not
               // fall back to a stale configuration custom_rate.
               unit_rate: !isUnitValued

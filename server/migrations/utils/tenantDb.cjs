@@ -880,8 +880,20 @@ function tenantDb(conn, tenant) {
   };
 }
 
+/**
+ * Copy of shared/billingClients/billingMutationLock.ts lockTenantBilling (.cjs cannot
+ * import it). The advisory lock serializes coordinator writers; the lock-row write
+ * takes the tenant's Citus shard lock that the billing_semantics_mutation trigger
+ * would take on plain Postgres. Keep the two identical.
+ */
+async function lockTenantBilling(trx, tenant) {
+  await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
+  await trx.raw('insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant', [tenant]);
+}
+
 module.exports = {
   tenantDb,
+  lockTenantBilling,
   parseTableExpression,
   requireTenantTableScope,
   TENANT_TABLE_METADATA,

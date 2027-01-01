@@ -399,4 +399,66 @@ describe('contract line service membership repair', () => {
       }
     }
   });
+  it('takes the full billing lock, including the tenant lock row, before it looks for missing configurations', async () => {
+    await bucketRepair.up(db);
+    await db.raw('ALTER TABLE contract_line_service_hourly_configs ALTER COLUMN hourly_rate DROP NOT NULL');
+    const owner = randomUUID();
+    const service = randomUUID();
+    const fixedLine = randomUUID();
+    const bucketLine = randomUUID();
+    const holders: Array<() => void> = [];
+    const settled = async (work: Promise<unknown>, ms: number) => Promise.race([
+      work.then(() => true, () => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms)),
+    ]);
+    try {
+      await db('tenants').insert({ tenant: owner });
+      await db('contracts').insert({ tenant: owner, contract_id: contractId, currency_code: 'CAD' });
+      await db('service_catalog').insert({ tenant: owner, service_id: service, service_name: 'x', item_kind: 'service', default_rate: 100 });
+      for (const [id, type] of [[fixedLine, 'Fixed'], [bucketLine, 'Bucket']] as const) {
+        await db('contract_lines').insert({ tenant: owner, contract_line_id: id, contract_id: contractId, contract_line_type: type });
+        await db('contract_line_services').insert({ tenant: owner, contract_line_id: id, service_id: service });
+      }
+      // A writer that holds only the tenant lock row, as the Citus-side trigger lock would.
+      // A repair that takes only the coordinator advisory lock would not wait for it.
+      const holdRow = async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        let locked!: () => void;
+        const ready = new Promise<void>((resolve) => { locked = resolve; });
+        const holder = db.transaction(async (trx) => {
+          await trx.raw('insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant', [owner]);
+          locked();
+          await gate;
+        });
+        await ready;
+        holders.push(release);
+        return { release, holder };
+      };
+
+      const first = await holdRow();
+      const blocked = migration.repairTenant(db, owner, { today: '2027-03-15' });
+      expect(await settled(blocked, 1500)).toBe(false);
+      first.release();
+      await first.holder;
+      expect(await blocked).toMatchObject({ repaired: 1 });
+      expect(await db('billing_semantics_locks').where({ tenant: owner }).count<{ count: string }[]>('* as count')).toEqual([{ count: '1' }]);
+
+      const second = await holdRow();
+      const blockedBucket = bucketRepair.repairLiveTenant(db, owner, { today: '2027-03-15' });
+      expect(await settled(blockedBucket, 1500)).toBe(false);
+      second.release();
+      await second.holder;
+      await blockedBucket;
+    } finally {
+      holders.forEach((release) => release());
+      for (const table of [
+        'contract_line_service_usage_config', 'contract_line_service_fixed_config', 'contract_line_service_hourly_configs',
+        'contract_line_service_configuration', 'contract_line_services', 'contract_lines', 'service_catalog', 'contracts',
+        'billing_semantics_locks', 'tenants',
+      ]) {
+        await db(table).where({ tenant: owner }).delete();
+      }
+    }
+  }, 30_000);
 });

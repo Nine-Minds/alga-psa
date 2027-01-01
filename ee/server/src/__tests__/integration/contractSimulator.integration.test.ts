@@ -4,6 +4,7 @@ import { runWithTenant } from "@alga-psa/db";
 import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
 import { getContractLineEditVersion, saveContractLineEdit } from "@alga-psa/billing/actions/contractLineSaveAction";
 import { getContractLineServicesWithConfigurations } from "@alga-psa/billing/actions/contractLineServiceActions";
+import { getContractOverview } from "@alga-psa/billing/actions/contractActions";
 import { deleteConfiguration } from "@alga-psa/billing/actions/contractLineServiceConfigurationActions";
 import { ensureTemplateLineSnapshot } from "@alga-psa/billing/actions/contractLineMappingActions";
 import { cloneContractLineToContract, cloneTemplateLineToContract } from "@alga-psa/billing/repositories/contractLineRepository";
@@ -78,6 +79,15 @@ const repairMemberships = (db: Knex, tenant: string, options: RepairOptions = {}
 const repairLegacyBucket = (db: Knex, tenant: string, options: RepairOptions = {}) =>
   repairMigrations.bucket.repairLiveTenant(db, tenant, { today: REPAIR_BEFORE_HISTORY, ...options });
 
+const resolveCatalogRateToday = (rows: Array<{ effective_date: string | Date; rate: number }>) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const effective = rows
+    .map((row) => ({ day: new Date(row.effective_date).toISOString().slice(0, 10), rate: Number(row.rate) }))
+    .filter((row) => row.day <= today)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  return effective.at(-1)?.rate ?? null;
+};
+
 let authenticatedTenant = "";
 let authenticatedUser = "";
 let actionDatabase: Knex | undefined;
@@ -108,6 +118,17 @@ vi.mock("@alga-psa/auth", async (importOriginal) => {
         ),
   };
 });
+vi.mock("@alga-psa/auth/withAuth", async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import("@alga-psa/auth/withAuth")),
+  withAuth:
+    (handler: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) =>
+      handler(
+        { user_id: authenticatedUser, user_type: "internal", tenant: authenticatedTenant },
+        { tenant: authenticatedTenant },
+        ...args,
+      ),
+}));
 vi.mock("@alga-psa/auth/rbac", async (importOriginal) => ({
   ...((await importOriginal()) as typeof import("@alga-psa/auth/rbac")),
   hasPermission: vi.fn().mockResolvedValue(true),
@@ -621,6 +642,28 @@ describe("Contract simulator – migrated-schema integration", () => {
             await trx("contract_line_service_hourly_configs").where(config).update({
               hourly_rate: edit === "zero" ? 0 : null, hourly_rate_explicit_zero: edit === "zero",
             });
+          }
+          // Overview and Lines read the same persisted input through the real actions. The
+          // rate they show must be the one billing and the simulator use, not the $75 base.
+          // Display reads at today's date, so the inherited case is checked against the
+          // catalog price in force today rather than a dated period.
+          actionDatabase = trx;
+          try {
+            const displayed = await runWithTenant(tenant, async () => ({
+              lines: await getContractLineServicesWithConfigurations(lineId, "live"),
+              overview: await getContractOverview(fixture.contractId),
+            }));
+            if (!Array.isArray(displayed.lines) || !("contractLines" in displayed.overview)) throw new Error("display read failed");
+            const lineRate = displayed.lines.find(({ service: member }) => member.service_id === serviceId)!.effective_hourly_rate;
+            const overviewRate = displayed.overview.contractLines.find((entry) => entry.contract_line_id === lineId)!
+              .services.find((entry) => entry.service_id === serviceId)!.custom_rate;
+            expect(overviewRate, edit).toBe(lineRate);
+            if (edit === "saved") expect(lineRate).toBe(10000);
+            if (edit === "zero") expect(lineRate).toBe(0);
+            if (edit === "clear") expect(lineRate).toBe(resolveCatalogRateToday(await trx("service_prices")
+              .where({ tenant, service_id: serviceId, currency_code: "USD" }).select("effective_date", "rate")));
+          } finally {
+            actionDatabase = undefined;
           }
           const engine = BillingEngine.forTransaction(trx, tenant);
           for (const [index, rate] of rates.entries()) {
@@ -1626,6 +1669,22 @@ describe("Contract simulator – migrated-schema integration", () => {
         ...identity, config_id: markerId, configuration_type: "Usage", usage_pool_only: true,
       });
       await db("contract_line_service_usage_config").insert({ tenant, config_id: markerId });
+      // Lines and Overview must label, show and edit the row billing charges from: the
+      // authored configuration, whichever ID sorts first.
+      actionDatabase = db;
+      try {
+        const displayed = await runWithTenant(tenant, async () => ({
+          lines: await getContractLineServicesWithConfigurations(lineId, "live"),
+          overview: await getContractOverview(contractId),
+        }));
+        if (!Array.isArray(displayed.lines) || !("contractLines" in displayed.overview)) throw new Error("display read failed");
+        const member = displayed.lines.find((entry) => entry.service.service_id === covered)!;
+        expect(member.configuration, markerId).toMatchObject({ config_id: configId, usage_pool_only: false });
+        expect(displayed.overview.contractLines.find((entry) => entry.contract_line_id === lineId)!
+          .services.find((entry) => entry.service_id === covered)!.config_id, markerId).toBe(configId);
+      } finally {
+        actionDatabase = undefined;
+      }
       await compare(`authored additive pricing with existing marker ${markerId}`, { explicitRate: 450 });
       await db("contract_line_service_usage_config").where({ tenant, config_id: markerId }).delete();
       await db("contract_line_service_configuration").where({ tenant, config_id: markerId }).delete();

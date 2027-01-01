@@ -2597,7 +2597,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                   : serviceConfig.catalog_unit_rate
                                                   ? renderCatalogUnitRate(configId, serviceConfig.catalog_unit_rate)
                                                   : formatRate(
-                                                      line.contract_line_type === 'Hourly' && !contract.is_template
+                                                      (line.contract_line_type === 'Hourly' || isHourly) && !contract.is_template
                                                         ? serviceConfig.effective_hourly_rate
                                                         : serviceConfig.typeConfig?.hourly_rate ?? serviceConfig.typeConfig?.base_rate,
                                                     )}
