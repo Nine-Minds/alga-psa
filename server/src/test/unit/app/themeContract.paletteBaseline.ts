@@ -581,7 +581,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/tickets/src/components/ticket/TicketConversation.tsx', 11],
   ['packages/tickets/src/components/ticket/TicketDetails.tsx', 85],
   ['packages/tickets/src/components/ticket/TicketEmailNotifications.tsx', 2],
-  ['packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx', 8],
   ['packages/tickets/src/components/ticket/TicketInfo.tsx', 160],
   ['packages/tickets/src/components/ticket/TicketNavigation.tsx', 3],
   ['packages/tickets/src/components/ticket/TicketProperties.tsx', 52],

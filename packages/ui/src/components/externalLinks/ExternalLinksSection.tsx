@@ -479,7 +479,7 @@ export function ExternalLinksSection<Link extends ExternalLinkItem>({
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           id={`${id}-remove-${link.link_id}`}
-                          className="text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-400"
+                          className="text-destructive focus:text-destructive"
                           onSelect={() => setPendingRemove(link)}
                         >
                           {t('externalLinks.actions.remove', 'Remove')}
