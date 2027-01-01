@@ -29,6 +29,7 @@ import {
 } from './bucketOverlayActions';
 import { planExistingMemberWrite } from '../lib/billing/contractLineMemberDiff';
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
+import { getPartsPricedKitIds } from '../lib/catalog/currentCatalogRates';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
@@ -226,6 +227,12 @@ export const saveContractLineEdit = withAuth(async (
         if (!configById.has(configId)) throw new Error(`Configuration with ID ${configId} not found`);
       }
 
+      // An existing member can keep a saved override, including zero. A draft
+      // that explicitly selects catalog pricing for a kit needs a unit price.
+      const partsPricedKitIds = await getPartsPricedKitIds(trx, tenant, draft.members
+        .filter((member) => member.config_id && (member.base_rate === null || member.custom_rate === null))
+        .map((member) => member.service_id));
+
       const boundary = draft.effective_boundary || undefined;
       const configService = new ContractLineServiceConfigurationService(trx, tenant);
       const planned: PlannedMemberUpdate[] = [];
@@ -291,6 +298,10 @@ export const saveContractLineEdit = withAuth(async (
           config.config_id,
           showsEffective ? boundary : undefined,
         );
+        if (partsPricedKitIds.has(config.service_id)) {
+          const rate = member.base_rate !== undefined ? member.base_rate : member.custom_rate;
+          if (rate === null) return actionError('Enter a unit price for the parts-priced kit.');
+        }
         const write = planExistingMemberWrite({
           configurationType: config.configuration_type,
           member,

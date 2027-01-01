@@ -768,7 +768,9 @@ export const updateKitProduct = withAuth(
             cost_currency: currency,
             updated_at: trx.fn.now(),
           });
-        if (!previousPrice || Number(previousPrice.rate) !== catalogProjection || catalogRateFieldsChanged(current, serviceUpdate)) {
+        if (!previousPrice || Number(previousPrice.rate) !== catalogProjection
+          || normalizeKitPricingMode(current.kit_pricing_mode) !== mode
+          || catalogRateFieldsChanged(current, serviceUpdate)) {
           await advanceCatalogRateRevision(trx, tenant);
         }
       });

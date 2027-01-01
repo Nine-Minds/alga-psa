@@ -34,6 +34,7 @@ function getCacheKey(params: {
   item_kinds?: ItemKind[];
   currency_code?: string;
   include_images?: boolean;
+  pricing_context?: 'quote';
 }): string {
   return JSON.stringify({
     search: params.search,
@@ -44,6 +45,7 @@ function getCacheKey(params: {
     item_kinds: params.item_kinds?.slice().sort(),
     currency_code: params.currency_code,
     include_images: params.include_images,
+    pricing_context: params.pricing_context,
   });
 }
 
@@ -56,6 +58,7 @@ function getCachedOrFetch(params: {
   item_kinds?: ItemKind[];
   currency_code?: string;
   include_images?: boolean;
+  pricing_context?: 'quote';
 }, priceStamp?: string): Promise<{ items: CatalogPickerItem[]; totalCount: number }> {
   const cacheKey = JSON.stringify([priceStamp, getCacheKey(params)]);
   const now = Date.now();
@@ -120,6 +123,7 @@ interface ServiceCatalogPickerProps {
   isActive?: boolean;
   /** When provided, the picker returns the effective rate for that currency. */
   currencyCode?: string;
+  pricingContext?: 'quote';
   /** Shows the picture of products that have one. */
   showProductImages?: boolean;
   placeholder?: string;
@@ -139,6 +143,7 @@ export function ServiceCatalogPicker({
   itemKinds,
   isActive = true,
   currencyCode,
+  pricingContext,
   priceStamp,
   showProductImages = false,
   placeholder,
@@ -163,6 +168,7 @@ export function ServiceCatalogPicker({
         billing_methods: billingMethods,
         item_kinds: itemKinds,
         currency_code: currencyCode,
+        ...(pricingContext ? { pricing_context: pricingContext } : {}),
         ...(showProductImages ? { include_images: true } : {}),
       }, priceStamp);
 
@@ -191,7 +197,7 @@ export function ServiceCatalogPicker({
 
       return { options, total: result.totalCount };
     },
-    [billingMethods, currencyCode, isActive, itemKinds, priceStamp, showProductImages, t]
+    [billingMethods, currencyCode, isActive, itemKinds, priceStamp, pricingContext, showProductImages, t]
   );
 
   const handleChange = useCallback(

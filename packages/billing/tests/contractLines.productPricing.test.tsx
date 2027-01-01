@@ -700,9 +700,9 @@ describe('Contract Lines recurring product pricing', () => {
       expect(actionMocks.saveContractLineEdit.mock.calls[0][1].members[0].quantity).toBeUndefined();
     });
 
-    it('shows missing-price guidance in Edit mode when no currency catalog price exists and no override is set', async () => {
+    it('requires a unit price in Edit mode for an unresolved parts-priced kit', async () => {
       setupStatefulMembers([
-        productMember('svc-unpriced', 'Unpriced laptop', 'config-unpriced', null),
+        productMember('svc-unpriced', 'Parts-priced kit', 'config-unpriced', null),
       ]);
       actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-unpriced': null });
       actionMocks.getServiceCatalogCostInfo.mockResolvedValue({
@@ -718,6 +718,7 @@ describe('Contract Lines recurring product pricing', () => {
         return el!;
       });
       expect(rateInput.value).toBe('');
+      expect(rateInput.required).toBe(true);
       expect((await screen.findByTestId('recurring-product-edit-missing-price-config-unpriced')).textContent)
         .toBe('No AUD price in the catalog. Enter a unit price.');
     });

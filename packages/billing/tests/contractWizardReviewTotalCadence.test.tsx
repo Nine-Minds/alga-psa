@@ -154,6 +154,19 @@ describe('Review step total cadence', () => {
     expect(screen.getByText('about A$470.00 a month')).toBeInTheDocument();
   });
 
+  it('withholds the entire estimate when a parts-priced kit has no override', async () => {
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ 'parts-kit': null });
+    render(<ReviewContractStep data={build({
+      billing_frequency: 'annually',
+      fixed_lines: [fixedLine('monthly', 45000)],
+      product_services: [{ service_id: 'parts-kit', quantity: 1, service_name: 'Parts-priced kit' }],
+    })} />);
+    expect(await screen.findByText('Product prices unavailable')).toBeInTheDocument();
+    expect(screen.queryByTestId('review-total-row-monthly')).not.toBeInTheDocument();
+    expect(document.getElementById('review-total-headline')).toBeNull();
+    expect(document.getElementById('review-total-monthly-equivalent')).toBeNull();
+  });
+
   it('includes a zero override immediately while its catalog price is unresolved', () => {
     render(<ReviewContractStep data={build({
       product_services: [{ service_id: 'm365', quantity: 1, service_name: 'Microsoft 365', custom_rate: 0 }],

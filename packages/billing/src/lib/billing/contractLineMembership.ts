@@ -236,9 +236,11 @@ async function addServiceToLiveContractLine(
   >,
   rateTiers?: IContractLineServiceRateTier[],
 ): Promise<string> {
-  const service = await tenantScopedTable(trx, tenant, 'service_catalog')
-    .where({ service_id: serviceId })
-    .first() as IService | undefined;
+  const db = tenantDb(trx, tenant);
+  const catalog = db.table('service_catalog as service').where('service.service_id', serviceId);
+  db.tenantJoin(catalog, 'product_inventory_settings as inventory', 'service.service_id', 'inventory.service_id', { type: 'left' });
+  const service = await catalog.first('service.*', 'inventory.is_kit', 'inventory.kit_pricing_mode') as
+    (IService & { is_kit?: boolean; kit_pricing_mode?: string }) | undefined;
   if (!service) {
     throw new Error(`Service ${serviceId} not found`);
   }
@@ -257,6 +259,9 @@ async function addServiceToLiveContractLine(
     const currencyCode = contract?.currency_code ?? 'USD';
     const hasOverride = customRate !== undefined && customRate !== null;
     if (!hasOverride) {
+      if (service.is_kit && service.kit_pricing_mode === 'sum') {
+        throw new Error(`Enter a unit price for parts-priced kit "${service.service_name}".`);
+      }
       const priceRow = await tenantScopedTable(trx, tenant, 'service_prices')
         .where({ service_id: serviceId, currency_code: currencyCode })
         .select('price_id')

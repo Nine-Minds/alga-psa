@@ -337,6 +337,21 @@ export async function writeServiceCatalogPricing(
       .map(row => ({ currency_code: row.currency_code, rate: Number(row.rate) }));
   }
 
+  // Publication and ordinary writes take the same tenant lock. A row from
+  // an unpublished book can still occupy the unique date key, so refuse to
+  // replace it and leave the book available for its normal lifecycle actions.
+  const assertPriceDateAvailable = async (currency: string, effectiveDate: string): Promise<void> => {
+    const collisionQuery = db.table('service_prices as price')
+      .where({ 'price.service_id': serviceId, 'price.currency_code': currency, 'price.effective_date': effectiveDate });
+    db.tenantJoin(collisionQuery, 'catalog_price_books as book', 'price.price_book_id', 'book.price_book_id');
+    const collision = await collisionQuery.first('book.name');
+    if (collision) {
+      throw new ServiceCatalogPricingError([
+        `Cannot save the ${currency} price for ${effectiveDate}. An unpublished price book ("${collision.name}") occupies that date. Resolve the row in Price Books and retry.`,
+      ]);
+    }
+  };
+
   // Preserve a true legacy default_rate as a dated-history opening value
   // before an ordinary catalog edit changes the mirror. An untagged mirror
   // belongs to the tenant currency only when no explicit foreign primary is
@@ -348,17 +363,18 @@ export async function writeServiceCatalogPricing(
     const priceBookCreated = (await priceBookCreatedCatalogItemIds(trx, tenant, [serviceId])).has(serviceId);
     const tenantCurrency = await getEffectiveTenantDefaultCurrency(trx, tenant);
     if (!priceBookCreated && service?.default_rate != null && tenantCurrency) {
-      const history = await db.table<PriceRow>('service_prices')
+      const history = await publishedServicePriceRows(trx, tenant)
         .where({ service_id: serviceId }).where('effective_date', '<=', today)
         .orderBy('effective_date', 'desc')
-        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id', 'display_order');
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'price_book_id', 'display_order', 'is_retired');
       const legacyCurrencyExists = history.some((row) => row.currency_code === tenantCurrency);
-      const latestByCurrency = latestEffectivePriceRowsByCurrency(
+      const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(
         history.map((row) => ({ ...row, effective_date: row.effective_date! })),
         today,
       );
       const primary = primaryCurrencyFromEffectiveRows([...latestByCurrency.values()], serviceId);
       if (!legacyCurrencyExists && (!primary || primary === tenantCurrency)) {
+        await assertPriceDateAvailable(tenantCurrency, EPOCH_EFFECTIVE_DATE);
         ratesChanged = true;
         await db.table<PriceRow>('service_prices').insert({
           price_id: uuidv4(), tenant, service_id: serviceId, currency_code: tenantCurrency,
@@ -380,7 +396,7 @@ export async function writeServiceCatalogPricing(
    *  - otherwise: insert a new row at today and keep the earlier one.
    */
   const upsertAtToday = async (currency: string, rate: number, displayOrder: number): Promise<void> => {
-    const latest = await db.table<PriceRow>('service_prices')
+    const latest = await publishedServicePriceRows(trx, tenant)
       .where({ service_id: serviceId, currency_code: currency })
       .where('effective_date', '<=', today)
       .orderBy('effective_date', 'desc')
@@ -388,7 +404,7 @@ export async function writeServiceCatalogPricing(
 
     if (latest && dateOf(latest.effective_date) === today) {
       const rateChanged = Number(latest.rate) !== rate;
-      ratesChanged ||= rateChanged || latest.is_retired === true;
+      ratesChanged ||= rateChanged || latest.is_retired === true || Number(latest.display_order ?? 0) !== displayOrder;
       const detach = rateChanged && Boolean(latest.price_book_id);
       if (detach) {
         // audit_logs is row-level-secured on the tenant GUC; make sure it is
@@ -430,6 +446,7 @@ export async function writeServiceCatalogPricing(
       written.push(latest);
       return;
     }
+    await assertPriceDateAvailable(currency, today);
     ratesChanged = true;
     const [inserted] = await db.table<PriceRow>('service_prices')
       .insert({
@@ -462,7 +479,7 @@ export async function writeServiceCatalogPricing(
         .where('effective_date', '>', today)
         .whereNull('price_book_id')
         .delete();
-      const latest = await db.table<PriceRow>('service_prices')
+      const latest = await publishedServicePriceRows(trx, tenant)
         .where({ service_id: serviceId, currency_code: currency })
         .where('effective_date', '<=', today).orderBy('effective_date', 'desc').first();
       if (!latest || latest.is_retired) continue;
@@ -491,6 +508,7 @@ export async function writeServiceCatalogPricing(
           is_retired: true, updated_at: trx.fn.now(),
         });
       } else {
+        await assertPriceDateAvailable(currency, today);
         await db.table<PriceRow>('service_prices').insert({
           price_id: uuidv4(), tenant, service_id: serviceId, currency_code: currency,
           rate: latest.rate, effective_date: today, display_order: latest.display_order ?? 0,
@@ -507,7 +525,7 @@ export async function writeServiceCatalogPricing(
     // upsert that currency's price at today rather than leave default_rate and
     // the display apart.
     servicePatch.default_rate = input.defaultRate;
-    const rows = await db.table<PriceRow>('service_prices')
+    const rows = await publishedServicePriceRows(trx, tenant)
       .where({ service_id: serviceId })
       .where('effective_date', '<=', today)
       .orderBy([
@@ -534,6 +552,7 @@ export async function writeServiceCatalogPricing(
       if (!input.newCatalogItem && !priceBookCreated && !effectiveByCurrency.has(`${serviceId}|${currency}`)
         && service?.default_rate != null
         && (!primaryCurrency || primaryCurrency === currency)) {
+        await assertPriceDateAvailable(currency, EPOCH_EFFECTIVE_DATE);
         ratesChanged = true;
         await db.table<PriceRow>('service_prices').insert({
           price_id: uuidv4(), tenant, service_id: serviceId, currency_code: currency,

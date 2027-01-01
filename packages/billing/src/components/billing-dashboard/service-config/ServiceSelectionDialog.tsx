@@ -26,7 +26,7 @@ const isReturnedActionError = (value: unknown): boolean =>
 export interface ContractLineServiceSelection {
   service: IService;
   quantity: number;
-  customRate: number;
+  customRate: number | null;
   configurationType: 'Fixed' | 'Hourly' | 'Usage';
   typeConfig: Partial<
     IContractLineServiceFixedConfig |
@@ -54,6 +54,7 @@ export function ServiceSelectionDialog({
 }: ServiceSelectionDialogProps) {
   const { t } = useTranslation('msp/service-catalog');
   const { formatCurrency } = useFormatters();
+  const [partsPricedKitIds, setPartsPricedKitIds] = useState<Set<string>>(new Set());
   const [services, setServices] = useState<IService[]>([]);
   const [filteredServices, setFilteredServices] = useState<IService[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,6 +76,7 @@ export function ServiceSelectionDialog({
         const servicesResponse = await getServices(1, 999, {
           item_kind: contractLineType === 'Fixed' ? 'any' : 'service',
           is_active: true,
+          ...(contractLineType === 'Fixed' ? { includePartsPricedKitIds: true } : {}),
         });
 
         if (isReturnedActionError(servicesResponse)) {
@@ -98,6 +100,7 @@ export function ServiceSelectionDialog({
           service => !existingServiceIds.includes(service.service_id)
         );
         
+        setPartsPricedKitIds(new Set(servicesResponse.partsPricedKitIds));
         setServices(availableServices);
         setFilteredServices(availableServices);
       } catch (err) {
@@ -149,6 +152,11 @@ export function ServiceSelectionDialog({
     });
   };
 
+  const resolveRate = (service: IService): number | null =>
+    partsPricedKitIds.has(service.service_id)
+      ? null
+      : resolveContractAuthoringRate(service, currencyCode).rate ?? 0;
+
   const handleAddServices = async () => {
     if (selectedServices.length === 0) return;
     
@@ -162,13 +170,12 @@ export function ServiceSelectionDialog({
           throw new Error(`Selected service ${serviceId} is no longer available`);
         }
 
-        const resolved = resolveContractAuthoringRate(selectedService, currencyCode);
-        const resolvedRate = resolved.rate ?? 0;
+        const resolvedRate = resolveRate(selectedService);
         const typeConfig = contractLineType === 'Hourly'
-          ? { hourly_rate: resolvedRate }
+          ? { hourly_rate: resolvedRate ?? undefined }
           : contractLineType === 'Usage'
             ? {
-                base_rate: resolvedRate,
+                base_rate: resolvedRate ?? undefined,
                 unit_of_measure: selectedService.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
               }
             // A Fixed member's authoring default is the catalog price per unit.
@@ -355,8 +362,10 @@ export function ServiceSelectionDialog({
                       <TableCell>{service.unit_of_measure}</TableCell>
                       <TableCell>
                         {(() => {
-                          const resolved = resolveContractAuthoringRate(service, currencyCode);
-                          return formatCurrency((resolved.rate ?? 0) / 100, currencyCode);
+                          const rate = resolveRate(service);
+                          return rate === null
+                            ? t('serviceSelection.table.noCatalogPrice', { defaultValue: 'No catalog price' })
+                            : formatCurrency(rate / 100, currencyCode);
                         })()}
                       </TableCell>
                     </TableRow>

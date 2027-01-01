@@ -41,7 +41,7 @@ import {
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { activateDuePriceBookItems } from '../lib/catalog/priceBooks';
 import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
-import { resolveCurrentCatalogRates } from '../lib/catalog/currentCatalogRates';
+import { getPartsPricedKitIds, resolveCurrentCatalogRates } from '../lib/catalog/currentCatalogRates';
 import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
@@ -165,6 +165,7 @@ export interface PaginatedServicesResponse {
   totalCount: number;
   page: number;
   pageSize: number;
+  partsPricedKitIds?: string[];
 }
 
 export interface ServiceListOptions {
@@ -182,6 +183,7 @@ export interface ServiceListOptions {
   custom_service_type_id?: string;
   sort?: 'service_name' | 'billing_method' | 'default_rate' | 'sku';
   order?: 'asc' | 'desc';
+  includePartsPricedKitIds?: boolean;
 }
 
 export interface CatalogPickerSearchOptions {
@@ -195,6 +197,8 @@ export interface CatalogPickerSearchOptions {
   currency_code?: string;
   /** Adds `image_document_id` to products that have a picture the caller may read. */
   include_images?: boolean;
+  /** Quotes keep their catalog projection for parts-priced kits. */
+  pricing_context?: 'quote';
 }
 
 export type CatalogPickerItem = Pick<
@@ -308,7 +312,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
 
     const serviceIds = rows.map((row) => row.service_id);
     const [rates, currencyPriceIds] = await Promise.all([
-      resolveCurrentCatalogRates(trx, tenant, rows, currencyCode),
+      resolveCurrentCatalogRates(trx, tenant, rows, currencyCode, options.pricing_context),
       publishedServicePriceRows(trx, tenant)
         .whereIn('service_id', serviceIds)
         .distinct('service_id'),
@@ -647,6 +651,9 @@ export const getServices = withAuth(async (
                 services: validatedServices.map(costPolicy.project),
                 totalCount,
                 page,
+                ...(options.includePartsPricedKitIds ? {
+                  partsPricedKitIds: [...await getPartsPricedKitIds(trx, tenant, serviceIds)],
+                } : {}),
                 pageSize
             };
         });
@@ -1523,7 +1530,7 @@ export const updateServicePricing = withAuth(async (
 /**
  * Remove a specific price for a service
  */
-export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: string, currencyCode: string): Promise<boolean | ActionPermissionError> => {
+export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: string, currencyCode: string): Promise<boolean | ServiceActionError | ActionPermissionError> => {
   const canUpdate = await hasPermission(user, 'service', 'update');
   if (!canUpdate) {
     return permissionError('Permission denied: Cannot update service pricing', 'msp/service-catalog:errors.permissions.updatePricing');
@@ -1538,6 +1545,7 @@ export const removeServicePrice = withAuth(async (user, { tenant }, serviceId: s
       return result;
     });
   } catch (error) {
+    if (isServiceCatalogPricingError(error)) return actionError(error.message);
     console.error(`Error removing price for service ${serviceId} in ${currencyCode}:`, error);
     throw error;
   }

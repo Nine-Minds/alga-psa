@@ -1190,7 +1190,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             configuration_type: type,
             quantity: editData.quantity ?? selection.quantity,
             custom_rate: editData.custom_rate !== undefined ? editData.custom_rate : selection.customRate,
-            ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate ?? selection.customRate } : {}),
+            ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate ?? selection.customRate ?? undefined } : {}),
             ...(type === 'Fixed' ? { base_rate: editData.base_rate !== undefined ? editData.base_rate : selection.customRate } : {}),
             ...(type === 'Usage'
               ? {
@@ -1312,8 +1312,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     () => Object.values(lineServices)
       .flat()
       .filter((member) => member.service.item_kind === 'product')
-      .map((member) => member.service.service_id),
-    [lineServices],
+      .map((member) => member.service.service_id)
+      .concat(pendingServiceAdditions.filter(({ selection }) => selection.service.item_kind === 'product')
+        .map(({ selection }) => selection.service.service_id)),
+    [lineServices, pendingServiceAdditions],
   );
   const { rates: productCatalogRates, canViewCost: canViewProductCost, isLoading: isRefreshingProductRates } = useProductCatalogRates(
     contract.currency_code,
@@ -2395,6 +2397,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     ? productCatalogRates[serviceConfig.service.service_id]
                                     : undefined;
                                   const productCatalogCurrencyRate = productCatalogLookup?.currency_rate;
+                                  const productPriceRequired = isRecurringProduct
+                                    && productCatalogCurrencyRate === null && editData.base_rate == null;
 
                                   return (
                                     <div
@@ -2491,7 +2495,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             {serviceConfig.configuration.configuration_type === 'Hourly'
                                               ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly rate' })
                                               : isRecurringProduct && isEditing
-                                              ? t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })
+                                              ? productPriceRequired
+                                                ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
+                                                : t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })
                                               : serviceConfig.configuration.configuration_type === 'Usage' || isUnitPriced || isRecurringProduct
                                               ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
                                               : serviceConfig.typeConfig?.base_rate_basis === 'share'
@@ -2510,6 +2516,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                 }
                                                 currencyCode={contract.currency_code || 'USD'}
                                                 min={0}
+                                                required={productPriceRequired}
                                                 value={toMajorAmount(
                                                   serviceConfig.configuration.configuration_type === 'Hourly' ? editData.hourly_rate : editData.base_rate
                                                 )}
@@ -2540,7 +2547,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     })}{' '}
                                                     {formatMinorMoney(productCatalogCurrencyRate, contract.currency_code)}
                                                   </p>
-                                                ) : productCatalogLookup && productCatalogCurrencyRate === null && editData.base_rate == null ? (
+                                                ) : productPriceRequired ? (
                                                   <p
                                                     className="mt-help text-xs text-warning"
                                                     data-testid={`recurring-product-edit-missing-price-${serviceConfig.configuration.config_id}`}

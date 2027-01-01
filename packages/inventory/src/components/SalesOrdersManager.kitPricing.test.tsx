@@ -191,7 +191,8 @@ describe('SalesOrdersManager kit price override', () => {
     fireEvent.change(document.querySelector('#sales-order-client')!, { target: { value: 'client-1' } });
     fireEvent.change(document.querySelector('#sales-order-line-service-0')!, { target: { value: 'kit-1' } });
 
-    await waitFor(() => expect(searchClients).toHaveBeenCalledWith({ ids: ['client-1'], status: 'all' }));
+    await waitFor(() => expect(document.querySelector('#sales-order-currency')?.textContent).toBe('EUR'));
+    expect(searchClients).toHaveBeenCalledWith({ ids: ['client-1'], status: 'all' });
     fireEvent.click(document.querySelector('#sales-order-save')!);
 
     await waitFor(() => expect(createSalesOrder).toHaveBeenCalledTimes(1));

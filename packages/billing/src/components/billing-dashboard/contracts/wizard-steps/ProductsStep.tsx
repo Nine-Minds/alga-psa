@@ -189,12 +189,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
 
                     <div className="space-y-label">
                       <Label htmlFor={`product-rate-${index}`} className="text-sm">
-                        {t('wizardProducts.labels.overrideUnitPriceOptional', {
-                          defaultValue: 'Override unit price (optional)',
-                        })}
+                        {isMissingPrice
+                          ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
+                          : t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })}
                       </Label>
                       <CurrencyInput
                         id={`product-rate-${index}`}
+                        required={isMissingPrice}
                         currencyCode={data.currency_code}
                         value={line.custom_rate !== undefined ? line.custom_rate / 100 : undefined}
                         onChange={(amount) => handleOverrideChange(index, amount)}
