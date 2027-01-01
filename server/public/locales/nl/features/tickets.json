@@ -3494,6 +3494,8 @@
       "subcategory": "subcategorie",
       "client": "klant",
       "contact": "contact",
+      "location": "locatie",
+      "billingProfile": "factureringsprofiel",
       "contactGroup": "contactgroep",
       "dueDate": "vervaldatum",
       "responseState": "antwoordstatus",

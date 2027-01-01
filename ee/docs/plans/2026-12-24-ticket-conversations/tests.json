@@ -258,10 +258,11 @@
   {
     "id": "T026",
     "description": "Every row of the closed-ticket policy: both switches, inside and past cutoff, automated, acknowledgment and rate limited; repeated late replies reuse one follow-up; existing customer reopen tests are unchanged",
-    "implemented": false,
+    "implemented": true,
     "coverage": {
       "S31": "Unit tests cover every row of the shared decision and its order. PostgreSQL tests cover conversation replies on legacy and durable delivery: both switches, inside and past the cutoff, automated, acknowledgment, rate limited, internal sender, own mailbox, no usable open status, redelivery after reclosing, concurrent replies and rollback. Existing customer reopen tests pass unchanged. The follow-up ticket past the cutoff is assigned to S32 and the settings control to S33.",
-      "S32": "PostgreSQL coverage exercises the real legacy and durable inbound matcher at the cutoff boundary and past it, including one follow-up per conversation, concurrent replies, digest replay, continued thread references, privacy, and quarantine after rollback. S33 retains coverage for the board settings control."
+      "S32": "PostgreSQL coverage exercises the real legacy and durable inbound matcher at the cutoff boundary and past it, including one follow-up per conversation, concurrent replies, digest replay, continued thread references, privacy, and quarantine after rollback. S33 retains coverage for the board settings control.",
+      "S33": "Component and action/REST tests cover configuration, admission, the kill switch, Pro tier, Community field omission, strict input, and explicit false. PostgreSQL round trips cover both write surfaces in both editions."
     },
     "featureIds": [
       "F069",
