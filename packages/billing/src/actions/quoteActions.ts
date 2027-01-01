@@ -47,6 +47,7 @@ import { assertQuoteDecisionCommand, lockQuoteCommand, runQuoteLifecycleCommand 
 import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
 import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import { QUOTE_ACTIVITY_TYPES, buildApprovalChangesRequestedActivity } from '../lib/quoteActivityTypes';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 type CreateQuoteInput = Omit<
   IQuote,
@@ -2448,6 +2449,11 @@ export type QuoteConversionActionError = ActionPermissionError | ActionMessageEr
 function quoteConversionActionErrorFrom(error: unknown): QuoteConversionActionError | null {
   if (isClientCadenceFrequencyNotAllowedError(error)) {
     return clientCadenceFrequencyActionError(error);
+  }
+  // Returned, not thrown: production hides the message of an error a server action throws.
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
   }
   if (!(error instanceof Error)) return null;
 
