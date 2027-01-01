@@ -2322,7 +2322,20 @@
       "invalidData": "Die verskafte kliëntdata is ongeldig. Gaan alle velde na en probeer weer.",
       "missingField": "’n Verpligte kliëntveld ontbreek.",
       "missingFieldNamed": "’n Verpligte kliëntveld ontbreek: {{field}}.",
-      "hasSeatArrangement": "Hierdie kliënt het ’n ooreenkoms vir gebruikerslisensies vir gesamentlike IT-bestuur. Beëindig die ooreenkoms voordat u die kliënt as onaktief merk."
+      "hasSeatArrangement": "Hierdie kliënt het ’n ooreenkoms vir gebruikerslisensies vir gesamentlike IT-bestuur. Beëindig die ooreenkoms voordat u die kliënt as onaktief merk.",
+      "billingValuesNotSaved": "Die kliënt is met verstek-faktuurinstellings geskep. U het nie toestemming om die volgende te stel nie: {{fields}}.",
+      "billingFields": {
+        "billing_type": "faktureringstipe",
+        "payment_terms": "betaalvoorwaardes",
+        "billing_cycle": "faktureringsiklus",
+        "credit_limit": "kredietlimiet",
+        "preferred_payment_method": "voorkeurbetaalmetode",
+        "auto_invoice": "outomatiese fakturering",
+        "invoice_delivery_method": "faktuur-afleweringsmetode",
+        "invoice_template_id": "faktuursjabloon",
+        "billing_contact_id": "faktureringskontak",
+        "billing_email": "faktuur-e-pos"
+      }
     },
     "permissions": {
       "readClients": "U het nie toestemming om kliëntrekords te lees nie.",

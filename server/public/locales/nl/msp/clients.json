@@ -934,7 +934,7 @@
       "increase": "{{amount}} meer per maand",
       "transition": "Gedeeltelijke periode ({{start}} tot {{end}}, einddatum uitgesloten) · {{amount}}",
       "acknowledge": "Ik begrijp dat deze wijziging gevolgen kan hebben voor terugkerende kosten."
-      },
+    },
     "profileCycles": {
       "default": "Het standaard facturatieprofiel wordt volgens zijn eigen cyclus gefactureerd ({{cycle}}). Dit schema geldt voor facturatieprofielen zonder eigen cyclus.",
       "separate": "Kosten op de factuur van facturatieprofiel “{{name}}” volgen de cyclus van dat profiel ({{cycle}}).",
@@ -2322,7 +2322,20 @@
       "invalidData": "Ongeldige klantgegevens opgegeven. Controleer alle velden en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht klantveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht klantveld: {{field}}.",
-      "hasSeatArrangement": "Deze klant heeft een seatregeling voor co-managed IT. Beëindig de regeling voordat u de klant inactief maakt."
+      "hasSeatArrangement": "Deze klant heeft een seatregeling voor co-managed IT. Beëindig de regeling voordat u de klant inactief maakt.",
+      "billingValuesNotSaved": "De klant is aangemaakt met de standaard factureringsinstellingen. U hebt geen toestemming om het volgende in te stellen: {{fields}}.",
+      "billingFields": {
+        "billing_type": "factureringstype",
+        "payment_terms": "betalingsvoorwaarden",
+        "billing_cycle": "factureringscyclus",
+        "credit_limit": "kredietlimiet",
+        "preferred_payment_method": "voorkeursbetaalmethode",
+        "auto_invoice": "automatische facturering",
+        "invoice_delivery_method": "verzendmethode voor facturen",
+        "invoice_template_id": "factuursjabloon",
+        "billing_contact_id": "factuurcontactpersoon",
+        "billing_email": "factuur-e-mailadres"
+      }
     },
     "permissions": {
       "readClients": "Toestemming geweigerd: klanten kunnen niet worden gelezen",

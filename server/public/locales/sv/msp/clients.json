@@ -934,7 +934,7 @@
       "increase": "{{amount}} mer per månad",
       "transition": "Delperiod ({{start}} till {{end}}, exklusive slutdatum) · {{amount}}",
       "acknowledge": "Jag förstår att ändringen kan påverka återkommande avgifter."
-      },
+    },
     "profileCycles": {
       "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
       "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
@@ -2313,7 +2313,20 @@
       "invalidData": "Ogiltiga kunddata har angetts. Kontrollera alla fält och försök igen.",
       "missingField": "Ett obligatoriskt kundfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt kundfält saknas: {{field}}.",
-      "hasSeatArrangement": "Den här kunden har ett platsavtal för samförvaltad IT. Avsluta avtalet innan du inaktiverar kunden."
+      "hasSeatArrangement": "Den här kunden har ett platsavtal för samförvaltad IT. Avsluta avtalet innan du inaktiverar kunden.",
+      "billingValuesNotSaved": "Kunden skapades med standardinställningarna för fakturering. Du har inte behörighet att ange: {{fields}}.",
+      "billingFields": {
+        "billing_type": "faktureringstyp",
+        "payment_terms": "betalningsvillkor",
+        "billing_cycle": "faktureringscykel",
+        "credit_limit": "kreditgräns",
+        "preferred_payment_method": "önskad betalningsmetod",
+        "auto_invoice": "automatisk fakturering",
+        "invoice_delivery_method": "leveranssätt för fakturor",
+        "invoice_template_id": "fakturamall",
+        "billing_contact_id": "faktureringskontakt",
+        "billing_email": "e-postadress för fakturering"
+      }
     },
     "permissions": {
       "readClients": "Åtkomst nekad: Det går inte att läsa kunder",

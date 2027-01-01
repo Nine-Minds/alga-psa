@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError } from '@alga-psa/core/config/deletion';
+import { gateClientBillingOnCreate } from '@alga-psa/authorization/clientBillingColumns';
 import { tenantDb } from '@alga-psa/db';
 import { releaseSeatTicketOnMove } from '@alga-psa/db';
 import {
@@ -48,6 +49,7 @@ import {
   actionProvidedKey,
   withTenantTransaction,
   requirePermission,
+  hasPermissionByUserId,
   writeRunAudit,
   throwActionError,
   validateInteractionTypeId,
@@ -1079,6 +1081,11 @@ async function publishNonCatalogDomainEvent(params: {
   }
 }
 
+/** billing:update for the run's actor, without failing the step when it is missing. */
+function publisherCanWriteBilling(tx: TenantTxContext): Promise<boolean> {
+  return hasPermissionByUserId(tx.trx, tx.tenantId, tx.actorUserId, 'billing', 'update');
+}
+
 export function registerClientActions(): void {
   const registry = getActionRegistryV2();
 
@@ -1359,6 +1366,7 @@ export function registerClientActions(): void {
     outputSchema: z.object({
       client: clientSummarySchema,
       tags: z.array(tagResultSchema),
+      warnings: z.array(z.string()).optional(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1399,13 +1407,15 @@ export function registerClientActions(): void {
           clientColumns,
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'client_id'])
         );
+        // The step does not fail without billing:update: `email` always fills billing_email.
+        const gated = await gateClientBillingOnCreate(createRow, () => publisherCanWriteBilling(tx));
         try {
           // The shared seam owns the row plus its prerequisites: default billing
           // profile, gated default contract, default tax, tenant currency.
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            createRow as CreateClientWithDefaultsData
+            gated.data as CreateClientWithDefaultsData
           );
         } catch (error) {
           rethrowAsStandardError(ctx, error);
@@ -1473,6 +1483,13 @@ export function registerClientActions(): void {
         return {
           client: clientToSummary(after),
           tags: [...tagResult.added, ...tagResult.existing],
+          ...(gated.refused.length > 0
+            ? {
+                warnings: [
+                  `The client was created with default billing settings. The workflow publisher does not have permission to set: ${gated.refused.join(', ')}.`,
+                ],
+              }
+            : {}),
         };
       }),
   });
@@ -1862,6 +1879,7 @@ export function registerClientActions(): void {
       duplicate_client: clientSummarySchema,
       copied_tags: z.number().int(),
       copied_locations: z.number().int(),
+      warnings: z.array(z.string()).optional(),
     }),
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
@@ -1911,13 +1929,14 @@ export function registerClientActions(): void {
           new Set([...CLIENT_TABLE_ALLOWED_FIELDS, 'client_id', 'notes_document_id'])
         );
 
+        const gated = await gateClientBillingOnCreate(duplicateRow, () => publisherCanWriteBilling(tx));
         try {
           // A duplicate is a new client, so it earns the same prerequisites as
           // one created from scratch rather than only the source's columns.
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            duplicateRow as CreateClientWithDefaultsData,
+            gated.data as CreateClientWithDefaultsData,
             { inheritIfPaymentTermUnavailable: true }
           );
         } catch (error) {
@@ -2016,6 +2035,14 @@ export function registerClientActions(): void {
           duplicate_client: clientToSummary(duplicateClient),
           copied_tags: copiedTags,
           copied_locations: copiedLocations,
+          // No field names: they would describe the source client's billing settings.
+          ...(gated.refused.length > 0
+            ? {
+                warnings: [
+                  'The client was created with default billing settings. The workflow publisher does not have permission to copy billing settings.',
+                ],
+              }
+            : {}),
         };
       }),
   });

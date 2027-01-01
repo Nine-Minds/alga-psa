@@ -13454,7 +13454,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients",
     "displayName": "Create client",
     "summary": "Create client",
-    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission.",
+    "description": "Inherited ApiBaseController create route for clients. Requires API-key auth and client:create permission. Billing values other than the new-client defaults (billing_cycle monthly, auto_invoice false) also need billing:update; without it the client is created with default billing settings and data.warnings names the fields that were not saved.",
     "tags": [
       "Clients"
     ],
@@ -13861,6 +13861,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
               "items": {
                 "type": "string"
               }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Fields that were supplied but not saved. Absent when everything was saved."
             }
           },
           "required": [

@@ -994,7 +994,7 @@
       "increase": "O {{amount}} więcej miesięcznie",
       "transition": "Część okresu (od {{start}} do {{end}}, bez daty końcowej) · {{amount}}",
       "acknowledge": "Rozumiem, że zmiana cyklu może wpłynąć na opłaty cykliczne."
-      },
+    },
     "profileCycles": {
       "default": "Domyślny profil rozliczeniowy jest rozliczany we własnym cyklu ({{cycle}}). Ten harmonogram dotyczy profili rozliczeniowych bez własnego cyklu.",
       "separate": "Opłaty na fakturze profilu rozliczeniowego „{{name}}” są zgodne z cyklem tego profilu ({{cycle}}).",
@@ -2334,7 +2334,20 @@
       "invalidData": "Podano nieprawidłowe dane klienta. Sprawdź wszystkie pola i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola klienta.",
       "missingFieldNamed": "Brakuje wymaganego pola klienta: {{field}}.",
-      "hasSeatArrangement": "Ten klient ma umowę na stanowiska współzarządzanego IT. Zakończ umowę przed dezaktywacją klienta."
+      "hasSeatArrangement": "Ten klient ma umowę na stanowiska współzarządzanego IT. Zakończ umowę przed dezaktywacją klienta.",
+      "billingValuesNotSaved": "Klient został utworzony z domyślnymi ustawieniami rozliczeń. Nie masz uprawnień do ustawienia: {{fields}}.",
+      "billingFields": {
+        "billing_type": "typ rozliczeń",
+        "payment_terms": "warunki płatności",
+        "billing_cycle": "cykl rozliczeniowy",
+        "credit_limit": "limit kredytowy",
+        "preferred_payment_method": "preferowana metoda płatności",
+        "auto_invoice": "automatyczne fakturowanie",
+        "invoice_delivery_method": "sposób dostarczania faktur",
+        "invoice_template_id": "szablon faktury",
+        "billing_contact_id": "kontakt rozliczeniowy",
+        "billing_email": "e-mail do rozliczeń"
+      }
     },
     "permissions": {
       "readClients": "Odmowa uprawnień: nie można odczytywać klientów",

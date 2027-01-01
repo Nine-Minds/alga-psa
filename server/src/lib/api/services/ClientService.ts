@@ -34,6 +34,7 @@ import {
   CLIENT_BILLING_WRITE_PERMISSION,
   billingColumnsPresent,
   omitClientBillingColumns,
+  gateClientBillingOnCreate,
 } from '@alga-psa/auth/lib/clientBillingProjection';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -534,13 +535,15 @@ export class ClientService extends BaseService<IClient> {
   }
 
   /**
-   * Create new client with default settings   */
-  async create(data: Partial<IClient>, context: ServiceContext): Promise<IClient> {
+   * Create new client with default settings. Billing values need billing:update; without it the
+   * client gets the default billing settings and `warnings` names what was not saved.
+   */
+  async create(data: Partial<IClient>, context: ServiceContext): Promise<IClient & { warnings?: string[] }> {
     const normalized = normalizeLegacyClientTaxId(data as any);
     const taxIdNumber = normalized.tax_id_number;
     const properties = normalized.properties;
     const { knex } = await this.getKnex();
-    const client = await withTransaction(knex, async (trx) => {
+    const { client, refused } = await withTransaction(knex, async (trx) => {
       // Prepare client data
       const clientData = {
         client_id: knex.raw('gen_random_uuid()'),
@@ -575,10 +578,11 @@ export class ClientService extends BaseService<IClient> {
       // needs (tenant currency, default billing profile, default contract,
       // default tax settings) in this transaction. Its failures are mapped to
       // the same API errors direct inserts used to raise.
+      const gated = await gateClientBillingOnCreate(clientData, () => this.clientBillingWritable(context, trx));
       const client = await createClientWithDefaults(
         trx,
         context.tenant,
-        clientData as unknown as CreateClientWithDefaultsData
+        gated.data as unknown as CreateClientWithDefaultsData
       ).catch((error: unknown) => throwClientWriteApiError(error, data.client_name));
 
       // Tags are written in the client's transaction, so a tag failure fails the create. It cannot be caught and
@@ -588,7 +592,7 @@ export class ClientService extends BaseService<IClient> {
         await this.handleTags(client.client_id, (data as any).tags, context, trx);
       }
 
-      return client;
+      return { client, refused: gated.refused };
     });
 
     const createdAt = (client as any).created_at ?? new Date().toISOString();
@@ -614,7 +618,14 @@ export class ClientService extends BaseService<IClient> {
 
     const responseRow = withClientSinceDateString(stripLegacyClientTaxId(client) as Record<string, any>) as IClient;
     const billingVisible = await this.clientBillingVisible(context, knex);
-    return billingVisible ? responseRow : omitClientBillingColumns(responseRow);
+    const response = billingVisible ? responseRow : omitClientBillingColumns(responseRow);
+    if (refused.length === 0) return response;
+    return {
+      ...response,
+      warnings: [
+        `The client was created with default billing settings. You do not have permission to set: ${refused.join(', ')}.`,
+      ],
+    };
   }
 
   async delete(id: string, context: ServiceContext): Promise<void> {

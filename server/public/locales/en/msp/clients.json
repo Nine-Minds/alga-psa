@@ -934,7 +934,7 @@
       "increase": "{{amount}} more per month",
       "transition": "Partial period ({{start}} to {{end}}, end excluded) · {{amount}}",
       "acknowledge": "I understand that this schedule change can affect recurring charges."
-      },
+    },
     "profileCycles": {
       "default": "The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.",
       "separate": "Charges on the invoice of billing profile \"{{name}}\" follow that profile's cycle ({{cycle}}).",
@@ -2322,7 +2322,20 @@
       "invalidData": "Invalid client data provided. Please check all fields and try again.",
       "missingField": "Missing required client field.",
       "missingFieldNamed": "Missing required client field: {{field}}.",
-      "hasSeatArrangement": "This client has a co-managed IT seat arrangement. End the arrangement before making the client inactive."
+      "hasSeatArrangement": "This client has a co-managed IT seat arrangement. End the arrangement before making the client inactive.",
+      "billingValuesNotSaved": "The client was created with default billing settings. You do not have permission to set: {{fields}}.",
+      "billingFields": {
+        "billing_type": "billing type",
+        "payment_terms": "payment terms",
+        "billing_cycle": "billing cycle",
+        "credit_limit": "credit limit",
+        "preferred_payment_method": "preferred payment method",
+        "auto_invoice": "automatic invoicing",
+        "invoice_delivery_method": "invoice delivery method",
+        "invoice_template_id": "invoice template",
+        "billing_contact_id": "billing contact",
+        "billing_email": "billing email"
+      }
     },
     "permissions": {
       "readClients": "Permission denied: Cannot read clients",
