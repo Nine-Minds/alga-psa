@@ -8,7 +8,8 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import type { Knex } from 'knex';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { isTaxConfigurationError } from '@alga-psa/billing/errors/manualInvoiceErrors';
 import { Quote, QuoteItem, QuoteActivity } from '@alga-psa/billing/models';
 import {
   buildQuoteConversionPreview,
@@ -64,6 +65,10 @@ export interface QuoteListOptions extends ListOptions {
 function throwQuoteApiError(error: unknown): never {
   if (!(error instanceof Error)) {
     throw error;
+  }
+  // The same 422, with its reason, that a refused invoice gets.
+  if (isTaxConfigurationError(error)) {
+    throw new UnprocessableEntityError(error.message, { code: error.code, ...error.params });
   }
 
   const message = error.message;

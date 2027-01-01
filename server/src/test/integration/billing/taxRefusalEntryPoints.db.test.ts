@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../packages/billing/src/actions/_dbTestUtils';
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
+import { QuoteService } from '../../../lib/api/services/QuoteService';
 import { createManualInvoice } from '../../../../../ee/server/src/lib/extensions/invoicingHostApi';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
@@ -256,6 +257,37 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
     }],
   ])('saves $0 when %s', async (_name, arrange) => {
     await expectTax(await arrange(), 0);
+  });
+
+  it('REST quote conversion answers 422, names the rate and leaves the quote accepted', async () => {
+    const rate = await addRate({ end_date: ENDED });
+    await setTenantDefault(rate.taxRateId);
+    const clientId = await seedClient();
+    await addSettingsRow(clientId);
+    const quoteId = uuidv4();
+    await db('quotes').insert({
+      tenant, quote_id: quoteId, quote_number: `Q-${quoteId.slice(0, 8)}`, client_id: clientId, title: 'Work',
+      quote_date: '2024-07-01', status: 'accepted', accepted_at: '2024-07-02', version: 1, currency_code: 'USD',
+      subtotal: 10000, tax: 0, total_amount: 10000, created_by: userId,
+    });
+    await db('quote_items').insert({
+      tenant, quote_item_id: uuidv4(), quote_id: quoteId, description: 'Work', quantity: 1, unit_price: 10000,
+      total_price: 10000, net_amount: 10000, tax_amount: 0, is_taxable: true, display_order: 1,
+    });
+    const service = new QuoteService();
+    vi.spyOn(service as any, 'authorizeLockedQuote').mockResolvedValue(undefined);
+
+    await expect(runWithTenant(tenant, () => service.convert(
+      quoteId, { conversion_type: 'invoice' }, { tenant, userId, user: { user_id: userId } } as any,
+    ))).rejects.toMatchObject({
+      statusCode: 422,
+      details: { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label },
+      message: expect.stringContaining(`The default tax rate ${rate.label} ended on ${ENDED}`),
+    });
+
+    expect(await savedInvoices(clientId)).toEqual([]);
+    expect(await db('quotes').where({ tenant, quote_id: quoteId }).first())
+      .toMatchObject({ status: 'accepted', converted_invoice_id: null });
   });
 
   it('still creates a client while every rate has expired', async () => {
