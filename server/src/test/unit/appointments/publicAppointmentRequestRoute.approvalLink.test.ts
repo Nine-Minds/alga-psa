@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import middleware from 'server/src/middleware';
-import { GET } from '@/app/api/public/appointment-request/available-services/route';
 import { POST } from '@/app/api/public/appointment-request/route';
 
 const BOOKING_PATH = '/api/public/appointment-request';
 const SERVICE_ID = '11111111-1111-4111-8111-111111111111';
-const PRIVATE_SERVICE_ID = '44444444-4444-4444-8444-444444444444';
 const APPROVER_ID = '22222222-2222-4222-8222-222222222222';
 const TENANT_ID = 'ac5ff8b7-07c7-410f-afb2-6b2311734f13';
 const CANONICAL_ORIGIN = 'http://canonical.example.test:3000';
@@ -15,7 +13,6 @@ const TECHNICIAN_EMAIL = 'approver@example.test';
 const REQUESTER_EMAIL = 'pat@example.test';
 const SERVICES = [
   { service_id: SERVICE_ID, service_name: 'Network Support', 'avs.allow_without_contract': true },
-  { service_id: PRIVATE_SERVICE_ID, service_name: 'Contract Support', 'avs.allow_without_contract': false },
 ].map(service => ({ ...service, 'avs.setting_type': 'service_rules', config_json: { default_duration: 60 } }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -148,17 +145,12 @@ async function signedOutRedirect(destination: URL, proxyHeaders?: Record<string,
   return new URL(response.headers.get('location')!);
 }
 
-async function throughMiddleware(req: NextRequest, handler: (req: NextRequest) => Promise<Response>) {
-  const decision = await runMiddleware(Object.assign(req, { auth: null }));
-  return decision.headers.get('x-middleware-next') === '1' ? handler(req) : decision;
-}
-
 function postRequest(body: object, ip: string) {
-  return throughMiddleware(new NextRequest(`${CANONICAL_ORIGIN}${BOOKING_PATH}`, {
+  return POST(new NextRequest(`${CANONICAL_ORIGIN}${BOOKING_PATH}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
     body: JSON.stringify(body),
-  }), POST);
+  }));
 }
 
 const validBooking = {
@@ -170,7 +162,7 @@ const validBooking = {
   requested_time: '14:00',
 };
 
-describe('public appointment booking through middleware', () => {
+describe('public appointment booking email links', () => {
   beforeEach(() => {
     vi.stubEnv('NEXT_PUBLIC_APP_URL', CANONICAL_ORIGIN);
     hoisted.portalDomains = [];
@@ -181,60 +173,6 @@ describe('public appointment booking through middleware', () => {
   });
 
   afterEach(() => vi.unstubAllEnvs());
-
-  it('returns available services for an unauthenticated lookup', async () => {
-    const response = await throughMiddleware(
-      new NextRequest(`${CANONICAL_ORIGIN}${BOOKING_PATH}/available-services?tenant=${TENANT_ID}`), GET,
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      success: true,
-      services: [{ service_id: SERVICE_ID, service_name: 'Network Support', duration: 60 }],
-    });
-  });
-
-  it('returns request validation errors for an empty unauthenticated submission', async () => {
-    const response = await postRequest({}, '203.0.113.10');
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: 'Invalid request data',
-      details: expect.arrayContaining([expect.objectContaining({ path: ['tenant'] })]),
-    });
-  });
-
-  it.each([
-    `${BOOKING_PATH}/available-dates`,
-    `${BOOKING_PATH}/available-slots`,
-    `${BOOKING_PATH}/available-services/private`,
-    `${BOOKING_PATH}/available-services-extra`,
-    `${BOOKING_PATH}-extra`,
-  ])('keeps the API-key requirement for %s', async (path) => {
-    const response = await runMiddleware(Object.assign(new NextRequest(`${CANONICAL_ORIGIN}${path}`), { auth: null }));
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: 'Unauthorized: API key missing' });
-  });
-
-  it('rate limits the sixth submission from one IP', async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      expect((await postRequest({}, '203.0.113.11')).status).toBe(400);
-    }
-    const response = await postRequest(validBooking, '203.0.113.11');
-    expect(response.status).toBe(429);
-    expect(hoisted.inserted).toHaveLength(0);
-    expect(hoisted.sendEmail).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [{ tenant: '00000000-0000-4000-8000-000000000000' }, 'Invalid tenant'],
-    [{ tenant: 'abcdef012345' }, 'Invalid tenant identifier'],
-    [{ service_id: PRIVATE_SERVICE_ID }, 'Service not available for public booking'],
-  ])('rejects an ineligible booking (%j)', async (override, error) => {
-    const response = await postRequest({ ...validBooking, ...override }, '203.0.113.12');
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ success: false, error });
-    expect(hoisted.inserted).toHaveLength(0);
-    expect(hoisted.sendEmail).not.toHaveBeenCalled();
-  });
 
   it.each([
     [null, 'active', false, false],

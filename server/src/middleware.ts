@@ -315,10 +315,6 @@ const exactApiKeySkipPaths = [
   // x-api-key). The route re-checks the session itself, and
   // `/api/notifications` has no other route to exempt.
   '/api/notifications/live-token',
-  // Public booking submission and service discovery validate their input
-  // and use the public-bookable service list in the handlers.
-  '/api/public/appointment-request',
-  '/api/public/appointment-request/available-services',
   // IMAP maintenance routes authenticate the browser session in-handler and
   // require ticket_settings:update. Header presence is never API-key auth.
   '/api/email/imap/resync',
