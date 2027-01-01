@@ -276,6 +276,17 @@ export async function loadAfterHoursRuleForBucket(
         return null;
     }
 
+    const schedule = await loadPoolBusinessHoursSchedule(trx, tenant, scheduleId);
+    return schedule ? { multiplier: afterHoursMultiplier, schedule } : null;
+}
+
+/** Schedule facts shared by live draw classification and scenario history. */
+export async function loadPoolBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId: string
+): Promise<BusinessHoursScheduleInput | null> {
+    const db = tenantDb(knex, tenant);
     const scheduleRow = await db.table('business_hours_schedules')
         .where({ tenant, schedule_id: scheduleId })
         .first<{ timezone: string; is_24x7: boolean } | undefined>();
@@ -295,7 +306,7 @@ export async function loadAfterHoursRuleForBucket(
         })
         .select('holiday_date', 'is_recurring');
 
-    const schedule: BusinessHoursScheduleInput = {
+    return {
         timezone: scheduleRow.timezone,
         is_24x7: scheduleRow.is_24x7,
         entries: entries.map((entry) => ({
@@ -318,8 +329,6 @@ export async function loadAfterHoursRuleForBucket(
             }] : [];
         }),
     };
-
-    return { multiplier: afterHoursMultiplier, schedule };
 }
 
 /**

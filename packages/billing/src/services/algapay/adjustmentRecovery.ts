@@ -18,6 +18,7 @@ import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
 import { algaPayPaymentDisplayReference } from './paymentDisplayReference';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
+import { pickRepaymentWait, readRepaymentWaits } from './repaymentWait';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
 export type AdjustmentOutcome = 'pending' | 'partially_complete' | 'complete' | 'failed_action_required';
@@ -102,6 +103,16 @@ export async function readAlgaPayAdjustment(
       }
     }
 
+    const delegation = adjustment.mode === 'repayment'
+      ? await algapayTables(trx, tenant).invoiceDelegations().where({
+        invoice_id: adjustment.source_invoice_id, connection_id: adjustment.connection_id,
+      }).first()
+      : undefined;
+    const repaymentWait = pickRepaymentWait(delegation
+      ? (await readRepaymentWaits(trx, tenant, delegation, adjustment.client_id))
+        .filter(wait => wait.adjustmentId === adjustmentId)
+      : []);
+
     return {
       kind: 'adjustment' as const,
       adjustmentId,
@@ -130,6 +141,7 @@ export async function readAlgaPayAdjustment(
         return {
           legId: leg.leg_id, replacesLegId: leg.replaces_leg_id, kind: leg.kind, state: leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
           retry: canRetry && latest ? { failedAttemptId: latest.attempt_id } : null,
+          repaymentWait: leg.kind === 'cash' ? repaymentWait : null,
           attempts: history.map(attempt => ({
             attemptId: attempt.attempt_id, attemptNumber: attempt.attempt_number,
             supersedesAttemptNumber: attempt.supersedes_attempt_number, state: attempt.state, failureCode: safeFailure(attempt),
@@ -283,7 +295,7 @@ async function recoverAlgaPayAdjustmentLeg(
       let commandId: string | null = null;
       if (leg.kind === 'cash') {
         const route = { source, amounts: { cash: amount } };
-        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true)) {
+        if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true, adjustment.mode)) {
           throw new RecoveryRejected('source_unavailable');
         }
         const { command, created } = await createKnexAlgaPaySyncTx(trx).insertCommand(tenant, {

@@ -826,3 +826,39 @@ describe('simulator schedule line selection', () => {
     expect(screen.getByText('This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.')).toBeInTheDocument();
   });
 });
+
+it("edits one line-owned pool for all its members and can still add an unpooled overlay", () => {
+  const other = { ...usageService, service_id: "usage-2", service_name: "Other endpoints" };
+  const unpooled = { ...usageService, service_id: "usage-3", service_name: "Extra endpoints" };
+  const pool = {
+    pool_id: "shared", pool_name: "Shared allowance", covers_all_services: false,
+    total_minutes: 10, billing_period: "monthly", overage_rate: 1500,
+    allow_rollover: true, after_hours_multiplier: 2, business_hours_schedule_id: "schedule",
+    members: [
+      { service_id: usageService.service_id, burn_multiplier: 1 },
+      { service_id: other.service_id, burn_multiplier: 2 },
+    ],
+  };
+  const line = { ...initialLine, services: [usageService, other, unpooled], pools: [pool] };
+  const onLines = vi.fn();
+  render(<Harness initialLines={[line]} onLines={onLines} />);
+  fireEvent.click(screen.getByText("Usage plan"));
+  const edit = screen.getAllByRole("button", { name: "Edit included pool" });
+  expect(edit).toHaveLength(2);
+  fireEvent.click(edit[0]);
+  expect(screen.getByRole("textbox", { name: "Included units" })).toHaveValue("10");
+  expect(screen.getByRole("textbox", { name: "Overage per unit (USD)" })).toHaveValue("15.00");
+  expect(screen.getByLabelText("Roll over unused allowance")).toBeChecked();
+  fireEvent.change(screen.getByRole("textbox", { name: "Included units" }), { target: { value: "20" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply to simulation" }));
+  expect(onLines).toHaveBeenLastCalledWith([{ ...line, pools: [{ ...pool, total_minutes: 20 }] }]);
+  fireEvent.click(screen.getAllByRole("button", { name: "Edit included pool" })[1]);
+  expect(screen.getByRole("textbox", { name: "Included units" })).toHaveValue("20");
+  fireEvent.click(document.getElementById("cancel-scenario-pool-edit")!);
+  fireEvent.click(screen.getByRole("button", { name: "Add included units" }));
+  const [updated] = onLines.mock.lastCall![0];
+  expect(updated.pools).toEqual([{ ...pool, total_minutes: 20 }]);
+  expect(updated.services.filter((service: ScenarioLineService) =>
+    service.configuration.configuration_type === "Bucket"
+  )).toEqual([expect.objectContaining({ service_id: unpooled.service_id })]);
+});

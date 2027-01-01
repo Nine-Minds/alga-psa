@@ -204,6 +204,8 @@ const servicePeriodPostInventoryRefs = new Set([
   // alga0002302: the repair cutover reads the billing period's service period start to decide
   // whether a repaired contract line service configuration is in effect.
   'shared/billingClients/repairCutover.ts',
+  // Exported-invoice deletion coverage seeds a billed period to verify it survives refusal.
+  'server/src/test/integration/exportedInvoiceDeletion.integration.test.ts',
   // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
   // engine can settle prorated coverage.
   'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',
@@ -233,6 +235,10 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/public/locales/sv/msp/invoicing.json',
   'server/public/locales/xx/msp/invoicing.json',
   'server/public/locales/yy/msp/invoicing.json',
+  // alga-2026-0003838: billing-cycle change preview prices full service periods and
+  // tests the periods it rebuilds.
+  'packages/billing/src/lib/billing/chargeResolution/projectRecurringPeriodValue.ts',
+  'packages/billing/tests/billingFrequencyClientCadence.db.test.ts',
   // Hot-path budget clock regression evaluates the calendar month-end close policy
   // against an arrears window carrying service-period bounds.
   'server/src/test/contract/hotPathQueryBudget.db.test.ts',

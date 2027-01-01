@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeWeightedMinutes,
+  computeWeightedMinutesFromShare,
   isAfterHoursInstant,
   type AfterHoursRule,
   type WeightedBurnInput,
@@ -349,5 +350,25 @@ describe('isAfterHoursInstant', () => {
 
   it('classifies a Saturday instant as after-hours', () => {
     expect(isAfterHoursInstant(standardSchedule(), new Date('2026-07-18T10:00:00Z'))).toBe(true);
+  });
+});
+
+describe('computeWeightedMinutesFromShare', () => {
+  it.each([
+    [0, 1.333, 2, 13.33],
+    [0.5, 1.333, 2, 16.67],
+    [1, 1.333, 2, 20],
+    [0.5, 2, 1.333, 20],
+  ])('weights a share of %s with member ×%s and after-hours ×%s', (share, member, afterHours, expected) => {
+    expect(computeWeightedMinutesFromShare(10, share, member, afterHours)).toBe(expected);
+  });
+
+  it('rounds once per entry, including apportioned fractional minutes', () => {
+    const live = computeWeightedMinutes(
+      input('2026-07-13T16:30:00Z', '2026-07-13T17:30:00Z', 10.123),
+      1.333,
+      afterHoursRule(1.567),
+    );
+    expect(computeWeightedMinutesFromShare(10.123, 0.5, 1.333, 1.567)).toBe(live.weightedMinutes);
   });
 });

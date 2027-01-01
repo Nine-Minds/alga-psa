@@ -524,7 +524,7 @@ export const getServices = withAuth(async (
     const costPolicy = await catalogCostPolicyForUser(user);
     try {
         const { knex: db } = await createTenantKnex();
-        return withTransaction(db, async (trx: Knex.Transaction) => {
+        return await withTransaction(db, async (trx: Knex.Transaction) => {
         await activateDuePriceBookItems(trx, tenant);
 
         // Calculate pagination offset
@@ -1235,7 +1235,7 @@ export const deleteServiceType = withAuth(async (
 
     const tenantId = tenant;
 
-    return withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
+    return await withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
       // Check if any services are using this service type
       const servicesUsingType = await tenantDb(trx, tenantId).table('service_catalog')
         .where({ custom_service_type_id: id })
@@ -1299,7 +1299,7 @@ export const createServiceTypeInline = withAuth(async (
   try {
     const { knex: db } = await createTenantKnex();
 
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const normalizedName = name.trim();
       if (!normalizedName) {
         throw new Error('Service type name is required');
