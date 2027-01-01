@@ -331,7 +331,8 @@
     "edit": "Modifica",
     "upload": "Carica",
     "closePreview": "Chiudi anteprima",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "close": "Chiudi"
   },
   "card": {
     "noDate": "Nessuna data",

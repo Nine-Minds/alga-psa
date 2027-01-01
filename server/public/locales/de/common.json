@@ -925,7 +925,8 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "close": "Schließen"
     },
     "viewMode": {
       "grid": "Raster",

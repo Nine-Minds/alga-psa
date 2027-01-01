@@ -1157,7 +1157,8 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt"
+      "cancel": "Avbryt",
+      "close": "Stäng"
     },
     "viewMode": {
       "grid": "Rutnät",
