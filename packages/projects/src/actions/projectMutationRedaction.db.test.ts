@@ -124,6 +124,9 @@ const { ApiProjectController } = await import('server/src/lib/api/controllers/Ap
 const { ApiTagController } = await import('server/src/lib/api/controllers/ApiTagController');
 // nx-ignore-next-line
 const { TagService } = await import('server/src/lib/api/services/TagService');
+// The activity list lives in user-activities, which depends on this package; test-only in the same way.
+// nx-ignore-next-line
+const { fetchUserActivitiesForApi } = await import('@alga-psa/user-activities/server/activity-actions');
 // The dispatch drawer's read lives in scheduling, which this package must not depend on; test-only in the same way.
 // nx-ignore-next-line
 const { getSchedulingProjectTaskById } = await import('../../../scheduling/src/actions/projectTaskLookupActions');
@@ -4478,6 +4481,75 @@ describe('project authorization acceptance against persisted records', () => {
         metadata: { projectTags: Record<string, Array<{ tag_text: string }>> };
       };
       expect(texts(Object.values(result.metadata.projectTags).flat(), f)).toEqual(visibleTexts(f, restriction));
+    });
+  });
+
+  describe('listed tasks in My Activities follow the reader’s access to each project', () => {
+    /** One listed task in an open project and one in the project a rule may restrict, each with its own wording. */
+    async function listFixture(label: string) {
+      const f = await apiFixture(` activities ${label}`);
+      testState.permissions = new Set(['project:read', 'user_schedule:read_all']);
+      const word = randomUUID().slice(0, 8);
+      for (const [taskId, prefix] of [[f.taskId, 'open'], [f.foreignTaskId, 'closed']] as const) {
+        await trx()('project_tasks').where({ tenant, task_id: taskId }).update({
+          task_name: `${prefix}-name-${word}`, description: `${prefix}-notes-${word}`, description_rich_text: null,
+          assigned_to: f.userId,
+        });
+      }
+      const reader = { user_id: f.userId, user_type: 'internal', roles: [] };
+      return { ...f, word, reader };
+    }
+    type Fixture = Awaited<ReturnType<typeof listFixture>>;
+
+    /** What `reader` is told of the fixture's tasks on `targetUserId`'s list, by task. */
+    async function listed(f: Fixture, reader: Fixture['reader'], search?: string, targetUserId = f.userId) {
+      testState.user = reader;
+      const result = await fetchUserActivitiesForApi(reader, tenant, {
+        types: ['projectTask' as never], targetUserId, ...(search ? { search } : {}),
+      }, 1, 100);
+      return Object.fromEntries(result.activities.filter((activity) => activity.title.endsWith(f.word))
+        .map((activity) => [activity.title.split('-')[0], activity.description ?? null]));
+    }
+    const restrict = (userId: string, f: Fixture) => assignProjectRule(userId, [], [f.clientId], 'read');
+
+    it('shows every description to a reader who can open both projects', async () => {
+      const f = await listFixture('unrestricted');
+      await expect(listed(f, f.reader)).resolves.toEqual({ open: `open-notes-${f.word}`, closed: `closed-notes-${f.word}` });
+      await expect(listed(f, f.reader, `closed-notes-${f.word}`)).resolves.toEqual({ closed: `closed-notes-${f.word}` });
+    });
+
+    it.each(['a record rule denies the project', 'a rule hides task descriptions'] as const)(
+      'lists the task without its description, and search does not match it, when %s', async reason => {
+        const f = await listFixture(reason);
+        if (reason === 'a record rule denies the project') await restrict(f.userId, f);
+        else await assignProjectRule(f.userId, ['project_tasks.description'], [f.clientId, f.foreignClientId], 'read');
+        const openNotes = reason === 'a record rule denies the project' ? `open-notes-${f.word}` : null;
+
+        await expect(listed(f, f.reader)).resolves.toEqual({ open: openNotes, closed: null });
+        await expect(listed(f, f.reader, `closed-notes-${f.word}`)).resolves.toEqual({});
+        await expect(listed(f, f.reader, `closed-name-${f.word}`)).resolves.toEqual({ closed: null });
+      });
+
+    it('gives a reader without project read the task names only', async () => {
+      const f = await listFixture('no project read');
+      testState.permissions.delete('project:read');
+      await expect(listed(f, f.reader)).resolves.toEqual({ open: null, closed: null });
+      await expect(listed(f, f.reader, `open-notes-${f.word}`)).resolves.toEqual({});
+    });
+
+    it('decides for the reader, not for the person whose list it is', async () => {
+      const f = await listFixture('another reader');
+      const manager = { user_id: await createInternalUser(), user_type: 'internal', roles: [] };
+      await restrict(manager.user_id, f);
+      // The owner reads first, so a cached answer of theirs would show through.
+      await expect(listed(f, f.reader)).resolves.toMatchObject({ closed: `closed-notes-${f.word}` });
+      await expect(listed(f, manager)).resolves.toEqual({ open: `open-notes-${f.word}`, closed: null });
+      await expect(listed(f, manager, `closed-notes-${f.word}`)).resolves.toEqual({});
+
+      await trx()('authorization_bundle_assignments').where({ tenant, target_id: manager.user_id }).delete();
+      await restrict(f.userId, f);
+      await expect(listed(f, manager)).resolves.toMatchObject({ closed: `closed-notes-${f.word}` });
+      await expect(listed(f, f.reader)).resolves.toMatchObject({ closed: null });
     });
   });
 });

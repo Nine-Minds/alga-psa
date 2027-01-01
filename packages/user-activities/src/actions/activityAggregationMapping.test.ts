@@ -58,7 +58,12 @@ vi.mock('@alga-psa/user-activities/server/workflow-tasks', () => ({
   fetchWorkflowTaskActivities: vi.fn(async () => []),
 }));
 
+// The project decision has its own database tests; here the caller may see the fixture's project.
+vi.mock('./describableProjects', () => ({ describableProjectIds: vi.fn(async () => new Set(['project-1'])) }));
+
 import { fetchProjectActivities, fetchTicketActivities } from './activityAggregationActions';
+
+const caller = { user_id: 'user-1' } as any;
 
 /** Distinct user per call so the module's in-memory cache cannot bleed across tests. */
 let userSeq = 0;
@@ -146,7 +151,7 @@ describe('fetchProjectActivities mapping', () => {
   it('maps a task row onto the activity shape the dashboard renders', async () => {
     setRows([projectTaskRow()]);
 
-    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activity).toMatchObject({
       id: 'task-1',
@@ -169,7 +174,7 @@ describe('fetchProjectActivities mapping', () => {
   it('falls back to a default status when the task has none', async () => {
     setRows([projectTaskRow({ status_name: null })]);
 
-    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activity.status).toBe('To Do');
   });
@@ -179,7 +184,7 @@ describe('fetchProjectActivities mapping', () => {
     // work on everyone's dashboard.
     setRows([projectTaskRow({ is_closed: false, project_is_closed: true })]);
 
-    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activity.isClosed).toBe(true);
   });
@@ -191,7 +196,7 @@ describe('fetchProjectActivities mapping', () => {
       ['Something bespoke', ActivityPriority.MEDIUM],
     ] as const) {
       setRows([projectTaskRow({ priority_name: name })]);
-      const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+      const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
       expect(activity.priority, `priority_name: ${name}`).toBe(tier);
     }
   });
@@ -199,7 +204,7 @@ describe('fetchProjectActivities mapping', () => {
   it('filters on the normalised tier, not the tenant priority name', async () => {
     setRows([projectTaskRow({ priority_name: 'High' }), projectTaskRow({ task_id: 't2', priority_name: 'Low' })]);
 
-    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', { priority: [ActivityPriority.HIGH] });
+    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', { priority: [ActivityPriority.HIGH] }, caller);
 
     expect(activities).toHaveLength(1);
     expect(activities[0].id).toBe('task-1');
@@ -208,7 +213,7 @@ describe('fetchProjectActivities mapping', () => {
   it('leaves the due date unset when the task has none', async () => {
     setRows([projectTaskRow({ due_date: null })]);
 
-    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const [activity] = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activity.dueDate).toBeUndefined();
   });
@@ -220,7 +225,7 @@ describe('fetchProjectActivities mapping', () => {
     // section of the dashboard rather than losing a single field.
     setRows([projectTaskRow({ due_date: 'not-a-date' })]);
 
-    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activities).toHaveLength(1);
     expect(activities[0].id).toBe('task-1');
@@ -234,7 +239,7 @@ describe('fetchProjectActivities mapping', () => {
       projectTaskRow({ task_id: 'good-2' }),
     ]);
 
-    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activities.map(a => a.id)).toEqual(expect.arrayContaining(['good-1', 'good-2']));
   });
@@ -242,7 +247,7 @@ describe('fetchProjectActivities mapping', () => {
   it('survives an unusable created or updated timestamp', async () => {
     setRows([projectTaskRow({ created_at: 'nonsense', updated_at: 'nonsense' })]);
 
-    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {});
+    const activities = await fetchProjectActivities(nextUser(), 'tenant-1', {}, caller);
 
     expect(activities).toHaveLength(1);
     expect(() => new Date(activities[0].createdAt).toISOString()).not.toThrow();
@@ -250,7 +255,7 @@ describe('fetchProjectActivities mapping', () => {
 
   it('returns an empty list when the user has no tasks', async () => {
     setRows([]);
-    await expect(fetchProjectActivities(nextUser(), 'tenant-1', {})).resolves.toEqual([]);
+    await expect(fetchProjectActivities(nextUser(), 'tenant-1', {}, caller)).resolves.toEqual([]);
   });
 });
 

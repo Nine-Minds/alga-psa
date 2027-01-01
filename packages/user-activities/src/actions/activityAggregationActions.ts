@@ -25,7 +25,7 @@ import { getScheduleActivityEntriesPageForUser, ScheduleActivityReadIncompleteEr
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isFeatureFlagEnabled } from '@alga-psa/core';
 import { ISO8601String } from '@alga-psa/types';
-import { IProjectTask } from '@alga-psa/types';
+import { IProjectTask, IUserWithRoles } from '@alga-psa/types';
 
 // Workflow tasks are the only EE-specific activity source. The base package resolves
 // this to a CE stub (returns []); the EE app build aliases the specifier to the real
@@ -41,6 +41,7 @@ import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { sortActivityResults } from '../lib/activityOrdering';
 import { activityClientIds } from '../lib/activityClientIds';
 import { applyAdHocScheduleSearch } from './adHocScheduleSearch';
+import { describableProjectIds } from './describableProjects';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
 import { createScheduleReadCursor, readScheduleReadCursor, readScheduleReadCursorContext } from '@alga-psa/shared/utils/scheduleReadCursor';
 import { ScheduleReadLimitError } from '@alga-psa/shared/utils/recurrenceUtils';
@@ -284,7 +285,7 @@ async function collectProcessedActivities(
     }
   }
   if (typesToFetch.includes(ActivityType.PROJECT_TASK)) {
-    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters, user));
   }
   if (typesToFetch.includes(ActivityType.TICKET)) {
     promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user));
@@ -369,8 +370,8 @@ export async function fetchUserActivitiesForApi(
     adHocSourceComplete,
   };
 
-  // In-memory cache keyed on whose activities these are + filters + page.
-  const cacheKey = `user-activities:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
+  // In-memory cache keyed on who is reading, whose activities these are, filters and page.
+  const cacheKey = `user-activities:${user.user_id}:${effectiveUserId}:${JSON.stringify(filters)}:page${page}:size${pageSize}`;
   const tags = [`user:${effectiveUserId}`, ...typesToFetch.map(type => `type:${type}`)];
   // Longer TTL for drawer operations (detected by small page size).
   const ttl = pageSize <= 5 ? cache.ttl.DRAWER : cache.ttl.DEFAULT;
@@ -845,7 +846,9 @@ function toIsoOrNull(value: unknown): string | null {
 export async function fetchProjectActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  // Who is reading the list, which need not be whose list it is.
+  caller: IUserWithRoles
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
@@ -854,8 +857,12 @@ export async function fetchProjectActivities(
     }
 
     // Query for project tasks assigned to the user
-    const tasks = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const { tasks, describable } = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+
+      // Decided ahead of the list query, so a search matches only descriptions the caller sees.
+      const describable = await describableProjectIds(trx, tenant, caller, userId);
+
       const projectTasksQuery = scopedDb.table("project_tasks")
         .select(
           "project_tasks.*",
@@ -908,7 +915,7 @@ export async function fetchProjectActivities(
         { type: "left" }
       );
 
-      return await projectTasksQuery
+      const tasks = await projectTasksQuery
         .where(whereProjectTaskOnUsersList(scopedDb, db, userId))
       // Apply filters
       .modify(function(queryBuilder) {
@@ -1063,10 +1070,14 @@ export async function fetchProjectActivities(
           const searchTerm = `%${filters.search}%`;
           queryBuilder.where(function() {
             this.where("project_tasks.task_name", 'ilike', searchTerm)
-              .orWhere("project_tasks.description", 'ilike', searchTerm);
+              .orWhere(function() {
+                this.whereIn("project_phases.project_id", [...describable])
+                  .andWhere("project_tasks.description", 'ilike', searchTerm);
+              });
           });
         }
       });
+      return { tasks, describable };
     });
 
     // Convert to activities
@@ -1090,7 +1101,9 @@ export async function fetchProjectActivities(
       return {
         id: task.task_id,
         title: task.task_name,
-        description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined,
+        description: describable.has(task.project_id)
+          ? extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined
+          : undefined,
         type: ActivityType.PROJECT_TASK,
         status: task.status_name || 'To Do', // Use the status name from standard_statuses
         statusColor: task.status_color || '#3b82f6', // Use the blue color for consistency
@@ -1134,7 +1147,7 @@ export async function fetchProjectActivities(
 
     // Cache individual activity type results
     if (filteredActivities.length > 0) {
-      const cacheKey = `project-activities:${userId}:${JSON.stringify(filters)}`;
+      const cacheKey = `project-activities:${caller.user_id}:${userId}:${JSON.stringify(filters)}`;
       await cache.set(cacheKey, JSON.stringify(filteredActivities), cache.ttl.LIST, [`user:${userId}`, `type:${ActivityType.PROJECT_TASK}`]);
     }
 
