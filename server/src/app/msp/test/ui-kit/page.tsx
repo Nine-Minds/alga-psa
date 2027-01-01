@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTheme } from 'next-themes';
+import { DateTimeSample } from './DateTimeSample';
 import { FormSample } from './FormSample';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
@@ -1464,6 +1465,13 @@ export default function ComponentShowcasePage() {
         {/* ═══════════════════════════════════════════════════════════════════ */}
         <Section title="Form with sections">
           <FormSample />
+        </Section>
+
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        {/* DATE AND TIME FIELDS */}
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        <Section title="Date and time fields">
+          <DateTimeSample />
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
