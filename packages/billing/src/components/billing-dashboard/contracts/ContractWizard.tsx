@@ -16,6 +16,7 @@ import type {
   FixedPricingBasis,
 } from "@alga-psa/types";
 import { Dialog } from "@alga-psa/ui/components/Dialog";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { WizardProgress } from "@alga-psa/ui/components/onboarding/WizardProgress";
 import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavigation";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
@@ -1985,10 +1986,12 @@ export function ContractWizard({
               <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
             )}
             {hourlyCatalogNotice && (activeStep === 3 || activeStep === 5) && (
-              <p role="status" className="mb-4 text-sm">{hourlyCatalogNotice}</p>
+              <p role="status" className="mb-block text-sm">{hourlyCatalogNotice}</p>
             )}
             {confirmedHourlyPricingError && (activeStep === 3 || activeStep === 5) && (
-              <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-destructive))]">{confirmedHourlyPricingError}</p>
+              <Alert variant="destructive" showIcon={false} className="mb-block">
+                <AlertDescription>{confirmedHourlyPricingError}</AlertDescription>
+              </Alert>
             )}
             {errors[currentStep] && (
               <div className="mb-block p-tile bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">

@@ -2,15 +2,15 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState } from 'react';
+import React from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import { X, Clock, Coins } from 'lucide-react';
+import { currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -19,7 +19,7 @@ import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnu
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
 import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
-import { minorUnitsToRateText, parseRateTextToMinorUnits } from '../../../../lib/currency/rateInput';
+import { minorUnitsToRateText } from '../../../../lib/currency/rateInput';
 import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
@@ -61,7 +61,6 @@ export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalo
       isActive = false;
     };
   }, []);
-  const [rateInput, setRateInput] = useState<{ index: number; value: string } | null>(null);
 
   const handleAddService = () => {
     updateData({
@@ -73,14 +72,12 @@ export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalo
   };
 
   const handleRemoveService = (index: number) => {
-    setRateInput(null);
     const next = data.hourly_services.filter((_, i) => i !== index);
     updateData({ hourly_services: next });
   };
 
   const handleServiceChange = (index: number, item: ServiceCatalogPickerItem) => {
     const next = [...data.hourly_services];
-    setRateInput(null);
     next[index] = {
       ...next[index],
       service_id: item.service_id,
@@ -95,11 +92,9 @@ export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalo
   const rateCurrency = data.currency_code || defaultCurrency;
   const currencySymbol = symbol(rateCurrency);
 
-  const handleRateChange = (index: number, value: string) => {
-    const rate = parseRateTextToMinorUnits(value, rateCurrency);
-    if (rate === null && value !== '' && value !== '.') return;
+  const handleRateChange = (index: number, value: number | undefined) => {
+    const rate = value === undefined ? null : toMinorUnits(value, undefined, rateCurrency);
     const next = [...data.hourly_services];
-    setRateInput({ index, value });
     next[index] = {
       ...next[index],
       hourly_rate: rate ?? undefined,
@@ -244,26 +239,15 @@ export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalo
                     <Coins className="h-3 w-3" />
                     {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
                   </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-                      {currencySymbol}
-                    </span>
-                    <Input
-                      id={`hourly-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={rateInput?.index === index
-                        ? rateInput.value
-                        : override == null ? '' : minorUnitsToRateText(override, rateCurrency)}
-                      onChange={(event) => {
-                        const value = event.target.value.trim();
-                        if (/^\d*(?:\.\d*)?$/.test(value)) handleRateChange(index, value);
-                      }}
-                      onBlur={() => setRateInput(null)}
-                      placeholder={minorUnitsToRateText(0, rateCurrency)}
-                      className="pl-10"
-                    />
-                  </div>
+                  <NumericInput
+                    id={`hourly-rate-${index}`}
+                    value={override == null ? undefined : fromMinorUnits(override, undefined, rateCurrency)}
+                    onChange={(value) => handleRateChange(index, value)}
+                    min={0}
+                    precision={currencyFractionDigits(rateCurrency)}
+                    placeholder={minorUnitsToRateText(0, rateCurrency)}
+                    leadingAdornment={currencySymbol}
+                  />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">
                     {override != null
                       ? t('wizardHourly.labels.hourlyRatePerHour', {
