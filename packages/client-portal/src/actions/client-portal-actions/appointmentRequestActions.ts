@@ -79,6 +79,7 @@ export interface AppointmentRequestResult<T> {
   success: boolean;
   data?: T;
   error?: string;
+  messageKey?: string;
   teamsMeetingWarning?: string;
 }
 
@@ -87,6 +88,12 @@ export interface OnlineMeetingPortalArtifact {
   artifact_type: 'recording' | 'transcript';
   document_id: string | null;
   created_date_time: Date | null;
+}
+
+function requestFailureKey(message: string, fallback: string) {
+  if (message === 'Appointment request contains invalid fields. Review the details and try again.') return 'errors.invalidFields';
+  if (message === 'Appointment request not found') return 'errors.notFound';
+  return fallback;
 }
 
 function portalAppointmentRequestErrorMessage(error: unknown, fallback: string): string {
@@ -334,11 +341,11 @@ export const createAppointmentRequest = withAuth(async (
 ): Promise<AppointmentRequestResult<IAppointmentRequest>> => {
   try {
     if (!isClientUserType(currentUser.user_type)) {
-      return { success: false, error: 'Only client users can create appointment requests' };
+      return { success: false, messageKey: 'errors.createDenied', error: 'Only client users can create appointment requests' };
     }
 
     if (!currentUser.contact_id) {
-      return { success: false, error: 'Contact information not found' };
+      return { success: false, messageKey: 'errors.contactMissing', error: 'Contact information not found' };
     }
 
     // Validate input
@@ -350,7 +357,7 @@ export const createAppointmentRequest = withAuth(async (
     if (!portalFeatures.appointmentsEnabled) {
       return {
         success: false,
-        error: 'Appointment requests are not available in the client portal',
+        messageKey: 'errors.portalDisabled', error: 'Appointment requests are not available in the client portal',
       };
     }
 
@@ -365,7 +372,7 @@ export const createAppointmentRequest = withAuth(async (
     });
 
     if (!contact || !contact.client_id) {
-      return { success: false, error: 'Client information not found' };
+      return { success: false, messageKey: 'errors.clientMissing', error: 'Client information not found' };
     }
 
     const clientId = contact.client_id;
@@ -387,7 +394,7 @@ export const createAppointmentRequest = withAuth(async (
     });
 
     if (!service) {
-      return { success: false, error: 'Service not found' };
+      return { success: false, messageKey: 'errors.serviceMissing', error: 'Service not found' };
     }
 
     // Check if service allows booking without contract
@@ -431,7 +438,7 @@ export const createAppointmentRequest = withAuth(async (
       if (!hasActiveContract) {
         return {
           success: false,
-          error: 'You do not have an active contract that includes this service'
+          messageKey: 'errors.contractMissing', error: 'You do not have an active contract that includes this service'
         };
       }
     }
@@ -448,7 +455,7 @@ export const createAppointmentRequest = withAuth(async (
       });
 
       if (!ticket) {
-        return { success: false, error: 'Ticket not found or does not belong to your organization' };
+        return { success: false, messageKey: 'errors.ticketMissing', error: 'Ticket not found or does not belong to your organization' };
       }
     }
 
@@ -800,7 +807,7 @@ export const createAppointmentRequest = withAuth(async (
   } catch (error) {
     console.error('Error creating appointment request:', error);
     const message = portalAppointmentRequestErrorMessage(error, 'Failed to create appointment request');
-    return { success: false, error: message };
+    return { success: false, error: message, messageKey: requestFailureKey(message, 'errors.createFailed') };
   }
 });
 
@@ -814,11 +821,11 @@ export const updateAppointmentRequest = withAuth(async (
 ): Promise<AppointmentRequestResult<IAppointmentRequest>> => {
   try {
     if (!isClientUserType(currentUser.user_type)) {
-      return { success: false, error: 'Only client users can update appointment requests' };
+      return { success: false, messageKey: 'errors.updateDenied', error: 'Only client users can update appointment requests' };
     }
 
     if (!currentUser.contact_id) {
-      return { success: false, error: 'Contact information not found' };
+      return { success: false, messageKey: 'errors.contactMissing', error: 'Contact information not found' };
     }
 
     // Validate input
@@ -837,7 +844,7 @@ export const updateAppointmentRequest = withAuth(async (
     });
 
     if (!contact || !contact.client_id) {
-      return { success: false, error: 'Client information not found' };
+      return { success: false, messageKey: 'errors.clientMissing', error: 'Client information not found' };
     }
 
     const clientId = contact.client_id;
@@ -853,11 +860,11 @@ export const updateAppointmentRequest = withAuth(async (
     });
 
     if (!existingRequest) {
-      return { success: false, error: 'Appointment request not found' };
+      return { success: false, messageKey: 'errors.notFound', error: 'Appointment request not found' };
     }
 
     if (existingRequest.status !== 'pending') {
-      return { success: false, error: 'Only pending requests can be edited' };
+      return { success: false, messageKey: 'errors.pendingOnly', error: 'Only pending requests can be edited' };
     }
 
     // Verify service exists
@@ -870,7 +877,7 @@ export const updateAppointmentRequest = withAuth(async (
     });
 
     if (!service) {
-      return { success: false, error: 'Service not found' };
+      return { success: false, messageKey: 'errors.serviceMissing', error: 'Service not found' };
     }
 
     // If ticket_id provided, verify it exists and belongs to the client
@@ -887,7 +894,7 @@ export const updateAppointmentRequest = withAuth(async (
       });
 
       if (!ticket) {
-        return { success: false, error: 'Ticket not found or does not belong to your organization' };
+        return { success: false, messageKey: 'errors.ticketMissing', error: 'Ticket not found or does not belong to your organization' };
       }
     }
 
@@ -1065,7 +1072,7 @@ export const updateAppointmentRequest = withAuth(async (
     });
 
     if (!updatedRequest) {
-      return { success: false, error: 'Appointment request not found after update' };
+      return { success: false, messageKey: 'errors.missingAfterUpdate', error: 'Appointment request not found after update' };
     }
 
     console.log('[updateAppointmentRequest] Appointment updated successfully:', {
@@ -1077,7 +1084,7 @@ export const updateAppointmentRequest = withAuth(async (
   } catch (error) {
     console.error('Error updating appointment request:', error);
     const message = portalAppointmentRequestErrorMessage(error, 'Failed to update appointment request');
-    return { success: false, error: message };
+    return { success: false, error: message, messageKey: requestFailureKey(message, 'errors.updateFailed') };
   }
 });
 
@@ -1567,11 +1574,11 @@ export const getAvailableServicesAndTickets = withAuth(async (
 }>> => {
   try {
     if (!isClientUserType(currentUser.user_type)) {
-      return { success: false, error: 'Only client users can access this endpoint' };
+      return { success: false, messageKey: 'errors.clientsOnly', error: 'Only client users can access this endpoint' };
     }
 
     if (!currentUser.contact_id) {
-      return { success: false, error: 'Contact information not found' };
+      return { success: false, messageKey: 'errors.contactMissing', error: 'Contact information not found' };
     }
 
     const { knex: db } = await createTenantKnex();
@@ -1587,7 +1594,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
     });
 
     if (!contact || !contact.client_id) {
-      return { success: false, error: 'Client information not found' };
+      return { success: false, messageKey: 'errors.clientMissing', error: 'Client information not found' };
     }
 
     const clientId = contact.client_id;
@@ -1720,7 +1727,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
   } catch (error) {
     console.error('Error fetching available services and tickets:', error);
     const message = portalAppointmentRequestErrorMessage(error, 'Failed to fetch appointment setup data');
-    return { success: false, error: message };
+    return { success: false, error: message, messageKey: requestFailureKey(message, 'errors.loadServicesFailed') };
   }
 });
 
@@ -1735,7 +1742,7 @@ export const getAvailableDatesForService = withAuth(async (
 ): Promise<AppointmentRequestResult<string[]>> => {
   try {
     if (!isClientUserType(currentUser.user_type)) {
-      return { success: false, error: 'Only client users can access this endpoint' };
+      return { success: false, messageKey: 'errors.clientsOnly', error: 'Only client users can access this endpoint' };
     }
 
     // Calculate date range (next 30 days)
@@ -1765,7 +1772,7 @@ export const getAvailableDatesForService = withAuth(async (
   } catch (error) {
     console.error('Error fetching available dates:', error);
     const message = portalAppointmentRequestErrorMessage(error, 'Failed to fetch available dates');
-    return { success: false, error: message };
+    return { success: false, error: message, messageKey: requestFailureKey(message, 'errors.loadDatesFailed') };
   }
 });
 
@@ -1875,7 +1882,7 @@ export const getAvailableTimeSlotsForDate = withAuth(async (
 }>> => {
   try {
     if (!isClientUserType(currentUser.user_type)) {
-      return { success: false, error: 'Only client users can access this endpoint' };
+      return { success: false, messageKey: 'errors.clientsOnly', error: 'Only client users can access this endpoint' };
     }
 
     const { knex: db } = await createTenantKnex();
@@ -1994,6 +2001,6 @@ export const getAvailableTimeSlotsForDate = withAuth(async (
   } catch (error) {
     console.error('Error fetching time slots:', error);
     const message = portalAppointmentRequestErrorMessage(error, 'Failed to fetch time slots');
-    return { success: false, error: message };
+    return { success: false, error: message, messageKey: requestFailureKey(message, 'errors.loadSlotsFailed') };
   }
 });

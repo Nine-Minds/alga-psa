@@ -80,6 +80,18 @@
     "cancelled": "Avbokad"
   },
   "errors": {
+    "createDenied": "Bara kundanvändare kan skapa mötesförfrågningar",
+    "updateDenied": "Bara kundanvändare kan uppdatera mötesförfrågningar",
+    "contactMissing": "Kontaktuppgifterna hittades inte",
+    "clientMissing": "Kunduppgifterna hittades inte",
+    "serviceMissing": "Tjänsten hittades inte",
+    "portalDisabled": "Mötesförfrågningar är inte tillgängliga i kundportalen",
+    "contractMissing": "Du har inget aktivt avtal som omfattar tjänsten",
+    "ticketMissing": "Ärendet hittades inte eller tillhör inte din organisation",
+    "pendingOnly": "Bara väntande förfrågningar kan redigeras",
+    "missingAfterUpdate": "Mötesförfrågan hittades inte efter uppdateringen",
+    "invalidFields": "Mötesförfrågan innehåller ogiltiga fält. Kontrollera uppgifterna och försök igen.",
+    "clientsOnly": "Bara kundanvändare har åtkomst till den här slutpunkten",
     "loadServicesFailed": "Det gick inte att läsa in tillgängliga tjänster. Försök igen.",
     "loadDatesFailed": "Det gick inte att läsa in tillgängliga datum. Försök igen.",
     "loadSlotsFailed": "Det gick inte att läsa in tillgängliga tider. Försök igen.",

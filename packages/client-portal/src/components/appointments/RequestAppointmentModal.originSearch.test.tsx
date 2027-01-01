@@ -21,8 +21,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: String }),
 }));
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: String }) }));
+const setupError = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/client-portal/actions', () => ({
-  getAvailableServicesAndTickets: async () => ({ success: true, data: {
+  getAvailableServicesAndTickets: async () => setupError() ?? ({ success: true, data: {
     services: [], default_service_id: null, show_service_rates: false,
     tickets: Array.from({ length: 6 }, (_, index) => ({
       ticket_id: `id-${index}`, ticket_number: `NEW-${index}`, title: `Imported ticket ${index}`,
@@ -48,4 +49,11 @@ it('searches source numbers and keeps overlapping numbers as distinct selectable
   fireEvent.change(input, { target: { value: 'missing' } });
   expect(within(select).getAllByRole('option')).toHaveLength(1);
   expect(screen.getByText('step1.noTicketsFound')).toBeTruthy();
+});
+
+it('uses the specific translated appointment refusal in the form', async () => {
+  setupError.mockReturnValueOnce({ success: false, error: 'Contact information not found', messageKey: 'errors.contactMissing' });
+  render(<RequestAppointmentModal open onOpenChange={() => {}} />);
+  expect(await screen.findByText('errors.contactMissing')).toBeTruthy();
+  expect(screen.queryByText('Contact information not found')).toBeNull();
 });

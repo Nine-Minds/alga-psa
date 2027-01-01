@@ -64,6 +64,18 @@
     "cancelled": "Storniert"
   },
   "errors": {
+    "createDenied": "Nur Kundenbenutzer können Terminanfragen erstellen",
+    "updateDenied": "Nur Kundenbenutzer können Terminanfragen aktualisieren",
+    "contactMissing": "Kontaktinformationen nicht gefunden",
+    "clientMissing": "Kundeninformationen nicht gefunden",
+    "serviceMissing": "Dienst nicht gefunden",
+    "portalDisabled": "Terminanfragen sind im Kundenportal nicht verfügbar",
+    "contractMissing": "Sie haben keinen aktiven Vertrag, der diesen Dienst umfasst",
+    "ticketMissing": "Ticket nicht gefunden oder es gehört nicht zu Ihrer Organisation",
+    "pendingOnly": "Nur ausstehende Anfragen können bearbeitet werden",
+    "missingAfterUpdate": "Terminanfrage nach der Aktualisierung nicht gefunden",
+    "invalidFields": "Die Terminanfrage enthält ungültige Felder. Prüfen Sie die Angaben und versuchen Sie es erneut.",
+    "clientsOnly": "Nur Kundenbenutzer können auf diesen Endpunkt zugreifen",
     "loadServicesFailed": "Fehler beim Laden der verfügbaren Services. Bitte versuchen Sie es erneut.",
     "loadDatesFailed": "Fehler beim Laden der verfügbaren Termine. Bitte versuchen Sie es erneut.",
     "loadSlotsFailed": "Fehler beim Laden der verfügbaren Zeitslots. Bitte versuchen Sie es erneut.",

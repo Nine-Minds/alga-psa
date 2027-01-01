@@ -80,6 +80,18 @@
     "cancelled": "Cancelled"
   },
   "errors": {
+    "createDenied": "Only client users can create appointment requests",
+    "updateDenied": "Only client users can update appointment requests",
+    "contactMissing": "Contact information not found",
+    "clientMissing": "Client information not found",
+    "serviceMissing": "Service not found",
+    "portalDisabled": "Appointment requests are not available in the client portal",
+    "contractMissing": "You do not have an active contract that includes this service",
+    "ticketMissing": "Ticket not found or does not belong to your organization",
+    "pendingOnly": "Only pending requests can be edited",
+    "missingAfterUpdate": "Appointment request not found after update",
+    "invalidFields": "Appointment request contains invalid fields. Review the details and try again.",
+    "clientsOnly": "Only client users can access this endpoint",
     "loadServicesFailed": "Failed to load available services. Please try again.",
     "loadDatesFailed": "Failed to load available dates. Please try again.",
     "loadSlotsFailed": "Failed to load available time slots. Please try again.",

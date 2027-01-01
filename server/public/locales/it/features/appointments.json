@@ -64,6 +64,18 @@
     "cancelled": "Annullato"
   },
   "errors": {
+    "createDenied": "Solo gli utenti del cliente possono creare richieste di appuntamento",
+    "updateDenied": "Solo gli utenti del cliente possono aggiornare le richieste di appuntamento",
+    "contactMissing": "Informazioni di contatto non trovate",
+    "clientMissing": "Informazioni sul cliente non trovate",
+    "serviceMissing": "Servizio non trovato",
+    "portalDisabled": "Le richieste di appuntamento non sono disponibili nel portale clienti",
+    "contractMissing": "Non hai un contratto attivo che includa questo servizio",
+    "ticketMissing": "Ticket non trovato o non appartenente alla tua organizzazione",
+    "pendingOnly": "È possibile modificare solo le richieste in sospeso",
+    "missingAfterUpdate": "Richiesta di appuntamento non trovata dopo l’aggiornamento",
+    "invalidFields": "La richiesta di appuntamento contiene campi non validi. Controlla i dati e riprova.",
+    "clientsOnly": "Solo gli utenti del cliente possono accedere a questo endpoint",
     "loadServicesFailed": "Impossibile caricare i servizi disponibili. Riprova.",
     "loadDatesFailed": "Impossibile caricare le date disponibili. Riprova.",
     "loadSlotsFailed": "Impossibile caricare le fasce orarie disponibili. Riprova.",

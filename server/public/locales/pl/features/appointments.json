@@ -64,6 +64,18 @@
     "cancelled": "Anulowana"
   },
   "errors": {
+    "createDenied": "Tylko użytkownicy klienta mogą tworzyć prośby o spotkanie",
+    "updateDenied": "Tylko użytkownicy klienta mogą aktualizować prośby o spotkanie",
+    "contactMissing": "Nie znaleziono danych kontaktowych",
+    "clientMissing": "Nie znaleziono danych klienta",
+    "serviceMissing": "Nie znaleziono usługi",
+    "portalDisabled": "Prośby o spotkanie są niedostępne w portalu klienta",
+    "contractMissing": "Nie masz aktywnej umowy obejmującej tę usługę",
+    "ticketMissing": "Nie znaleziono zgłoszenia lub nie należy ono do Twojej organizacji",
+    "pendingOnly": "Można edytować tylko oczekujące prośby",
+    "missingAfterUpdate": "Po aktualizacji nie znaleziono prośby o spotkanie",
+    "invalidFields": "Prośba o spotkanie zawiera nieprawidłowe pola. Sprawdź dane i spróbuj ponownie.",
+    "clientsOnly": "Tylko użytkownicy klienta mają dostęp do tego punktu końcowego",
     "loadServicesFailed": "Nie udało się wczytać dostępnych usług. Spróbuj ponownie.",
     "loadDatesFailed": "Nie udało się wczytać dostępnych dat. Spróbuj ponownie.",
     "loadSlotsFailed": "Nie udało się wczytać dostępnych terminów. Spróbuj ponownie.",

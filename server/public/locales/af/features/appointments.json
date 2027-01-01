@@ -80,6 +80,18 @@
     "cancelled": "Gekanselleer"
   },
   "errors": {
+    "createDenied": "Net kliëntgebruikers kan afspraakversoeke skep",
+    "updateDenied": "Net kliëntgebruikers kan afspraakversoeke bywerk",
+    "contactMissing": "Kontakinligting nie gevind nie",
+    "clientMissing": "Kliëntinligting nie gevind nie",
+    "serviceMissing": "Diens nie gevind nie",
+    "portalDisabled": "Afspraakversoeke is nie in die kliënteportaal beskikbaar nie",
+    "contractMissing": "U het nie ’n aktiewe kontrak wat hierdie diens insluit nie",
+    "ticketMissing": "Kaartjie nie gevind nie of dit behoort nie aan u organisasie nie",
+    "pendingOnly": "Net hangende versoeke kan gewysig word",
+    "missingAfterUpdate": "Afspraakversoek nie ná bywerking gevind nie",
+    "invalidFields": "Die afspraakversoek bevat ongeldige velde. Gaan die besonderhede na en probeer weer.",
+    "clientsOnly": "Net kliëntgebruikers het toegang tot hierdie eindpunt",
     "loadServicesFailed": "Die beskikbare dienste kon nie gelaai word nie. Probeer asseblief weer.",
     "loadDatesFailed": "Die beskikbare datums kon nie gelaai word nie. Probeer asseblief weer.",
     "loadSlotsFailed": "Die beskikbare tydgleuwe kon nie gelaai word nie. Probeer asseblief weer.",

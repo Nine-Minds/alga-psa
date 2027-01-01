@@ -64,6 +64,18 @@
     "cancelled": "Annulé"
   },
   "errors": {
+    "createDenied": "Seuls les utilisateurs clients peuvent créer des demandes de rendez-vous",
+    "updateDenied": "Seuls les utilisateurs clients peuvent modifier les demandes de rendez-vous",
+    "contactMissing": "Coordonnées introuvables",
+    "clientMissing": "Informations du client introuvables",
+    "serviceMissing": "Service introuvable",
+    "portalDisabled": "Les demandes de rendez-vous ne sont pas disponibles dans le portail client",
+    "contractMissing": "Aucun de vos contrats actifs ne couvre ce service",
+    "ticketMissing": "Le ticket est introuvable ou n’appartient pas à votre organisation",
+    "pendingOnly": "Seules les demandes en attente peuvent être modifiées",
+    "missingAfterUpdate": "Demande de rendez-vous introuvable après modification",
+    "invalidFields": "La demande de rendez-vous contient des champs non valides. Vérifiez les détails et réessayez.",
+    "clientsOnly": "Seuls les utilisateurs clients peuvent accéder à ce point de terminaison",
     "loadServicesFailed": "Échec du chargement des services disponibles. Veuillez réessayer.",
     "loadDatesFailed": "Échec du chargement des dates disponibles. Veuillez réessayer.",
     "loadSlotsFailed": "Échec du chargement des créneaux horaires disponibles. Veuillez réessayer.",

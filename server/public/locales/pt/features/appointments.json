@@ -80,6 +80,18 @@
     "cancelled": "Cancelado"
   },
   "errors": {
+    "createDenied": "Somente usuários do cliente podem criar solicitações de agendamento",
+    "updateDenied": "Somente usuários do cliente podem atualizar solicitações de agendamento",
+    "contactMissing": "Informações de contato não encontradas",
+    "clientMissing": "Informações do cliente não encontradas",
+    "serviceMissing": "Serviço não encontrado",
+    "portalDisabled": "As solicitações de agendamento não estão disponíveis no portal do cliente",
+    "contractMissing": "Você não tem um contrato ativo que inclua este serviço",
+    "ticketMissing": "O chamado não foi encontrado ou não pertence à sua organização",
+    "pendingOnly": "Somente solicitações pendentes podem ser editadas",
+    "missingAfterUpdate": "Solicitação de agendamento não encontrada após a atualização",
+    "invalidFields": "A solicitação de agendamento contém campos inválidos. Verifique os detalhes e tente novamente.",
+    "clientsOnly": "Somente usuários do cliente podem acessar este endpoint",
     "loadServicesFailed": "Falha ao carregar os serviços disponíveis. Por favor, tente novamente.",
     "loadDatesFailed": "Falha ao carregar as datas disponíveis. Por favor, tente novamente.",
     "loadSlotsFailed": "Falha ao carregar os horários disponíveis. Por favor, tente novamente.",

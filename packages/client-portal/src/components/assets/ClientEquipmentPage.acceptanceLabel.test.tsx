@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const result = vi.hoisted(() => ({ value: null as unknown }));
@@ -35,6 +35,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 
+import { decideMyCheckoutAcceptance } from '@alga-psa/client-portal/actions';
 import { ClientEquipmentPage } from './ClientEquipmentPage';
 
 const item = (name: string) => ({
@@ -52,6 +53,24 @@ const item = (name: string) => ({
 
 describe('My equipment acceptance badge', () => {
   afterEach(cleanup);
+
+  it('checks the signer before accepting and pins a refusal', async () => {
+    result.value = {
+      pending: [{ checkout_id: 'laptop', item_name: 'Laptop', agreement_text: 'Terms', agreement_hash: 'hash' }],
+      groups: [], summary: { asset_count: 1, license_seat_count: 0, accessory_count: 0 },
+    };
+    vi.mocked(decideMyCheckoutAcceptance).mockRejectedValueOnce(new Error('save failed'));
+    render(<ClientEquipmentPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    const accept = await screen.findByRole('button', { name: 'Accept equipment' });
+    fireEvent.click(accept);
+    expect(decideMyCheckoutAcceptance).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-field-link]')?.textContent).toContain('Type your full name');
+    fireEvent.change(screen.getByPlaceholderText('Your full name'), { target: { value: 'Dorothy Gale' } });
+    fireEvent.click(accept);
+    const failure = await screen.findByText("We couldn't save your response. Try again.");
+    expect(failure.closest('[data-form-error-summary]')).toBeTruthy();
+  });
 
   it('says "Waiting for you" only on the viewer\'s own pending items', async () => {
     result.value = {

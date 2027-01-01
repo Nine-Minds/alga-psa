@@ -1,5 +1,7 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -215,7 +217,7 @@ export function RequestAppointmentModal({
         // resolves, always wins.
         setSelectedServiceId(prev => prev || data.default_service_id || '');
       } else {
-        setError(result.error || t('errors.loadServicesFailed'));
+        setError(result.messageKey ? t(result.messageKey, { defaultValue: result.error }) : result.error || t('errors.loadServicesFailed'));
       }
     } catch (err) {
       console.error('Error loading services:', err);
@@ -243,7 +245,7 @@ export function RequestAppointmentModal({
         });
         setAvailableDates(dates);
       } else {
-        setError(result.error || t('errors.loadDatesFailed'));
+        setError(result.messageKey ? t(result.messageKey, { defaultValue: result.error }) : result.error || t('errors.loadDatesFailed'));
       }
     } catch (err) {
       console.error('Error loading available dates:', err);
@@ -275,7 +277,7 @@ export function RequestAppointmentModal({
         setTimeSlots(result.data.timeSlots);
         setTechnicians(result.data.technicians);
       } else {
-        setError(result.error || t('errors.loadSlotsFailed'));
+        setError(result.messageKey ? t(result.messageKey, { defaultValue: result.error }) : result.error || t('errors.loadSlotsFailed'));
       }
     } catch (err) {
       console.error('Error loading time slots:', err);
@@ -355,7 +357,7 @@ export function RequestAppointmentModal({
         onOpenChange(false);
         resetForm();
       } else {
-        setError(result.error || (isEditMode ? t('errors.updateFailed') : t('errors.createFailed')));
+        setError(result.messageKey ? t(result.messageKey, { defaultValue: result.error }) : result.error || (isEditMode ? t('errors.updateFailed') : t('errors.createFailed')));
       }
     } catch (err) {
       console.error('Error submitting appointment request:', err);
@@ -500,14 +502,15 @@ export function RequestAppointmentModal({
                   dropped and the service is shown read-only in the info panel
                   below. */}
               {!serviceChosenByMsp && (
-                <CustomSelect
-                  id="appointment-service-select"
-                  value={selectedServiceId || undefined}
-                  onValueChange={setSelectedServiceId}
-                  options={serviceOptions}
-                  placeholder={t('step1.selectService')}
-                  label={t('step1.serviceLabel')}
-                />
+                <FormField label={t('step1.serviceLabel')}>
+                  <CustomSelect
+                    id="appointment-service-select"
+                    value={selectedServiceId || undefined}
+                    onValueChange={setSelectedServiceId}
+                    options={serviceOptions}
+                    placeholder={t('step1.selectService')}
+                  />
+                </FormField>
               )}
 
               {selectedService && (
@@ -536,9 +539,6 @@ export function RequestAppointmentModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('step1.ticketLabel')}
-              </label>
 
               {tickets.length > 5 && (
                 <input
@@ -551,13 +551,15 @@ export function RequestAppointmentModal({
                 />
               )}
 
-              <CustomSelect
-                id="appointment-ticket-select"
-                value={linkedTicketId || undefined}
-                onValueChange={setLinkedTicketId}
-                options={ticketOptions}
-                placeholder={t('step1.selectTicket')}
-              />
+              <FormField label={t('step1.ticketLabel')}>
+                <CustomSelect
+                  id="appointment-ticket-select"
+                  value={linkedTicketId || undefined}
+                  onValueChange={setLinkedTicketId}
+                  options={ticketOptions}
+                  placeholder={t('step1.selectTicket')}
+                />
+              </FormField>
 
               {ticketSearchQuery && filteredTickets.length === 0 && (
                 <p className="text-xs text-red-600 mt-help">
@@ -678,17 +680,15 @@ export function RequestAppointmentModal({
               </div>
 
               <div>
-                <CustomSelect
-                  id="appointment-technician-select"
-                  value={preferredTechnicianId || undefined}
-                  onValueChange={setPreferredTechnicianId}
-                  options={technicianOptions}
-                  placeholder={t('step3.selectTechnician')}
-                  label={t('step3.technicianLabel')}
-                />
-                <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                  {t('step3.technicianHint')}
-                </p>
+                <FormField label={t('step3.technicianLabel')} help={t('step3.technicianHint')}>
+                  <CustomSelect
+                    id="appointment-technician-select"
+                    value={preferredTechnicianId || undefined}
+                    onValueChange={setPreferredTechnicianId}
+                    options={technicianOptions}
+                    placeholder={t('step3.selectTechnician')}
+                  />
+                </FormField>
               </div>
             </div>
           </div>
@@ -706,14 +706,16 @@ export function RequestAppointmentModal({
               </p>
 
               <div className="mb-block">
-                <TextArea
-                  id="appointment-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={t('step4.descriptionPlaceholder')}
-                  rows={4}
-                  className="w-full"
-                />
+                <FormField label={t('details.description')}>
+                  <TextArea
+                    id="appointment-description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder={t('step4.descriptionPlaceholder')}
+                    rows={4}
+                    className="w-full"
+                  />
+                </FormField>
               </div>
 
               <div className="bg-[rgb(var(--color-border-50))] rounded-lg p-tile border border-[rgb(var(--color-border-200))]">
@@ -846,11 +848,7 @@ export function RequestAppointmentModal({
       footer={footer}
     >
       <DialogContent>
-        {error && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <Form nested error={error} onSubmit={()=>{}}>
 
         {!successMessage && (
           <div className="mb-block">
@@ -865,6 +863,7 @@ export function RequestAppointmentModal({
         )}
 
         {renderStepContent()}
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -64,6 +64,18 @@
     "cancelled": "Cancelada"
   },
   "errors": {
+    "createDenied": "Solo los usuarios del cliente pueden crear solicitudes de cita",
+    "updateDenied": "Solo los usuarios del cliente pueden actualizar solicitudes de cita",
+    "contactMissing": "No se encontró la información de contacto",
+    "clientMissing": "No se encontró la información del cliente",
+    "serviceMissing": "Servicio no encontrado",
+    "portalDisabled": "Las solicitudes de cita no están disponibles en el portal del cliente",
+    "contractMissing": "No tiene un contrato activo que incluya este servicio",
+    "ticketMissing": "No se encontró el ticket o no pertenece a su organización",
+    "pendingOnly": "Solo se pueden editar las solicitudes pendientes",
+    "missingAfterUpdate": "No se encontró la solicitud de cita tras actualizarla",
+    "invalidFields": "La solicitud de cita contiene campos no válidos. Revise los datos e inténtelo de nuevo.",
+    "clientsOnly": "Solo los usuarios del cliente pueden acceder a este punto de conexión",
     "loadServicesFailed": "Error al cargar los servicios disponibles. Por favor, inténtelo de nuevo.",
     "loadDatesFailed": "Error al cargar las fechas disponibles. Por favor, inténtelo de nuevo.",
     "loadSlotsFailed": "Error al cargar las franjas horarias disponibles. Por favor, inténtelo de nuevo.",

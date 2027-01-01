@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -97,7 +98,7 @@ export function ClientEquipmentPage() {
   };
 
   const submit = async () => {
-    if (!deciding) return;
+    if (!deciding || submitting || (deciding.decision === 'accepted' && !signerName.trim())) return;
     setSubmitting(true);
     setDialogError(null);
     try {
@@ -308,7 +309,7 @@ export function ClientEquipmentPage() {
         }
       >
         {deciding && (
-          <div className="space-y-field">
+          <Form onSubmit={submit} error={dialogError}>
             <div>
               <div className="mb-label text-sm font-medium">{t('equipment.dialog.agreementLabel', 'Agreement')}</div>
               <div
@@ -319,7 +320,7 @@ export function ClientEquipmentPage() {
               </div>
             </div>
             {deciding.decision === 'accepted' ? (
-              <FormField label={t('equipment.dialog.signerLabel', 'Type your full name to sign')}>
+              <FormField required error={signerName.trim() ? null : t('common:form.missing.enterName')} label={t('equipment.dialog.signerLabel', 'Type your full name to sign')}>
                 <Input
                 id="client-portal-equipment-signer"
                 placeholder={t('equipment.dialog.signerPlaceholder', 'Your full name')}
@@ -339,15 +340,14 @@ export function ClientEquipmentPage() {
               />
               </FormField>
             )}
-            {dialogError && <Alert variant="destructive">{dialogError}</Alert>}
             <DialogFooter>
-              <Button id="client-portal-equipment-cancel" variant="outline" onClick={closeDialog} disabled={submitting}>
+              <Button type="button" id="client-portal-equipment-cancel" variant="outline" onClick={closeDialog} disabled={submitting}>
                 {t('equipment.dialog.cancel', 'Cancel')}
               </Button>
               <Button
                 id="client-portal-equipment-confirm"
-                onClick={() => void submit()}
-                disabled={submitting || (deciding.decision === 'accepted' && signerName.trim().length === 0)}
+                type="submit"
+                disabled={submitting}
               >
                 {submitting
                   ? t('common:actions.saving')
@@ -356,7 +356,7 @@ export function ClientEquipmentPage() {
                     : t('equipment.dialog.confirmDecline', 'Decline equipment')}
               </Button>
             </DialogFooter>
-          </div>
+          </Form>
         )}
       </Dialog>
     </ListPage>

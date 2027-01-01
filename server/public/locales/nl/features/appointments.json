@@ -64,6 +64,18 @@
     "cancelled": "Geannuleerd"
   },
   "errors": {
+    "createDenied": "Alleen klantgebruikers kunnen afspraakverzoeken maken",
+    "updateDenied": "Alleen klantgebruikers kunnen afspraakverzoeken bijwerken",
+    "contactMissing": "Contactgegevens niet gevonden",
+    "clientMissing": "Klantgegevens niet gevonden",
+    "serviceMissing": "Service niet gevonden",
+    "portalDisabled": "Afspraakverzoeken zijn niet beschikbaar in het klantportaal",
+    "contractMissing": "U hebt geen actief contract met deze service",
+    "ticketMissing": "Ticket niet gevonden of het hoort niet bij uw organisatie",
+    "pendingOnly": "Alleen openstaande verzoeken kunnen worden bewerkt",
+    "missingAfterUpdate": "Afspraakverzoek na bijwerken niet gevonden",
+    "invalidFields": "Het afspraakverzoek bevat ongeldige velden. Controleer de gegevens en probeer het opnieuw.",
+    "clientsOnly": "Alleen klantgebruikers hebben toegang tot dit eindpunt",
     "loadServicesFailed": "Kan beschikbare services niet laden. Probeer het opnieuw.",
     "loadDatesFailed": "Kan beschikbare datums niet laden. Probeer het opnieuw.",
     "loadSlotsFailed": "Kan beschikbare tijdsloten niet laden. Probeer het opnieuw.",
