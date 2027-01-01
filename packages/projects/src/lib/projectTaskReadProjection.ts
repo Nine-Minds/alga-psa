@@ -122,6 +122,7 @@ export async function loadAuthorizedProjectTasks(
   if (taskIds) query.whereIn('project_tasks.task_id', taskIds);
   if (phaseId !== undefined) query.where('project_tasks.phase_id', phaseId);
   if (options.phaseIds) query.whereIn('project_tasks.phase_id', [...options.phaseIds]);
+  if (options.limit !== undefined) query.limit(options.limit);
   const rows = await query
     .select(
       ...PROJECT_TASK_SELECTED_FIELDS.filter((field) => field !== 'task_name').map((field) => maskColumn(field, field === 'estimated_hours' || field === 'actual_hours' ? 'numeric' :
@@ -140,8 +141,7 @@ export async function loadAuthorizedProjectTasks(
     .orderByRaw('?? COLLATE "C"', ['project_phases.order_key'])
     .orderBy('project_phases.phase_id')
     .orderByRaw('?? COLLATE "C"', ['project_tasks.order_key'])
-    .orderBy('project_tasks.task_id')
-    .modify((builder) => { if (options.limit !== undefined) builder.limit(options.limit); }) as Array<IProjectTask & {
+    .orderBy('project_tasks.task_id') as Array<IProjectTask & {
       assigned_to_name: string | null;
       project_id: string;
       status_name: string | null;

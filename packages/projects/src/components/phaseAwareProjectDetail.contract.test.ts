@@ -21,7 +21,9 @@ describe('phase-aware MSP project UI contracts', () => {
       'const statuses = await projectSource.options.taskStatuses(project.project_id, selectedPhase.phase_id);'
     );
     expect(projectDetailSource).toContain('() => new Map(projectStatuses.map((status) => [status.project_status_mapping_id, status]))');
-    expect(projectDetailSource).toContain('const completedTasksCount = useMemo(() => {');
+    // Counts come from the shared completion summary, which leaves hidden statuses out of both numbers.
+    expect(projectDetailSource).toContain('const phaseCompletion = useMemo(() => summarizeTaskCompletion(');
+    expect(projectDetailSource).toContain('const completedTasksCount = phaseCompletion.closed;');
     expect(projectDetailSource).toContain(
       "phaseStatusLookup.get(task.project_status_mapping_id)?.is_closed === true"
     );

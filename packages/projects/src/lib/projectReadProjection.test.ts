@@ -48,7 +48,7 @@ describe('loadAuthorizedProjectProjections', () => {
       ['redacted', 'allowed', 'denied']);
 
     expect(result).toEqual([
-      { project: { project_id: 'redacted', project_name: 'Restricted project', description: null, client_name: null, hiddenEditFields: ['client_name', 'description', 'client_id'] }, redactedFields: ['client_name', 'description'] },
+      { project: { project_id: 'redacted', project_name: 'Restricted project', client_name: null, hiddenEditFields: ['client_name', 'description', 'client_id'] }, redactedFields: ['client_name', 'description'] },
       { project: { project_id: 'allowed', project_name: 'Visible project', description: 'Visible description', client_name: 'Visible client' }, redactedFields: [] },
     ]);
     expect(mocks.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 'tenant', ['redacted'], ['client_name', 'description']);

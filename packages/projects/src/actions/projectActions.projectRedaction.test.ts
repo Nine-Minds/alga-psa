@@ -167,7 +167,7 @@ describe('project list/detail authorization and enrichment', () => {
     const byId = await loadProjectListItemsByIds(['p1']);
     for (const project of [list[0], detail, 'projects' in byId ? byId.projects[0] : null]) {
       expect(project).toMatchObject({ project_id: 'p1', project_name: 'Visible' });
-      expect(project).toMatchObject({ description: null, client_id: null, client_name: null });
+      expect(project).toMatchObject({ client_name: null });
     }
   });
 
@@ -231,7 +231,9 @@ describe('project list/detail authorization and enrichment', () => {
       expect(h.loadMasked).toHaveBeenCalledTimes(1);
       expect(h.loadMasked.mock.calls[0][3]).toEqual(expect.arrayContaining(h.decision.redactedFields));
       expect(h.loadUnrestricted).not.toHaveBeenCalled();
-      expect(result).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible', description: null, client_id: null, budgeted_hours: null } });
+      expect(result).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible' } });
+      expect(result.project).not.toHaveProperty('description');
+      expect(result.project).not.toHaveProperty('budgeted_hours');
       const serialized = JSON.stringify(result);
       for (const hidden of ['secret', 'c1', 'Private client', '5400']) expect(serialized).not.toContain(hidden);
     }
@@ -251,7 +253,7 @@ describe('project list/detail authorization and enrichment', () => {
 
       h.decision.redactedFields = [alias];
       const hidden = JSON.stringify(await getProjectMetadata('p1'));
-      expect(JSON.parse(hidden).project).toMatchObject({ project_id: 'p1', project_name: 'Visible', client_id: null, client_name: null });
+      expect(JSON.parse(hidden).project).toMatchObject({ project_id: 'p1', project_name: 'Visible', client_name: null });
       for (const identity of ['"c1"', 'Private client']) expect(hidden).not.toContain(identity);
 
       h.decision.redactedFields = [];
@@ -268,7 +270,7 @@ describe('project list/detail authorization and enrichment', () => {
     const list = await getProjects();
     const [directory, detail] = await Promise.all([loadDirectory(), loadDetail()]);
     const hidden = JSON.stringify({ list, detail });
-    expect(detail).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible', client_id: null } });
+    expect(detail).toMatchObject({ project: { project_id: 'p1', project_name: 'Visible' } });
     for (const identity of ['"c1"', 'Private client', 'linked-contact', 'Linked contact']) {
       expect(hidden).not.toContain(identity);
     }

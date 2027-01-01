@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-const source = readFileSync(resolve(__dirname, 'projectStatusUpdateActions.ts'), 'utf8');
+// The recent-work readers moved beside the masked loaders; the contract covers both files.
+const source = ['projectStatusUpdateActions.ts', '../lib/projectStatusUpdateRead.ts']
+  .map((file) => readFileSync(resolve(__dirname, file), 'utf8')).join('\n');
 
 describe('project status update tenant-scoped query contract', () => {
   it('reads every table through the tenant-scoped builder', () => {
     expect(source).toContain("const scopedDb = tenantDb(knex, tenant);");
     // The project row itself comes from the masked loader, which scopes by tenant.
     expect(source).toContain('loadAuthorizedProjectProjections(trx, tenant, user, [projectId])');
-    expect(source).toContain("scopedDb.table('project_tasks as t')");
+    // Tasks and phases come from the masked loaders; only time entries are read directly, joined by tenant.
+    expect(source).toContain('loadVisibleProjectCompletion(trx, tenant');
+    expect(source).toContain('loadAuthorizedProjectTasks(');
+    expect(source).toContain('loadAuthorizedProjectPhases(');
     expect(source).toContain("scopedDb.table('time_entries as te')");
-    expect(source).toContain("scopedDb.table('project_phases')");
+    expect(source).toContain("scopedDb.tenantJoin(timeQuery, 'project_tasks as t'");
     expect(source).toContain('const db = tenantDb(knex, tenant);');
     expect(source).toContain('db.table(table)');
 

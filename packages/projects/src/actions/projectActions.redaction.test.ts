@@ -197,7 +197,6 @@ describe('ordinary project action field redaction', () => {
     await expect(getProject('redacted-project')).resolves.toMatchObject({
       project_id: 'redacted-project',
       project_name: 'Restricted project',
-      description: null,
       client_name: null,
     });
     expect(mocks.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 'tenant-1', ['redacted-project'], expect.arrayContaining(['client_name', 'description']));
@@ -213,7 +212,7 @@ describe('ordinary project action field redaction', () => {
 
   it('redacts list rows through the shared loader and omits denied projects', async () => {
     const rows = await getProjects();
-    expect(rows).toEqual([expect.objectContaining({ description: null, client_name: null })]);
+    expect(rows).toEqual([expect.objectContaining({ client_name: null })]);
     mocks.authorizeResource.mockResolvedValue({ allowed: false, redactedFields: [] });
     mocks.getMaskedByIds.mockClear();
     await expect(getProjects()).resolves.toEqual([]);
@@ -355,7 +354,7 @@ describe('ordinary project action field redaction', () => {
   it('masks phase body and suppresses redacted contact, assignee, client, and status metadata', async () => {
     const result = await getProjectMetadata('redacted-project');
     expect(result).toMatchObject({
-      project: { description: null, contact_name: null, assigned_to: null, client_name: null },
+      project: { contact_name: null, assigned_to: null, client_name: null },
       phases: [{ phase_name: 'Project phase', description: null, wbs_code: null }],
       statuses: [], users: [], assignedUser: null,
     });
@@ -366,7 +365,7 @@ describe('ordinary project action field redaction', () => {
   it('masks project and task fields in the details response without fetching unmasked task metadata', async () => {
     const result = await getProjectDetails('redacted-project');
     expect(result).toMatchObject({
-      project: { description: null, contact_name: null, assigned_to: null, client_name: null },
+      project: { contact_name: null, assigned_to: null, client_name: null },
       phases: [{ phase_name: 'Project phase', description: null, wbs_code: null }],
       tasks: [{ task_name: 'Project task', description: null }],
       ticketLinks: [], statuses: [], users: [], assignedUser: null,

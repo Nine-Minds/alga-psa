@@ -44,14 +44,32 @@ export async function loadAuthorizedProjectProjections(
       ? await ProjectModel.getMaskedByIds(trx, tenant, groupIds, redactedFields)
       : await ProjectModel.getByIds(trx, tenant, groupIds);
     const hiddenEditFields = redactedFields.length ? [...projectHiddenEditFields(redactedFields)] : [];
-    for (const project of projects) {
-      byId.set(project.project_id, {
+    for (const masked of projects) {
+      const project = omitMaskedSourceColumns(masked, redactedFields);
+      byId.set(masked.project_id, {
         project: hiddenEditFields.length ? { ...project, hiddenEditFields } : project,
         redactedFields,
       });
     }
   }
   return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * The SQL mask nulls hidden columns. A column the redactions name directly is omitted from the record, as REST
+ * omits it; derived display values stay as masked nulls so readers can tell a hidden value from an empty one.
+ */
+const DERIVED_DISPLAY_FIELDS: ReadonlySet<string> = new Set([
+  'client_name', 'contact_name', 'status_name', 'is_closed', 'assigned_to_first_name', 'assigned_to_last_name',
+]);
+
+function omitMaskedSourceColumns(masked: IProject, redactedFields: readonly string[]): IProject {
+  if (redactedFields.length === 0) return masked;
+  const projected: Record<string, unknown> = { ...masked };
+  for (const [key, value] of Object.entries(projected)) {
+    if (value == null && key !== 'project_id' && !DERIVED_DISPLAY_FIELDS.has(key) && isProjectFieldRedacted(redactedFields, key)) delete projected[key];
+  }
+  return projected as unknown as IProject;
 }
 
 export type ProjectReadDecision = {

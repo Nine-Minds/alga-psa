@@ -78,6 +78,6 @@ export async function loadAuthorizedProjectPhasesByIds(
   const ids = Array.from(new Set(phaseIds.filter(Boolean)));
   const projection = ids.length ? authorizedProjectPhaseQuery(trx, tenant, redactedFields) : null;
   if (!projection) return new Map();
-  const rows = await projection.query.where({ project_id: projectId }).whereIn('phase_id', ids) as IProjectPhase[];
+  const rows = await projection.query.where({ project_id: projectId }).whereIn('project_phases.phase_id', ids) as IProjectPhase[];
   return new Map(rows.map((phase) => [phase.phase_id, phase]));
 }
