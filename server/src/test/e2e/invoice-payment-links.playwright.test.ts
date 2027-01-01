@@ -27,6 +27,8 @@ import { test, expect } from '@playwright/test';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { FileSystemSecretProvider } from '@alga-psa/core/secrets';
+import { resetStripeEmulator, storeStripeEmulatorCredentials, stripeEmulatorCredentials } from './helpers/stripeEmulatorFixture';
 import {
   createTestDbConnection,
   createTestTenant,
@@ -38,10 +40,11 @@ import {
 } from './helpers/testSetup';
 
 const ENABLED = process.env.PLAYWRIGHT_PAYMENT_LINKS === '1';
-const BASE_URL = getBaseUrl();
+const BASE_URL = process.env.BASE_URL || (process.env.PORT ? `http://localhost:${process.env.PORT}` : getBaseUrl());
 const EMULATOR_BASE = process.env.STRIPE_API_BASE_URL || 'http://127.0.0.1:4050';
 const CONTROL_URL = process.env.ALGASIM_CONTROL_URL || 'http://127.0.0.1:9500';
-const WEBHOOK_TARGET = `${BASE_URL}/api/webhooks/stripe/payments`;
+const CALLBACK_BASE_URL = process.env.STRIPE_WEBHOOK_BASE_URL || process.env.ALGASIM_CALLBACK_BASE_URL || BASE_URL;
+const WEBHOOK_TARGET = `${CALLBACK_BASE_URL}/api/webhooks/stripe/payments`;
 
 applyTestEnvDefaults();
 
@@ -61,6 +64,7 @@ async function emulatorControl<T = unknown>(path: string, body?: unknown): Promi
 
 test.describe('client portal invoice payment links', () => {
   let db: Knex;
+  let secrets: FileSystemSecretProvider;
   let tenantData: TenantTestData;
   let clientId: string;
   let portalUserId: string;
@@ -105,17 +109,21 @@ test.describe('client portal invoice payment links', () => {
       updated_at: db.fn.now(),
     });
 
-    // Enabled Stripe provider with payment links in emails. No vault path: the
-    // provider falls back to the app-level STRIPE_* env the webServer carries.
-    await tenantTable(db, tenantData.tenant.tenantId, 'payment_provider_configs')
+    // Use the same disposable filesystem secret store as the Playwright web server.
+    process.env.SECRET_FS_BASE_PATH ||= 'secrets-playwright';
+    secrets = new FileSystemSecretProvider();
+    const tenantId = tenantData.tenant.tenantId;
+    await storeStripeEmulatorCredentials(secrets, tenantId);
+    await tenantTable(db, tenantId, 'payment_provider_configs')
       .insert({
         config_id: uuidv4(),
         tenant: tenantData.tenant.tenantId,
         provider_type: 'stripe',
         is_enabled: true,
         is_default: true,
-        configuration: JSON.stringify({ publishable_key: 'pk_test_algasim' }),
-        credentials_vault_path: null,
+        configuration: JSON.stringify({ publishable_key: stripeEmulatorCredentials.publishableKey }),
+        credentials_vault_path: `tenant/${tenantId}/stripe_payment_secret_key`,
+        webhook_secret_vault_path: `tenant/${tenantId}/stripe_payment_webhook_secret`,
         settings: JSON.stringify({
           paymentLinkExpirationHours: 24,
           paymentLinksInEmails: true,
@@ -126,17 +134,18 @@ test.describe('client portal invoice payment links', () => {
       })
       .onConflict(['tenant', 'provider_type'])
       .merge();
-
-    // Point the emulator's signed webhook deliveries at the app route.
-    await emulatorControl('seed/config', {
-      webhookTarget: WEBHOOK_TARGET,
-      webhookSecret: 'whsec_algasim',
-    });
   });
 
   test.afterAll(async () => {
     if (!ENABLED) return;
-    await db?.destroy();
+    try {
+      if (secrets) {
+        await secrets.deleteTenantSecret(tenantData.tenant.tenantId, 'stripe_payment_webhook_secret');
+        await secrets.deleteTenantSecret(tenantData.tenant.tenantId, 'stripe_payment_secret_key');
+      }
+    } finally {
+      await db?.destroy();
+    }
   });
 
   test.skip(!ENABLED, 'set PLAYWRIGHT_PAYMENT_LINKS=1 to run the portal payment-link specs');
@@ -167,11 +176,7 @@ test.describe('client portal invoice payment links', () => {
   // A reset returns the emulator to its just-started state, which clears the
   // configured webhook target, so re-apply the config after every reset.
   async function resetEmulatorWithConfig(): Promise<void> {
-    await emulatorControl('reset', {});
-    await emulatorControl('seed/config', {
-      webhookTarget: WEBHOOK_TARGET,
-      webhookSecret: 'whsec_algasim',
-    });
+    await resetStripeEmulator(emulatorControl, WEBHOOK_TARGET);
   }
 
   test('Pay Now opens hosted Checkout, hosted Pay settles the invoice through the signed webhook, and the success page renders', async ({ page }) => {
