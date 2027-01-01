@@ -146,7 +146,7 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
             {d.deployments.length > 0 ? <DeploymentsTile deployments={d.deployments} /> : null}
             <PipelineTile pipeline={d.pipeline} />
             <ReceivingTile receiving={d.receiving_today} />
-            <GhostUsageTile ghost={d.ghost_week} />
+            {d.ghost_week.href && <GhostUsageTile ghost={d.ghost_week} />}
           </div>
         </div>
 

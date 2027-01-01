@@ -40,6 +40,7 @@ services:
       NODE_ENV: ${APP_ENV:-development}
       APP_EDITION: ${APP_EDITION:-enterprise}
       NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-enterprise}
+      STRIPE_PLATFORM_ACCOUNT_ID: ${STRIPE_PLATFORM_ACCOUNT_ID:-}
       HOST: ${HOST}
       VERIFY_EMAIL_ENABLED: ${VERIFY_EMAIL_ENABLED:-false}
       REDIS_HOST: ${REDIS_HOST_DOCKER:-redis}
@@ -54,7 +55,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -182,7 +183,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_IS_FORMAT_JSON: ${LOG_IS_FORMAT_JSON:-false}
       LOG_IS_FULL_DETAILS: ${LOG_IS_FULL_DETAILS:-false}
-      EMAIL_ENABLE: ${EMAIL_ENABLE:-false}
+      EMAIL_ENABLE: ${EMAIL_ENABLE:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USERNAME: ${EMAIL_USERNAME:-noreply@example.com}
@@ -569,6 +570,7 @@ services:
     command: ["node", "dist/ee/temporal-workflows/src/worker.js"]
     environment:
       - LOG_LEVEL=INFO
+      - STRIPE_PLATFORM_ACCOUNT_ID=${STRIPE_PLATFORM_ACCOUNT_ID:-}
       - SECRET_READ_CHAIN=${SECRET_READ_CHAIN:-filesystem,env}
       - SECRET_WRITE_PROVIDER=${SECRET_WRITE_PROVIDER:-filesystem}
       - APPLICATION_URL=${APPLICATION_URL:-http://localhost:3000}

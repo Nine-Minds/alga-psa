@@ -914,6 +914,11 @@ spec:
                 key: stripe_webhook_secret
           {{- end }}
 
+          {{- if and .Values.stripe .Values.stripe.platformAccountId }}
+          - name: STRIPE_PLATFORM_ACCOUNT_ID
+            value: {{ .Values.stripe.platformAccountId | quote }}
+          {{- end }}
+
           # ----------- APPLE IAP INTEGRATION ----------------
           {{- if .Values.secrets.APPLE_IAP_KEY_ID }}
           - name: APPLE_IAP_KEY_ID

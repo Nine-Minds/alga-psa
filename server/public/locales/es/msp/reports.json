@@ -144,6 +144,7 @@
       "timeByUser": "Tiempo por usuario",
       "billableHoursByService": "Horas facturables por servicio",
       "entriesByWorkType": "Entradas por tipo de trabajo",
+      "ticketEntriesDrillDown": "El total de Ticket cuenta las entradas de tiempo. Abra el enlace para ver una sola vez cada ticket al que tiene acceso.",
       "contractRevenue": "Ingresos de contratos",
       "upcomingRenewals": "Próximas renovaciones",
       "bucketUsage": "Uso de bolsa",
@@ -1020,6 +1021,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "{{count}} incumplidos",
+    "measuredTickets": "{{count}} medidos",
     "title": "Tasa de incumplimiento de SLA",
     "description": "Tasas de incumplimiento de respuesta y resolución por técnico y por cliente, cada una sobre los tickets cuyo reloj realmente corrió.",
     "notMeasured": "Sin medición",

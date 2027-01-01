@@ -13,6 +13,7 @@ const ENTITY_PATHS: Record<string, string> = {
   creditmemo: 'CreditMemo',
   payment: 'Payment',
   refundreceipt: 'RefundReceipt',
+  journalentry: 'JournalEntry',
   account: 'Account',
 };
 
@@ -135,7 +136,7 @@ export function wire(router: Router, core: QboEmulatorCore, _env: HostEnv): void
   company.get('/:entityPath/:id', route(async (req, res) => {
     const entityType = entityTypeFromPath(String(req.params.entityPath));
     const entity = await simOf(res).client.read(entityType, String(req.params.id));
-    if (!entity || (entity as { deleted?: boolean }).deleted) {
+    if (!entity) {
       throw new QboWireError(400, '610', `Object Not Found: ${entityType} ${req.params.id}`);
     }
     res.json({ [entityType]: entity });
@@ -161,6 +162,10 @@ export function wire(router: Router, core: QboEmulatorCore, _env: HostEnv): void
     }
     if (operation === 'void' && entityType === 'Invoice') {
       res.json({ [entityType]: await simOf(res).client.voidInvoice(String(body.Id), String(body.SyncToken)) });
+      return;
+    }
+    if (operation === 'delete' && entityType === 'JournalEntry') {
+      res.json({ [entityType]: await simOf(res).client.deleteJournalEntry(String(body.Id), String(body.SyncToken)) });
       return;
     }
     if (operation === 'delete' && entityType === 'CreditMemo') {

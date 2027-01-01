@@ -13,9 +13,10 @@ References
 
 1) Build: compile the extension into the project's `dist` directory.
 2) Pack: create `bundle.tar.zst` from the project and compute its sha256.
+- Sign (required when the server has a signature policy): write an Ed25519 signature for the packed bundle.
 3) Publish: upload the bundle to a staging key, finalize it into the registry, and install it for the tenant.
 
-`alga extension publish` runs stages 2 and 3. It does not build, so run `alga build` first.
+`alga extension publish` runs stages 2 and 3. It does not build, so run `alga build` first. It does not sign either: to publish a signed bundle, pack, sign, then publish the `.tar.zst` file.
 
 Finalize writes two objects to the bundle bucket:
 - `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/bundle.tar.zst`
@@ -52,6 +53,16 @@ alga pack --project ./my-extension --out ./out/bundle.tar.zst
 - Pack fails if the output file already exists. Pass `--force` to overwrite it.
 - The sha256 is written next to the bundle: `bundle.sha256` for `bundle.tar.zst`, otherwise `<file name>.sha256`.
 
+### Sign
+
+Required only when the server has a signature policy (`SIGNING_TRUST_BUNDLE`).
+
+```bash
+alga sign ./out/bundle.tar.zst --key ./publisher.key.pem
+```
+
+This writes an Ed25519 signature to `./out/bundle.tar.zst.SIGNATURE`. The signature covers the exact bytes of the packed file, and the server's trust bundle must list the key for the manifest's publisher. Key and trust-bundle formats: [security_signing.md](security_signing.md).
+
 ### Publish
 
 ```bash
@@ -66,22 +77,21 @@ alga extension publish ./my-extension --force \
 | `--api-key <key>` | `ALGA_API_KEY` | Required. See [Authentication](#authentication). |
 | `--tenant <tenantId>` | `ALGA_TENANT_ID` | Required. The tenant that owns the key. |
 | `--base-url <url>` | `ALGA_API_BASE_URL` | Server URL. Defaults to `http://localhost:3000`. |
+| `--signature <file>` | | Send the signature written by `alga sign`. Requires publishing the signed `.tar.zst` file, not a project directory. |
 | `--no-install` | | Publish without installing for the tenant. |
 | `--force` | | Overwrite an existing `dist/bundle.tar.zst` when packing. Without it, publish fails if one is there. |
 | `--timeout <ms>` | | Abort the requests after this many milliseconds. |
 
-Publish also accepts a packed bundle instead of a project directory. It reads `manifest.json` from the bundle's own directory, so put a copy there first:
+Publish also accepts a packed bundle instead of a project directory. The server reads `manifest.json` from inside the bundle. If a `manifest.json` also sits in the bundle's directory, it must match that one.
 
 ```bash
-cp ./my-extension/manifest.json ./out/
-alga extension publish ./out/bundle.tar.zst
+alga extension publish ./out/bundle.tar.zst \
+  --signature ./out/bundle.tar.zst.SIGNATURE
 ```
 
+Leave out `--signature` if you did not sign.
+
 Publish computes the bundle's sha256 and sends it with the upload. The server rejects the bundle if the hash does not match the stored bytes.
-
-### Signatures
-
-`alga sign <bundlePath> --algorithm cosign|x509|pgp` writes a placeholder file, `<bundlePath>.SIGNATURE`. It does not create a real signature. `alga extension publish` cannot send a signature: it has no option for one and ignores that file.
 
 ## Authentication
 
@@ -123,9 +133,12 @@ alga build --project ./my-extension
 # 3. Pack, and keep the bundle and its sha256 as build artifacts
 alga pack --project ./my-extension --out ./out/bundle.tar.zst --force
 
-# 4. Publish that bundle and install it for the tenant
-cp ./my-extension/manifest.json ./out/
-alga extension publish ./out/bundle.tar.zst
+# 4. Sign it (required when the server has a signature policy)
+alga sign ./out/bundle.tar.zst --key "$SIGNING_KEY_FILE"
+
+# 5. Publish that bundle and install it for the tenant
+alga extension publish ./out/bundle.tar.zst \
+  --signature ./out/bundle.tar.zst.SIGNATURE
 ```
 
 - Change `version` in `manifest.json` for every release. Publishing a version that already exists fails with a 409 (`EXTENSION_VERSION_ALREADY_EXISTS`).
