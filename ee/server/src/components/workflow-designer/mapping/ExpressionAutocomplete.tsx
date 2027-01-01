@@ -137,7 +137,7 @@ export const ExpressionAutocomplete: React.FC<ExpressionAutocompleteProps> = ({
           key={suggestion.path}
           role="option"
           aria-selected={index === selectedIndex}
-          className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer text-sm ${
+          className={`flex items-center gap-toolbar px-3 py-1.5 cursor-pointer text-sm ${
             index === selectedIndex
               ? 'bg-primary-50 text-primary-900'
               : 'hover:bg-gray-50'
@@ -146,7 +146,7 @@ export const ExpressionAutocomplete: React.FC<ExpressionAutocompleteProps> = ({
           onMouseEnter={() => onHighlight(index)}
         >
           {getTypeIcon(suggestion.type)}
-          <span className="flex-1 truncate font-mono text-xs">
+          <span className="flex-1 truncate font-code text-xs">
             {suggestion.label}
           </span>
           {suggestion.type && (

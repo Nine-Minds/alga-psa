@@ -20,6 +20,7 @@ import {
   type ChatTicketCardContext,
 } from '../teams/teamsPsaData';
 import { buildProactiveTicketChannelCard } from '../teams/bot/teamsAdaptiveCards';
+import { resolveTeamsBrandName } from '../teams/teamsBranding';
 import {
   BotConnectorRequestError,
   createBotChannelConversation,
@@ -56,6 +57,8 @@ interface TeamsIntegrationChannelRow {
   allowed_actions?: unknown;
   package_metadata?: unknown;
   app_id?: string | null;
+  branding_enabled?: boolean | null;
+  branding?: unknown;
 }
 
 function normalizeOptionalString(value: unknown): string | null {
@@ -475,6 +478,8 @@ export class MicrosoftTeamsChatChannelProvider implements ChatChannelProvider {
           'allowed_actions',
           'package_metadata',
           'app_id',
+          'branding_enabled',
+          'branding',
         ])) as TeamsIntegrationChannelRow | undefined;
 
       if (!integration || integration.install_status !== 'active') {
@@ -586,6 +591,7 @@ export class MicrosoftTeamsChatChannelProvider implements ChatChannelProvider {
         allowedActions,
         openUrl,
         idempotencyKey: payload.dedupeKey,
+        brandName: resolveTeamsBrandName(integration),
       });
 
       const summaryTicketNumber =

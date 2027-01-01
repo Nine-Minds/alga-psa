@@ -159,6 +159,11 @@ class FakeQueryBuilder {
     return this;
   }
 
+  // The main-stream predicate: every fixture comment is main stream.
+  whereRaw(): this {
+    return this;
+  }
+
   whereNotNull(column: string): this {
     this.nonNullColumns.push(column);
     return this;

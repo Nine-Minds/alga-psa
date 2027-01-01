@@ -2,22 +2,25 @@
  * Upload Proxy: Streams browser upload to S3 via server.
  *
  * Flow:
- *  - Validate RBAC and rate limit (same pattern as other ext-bundles routes)
+ *  - Authenticate the API key, require extension:write, rate limit (same pattern as other ext-bundles routes)
  *  - Validate query params (filename, size, optional declaredHash)
- *  - Create staging key: sha256/_staging/<uuid>/bundle.tar.zst
+ *  - Create staging key: tenants/<tenant>/_staging/<uuid>/bundle.tar.zst
  *  - Stream req.body to S3 via createS3BundleStore().putObject(...)
  *  - Respond with { upload: { key, strategy: 'staging' }, filename, size }
  */
 
+import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { withApiKeyAuth } from "@/lib/api/middleware/apiAuthMiddleware";
+import { type ApiRequest, handleApiError, withPermission } from "@/lib/api/middleware/apiMiddleware";
 import { createS3BundleStore } from "../../../../lib/storage/bundles/s3-bundle-store";
-import { getS3Client, getBucket, getBundleBucket } from "../../../../lib/storage/s3-client";
+import { getS3Client, getBundleBucket } from "../../../../lib/storage/s3-client";
 import { HeadBucketCommand } from "@aws-sdk/client-s3";
-import { isValidSha256Hash, normalizeBasePrefix } from "../../../../lib/storage/bundles/types";
+import { isValidSha256Hash } from "../../../../lib/storage/bundles/types";
 import { Readable } from "node:stream";
 
 const MAX_BUNDLE_SIZE_BYTES = 200 * 1024 * 1024; // 200 MiB
 const DEFAULT_CONTENT_TYPE = "application/octet-stream";
-const BASE_PREFIX = normalizeBasePrefix("sha256/");
 
 // Structured log helper
 function log(event: string, data?: Record<string, unknown>) {
@@ -29,15 +32,6 @@ function log(event: string, data?: Record<string, unknown>) {
   } catch {
     // ignore logging failures
   }
-}
-
-// RBAC helpers (pragmatic header gate) like other routes
-function insecureBypassAllowed() {
-  return (process.env.EXT_BUNDLES_ALLOW_INSECURE ?? "").toLowerCase() === "true";
-}
-function isAdmin(req: Request) {
-  const v = req.headers.get("x-alga-admin");
-  return typeof v === "string" && v.toLowerCase() === "true";
 }
 
 // Actor key (best-effort IP) from headers
@@ -71,14 +65,12 @@ function checkRateLimit(key: string): boolean {
   return true;
 }
 
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+function json(status: number, body: unknown): NextResponse {
+  return NextResponse.json(body, { status });
 }
 
-export async function POST(req: Request) {
+const uploadHandler = withPermission("extension", "write")(async (req: ApiRequest): Promise<NextResponse> => {
+  const { tenant, userId } = req.context!;
   const actor = getActorKey(req);
   const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -86,6 +78,8 @@ export async function POST(req: Request) {
   log("ext_bundles.upload_proxy.entry", {
     requestId,
     actor,
+    tenant,
+    userId,
     method: "POST",
     url: req.url,
     userAgent: req.headers.get("user-agent") ?? undefined,
@@ -94,28 +88,15 @@ export async function POST(req: Request) {
     contentType: req.headers.get("content-type") ?? undefined,
     contentLength: req.headers.get("content-length") ?? undefined,
     hasCookie: Boolean(req.headers.get("cookie")),
-    xAlgaAdmin: req.headers.get("x-alga-admin") ?? undefined,
-    insecureBypass: insecureBypassAllowed(),
   });
-
-  // RBAC
-  if (!insecureBypassAllowed() && !isAdmin(req)) {
-    log("ext_bundles.upload_proxy.rbac_forbidden", {
-      requestId,
-      actor,
-      reason: "missing_x_alga_admin_true",
-    });
-    const res = json(403, { error: "Forbidden", code: "RBAC_FORBIDDEN" });
-    res.headers.set("x-request-id", requestId);
-    res.headers.set("x-upload-proxy-why", "rbac_forbidden_missing_admin_header");
-    return res;
-  }
 
   // Rate limit
   if (!checkRateLimit(actor)) {
     log("ext_bundles.upload_proxy.rate_limited", {
       requestId,
       actor,
+      tenant,
+      userId,
       windowMs: RATE_LIMIT_WINDOW_MS,
       max: RATE_LIMIT_MAX,
     });
@@ -134,6 +115,8 @@ export async function POST(req: Request) {
     log("ext_bundles.upload_proxy.request", {
       requestId,
       actor,
+      tenant,
+      userId,
       filename: filename ?? undefined,
       size: sizeRaw ?? undefined,
       hasBody: Boolean(req.body),
@@ -210,7 +193,7 @@ export async function POST(req: Request) {
       const code = (e?.code || e?.name || '').toString();
       const message = typeof e?.message === 'string' ? e.message : 'unknown';
       const cfgMissing = code === 'BUNDLE_CONFIG_MISSING' || /not configured|Missing required environment variable/i.test(message);
-      log("ext_bundles.upload_proxy.bucket_missing", { requestId, actor, message, code });
+      log("ext_bundles.upload_proxy.bucket_missing", { requestId, actor, tenant, userId, message, code });
       const r = json(500, { error: cfgMissing ? "Extension bundle storage not configured" : "Storage bucket not found", code: cfgMissing ? "BUNDLE_CONFIG_MISSING" : "BUCKET_NOT_FOUND" });
       r.headers.set("x-request-id", requestId);
       r.headers.set("x-upload-proxy-why", cfgMissing ? "bundle_config_missing" : "bucket_missing");
@@ -218,10 +201,7 @@ export async function POST(req: Request) {
     }
 
     // Generate staging key
-    const id =
-      (globalThis as any).crypto?.randomUUID?.() ??
-      Math.random().toString(36).slice(2) + Date.now().toString(36);
-    const key = `${BASE_PREFIX}_staging/${id}/bundle.tar.zst`;
+    const key = `tenants/${tenant}/_staging/${randomUUID()}/bundle.tar.zst`;
 
     // Convert to Node stream and stream to S3
     const nodeStream = Readable.fromWeb(req.body as any);
@@ -241,6 +221,8 @@ export async function POST(req: Request) {
       log("ext_bundles.upload_proxy.s3_error", {
         requestId,
         actor,
+        tenant,
+        userId,
         key,
         message: typeof e?.message === "string" ? e.message : String(e),
         status: e?.httpStatusCode ?? e?.statusCode,
@@ -255,7 +237,7 @@ export async function POST(req: Request) {
     }
 
     const durationMs = Date.now() - started;
-    log("ext_bundles.upload_proxy.success", { requestId, actor, key, filename, size, durationMs, eTag });
+    log("ext_bundles.upload_proxy.success", { requestId, actor, tenant, userId, key, filename, size, durationMs, eTag });
 
     const r = json(200, {
       upload: { key, strategy: "staging" as const },
@@ -267,10 +249,19 @@ export async function POST(req: Request) {
     return r;
   } catch (err: any) {
     const message = typeof err?.message === "string" ? err.message : "Unexpected error";
-    log("ext_bundles.upload_proxy.error", { requestId, message, stack: err?.stack });
+    log("ext_bundles.upload_proxy.error", { requestId, actor, tenant, userId, message, stack: err?.stack });
     const r = json(500, { error: "Failed to prepare extension bundle upload.", code: "INTERNAL_ERROR" });
     r.headers.set("x-request-id", requestId);
     r.headers.set("x-upload-proxy-why", "unhandled_exception");
     return r;
+  }
+});
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const handler = await withApiKeyAuth(uploadHandler);
+    return await handler(request);
+  } catch (error) {
+    return handleApiError(error);
   }
 }

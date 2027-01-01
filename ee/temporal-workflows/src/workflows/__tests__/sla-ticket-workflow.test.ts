@@ -75,6 +75,24 @@ describe('slaTicketWorkflow', () => {
     );
   });
 
+  // Generated from the workflow as of 5b40232dee, before the short-history
+  // patch: a paused run on the default limit, 630 events, sweeping well past
+  // event 400. All data is synthetic.
+  it('replays a paused history that predates the short-history rollover without rolling over', async () => {
+    const historyJson = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, './fixtures/sla-ticket-workflow-pre-short-history.history.json'),
+      'utf8'
+    ));
+    expect(historyJson.events.length).toBeGreaterThan(600);
+    const history = temporal.api.history.v1.History.fromObject(historyJson);
+
+    await Worker.runReplayHistory(
+      { workflowsPath: path.resolve(__dirname, '../sla-ticket-workflow.ts') },
+      history,
+      'sla-ticket-pre-short-history-fixture'
+    );
+  });
+
   it('initializes with correct input parameters', async () => {
     const { env, worker, taskQueue } = await setupWorkflowTest();
     try {

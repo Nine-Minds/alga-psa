@@ -47,6 +47,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({
   default: toastMock,
   toast: toastMock,
@@ -191,7 +195,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     onValueChange?: (value: string) => void;
     options?: Array<{ value: string; label: string }>;
   }) => (
-    <select id={id} value={value} onChange={(event) => onValueChange?.(event.target.value)}>
+    <select id={id} value={value ?? 'all'} onChange={(event) => onValueChange?.(event.target.value)}>
       {(options ?? []).map((option) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -295,6 +299,9 @@ async function renderCatalog() {
   await screen.findByTestId('data-row-svc-1');
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('ServiceCatalogManager search', () => {
   it('debounces typing and sends the search on page one', async () => {
     await renderCatalog();
@@ -306,7 +313,7 @@ describe('ServiceCatalogManager search', () => {
     fireEvent.change(input, { target: { value: 'network' } });
     expect(getServicesMock).not.toHaveBeenCalled();
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(500);
     });
     expect(getServicesMock).toHaveBeenCalledTimes(1);
     expect(getServicesMock).toHaveBeenCalledWith(1, 10, expect.objectContaining({ item_kind: 'service', search: 'network' }));
@@ -317,9 +324,9 @@ describe('ServiceCatalogManager search', () => {
     render(<ServiceCatalogManager />);
     await screen.findByTestId('data-row-svc-1');
     fireEvent.change(screen.getByLabelText('Search services by name, SKU, or description...'), { target: { value: 'network' } });
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    fireEvent.change(document.getElementById('service-catalog-service-type-filter')!, { target: { value: 'type-1' } });
-    fireEvent.change(document.getElementById('service-catalog-billing-method-filter')!, { target: { value: 'hourly' } });
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    fireEvent.change(document.getElementById('service-catalog-filter-service-type')!, { target: { value: 'type-1' } });
+    fireEvent.change(document.getElementById('service-catalog-filter-billing-method')!, { target: { value: 'hourly' } });
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledWith(1, 10, expect.objectContaining({
       item_kind: 'service', search: 'network', custom_service_type_id: 'type-1', billing_method: 'hourly',
     })));
@@ -334,7 +341,7 @@ describe('ServiceCatalogManager search', () => {
     fireEvent.click(document.getElementById('mock-page-three')!);
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledWith(3, 10, expect.anything()));
     fireEvent.change(screen.getByLabelText('Search services by name, SKU, or description...'), { target: { value: 'network' } });
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await waitFor(() => expect(getServicesMock).toHaveBeenLastCalledWith(1, 10, expect.objectContaining({ search: 'network' })));
     await waitFor(() => expect(bulkBar()).toBeNull());
   });
@@ -344,7 +351,7 @@ describe('ServiceCatalogManager search', () => {
     await screen.findByTestId('data-row-svc-1');
     getServicesMock.mockResolvedValueOnce({ services: [], totalCount: 0, page: 1, pageSize: 10 });
     fireEvent.change(screen.getByLabelText('Search services by name, SKU, or description...'), { target: { value: 'missing' } });
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await waitFor(() => expect(getServicesMock).toHaveBeenLastCalledWith(1, 10, expect.objectContaining({ search: 'missing' })));
     await screen.findByText('No services match your search.');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -360,7 +367,7 @@ describe('ServiceCatalogManager search', () => {
     render(<ServiceCatalogManager />);
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledTimes(1));
     fireEvent.change(screen.getByLabelText('Search services by name, SKU, or description...'), { target: { value: 'new' } });
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledTimes(2));
     resolveNew({ services: [{ ...services[0], service_id: 'new-result', service_name: 'New result' }], totalCount: 1, page: 1, pageSize: 10 });
     await screen.findByTestId('data-row-new-result');
@@ -373,12 +380,12 @@ describe('ServiceCatalogManager search', () => {
     render(<ServiceCatalogManager />);
     await screen.findByTestId('data-row-svc-1');
     getServicesMock.mockResolvedValue({ services: [], totalCount: 0, page: 1, pageSize: 10 });
-    fireEvent.change(document.getElementById('service-catalog-service-type-filter')!, { target: { value: 'type-1' } });
+    fireEvent.change(document.getElementById('service-catalog-filter-service-type')!, { target: { value: 'type-1' } });
     await screen.findByText('No services match your search.');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => {
-      expect((document.getElementById('service-catalog-service-type-filter') as HTMLSelectElement).value).toBe('all');
-      expect((document.getElementById('service-catalog-billing-method-filter') as HTMLSelectElement).value).toBe('all');
+      expect((document.getElementById('service-catalog-filter-service-type') as HTMLSelectElement).value).toBe('all');
+      expect((document.getElementById('service-catalog-filter-billing-method') as HTMLSelectElement).value).toBe('all');
       expect((document.getElementById('service-catalog-search') as HTMLInputElement).value).toBe('');
     });
   });

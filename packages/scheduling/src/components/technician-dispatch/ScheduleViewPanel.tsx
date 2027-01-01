@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import DailyTechnicianScheduleGrid from './DailyTechnicianScheduleGrid';
 import WeeklyTechnicianScheduleGrid from './WeeklyTechnicianScheduleGrid';
 import { IScheduleEntry, DeletionValidationResult } from '@alga-psa/types';
@@ -214,26 +215,14 @@ const ScheduleViewPanel: React.FC<ScheduleViewPanelProps> = ({
           </div>
 
           {/* View Mode Switcher - Right */}
-          <div className="flex items-center rounded-md border border-[rgb(var(--color-border-200))] overflow-hidden justify-end">
-            <Button
-              id="dispatch-day-view-button"
-              variant={viewMode === 'day' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => onViewChange('day')}
-              className={`px-3 py-1 rounded-none border-r border-[rgb(var(--color-border-200))] ${viewMode === 'day' ? 'text-white hover:bg-[rgb(var(--color-primary-600))]' : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'}`}
-            >
-              {t('schedule.viewDay', { defaultValue: 'Day' })}
-            </Button>
-            <Button
-              id="dispatch-week-view-button"
-              variant={viewMode === 'week' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => onViewChange('week')}
-              className={`px-3 py-1 rounded-none ${viewMode === 'week' ? 'text-white hover:bg-[rgb(var(--color-primary-600))]' : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'}`}
-            >
-              {t('schedule.viewWeek', { defaultValue: 'Week' })}
-            </Button>
-          </div>
+          <ViewSwitcher
+            currentView={viewMode}
+            onChange={onViewChange}
+            options={[
+              { value: 'day', label: t('schedule.viewDay', { defaultValue: 'Day' }), id: 'dispatch-day-view-button' },
+              { value: 'week', label: t('schedule.viewWeek', { defaultValue: 'Week' }), id: 'dispatch-week-view-button' },
+            ]}
+          />
         </div>
       </div>
 

@@ -111,7 +111,7 @@ In **Site Mapping**, assign each Datto site to an AlgaPSA client:
   on-demand sites start with Auto-sync off.
 - **Default Contact.** Pick the contact from the mapped client that alert tickets
   for this site should use. If none is set AlgaPSA falls back to the client's
-  primary contact. **Add new contact** in the picker creates one inline.
+  primary contact. **New contact** in the picker creates one inline.
 - **People.** Controls what sync does with a device's signed-in user: off,
   suggest, or auto-assign. Matching uses the **Signed-in users** panel under the
   table.

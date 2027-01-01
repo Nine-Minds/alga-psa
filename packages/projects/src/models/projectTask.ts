@@ -124,47 +124,7 @@ const ProjectTaskModel = {
     }
   },
 
-  // Task Checklist Methods
-  addChecklistItem: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string, itemData: Omit<ITaskChecklistItem, 'checklist_item_id' | 'task_id' | 'created_at' | 'updated_at' | 'tenant'>): Promise<ITaskChecklistItem> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required');
-    }
-    const [newItem] = await tenantScopedTable<ITaskChecklistItem>(knexOrTrx, 'task_checklist_items', tenant)
-      .insert({
-        ...itemData,
-        task_id: taskId,
-        checklist_item_id: uuidv4(),
-        tenant
-      })
-      .returning('*');
-    return newItem;
-  },
-
-  updateChecklistItem: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, checklistItemId: string, itemData: Partial<ITaskChecklistItem>): Promise<ITaskChecklistItem> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required');
-    }
-    const [updatedItem] = await tenantScopedTable<ITaskChecklistItem>(knexOrTrx, 'task_checklist_items', tenant)
-      .where({ checklist_item_id: checklistItemId })
-      .update({
-        ...itemData,
-        updated_at: knexOrTrx.fn.now()
-      })
-      .returning('*');
-    return updatedItem;
-  },
-
-  deleteChecklistItem: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, checklistItemId: string): Promise<void> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required');
-    }
-    await tenantScopedTable(knexOrTrx, 'task_checklist_items', tenant)
-      .where({
-        checklist_item_id: checklistItemId
-      })
-      .delete();
-  },
-
+  // Task Checklist Methods (writes go through projectTaskWriteCore)
   getChecklistItems: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<ITaskChecklistItem[]> => {
     if (!tenant) {
       throw new Error('Tenant context is required');
@@ -175,20 +135,6 @@ const ProjectTaskModel = {
       })
       .orderBy('order_number', 'asc');
     return items;
-  },
-
-  deleteChecklistItems: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, taskId: string): Promise<void> => {
-    try {
-      if (!tenant) {
-        throw new Error('Tenant context is required');
-      }
-      await tenantScopedTable(knexOrTrx, 'task_checklist_items', tenant)
-        .where('task_id', taskId)
-        .delete();
-    } catch (error) {
-      console.error('Error deleting checklist items:', error);
-      throw error;
-    }
   },
 
   getAllTaskChecklistItems: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, projectId: string): Promise<{ [taskId: string]: ITaskChecklistItem[] }> => {

@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Scadenza (facoltativa)",
     "hoursLabel": "Ore",
-    "hoursPlaceholder": "es. 10",
     "hoursRequired": "Inserisci il numero di ore.",
     "invoiceError": "Impossibile creare la fattura di acquisto del blocco.",
     "noServices": "Nessun servizio disponibile",

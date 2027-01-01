@@ -48,6 +48,7 @@ const READ_ALLOW_LIST = new Map([
   ['ee/temporal-workflows/src/db/product-upgrade-operations.ts', 'tops up SLA targets from tenant ITIL priorities during product upgrade'],
   ['server/src/lib/api/services/PriorityService.ts', 'read-only REST priority catalog; no board context (board picker uses the ticket route)'],
   ['packages/jobs/src/lib/migrations/apply/MigrationPlanner.ts', 'validates configured migration priority names before import'],
+  ['packages/jobs/src/lib/migrations/apply/seededRowMatching.ts', 'import matching: finds which row on a board already holds a standard category before writing another; offers no list to choose from'],
   ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views, checklist rules, Ghost Usage and KB filters (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],

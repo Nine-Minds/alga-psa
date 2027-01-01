@@ -35,7 +35,6 @@ function Harness({ initial, onValue, minDate }: { initial?: Date; onValue: (d?: 
         label="Start Time"
         value={value}
         minDate={minDate}
-        timeFormat="12h"
         clearable
         onChange={(d) => {
           setValue(d);
