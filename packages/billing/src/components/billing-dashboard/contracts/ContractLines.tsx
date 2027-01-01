@@ -769,6 +769,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       service_id: pendingAddition.selection.service.service_id,
       service_name: pendingAddition.selection.service.service_name,
       billing_method: pendingAddition.selection.service.billing_method,
+      item_kind: pendingAddition.selection.service.item_kind,
     },
     configuration: {
       config_id: pendingAddition.draftConfigurationId,
