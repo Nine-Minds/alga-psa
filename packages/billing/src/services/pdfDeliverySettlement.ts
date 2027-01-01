@@ -298,7 +298,7 @@ export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
           if (transitioned.length) await recordScheduledPdfOutcome(attempt.reservation, 'unconfirmed');
         }
       } catch (error) {
-        logger.warn('PDF delivery recovery will retry', { attemptId: attempt.attempt_id, error });
+        logger.warn('PDF delivery recovery will retry', { attemptId: due.attempt_id, error });
       }
     }
   },
