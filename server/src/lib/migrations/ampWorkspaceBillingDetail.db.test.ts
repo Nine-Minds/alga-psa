@@ -567,6 +567,24 @@ describe('billing details of a full transfer', () => {
     expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).not.toContain('TRANSFER_EXCLUSIONS');
   }, 180_000);
 
+  // alga-2026-0002746: the Xero connection does not travel, so no destination could settle a number that
+  // is still waiting for Xero. The invoice arrives numbered by Alga with its provisional number, and the
+  // operator is told about it before accepting the transfer.
+  it('restores an invoice that was waiting for Xero\'s number as an Alga-numbered invoice and says so', async () => {
+    const source = randomUUID(), id = await seed(source);
+    const pendingId = randomUUID(), settledId = randomUUID();
+    const invoiceRow = { tenant: source, client_id: id.client, billing_profile_id: id.profile, invoice_date: '2026-10-21', due_date: '2026-11-15', subtotal: 0, tax: 0, total_amount: 0, status: 'draft', currency_code: 'USD' };
+    await db('invoices').insert({ ...invoiceRow, invoice_id: pendingId, invoice_number: 'PRV-1', invoice_number_source: 'pending_external' });
+    await db('invoices').insert({ ...invoiceRow, invoice_id: settledId, invoice_number: 'INV-0042', invoice_number_source: 'external' });
+    const { path, notes } = await exportPackage(source, 'xero-numbers');
+    expect(blocking(notes)).toEqual([]);
+    expect(notes).toContainEqual(expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'invoices', fields: 'invoice_numbering' }));
+
+    const { target } = await transfer(path);
+    const restored = await db('invoices').where({ tenant: target }).whereIn('invoice_number', ['PRV-1', 'INV-0042']).orderBy('invoice_number');
+    expect(restored.map(row => [row.invoice_number, row.invoice_number_source])).toEqual([['INV-0042', 'alga'], ['PRV-1', 'alga']]);
+  }, 180_000);
+
   // A column added to a restored billing table shows up here. Carry it, or add
   // it to this list knowing that a tenant that uses it cannot be transferred.
   it('accounts for every column of the billing tables it restores', async () => {
