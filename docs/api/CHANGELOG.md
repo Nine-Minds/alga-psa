@@ -2,6 +2,14 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Quote content can be edited in draft only
+
+**Affected endpoints:** `PUT /api/v1/quotes/{id}`, `/api/v1/quotes/{id}/items` and below, `POST /api/v1/quotes/{id}/convert`
+
+- **Drafts only.** Changing the content or the lines (add, update, delete, reorder) of a quote that is not a `draft` returns `409` and changes nothing. Create a revision instead.
+- **Changing the client.** `PUT` with a new `client_id` returns `400` while a line has a `location_id` the new client does not own, or while the quote is linked to an opportunity. Clear or replace the locations, or unlink the opportunity, first.
+- **Conversion** needs `billing:read`, `billing:create` and `billing:update`.
+
 ## 2027-01-01 — A client's currency change carries over to its default contract
 
 **Affected endpoints:** `PUT /api/v1/clients/{id}`
@@ -70,7 +78,7 @@ Changing `client_id` used to move a quote to the new client but keep the old cli
 
 - **Drafts only.** A different `client_id` on a quote that is not a `draft` returns `409` and nothing is saved. Previously the quote was recalculated. Sending the same `client_id` is not a change.
 - **Tax areas.** A line whose `tax_region` belonged to the old client, or to one of its locations, is resolved again for the new client. Any other `tax_region` is kept.
-- **Locations.** A line `location_id` that the new client does not own is cleared.
+- **Locations.** A line `location_id` that the new client does not own refuses the change with `400`. See the 2027-01-01 entry on quote content.
 - **Report.** When the client changed, the response carries `tax_area_changes`: `changed` (`quote_item_id`, `from`, `to`) and `kept` (`quote_item_id`, `tax_region`). To override either result, update the line's `tax_region`; `null` means automatic. Values the caller may not see are `null`.
 - **Clearing the client** counts as a change: the old areas and all line locations are released and tax becomes 0 until a client is set.
 
