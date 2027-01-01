@@ -1552,7 +1552,7 @@ export const deleteAsset = withAuth(async (
         throw new Error('Permission denied: Cannot delete assets');
     }
 
-    return deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
+    return await deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
         authorize: async (trx, tenantId) => {
             await createAuthorizedAssetContextForUser(trx as Knex.Transaction, tenantId, user as AssetAuthUser, asset_id, 'delete');
         },

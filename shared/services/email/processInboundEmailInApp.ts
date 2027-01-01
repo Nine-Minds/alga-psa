@@ -49,7 +49,11 @@ import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
-import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
+import {
+  admitTicketConversationInbound,
+  isTicketConversationReplyToken,
+  openTicketConversationArtifactDestination,
+} from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
 export type { QuarantineReason };
@@ -117,6 +121,8 @@ async function logInboundSenderAuthFailure(input: {
 }
 
 export interface ProcessInboundEmailInAppOptions {
+  /** Legacy path: the caller can run an accepted conversation reply again for missing files. */
+  mayRetryConversationFiles?: boolean;
   collectDiagnostics?: boolean;
   /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
   loadSourceSha256?: () => Promise<string>;
@@ -264,7 +270,11 @@ type ProcessInboundEmailInAppBaseResult =
       ticketId: string | null;
       matchedBy: 'thread_headers' | 'reply_token' | null;
     }
-  | { outcome: 'conversation_accepted' };
+  | {
+      outcome: 'conversation_accepted';
+      /** Only with `mayRetryConversationFiles`: run the message again for its missing files. */
+      filesPending?: true;
+    };
 
 export type ProcessInboundEmailInAppResult = ProcessInboundEmailInAppBaseResult & {
   diagnostics?: ProcessInboundEmailInAppDiagnostics;
@@ -915,6 +925,42 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
+/**
+ * Legacy path only. The reply is kept whatever happens to its files. True when
+ * some are still missing and the caller will run this again.
+ */
+async function importConversationReplyFiles(
+  tenantId: string,
+  providerId: string,
+  emailData: EmailMessageDetails,
+  mayRetry: boolean
+): Promise<boolean> {
+  if (!emailData.attachments?.length && !emailData.body?.html) return false;
+  const failed = (error: unknown) => console.warn('processInboundEmailInApp: conversation reply file import failed', {
+    tenantId, providerId, mayRetry, error: error instanceof Error ? error.message : String(error),
+  });
+  try {
+    const destination = await openTicketConversationArtifactDestination({ tenantId, providerId, emailData });
+    if (!destination) return false;
+    try {
+      await processInboundEmailArtifactsBestEffort({
+        tenantId, providerId, emailData, scopeLabel: 'reply', destination,
+      });
+    } catch (error) {
+      failed(error);
+    }
+    const missing = await destination.pending();
+    if (!missing.length) return false;
+    if (mayRetry) return true;
+    await destination.abandon(missing);
+    return false;
+  } catch (error) {
+    // The message already lists its files, so readers are told even if this is the last look.
+    failed(error);
+    return mayRetry;
+  }
+}
+
 export function processInboundEmailInApp(
   input: ProcessInboundEmailInAppInput,
   options: ProcessInboundEmailInAppOptions = {}
@@ -1109,9 +1155,14 @@ async function processInboundEmail(
     throw new InboundRetryLaterError('could not decide conversation inbound admission');
   });
   if (admission.outcome !== 'not_ours') {
-    return admission.outcome === 'quarantined'
-      ? quarantined({ reason: admission.reason, conversationAdmission: true })
-      : admission;
+    if (admission.outcome === 'quarantined') {
+      return quarantined({ reason: admission.reason, conversationAdmission: true });
+    }
+    // Durable execution imports through the artifact ledger after its commit.
+    if (!durableExecution && await importConversationReplyFiles(
+      tenantId, providerId, emailData, options.mayRetryConversationFiles === true,
+    )) return { outcome: 'conversation_accepted', filesPending: true };
+    return admission;
   }
 
   if (parseError) {

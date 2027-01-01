@@ -405,7 +405,7 @@
       "resendCount_other": "{{count}} keer weer gestuur",
       "unusable": {
         "contactInactive": "Hierdie kontakpersoon is onaktief. Die skakel kan dus nie gebruik word nie. Heraktiveer die kontakpersoon en stuur dan ’n nuwe uitnodiging.",
-        "emailChanged": "Die skakel werk nie meer nie omdat die uitnodiging na die kontakpersoon se vorige e-posadres gestuur is. Stuur die uitnodiging weer. Die kontakpersoon sal ’n nuwe skakel by die huidige e-posadres ontvang."
+        "emailChanged": "Hierdie skakel het verval omdat dit na ’n vorige hoof-e-posadres gestuur is. Stuur die uitnodiging weer om ’n nuwe skakel na die huidige hoof-e-posadres te stuur."
       }
     },
     "actions": {
