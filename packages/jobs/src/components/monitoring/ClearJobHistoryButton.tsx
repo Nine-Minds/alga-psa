@@ -100,7 +100,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
         id="clear-job-history-button"
         variant="destructive"
         size="sm"
-        className={` ${className ?? ''}`}
+        className={className}
         onClick={() => setIsOpen(true)}
       >
         <Trash2 className="h-4 w-4" />

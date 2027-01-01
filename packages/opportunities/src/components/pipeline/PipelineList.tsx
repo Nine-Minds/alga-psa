@@ -61,7 +61,7 @@ export function PipelineList({
         id={`opportunity-pipeline-value-${record.opportunity_id}`}
         variant="ghost"
         size="row"
-        className={` justify-end font-normal ${NUM_CELL}`}
+        className={`justify-end font-normal ${NUM_CELL}`}
         title={t('opportunities.list.editValues', 'Edit value')}
         onClick={(event) => {
           event.stopPropagation();

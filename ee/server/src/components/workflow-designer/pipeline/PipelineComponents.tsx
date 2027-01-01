@@ -483,7 +483,7 @@ export const BranchLabel: React.FC<{
   };
 
   return (
-    <Badge className={` ${colors[variant]}`}>
+    <Badge className={colors[variant]}>
       {label}
     </Badge>
   );

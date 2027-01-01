@@ -101,15 +101,15 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
       <RadixSelect.Trigger
         id={selectId}
         className={`
- inline-flex items-center justify-between gap-toolbar
- rounded-md px-inset-x h-control max-w-full overflow-hidden
- text-xs font-medium transition-colors
- cursor-pointer
- border-0
- hover:opacity-90
- focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2
- disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50
- ${textColorClass}
+          inline-flex items-center justify-between gap-toolbar
+          rounded-md px-inset-x h-control max-w-full overflow-hidden
+          text-xs font-medium transition-colors
+          cursor-pointer
+          border-0
+          hover:opacity-90
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2
+          disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50
+          ${textColorClass}
         `}
         style={{ backgroundColor: statusColor }}
         aria-label={t('taskStatusSelect.ariaLabel', 'Task status')}
@@ -141,11 +141,11 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
                 key={status.project_status_mapping_id}
                 value={status.project_status_mapping_id}
                 className="
- relative flex items-center gap-toolbar p-inset text-sm rounded
- cursor-pointer hover:bg-gray-100 focus:bg-gray-100
- focus:outline-none select-none
- data-[highlighted]:bg-gray-100
- "
+                  relative flex items-center gap-toolbar p-inset text-sm rounded
+                  cursor-pointer hover:bg-gray-100 focus:bg-gray-100
+                  focus:outline-none select-none
+                  data-[highlighted]:bg-gray-100
+                "
               >
                 <div
                   className="w-3 h-3 rounded-full flex-shrink-0"

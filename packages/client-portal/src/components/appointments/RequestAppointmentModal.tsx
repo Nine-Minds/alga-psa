@@ -655,8 +655,8 @@ export function RequestAppointmentModal({
                         }}
                         disabled={!slot.available}
                         className={`
- p-inset rounded-lg border-2 text-sm font-medium transition-all
- ${selectedTime === slot.time
+                          p-inset rounded-lg border-2 text-sm font-medium transition-all
+                          ${selectedTime === slot.time
                             ? 'chip-primary border-[rgb(var(--color-primary-500))]'
                             : slot.available
                               ? 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]'

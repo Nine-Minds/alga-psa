@@ -317,13 +317,13 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
         <Tabs value={watcherAddMode} onValueChange={(value) => handleModeChange(value)}>
           <div className="flex flex-wrap items-center gap-toolbar">
             <TabsList className="gap-0 flex-1 min-w-max">
-              <TabsTrigger value="client-contact" className=" text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="client-contact" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.contact', 'Contact')}
               </TabsTrigger>
-              <TabsTrigger value="internal-user" className=" text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="internal-user" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.internal', 'Internal')}
               </TabsTrigger>
-              <TabsTrigger value="email" className=" text-sm" disabled={isWatchListSaving}>
+              <TabsTrigger value="email" className="text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.email', 'Email')}
               </TabsTrigger>
             </TabsList>

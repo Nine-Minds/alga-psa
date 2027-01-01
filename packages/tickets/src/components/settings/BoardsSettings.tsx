@@ -413,7 +413,7 @@ const BOARD_PILL_TONES = {
   indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 } as const;
 const ListPill: React.FC<{ tone?: keyof typeof BOARD_PILL_TONES; children: React.ReactNode }> = ({ tone = 'gray', children }) => (
-  <Badge className={` ${BOARD_PILL_TONES[tone]}`}>{children}</Badge>
+  <Badge className={BOARD_PILL_TONES[tone]}>{children}</Badge>
 );
 const BoardLoadBar: React.FC<{ open: number; total: number }> = ({ open, total }) => {
   const pct = total === 0 ? 0 : Math.round((open / total) * 100);

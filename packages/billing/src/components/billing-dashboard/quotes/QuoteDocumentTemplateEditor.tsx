@@ -658,7 +658,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
           </Alert>
         ) : null}
       </CardHeader>
-      <CardContent className={` ${fillHeight}`.trim()}>
+      <CardContent className={fillHeight}>
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}

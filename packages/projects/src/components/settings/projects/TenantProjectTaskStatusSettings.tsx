@@ -707,10 +707,10 @@ export function TenantProjectTaskStatusSettings() {
                                 variant="ghost"
                                 size="icon"
                                 className={`
- rounded border
- hover:border-primary-500 hover:bg-primary-50
- ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
- `}
+                                  rounded border
+                                  hover:border-primary-500 hover:bg-primary-50
+                                  ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
+                                `}
                                 title={iconName}
                                 id={`icon-option-${iconName}`}
                               >

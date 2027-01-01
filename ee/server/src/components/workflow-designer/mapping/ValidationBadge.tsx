@@ -139,9 +139,9 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
       <button
         onClick={handleBadgeClick}
         className={`
- inline-flex items-center gap-toolbar px-inset-x py-title rounded-full border text-xs font-medium
- transition-colors cursor-pointer hover:opacity-80
- ${getStatusStyle(status)}
+          inline-flex items-center gap-toolbar px-inset-x py-title rounded-full border text-xs font-medium
+          transition-colors cursor-pointer hover:opacity-80
+          ${getStatusStyle(status)}
         `}
       >
         {getStatusIcon(status, size)}

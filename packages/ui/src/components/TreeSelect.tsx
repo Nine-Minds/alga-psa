@@ -491,7 +491,7 @@ function TreeSelect<T extends string>({
                   className={`${(selectMode === 'include' ? option.selected : option.excluded)
                       ? (selectMode === 'include' ? 'text-[rgb(var(--color-primary-500))]' : 'text-red-500')
                       : 'text-gray-400'}
- `}
+                  `}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();

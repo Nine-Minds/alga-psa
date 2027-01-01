@@ -63,7 +63,6 @@ export const CopyableField: React.FC<CopyableFieldProps> = ({
               variant="ghost"
               size="icon-xs"
               className={cn(
-                "",
                 copied ? "text-emerald-500" : "text-gray-400 hover:text-gray-600"
               )}
               onClick={handleCopy}

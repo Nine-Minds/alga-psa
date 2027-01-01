@@ -636,7 +636,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       }`}
     >
       <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-fact'}`}>
-        <div className={isCompact ? 'mr-toolbar' : 'mr-toolbar'}>
+        <div className="mr-toolbar">
           {/* Conditionally render SystemAvatar, UserAvatar or ContactAvatar */}
           {isSystemAuthor ? (
             <SystemAvatar

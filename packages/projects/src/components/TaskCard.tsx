@@ -442,7 +442,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           )}
         </div>
       )}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-toolbar' : 'gap-toolbar'}`}>
+      <div className="flex items-center gap-toolbar">
         {cardLocked ? (() => {
           const assignee = task.assigned_to ? users.find(u => u.user_id === task.assigned_to) : null;
           const assigneeName = assignee ? `${assignee.first_name} ${assignee.last_name}` : '';

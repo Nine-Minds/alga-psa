@@ -1637,7 +1637,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             id="sticky-status-names-toggle"
                             variant="ghost"
                             size="icon-xs"
-                            className={` transition-colors ${
+                            className={`transition-colors ${
                               showStickyStatusNames
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -1658,7 +1658,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             id="pin-header-toggle"
                             variant="ghost"
                             size="icon-xs"
-                            className={` transition-colors ${
+                            className={`transition-colors ${
                               isHeaderPinned
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -2260,7 +2260,7 @@ function TaskCard({
       )}
 
       {/* Assignee picker */}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-toolbar' : 'gap-toolbar'} px-fact`} onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-toolbar px-fact" onClick={(e) => e.stopPropagation()}>
         <UserPicker
           value={task.assigned_to || ''}
           onValueChange={(newAssigneeId: string) =>

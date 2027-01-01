@@ -263,7 +263,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                   <div className="flex items-start justify-between gap-toolbar">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-toolbar mb-fact">
-                        <Badge className={` ${getSeverityClasses(alert.severity)}`}>
+                        <Badge className={getSeverityClasses(alert.severity)}>
                           {getSeverityLabel(alert.severity, t)}
                         </Badge>
                         {alert.status === 'acknowledged' && (

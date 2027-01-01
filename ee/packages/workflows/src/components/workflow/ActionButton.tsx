@@ -84,7 +84,7 @@ export function ActionButton({
         onClick={handleClick}
         className={className}
       >
-        {action.icon && <span className={` ${action.icon}`}></span>}
+        {action.icon && <span className={action.icon}></span>}
         {buttonText}
       </Button>
       

@@ -428,7 +428,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                         variant="ghost"
                         size="icon-xs"
                         aria-disabled={isOnlyRole || undefined}
-                        className={` ${isOnlyRole ? 'cursor-not-allowed opacity-50' : ''}`}
+                        className={isOnlyRole ? 'cursor-not-allowed opacity-50' : ''}
                       >
                         <X className="h-4 w-4" />
                       </Button>

@@ -119,8 +119,8 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
                   pattern="\d*"
                   maxLength={1}
                   className={`w-10 border-2 rounded-md text-center text-xl
- ${index === 0 ? 'border-[rgb(var(--color-primary-500))]' : 'border-[rgb(var(--color-border-300))]'}
- focus:border-[rgb(var(--color-primary-500))] focus:outline-none`}
+                    ${index === 0 ? 'border-[rgb(var(--color-primary-500))]' : 'border-[rgb(var(--color-border-300))]'}
+                    focus:border-[rgb(var(--color-primary-500))] focus:outline-none`}
                   value={digit}
                   onChange={e => handleChange(index, e.target.value)}
                   onKeyDown={e => handleKeyDown(index, e)}

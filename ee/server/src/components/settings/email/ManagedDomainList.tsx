@@ -62,7 +62,7 @@ function StatusBadge({ status }: { status: string }) {
     } as const);
 
   return (
-    <Badge className={` ${config.className}`} data-automation-id="managed-domain-status">
+    <Badge className={config.className} data-automation-id="managed-domain-status">
       {config.icon}
       {status}
     </Badge>

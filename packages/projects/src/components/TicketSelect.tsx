@@ -62,13 +62,13 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
       >
         <RadixSelect.Trigger
           className={`
- inline-flex items-center justify-between
- border border-gray-200 rounded-lg px-inset-x
- bg-white cursor-pointer min-h-control
- hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent
- text-sm w-full
- disabled:opacity-50 disabled:cursor-not-allowed
- ${className}
+            inline-flex items-center justify-between
+            border border-gray-200 rounded-lg px-inset-x
+            bg-white cursor-pointer min-h-control
+            hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent
+            text-sm w-full
+            disabled:opacity-50 disabled:cursor-not-allowed
+            ${className}
           `}
           aria-label={resolvedPlaceholder}
         >
@@ -109,11 +109,11 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
                     key={option.value}
                     value={option.value}
                     className={`
- relative flex items-center p-inset text-sm rounded text-gray-900
- cursor-pointer bg-white hover:bg-gray-50 focus:bg-gray-50
- focus:outline-none select-none
- data-[highlighted]:bg-gray-50
- `}
+                      relative flex items-center p-inset text-sm rounded text-gray-900
+                      cursor-pointer bg-white hover:bg-gray-50 focus:bg-gray-50
+                      focus:outline-none select-none
+                      data-[highlighted]:bg-gray-50
+                    `}
                   >
                     <div className="flex flex-col">
                       <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>

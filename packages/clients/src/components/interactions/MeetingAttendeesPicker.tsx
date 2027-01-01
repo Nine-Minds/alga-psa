@@ -238,13 +238,13 @@ export function MeetingAttendeesPicker({
           <div className="space-y-field">
             <Tabs value={mode} onValueChange={(value) => { setMode(value as AddMode); setError(''); }}>
               <TabsList className="gap-0">
-                <TabsTrigger value="contact" className=" text-sm">
+                <TabsTrigger value="contact" className="text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.contacts', { defaultValue: 'Contacts' })}
                 </TabsTrigger>
-                <TabsTrigger value="internal-user" className=" text-sm">
+                <TabsTrigger value="internal-user" className="text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.users', { defaultValue: 'Users' })}
                 </TabsTrigger>
-                <TabsTrigger value="email" className=" text-sm">
+                <TabsTrigger value="email" className="text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.email', { defaultValue: 'Email' })}
                 </TabsTrigger>
               </TabsList>

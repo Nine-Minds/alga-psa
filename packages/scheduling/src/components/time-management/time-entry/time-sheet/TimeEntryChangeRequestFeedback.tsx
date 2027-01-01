@@ -57,7 +57,7 @@ export function TimeEntryChangeRequestIndicator({
 
   return (
     <Badge
-      className={` ${getStateClasses(state)} ${className}`.trim()}
+      className={`${getStateClasses(state)} ${className}`.trim()}
       title={prominentChangeRequest?.comment}
       data-feedback-state={state}
       aria-label={getStateLabel(state, t)}

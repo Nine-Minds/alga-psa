@@ -343,8 +343,8 @@ export default function AppointmentsPage() {
                 id={`filter-${status}-button`}
                 onClick={() => list.setFilter('status', status)}
                 className={`
- px-tile-x py-list-row text-sm font-medium border-b-2 transition-colors
- ${filterStatus === status
+                  px-tile-x py-list-row text-sm font-medium border-b-2 transition-colors
+                  ${filterStatus === status
                     ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]'
                     : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
                   }

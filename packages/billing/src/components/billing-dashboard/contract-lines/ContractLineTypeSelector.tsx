@@ -75,9 +75,9 @@ export function PlanTypeSelector({
                 key={planType}
                 id={`plan-type-card-${planType.toLowerCase()}`} // Add ID for consistency
                 className={`
- border rounded-lg p-tile transition-all duration-150 ease-in-out
- flex flex-col items-center text-center space-y-head /* Centered layout */
- ${isSelected
+                  border rounded-lg p-tile transition-all duration-150 ease-in-out
+                  flex flex-col items-center text-center space-y-head /* Centered layout */
+                  ${isSelected
                     ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-200' // Preferred selected style
                     : 'border-border-300'
                   }
