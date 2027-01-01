@@ -441,7 +441,7 @@ async function filterTicketCommentMentions<T extends { user_id: string; user_typ
 ): Promise<T[]> {
   const hideFromClients = mentionedUsers.some((user) => user.user_type === 'client')
     && (await commentAudience()) !== 'requester';
-  const candidates = hideFromClients ? mentionedUsers.filter((user) => user.user_type !== 'client') : mentionedUsers;
+  const candidates = hideFromClients ? mentionedUsers.filter((user) => !isClientUserType(user.user_type)) : mentionedUsers;
   const readers = new Set(await filterUserIdsWhoCanReadTicket(
     db, tenantId, ticketId, candidates.map((user) => user.user_id), { outOfScopeSeats: 'refuse' },
   ));
