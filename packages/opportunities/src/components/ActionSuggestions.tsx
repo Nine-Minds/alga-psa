@@ -47,10 +47,10 @@ export function ActionSuggestions({
 
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
+      <p className="mb-head text-xs font-medium text-[rgb(var(--color-text-500))]">
         {t('opportunities.suggestedActions.label', 'Suggested next actions')}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-toolbar">
         {suggestions.map((value, index) => (
           <Button
             key={`${value}-${index}`}

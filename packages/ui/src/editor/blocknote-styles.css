@@ -60,3 +60,22 @@
 .bn-default-styles.bn-default-styles {
   font-family: var(--bn-font-family);
 }
+
+/*
+ * The editor as a form field (`data-editor-kind="field"`, set by TextEditor inside a FormField).
+ * Text starts where the text of an Input starts, and the whole box is the editing surface, so a
+ * click anywhere in it puts the caret there. BlockNote pads each line by 3px at the top and bottom.
+ */
+[data-editor-kind="field"] .bn-editor {
+  flex: 1 0 auto;
+  padding-block: 5px;
+  padding-inline: var(--ui-space-control-x);
+}
+
+[data-editor-kind="field"] .bn-toolbar {
+  border: none;
+  box-shadow: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow: visible;
+}

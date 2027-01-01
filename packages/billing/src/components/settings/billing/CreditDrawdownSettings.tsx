@@ -221,7 +221,7 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
         />
       </SettingsField>
       {restrictionMode === 'restricted' && (
-        <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+        <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           {serviceTypes.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('general.creditDrawdown.fields.serviceTypes.empty', {

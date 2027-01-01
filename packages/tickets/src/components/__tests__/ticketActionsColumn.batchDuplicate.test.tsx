@@ -48,7 +48,7 @@ describe('ticket row actions: batch duplicate item', () => {
     fireEvent.click(screen.getByText('Duplicate multiple…'));
     expect(onBatchDuplicate).toHaveBeenCalledExactlyOnceWith('ticket-1');
     expect(onCreateTemplate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Create template from ticket'));
+    fireEvent.click(screen.getByText('New template from ticket'));
     expect(onCreateTemplate).toHaveBeenCalledExactlyOnceWith('ticket-1');
     fireEvent.click(screen.getByText('Duplicate'));
     expect(onDuplicate).toHaveBeenCalledExactlyOnceWith('ticket-1');
@@ -58,7 +58,7 @@ describe('ticket row actions: batch duplicate item', () => {
       t, onDuplicate, onBatchDuplicate, onCreateTemplate, canCreateTemplate: false,
     });
     rerender(<div>{restricted.render!(null, record, 0)}</div>);
-    expect(screen.queryByText('Create template from ticket')).toBeNull();
+    expect(screen.queryByText('New template from ticket')).toBeNull();
     expect(screen.getByText('Duplicate multiple…')).toBeTruthy();
   });
 

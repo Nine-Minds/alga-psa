@@ -446,7 +446,7 @@ export function AssetTimeline({
       action={<BentoChip>{String(counts.all)}</BentoChip>}
     >
       {!compact ? (
-        <div className="mb-3 flex flex-wrap gap-1">
+        <div className="mb-head flex flex-wrap gap-1">
           {(['all', 'service', 'changes', 'maintenance', 'system'] as Lane[])
             .filter((key) => key === 'all' || counts[key] > 0)
             .map((key) => (
@@ -463,7 +463,7 @@ export function AssetTimeline({
                 }`}
               >
                 {laneLabel(key)}
-                <span className="ml-1 font-mono text-[10px] opacity-70">{counts[key]}</span>
+                <span className="ml-1 tabular-nums text-[10px] opacity-70">{counts[key]}</span>
               </button>
             ))}
         </div>
@@ -471,8 +471,8 @@ export function AssetTimeline({
 
       {historyLoading && events.length === 0 ? (
         <div className="space-y-2">
-          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-10 rounded-md" />
-          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-10 rounded-md" />
+          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
+          <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
         </div>
       ) : visible.length === 0 ? (
         <BentoTileEmpty id={`${id}-empty`}>
@@ -492,14 +492,14 @@ export function AssetTimeline({
           {visible.map((event) => {
             const Icon = event.icon;
             return (
-              <li key={event.id} className="relative pb-4 last:pb-0 min-w-0">
+              <li key={event.id} className="relative pb-block last:pb-0 min-w-0">
                 <span
                   className="absolute -left-6 top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                   aria-hidden="true"
                 >
                   <Icon className={`h-2.5 w-2.5 ${BENTO_TONE_TEXT[event.tone]}`} />
                 </span>
-                <div className="flex items-baseline gap-2 min-w-0">
+                <div className="flex items-baseline gap-toolbar min-w-0">
                   {event.href ? (
                     <a
                       id={`${id}-link-${event.id}`}

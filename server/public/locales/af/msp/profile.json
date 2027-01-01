@@ -6,6 +6,7 @@
       "security": "Sekuriteit",
       "sso": "Enkelaanmelding",
       "apiKeys": "API-sleutels",
+      "apiAndMcp": "API en MCP",
       "notifications": "Kennisgewings",
       "calendar": "Kalender",
       "keyboardShortcuts": "Sleutelbordkortpaaie",
@@ -100,6 +101,7 @@
       "userRoles": "Gebruikersrolle",
       "policies": "Beleide",
       "apiKeys": "API-sleutels",
+      "apiAndMcp": "API en MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Gebruikersvoorsiening",
       "servicePrincipals": "Diensidentiteite"
@@ -246,7 +248,6 @@
       "title": "Alle gebruikersessies",
       "description": "Almal wat nou aangemeld is, u eie gebruikers en gebruikers van die kliënteportaal. As u ’n sessie herroep, word daardie persoon op daardie toestel afgemeld.",
       "filters": {
-        "search": "Soek",
         "searchPlaceholder": "Soek volgens naam, e-posadres, toestel of IP-adres...",
         "user": "Gebruiker",
         "allUsers": "Alle gebruikers",
@@ -255,9 +256,7 @@
         "userType": "Gebruikerstipe",
         "allTypes": "Alle tipes",
         "from": "Vanaf",
-        "to": "Tot",
-        "selectDate": "Kies datum",
-        "reset": "Stel terug"
+        "to": "Tot"
       },
       "loginMethods": {
         "password": "Wagwoord",
@@ -865,8 +864,7 @@
           "active": "Aktief",
           "inactive": "Onaktief",
           "lastUsedAfter": "Laas gebruik ná",
-          "expiresBefore": "Verval voor",
-          "reset": "Stel terug"
+          "expiresBefore": "Verval voor"
         },
         "columns": {
           "description": "Beskrywing",
@@ -904,6 +902,33 @@
           "loadFailed": "Die API-sleutels kon nie gelaai word nie. Maak seker dat u administrateurregte het.",
           "deactivateFailed": "Die API-sleutel kon nie gedeaktiveer word nie. Maak seker dat u administrateurregte het."
         }
+      }
+    },
+    "mcpConnections": {
+      "title": "Gekoppelde MCP-kliënte",
+      "description": "Die KI-toepassings wat gebruikers via MCP aan AlgaPSA gekoppel het. Elke toepassing werk met sy eienaar se toegangsregte. Die datum van laaste aktiwiteit is ’n benadering: dit wys wanneer die toepassing laas sy toegang hernu het.",
+      "searchPlaceholder": "Soek volgens eienaar of toepassing",
+      "columns": {
+        "owner": "Eienaar",
+        "app": "Toepassing",
+        "host": "Gasheer",
+        "connected": "Gekoppel",
+        "lastActive": "Laas aktief (ong.)",
+        "actions": "Aksies"
+      },
+      "inactiveOwner": "Onaktief",
+      "unknownOwner": "Onbekende eienaar",
+      "neverActive": "Nooit",
+      "empty": "Geen gekoppelde kliënte nie.",
+      "disconnect": "Ontkoppel",
+      "subscriptionsLink": "Bekyk MCP-intekeninge",
+      "dialog": {
+        "title": "Ontkoppel kliënt",
+        "message": "Ontkoppel “{{app}}”? Hierdie verbinding behoort aan {{owner}}. Toegang verval onmiddellik en die kliënt se gebeurtenisintekeninge word ook uitgevee. Om weer te koppel, moet die eienaar die toepassing weer magtig."
+      },
+      "errors": {
+        "loadFailed": "Verbindings kon nie gelaai word nie.",
+        "disconnectFailed": "Ontkoppeling het misluk."
       }
     }
   },
@@ -985,6 +1010,10 @@
       "invalidExpiration": "Kies ’n geldige vervaldatum vir hierdie API-sleutel.",
       "notFound": "Die API-sleutel is nie gevind nie.",
       "rateLimitsPositive": "API-versoeklimiete moet positiewe heelgetalle wees."
+    },
+    "mcpConnections": {
+      "internalOnly": "Toegang geweier. Slegs interne gebruikers mag MCP-verbindings bestuur.",
+      "notFound": "Die verbinding is nie gevind nie."
     },
     "webhooks": {
       "invalidInput": "Gaan die webhookinstellings na en probeer weer.",

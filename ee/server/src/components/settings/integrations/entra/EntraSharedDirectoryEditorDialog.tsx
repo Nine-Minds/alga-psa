@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Eye, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Eye, Loader2, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -165,9 +166,9 @@ function ChipListInput({
   }, [draft, normalize, onAdd]);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-label">
       <Label htmlFor={`${idPrefix}-input`}>{label}</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Input
           id={`${idPrefix}-input`}
           value={draft}
@@ -599,21 +600,18 @@ export function EntraSharedDirectoryEditorDialog({
   );
 
   const footer = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button
+    <div className="flex flex-wrap items-center justify-between gap-toolbar">
+      <CreateButton
         id="entra-shared-editor-add-client"
         type="button"
         variant="outline"
         size="sm"
         onClick={handleAddClientRow}
         disabled={saving || previewing || reloading}
-        className="gap-1.5"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        {t('integrations.entra.sharedDirectory.actions.addClient')}
-      </Button>
+        label={t('integrations.entra.sharedDirectory.actions.addClient')}
+      />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-toolbar">
         <Button
           id="entra-shared-editor-cancel"
           type="button"
@@ -681,15 +679,15 @@ export function EntraSharedDirectoryEditorDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-sm">
+        <div className="space-y-block">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm">
             <div className="min-w-0">
               <p className="font-semibold text-[rgb(var(--color-text-700))]">{directoryDisplay}</p>
               {directory?.displayName && directory?.primaryDomain ? (
                 <p className="text-xs text-muted-foreground">{directory.primaryDomain}</p>
               ) : null}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               {loadingMetadata ? (
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -705,7 +703,7 @@ export function EntraSharedDirectoryEditorDialog({
           {isMultiClient ? (
             <div
               id="entra-shared-editor-multi-rule-hint"
-              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs text-muted-foreground"
+              className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-xs text-muted-foreground"
             >
               {t('integrations.entra.sharedDirectory.multiClientRuleHint')}
             </div>
@@ -717,7 +715,7 @@ export function EntraSharedDirectoryEditorDialog({
             </p>
           ) : null}
 
-          <div className="space-y-4" id="entra-shared-editor-rows">
+          <div className="space-y-block" id="entra-shared-editor-rows">
             {rows.map((row, index) => {
               const otherSelectedClientIds = new Set(
                 rows
@@ -845,9 +843,9 @@ export function EntraSharedDirectoryEditorDialog({
                   }
                   className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                 >
-                  <div className="space-y-4">
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="space-y-1.5">
+                  <div className="space-y-field">
+                    <div className="grid gap-field md:grid-cols-2">
+                      <div className="space-y-label">
                         <Label htmlFor={`entra-shared-row-client-${row.rowKey}`}>
                           {t('integrations.entra.tenantMapping.columns.selectClient')}
                         </Label>
@@ -882,7 +880,7 @@ export function EntraSharedDirectoryEditorDialog({
                         />
                       </div>
 
-                      <div className="space-y-1.5">
+                      <div className="space-y-label">
                         <Label htmlFor={`entra-shared-row-deactivate-excluded-${row.rowKey}`}>
                           {t('integrations.entra.sharedDirectory.exclusionPolicy.label')}
                         </Label>
@@ -907,12 +905,12 @@ export function EntraSharedDirectoryEditorDialog({
                     </div>
 
                     {/* Positive selectors */}
-                    <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
+                    <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {t('integrations.entra.sharedDirectory.sections.positiveSelectors')}
                       </p>
 
-                      <div className="space-y-1.5">
+                      <div className="space-y-label">
                         <Label htmlFor={`entra-shared-row-add-group-${row.rowKey}`}>
                           {t('integrations.entra.sharedDirectory.fields.groupsLabel')}
                         </Label>
@@ -987,7 +985,7 @@ export function EntraSharedDirectoryEditorDialog({
                         ) : null}
                       </div>
 
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid gap-field md:grid-cols-2">
                         <ChipListInput
                           idPrefix={`entra-shared-row-email-domain-${row.rowKey}`}
                           label={t('integrations.entra.sharedDirectory.fields.emailDomainsLabel')}
@@ -1047,11 +1045,11 @@ export function EntraSharedDirectoryEditorDialog({
                     </div>
 
                     {/* Optional narrowing selectors */}
-                    <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
+                    <div className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {t('integrations.entra.sharedDirectory.sections.narrowingSelectors')}
                       </p>
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid gap-field md:grid-cols-2">
                         <ChipListInput
                           idPrefix={`entra-shared-row-company-${row.rowKey}`}
                           label={t('integrations.entra.sharedDirectory.fields.companyNamesLabel')}
@@ -1117,13 +1115,13 @@ export function EntraSharedDirectoryEditorDialog({
                     </div>
 
                     {/* Client portal policy */}
-                    <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
+                    <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {t('integrations.entra.sharedDirectory.sections.portalPolicy')}
                       </p>
 
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <div className="space-y-1.5">
+                      <div className="grid gap-field md:grid-cols-2">
+                        <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-mode-${row.rowKey}`}>
                             {t(
                               'integrations.entra.tenantMapping.columns.provisioningModeOverride'
@@ -1144,7 +1142,7 @@ export function EntraSharedDirectoryEditorDialog({
                           />
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-group-${row.rowKey}`}>
                             {t('integrations.entra.tenantMapping.columns.portalAccessGroup')}
                           </Label>
@@ -1169,7 +1167,7 @@ export function EntraSharedDirectoryEditorDialog({
                           ) : null}
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-membership-${row.rowKey}`}>
                             {t('integrations.entra.sharedDirectory.portal.membershipModeLabel')}
                           </Label>
@@ -1188,7 +1186,7 @@ export function EntraSharedDirectoryEditorDialog({
                           />
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-role-${row.rowKey}`}>
                             {t('integrations.entra.tenantMapping.columns.defaultRole')}
                           </Label>
@@ -1226,7 +1224,7 @@ export function EntraSharedDirectoryEditorDialog({
                       </div>
 
                       {row.clientPortalEntraProvisioningMode === 'workflow_managed' ? (
-                        <div className="space-y-1.5">
+                        <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-workflow-${row.rowKey}`}>
                             {t('integrations.entra.sharedDirectory.portal.workflowTargetLabel')}
                           </Label>
@@ -1254,7 +1252,7 @@ export function EntraSharedDirectoryEditorDialog({
           </div>
 
           {previewReport ? (
-            <div className="space-y-2 pt-2" id="entra-shared-editor-preview-report">
+            <div className="space-y-head pt-2" id="entra-shared-editor-preview-report">
               {previewStale ? (
                 <p
                   id="entra-shared-editor-preview-stale"

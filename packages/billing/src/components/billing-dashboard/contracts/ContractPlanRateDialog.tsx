@@ -4,11 +4,10 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 interface ContractLineRateDialogProps {
   contractLine: {
@@ -23,7 +22,6 @@ interface ContractLineRateDialogProps {
 
 export function ContractLineRateDialog({ contractLine, onClose, onSave }: ContractLineRateDialogProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol } = useCurrencyFormat();
   const [rate, setRate] = useState<number>(
     contractLine.rate !== undefined && contractLine.rate !== null ? contractLine.rate : 0
   );
@@ -52,7 +50,7 @@ export function ContractLineRateDialog({ contractLine, onClose, onSave }: Contra
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="cancel-rate-btn"
             type="button"
@@ -73,7 +71,7 @@ export function ContractLineRateDialog({ contractLine, onClose, onSave }: Contra
     >
       <DialogContent>
 
-          <form id="contract-plan-rate-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="contract-plan-rate-form" onSubmit={handleSubmit} className="space-y-field">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -83,21 +81,12 @@ export function ContractLineRateDialog({ contractLine, onClose, onSave }: Contra
             
             <div>
               <Label htmlFor="custom-rate">{t('contractLineRate.fields.rate', { defaultValue: 'Rate' })}</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                <Input
-                  id="custom-rate"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={rate}
-                  onChange={(e) => {
-                    const parsed = parseFloat(e.target.value);
-                    setRate(Number.isNaN(parsed) ? 0 : parsed);
-                  }}
-                  className="pl-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-              </div>
+              <CurrencyInput
+                id="custom-rate"
+                min={0}
+                value={rate}
+                onChange={(value) => setRate(value ?? 0)}
+              />
             </div>
             
           </form>

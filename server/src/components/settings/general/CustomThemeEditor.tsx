@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   CUSTOM_THEME_TOKEN_KEYS,
@@ -78,26 +78,22 @@ export function CustomThemeEditor({
         </p>
       )}
 
-      <SettingsRow>
-        {(['light', 'dark'] as const).map((candidate) => (
-          <button
-            key={candidate}
-            id={`custom-theme-mode-${candidate}`}
-            type="button"
-            onClick={() => onModeChange(candidate)}
-            className={`h-control rounded-md border px-3 text-sm transition-colors ${
-              mode === candidate
-                ? 'chip-primary border-[rgb(var(--color-primary-500))]'
-                : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-text-600))]'
-            }`}
-            data-automation-id={`custom-theme-mode-${candidate}`}
-          >
-            {candidate === 'light'
-              ? t('appearance.custom.lightMode', { defaultValue: 'Light variant' })
-              : t('appearance.custom.darkMode', { defaultValue: 'Dark variant' })}
-          </button>
-        ))}
-      </SettingsRow>
+      <ViewSwitcher<CustomThemeMode>
+        currentView={mode}
+        onChange={onModeChange}
+        options={[
+          {
+            value: 'light',
+            label: t('appearance.custom.lightMode', { defaultValue: 'Light variant' }),
+            id: 'custom-theme-mode-light',
+          },
+          {
+            value: 'dark',
+            label: t('appearance.custom.darkMode', { defaultValue: 'Dark variant' }),
+            id: 'custom-theme-mode-dark',
+          },
+        ]}
+      />
 
       <div>
         <CustomThemeMock tokens={tokens} highlight={highlight} onHighlight={setHighlight} />

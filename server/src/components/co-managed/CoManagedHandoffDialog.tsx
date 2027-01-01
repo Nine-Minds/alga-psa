@@ -79,13 +79,13 @@ export default function CoManagedHandoffDialog({ action, side, resource, revisio
 
   const dismiss = () => { if (!inFlight.current) onClose(); };
   return <Dialog id={`${id}-dialog`} isOpen title={t(`coManaged.ticket.${label}`)} onClose={dismiss} hideCloseButton={busy}
-    footer={<div className="flex justify-end gap-2">
+    footer={<div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} type="button" variant="outline" disabled={busy} onClick={uncertain ? onReload : dismiss}>
         {t(`coManaged.ticket.${uncertain ? 'reload' : 'cancel'}`)}</Button>
       <Button id={`${id}-submit`} type="button" disabled={busy || (!request.current && !note.trim())} onClick={() => void submit()}>
         {t(busy ? 'common:actions.saving' : `coManaged.ticket.${uncertain ? 'retry' : label}`)}</Button>
     </div>}>
-    <DialogContent><div className="space-y-3">
+    <DialogContent><div className="space-y-field">
       <p className="text-sm text-[rgb(var(--color-text-700))]">{t(`coManaged.ticket.${action}Help`)}</p>
       <TextArea id={`${id}-note`} label={t('coManaged.ticket.note')} required maxLength={10000} value={note}
         disabled={busy || uncertain} onChange={event => setNote(event.target.value)} />

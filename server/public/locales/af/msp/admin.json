@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Poort",
-        "placeholder": "587"
+        "label": "Poort"
       },
       "username": {
         "label": "Gebruikersnaam",
@@ -321,7 +320,7 @@
       "description": "Stel verstekwaardes op vir ondersteuningskaartjies wat uit e-pos geskep word."
     },
     "actions": {
-      "addDefaults": "Voeg verstekinstellings by"
+      "addDefaults": "Nuwe verstekinstellings"
     },
     "form": {
       "editTitle": "Wysig verstekinstellings vir ondersteuningskaartjies",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Hoe dit werk",
+      "description": "Wanneer hierdie verstekwaardes vir ’n ondersteuningskaartjie geld.",
       "items": {
         "providerReference": "• Elke e-posverskaffer kan na een stel verstekinstellings vir ondersteuningskaartjies verwys.",
         "requiredValues": "• Wanneer ’n ondersteuningskaartjie uit ’n e-posboodskap geskep word, vul die stelsel die verpligte velde met hierdie verstekwaardes in.",
@@ -702,10 +702,8 @@
       "startDate": "Begindatum",
       "endDate": "Einddatum",
       "status": "Status",
-      "recipient": "Ontvanger",
-      "recipientPlaceholder": "Soek e-posadres…",
-      "ticket": "Ondersteuningskaartjie",
-      "ticketPlaceholder": "Voer nommer in…",
+      "recipientPlaceholder": "Soek volgens ontvanger…",
+      "ticket": "Ondersteuningskaartjienommer",
       "statusOptions": {
         "all": "Alles",
         "sent": "Gestuur",

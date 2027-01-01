@@ -63,13 +63,13 @@ export default function ManuallyExpireHourBlockDialog({ block, onClose, onChange
       data-automation-id="expire-hour-block-dialog"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {block && (
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('expire.remaining', { hours: formatNumber(Number(block.remaining_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs unused will be lost.' })}
             </p>
           )}
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-expire-reason">{t('expire.reasonLabel', { defaultValue: 'Reason' })}</Label>
             <TextArea id="hb-expire-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('expire.reasonPlaceholder', { defaultValue: 'Required' })} />
           </div>

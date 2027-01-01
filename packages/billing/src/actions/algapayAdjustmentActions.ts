@@ -10,7 +10,7 @@ import type { Knex } from 'knex';
 import type { z } from 'zod';
 import { getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
 import {
-  adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
+  adjustmentConvertInput, adjustmentDetailInput, adjustmentRetryInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff,
@@ -20,6 +20,7 @@ import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
 import { quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
+import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
@@ -198,3 +199,43 @@ export const submitAlgaPayAdjustmentAction = withAuth(async (
     return actionError('The adjustment could not be reserved. Try again with the same submission key.', `${keys}.submissionFailed`);
   }
 });
+
+export const readAlgaPayAdjustmentAction = withAuth(async (
+  user: IUserWithRoles, { tenant }, input: z.input<typeof adjustmentDetailInput>,
+) => {
+  if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
+  const parsed = adjustmentDetailInput.safeParse(input);
+  if (!parsed.success) return { kind: 'rejected', code: 'invalid_input' } as const;
+  try {
+    const { knex, tenant: connectionTenant } = await createTenantKnex();
+    if (connectionTenant !== tenant) return { kind: 'rejected', code: 'permission_denied' } as const;
+    const admissionEnabled = await isAlgaPayAdjustmentAdmissionEnabled(user, tenant);
+    return await readAlgaPayAdjustment(knex, tenant, user, parsed.data.adjustmentId, admissionEnabled)
+      ?? { kind: 'rejected', code: 'permission_denied' } as const;
+  } catch {
+    return { kind: 'rejected', code: 'source_unavailable' } as const;
+  }
+});
+
+function withAdjustmentRecovery<Result>(
+  schema: typeof adjustmentRetryInput,
+  recover: (knex: Knex, tenant: string, user: IUserWithRoles, input: z.output<typeof schema>) => Promise<Result>,
+) {
+  return withAuth(async (
+    user: IUserWithRoles, { tenant }, input: z.input<typeof schema>,
+  ) => {
+    if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
+    const parsed = schema.safeParse(input);
+    if (!parsed.success) return { kind: 'rejected', code: 'invalid_input' } as const;
+    try {
+      const { knex, tenant: connectionTenant } = await createTenantKnex();
+      if (connectionTenant !== tenant) return { kind: 'rejected', code: 'permission_denied' } as const;
+      return await recover(knex, tenant, user, parsed.data);
+    } catch {
+      return { kind: 'rejected', code: 'source_unavailable' } as const;
+    }
+  });
+}
+
+export const retryAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentRetryInput, retryAlgaPayAdjustmentLeg);
+export const convertAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentConvertInput, convertAlgaPayAdjustmentLeg);

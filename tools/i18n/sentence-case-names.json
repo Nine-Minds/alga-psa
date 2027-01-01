@@ -15,6 +15,7 @@
     "Alt",
     "America",
     "America/New_York",
+    "Amerikaanse",
     "Android",
     "App Store",
     "Apple",
@@ -115,7 +116,9 @@
     "NinjaOne",
     "NinjaOne Remote",
     "Office 365",
+    "OnlineMeetingRecording.Read.All",
     "OnlineMeetings.ReadWrite.All",
+    "OnlineMeetingTranscript.Read.All",
     "OpenID Connect",
     "Outlook",
     "Outlook Calendar",
@@ -185,7 +188,7 @@
       "pages.errors.teamsSetupNotFinishedHint": ["Teams"],
       "pages.errors.teamsTabAdminHint": ["Teams"],
       "pages.errors.teamsTabEnableHint": ["Teams"],
-      "pages.mcpAuthorize.consentScope": ["Settings"],
+      "pages.mcpAuthorize.consentScope": ["Profile"],
       "pages.teamsTab.*": ["Teams"],
       "surveys.settings.templateForm.placeholders.ratingLabels": "*"
     },
@@ -197,7 +200,7 @@
       "billing.schedule.productsMovedToHold": ["On"],
       "materials.productsMovedToHoldOnClose": ["On"],
       "quickAddStatus.namePlaceholder": ["Done", "Review"],
-      "settings.statuses.all_library_statuses_used": ["Create"],
+      "settings.statuses.all_library_statuses_used": ["New"],
       "settings.statuses.no_statuses_available_hint": ["Settings"],
       "settings.statuses.status_name_placeholder": ["Blocked"],
       "staging.overrideMessage": ["Installing"],
@@ -230,6 +233,8 @@
       "clients.locations.form.locationNameHelper": ["Warehouse"],
       "clients.locations.form.placeholder.locationName": ["Warehouse"],
       "clientsPage.defaultClientDeleteError": ["General"],
+      "interactions.onlineMeeting.transcriptAccessDisabled": ["Teams"],
+      "interactions.onlineMeeting.transcriptPermissionDenied": ["Teams"],
       "interactions.quickAdd.teams.*": ["Teams"],
       "taxSettingsForm.taxSourceHelp": ["Billing"]
     },
@@ -302,6 +307,7 @@
       "marketplaceIssues.proFeature.description": ["Marketplace"]
     },
     "msp/contract-lines": {
+      "errors.line.bundledServiceRateNotAllowed": ["Unit"],
       "configuration.hourly.planWideSettings.afterHours.tooltip": ["Business"],
       "configuration.hourly.services.nonHourlyServiceMessage": ["Billing"],
       "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]
@@ -489,6 +495,8 @@
       "integrations.teams.*": ["Teams", "Graph"],
       "integrations.teams.settings.diagnostics.channelTest.result.capabilityDisabled": ["Channel"],
       "integrations.teams.settings.diagnostics.recommendation.botProfile": ["Settings"],
+      "integrations.teams.settings.diagnostics.recommendation.speakerAttribution": ["Meetings", "Configure"],
+      "integrations.teams.settings.diagnostics.recommendation.transcriptAccess": ["Meetings"],
       "integrations.teams.settings.wizard.step.sideload.body": "*",
       "integrations.teams.settings.wizard.step.verify.hint": ["Diagnostics"],
       "integrations.telephony.providers.threecx.pbx.contactsBlocked": "*",
@@ -641,7 +649,6 @@
       "settings.assetTypes.editor.fieldOptionsPlaceholder": "*",
       "sla.businessHours.fields.holidayNamePlaceholder": "*",
       "ssoBulk.proFeature.description": ["Security"],
-      "ticketing.boards.appearance.arrangeNote": ["View"],
       "ticketing.boards.appearance.pinHelp": ["All"],
       "ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp": ["Email", "In"],
       "ticketing.boards.editor.sections.notificationsDeliveryPathRequired": ["Email", "In"],
@@ -914,6 +921,8 @@
       "integrations.rmm.unifi.credentials.addHelp": "*",
       "integrations.stripe.form.dashboardLink": "*",
       "integrations.teams.*": ["Graph"],
+      "integrations.teams.settings.diagnostics.recommendation.speakerAttribution": ["Meetings", "Configure"],
+      "integrations.teams.settings.diagnostics.recommendation.transcriptAccess": ["Meetings"],
       "integrations.teams.settings.wizard.step.sideload.body": "*",
       "integrations.telephony.providers.threecx.pbx.contactsBlocked": "*",
       "integrations.telephony.providers.threecx.pbx.help": "*",
@@ -1039,7 +1048,7 @@
       "common": {
         "clients.locations.form.locationNameHelper": ["Pakhuis"],
         "clients.locations.form.placeholder.locationName": ["Pakhuis"],
-        "pages.mcpAuthorize.consentScope": ["Instellings"],
+        "pages.mcpAuthorize.consentScope": ["Profiel"],
         "timezonePicker.regions.Atlantic": ["Oseaan"],
         "timezonePicker.regions.Indian": ["Oseaan"],
         "timezonePicker.regions.Pacific": ["Oseaan"]
@@ -1200,7 +1209,7 @@
         "clients.locations.form.placeholder.locationName": ["Almacén"],
         "labels.layout.letter-2x5": ["Carta"],
         "labels.layout.letter-full": ["Carta"],
-        "pages.mcpAuthorize.consentScope": ["Configuración"],
+        "pages.mcpAuthorize.consentScope": ["Perfil"],
         "timezonePicker.regions.Indian": ["Índico"]
       },
       "features/documents": {
@@ -1536,7 +1545,7 @@
         "emailRecipients.placeholder": ["Entrée"],
         "labels.layout.letter-2x5": ["Lettre"],
         "labels.layout.letter-full": ["Lettre"],
-        "pages.mcpAuthorize.consentScope": ["Paramètres"],
+        "pages.mcpAuthorize.consentScope": ["Profil"],
         "timezonePicker.regions.Indian": ["Indien"]
       },
       "features/documents": {
@@ -1847,7 +1856,7 @@
         "emailRecipients.placeholder": ["Invio"],
         "labels.layout.letter-2x5": ["Lettera"],
         "labels.layout.letter-full": ["Lettera"],
-        "pages.mcpAuthorize.consentScope": ["Impostazioni"],
+        "pages.mcpAuthorize.consentScope": ["Profilo"],
         "timezonePicker.regions.Indian": ["Indiano"]
       },
       "features/documents": {
@@ -2182,7 +2191,7 @@
       "common": {
         "clients.locations.form.locationNameHelper": ["Magazijn"],
         "clients.locations.form.placeholder.locationName": ["Magazijn"],
-        "pages.mcpAuthorize.consentScope": ["Instellingen"],
+        "pages.mcpAuthorize.consentScope": ["Profiel"],
         "timezonePicker.regions.Atlantic": ["Oceaan"],
         "timezonePicker.regions.Indian": ["Oceaan"],
         "timezonePicker.regions.Pacific": ["Oceaan"]
@@ -2506,7 +2515,7 @@
         "clients.locations.form.placeholder.locationName": ["Magazyn"],
         "labels.layout.letter-2x5": ["Letter"],
         "labels.layout.letter-full": ["Letter"],
-        "pages.mcpAuthorize.consentScope": ["Ustawienia"],
+        "pages.mcpAuthorize.consentScope": ["Profil"],
         "timezonePicker.regions.Indian": ["Indyjski"]
       },
       "features/documents": {
@@ -2828,7 +2837,7 @@
         "labels.layout.letter-full": ["Letter"],
         "labels.paper.legal": ["Legal"],
         "labels.paper.letter": ["Letter"],
-        "pages.mcpAuthorize.consentScope": ["Configurações"],
+        "pages.mcpAuthorize.consentScope": ["Perfil"],
         "statusDialog.namePlaceholder": ["Em"],
         "pages.errors.teamsTabUnavailable": ["Equipes"]
       },
@@ -3201,7 +3210,7 @@
     "sv": {
       "common": {
         "emailRecipients.placeholder": ["Retur"],
-        "pages.mcpAuthorize.consentScope": ["Inställningar"]
+        "pages.mcpAuthorize.consentScope": ["Profil"]
       },
       "features/documents": {
         "templatesSettings.help.description": ["Fakturor"]
@@ -3394,7 +3403,6 @@
         "managedRole.*": ["Co"],
         "notifications.emailBranding.enterprise.noLogo": ["Inställningar"],
         "permissions.descriptions.service_summary_report.read": ["Serviceöversikt"],
-        "ticketing.boards.appearance.arrangeNote": ["Visa"],
         "ticketing.boards.appearance.pinHelp": ["Alla"],
         "ticketing.checklistTemplates.fields.availableTo.help": ["Alla"],
         "ticketing.statuses.retiredAlert": ["Tavlor"],

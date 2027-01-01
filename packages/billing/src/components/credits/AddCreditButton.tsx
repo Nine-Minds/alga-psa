@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -93,13 +94,12 @@ export default function AddCreditButton() {
 
   return (
     <>
-      <Button
+      <CreateButton
         id="add-credit-button"
         variant="default"
         onClick={() => setIsAddCreditModalOpen(true)}
-      >
-        {t('actions.addCredit', { defaultValue: 'Add credit' })}
-      </Button>
+        label={t('actions.newCredit', { defaultValue: 'New credit' })}
+      />
 
       <Dialog
         isOpen={isAddCreditModalOpen}
@@ -107,7 +107,7 @@ export default function AddCreditButton() {
         title={t('actions.addCredit', { defaultValue: 'Add credit' })}
       >
         <DialogContent>
-          <div className="py-4 space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('addCredit.description', {
                 defaultValue: 'The credit is available to the client right away.',
@@ -125,7 +125,7 @@ export default function AddCreditButton() {
                 {t('addCredit.fields.client', { defaultValue: 'Client' })}{' '}
                 <span className="text-[rgb(var(--color-destructive))]">*</span>
               </Label>
-              <div className="mt-1">
+              <div className="mt-label">
                 <ClientPicker
                   id="add-credit-client-picker"
                   selectedClientId={selectedClient}
@@ -146,7 +146,6 @@ export default function AddCreditButton() {
                 value={amount}
                 onChange={setAmount}
                 currencyCode={currencyCode}
-                placeholder={t('addCredit.placeholders.amount', { defaultValue: 'Enter amount' })}
               />
             </div>
 
@@ -163,18 +162,20 @@ export default function AddCreditButton() {
             </div>
 
             <div>
-              <div className="mt-1">
+              <Label htmlFor="add-credit-expiration-date" className="text-sm font-medium">
+                {t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
+              </Label>
+              <div className="mt-label">
                 <DatePicker
                   id="add-credit-expiration-date"
                   label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}
                   onChange={setExpirationDate}
                   minDate={new Date()}
                 />
               </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                 {t('addCredit.hints.expirationDate', {
                   defaultValue: 'Leave blank to use the default expiration.',
                 })}

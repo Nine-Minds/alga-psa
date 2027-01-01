@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { VISIBILITY_OPERATORS } from './fieldVisibilityModel';
 import {
   ADVANCED_FORM_BEHAVIOR_EXAMPLES,
@@ -30,14 +31,14 @@ export function AdvancedFormBehaviorHelp() {
   return (
     <div
       id="service-request-form-behavior-help"
-      className="space-y-3 text-xs text-[rgb(var(--color-text-700))]"
+      className="space-y-block text-xs text-[rgb(var(--color-text-700))]"
     >
       <p>{t(k('whatItIs'))}</p>
 
       <section className="space-y-1">
         <div className={H}>{t(k('ruleShapeTitle'))}</div>
         <p>{t(k('ruleShape'))}</p>
-        <pre className="overflow-x-auto rounded border bg-white p-2 font-mono">{VISIBILITY_RULE_SHAPE}</pre>
+        <CodeBlock>{VISIBILITY_RULE_SHAPE}</CodeBlock>
         <ul className="list-disc space-y-0.5 pl-5">
           <li>{t(k('ruleAll'))}</li>
           <li>{t(k('ruleNone'))}</li>
@@ -54,7 +55,7 @@ export function AdvancedFormBehaviorHelp() {
         <ul id="service-request-form-behavior-help-operators" className="list-disc space-y-0.5 pl-5">
           {VISIBILITY_OPERATORS.map((operator) => (
             <li key={operator}>
-              <code className="font-mono">{operator}</code> — {t(`editor.form.visibility.operators.${operator}`)}
+              <Code>{operator}</Code> — {t(`editor.form.visibility.operators.${operator}`)}
             </li>
           ))}
         </ul>
@@ -66,29 +67,29 @@ export function AdvancedFormBehaviorHelp() {
         <ul className="list-disc space-y-0.5 pl-5">
           {CONTEXT_DEFAULT_PLACEHOLDERS.map((name) => (
             <li key={name}>
-              <code className="font-mono">{`{{${name}}}`}</code> — {t(k(`placeholders.${name}`))}
+              <Code>{`{{${name}}}`}</Code> — {t(k(`placeholders.${name}`))}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('timingTitle'))}</div>
         <p>{t(k('timing'))}</p>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('editionTitle'))}</div>
         <p>{t(k('edition'))}</p>
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-head">
         <div className={H}>{t(k('examplesTitle'))}</div>
         {ADVANCED_FORM_BEHAVIOR_EXAMPLES.map((example) => {
           const json = JSON.stringify(example.config, null, 2);
           return (
-            <div key={example.id} id={`service-request-form-behavior-example-${example.id}`} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
+            <div key={example.id} id={`service-request-form-behavior-example-${example.id}`} className="space-y-fact">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span>{t(k(`examples.${example.id}.title`))}</span>
                 <Button
                   id={`service-request-form-behavior-example-${example.id}-copy`}
@@ -100,7 +101,7 @@ export function AdvancedFormBehaviorHelp() {
                   {t(k('copy'))}
                 </Button>
               </div>
-              <pre className="overflow-x-auto rounded border bg-white p-2 font-mono">{json}</pre>
+              <CodeBlock>{json}</CodeBlock>
               {example.id === 'clientScoped' && <p>{t(k('examples.clientScoped.note'))}</p>}
             </div>
           );

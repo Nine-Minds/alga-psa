@@ -11,11 +11,15 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(), push: vi.fn(), read: vi.fn(), exportCsv: vi.fn(), handback: vi.fn(), admitted: { value: true },
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace, push: mocks.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/ui/hooks', () => ({ useCapability: () => ({ enabled: true, admitted: mocks.admitted.value, resolved: true }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: any) => typeof options === 'string' ? options : options?.defaultValue ?? key }),
+  useOptionalI18n: () => null,
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
 }));
 vi.mock('@/lib/actions/coManagedTicketQueueActions', () => ({
@@ -31,24 +35,13 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: any) => (
-    <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
+    <select id={id} value={value ?? undefined} onChange={event => onValueChange(event.target.value)}>
       {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   ),
 }));
 vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({
   ShareActionsMenu: ({ actions }: any) => <div>{actions.map((a: any) => <button key={a.id} id={a.id} disabled={a.disabled} onClick={a.onSelect}>{a.label}</button>)}</div>,
-}));
-vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
-  ListPage: ({ children, ...props }: any) => <div {...props}>{children}</div>,
-  ListCard: ({ children }: any) => <div>{children}</div>,
-  ListCardBody: ({ children }: any) => <div>{children}</div>,
-  ListPageHeading: ({ title, actions }: any) => <header><h1>{title}</h1>{actions}</header>,
-  ListToolbarRow: ({ children }: any) => <div>{children}</div>,
-  ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
-  ListToolbarResetButton: ({ id, label, onClick }: any) => <button id={id} onClick={onClick}>{label}</button>,
-  ListToolbarSearchInput: ({ id, value, onChange }: any) => <input id={id} value={value} onChange={onChange} />,
-  useDebouncedSearchField: (value: string) => ({ draft: value, setDraft: () => {}, flush: () => {} }),
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: (props: any) => (
@@ -66,10 +59,18 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 }));
 
 import QualifiedTicketList, { queueHasMore, queueRequestFromUrlState } from '@/components/co-managed/QualifiedTicketList';
-import { DEFAULT_TICKET_LIST_PRESENTATION } from '@alga-psa/tickets/lib';
+import { buildTicketListHref, DEFAULT_TICKET_LIST_PRESENTATION } from '@alga-psa/tickets/lib';
 
 const scope = { kind: 'qualified' as const, view: 'working' as const, workspace: 'all' as const };
 const presentation = { ...DEFAULT_TICKET_LIST_PRESENTATION };
+
+/** Opens the list at an address of the route's URL contract. */
+const open = (over: { workspace?: { tenant: string } } & Partial<typeof presentation> = {}) => {
+  const { workspace = 'all' as const, ...rest } = over;
+  window.history.replaceState(null, '', buildTicketListHref({ ...scope, workspace }, { ...presentation, ...rest }, { includeClient: true }));
+  return render(<QualifiedTicketList view="working" />);
+};
+const address = () => new URLSearchParams(window.location.search);
 
 const item = (id: string, tenant: string, canHandBack: boolean, extra: Record<string, unknown> = {}) => ({
   tenant, relationshipId: `rel-${tenant}`, ticketId: id, workspaceName: tenant === WS_A ? 'Acme' : 'Beta', canHandBack,
@@ -88,7 +89,7 @@ beforeEach(() => {
 describe('QualifiedTicketList: capability-driven handback affordances', () => {
   it('a writer gets row checkboxes, select-all and the composer once something is selected', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, true), item('2', WS_A, true)]));
-    render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    open();
     expect(await screen.findByLabelText('Select all returnable tickets')).toBeInTheDocument();
     expect(screen.getAllByLabelText('Select ticket')).toHaveLength(2);
     expect(screen.queryByText('Return tickets to customer IT')).not.toBeInTheDocument();
@@ -98,7 +99,7 @@ describe('QualifiedTicketList: capability-driven handback affordances', () => {
 
   it('a read-only viewer (canHandBack=false on every row) gets no checkboxes, no select-all and no composer', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, false), item('2', WS_A, false)]));
-    const { container } = render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    const { container } = open();
     await screen.findByText('T-1');
     expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
     expect(screen.queryByLabelText('Select all returnable tickets')).not.toBeInTheDocument();
@@ -107,7 +108,7 @@ describe('QualifiedTicketList: capability-driven handback affordances', () => {
 
   it('only rows the server marked canHandBack are selectable in a mixed page', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, true), item('2', WS_A, false)]));
-    render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    open();
     await screen.findByText('T-1');
     expect(screen.getAllByLabelText('Select ticket')).toHaveLength(1);
     fireEvent.click(screen.getByLabelText('Select all returnable tickets'));
@@ -118,7 +119,7 @@ describe('QualifiedTicketList: capability-driven handback affordances', () => {
   it('a redacted queue projection contributes no hand-back eligibility or bulk selection count', async () => {
     const hidden = { ...item('hidden', WS_A, false), fields: { ticket_number: 'T-hidden', title: 'Hidden', status_name: 'Open' } };
     mocks.read.mockResolvedValue(page([hidden, item('visible', WS_B, true)]));
-    const { container } = render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    const { container } = open();
     await screen.findByText('T-hidden');
     expect(screen.getAllByLabelText('Select ticket')).toHaveLength(1);
     fireEvent.click(screen.getByLabelText('Select all returnable tickets'));
@@ -130,14 +131,14 @@ describe('QualifiedTicketList: capability-driven handback affordances', () => {
   it('a capability that does not admit writes hides selection even when the row says canHandBack', async () => {
     mocks.admitted.value = false;
     mocks.read.mockResolvedValue(page([item('1', WS_A, true)]));
-    const { container } = render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    const { container } = open();
     await screen.findByText('T-1');
     expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
   });
 
   it('a row that is not MSP-held is not selectable even for a writer', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, true, { responsibility: 'customer' })]));
-    const { container } = render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    const { container } = open();
     await screen.findByText('T-1');
     expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
   });
@@ -146,32 +147,28 @@ describe('QualifiedTicketList: capability-driven handback affordances', () => {
 describe('QualifiedTicketList: URL-derived filter and paging', () => {
   it('reads with exactly what the URL says and offers workspace options only from the read', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, false)]));
-    render(<QualifiedTicketList scope={{ ...scope, workspace: { tenant: WS_A } }} presentation={presentation} />);
+    open({ workspace: { tenant: WS_A } });
     await screen.findByText('T-1');
     expect(mocks.read).toHaveBeenCalledWith(expect.objectContaining({ view: 'working', workspaceTenant: WS_A, state: 'open', page: 1 }));
-    const options = Array.from((document.getElementById('customer-tickets-workspace') as HTMLSelectElement).options).map(o => o.textContent);
+    const options = Array.from((document.getElementById('customer-tickets-filter-workspace') as HTMLSelectElement).options).map(o => o.textContent);
     expect(options).toEqual(['All workspaces', 'Acme', 'Beta']);
   });
 
-  it('choosing a workspace replaces the URL (page 1) instead of filtering locally', async () => {
+  it('choosing a workspace goes to the URL (page 1) and to the server', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, false), item('2', WS_B, false)]));
-    render(<QualifiedTicketList scope={scope} presentation={{ ...presentation, page: 3 }} />);
+    open({ page: 3 });
     await screen.findByText('T-1');
-    fireEvent.change(document.getElementById('customer-tickets-workspace')!, { target: { value: WS_B } });
-    expect(mocks.replace).toHaveBeenCalledTimes(1);
-    const url = new URL(mocks.replace.mock.calls[0][0], 'http://x');
-    expect(url.pathname).toBe('/msp/tickets/customer');
-    expect(url.searchParams.get('workspace')).toBe(WS_B);
-    expect(url.searchParams.get('page')).toBeNull();
-    // Both rows are still on screen: narrowing is the server's job on the next read.
-    expect(screen.getByText('T-2')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('customer-tickets-filter-workspace')!, { target: { value: WS_B } });
+    expect(address().get('workspace')).toBe(WS_B);
+    expect(address().get('page')).toBeNull();
+    await waitFor(() => expect(mocks.read).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceTenant: WS_B, page: 1 })));
   });
 
   it('keeps an unavailable selected workspace visible so it can be reset', async () => {
     mocks.read.mockResolvedValue(page([]));
-    render(<QualifiedTicketList scope={{ ...scope, workspace: { tenant: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' } }} presentation={presentation} />);
+    open({ workspace: { tenant: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' } });
     await screen.findByText('No permitted tickets match these filters.');
-    const select = document.getElementById('customer-tickets-workspace') as HTMLSelectElement;
+    const select = document.getElementById('customer-tickets-filter-workspace') as HTMLSelectElement;
     expect(Array.from(select.options).map(o => o.textContent)).toContain('Unavailable workspace');
   });
 
@@ -180,30 +177,47 @@ describe('QualifiedTicketList: URL-derived filter and paging', () => {
     expect(queueHasMore({ page: 1, pageSize: 10, totalCount: 11 })).toBe(true);
     expect(queueHasMore({ page: 2, pageSize: 10, totalCount: 20 })).toBe(false);
     mocks.read.mockResolvedValue(page([item('1', WS_A, false)], { totalCount: 25, pageSize: 10 }));
-    render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    open();
     await screen.findByText('T-1');
     expect(document.getElementById('customer-tickets-table')).toHaveAttribute('data-total', '25');
     fireEvent.click(document.getElementById('customer-tickets-table-next')!);
-    expect(new URL(mocks.replace.mock.calls[0][0], 'http://x').searchParams.get('page')).toBe('2');
-    expect(mocks.read).toHaveBeenCalledTimes(1);
+    expect(address().get('page')).toBe('2');
+    await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
   });
 
   it('changing the page size from page 3 keeps the size when DataTable follows it with onPageChange(1)', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, false)], { totalCount: 80, pageSize: 10, page: 3 }));
-    render(<QualifiedTicketList scope={scope} presentation={{ ...presentation, page: 3 }} />);
+    open({ page: 3 });
     await screen.findByText('T-1');
     fireEvent.click(document.getElementById('customer-tickets-table-size-25')!);
-    expect(mocks.replace).toHaveBeenCalledTimes(2);
-    const url = new URL(mocks.replace.mock.calls.at(-1)![0], 'http://x');
-    expect(url.searchParams.get('pageSize')).toBe('25');
-    expect([null, '1']).toContain(url.searchParams.get('page'));
+    expect(address().get('pageSize')).toBe('25');
+    expect([null, '1']).toContain(address().get('page'));
   });
 
   it('a page past the end lands on the last page', async () => {
     mocks.read.mockResolvedValue(page([], { totalCount: 25, pageSize: 10, page: 9 }));
-    render(<QualifiedTicketList scope={scope} presentation={{ ...presentation, page: 9 }} />);
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalled());
-    expect(new URL(mocks.replace.mock.calls[0][0], 'http://x').searchParams.get('page')).toBe('3');
+    open({ page: 9 });
+    await waitFor(() => expect(address().get('page')).toBe('3'));
+  });
+
+  it('reads the sort of the URL contract and keeps it in the way back from a ticket', async () => {
+    mocks.read.mockResolvedValue(page([item('1', WS_A, false)]));
+    open({ sort: 'title', direction: 'asc' });
+    const link = await screen.findByText('T-1');
+    expect(mocks.read).toHaveBeenCalledWith(expect.objectContaining({ sort: 'title', direction: 'asc' }));
+    const back = new URL(new URL(link.getAttribute('href')!, 'http://x').searchParams.get('returnTo')!, 'http://x').searchParams;
+    expect([back.get('queueSort'), back.get('queueDirection')]).toEqual(['title', 'asc']);
+  });
+
+  it('shows the signal of a callout as a chip, and drops it on removal', async () => {
+    mocks.read.mockResolvedValue(page([item('1', WS_A, false)]));
+    open({ signal: 'awaiting_reply' });
+    await screen.findByText('T-1');
+    expect(mocks.read).toHaveBeenCalledWith(expect.objectContaining({ signal: 'awaiting_reply' }));
+    expect(screen.getByText('Awaiting your reply')).toBeInTheDocument();
+    fireEvent.click(document.getElementById('customer-tickets-filter-signal-remove')!);
+    await waitFor(() => expect(mocks.read.mock.calls.at(-1)![0]).not.toHaveProperty('signal'));
+    expect(address().get('signal')).toBeNull();
   });
 
   it('queueRequestFromUrlState carries workspace, search, state, sort and paging', () => {
@@ -218,7 +232,7 @@ describe('QualifiedTicketList: export', () => {
     mocks.exportCsv.mockResolvedValue({ csv: 'a', filename: 'x.csv', rowCount: 1 });
     (URL as any).createObjectURL = vi.fn(() => 'blob:x');
     (URL as any).revokeObjectURL = vi.fn();
-    render(<QualifiedTicketList scope={{ ...scope, workspace: { tenant: WS_A } }} presentation={{ ...presentation, searchQuery: 'vpn' }} />);
+    open({ workspace: { tenant: WS_A }, searchQuery: 'vpn' });
     await screen.findByText('T-1');
     await act(async () => { fireEvent.click(document.getElementById('customer-tickets-export')!); });
     await waitFor(() => expect(mocks.exportCsv).toHaveBeenCalled());
@@ -232,7 +246,7 @@ describe('QualifiedTicketList: export', () => {
 describe('QualifiedTicketList: ids', () => {
   it('the list root, its controls and the handback composer never share an id', async () => {
     mocks.read.mockResolvedValue(page([item('1', WS_A, true), item('2', WS_B, true)]));
-    const { container } = render(<QualifiedTicketList scope={scope} presentation={presentation} />);
+    const { container } = open();
     await screen.findByText('T-1');
     fireEvent.click(screen.getByLabelText('Select all returnable tickets'));
     await screen.findByText('Return tickets to customer IT');

@@ -71,6 +71,7 @@ async function openStep(entityType: string) {
 
 const CONTACTS = {
   headers: ['Spalte 1', 'Spalte 2', 'Lieblingsfarbe'],
+  sourceHeaders: ['Spalte 1', '', 'Spalte 2', 'Lieblingsfarbe'],
   sampleRows: [{ 'Spalte 1': 'Jörg Müller', 'Spalte 2': 'joerg@example.com', Lieblingsfarbe: 'blau' }],
   mapping: {},
   format: { encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' },
@@ -105,7 +106,34 @@ describe('matching the columns of a spreadsheet', () => {
     expect(jobBody()).toEqual({
       fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
       columnMapping: { 'Spalte 1': 'full_name', 'Spalte 2': 'email' },
+      spreadsheetHeaders: CONTACTS.headers,
+      spreadsheetSourceHeaders: CONTACTS.sourceHeaders,
     });
+  });
+
+  it('labels a saved proposal and restores the inferred mapping without inspecting again', async () => {
+    server({
+      headers: ['Name', 'Email', '__proto__'], sampleRows: [],
+      proposalSource: 'saved', mapping: { Name: 'first_name', Email: 'email' },
+      inferredMapping: { Name: 'full_name', Email: 'email' },
+    });
+    const onSelectJob = await openStep('contacts');
+    expect(screen.getByText('Saved mapping')).toBeInTheDocument();
+    expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-0').value).toBe('first_name');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to automatic' }));
+    expect(screen.queryByText('Saved mapping')).toBeNull();
+    expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-0').value).toBe('full_name');
+    expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-2').value).toBe('__ignore__');
+
+    fireEvent.click(el('amp-spreadsheet-mapping-back'));
+    fireEvent.click(el('amp-upload-next-button'));
+    expect(screen.queryByText('Saved mapping')).toBeNull();
+    expect(requests('/api/migrations/jobs/inspect')).toHaveLength(1);
+
+    select('amp-spreadsheet-mapping-select-2', 'phone');
+    fireEvent.click(el('amp-upload-submit-button'));
+    await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-1'));
+    expect(jobBody().columnMapping).toEqual({ Name: 'full_name', Email: 'email', ['__proto__']: 'phone' });
   });
 
   it('keeps the choices on the way back and forth, and reads again for another record type', async () => {
@@ -213,5 +241,7 @@ describe('matching the columns of a spreadsheet', () => {
     await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-1'));
     expect(requests('/api/migrations/jobs/inspect')).toHaveLength(0);
     expect(jobBody()).not.toHaveProperty('columnMapping');
+    expect(jobBody()).not.toHaveProperty('spreadsheetHeaders');
+    expect(jobBody()).not.toHaveProperty('spreadsheetSourceHeaders');
   });
 });

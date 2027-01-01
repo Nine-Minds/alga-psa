@@ -37,6 +37,13 @@ export async function hasProcessingDirectDebit(
   return Boolean(await query.first('attempt_id'));
 }
 
+/** A submitted bank debit takes days to settle, so callers can explain the wait instead of asking for a retry. */
+export async function hasProcessingBankDebit(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_autopay_attempts'))) return false;
+  return Boolean(await tenantDb(conn, tenant).table('invoice_autopay_attempts')
+    .where({ invoice_id: invoiceId, status: 'processing', is_ach: true }).first('attempt_id'));
+}
+
 /**
  * Includes historical replacements whose local cancellation did not close Stripe.
  * Keep the query CE-safe through the callers' table-existence checks.

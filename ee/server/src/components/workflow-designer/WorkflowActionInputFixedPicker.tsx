@@ -1216,7 +1216,7 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
 
   if (pickerKind === 'client') {
     return (
-      <div className="space-y-2" id={`${idPrefix}-literal-multi-picker`}>
+      <div className="space-y-toolbar" id={`${idPrefix}-literal-multi-picker`}>
         {/* Searches and pages on the server; selected clients are named from their ids. */}
         <AsyncClientPicker
           id={`${idPrefix}-literal-picker`}
@@ -1286,7 +1286,7 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-help">
       <MultiUserAndTeamPicker
         id={`${idPrefix}-literal-picker`}
         label={field.name.replace(/_/g, ' ')}

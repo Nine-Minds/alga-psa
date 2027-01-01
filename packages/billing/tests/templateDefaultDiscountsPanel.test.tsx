@@ -12,6 +12,7 @@ vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
   getTemplateLineServicesWithConfigurations: vi.fn(async () => []),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (key: string, options?: string | { defaultValue: string }) =>
     (typeof options === 'string' ? options : options?.defaultValue ?? key) }),
 }));
@@ -60,7 +61,7 @@ it('edits a template term in place, preserving identity, priority, peers and unr
   const saved = vi.fn();
   render(<TemplateDefaultDiscountsPanel templateId="template" definitions={terms} lines={[]} onSaved={saved} />);
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
-  expect(screen.getByLabelText('Value')).toHaveValue(10);
+  expect(screen.getByLabelText('Value')).toHaveValue('10');
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '15' } });
   fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
   await waitFor(() => expect(saved).toHaveBeenCalledOnce());
@@ -87,6 +88,25 @@ it('cancels an edit without writing and keeps the form open when the server reje
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '101' } });
   fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
   expect(await screen.findByText('Percentage must not exceed 100.')).toBeInTheDocument();
-  expect(screen.getByLabelText('Value')).toHaveValue(101);
+  expect(screen.getByLabelText('Value')).toHaveValue('101');
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+});
+
+it('stores the picked days as yyyy-MM-dd, and an emptied end date as null', async () => {
+  const typeDay = (label: string, text: string) => {
+    const field = screen.getByLabelText(label);
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.blur(field);
+  };
+  const saved = vi.fn();
+  render(<TemplateDefaultDiscountsPanel templateId="template" definitions={[{ ...terms[0], end_date: '2027-08-31' }]} lines={[]} onSaved={saved} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByLabelText('Starts on')).toHaveValue('09/01/2026');
+  expect(screen.getByLabelText('Ends on (optional)')).toHaveValue('08/31/2027');
+  typeDay('Starts on', '10/01/2026');
+  typeDay('Ends on (optional)', '');
+  fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(actions.update.mock.calls[0][1].template_metadata.default_discounts[0])
+    .toMatchObject({ start_date: '2026-10-01', end_date: null });
 });

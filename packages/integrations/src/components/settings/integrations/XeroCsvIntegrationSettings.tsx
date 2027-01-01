@@ -23,6 +23,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Code } from '@alga-psa/ui/components/Code';
 import { useAccountingCapabilities } from './useAccountingCapabilities';
 
 /** Sentinel for "no default currency"; the stored setting uses an empty string. */
@@ -189,7 +190,7 @@ const XeroCsvIntegrationSettings: React.FC = () => {
               </p>
               <ul className="list-disc pl-5 mt-2 text-muted-foreground">
                 <li>
-                  <strong>{t('integrations.xero.csv.settings.setup.sourceSystem', { defaultValue: 'Source System' })}</strong> - {t('integrations.xero.csv.settings.setup.sourceSystemHelp', { defaultValue: 'Add an option called' })} <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">AlgaPSA</code>
+                  <strong>{t('integrations.xero.csv.settings.setup.sourceSystem', { defaultValue: 'Source System' })}</strong> - {t('integrations.xero.csv.settings.setup.sourceSystemHelp', { defaultValue: 'Add an option called' })} <Code boxed className="text-xs">AlgaPSA</Code>
                 </li>
                 <li>
                   <strong>{t('integrations.xero.csv.settings.setup.externalInvoiceId', { defaultValue: 'External Invoice ID' })}</strong> - {t('integrations.xero.csv.settings.setup.externalInvoiceIdHelp', { defaultValue: 'Options will be created automatically when importing' })}
@@ -318,7 +319,7 @@ const XeroCsvIntegrationSettings: React.FC = () => {
           <AlertTitle>{t('integrations.csv.settings.exports.managedTitle', { defaultValue: 'Managed from Billing' })}</AlertTitle>
           <AlertDescription>
             {t('integrations.xero.csv.settings.managedPrefix', { defaultValue: 'Go to' })}{' '}
-            <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs font-mono text-muted-foreground">
+            <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
               {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
             </span>{' '}
             {t('integrations.xero.csv.settings.managedSuffix', { defaultValue: 'to select invoices, generate Xero CSV exports, import tax reports, and manage batches.' })}

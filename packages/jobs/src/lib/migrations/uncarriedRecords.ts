@@ -42,7 +42,10 @@ export const ACCEPTABLE_AREAS = {
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
   ticket_conversations: { label: 'Named ticket conversations', tables: [
-    'conversations', 'email_conversation_channels', 'email_conversation_correspondents'] },
+    'conversations', 'email_conversation_channels', 'email_conversation_correspondents', 'email_conversation_send_operations',
+    'email_conversation_outbound_routes', 'email_conversation_inbound_receipts'] },
+  // No table: only a records-only export declares it. With files, a tenant-owner package carries them as protected files.
+  ticket_conversation_files: { label: 'Files in named ticket conversations', tables: [] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
     'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
     'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },
@@ -89,6 +92,9 @@ export const ACCEPTABLE_AREAS = {
     'tenant_extension_install', 'tenant_extension_schedule', 'extension_storage', 'ext_storage_records', 'storage_records'] },
   monitoring_alerts: { label: 'Monitoring alerts and alert rules', tables: ['rmm_alerts', 'rmm_alert_rules', 'rmm_maintenance_windows'] },
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
+  // What an invoice's provider holds of it. The invoice and the provider settings travel.
+  tax_provider_records: { label: 'Records of the external tax calculation service', tables: [
+    'tax_provider_documents', 'tax_provider_operations', 'tax_provider_line_results'] },
 } as const satisfies Record<string, UncarriedArea>;
 
 /** Areas that stay at the source for good, and why. Any other one is not carried yet. */
@@ -98,6 +104,7 @@ export const STAY_BEHIND_REASONS = {
   monitoring_alerts: 'Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.',
   email_senders: 'An address is verified for one workspace, and the routing depends on the verified addresses.',
   report_runs: 'It only records past runs.',
+  tax_provider_records: 'They describe documents in the source account with the service, and repeating them elsewhere could commit or void those documents.',
 } as const satisfies Partial<Record<keyof typeof ACCEPTABLE_AREAS, string>>;
 
 /** Areas an older export declares and this build carries. Such an export still says what it left out, by area or by table. */
@@ -172,6 +179,7 @@ const BILLING_DETAIL_LABELS = {
   billing_layout: 'chosen layout',
   contract_template: 'source contract template',
   refund_origin: 'link to the online refund',
+  tax_provider: 'details of the external tax calculation service',
   prepaid_origin: 'link to the prepaid hours purchase',
   pricing_snapshot: 'stored price calculation',
   adjustment_source: 'link to the adjusted charge',
@@ -215,8 +223,10 @@ export const UNCARRIED_DETAIL_LABELS = {
   check_out: 'link to the asset check-out or custody record',
   asset_holder: 'who holds them',
   inbound_defaults: 'inbound ticket defaults',
+  contact_group_sharing: 'the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)',
   calendar: 'calendar they are on',
   document_template: 'document template they were made from',
+  shared_audience: 'sharing with the client’s IT (these documents arrive visible to your team only)',
   service_request: 'service request condition',
   additional_fields: 'additional fields',
 } as const;

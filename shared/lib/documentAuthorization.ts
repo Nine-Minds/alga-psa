@@ -58,6 +58,7 @@ interface DocumentAuthorizationInput {
   document_id: string;
   created_by?: string | null;
   is_client_visible?: boolean | null;
+  audience?: string | null;
 }
 
 function applyDocumentRedactions<T extends object>(document: T, redactedFields: string[]): T {
@@ -234,7 +235,7 @@ async function resolveDocumentAuthorizationRecords(
             scopedDb.tenantJoin(builder, 'projects as p', 'pp.project_id', 'p.project_id');
           })
           .whereIn('pt.task_id', Array.from(projectTaskIds))
-          .select<{ task_id: string; client_id: string | null }[]>('pt.task_id', 'p.client_id')
+          .select<{ task_id: string; client_id: string | null; project_id: string | null }[]>('pt.task_id', 'p.client_id', 'pp.project_id')
       : Promise.resolve([]),
     contractIds.size > 0
       ? tenantScopedTable(trx, 'client_contracts', tenant)
@@ -285,6 +286,10 @@ async function resolveDocumentAuthorizationRecords(
   const projectTaskClientById = new Map<string, string | null>();
   for (const row of projectTaskClientRows) {
     projectTaskClientById.set(row.task_id, row.client_id ?? null);
+  }
+  const projectTaskProjectById = new Map<string, string | null>();
+  for (const row of projectTaskClientRows) {
+    projectTaskProjectById.set(row.task_id, row.project_id ?? null);
   }
   const contractClientIdsByContractId = new Map<string, Set<string>>();
   for (const row of contractClientRows) {
@@ -400,6 +405,8 @@ async function resolveDocumentAuthorizationRecords(
       clientId,
       teamIds: Array.from(new Set(teamAssociations.map((association) => association.entity_id))),
       is_client_visible: document.is_client_visible === true,
+      // The stored audience (`shared_audience` guard). Absent stays absent, so the guard fails closed.
+      audience: document.audience,
       // True when a `document` association points at a published client/public KB article (readable_via_published_parent).
       readableViaPublishedParent: documentAssociations.some(
         (association) => association.entity_type === 'document' && publishedParentIds.has(association.entity_id)
@@ -414,6 +421,11 @@ async function resolveDocumentAuthorizationRecords(
           boardId: ticketBoardById.get(entity_id) ?? null,
         }];
       }),
+      // The project tasks the document is attached to, for `attached_parents_in_scope`. A task that no longer
+      // exists (or whose phase or project row is gone) is not listed, as the SQL facet (`applyAttachedProjectTasks`)
+      // inner-joins project_tasks, project_phases and projects; a listed task with no project id fails the guard.
+      attachedProjectTasks: projectTaskAssociations.flatMap(({ entity_id }) =>
+        projectTaskProjectById.has(entity_id) ? [{ projectId: projectTaskProjectById.get(entity_id) ?? null }] : []),
     });
   }
 
@@ -522,6 +534,7 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       document_id: document.document_id,
       created_by: document.created_by,
       is_client_visible: document.is_client_visible,
+      audience: document.audience,
     })),
     associationOverrides,
     readerClientIds,
@@ -556,7 +569,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
         id: document.document_id,
         ownerUserId: document.created_by ?? null,
         is_client_visible: document.is_client_visible === true,
+        audience: document.audience,
+        // No resolved record means no associations were read: like attachedTickets, this path claims none.
         attachedTickets: [],
+        attachedProjectTasks: [],
       };
 
       // LEVERAGE: friction record-single-client — AuthorizationRecord carries one clientId, so "any client" has to be
@@ -745,6 +761,34 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
 
   return {
     clientVisibleColumn: `${d}.is_client_visible`,
+    // A document's audience vocabulary (shared_it/requester/organization_private) differs from a knowledge base
+    // article's; one column field serves both because each guard names the values it accepts.
+    audienceColumn: `${d}.audience`,
+    // LEVERAGE: pattern attached-parent-hook — near-copy of applyAttachedTickets: a document_associations subquery
+    // per parent kind with tenant-matched joins; a parent-kind-parameterised hook would absorb both.
+    applyAttachedProjectTasks(builder, projectIds) {
+      // NOT EXISTS an attached task whose project is not listed. Inner joins to tasks, phases and projects mirror the
+      // JS record, which drops a task missing any of them; `coalesce` makes an unresolved project outside the list
+      // rather than unknown. Arrays, so an empty list matches nothing and every attached task is outside.
+      builder.whereNotExists(function attachedTask(this: Knex.QueryBuilder) {
+        this.select(this.client.raw('1'))
+          .from('document_associations as scope_dp')
+          .join('project_tasks as scope_pt', function taskJoin(this: Knex.JoinClause) {
+            this.on('scope_pt.tenant', 'scope_dp.tenant').andOn('scope_pt.task_id', 'scope_dp.entity_id');
+          })
+          .join('project_phases as scope_pp', function phaseJoin(this: Knex.JoinClause) {
+            this.on('scope_pp.tenant', 'scope_pt.tenant').andOn('scope_pp.phase_id', 'scope_pt.phase_id');
+          })
+          .join('projects as scope_p', function projectJoin(this: Knex.JoinClause) {
+            this.on('scope_p.tenant', 'scope_pp.tenant').andOn('scope_p.project_id', 'scope_pp.project_id');
+          })
+          .whereRaw('?? = ??', ['scope_dp.tenant', `${d}.tenant`])
+          .whereRaw('?? = ??', ['scope_dp.document_id', `${d}.document_id`])
+          .where('scope_dp.entity_type', 'project_task')
+          .whereRaw('not coalesce(scope_pp.project_id::text = any(?::text[]), false)', [projectIds]);
+        pinTenant(this, 'scope_dp', 'scope_pt', 'scope_pp', 'scope_p');
+      });
+    },
     applyAttachedTickets(builder, scope, quantifier) {
       // In scope = the ticket's client AND board are listed. `coalesce` makes a ticket with no board outside the
       // scope instead of unknown, which is how the JS facet reads it. Arrays, so an empty list matches nothing.

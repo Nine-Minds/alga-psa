@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Named payment terms",
     "help": "Edits apply to future invoices. Archived terms still apply where assigned. You can reuse an archived name.",
-    "add": "Add term",
+    "add": "New payment term",
     "name": "Term name",
     "rule": "Due date rule",
     "days": "Days after invoice",
@@ -136,7 +136,6 @@
       "subtotal": "Location subtotal",
       "unassigned": "Items without a location",
       "pickerPlaceholder": "Select a location",
-      "addLocationButton": "+ Add location",
       "removeGroup": "Remove location",
       "emptyGroup": "No items yet for this location.",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site invoicing.",
@@ -230,7 +229,6 @@
       "notSet": "No location selected",
       "groupHeading": "Location",
       "pickerPlaceholder": "Select a location",
-      "addLocationButton": "+ Add location",
       "removeGroup": "Remove location",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "emptyGroup": "No items yet for this location.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "This quote has changed",
-        "body": "This quote has changed since you opened it. Please contact us."
+        "body": "This quote has changed since you opened it. Please reload the page to see the updated total."
       },
       "optionalItems": "Optional items",
       "optionalHint": "Choose the optional items you want. Your choices are sent when you accept.",
@@ -451,7 +449,6 @@
       "mixBoth": "recurring and one-time",
       "mixRecurring": "recurring",
       "mixOneTime": "one-time",
-      "addLocation": "+ Add location",
       "fromTemplate": "+ From template"
     },
     "clientFacing": {

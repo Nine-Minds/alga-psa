@@ -26,6 +26,8 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   contacts: { table: 'contacts', details: { inbound_defaults: ['inbound_ticket_defaults_id'] } },
   // The contact group a ticket is shared with stays behind with the groups.
   tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], portal: ['contact_group_id'] } },
+  // So does the choice to keep a board's tickets from them. The column defaults to true, so only a board with it off counts.
+  work_boards: { table: 'boards', details: { contact_group_sharing: ['use_client_default_contact_group'] } },
   ticket_comments: { table: 'comments', details: { scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: { asset_holder: ['holder_id'] } },
   calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], calendar: ['calendar_id'] } },
@@ -42,7 +44,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
 };
 /** Entities older packages declare details of, all of which this build carries. */
 const DETAILS_CARRIED_SINCE: readonly AmpEntityType[] = [
-  'locations', 'people', 'work_boards', 'work_statuses', 'work_priorities', 'projects', 'project_phases', 'work_items', 'time_sheets', 'appointments',
+  'locations', 'people', 'work_statuses', 'work_priorities', 'projects', 'project_phases', 'work_items', 'time_sheets', 'appointments',
   'knowledge_articles', 'workflow_definitions', 'workflow_task_types', 'teams', 'ticket_checklists', 'service_targets', 'time_change_requests', 'availability',
   'billing_profiles', 'document_links', 'interaction_kinds', 'service_types', 'checklist_templates', 'time_rules', 'asset_network_devices', 'asset_printers'];
 

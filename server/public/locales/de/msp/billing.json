@@ -144,17 +144,15 @@
     "retryBucketBalances": "Reststunden erneut laden",
     "actions": {
       "addUsage": "Nutzung hinzufügen",
+      "newUsage": "Neuer Nutzungsdatensatz",
       "updateUsage": "Nutzung aktualisieren",
       "edit": "Bearbeiten",
-      "delete": "Löschen",
-      "resetFilters": "Zurücksetzen"
+      "delete": "Löschen"
     },
     "filters": {
       "client": "Kunde",
       "service": "Dienst",
       "clientPlaceholder": "Nach Kunde filtern",
-      "servicePlaceholder": "Nach Dienst filtern",
-      "allClients": "Alle Kunden",
       "allServices": "Alle Dienstleistungen"
     },
     "table": {
@@ -215,8 +213,7 @@
     "periodReport": "Nutzungsmeldung für den Zeitraum",
     "periodAlreadyInvoiced": "Dieser Zeitraum ist bereits in Rechnung gestellt. Korrigieren Sie ihn über den Rechnungsanpassungsprozess.",
     "periodFilter": {
-      "notice": "Nutzung für den Leistungszeitraum {{start}} bis {{end}} wird angezeigt",
-      "clear": "Zurücksetzen"
+      "notice": "Nutzung für den Leistungszeitraum {{start}} bis {{end}} wird angezeigt"
     }
   },
   "lineItem": {
@@ -828,12 +825,12 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} pro {{cycle}} Zeitraum; monatlicher Wert {{billedMonthly}} (erfasste Häufigkeit: {{authoredMonthly}}/Monat).",
-    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv oder ihr Zeitraum umfasst den heutigen Tag nicht. Sobald sie aktiv ist, wird der Tarif einmal pro Kundenabrechnungszeitraum berechnet.",
+    "amountDormant": "Heute keine Abrechnung: die Vertragsposition, ihr Vertrag oder ihre Kundenzuordnung ist inaktiv oder ihr Zeitraum umfasst den heutigen Tag nicht. Sobald sie aktiv ist, wird der Tarif einmal pro Abrechnungszeitraum berechnet.",
     "amountUnavailable": "Betrag pro Zeitraum nicht verfügbar; öffnen Sie die Vertragsposition für Preisdetails.",
     "loadError": "Weitere Vertragspositionen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "initialLoadError": "Die Prüfung der Abrechnungsfrequenz von Vertragspositionen konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
     "title": "Vertragspositionen, die mit einer anderen als der erfassten Frequenz abrechnen",
-    "description": "{{count}} Vertragsposition(en) werden nach dem Kundenabrechnungsplan fakturiert, nennen aber eine andere Abrechnungsfrequenz. Jede berechnet ihren vollen Tarif einmal pro Kundenabrechnungszeitraum, solange sie aktiv ist. Öffnen Sie die Vertragsposition und rechnen Sie sie entweder nach dem eigenen Vertragsplan ab oder bestätigen Sie den Tarif pro Kundenzeitraum.",
+    "description": "{{count}} Vertragsposition(en) werden nach dem Kundenabrechnungsplan fakturiert, nennen aber eine andere Abrechnungsfrequenz. Jede berechnet ihren vollen Tarif einmal pro Abrechnungszeitraum, solange sie aktiv ist. Maßgeblich ist der Zeitraum des Kunden oder der des Abrechnungsprofils, wenn dieses einen eigenen Zyklus hat. Öffnen Sie die Vertragsposition und rechnen Sie sie entweder nach dem eigenen Vertragsplan ab oder bestätigen Sie den Tarif pro Abrechnungszeitraum.",
     "row": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, rechnet pro {{cycle}} Zeitraum ab",
     "rowDormant": "{{client}} – {{contract}} / {{line}}: erfasst als {{frequency}}, würde pro {{cycle}} Zeitraum abrechnen",
     "more": "und {{count}} weitere"
@@ -1166,15 +1163,7 @@
       "withdrawing": "Wird zurückgezogen...",
       "confirmWithdraw": "Rückzug bestätigen",
       "filters": {
-        "all": "Alle",
-        "upcoming": "Anstehend",
-        "processing": "In Bearbeitung",
-        "settled": "Abgerechnet",
-        "failed": "Fehlgeschlagen",
-        "returned": "Zurückgegeben",
-        "disputed": "Angefochten",
-        "refunded": "Erstattet",
-        "ariaLabel": "Filter für Einzugsstatus"
+        "all": "Alle"
       },
       "status": {
         "upcoming": "Anstehend",
@@ -1262,7 +1251,7 @@
         "open": "Offen",
         "resolved": "Gelöst",
         "all": "Alle",
-        "ariaLabel": "Statusfilter der Prüfwarteschlange"
+        "kind": "Konfliktart"
       },
       "status": {
         "open": "Offen",
@@ -1341,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Nach Kunde, Vertrag, Produkt oder Objekt suchen...",
-      "statusLabel": "Filter nach Problemstatus",
-      "severityLabel": "Filter nach Schweregrad",
       "openAndAcknowledged": "Offen und bestätigt",
       "openOnly": "Nur offene",
       "acknowledgedOnly": "Nur bestätigte",
@@ -1350,7 +1337,9 @@
       "allStatuses": "Alle Status",
       "allSeverities": "Alle Schweregrade",
       "blockingHolds": "Blockierende Sperren",
-      "warnings": "Warnungen"
+      "warnings": "Warnungen",
+      "status": "Status",
+      "severity": "Schweregrad"
     },
     "history": {
       "title": "Problemverlauf",

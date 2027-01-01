@@ -7,7 +7,7 @@ import type { InvoiceSyncStatus } from '../../actions/accountingSyncActions';
 export interface UseInvoiceSyncStatusesResult {
   /** Map of invoiceId → InvoiceSyncStatus. Empty while loading or when hidden. */
   statuses: Record<string, InvoiceSyncStatus>;
-  /** True while the initial fetch is in flight. */
+  /** True until the statuses of the given invoices are known. */
   loading: boolean;
   /**
    * True when the action threw a Forbidden / Enterprise Edition error or any
@@ -23,7 +23,7 @@ export interface UseInvoiceSyncStatusesResult {
  */
 export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStatusesResult {
   const [statuses, setStatuses] = useState<Record<string, InvoiceSyncStatus>>({});
-  const [loading, setLoading] = useState(false);
+  const [loadedKey, setLoadedKey] = useState('');
   const [hidden, setHidden] = useState(false);
 
   const stableKey = invoiceIds.slice().sort().join(',');
@@ -31,12 +31,11 @@ export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStat
   useEffect(() => {
     if (invoiceIds.length === 0) {
       setStatuses({});
-      setLoading(false);
+      setLoadedKey('');
       return;
     }
 
     let isMounted = true;
-    setLoading(true);
 
     getInvoiceSyncStatuses(invoiceIds)
       .then((result) => {
@@ -45,13 +44,13 @@ export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStat
           setHidden(true);
         }
         setStatuses(result);
-        setLoading(false);
+        setLoadedKey(stableKey);
       })
       .catch(() => {
         if (!isMounted) return;
         // Any error (Forbidden, Enterprise Edition, network) → hide the column
         setHidden(true);
-        setLoading(false);
+        setLoadedKey(stableKey);
       });
 
     return () => {
@@ -60,5 +59,5 @@ export function useInvoiceSyncStatuses(invoiceIds: string[]): UseInvoiceSyncStat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stableKey]);
 
-  return { statuses, loading, hidden };
+  return { statuses, loading: loadedKey !== stableKey, hidden };
 }
