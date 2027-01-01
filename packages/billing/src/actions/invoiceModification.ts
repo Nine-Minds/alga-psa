@@ -1040,7 +1040,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     try {
       await assertInvoiceNotExported(trx, tenant, invoiceId, 'edit');
     } catch (error) {
-      expectedError = actionError(getErrorMessage(error));
+      expectedError = toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
       return;
     }
 
@@ -1345,6 +1345,11 @@ export async function finalizeInvoiceWithKnex(
 
     if (!invoice) {
       throw expectedInvoiceActionError('Invoice not found');
+    }
+
+    // A void can commit after preflight while finalization waits on this row.
+    if (invoice.status === 'cancelled') {
+      throw expectedInvoiceActionError('Cancelled invoices cannot be finalized');
     }
 
     if (options.requireZeroTotal && (invoice.total_amount == null || Number(invoice.total_amount) !== 0)) {
@@ -1845,7 +1850,7 @@ export const unfinalizeInvoice = withAuth(async (
   try {
     await assertInvoiceNotExported(knex, tenant, invoiceId, 'unfinalize');
   } catch (error) {
-    return actionError(getErrorMessage(error));
+    return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
   let expectedError: InvoiceActionError | null = null;
@@ -2931,19 +2936,6 @@ export async function deleteInvoiceWithKnex(
   userId: string,
   options: DeleteInvoiceOptions = {},
 ): Promise<{ deleted: boolean }> {
-  // Guard: block deletion if invoice is already exported to an accounting system
-  const existingMapping = await tenantScopedTable(knex, tenant, 'tenant_external_entity_mappings')
-    .where({
-      tenant: tenant,
-      integration_type: 'quickbooks_online',
-      alga_entity_type: 'invoice',
-      alga_entity_id: invoiceId
-    })
-    .first('id');
-  if (existingMapping) {
-    throw expectedInvoiceActionError('This invoice is synced to an accounting system — void it instead of deleting.', 'msp/invoicing:errors.invoice.syncedVoidInstead');
-  }
-
   let voidedCreditNotes: Array<{
     creditNoteId: string;
     voidedAt: string;
@@ -2978,10 +2970,13 @@ export async function deleteInvoiceWithKnex(
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
     }
+    await assertInvoiceNotExported(trx, tenant, invoiceId, 'delete');
+
     const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
     if (linkedRefusal) {
       throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
     }
+
     const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,
       tenant,

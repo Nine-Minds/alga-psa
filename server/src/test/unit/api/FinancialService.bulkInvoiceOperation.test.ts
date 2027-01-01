@@ -99,7 +99,12 @@ vi.mock('@alga-psa/billing/lib/invoiceVoidCore', () => ({
 }));
 vi.mock('@alga-psa/billing/services/accountingSync/invoiceExportGuards', () => ({
   assertInvoiceNotExported: vi.fn(),
-  findInvoiceExportInProgress: vi.fn(async () => state.exportInProgress),
+  findInvoiceVoidStateRefusal: vi.fn(async (_knex, _tenant, _invoiceId, invoice) => {
+    if (state.exportInProgress) {
+      return 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.';
+    }
+    return invoice.finalized_at ? null : 'Drafts must be deleted, not voided.';
+  }),
 }));
 vi.mock('@alga-psa/billing/services/accountingSync/accountingSyncSettings', () => ({
   hasConnectedQboRealm: vi.fn(async () => state.connected),

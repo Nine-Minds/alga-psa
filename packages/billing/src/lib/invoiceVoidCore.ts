@@ -17,6 +17,7 @@ import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationGuardBlocked,
 } from '../services/algapay/delegationMutationGuard';
+import { findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 
 /**
  * Local invoice-void primitive shared by the user-facing void action
@@ -212,13 +213,15 @@ export interface VoidInvoiceLocallyParams {
   /** Null for system-driven voids (accounting sync). */
   actorUserId: string | null;
   now: string;
+  /** Operator voids also accept a draft that carries completed export evidence. */
+  allowExportedDraft?: boolean;
   /** Extra metadata for the invoice_cancelled transaction (provenance). */
   transactionMetadata?: Record<string, unknown>;
 }
 
 /**
- * Void body. The caller holds the invoice row lock and has already refused
- * drafts and cancelled invoices. Statement order matters for the lock-order
+ * Void body. The caller holds the invoice row lock and has checked lifecycle
+ * and export eligibility. Statement order matters for the lock-order
  * contract with credit application (invoice row first, credit rows after).
  */
 export async function voidInvoiceLocally(
@@ -230,7 +233,12 @@ export async function voidInvoiceLocally(
   const invoiceId = invoice.invoice_id;
 
   if (!invoice.finalized_at) {
-    return { ok: false, error: 'Drafts must be deleted, not voided.' };
+    const refusal = params.allowExportedDraft
+      ? await findInvoiceVoidStateRefusal(trx, tenant, invoiceId, invoice)
+      : 'Drafts must be deleted, not voided.';
+    if (refusal) {
+      return { ok: false, error: refusal };
+    }
   }
 
   // Authoritative linked-correction and payment checks, under the caller's

@@ -5,9 +5,8 @@ import crypto from 'crypto';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
 import {
-  invitationAddressBelongsToContact,
+  invitationMatchesMainEmail,
   invitationRefusedAtUseTime,
-  normalizedInvitationAddressSql,
 } from '../lib/portalInvitationStateQuery';
 
 export interface PortalInvitation {
@@ -27,8 +26,6 @@ export interface PortalInvitation {
  */
 export interface PortalInvitationHistoryRow extends PortalInvitation {
   contact_email: string | null;
-  /** Every address the contact can receive at, its primary one first. */
-  contact_emails: Array<string | null>;
   contact_inactive: boolean | null;
 }
 
@@ -37,14 +34,6 @@ interface PortalInvitationVerificationRow extends PortalInvitation {
   full_name: string;
   contact_email: string;
   contact_inactive?: boolean | null;
-  /**
-   * The contact's additional address that the invitation was mailed to, or NULL
-   * when none of them is. The join below narrows the contact's additional
-   * addresses to the single one that could match, so the address set this row
-   * carries is "primary, plus the one additional address that is the same
-   * mailbox" — all `invitationAddressBelongsToContact` needs to decide.
-   */
-  matched_additional_email?: string | null;
   client_name?: string | null;
 }
 
@@ -87,29 +76,6 @@ export class PortalInvitationService {
   }
 
   /**
-   * Every address this contact can receive at: its primary, then each of its
-   * additional ones.
-   *
-   * "Whose address is this?" is answered product-wide by primary ∪ additional
-   * (`ContactModel.getContactByEmail`, inbound email→contact matching, comment
-   * recipients), so an invitation mailed to an address the MSP later kept as an
-   * additional address is still this contact's own link. Scoped like every other
-   * read here; the table is distributed by tenant.
-   */
-  static async resolveContactAddresses(
-    db: Knex | Knex.Transaction,
-    tenant: string,
-    contactId: string,
-    primaryEmail: string | null | undefined
-  ): Promise<Array<string | null>> {
-    const additional = await tenantDb(db, tenant).table('contact_additional_email_addresses')
-      .where({ contact_name_id: contactId })
-      .select('email_address') as Array<{ email_address: string | null }>;
-
-    return [primaryEmail ?? null, ...additional.map((row) => row.email_address)];
-  }
-
-  /**
    * Create a portal invitation for a contact, or renew the one it already has.
    *
    * `validityDays` is the tenant's resolved setting, and the expiry is computed
@@ -123,7 +89,8 @@ export class PortalInvitationService {
   static async createInvitationWithTransaction(
     contactId: string,
     trx: Knex.Transaction,
-    validityDays: number
+    validityDays: number,
+    deliveryEmail: string
   ): Promise<{
     success: boolean;
     invitationId?: string;
@@ -157,6 +124,12 @@ export class PortalInvitationService {
         return { success: false, error: 'Contact not found' };
       }
 
+      // The sender may have read the delivery address before we acquired the
+      // contact lock. Never issue a token for one mailbox and send it to another.
+      if (!invitationMatchesMainEmail(deliveryEmail, contact.email)) {
+        return { success: false, error: 'Contact email changed. Send the invitation again.' };
+      }
+
       // Allow inviting any contact (not limited to client admins)
 
       // Generate secure token
@@ -174,7 +147,7 @@ export class PortalInvitationService {
         .first();
 
       if (existingInvitation?.is_active) {
-        if (invitationAddressBelongsToContact(existingInvitation.email, [contact.email])) {
+        if (invitationMatchesMainEmail(existingInvitation.email, contact.email)) {
           // Same delivery mailbox, full validity again. Keep its provenance and
           // record when and by whom the invitation was sent again.
           const resendCount = Number(existingInvitation.metadata?.resend_count ?? 0) + 1;
@@ -281,115 +254,7 @@ export class PortalInvitationService {
           .where('expires_at', '<', trx.raw('now() - make_interval(days => ?)', [PORTAL_INVITATION_RETENTION_DAYS]))
           .del();
         
-        // Now fetch the full invitation with joins (single-shard query)
-        const scopedDb = tenantDb(trx, tokenTenant);
-        const invitationQuery = scopedDb.table('portal_invitations as pi');
-        scopedDb.tenantJoin(invitationQuery, 'contacts as c', 'pi.contact_id', 'c.contact_name_id');
-        scopedDb.tenantJoin(invitationQuery, 'clients as comp', 'c.client_id', 'comp.client_id', { type: 'left' });
-        // Whether the address this link was mailed to is still one of the
-        // contact's own is decided below, and "the contact's own" is primary ∪
-        // additional. The additional ones ride along on the row the token
-        // already fetches — narrowed in the join to the single address that
-        // could be the same mailbox — rather than in a second query: one
-        // round trip on the setup page's hot path, and the contact's rows stay
-        // reached the way this unauthenticated path has always reached them,
-        // through the token's own invitation row.
-        scopedDb.tenantJoin(
-          invitationQuery,
-          'contact_additional_email_addresses as cea',
-          'cea.contact_name_id',
-          'c.contact_name_id',
-          {
-            type: 'left',
-            on: (join) => {
-              join.andOn(trx.raw(
-                `${normalizedInvitationAddressSql('cea.email_address')} = ${normalizedInvitationAddressSql('pi.email')}`
-              ));
-            }
-          }
-        );
-
-        // A newer invitation supersedes every older token, even if the newer
-        // row was revoked or used. This agrees with the contact list's latest
-        // row rule and also covers duplicate rows created before serialization.
-        scopedDb.tenantJoin(invitationQuery, 'portal_invitations as newer', 'newer.contact_id', 'pi.contact_id', {
-          type: 'left',
-          on: (join) => {
-            join.andOn(trx.raw('(newer.created_at, newer.invitation_id) > (pi.created_at, pi.invitation_id)'));
-          }
-        });
-
-        const invitation = await invitationQuery
-          .whereNull('newer.invitation_id')
-          .where({
-            'pi.token': token,
-            'pi.used_at': null
-          })
-          .where('pi.expires_at', '>', trx.fn.now())
-          .select(
-            'pi.*',
-            'c.full_name',
-            'c.email as contact_email',
-            // contacts.is_inactive is nullable, and a NULL row is an active
-            // contact — comparing it to false would refuse it for ever.
-            trx.raw('coalesce(c.is_inactive, false) as contact_inactive'),
-            'cea.email_address as matched_additional_email',
-            'comp.client_name'
-          )
-          .first() as PortalInvitationVerificationRow | undefined;
-
-        if (!invitation) {
-          return {
-            valid: false,
-            error: 'Invalid or expired invitation token',
-            errorCode: 'INVALID_OR_EXPIRED_TOKEN'
-          };
-        }
-
-        // An unused link outlives the contact it was written for: with a
-        // multi-day validity it can still be in a mailbox after the contact was
-        // deactivated or moved to another address. Both are refused at use time
-        // rather than by rewriting stored rows, so the recipient sees the same
-        // generic invalid-or-expired message. The address is judged against
-        // every address the contact can receive at, exactly as the MSP's
-        // "pending/expired" column judges it — one rule, so the contact list,
-        // the Portal tab and this page cannot disagree about one link. The
-        // verdict stays in `invitationRefusedAtUseTime`: the join above only
-        // narrows the additional addresses to the one candidate, with the same
-        // normalization this rule applies.
-        const contactAddresses = [invitation.contact_email, invitation.matched_additional_email ?? null];
-        if (invitationRefusedAtUseTime({
-          contactInactive: invitation.contact_inactive,
-          contactEmails: contactAddresses,
-          invitationEmail: invitation.email
-        })) {
-          return {
-            valid: false,
-            error: 'Invalid or expired invitation token',
-            errorCode: 'INVALID_OR_EXPIRED_TOKEN'
-          };
-        }
-
-        return {
-          valid: true,
-          tenant: (invitation as any).tenant,
-          contact: {
-            contact_name_id: invitation.contact_id,
-            full_name: invitation.full_name,
-            email: invitation.contact_email,
-            client_name: invitation.client_name || 'No Client'
-          },
-          invitation: {
-            invitation_id: invitation.invitation_id,
-            contact_id: invitation.contact_id,
-            token: invitation.token,
-            email: invitation.email,
-            expires_at: invitation.expires_at,
-            created_at: invitation.created_at,
-            used_at: invitation.used_at,
-            metadata: invitation.metadata
-          }
-        };
+        return this.readValidInvitation(trx, tokenTenant, token);
       });
 
     } catch (error) {
@@ -403,31 +268,135 @@ export class PortalInvitationService {
   }
 
   /**
-   * Mark a token as used
+   * Revalidate the token in the transaction that will mutate the account.
+   * Contact edits and invitation issuance take the contact lock first as well.
    */
-  static async markTokenAsUsed(token: string): Promise<boolean> {
-    try {
-      const { knex } = await createTenantKnex();
-      const tenant = await requireTenantId(knex);
+  static async verifyTokenForCompletion(
+    trx: Knex.Transaction,
+    tokenTenant: string,
+    contactId: string,
+    token: string
+  ): Promise<TokenVerificationResult> {
+    const scopedDb = tenantDb(trx, tokenTenant);
+    const contact = await scopedDb.table('contacts')
+      .where({ contact_name_id: contactId })
+      .forUpdate()
+      .first('contact_name_id');
+    if (!contact) return { valid: false };
 
-      // Use withTransaction helper for proper connection management
-      return await withTransaction(knex, async (trx) => {
-        const updateCount = await tenantDb(trx, tenant).table('portal_invitations')
-          .where({
-            token,
-            used_at: null
-          })
-          .update({
-            used_at: trx.fn.now()
-          });
+    const invitation = await scopedDb.table('portal_invitations')
+      .where({ token, contact_id: contactId, used_at: null })
+      .forUpdate()
+      .first('invitation_id');
+    if (!invitation) return { valid: false };
 
-        return updateCount > 0;
-      });
+    // Read current eligibility and expiry in a fresh statement after any lock wait.
+    return this.readValidInvitation(trx, tokenTenant, token, invitation.invitation_id);
+  }
 
-    } catch (error) {
-      console.error('Error marking token as used:', error);
-      return false;
+  private static async readValidInvitation(
+    trx: Knex.Transaction,
+    tokenTenant: string,
+    token: string,
+    invitationId?: string
+  ): Promise<TokenVerificationResult> {
+    // Now fetch the full invitation with joins (single-shard query)
+    const scopedDb = tenantDb(trx, tokenTenant);
+    const invitationQuery = scopedDb.table('portal_invitations as pi');
+    scopedDb.tenantJoin(invitationQuery, 'contacts as c', 'pi.contact_id', 'c.contact_name_id');
+    scopedDb.tenantJoin(invitationQuery, 'clients as comp', 'c.client_id', 'comp.client_id', { type: 'left' });
+    // A newer invitation supersedes every older token, even if the newer
+    // row was revoked or used. This agrees with the contact list's latest
+    // row rule and also covers duplicate rows created before serialization.
+    scopedDb.tenantJoin(invitationQuery, 'portal_invitations as newer', 'newer.contact_id', 'pi.contact_id', {
+      type: 'left',
+      on: (join) => {
+        join.andOn(trx.raw('(newer.created_at, newer.invitation_id) > (pi.created_at, pi.invitation_id)'));
+      }
+    });
+
+    if (invitationId) {
+      invitationQuery.where('pi.invitation_id', invitationId);
     }
+    const invitation = await invitationQuery
+      .whereNull('newer.invitation_id')
+      .where({
+        'pi.token': token,
+        'pi.used_at': null
+      })
+      .where('pi.expires_at', '>', trx.raw('statement_timestamp()'))
+      .select(
+        'pi.*',
+        'c.full_name',
+        'c.email as contact_email',
+        // contacts.is_inactive is nullable, and a NULL row is an active
+        // contact — comparing it to false would refuse it for ever.
+        trx.raw('coalesce(c.is_inactive, false) as contact_inactive'),
+        'comp.client_name'
+      )
+      .first() as PortalInvitationVerificationRow | undefined;
+
+    if (!invitation) {
+      return {
+        valid: false,
+        error: 'Invalid or expired invitation token',
+        errorCode: 'INVALID_OR_EXPIRED_TOKEN'
+      };
+    }
+
+    // Apply the same eligibility rule as the MSP's invitation state. Keep this
+    // check for contacts changed by writers that predate transactional revocation.
+    if (invitationRefusedAtUseTime({
+      contactInactive: invitation.contact_inactive,
+      contactEmail: invitation.contact_email,
+      invitationEmail: invitation.email
+    })) {
+      return {
+        valid: false,
+        error: 'Invalid or expired invitation token',
+        errorCode: 'INVALID_OR_EXPIRED_TOKEN'
+      };
+    }
+
+    return {
+      valid: true,
+      tenant: invitation.tenant,
+      contact: {
+        contact_name_id: invitation.contact_id,
+        full_name: invitation.full_name,
+        email: invitation.contact_email,
+        client_name: invitation.client_name || 'No Client'
+      },
+      invitation: {
+        invitation_id: invitation.invitation_id,
+        contact_id: invitation.contact_id,
+        token: invitation.token,
+        email: invitation.email,
+        expires_at: invitation.expires_at,
+        created_at: invitation.created_at,
+        used_at: invitation.used_at,
+        metadata: invitation.metadata
+      }
+    };
+  }
+
+  /** Consume the locked invitation in the caller's account transaction. */
+  static async markTokenAsUsed(
+    trx: Knex.Transaction,
+    tenant: string,
+    invitation: PortalInvitation
+  ): Promise<boolean> {
+    const updateCount = await tenantDb(trx, tenant).table('portal_invitations')
+      .where({
+        invitation_id: invitation.invitation_id,
+        contact_id: invitation.contact_id,
+        token: invitation.token,
+        used_at: null
+      })
+      .where('expires_at', '>', trx.raw('statement_timestamp()'))
+      .update({ used_at: trx.raw('statement_timestamp()') });
+
+    return updateCount === 1;
   }
 
   /**
@@ -458,22 +427,7 @@ export class PortalInvitationService {
         // contacts.is_inactive is nullable, and a NULL row is an active contact.
         .select(knex.raw('coalesce(c.is_inactive, false) as contact_inactive')) as PortalInvitationHistoryRow[];
 
-      if (invitations.length === 0) {
-        return invitations;
-      }
-
-      // The reader asks "would this link still work?", and an address the
-      // contact kept as an additional one still reaches them — so every row
-      // carries the whole address set the verify path judges against, read once
-      // for the contact rather than once per row.
-      const contactAddresses = await this.resolveContactAddresses(
-        knex,
-        tenant,
-        contactId,
-        invitations[0].contact_email
-      );
-
-      return invitations.map((invitation) => ({ ...invitation, contact_emails: contactAddresses }));
+      return invitations;
 
     } catch (error) {
       console.error('Error fetching invitation history:', error);
