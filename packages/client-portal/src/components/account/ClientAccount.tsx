@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
-import { Table } from '@alga-psa/ui/components/Table';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsFact, SettingsFacts, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { getClientClient } from '@alga-psa/client-portal/actions';
 import { getClientContractLine, getClientInvoices } from '@alga-psa/client-portal/actions';
+import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { formatBilledCadence } from '../billing/billedCadenceLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -14,12 +17,13 @@ import type { IClientContractLine } from '@alga-psa/types';
 import type { InvoiceViewModel } from '@alga-psa/types';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
-const isBillingActionError = (
-  value: unknown
-): value is { readonly actionError: string } | { readonly permissionError: string } =>
-  isActionMessageError(value) || isActionPermissionError(value);
+interface ClientAccountProps {
+  /** Hidden cards are never mounted, and their actions are never called. */
+  showPlanCard?: boolean;
+  showInvoicesCard?: boolean;
+}
 
-export default function ClientAccount() {
+export default function ClientAccount({ showPlanCard = true, showInvoicesCard = true }: ClientAccountProps = {}) {
   const { t: tProfile } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
   const { t: tBilling } = useTranslation('features/billing');
@@ -32,6 +36,8 @@ export default function ClientAccount() {
   const [hasInvoiceAccess, setHasInvoiceAccess] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [planHidden, setPlanHidden] = useState(false);
+  const [invoicesHidden, setInvoicesHidden] = useState(false);
 
   // Note: Invoice amounts are stored in cents; money() takes minor units and
   // formats with the tenant's locale + currency from CurrencyFormatProvider.
@@ -62,22 +68,35 @@ export default function ClientAccount() {
       try {
         const [clientData, plan] = await Promise.all([
           getClientClient(),
-          getClientContractLine(),
+          showPlanCard ? getClientContractLine() : Promise.resolve(null),
         ]);
 
         if (!mounted) return;
         setClient(clientData);
-        if (isBillingActionError(plan)) {
+        if (isActionPermissionError(plan)) {
+          // A denial is not a message for the end user: hide the card, render nothing.
+          console.debug('ClientAccount: contract line hidden (permission denied)');
+          setPlanHidden(true);
+          setContractLine(null);
+        } else if (isActionMessageError(plan)) {
           setContractLine(null);
           setError(getErrorMessage(plan));
           return;
+        } else {
+          setContractLine(plan);
         }
-        setContractLine(plan);
 
+        if (!showInvoicesCard) return;
         try {
           const inv = await getClientInvoices();
           if (!mounted) return;
-          if (isBillingActionError(inv)) {
+          if (isActionPermissionError(inv)) {
+            console.debug('ClientAccount: invoices hidden (permission denied)');
+            setInvoicesHidden(true);
+            setInvoices([]);
+            return;
+          }
+          if (isActionMessageError(inv)) {
             setInvoices([]);
             setHasInvoiceAccess(false);
             setInvoiceError(getErrorMessage(inv));
@@ -100,15 +119,18 @@ export default function ClientAccount() {
     };
     load();
     return () => { mounted = false; };
-  }, []);
+  }, [showPlanCard, showInvoicesCard]);
 
-  // const onCancelSubscription = () => {
-  //   toast('Cancel subscription is not implemented yet.');
-  // };
+  // A line on the client's billing schedule is charged once per THIS client's
+  // billing cycle whatever its stored frequency says, so this card states the
+  // same cadence as the Billing tab's cards rather than the stored column.
+  const billedCadence = contractLine
+    ? effectiveBillingCadence(contractLine, contractLine.client_billing_cycle)
+    : null;
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={tCommon('common.loading')}
@@ -118,101 +140,97 @@ export default function ClientAccount() {
     );
   }
 
+  const planVisible = showPlanCard && !planHidden;
+  const invoicesVisible = showInvoicesCard && !invoicesHidden;
+
+  // Every card hidden: the Account tab body is empty.
+  if (!planVisible && !invoicesVisible) return null;
+
   if (error) {
     return (
-      <Card className="p-6">
-        <div className="text-red-600">{error}</div>
-      </Card>
+      <Alert variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <SettingsSections>
       {/* Client Details */}
-      <Card id="client-details-card" className="bg-white">
-        <CardHeader>
-          <CardTitle>{tProfile('clientSettings.tabs.clientDetails')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {client ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <div className="text-sm text-gray-600">{tProfile('clientSettings.fields.clientName')}</div>
-                <div className="text-base font-medium">{client.client_name}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-600">{tProfile('clientSettings.fields.website')}</div>
-                <div className="text-base font-medium">{client.properties?.website || client.url || '—'}</div>
-              </div>
-            </div>
-          ) : (
-            <div>{tCommon('common.noData')}</div>
-          )}
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="client-details-card"
+        title={tProfile('clientSettings.tabs.clientDetails')}
+        description={tProfile('clientSettings.groupDescriptions.account')}
+      >
+        {client ? (
+          <SettingsFacts>
+            <SettingsFact label={tProfile('clientSettings.fields.clientName')}>{client.client_name}</SettingsFact>
+            <SettingsFact label={tProfile('clientSettings.fields.website')}>
+              {client.properties?.website || client.url || '—'}
+            </SettingsFact>
+          </SettingsFacts>
+        ) : (
+          <p className="text-sm text-muted-foreground">{tCommon('common.noData')}</p>
+        )}
+      </SettingsSection>
 
       {/* Contract Line */}
-      <Card id="contract-line-card" className="bg-white">
-        <CardHeader>
-          <CardTitle>{tBilling('currentContractLine')}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      {planVisible && (
+        <SettingsSection
+          id="contract-line-card"
+          title={tBilling('currentContractLine')}
+          description={tProfile('clientSettings.groupDescriptions.contractLine')}
+        >
           {contractLine ? (
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <div className="text-base font-medium">{contractLine.contract_line_name}</div>
-                <div className="text-sm text-gray-600">{contractLine.billing_frequency || '—'}</div>
+            <div className="space-y-fact">
+              <div className="font-medium">{contractLine.contract_line_name}</div>
+              <div className="text-sm text-muted-foreground">
+                {billedCadence ? formatBilledCadence(tBilling, billedCadence) : '—'}
               </div>
-              {/* <div className="flex items-center gap-2">
-                <Button id="cancel-subscription-button" variant="outline" onClick={onCancelSubscription}>
-                  Cancel Subscription
-                </Button>
-              </div> */}
             </div>
           ) : (
-            <div className="text-gray-600">{tCommon('common.noData')}</div>
+            <p className="text-sm text-muted-foreground">{tCommon('common.noData')}</p>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
+      )}
 
       {/* Invoices */}
-      <Card className="bg-white">
-        <CardHeader>
-          <CardTitle>{tBilling('tabs.invoices')}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      {invoicesVisible && (
+        <SettingsSection title={tBilling('tabs.invoices')} description={tProfile('clientSettings.groupDescriptions.invoices')}>
           {!hasInvoiceAccess ? (
-            <div className="text-sm text-gray-600">{invoiceError || tBilling('messages.noInvoices')}</div>
+            <p className="text-sm text-muted-foreground">{invoiceError || tBilling('messages.noInvoices')}</p>
           ) : (
-            <Table id="invoices-table">
-              <thead>
-                <tr>
-                  <th>{tBilling('invoice.number')}</th>
-                  <th>{tBilling('invoice.date')}</th>
-                  <th>{tBilling('invoice.amount')}</th>
-                  <th>{tBilling('invoice.status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="text-center py-4 text-gray-500">{tBilling('messages.noInvoices')}</td>
-                  </tr>
-                ) : (
-                  invoices.slice(0, 10).map((inv) => (
-                    <tr key={inv.invoice_id}>
-                      <td>{inv.invoice_number}</td>
-                      <td>{formatDate(inv.invoice_date)}</td>
-                      <td>{formatCurrency(inv.total_amount ?? inv.total, inv.currencyCode)}</td>
-                      <td>{inv.status}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </Table>
+            <div className="overflow-x-auto">
+              <Table id="invoices-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{tBilling('invoice.number')}</TableHead>
+                    <TableHead>{tBilling('invoice.date')}</TableHead>
+                    <TableHead>{tBilling('invoice.amount')}</TableHead>
+                    <TableHead>{tBilling('invoice.status')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invoices.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center text-muted-foreground">{tBilling('messages.noInvoices')}</TableCell>
+                    </TableRow>
+                  ) : (
+                    invoices.slice(0, 10).map((inv) => (
+                      <TableRow key={inv.invoice_id}>
+                        <TableCell>{inv.invoice_number}</TableCell>
+                        <TableCell>{formatDate(inv.invoice_date)}</TableCell>
+                        <TableCell>{formatCurrency(inv.total_amount ?? inv.total, inv.currencyCode)}</TableCell>
+                        <TableCell>{inv.status}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </SettingsSection>
+      )}
+    </SettingsSections>
   );
 }

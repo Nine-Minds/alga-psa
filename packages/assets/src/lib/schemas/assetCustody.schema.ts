@@ -48,6 +48,13 @@ export const custodyAccessorySchema = z.object({
 export const custodyPurposeSchema = z.enum(CUSTODY_PURPOSES);
 export const custodyNextActionPartySchema = z.enum(CUSTODY_NEXT_ACTION_PARTIES);
 
+
+/**
+ * Explicit opt-in (S44): a client-owned asset recorded on another client is moved to the ticket's client
+ * and received in one transaction. Requires `asset:update` on the asset. Without it that case is refused.
+ */
+const transferFlag = { transfer_to_ticket_client: z.boolean().optional() };
+
 const detailFields = {
   purpose: custodyPurposeSchema,
   location_id: uuid,
@@ -66,6 +73,7 @@ const detailFields = {
 export const openCustodyInputSchema = z.object({
   asset_id: uuid,
   ticket_id: uuid.nullish().transform((v) => v ?? null),
+  ...transferFlag,
   ...detailFields,
   occurred_at: z.string().datetime().optional(),
   note: optionalText(CUSTODY_NOTE_MAX_LENGTH),
@@ -88,6 +96,7 @@ export const receiveEquipmentInputSchema = z
     ticket_id: uuid,
     asset_id: uuid.optional(),
     new_asset: intakeNewAssetSchema.optional(),
+    ...transferFlag,
     ...detailFields,
     occurred_at: z.string().datetime().optional(),
     note: optionalText(CUSTODY_NOTE_MAX_LENGTH),

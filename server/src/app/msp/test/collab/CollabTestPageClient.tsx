@@ -17,7 +17,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { syncCollabSnapshot } from '@alga-psa/documents/actions/collaborativeEditingActions';
 
-type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -77,6 +77,11 @@ export default function CollabTestPageClient({ userId, userName, tenantId }: Col
     setDocError(null);
     getBlockContent(docId)
       .then((content) => {
+        if (isDocumentActionError(content)) {
+          setDocError(getErrorMessage(content));
+          setActiveDocumentId(null);
+          return;
+        }
         if (!content) {
           setDocError('Document not found. Check the ID and try again.');
           setActiveDocumentId(null);

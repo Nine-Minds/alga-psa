@@ -87,6 +87,7 @@ class QueryBuilder {
   private orderByConfig: { column: string; direction: 'asc' | 'desc' } | null = null;
   private countAlias: string | null = null;
   private selectedColumns: string[] | null = null;
+  private rawSelects: Array<{ sql: string; bindings: unknown[] }> = [];
   private readonly alias: string | null;
   private readonly table: string;
 
@@ -111,12 +112,43 @@ class QueryBuilder {
     duplicate.orderByConfig = this.orderByConfig ? { ...this.orderByConfig } : null;
     duplicate.countAlias = this.countAlias;
     duplicate.selectedColumns = this.selectedColumns ? [...this.selectedColumns] : null;
+    duplicate.rawSelects = [...this.rawSelects];
     return duplicate;
   }
 
-  select(...columns: Array<string>): QueryBuilder {
-    this.selectedColumns = columns;
+  select(...columns: Array<unknown>): QueryBuilder {
+    // Only `count(*) filter (where ...) as alias` raw aggregates are understood (see aggregateRaw).
+    // Other raw columns (e.g. the page query's toast_on_arrival subselect) are not evaluated by the mock.
+    const raws = columns.filter((column): column is { sql: string; bindings: unknown[] } =>
+      typeof column === 'object' && column !== null && 'sql' in column
+      && /filter \(where /.test((column as { sql: string }).sql));
+    if (raws.length) {
+      this.rawSelects = raws;
+      return this;
+    }
+    columns = columns.filter((column) => typeof column === 'string');
+    this.selectedColumns = columns as string[];
     return this;
+  }
+
+  /** Evaluates `count(*) filter (where a and b ...) as alias` over the filtered rows, one result row. */
+  private aggregateRaw(rows: Row[]): Row[] {
+    const result: Row = {};
+    for (const { sql, bindings } of this.rawSelects) {
+      const [, condition, alias] = sql.match(/filter \(where (.*)\) as (\w+)$/) ?? [];
+      const remaining = [...bindings];
+      const predicates = condition.split(' and ').map((term): ((row: Row) => boolean) => {
+        const trimmed = term.trim();
+        if (trimmed === 'true') return () => true;
+        if (trimmed === 'is_read = false') return (row) => row.is_read === false;
+        if (trimmed === "priority = 'high'") return (row) => row.priority === 'high';
+        if (trimmed === 'is_read = ?') { const value = remaining.shift(); return (row) => row.is_read === value; }
+        if (trimmed === 'category = ?') { const value = remaining.shift(); return (row) => row.category === value; }
+        throw new Error(`Unsupported aggregate term: ${trimmed}`);
+      });
+      result[alias] = rows.filter((row) => predicates.every((matches) => matches(row))).length;
+    }
+    return [result];
   }
 
   leftJoin(_table: string, callback?: (this: any) => void): QueryBuilder {
@@ -314,7 +346,9 @@ class QueryBuilder {
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
   ): Promise<TResult1 | TResult2> {
     try {
-      const result = this.countAlias
+      const result = this.rawSelects.length
+        ? this.aggregateRaw(this.applyFilters())
+        : this.countAlias
         ? [{ [this.countAlias]: this.applyFilters().length }]
         : this.applyFilters();
       return Promise.resolve(onfulfilled ? onfulfilled(result) : (result as unknown as TResult1));
@@ -360,10 +394,18 @@ function createMockDb(initialData: Row[] | Record<string, Row[]> = []): MockDb {
   return { tables, sequences };
 }
 
+const rawSqlCalls: string[] = [];
+
 function createMockTransaction(db: MockDb): MockTransaction {
   const trx = ((table: string) => new QueryBuilder(db, table)) as unknown as MockTransaction;
+  (trx as any).raw = (sql: string, bindings: unknown[] = []) => ({ sql, bindings });
   trx.fn = {
     now: () => new Date().toISOString()
+  };
+  const raw = (trx as any).raw as (sql: string, bindings?: unknown[]) => { sql: string; bindings: unknown[] };
+  (trx as any).raw = (sql: string, bindings: unknown[] = []) => {
+    rawSqlCalls.push(sql);
+    return raw(sql, bindings);
   };
   return trx;
 }
@@ -885,6 +927,20 @@ describe('internalNotificationActions data access', () => {
   });
 
   describe('getNotificationsAction', () => {
+    it('resolves toast_on_arrival from the subtype in the same query via the global template/subtype catalog', async () => {
+      rawSqlCalls.length = 0;
+      currentDb = createMockDb([buildNotification({ internal_notification_id: NOTIFICATION_UUID_1 })]);
+
+      await getNotificationsAction({ tenant: 'tenant-1', user_id: 'user-1' });
+
+      const sql = rawSqlCalls.find((s) => s.includes('toast_on_arrival'));
+      expect(sql).toBeDefined();
+      expect(sql).toContain('internal_notification_templates');
+      expect(sql).toContain('internal_notification_subtypes');
+      expect(sql).toContain('int_tpl.name = internal_notifications.template_name');
+      expect(sql).toContain('AS toast_on_arrival');
+    });
+
     it('returns notifications sorted by created_at descending and excludes soft-deleted entries', async () => {
       currentDb = createMockDb([
         buildNotification({

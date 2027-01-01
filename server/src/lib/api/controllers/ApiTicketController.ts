@@ -3,6 +3,7 @@
  * Simplified version with proper API key authentication
  */
 
+import { parseClientVisibleFormField } from '../schemas/documentAttach';
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController, AuthenticatedApiRequest } from './ApiBaseController';
 import { TicketService, type TicketDocumentVariant } from '../services/TicketService';
@@ -16,9 +17,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   getConnection
 } from '../../db/db';
@@ -82,7 +81,9 @@ import {
   getTicketExternalLinks,
   removeExternalLink,
   updateExternalLink,
+  type TicketExternalLinkMatch,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkActions';
+import { ExternalLinkValidationError } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
 
 // Resolve a read-authorization predicate that mirrors the global authorization
 // kernel for ticket:read. The built-in rules come from the same subject-aware
@@ -410,7 +411,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.list || 'read');
 
           let validatedQuery = {};
@@ -509,7 +510,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const ticket = await this.assertTicketReadAllowed(apiRequest, id);
@@ -569,7 +570,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'read');
@@ -659,7 +660,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'read');
@@ -726,7 +727,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'read');
@@ -1049,6 +1050,7 @@ export class ApiTicketController extends ApiBaseController {
             system: data.system,
             external_id: data.external_id,
             external_parent_id: data.external_parent_id ?? null,
+            realm: data.realm ?? null,
           });
           if (isServerActionErrorResult(result)) {
             return createServerActionErrorResponse(result);
@@ -1057,19 +1059,45 @@ export class ApiTicketController extends ApiBaseController {
             throw new NotFoundError('No ticket found for that external link');
           }
 
-          // Authorize against the resolved ticket before leaking any link data:
-          // a plain `ticket:read` grant is not enough for restricted principals.
           const knex = await getConnection(apiRequest.context.tenant);
-          const ticketGate = await this.assertTicketReadAllowed(apiRequest, result.ticket_id, knex);
-          const projection = reprojectUnderDecision(ticketGate, result, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
-          const predicate = reprojectUnderDecision(ticketGate, { ticket_id: result.ticket_id, link: data }, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
-          // A hit must not reveal a predicate value that the same decision hides in the response.
-          const predicateLink = predicate?.link;
-          if (!projection?.link || !predicateLink || Object.keys(data).some(key => !Object.hasOwn(predicateLink, key))) {
+          // Authorize against the resolved ticket before leaking any link data: a plain
+          // `ticket:read` grant is not enough for restricted principals. Null means hidden.
+          const projectMatch = async (match: TicketExternalLinkMatch) => {
+            let ticketGate: AuthorizedProjection<Record<string, any>>;
+            try {
+              ticketGate = await this.assertTicketReadAllowed(apiRequest, match.ticket_id, knex);
+            } catch (error) {
+              if (error instanceof NotFoundError) return null;
+              throw error;
+            }
+            const projection = reprojectUnderDecision(ticketGate, match, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
+            const predicate = reprojectUnderDecision(ticketGate, { ticket_id: match.ticket_id, link: data }, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
+            // A hit must not reveal a predicate value that the same decision hides in the response.
+            const predicateLink = predicate?.link;
+            if (!projection?.link || !predicateLink || Object.keys(data).some(key => !Object.hasOwn(predicateLink, key))) {
+              return null;
+            }
+            return projection;
+          };
+
+          const matches = 'candidates' in result ? result.candidates : [result];
+          const visible: Array<Record<string, unknown>> = [];
+          for (const match of matches) {
+            const projection = await projectMatch(match);
+            if (projection) visible.push(projection);
+          }
+          if (visible.length === 0) {
             throw new NotFoundError('No ticket found for that external link');
           }
+          // Judged only among the tickets this caller may see, so a hidden one is never confirmed.
+          if (visible.length > 1) {
+            throw new ExternalLinkValidationError(
+              'ambiguous_external_link',
+              'That external record exists on more than one site; specify the realm',
+            );
+          }
 
-          return createSuccessResponse(projection, 200, undefined, apiRequest);
+          return createSuccessResponse(visible[0], 200, undefined, apiRequest);
         });
       } catch (error) {
         return handleApiError(error);
@@ -1085,7 +1113,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1110,7 +1138,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1157,7 +1185,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Mutating the ticket's associations needs ticket:update; the asset is
           // only referenced, so asset:read is enough.
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
@@ -1196,7 +1224,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1236,7 +1264,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1262,7 +1290,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1294,7 +1322,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1331,7 +1359,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1357,7 +1385,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1390,7 +1418,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1423,7 +1451,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1463,7 +1491,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1495,7 +1523,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1539,7 +1567,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1554,7 +1582,12 @@ export class ApiTicketController extends ApiBaseController {
             ]);
           }
 
-          const document = await this.ticketService.uploadTicketDocument(ticketId, file, apiRequest.context!, formData.get('commentAttachmentDraft') === 'true');
+          const isClientVisible = parseClientVisibleFormField(formData.get('is_client_visible'));
+
+          const document = await this.ticketService.uploadTicketDocument(ticketId, file, apiRequest.context!, {
+            commentAttachmentDraft: formData.get('commentAttachmentDraft') === 'true',
+            isClientVisible,
+          });
 
           const projection = reprojectUnderDecision(ticketGate, document, TICKET_DOCUMENT_SOURCE);
 
@@ -1574,7 +1607,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1620,7 +1653,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1665,7 +1698,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1704,7 +1737,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1739,7 +1772,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1765,17 +1798,26 @@ export class ApiTicketController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         const validatedData = await this.validateData(apiRequest, createTicketMaterialSchema);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        // runWithApiKeyContext (not bare runWithTenant): the delivered asset for a serialized product is
+        // created after commit by the createAsset server action, which resolves its caller via getCurrentUser().
+        return await this.runWithApiKeyContext(apiRequest, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
           const ticketGate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
           const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);
+          const { warnings, ...record } = material;
 
-          const projection = reprojectUnderDecision(ticketGate, material, TICKET_MATERIAL_SOURCE);
+          const projection = reprojectUnderDecision(ticketGate, record, TICKET_MATERIAL_SOURCE);
 
-          return createSuccessResponse(projection, 201, undefined, apiRequest);
+          // Warnings are not record data, so they are attached after reprojection rather than passed through redaction.
+          return createSuccessResponse(
+            warnings?.length && projection ? { ...projection, warnings } : projection,
+            201,
+            undefined,
+            apiRequest,
+          );
         });
       } catch (error) {
         return handleApiError(error);
@@ -1830,7 +1872,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'update');
@@ -1877,7 +1919,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
@@ -1941,7 +1983,7 @@ export class ApiTicketController extends ApiBaseController {
 
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'update');
           if (!hasAccess) {
@@ -2031,7 +2073,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'update');
@@ -2127,7 +2169,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'update');
@@ -2178,7 +2220,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -2213,7 +2255,7 @@ export class ApiTicketController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -2281,7 +2323,7 @@ export class ApiTicketController extends ApiBaseController {
         await this.assertProductApiAccess(apiRequest as AuthenticatedApiRequest);
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'ticket', 'create');
@@ -2325,7 +2367,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const ticketId = await this.extractIdFromPath(apiRequest);
           await this.assertTicketReadAllowed(apiRequest, ticketId);
@@ -2378,7 +2420,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const masterTicketId = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, createBundleSchema);
@@ -2403,7 +2445,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const masterTicketId = await this.extractIdFromPath(apiRequest);
           const result = await this.ticketService.unbundleMaster(apiRequest.context, { masterTicketId });
@@ -2422,7 +2464,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const masterTicketId = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, addBundleChildrenSchema);
@@ -2446,7 +2488,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const segments = new URL(req.url).pathname.split('/');
           const childrenIndex = segments.indexOf('children');
@@ -2472,7 +2514,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const oldMasterTicketId = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, promoteBundleMasterSchema);
@@ -2495,7 +2537,7 @@ export class ApiTicketController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const masterTicketId = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, updateBundleSettingsSchema);

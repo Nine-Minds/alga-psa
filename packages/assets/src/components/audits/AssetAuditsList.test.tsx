@@ -24,7 +24,10 @@ vi.mock('../../actions/assetAuditActions', () => ({
 vi.mock('../../actions/clientLookupActions', () => ({
   getClientLocationsForAssets: h.getClientLocationsForAssets,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: h.push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => h.clientDrawer }));
 vi.mock('./StartAuditDialog', () => ({
   NO_LOCATION_VALUE: '__none__',
@@ -33,6 +36,8 @@ vi.mock('./StartAuditDialog', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: any) => {
       const count = typeof options?.count === 'number' ? options.count : null;
@@ -61,15 +66,14 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     </select>
   ),
 }));
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  DateRangePicker: ({ id, onChange }: any) => (
-    <button
-      id={id}
-      type="button"
-      onClick={() => onChange({ from: new Date(2026, 2, 1), to: new Date(2026, 2, 31) })}
-    >
-      pick range
-    </button>
+vi.mock('@alga-psa/ui/components/Popover', () => ({
+  Popover: ({ children }: any) => children,
+  PopoverTrigger: ({ children }: any) => children,
+  PopoverContent: ({ children }: any) => <div>{children}</div>,
+}));
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange }: any) => (
+    <input aria-label={id} onChange={(event) => { const [y, m, d] = event.target.value.split('-').map(Number); onChange(new Date(y, m - 1, d)); }} />
   ),
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -154,6 +158,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetAuditsList', () => {
   it('lists the tenant audits newest-first page by page', async () => {
     renderList();
@@ -174,7 +181,7 @@ describe('AssetAuditsList', () => {
     fireEvent.click(document.getElementById('asset-audits-table-next-page')!);
     await waitFor(() => expect(h.listAssetAudits).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
 
-    fireEvent.click(document.getElementById('asset-audits-client-filter')!);
+    fireEvent.click(document.getElementById('asset-audits-filter-client-id')!);
 
     await waitFor(() =>
       expect(h.listAssetAudits).toHaveBeenLastCalledWith(expect.objectContaining({ client_id: 'acme', page: 1 })),
@@ -185,7 +192,7 @@ describe('AssetAuditsList', () => {
     renderList({ clientId: 'acme' });
     await waitFor(() => expect(h.listAssetAudits).toHaveBeenCalled());
 
-    fireEvent.change(document.getElementById('asset-audits-location-filter')!, { target: { value: '__none__' } });
+    fireEvent.change(document.getElementById('asset-audits-filter-location-id')!, { target: { value: '__none__' } });
 
     await waitFor(() => {
       const last = h.listAssetAudits.mock.calls.at(-1)![0];
@@ -198,7 +205,7 @@ describe('AssetAuditsList', () => {
     renderList();
     await waitFor(() => expect(h.listAssetAudits).toHaveBeenCalled());
 
-    fireEvent.change(document.getElementById('asset-audits-status-filter')!, { target: { value: 'in_progress' } });
+    fireEvent.change(document.getElementById('asset-audits-filter-status')!, { target: { value: 'in_progress' } });
 
     await waitFor(() =>
       expect(h.listAssetAudits).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'in_progress' })),
@@ -209,7 +216,8 @@ describe('AssetAuditsList', () => {
     renderList();
     await waitFor(() => expect(h.listAssetAudits).toHaveBeenCalled());
 
-    fireEvent.click(document.getElementById('asset-audits-started-filter')!);
+    fireEvent.change(screen.getByLabelText('asset-audits-filter-started-from'), { target: { value: '2026-03-01' } });
+    fireEvent.change(screen.getByLabelText('asset-audits-filter-started-to'), { target: { value: '2026-03-31' } });
 
     await waitFor(() => {
       const last = h.listAssetAudits.mock.calls.at(-1)![0];
@@ -248,11 +256,11 @@ describe('AssetAuditsList', () => {
     await waitFor(() => expect(document.getElementById('asset-audits-audit-link-au-1')).not.toBeNull());
   });
 
-  // The table hides any column that does not fit rather than scrolling, and a
-  // percentage width is never taken below the width of its own title — which is
-  // how four 7% count columns pushed "Started by", "Started" and "Completed"
-  // off a 1600px screen. Every column now declares a minimum it can shrink to.
-  it.each([1400, 1100])('fits every column in a %ipx table', async (containerWidth) => {
+  // The table hides a column that does not fit rather than cut a count, a badge or a date.
+  it.each([
+    [1400, []],
+    [1100, ['expected_count', 'started_by_name', 'portal_shared_at']],
+  ])('fits its columns in a %ipx table by their keep order', async (containerWidth, hidden) => {
     renderList();
     await waitFor(() => expect(h.lastColumns.length).toBeGreaterThan(0));
 
@@ -260,7 +268,8 @@ describe('AssetAuditsList', () => {
     const layout = getColumnLayout(columns, containerWidth);
     const { visibleColumnIds } = computeColumnFit(columns, containerWidth, layout);
 
-    expect(visibleColumnIds).toEqual(columns.map((column) => getColumnId(column)));
+    const ids = columns.map((column) => getColumnId(column));
+    expect(ids.filter((columnId) => !visibleColumnIds.includes(columnId)).sort()).toEqual([...hidden].sort());
   });
 
   it('opens the client in a drawer instead of leaving the list', async () => {
@@ -288,7 +297,7 @@ describe('AssetAuditsList', () => {
 
     await waitFor(() => expect(h.listAssetAudits).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'acme' })));
     expect(document.getElementById('asset-audits-client-link-au-1')).toBeNull();
-    expect(document.getElementById('asset-audits-client-filter')).toBeNull();
+    expect(document.getElementById('asset-audits-filter-client-id')).toBeNull();
   });
 
   it('opens an audit detail page from its row', async () => {

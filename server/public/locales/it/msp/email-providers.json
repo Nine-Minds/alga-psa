@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Istruzioni per l'installazione",
+      "description": "Cosa preparare in Microsoft o Google prima di aggiungere qui una casella di posta.",
       "microsoft": {
         "title": "Installazione di Microsoft 365",
         "ownApp": "Usa l'app Microsoft: registrala in Azure AD (Microsoft Entra ID), autorizza le autorizzazioni di posta e collegala alla tua cassetta di posta Microsoft 365.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca provider...",
-      "allProviders": "Tutti i fornitori"
+      "allProviders": "Tutti i fornitori",
+      "providerType": "Tipo di provider"
     },
     "actions": {
       "refresh": "Aggiorna"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Scegli il tuo provider di posta elettronica",
-      "description": "Seleziona il servizio di posta elettronica che desideri utilizzare per l'elaborazione della posta elettronica in entrata. Puoi configurare più provider di posta elettronica per account."
+      "title": "Scegli il tuo provider di posta elettronica"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integrazione Google Workspace/Gmail",
-        "features": {
-          "accounts": "✓ Account Gmail e Google Workspace",
-          "filtering": "✓ Filtraggio e-mail basato su etichette",
-          "processing": "✓ Elaborazione della posta elettronica in tempo reale",
-          "authentication": "✓ Autenticazione OAuth automatica"
-        },
-        "action": "Configura Gmail"
+        "description": "Integrazione Google Workspace/Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integrazione con Microsoft 365/Outlook",
-        "features": {
-          "accounts": "✓ Account Microsoft 365 e Outlook",
-          "filtering": "✓ Filtraggio e-mail basato su cartelle",
-          "processing": "✓ Elaborazione della posta elettronica in tempo reale",
-          "authentication": "✓ Integrazione OAuth di Azure AD"
-        },
-        "action": "Configura Microsoft 365"
+        "description": "Integrazione con Microsoft 365/Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integrazione server IMAP personalizzata",
-        "features": {
-          "accounts": "✓ Qualsiasi casella di posta compatibile con IMAP",
-          "filtering": "✓ Filtraggio e-mail basato su cartelle",
-          "authentication": "✓ Autenticazione OAuth2 o password",
-          "listener": "✓ Ascoltatore IDLE in tempo reale"
-        },
-        "action": "Configura IMAP"
+        "description": "Integrazione server IMAP personalizzata"
       }
     },
+    "help": "Scegli il provider già utilizzato dalla tua organizzazione. Se utilizzi Google Workspace, scegli Gmail; se utilizzi Microsoft 365, scegli Microsoft 365. Puoi modificare questa impostazione in un secondo momento rimuovendo e riconfigurando il tuo provider di posta elettronica.",
     "actions": {
-      "cancel": "Annulla"
-    },
-    "help": "Scegli il provider già utilizzato dalla tua organizzazione. Se utilizzi Google Workspace, scegli Gmail; se utilizzi Microsoft 365, scegli Microsoft 365. Puoi modificare questa impostazione in un secondo momento rimuovendo e riconfigurando il tuo provider di posta elettronica."
+      "setUp": "Configura"
+    }
   },
   "wizard": {
     "title": {
@@ -222,13 +202,32 @@
       "missingDescription": "Nessun watch di Gmail è registrato per {{mailbox}}, quindi non arriverà posta in entrata. Usa Aggiorna Pub/Sub e guarda per registrarne uno.",
       "expiringTitle": "Il recapito push di Gmail scade entro un giorno",
       "expiringDescription": "I watch di Gmail durano sette giorni. Usa Aggiorna Pub/Sub e guarda prima che scada, altrimenti la posta in entrata si fermerà senza altro preavviso."
+    },
+    "trustedGateway": {
+      "title": "Gateway in entrata attendibile",
+      "description": "Se un gateway di sicurezza della posta riscrive i messaggi prima che questa casella li riceva, il server ricevente può considerare fallita l’autenticazione del mittente anche se il gateway l’ha verificata. Scegli come fidarti del verdetto del gateway. Riguarda solo l’associazione del mittente a un contatto del cliente, mai gli utenti interni.",
+      "modeLabel": "Modalità di fiducia del gateway",
+      "modes": {
+        "off": "Disattivato (solo server di posta ricevente)",
+        "arcSealed": "Verifica il sigillo ARC del gateway",
+        "mtaArcPass": "Affidati al risultato ARC del server di posta"
+      },
+      "idsLabel": "authserv-id attendibili",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Separati da virgole. Usa il nome che il gateway mette all’inizio della sua intestazione Authentication-Results (ad esempio mx.avanan.net). Sono considerati attendibili solo i gateway elencati qui.",
+      "contactOnly": "Solo associazione ai contatti. I messaggi da indirizzi di utenti interni continuano a essere verificati solo dal server ricevente.",
+      "verifies": {
+        "arcSealed": "Alga verifica da solo i sigilli ARC del messaggio. Un gateway elencato è attendibile solo se il sigillo è valido, il dominio di firma del sigillo è l’authserv-id del gateway o un suo dominio padre, e il gateway segnala un esito SPF o DKIM allineato positivo.",
+        "mtaArcPass": "Alga non verifica da solo il sigillo ARC. Si affida al server di posta ricevente, che deve segnalare arc=pass. Un gateway elencato è attendibile solo se il dominio di firma del sigillo è il suo authserv-id o un suo dominio padre, e se segnala un esito SPF o DKIM allineato positivo."
+      },
+      "saved": "Impostazioni del gateway attendibile salvate",
+      "saveFailed": "Impossibile salvare le impostazioni del gateway attendibile"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateProvider": "Aggiorna fornitore",
         "addProvider": "Aggiungi fornitore",
         "createProvider": "Crea fornitore",
@@ -258,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Connetti Microsoft 365"
+        "sectionTitle": "Connetti Microsoft 365",
+        "sectionDescription": "Accedi con Microsoft per dare ad AlgaPSA l'accesso a questa casella di posta."
       },
       "validation": {
         "providerNameRequired": "Il nome della configurazione è obbligatorio",
@@ -318,7 +318,8 @@
         "pendingConsentEmpty": "La tua app Microsoft è in attesa dell'approvazione di un amministratore di Microsoft 365. Una volta approvata in Fornitori, torna qui per accedere.",
         "pendingConsentHint": "La tua app Microsoft attende ancora l'approvazione di un amministratore di Microsoft 365.",
         "ownAppPrompt": "Preferisci accedere con la tua app Microsoft?",
-        "ownAppSetupLink": "Configurala in Fornitori"
+        "ownAppSetupLink": "Configurala in Fornitori",
+        "loadFailed": "Impossibile caricare le opzioni dell'app Microsoft"
       }
     },
     "gmail": {
@@ -389,7 +390,9 @@
         "hostRequired": "L'host IMAP è obbligatorio",
         "usernameRequired": "Il nome utente IMAP è obbligatorio",
         "oauthInitiateFailed": "Impossibile avviare IMAP OAuth",
-        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga"
+        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga",
+        "trustedAuthservIdsInvalid": "Ogni authserv-id deve essere un singolo token senza spazi, \";\" o \"=\"",
+        "trustedAuthservIdsTooMany": "Troppi authserv-id"
       },
       "basic": {
         "title": "Impostazioni di base",
@@ -413,11 +416,12 @@
         "passwordOption": "Password",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nome utente",
-        "password": "Password/Password dell'app",
+        "password": "Password/password dell'app",
         "passwordHelp": "Le password vengono archiviate in modo sicuro e non verranno visualizzate. Lascia vuoto per mantenere la password esistente.",
         "oauthStatus": "Stato OAuth",
         "connected": "Collegato",
         "notConnected": "Non connesso",
+        "reauthorizationRequired": "Nuova autorizzazione richiesta",
         "reconnectOauth": "Riconnetti OAuth",
         "authorizeUrl": "Autorizza l'URL",
         "tokenUrl": "URL del token",
@@ -432,10 +436,13 @@
         "description": "Scegli le cartelle e il comportamento di elaborazione.",
         "folderFilters": "Filtri delle cartelle",
         "folderFiltersPlaceholder": "Posta in arrivo, supporto, ticket",
-        "active": "Attivo"
+        "active": "Attivo",
+        "trustedAuthservIds": "Server Authentication-Results attendibili",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
       },
       "messages": {
-        "reconnectRequired": "Le impostazioni OAuth sono cambiate. Ricollega la casella di posta per autorizzarla con le nuove impostazioni."
+        "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
       }
     }
   },
@@ -449,7 +456,9 @@
       "boardRequired": "La bacheca è obbligatoria",
       "statusRequired": "Lo stato è obbligatorio",
       "priorityRequired": "La priorità è obbligatoria",
-      "clientRequired": "Il cliente è obbligatorio"
+      "clientRequired": "Il cliente è obbligatorio",
+      "priorityBoardMismatch": "La priorità salvata non è tra quelle offerte da questa bacheca, quindi le email usano la priorità predefinita della bacheca. Scegli una priorità per questa bacheca.",
+      "priorityMissing": "La priorità salvata non esiste più, quindi le email usano la priorità predefinita della bacheca. Scegli una priorità per questa bacheca."
     },
     "fields": {
       "shortName": {
@@ -484,7 +493,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleziona Cliente",
+        "placeholder": "Seleziona cliente",
         "help": "Obbligatorio: utilizzato come catch-all quando non è possibile abbinare alcun client dall'e-mail."
       },
       "category": {
@@ -543,7 +552,7 @@
       "allowStarttls": "Consenti aggiornamento STARTTLS",
       "authenticationType": "Tipo di autenticazione",
       "username": "Nome utente",
-      "passwordLabel": "Password / Password dell'app",
+      "passwordLabel": "Password / password dell'app",
       "authorizeUrl": "Autorizza l'URL",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID cliente OAuth",
@@ -561,7 +570,10 @@
       "senderDisplayName": "Nome visualizzato del mittente",
       "senderDisplayNamePlaceholder": "es. Acme Support",
       "senderDisplayNameHelp": "Nome visualizzato nel campo Da delle email di ticket in uscita (risposte, chiusure). Applicato solo quando questa casella corrisponde all'indirizzo di invio in uscita del tenant. Lascia vuoto per usare il nome della bacheca del ticket.",
-      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente."
+      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente.",
+      "trustedAuthservIds": "Server Authentication-Results attendibili",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
     },
     "authOptions": {
       "password": "Password",
@@ -574,6 +586,7 @@
       "statusLabel": "Stato OAuth",
       "connected": "Collegato",
       "notConnected": "Non connesso",
+      "reauthorizationRequired": "Nuova autorizzazione richiesta",
       "authorizing": "Autorizzazione in corso...",
       "reconnect": "Riconnetti OAuth"
     },
@@ -582,12 +595,11 @@
     },
     "actions": {
       "cancel": "Annulla",
-      "saving": "Salvataggio...",
       "updateProvider": "Aggiorna fornitore",
       "createProvider": "Crea fornitore"
     },
     "messages": {
-      "reconnectRequired": "Le impostazioni OAuth sono cambiate. Ricollega la casella di posta per autorizzarla con le nuove impostazioni."
+      "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
     }
   },
   "microsoftForm": {
@@ -662,7 +674,6 @@
       "addProvider": "Aggiungi fornitore",
       "manageDefaults": "Gestisci le impostazioni predefinite",
       "refreshList": "Aggiorna elenco",
-      "cancel": "Annulla",
       "completeSetupSuffix": "& Completa la configurazione",
       "settingUp": "Configurazione dell'integrazione Microsoft 365 in corso..."
     },
@@ -807,7 +818,6 @@
           "verifyCert": "Verifica il certificato del server",
           "verifyCertHint": "Disattiva questa opzione solo per un relay attendibile sulla tua rete che utilizza un certificato autofirmato."
         },
-        "savingButton": "Salvataggio…",
         "saveButton": "Salva impostazioni SMTP",
         "test": {
           "title": "Prova e-mail in uscita",
@@ -842,7 +852,6 @@
         "warningTitle": "Attenzione",
         "errorTitle": "Correggi l'indirizzo mittente",
         "clearButton": "Cancella indirizzo mittente",
-        "savingButton": "Salvataggio…",
         "saveButton": "Salva indirizzo mittente"
       },
       "microsoft": {
@@ -858,6 +867,7 @@
         "saved": "Casella di invio aggiornata."
       },
       "diagnosticsButton": "Esegui diagnostica email in uscita",
+      "diagnosticsDescription": "Verifica passo dopo passo le impostazioni in uscita salvate. Puoi anche inviare un messaggio di prova.",
       "saveSettings": "Salva impostazioni in uscita",
       "discardChanges": "Scarta modifiche",
       "unsaved": "Modifiche non salvate",
@@ -953,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Aggiungi regola",
+      "addRule": "Nuova regola",
       "aiClassify": "Classifica con IA",
       "aiClassifyUpsell": "Richiede il componente aggiuntivo AI Assistant",
       "extractAssign": "Assegna cliente dal testo estratto",
@@ -1027,7 +1037,6 @@
       "onNoMatch": "Se nessun cliente corrisponde",
       "pattern": "Pattern (il gruppo di cattura 1 è il nome del cliente)",
       "regexPlaceholder": "Espressione regolare",
-      "saving": "Salvataggio…",
       "startDelimiter": "Delimitatore iniziale",
       "update": "Aggiorna regola",
       "valuePlaceholder": "Valore",
@@ -1048,7 +1057,8 @@
         "order": "• Le regole vengono eseguite dall'alto verso il basso sulle nuove email in entrata; si applica la prima regola corrispondente.",
         "replies": "• Le risposte ai ticket esistenti diventano sempre commenti — le regole non le toccano mai."
       },
-      "title": "Come funziona"
+      "title": "Come funziona",
+      "description": "Cosa fanno le regole con un'email e cosa lasciano invariato."
     },
     "loading": "Caricamento regole in entrata...",
     "menu": {
@@ -1097,7 +1107,8 @@
       "to": "A",
       "contactEmail": "email del contatto",
       "deviceName": "nome del dispositivo",
-      "ambiguous": "{{target}} corrisponde a {{count}} clienti — non assegnato"
+      "ambiguous": "{{target}} corrisponde a {{count}} clienti — non assegnato",
+      "subjectPlaceholder": "Avviso critico (Acme Corp) - Rilevamento EDR"
     }
   },
   "errors": {
@@ -1130,7 +1141,8 @@
       "ticketingFromDomainMismatch": "L’indirizzo mittente dei ticket deve utilizzare il dominio in uscita configurato",
       "refreshFailed": "Impossibile recuperare le impostazioni aggiornate",
       "updateFailed": "Impossibile aggiornare le impostazioni email",
-      "mailboxesLoadFailed": "Impossibile caricare le cassette postali Microsoft 365"
+      "mailboxesLoadFailed": "Impossibile caricare le cassette postali Microsoft 365",
+      "secretRequiredAfterConnectionChange": "Inserisci di nuovo la password per {{provider}}: l’indirizzo del server o i dati di accesso sono cambiati."
     },
     "inboundRules": {
       "notFound": "Regola per le email in entrata non trovata",
@@ -1154,7 +1166,8 @@
       "updateFailed": "Impossibile aggiornare i valori predefiniti dei ticket in entrata. Riprovare.",
       "locationRequiresClient": "Seleziona un cliente prima di selezionare una posizione",
       "locationClientMismatch": "La posizione selezionata non appartiene al cliente selezionato",
-      "referencedByProviders": "Questa configurazione è ancora usata dai seguenti provider email: {{providers}}. Seleziona altri valori predefiniti dei ticket in entrata per quei provider prima di eliminarla."
+      "referencedByProviders": "Questa configurazione è ancora usata dai seguenti provider email: {{providers}}. Seleziona altri valori predefiniti dei ticket in entrata per quei provider prima di eliminarla.",
+      "priorityNotValidForBoard": "La priorità selezionata non è valida per la bacheca selezionata"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Autorizzazione negata: impossibile leggere le opzioni dei campi del ticket",
@@ -1187,8 +1200,7 @@
       "allMailboxes": "Tutte le caselle",
       "allReasons": "Tutti i motivi",
       "allStatuses": "Tutti gli stati",
-      "ticket": "Filtrato su un ticket",
-      "clearTicket": "Mostra tutti i ticket"
+      "ticket": "Filtrato su un ticket"
     },
     "status": {
       "open": "Aperto",
@@ -1207,6 +1219,11 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Il mittente non è nel ticket",
       "reply_outside_sender_audience": "Risposta fuori dal pubblico della notifica",
+      "reply_to_named_conversation": "Risposta a una conversazione denominata",
+      "conversation_reply_unserved": "Elaborazione delle risposte alle conversazioni non disponibile",
+      "conversation_reply_evidence_invalid": "Impossibile associare in modo sicuro la risposta a una conversazione",
+      "conversation_reply_sender_unauthenticated": "Mittente della risposta a una conversazione non autenticato",
+      "conversation_reply_identity_conflict": "La risposta a una conversazione è in conflitto con un messaggio già accettato",
       "co_managed_token_refused": "Link di risposta di co-gestione rifiutato",
       "co_managed_token_unserved": "Thread di co-gestione non accettato qui",
       "co_managed_sender_unauthenticated": "Mittente di co-gestione non verificato"

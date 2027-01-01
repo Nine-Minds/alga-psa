@@ -1,3 +1,4 @@
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
@@ -23,6 +24,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      serverOnlyAlias,
       // next-auth's lib/env.js does `import { NextRequest } from "next/server"`;
       // under a fresh CI install vite can't resolve the extensionless builtin
       // specifier ("Cannot find module next/server ... Did you mean next/server.js?"),
@@ -66,6 +68,7 @@ export default defineConfig({
       },
       { find: /^@alga-psa\/auth$/, replacement: path.resolve(__dirname, '../auth/src/index.ts') },
       { find: /^@alga-psa\/auth\/session$/, replacement: path.resolve(__dirname, '../auth/src/lib/session.ts') },
+      { find: /^@alga-psa\/auth\/localizeActionError$/, replacement: path.resolve(__dirname, '../auth/src/lib/localizeActionError.ts') },
       { find: /^@alga-psa\/auth\/rbac$/, replacement: path.resolve(__dirname, '../auth/src/lib/rbac.ts') },
       { find: /^@alga-psa\/auth\/withAuth$/, replacement: path.resolve(__dirname, '../auth/src/lib/withAuth.ts') },
       { find: /^@alga-psa\/auth\/apiAuth$/, replacement: path.resolve(__dirname, '../auth/src/lib/apiAuth.ts') },

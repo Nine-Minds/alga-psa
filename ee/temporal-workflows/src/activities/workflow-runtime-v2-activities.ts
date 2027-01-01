@@ -2,8 +2,11 @@ import { encryptActionReplay, decryptActionReplay } from '@alga-psa/shared/workf
 import { loadWorkflowReplayKeys, workflowReplayKey } from './workflow-action-replay-keys';
 import { buildWorkflowDiagnosticSnapshot } from '@alga-psa/workflows/runtime/utils/redactionUtils';
 import { getAdminConnection, retryOnAdminReadOnly } from '@alga-psa/db/admin';
+import logger from '@alga-psa/core/logger';
 import { getFormValidationService } from '@shared/task-inbox';
 import { tenantDb } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { isHeldForTenantImport } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import {
   WorkflowRuntimeV2,
   workflowDefinitionSchema,
@@ -11,6 +14,7 @@ import {
   resolveExpressionsWithSecrets,
   getActionRegistryV2,
   getNodeTypeRegistry,
+  parseActionInput,
   generateIdempotencyKey,
   initializeWorkflowRuntimeV2,
   createSecretResolverFromProvider,
@@ -38,6 +42,7 @@ import {
   WorkflowRunWaitModelV2,
   WorkflowTaskModel,
   WorkflowTaskStatus,
+  evaluateWorkflowAutoPause,
 } from '@alga-psa/workflows/persistence';
 import { workflowStepQuotaService } from '@alga-psa/workflows/runtime/core';
 
@@ -49,6 +54,23 @@ const systemCatalogTenant = (tenantId: string | null | undefined): string => {
   const tenant = String(tenantId ?? '').trim();
   return tenant || WORKFLOW_RUNTIME_SYSTEM_CATALOG_TENANT;
 };
+
+/**
+ * Enforces the workflow's auto-pause setting after a failed run. Never throws:
+ * the run is already recorded, and a pause check is not worth failing it over.
+ */
+async function applyWorkflowAutoPause(
+  knex: Parameters<typeof evaluateWorkflowAutoPause>[0],
+  tenant: string | null | undefined,
+  workflowId: string,
+  runId: string,
+): Promise<void> {
+  try {
+    await evaluateWorkflowAutoPause(knex, tenant, workflowId, { triggeredByRunId: runId });
+  } catch (error) {
+    logger.warn('Workflow auto-pause evaluation failed', { runId, workflowId, error });
+  }
+}
 
 /**
  * Loads a run by id, routed to its tenant's shard when the workflow passes the
@@ -146,6 +168,11 @@ export async function completeWorkflowRuntimeV2Run(input: {
         node_path: null,
         completed_at: new Date().toISOString(),
       }, run.tenant);
+      if (input.status === 'FAILED') {
+        // Best effort, after the run row is final: a failing auto-pause check
+        // must never leave a finished run looking unfinished.
+        await applyWorkflowAutoPause(knex, run.tenant, run.workflow_id, input.runId);
+      }
     },
     { logLabel: 'completeWorkflowRuntimeV2Run' }
   );
@@ -638,6 +665,7 @@ export async function executeWorkflowRuntimeV2NodeStep(input: {
           runId: input.runId,
           stepPath: input.stepPath,
           tenantId: input.tenantId,
+          workflowId: input.scopes.system.workflowId,
           actionId,
           version,
           args,
@@ -715,6 +743,7 @@ export async function executeWorkflowRuntimeV2ActionStep(input: {
     runId: input.runId,
     stepPath: input.stepPath,
     tenantId: input.tenantId,
+    workflowId: input.scopes.system.workflowId,
     actionId: config.actionId,
     version: config.version,
     args: resolvedInput,
@@ -906,6 +935,7 @@ async function executeActionInvocation(input: {
   runId: string;
   stepPath: string;
   tenantId: string | null;
+  workflowId: string;
   actionId: string;
   version: number;
   args: unknown;
@@ -920,7 +950,15 @@ async function executeActionInvocation(input: {
     throw new Error(`Unknown action ${input.actionId}@${input.version}`);
   }
 
-  const parsedInput = action.inputSchema.parse(input.args);
+  // Before anything is claimed: the step fails, and the run can be started again after the hold.
+  if (input.tenantId && await isHeldForTenantImport(input.knex, input.tenantId)) {
+    throw new Error('Workflow actions are off until the full import into this workspace is confirmed (TENANT_IMPORT_ACTIVE)');
+  }
+
+  // Not a bare schema.parse: a step whose input the schema refuses is the
+  // author's mistake to read, and Zod's own sentence names neither the field
+  // nor the action.
+  const parsedInput = parseActionInput(action, input.args, input.stepPath);
   const rawKey = input.idempotencyKey ?? generateIdempotencyKey(
     input.runId,
     input.stepPath,
@@ -976,7 +1014,7 @@ async function executeActionInvocation(input: {
   }
 
   try {
-    const output = await action.handler(parsedInput, {
+    const output = await runWithWriteOrigin({ kind: 'workflow', id: input.workflowId }, () => action.handler(parsedInput, {
       runId: input.runId,
       stepPath: input.stepPath,
       stepConfig: input.stepConfig,
@@ -987,7 +1025,7 @@ async function executeActionInvocation(input: {
       nowIso: () => new Date().toISOString(),
       env: {},
       knex: input.knex,
-    });
+    }));
     const parsedOutput = action.outputSchema.parse(output);
     await WorkflowActionInvocationModelV2.update(input.knex, invocation.invocation_id, {
       status: 'SUCCEEDED',

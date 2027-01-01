@@ -203,9 +203,9 @@ describe('AvailabilitySettings Teams meetings relocation', () => {
     render(<AvailabilitySettings isOpen={true} onClose={vi.fn()} />);
 
     // Wait for the component to finish its initial async loads.
-    await screen.findByText('Existing Exceptions');
+    await screen.findByText('Existing exceptions');
 
-    expect(screen.queryByText('Teams Meetings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Teams meetings')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('Default meeting organizer (UPN or Microsoft user ID)')
     ).not.toBeInTheDocument();

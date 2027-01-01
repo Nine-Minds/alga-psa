@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { runRepairRelease } from '../lib/lifecycle.mjs';
 
 class MockStreamingRunner {
@@ -44,7 +44,6 @@ function makeHome(siteId = 'site-a') {
   const siteDir = path.join(home, '.alga-psa-appliance', siteId);
   fs.mkdirSync(siteDir, { recursive: true });
   fs.writeFileSync(path.join(siteDir, 'kubeconfig'), 'fake');
-  fs.writeFileSync(path.join(siteDir, 'talosconfig'), 'fake');
   fs.writeFileSync(path.join(siteDir, 'node-ip'), '192.168.1.50');
   return home;
 }
@@ -92,6 +91,38 @@ test('runRepairRelease passes cleanup toggle through to the repair script', asyn
   assert.match(runner.calls[0].args.join(' '), /--skip-cleanup-workloads/);
 });
 
+test('appliance launcher collects a support bundle with just a kubeconfig', (t) => {
+  const home = makeHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const output = path.join(home, 'bundles');
+  fs.writeFileSync(path.join(home, 'kubectl'), `#!/usr/bin/env bash
+case "$*" in
+  *"get pods -o jsonpath"*) echo example-pod ;;
+  *"get pod example-pod"*) echo example-container ;;
+  *) echo "collected $*" ;;
+esac
+`, { mode: 0o755 });
+
+  execFileSync('ee/appliance/appliance', ['support-bundle', '--output-dir', output], {
+    env: {
+      ...process.env,
+      ALGA_APPLIANCE_HOME: path.join(home, '.alga-psa-appliance'),
+      ALGA_APPLIANCE_ASSET_ROOT: path.resolve('ee/appliance'),
+      PATH: `${home}${path.delimiter}${process.env.PATH}`,
+    },
+  });
+
+  const [file] = fs.readdirSync(output);
+  assert.match(file, /^site-a-support-bundle-.*\.tar\.gz$/);
+  const archive = path.join(output, file);
+  const entries = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' });
+  const directories = new Set(entries.split('\n').map((entry) => entry.split('/')[1]).filter(Boolean));
+  assert.deepEqual(directories, new Set(['cluster', 'logs', 'meta']));
+  assert.match(entries, /logs\/msp-example-pod-example-container\.log/);
+  const nodes = execFileSync('tar', ['-xOzf', archive, './cluster/nodes.txt'], { encoding: 'utf8' });
+  assert.match(nodes, /collected --kubeconfig .*site-a\/kubeconfig get nodes -o wide/);
+});
+
 test('CLI reset enforces force flag and invokes reset helper when confirmed', async () => {
   const runtime = makeTempRuntime({ resetCheck: true });
   const home = makeHome();
@@ -126,7 +157,6 @@ test('CLI fails fast when multiple site configs exist and --site-id is omitted',
   const secondSiteDir = path.join(home, '.alga-psa-appliance', 'site-b');
   fs.mkdirSync(secondSiteDir, { recursive: true });
   fs.writeFileSync(path.join(secondSiteDir, 'kubeconfig'), 'fake');
-  fs.writeFileSync(path.join(secondSiteDir, 'talosconfig'), 'fake');
 
   const result = await runCli(['status', '--asset-root', runtime], { HOME: home });
   assert.equal(result.code, 1);

@@ -24,9 +24,7 @@ import {
   bulkMergeTagsSchema,
   TaggedEntityType
 } from '../schemas/tagSchemas';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -85,7 +83,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -110,7 +108,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -161,7 +159,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -197,7 +195,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -248,7 +246,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -294,7 +292,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -310,28 +308,11 @@ export class ApiTagController extends ApiBaseController {
             throw error;
           }
 
-          // First remove all existing tags
-          const existingTags = await this.tagService.getTagsByEntity(
-            validatedData.entity_id,
-            validatedData.entity_type,
-            apiRequest.context!
-          );
-          
-          if (existingTags.length > 0) {
-            await this.tagService.untagEntity(
-              validatedData.entity_id,
-              validatedData.entity_type,
-              existingTags.map(t => t.tag_id),
-              apiRequest.context!
-            );
-          }
-
-          // Then add new tags
           const tagTexts = validatedData.tags.map((tag: any) => 
             typeof tag === 'string' ? tag : tag.tag_text
           );
           
-          const tags = await this.tagService.tagEntity(
+          const tags = await this.tagService.replaceEntityTags(
             validatedData.entity_id,
             validatedData.entity_type,
             tagTexts,
@@ -362,7 +343,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -409,7 +390,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -441,7 +422,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -490,7 +471,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -532,7 +513,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -576,7 +557,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -632,7 +613,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -676,7 +657,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -725,7 +706,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -770,7 +751,7 @@ export class ApiTagController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 

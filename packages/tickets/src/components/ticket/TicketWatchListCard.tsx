@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { AlertCircle, Eye, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { ContentCard } from '@alga-psa/ui/components';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -137,7 +138,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
   };
 
   const handleContactScopeChange = async (nextScope: string) => {
-    if (nextScope !== 'client' && nextScope !== 'all') {
+    if (nextScope !== 'client' && (nextScope !== 'all' || !onLoadAllContacts)) {
       return;
     }
 
@@ -285,10 +286,10 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
 
   const addButtonLabel =
     watcherAddMode === 'email'
-      ? t('watchList.addEmail', 'Add Email')
+      ? t('watchList.addEmail', 'Add email')
       : watcherAddMode === 'internal-user'
-        ? t('watchList.addUser', 'Add User')
-        : t('watchList.addContact', 'Add Contact');
+        ? t('watchList.addUser', 'Add user')
+        : t('watchList.addContact', 'Add contact');
 
   const getEntityBadgeLabel = (entityType: TicketWatchListEntry['entity_type']) => {
     if (entityType === 'user') {
@@ -307,14 +308,14 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
       id={id}
       collapsible
       defaultExpanded={watchList.length > 0}
-      title={t('watchList.title', 'Watch List')}
+      title={t('watchList.title', 'Watch list')}
       headerIcon={<Eye className="w-5 h-5" />}
       count={watchList.length}
     >
-      <div className="space-y-3">
+      <div className="space-y-block">
         {/* Add watcher section */}
         <Tabs value={watcherAddMode} onValueChange={(value) => handleModeChange(value)}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mx-6 px-6">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <TabsList className="gap-0 flex-1 min-w-max">
               <TabsTrigger value="client-contact" className="px-2 py-1 text-sm" disabled={isWatchListSaving}>
                 {t('watchList.tabs.contact', 'Contact')}
@@ -326,7 +327,8 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 {t('watchList.tabs.email', 'Email')}
               </TabsTrigger>
             </TabsList>
-            {watcherAddMode === 'client-contact' ? (
+            {/* "All contacts" reaches beyond the ticket's client, so it is offered only when the host wires its loader. */}
+            {watcherAddMode === 'client-contact' && onLoadAllContacts ? (
               <ViewSwitcher
                 currentView={contactScope}
                 onChange={(view) => void handleContactScopeChange(view)}
@@ -334,12 +336,13 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                   { value: 'client' as ContactScope, label: t('watchList.scope.ticketClient', 'Ticket client') },
                   { value: 'all' as ContactScope, label: t('watchList.scope.allContacts', 'All contacts') },
                 ]}
-                className="ml-auto h-7 text-xs flex-shrink-0"
+                size="sm"
+                className="ml-auto"
               />
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 mt-2">
+          <div className="flex items-center gap-toolbar mt-head">
               {watcherAddMode === 'client-contact' ? (
                 <ContactPicker
                   id={contactScope === 'all' ? `${id}-all-contacts-picker` : `${id}-contact-picker`}
@@ -413,17 +416,14 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 />
               ) : null}
 
-            <Button
+            <CreateButton
               id={addButtonAutomationId}
-              type="button"
+              label={addButtonLabel}
               onClick={handleAddCurrentMode}
               disabled={addButtonDisabled}
               size="sm"
-              variant="default"
               className="flex-shrink-0 ml-auto"
-            >
-              {addButtonLabel}
-            </Button>
+            />
           </div>
         </Tabs>
 
@@ -440,11 +440,11 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
             {t('watchList.empty', 'No watchers added.')}
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {watchList.map((entry) => (
               <div
                 key={entry.email}
-                className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
+                className="flex items-center gap-toolbar px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
               >
                 <Checkbox
                   checked={entry.active}

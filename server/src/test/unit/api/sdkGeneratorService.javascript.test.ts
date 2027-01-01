@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, afterAll, vi } from 'vitest';
 import { Script } from 'node:vm';
 import {
   SdkGeneratorService,
@@ -18,8 +18,11 @@ describe('SdkGeneratorService JavaScript SDK', () => {
   let sdk: GeneratedSdk;
 
   beforeAll(async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://psa.example.test');
     sdk = await SdkGeneratorService.generateJavaScriptSdk(config);
   });
+
+  afterAll(() => vi.unstubAllEnvs());
 
   it('emits JavaScript files that parse as CommonJS', () => {
     const jsFiles = Object.entries(sdk.files).filter(([filePath]) => filePath.endsWith('.js'));
@@ -33,7 +36,7 @@ describe('SdkGeneratorService JavaScript SDK', () => {
 
   it('keeps runtime values the old regex conversion destroyed', () => {
     const client = sdk.files['src/client.js'];
-    expect(client).toContain("config.baseUrl || 'https://algapsa.com'");
+    expect(client).toContain("config.baseUrl || 'https://psa.example.test'");
     expect(client).toContain('exports.AlgaPSAClient = AlgaPSAClient');
     // Multi-line object type annotations used to survive as `: {` fragments.
     expect(client).not.toContain(': {');

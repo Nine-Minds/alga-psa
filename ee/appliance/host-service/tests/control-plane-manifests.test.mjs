@@ -10,6 +10,10 @@ function readManifest(name) {
   return fs.readFileSync(path.join(manifestDir, name), 'utf8');
 }
 
+function readRepoFile(relativePath) {
+  return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+}
+
 test('T002 control-plane manifests define isolated namespace, workload, exposure, state, and scoped RBAC', () => {
   const kustomization = readManifest('kustomization.yaml');
   const namespace = readManifest('namespace.yaml');
@@ -76,4 +80,28 @@ test('T002 control-plane manifests define isolated namespace, workload, exposure
   assert.match(workload, /port: 8080\n\s+targetPort: setup-http/);
 
   assert.doesNotMatch(all, /namespace: alga-psa\b/);
+});
+
+test('T020 appliance workflow-worker values carry the appliance profile and the shared tenant-secret store', () => {
+  const values = readRepoFile('ee/appliance/flux/profiles/single-node/values/workflow-worker.single-node.yaml');
+
+  // Teams workflow action steps run on the workflow-runtime-v2 queue in this
+  // worker, and the appliance has no TEAMS_BOT_APP_* variables, so the bot
+  // credentials come from the tenant's selected Microsoft profile. That needs
+  // the appliance capability and read access to the shared secret store.
+  assert.match(values, /- name: DEPLOYMENT_PROFILE\n\s+value: appliance/);
+  assert.match(values, /- name: SECRET_FS_BASE_PATH\n\s+value: \/shared-tenant-secrets/);
+  assert.match(
+    values,
+    /extraVolumes:\n\s+- name: shared-tenant-secrets\n\s+hostPath:\n\s+path: \/var\/lib\/alga-appliance\/tenant-secrets\n\s+type: DirectoryOrCreate/
+  );
+  assert.match(
+    values,
+    /extraVolumeMounts:\n\s+- name: shared-tenant-secrets\n\s+mountPath: \/shared-tenant-secrets/
+  );
+
+  // The temporal-worker already has both and polls different queues.
+  const temporalWorker = readRepoFile('ee/appliance/flux/profiles/single-node/values/temporal-worker.single-node.yaml');
+  assert.match(temporalWorker, /deploymentProfile: appliance/);
+  assert.match(temporalWorker, /sharedTenantSecrets:\n\s+enabled: true/);
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 
 interface JourneyStep {
   stepName: string;
@@ -12,7 +12,7 @@ export function useJourneyTracking(
   journeyName: 'onboarding' | 'ticket_creation' | 'invoice_generation' | 'time_tracking' | 'report_creation',
   userId?: string
 ) {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const journeyIdRef = useRef<string | null>(null);
   const startTimeRef = useRef<number>(Date.now());
   const stepsCompletedRef = useRef<string[]>([]);

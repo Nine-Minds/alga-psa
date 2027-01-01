@@ -77,6 +77,18 @@ describe('app-wide search UI contracts', () => {
     expect(source).toContain('initialResult={result}');
   });
 
+  it('keeps filters, results and pagination inside the one page frame', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/app/msp/search/SearchPageClient.tsx'), 'utf8');
+    const frame = source.slice(source.indexOf('<ListPage\n'), source.indexOf('</ListPage>'));
+
+    // ListPage is at least as tall as the page. Content beside it would start below that height.
+    expect(source.match(/<ListPage[\s>]/g)).toHaveLength(1);
+    expect(source).toMatch(/return \(\s*<ListPage\s+id="app-search-page"/);
+    expect(frame).toContain('id="app-search-filter-chip-all"');
+    expect(frame).toContain('initialResult.results.map(renderResultRow)');
+    expect(frame).toContain("aria-label={t('search.paginationLabel')}");
+  });
+
   it('T129 debounces results-page input changes into router.replace URL updates', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/app/msp/search/SearchPageClient.tsx'), 'utf8');
 
@@ -347,10 +359,13 @@ describe('app-wide search UI contracts', () => {
 
   it('T192 /msp/search has no obvious serious/critical axe violations by static contract', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/app/msp/search/SearchPageClient.tsx'), 'utf8');
+    const searchInput = readFileSync(resolve(process.cwd(), '../packages/ui/src/components/SearchInput.tsx'), 'utf8');
 
     expect(source).toContain('role="region"');
     expect(source).toContain("aria-label={t('search.resultsRegionLabel')}");
-    expect(source).toContain('aria-hidden="true"');
+    expect(source).toContain("import { SearchInput } from '@alga-psa/ui/components/SearchInput'");
+    expect(source).toContain('<SearchInput');
+    expect(searchInput).toContain('aria-hidden="true"');
     expect(source).toContain('id="app-search-page-input"');
     expect(source).toContain("aria-label={t('search.filtersLabel')}");
     expect(source).toContain("aria-label={t('search.sortLabel')}");

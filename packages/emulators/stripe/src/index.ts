@@ -14,8 +14,30 @@ const stripeEmulator: EmulatorPackage<StripeEmulatorCore> = {
 
 export default stripeEmulator;
 export { stripeEmulator as emulator };
-export { StripeEmulatorCore, StripeWireError } from './core';
+export { StripeEmulatorCore, StripeWireError, toStripeAddress } from './core';
+export type { StripeAddress, StripeAddressInput, StripeBillingDetailsInput } from './core';
 export { signStripePayload, deliverEvent } from './notifier';
+export { OPERATIONS } from './operations';
+export type { StripeOperation } from './operations';
+export type { StripeErrorType, StripeEventObject } from './core';
+export type {
+  StripeConfirmationToken,
+  StripeMandate,
+  StripeMethodOutcome,
+  StripePaymentMethod,
+  StripeSavedMethodType,
+  StripeSetupIntent,
+} from './savedMethods';
+export type {
+  StripeApplicationFee,
+  StripeBalanceTransaction,
+  StripeCharge,
+  StripeDispute,
+  StripeDisputeStatus,
+  StripeFeeRefund,
+  StripeRefund,
+  StripeRefundStatus,
+} from './corrections';
 export type {
   StripeCheckoutSession,
   StripeCustomer,
@@ -23,3 +45,12 @@ export type {
   StripeEvent,
   WebhookDelivery,
 } from './core';
+export type {
+  StripeAccount,
+  StripeAccountController,
+  StripeAccountLink,
+  StripeAccountPresetState,
+  StripeAccountRequirements,
+  StripeCapability,
+  StripeLoginLink,
+} from './connect';

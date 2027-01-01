@@ -5,10 +5,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { PackageOpen } from 'lucide-react';
 import type { Asset } from '@alga-psa/types';
+import { Alert } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -68,6 +70,10 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
   const [photos, setPhotos] = useState<File[]>([]);
   const [result, setResult] = useState<ReceiveEquipmentActionData | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  // A client_mismatch refusal the server says can be resolved by an explicit transfer (details.transferable).
+  const [transferOffer, setTransferOffer] = useState<{ message: string } | null>(null);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
 
   const registryEntries = useAssetTypeRegistry(isOpen);
   const assetTypeOptions = useMemo(() => buildAssetTypeOptions(registryEntries, t, { includeUnknown: true }), [registryEntries, t]);
@@ -95,7 +101,15 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
     setDetails(emptyCustodyDetails());
     setPhotos([]);
     setResult(null);
+    setTransferOffer(null);
+    setTransferError(null);
   }, [isOpen]);
+
+  // Changing what is being received withdraws the offer: it applied to the previous selection.
+  useEffect(() => {
+    setTransferOffer(null);
+    setTransferError(null);
+  }, [mode, assetId, newItem.serial_number, newItem.asset_tag]);
 
   useEffect(() => {
     if (isOpen && !locationId && locations.length) {
@@ -133,13 +147,16 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
     Boolean(locationId) && custodyPhotosWithinLimit(photos) && (mode === 'existing' ? Boolean(assetId) : newItem.name.trim().length > 0);
 
   const id = `receive-equipment-${ticketId}`;
-  const submit = async (): Promise<DialogSubmitError | null> => {
+  const submit = async (transfer = false): Promise<DialogSubmitError | null> => {
+    if (!transfer) setTransferOffer(null);
+    setTransferError(null);
     const photoForm = new FormData();
     for (const file of photos) photoForm.append('photos', file);
 
     const outcome = custodyOutcome<ReceiveEquipmentActionData>(
       await receiveEquipment({
         ticket_id: ticketId,
+        ...(transfer ? { transfer_to_ticket_client: true } : {}),
         ...(mode === 'existing'
           ? { asset_id: assetId }
           : {
@@ -167,6 +184,10 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
       const message = outcome.messageKey
         ? t(outcome.messageKey, { defaultValue: outcome.message, ...(outcome.messageParams ?? {}) })
         : outcome.message;
+      if (outcome.code === 'client_mismatch' && outcome.details?.transferable === true && !transfer) {
+        // Refusal stays visible; the user may confirm the explicit transfer below.
+        setTransferOffer({ message });
+      }
       // Point the refusal at the control the user has to change.
       if (mode === 'existing') return { message, fieldId: `${id}-asset` };
       return { message };
@@ -176,6 +197,18 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
     void mutate(matchAssetCacheKeys([outcome.data.asset.asset_id, ticketId]));
     void mutate((key: unknown) => Array.isArray(key) && key[0] === 'custody');
     return null;
+  };
+
+  const confirmTransfer = async () => {
+    setTransferBusy(true);
+    try {
+      const failure = await submit(true);
+      if (failure) setTransferError(typeof failure === 'string' ? failure : failure.message);
+    } catch {
+      setTransferError(t('custody.errors.generic', { defaultValue: 'Something went wrong.' }));
+    } finally {
+      setTransferBusy(false);
+    }
   };
 
   return (
@@ -198,9 +231,25 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         isOpen={isOpen && !result}
         onClose={() => setIsOpen(false)}
         canSubmit={canSubmit}
-        onSubmit={submit}
+        onSubmit={() => submit(false)}
       >
-        <div className="flex gap-2">
+        {transferOffer ? (
+          <Alert id={`${id}-transfer-offer`} variant="warning">
+            <div className="space-y-2 text-sm">
+              <p>
+                {t('custody.receiveEquipment.transferPrompt', {
+                  defaultValue:
+                    "You can move this asset to this ticket's client and receive it. The asset's client changes and the change is recorded in its history. You need permission to update the asset.",
+                })}
+              </p>
+              {transferError ? <p id={`${id}-transfer-error`}>{transferError}</p> : null}
+              <Button id={`${id}-transfer-confirm`} type="button" size="sm" onClick={confirmTransfer} disabled={transferBusy}>
+                {t('custody.receiveEquipment.transferConfirm', { defaultValue: 'Transfer to this client and receive' })}
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
+        <div className="flex gap-toolbar">
           <Button
             id={`${id}-mode-existing`}
             type="button"
@@ -222,10 +271,13 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         </div>
 
         {mode === 'existing' ? (
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div>
               <Label htmlFor={`${id}-search`}>{t('custody.receiveEquipment.search', { defaultValue: 'Search client assets' })}</Label>
-              <Input id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <SearchInput id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)}
+                onClear={() => setSearch('')}
+                className="w-full text-sm"
+              />
             </div>
             <div>
               <Label htmlFor={`${id}-asset`}>{t('custody.receiveEquipment.asset', { defaultValue: 'Asset' })}</Label>
@@ -241,7 +293,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
             {(
               [
                 ['name', t('custody.receiveEquipment.fields.name', { defaultValue: 'Name' })],
@@ -300,7 +352,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         className="max-w-md"
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm">
               {t('custody.receiveEquipment.doneBody', {
                 defaultValue: '{{name}} ({{tag}}) is now in MSP custody.',
@@ -308,7 +360,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
                 tag: result?.asset.asset_tag ?? '',
               })}
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <DialogFooter>
               <Button id={`${id}-print-label`} type="button" variant="outline" onClick={() => setPrintOpen(true)}>
                 {t('custody.receiveEquipment.printLabel', { defaultValue: 'Print asset label' })}
               </Button>
@@ -323,7 +375,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
               <Button id={`${id}-close`} type="button" onClick={() => setIsOpen(false)}>
                 {t('custody.receiveEquipment.close', { defaultValue: 'Close' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

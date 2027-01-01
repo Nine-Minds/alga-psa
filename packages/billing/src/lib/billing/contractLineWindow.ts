@@ -1,3 +1,4 @@
+import { assignmentEndExclusive } from '@alga-psa/shared/billingClients/assignmentEndBoundary';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { addDaysToDateOnly, isValidDateOnly, toDateOnly } from './dateOnly';
@@ -30,8 +31,8 @@ export interface ContractLineBillingWindow {
 /**
  * Resolves the billing window for one contract line.
  *
- * The contract assignment window and the authored line window are both
- * half-open `[start, end)`, matching the canonical recurring service-period
+ * Assignment end dates include their last day; authored line ends are exclusive.
+ * Convert the assignment to `[start, end + 1 day)` before intersecting, matching the recurring service-period
  * materializer (`clipRecurringCandidatesToObligationBounds`), so the derived
  * engine path and the persisted path agree at the boundary. A null line bound
  * inherits the assignment bound. `inclusiveEnd` is the last billed day for
@@ -42,7 +43,7 @@ export function resolveContractLineBillingWindow(
   line: { start_date?: unknown; end_date?: unknown },
 ): ContractLineBillingWindow {
   const assignmentStart = normalizeContractLineDate(assignment.start_date);
-  const assignmentEnd = normalizeContractLineDate(assignment.end_date);
+  const assignmentEnd = assignmentEndExclusive(normalizeContractLineDate(assignment.end_date));
   const lineStart = normalizeContractLineDate(line.start_date);
   const lineEnd = normalizeContractLineDate(line.end_date);
 
@@ -120,7 +121,7 @@ export async function validateContractLineWindow(
     .first('cc.start_date', 'cc.end_date');
 
   const assignmentStart = normalizeContractLineDate(assignment?.start_date);
-  const assignmentEnd = normalizeContractLineDate(assignment?.end_date);
+  const assignmentEnd = assignmentEndExclusive(normalizeContractLineDate(assignment?.end_date));
 
   if (start && assignmentStart && start < assignmentStart) {
     return 'Line start date cannot be before the client contract starts.';

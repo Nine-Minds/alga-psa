@@ -2,9 +2,12 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   useBillingFrequencyOptions,
@@ -12,8 +15,22 @@ import {
   useFormatContractLineType,
 } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { resolveEffectiveBillingTiming } from '@shared/billingClients/contractLineTimingRule';
+import {
+  isSupportedContractCadenceFrequency,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import {
+  ClientCadenceFrequencyNotice,
+  useClientCadenceFrequencyIntentMessage,
+  useClientCadencePeriodRateLabel,
+  useFormatClientBillingCycle,
+  useUnsupportedContractCadenceFrequencyMessage,
+} from '../ClientCadenceFrequencyNotice';
+import {
+  templateLineClientCadenceIntent,
+  unsupportedContractCadenceTemplateFrequency,
+} from './templateLineFrequency';
 import { useTemplateMoney } from '../useTemplateMoney';
-import { TemplateAmountInput } from '../TemplateAmountInput';
 import {
   describeTemplateAmountField,
   editedAmount,
@@ -27,6 +44,11 @@ import type {
   ClientTemplateLineEditInput,
   ClientTemplateLinesView,
 } from '@alga-psa/billing/actions/contractWizardActions';
+import {
+  resolveLineHourlyMinutes,
+  wholeMinutes,
+} from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
+import { minorUnitsToTypedAmount, typedAmountToMinorUnits } from '../../../../lib/typedAmount';
 
 interface TemplateLinesStepProps {
   view: ClientTemplateLinesView | null;
@@ -34,6 +56,8 @@ interface TemplateLinesStepProps {
   loadError: string | null;
   edits: ClientTemplateLineEditInput[];
   onChange: (edits: ClientTemplateLineEditInput[]) => void;
+  /** The view's billing cycle is the billing profile's own, not the client's. */
+  fromBillingProfile?: boolean;
 }
 
 /**
@@ -42,6 +66,26 @@ interface TemplateLinesStepProps {
  * template line id) that are applied on top of the faithful clone. Anything
  * left untouched is copied from the template as-is.
  */
+/**
+ * What the cloned line will bill under: the template line's own value (an
+ * explicit 0 included), else the per-service template configuration's copy —
+ * the engine's precedence. A wizard-built template stores the terms per
+ * service and leaves the line null, so reading the line alone showed nothing.
+ * null means the services disagree and no single number is honest.
+ */
+function effectiveTemplateMinutes(
+  line: ClientTemplateLinesView['lines'][number],
+  field: 'minimum_billable_time' | 'round_up_to_nearest',
+): number | null {
+  return resolveLineHourlyMinutes(
+    line[field],
+    // A member that clones no hourly configuration — a standalone time pool on
+    // the line — projects null and states nothing about these terms. Counting
+    // it as "0 minutes" would make an unvarying line read as "varies".
+    line.services.map((service) => service[field]).filter((value) => value != null),
+  );
+}
+
 /** A template line keeps its own timing (cloned as-is); the wizard only displays it. */
 function useFormatTemplateLineTiming() {
   const { t } = useTranslation('msp/contracts');
@@ -51,7 +95,7 @@ function useFormatTemplateLineTiming() {
       : t('wizardReview.billingTiming.arrears', { defaultValue: 'In arrears' });
 }
 
-export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange }: TemplateLinesStepProps) {
+export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange, fromBillingProfile }: TemplateLinesStepProps) {
   const { t } = useTranslation('msp/contracts');
 
   if (isLoading) {
@@ -76,17 +120,16 @@ export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange 
     );
   }
 
-  return <TemplateLinesBody view={view} edits={edits} onChange={onChange} />;
+  return <TemplateLinesBody view={view} edits={edits} onChange={onChange} fromBillingProfile={fromBillingProfile} />;
 }
 
 function TemplateLinesBody({
   view,
   edits,
   onChange,
-}: {
+  fromBillingProfile = false,
+}: Pick<TemplateLinesStepProps, 'edits' | 'onChange' | 'fromBillingProfile'> & {
   view: ClientTemplateLinesView;
-  edits: ClientTemplateLineEditInput[];
-  onChange: (edits: ClientTemplateLineEditInput[]) => void;
 }) {
   const { t } = useTranslation('msp/contracts');
   const frequencyOptions = useBillingFrequencyOptions();
@@ -94,6 +137,18 @@ function TemplateLinesBody({
   const formatLineType = useFormatContractLineType();
   const formatTiming = useFormatTemplateLineTiming();
   const templateMoney = useTemplateMoney(view.template_currency);
+  const contractMoney = useTemplateMoney(view.currency_code);
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(view.client_billing_cycle);
+  // The shared intent message is English by construction; render it from the
+  // intent's status so a German reader gets a German sentence.
+  const intentMessage = useClientCadenceFrequencyIntentMessage();
+  const unsupportedContractCadenceMessage = useUnsupportedContractCadenceFrequencyMessage();
+  const formatCadenceName = useFormatClientBillingCycle();
+  // Contract cadence schedules only the supported frequencies, so the select
+  // offers only those: the rest would author a line with no service periods.
+  const contractCadenceFrequencyOptions = frequencyOptions.filter((option) =>
+    isSupportedContractCadenceFrequency(option.value),
+  );
 
   // Pre-fill required, unset member rates from the contract-currency catalog once
   // per (template, currency). They are real edits, so the server writes exactly
@@ -142,20 +197,25 @@ function TemplateLinesBody({
     const catalogPrefilled =
       edited != null && field.amount == null && field.catalog_amount != null && edited === field.catalog_amount;
     return (
-      <div className="space-y-1" key={idSuffix}>
+      <div className="space-y-fact" key={idSuffix}>
         <Label htmlFor={`tpl-amount-${idSuffix}`} className="text-xs">
           {label}
         </Label>
-        <TemplateAmountInput
+        <CurrencyInput
           id={`tpl-amount-${idSuffix}`}
-          currency={view.currency_code}
-          valueCents={edited ?? undefined}
+          currencyCode={view.currency_code}
+          min={0}
+          value={minorUnitsToTypedAmount(edited, view.currency_code)}
           placeholder={
             resolvedPlaceholder != null && field.amount != null
               ? templateMoney(resolvedPlaceholder).replace(/^\D+/, '')
-              : ''
+              : undefined
           }
-          onCommit={(cents) => onChange(withAmountEdit(edits, ref, cents))}
+          onChange={(amount) => {
+            const minor = amount === undefined ? undefined : typedAmountToMinorUnits(amount, view.currency_code);
+            // More decimals than the currency has: not taken, never rounded.
+            if (amount === undefined || minor !== undefined) onChange(withAmountEdit(edits, ref, minor));
+          }}
         />
         {showReference && (
           <p className="text-xs text-muted-foreground">
@@ -207,10 +267,10 @@ function TemplateLinesBody({
     ref.field.required || ref.field.template_amount != null || ref.field.amount != null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <div>
         <h3 className="text-lg font-semibold">
-          {t('wizardTemplateLines.title', { defaultValue: 'Template Lines' })}
+          {t('wizardTemplateLines.title', { defaultValue: 'Template lines' })}
         </h3>
         <p className="text-sm text-muted-foreground">
           {t('wizardTemplateLines.description', {
@@ -252,24 +312,35 @@ function TemplateLinesBody({
           (ref) => (ref.kind === 'line_base_rate' && line.line_type === 'Fixed') || ref.kind === 'line_overtime_rate',
         );
         const poolFields = lineFields.filter((ref) => ref.kind === 'bucket_overage_rate');
+        // A template line that bills on the client's schedule is charged once
+        // per CLIENT period whatever its own frequency says, so this step names
+        // the cycle instead of offering a frequency the engine ignores — and
+        // asks, before anything is written, when the two differ.
+        const templateFollowsClientSchedule = (line.cadence_owner ?? 'client') === 'client';
+        const followsClientSchedule =
+          templateFollowsClientSchedule && edit.divergent_frequency_resolution !== 'contract-cadence';
+        const cadenceIntent = templateLineClientCadenceIntent(line, view.client_billing_cycle, edit);
+        const unsupportedContractCadenceFrequency = unsupportedContractCadenceTemplateFrequency(line, edit);
+        const rateInContractCurrency = line.line_type !== 'Fixed' || lineRate == null ? null : contractMoney(lineRate);
         return (
-          <section key={lineId} className="space-y-4 rounded-md border p-4">
-            <div className="flex items-center justify-between gap-2">
+          <section key={lineId} className="space-y-field rounded-md border p-tile">
+            <div className="flex items-center justify-between gap-toolbar">
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
                 {formatLineType(line.line_type)}
               </span>
               {line.bucket_pool_count > 0 && (
                 <span className="text-xs text-muted-foreground">
                   {t('wizardTemplateLines.bucketPools', {
-                    defaultValue: '{{count}} bucket pool(s) copied from the template',
+                    defaultValue_one: '{{count}} bucket pool copied from the template',
+                    defaultValue_other: '{{count}} bucket pools copied from the template',
                     count: line.bucket_pool_count,
                   })}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+              <div className="space-y-label">
                 <Label htmlFor={`tpl-line-name-${lineId}`}>
                   {t('wizardTemplateLines.lineName', { defaultValue: 'Line name' })}
                 </Label>
@@ -279,21 +350,128 @@ function TemplateLinesBody({
                   onChange={(event) => patchLine(lineId, { line_name: event.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor={`tpl-line-frequency-${lineId}`}>
-                  {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
-                </Label>
-                <CustomSelect
-                  id={`tpl-line-frequency-${lineId}`}
-                  options={frequencyOptions}
-                  value={edit.billing_frequency ?? line.billing_frequency}
-                  onValueChange={(value: string) => patchLine(lineId, { billing_frequency: value })}
-                  placeholder={formatFrequency(line.billing_frequency)}
-                />
-              </div>
-              <div className="space-y-2">
+              {templateFollowsClientSchedule ? (
+                <div className="space-y-2">
+                  {!followsClientSchedule ? (
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {t('clientCadenceFrequency.contractCadenceLinesBill', {
+                        defaultValue: "Lines bill {{frequency}} on the contract's own schedule.",
+                        frequency: formatCadenceName(edit.billing_frequency ?? line.billing_frequency),
+                      })}
+                    </p>
+                  ) : cadenceIntent?.status === 'choice-required' ? (
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {fromBillingProfile
+                        ? t('clientCadenceFrequency.followsBillingProfile', {
+                            defaultValue: "Lines follow their billing profile's billing cycle ({{cycle}}).",
+                            cycle: formatCadenceName(cadenceIntent.clientCycle),
+                          })
+                        : t('clientCadenceFrequency.followsClientSchedule', {
+                            defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
+                            cycle: formatCadenceName(cadenceIntent.clientCycle),
+                          })}
+                    </p>
+                  ) : (
+                    <ClientCadenceFrequencyNotice
+                      clientBillingCycle={view.client_billing_cycle}
+                      fromBillingProfile={fromBillingProfile}
+                      pointerTarget="contract-lines-tab"
+                      automationId={`tpl-line-client-cadence-${lineId}`}
+                    />
+                  )}
+                  {cadenceIntent?.status === 'unsupported' && (
+                    <Alert variant="destructive" id={`tpl-line-frequency-unsupported-${lineId}`}>
+                      <AlertDescription>{intentMessage(cadenceIntent)}</AlertDescription>
+                    </Alert>
+                  )}
+                  {cadenceIntent?.status === 'choice-required' && (
+                    <div
+                      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
+                      data-automation-id={`tpl-line-frequency-choice-${lineId}`}
+                    >
+                      {!edit.divergent_frequency_resolution && (
+                        <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(cadenceIntent)}</p>
+                      )}
+                      {line.line_type === 'Fixed' && (
+                        <p className="text-sm">{t('divergentPresetFrequency.bundleRateScope', {
+                          defaultValue: 'Bundle rates exclude unit-priced services. Those services are charged separately on the selected schedule.',
+                        })}</p>
+                      )}
+                      <RadioGroup
+                        id={`tpl-line-frequency-resolution-${lineId}`}
+                        name={`tpl-line-frequency-resolution-${lineId}`}
+                        value={edit.divergent_frequency_resolution ?? ''}
+                        onChange={(value) =>
+                          patchLine(lineId, {
+                            divergent_frequency_resolution: value as DivergentFrequencyResolution,
+                          })
+                        }
+                        options={[
+                          {
+                            value: 'contract-cadence',
+                            label: rateInContractCurrency
+                              ? t('divergentPresetFrequency.contractCadenceWithRate', {
+                                  defaultValue: 'Bill bundle {{rate}} {{frequency}} on the contract’s own schedule',
+                                  rate: rateInContractCurrency,
+                                  frequency: formatCadenceName(cadenceIntent.authoredFrequency),
+                                })
+                              : t('divergentPresetFrequency.contractCadence', {
+                                  defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
+                                  frequency: formatCadenceName(cadenceIntent.authoredFrequency),
+                                }),
+                          },
+                          {
+                            value: 'client-period',
+                            label: rateInContractCurrency
+                              ? t('divergentPresetFrequency.clientPeriodWithRate', {
+                                  defaultValue: 'Bill bundle {{rate}} every {{cycle}} (client schedule)',
+                                  rate: rateInContractCurrency,
+                                  cycle: formatCadenceName(cadenceIntent.clientCycle),
+                                })
+                              : t('divergentPresetFrequency.clientPeriod', {
+                                  defaultValue: 'Bill every {{cycle}} (client schedule)',
+                                  cycle: formatCadenceName(cadenceIntent.clientCycle),
+                                }),
+                          },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-label">
+                  <Label htmlFor={`tpl-line-frequency-${lineId}`}>
+                    {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
+                  </Label>
+                  {/* The contract's own schedule honours this frequency, but
+                      materializes periods only for the ones it supports: a
+                      weekly line would never invoice, so the select offers
+                      only those and holds no unsupported stored value. */}
+                  <CustomSelect
+                    id={`tpl-line-frequency-${lineId}`}
+                    options={contractCadenceFrequencyOptions}
+                    value={unsupportedContractCadenceFrequency === null ? (edit.billing_frequency ?? line.billing_frequency) : ''}
+                    onValueChange={(value: string) => patchLine(lineId, { billing_frequency: value })}
+                    placeholder={
+                      unsupportedContractCadenceFrequency === null
+                        ? formatFrequency(line.billing_frequency)
+                        : t('clientCadenceFrequency.selectFrequencyPlaceholder', {
+                            defaultValue: 'Select billing frequency',
+                          })
+                    }
+                  />
+                  {unsupportedContractCadenceFrequency !== null && (
+                    <Alert variant="destructive" id={`tpl-line-contract-frequency-unsupported-${lineId}`}>
+                      <AlertDescription>
+                        {unsupportedContractCadenceMessage(unsupportedContractCadenceFrequency)}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+              <div className="space-y-label">
                 <Label htmlFor={`tpl-line-timing-${lineId}`}>
-                  {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing Timing' })}
+                  {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
                 </Label>
                 <p id={`tpl-line-timing-${lineId}`} className="text-sm">
                   {formatTiming(line)}
@@ -305,7 +483,14 @@ function TemplateLinesBody({
               renderAmount(
                 ref,
                 ref.kind === 'line_base_rate'
-                  ? t('wizardTemplateLines.fixedBaseRate', { defaultValue: 'Fixed base rate' })
+                  ? [
+                      t('wizardTemplateLines.fixedBaseRate', { defaultValue: 'Fixed base rate' }),
+                      // The amount is charged once per CLIENT period under client
+                      // cadence, so the label says which period that is.
+                      followsClientSchedule
+                        ? `(${clientPeriodRateLabel})`
+                        : '',
+                    ].filter(Boolean).join(' ')
                   : t('wizardTemplateLines.overtimeRate', { defaultValue: 'Overtime rate' }),
                 `${lineId}-${ref.kind}`,
               ),
@@ -319,51 +504,54 @@ function TemplateLinesBody({
             )}
 
             {line.line_type === 'Hourly' && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor={`tpl-line-min-${lineId}`}>
-                    {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
-                  </Label>
-                  <Input
-                    id={`tpl-line-min-${lineId}`}
-                    type="number"
-                    min="0"
-                    value={
-                      (edit.minimum_billable_time !== undefined
+              <div className="space-y-help">
+                <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+                  <div className="space-y-label">
+                    <Label htmlFor={`tpl-line-min-${lineId}`}>
+                      {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
+                    </Label>
+                    <NumericInput
+                      id={`tpl-line-min-${lineId}`}
+                      maxDecimals={0}
+                      min={0}
+                      placeholder={edit.minimum_billable_time === undefined && effectiveTemplateMinutes(line, 'minimum_billable_time') === null
+                        ? t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' })
+                        : undefined}
+                      value={(edit.minimum_billable_time !== undefined
                         ? edit.minimum_billable_time
-                        : line.minimum_billable_time) ?? ''
-                    }
-                    onChange={(event) =>
-                      patchLine(lineId, {
-                        minimum_billable_time: Math.max(0, Number(event.target.value) || 0),
-                      })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`tpl-line-round-${lineId}`}>
-                    {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
-                  </Label>
-                  <Input
-                    id={`tpl-line-round-${lineId}`}
-                    type="number"
-                    min="0"
-                    value={
-                      (edit.round_up_to_nearest !== undefined
+                        : effectiveTemplateMinutes(line, 'minimum_billable_time')) || undefined
+                      }
+                      onChange={(minutes) => patchLine(lineId, { minimum_billable_time: wholeMinutes(minutes) })}
+                    />
+                  </div>
+                  <div className="space-y-label">
+                    <Label htmlFor={`tpl-line-round-${lineId}`}>
+                      {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
+                    </Label>
+                    <NumericInput
+                      id={`tpl-line-round-${lineId}`}
+                      maxDecimals={0}
+                      min={0}
+                      placeholder={edit.round_up_to_nearest === undefined && effectiveTemplateMinutes(line, 'round_up_to_nearest') === null
+                        ? t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' })
+                        : undefined}
+                      value={(edit.round_up_to_nearest !== undefined
                         ? edit.round_up_to_nearest
-                        : line.round_up_to_nearest) ?? ''
-                    }
-                    onChange={(event) =>
-                      patchLine(lineId, {
-                        round_up_to_nearest: Math.max(0, Number(event.target.value) || 0),
-                      })
-                    }
-                  />
+                        : effectiveTemplateMinutes(line, 'round_up_to_nearest')) || undefined
+                      }
+                      onChange={(minutes) => patchLine(lineId, { round_up_to_nearest: wholeMinutes(minutes) })}
+                    />
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  {t('wizardTemplateLines.hourlyTermsZeroHint', {
+                    defaultValue: 'Enter 0 for no minimum or no rounding.',
+                  })}
+                </p>
               </div>
             )}
 
-            <div className="space-y-3">
+            <div className="space-y-field">
               {line.services.map((service) => {
                 const memberEdit = edit.services?.find((s) => s.service_id === service.service_id);
                 const memberFields = lineFields.filter((ref) => ref.service?.service_id === service.service_id);
@@ -384,27 +572,23 @@ function TemplateLinesBody({
                       : t('wizardTemplateLines.serviceRate', { defaultValue: 'Service rate' });
                 const extraFields = memberFields.filter((ref) => ref.kind !== 'member_rate' && hasSlot(ref));
                 return (
-                  <div key={service.service_id} className="space-y-3">
-                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_120px_180px]">
-                      <div className="pt-6 text-sm font-medium">{service.service_name}</div>
-                      <div className="space-y-1">
+                  <div key={service.service_id} className="space-y-field">
+                    <div className="grid grid-cols-1 items-start gap-block md:grid-cols-[1fr_120px_180px]">
+                      <div className="space-y-label">
+                        {/* The empty label line puts the name on the line of the fields beside it. */}
+                        <span aria-hidden="true" className="hidden text-xs md:inline">&nbsp;</span>
+                        <p className="flex min-h-control items-center text-sm font-medium">{service.service_name}</p>
+                      </div>
+                      <div className="space-y-label">
                         <Label htmlFor={`tpl-qty-${lineId}-${service.service_id}`} className="text-xs">
                           {t('wizardTemplateLines.quantity', { defaultValue: 'Quantity' })}
                         </Label>
-                        <Input
+                        <NumericInput
                           id={`tpl-qty-${lineId}-${service.service_id}`}
-                          type="number"
-                          min="0"
-                          value={
-                            (memberEdit?.quantity !== undefined ? memberEdit.quantity : service.quantity) ?? ''
-                          }
-                          onChange={(event) =>
-                            patchServiceQuantity(
-                              lineId,
-                              service.service_id,
-                              Math.max(0, Number(event.target.value) || 0),
-                            )
-                          }
+                          maxDecimals={0}
+                          min={0}
+                          value={memberEdit?.quantity !== undefined ? memberEdit.quantity : service.quantity}
+                          onChange={(quantity) => patchServiceQuantity(lineId, service.service_id, quantity ?? 0)}
                         />
                       </div>
                       <div>
@@ -421,10 +605,10 @@ function TemplateLinesBody({
                       </div>
                     </div>
                     {extraFields.length > 0 && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_120px_180px]">
+                      <div className="grid grid-cols-1 gap-block md:grid-cols-[1fr_120px_180px]">
                         <div />
                         <div />
-                        <div className="space-y-3">
+                        <div className="space-y-block">
                           {extraFields.map((ref) =>
                             renderAmount(
                               ref,
@@ -443,7 +627,7 @@ function TemplateLinesBody({
             </div>
 
             {poolFields.filter(hasSlot).length > 0 && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-block md:grid-cols-2">
                 {poolFields.filter(hasSlot).map((ref) =>
                   renderAmount(
                     ref,
@@ -460,6 +644,30 @@ function TemplateLinesBody({
   );
 }
 
+/**
+ * The two terms as the review states them, in the same words the quick-add
+ * preset row uses: "Min 30 min · Rounds to 10 min", an explicit 0 as "No
+ * minimum" / "No rounding", and services that disagree as "Varies by service".
+ */
+function templateHourlyTermsSummary(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  minutes: { minimum: number | null; roundUp: number | null },
+): string {
+  const varies = () =>
+    t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' });
+  const minimum = minutes.minimum === null
+    ? varies()
+    : minutes.minimum === 0
+      ? t('addLines.hourlyConfig.summaryNoMinimum', { defaultValue: 'No minimum' })
+      : t('addLines.hourlyConfig.summaryMinimum', { defaultValue: 'Min {{count}} min', count: minutes.minimum });
+  const rounding = minutes.roundUp === null
+    ? varies()
+    : minutes.roundUp === 0
+      ? t('addLines.hourlyConfig.summaryNoRounding', { defaultValue: 'No rounding' })
+      : t('addLines.hourlyConfig.summaryRounding', { defaultValue: 'Rounds to {{count}} min', count: minutes.roundUp });
+  return `${minimum} · ${rounding}`;
+}
+
 /** Compact read-only summary used on the review step in template mode. */
 export function TemplateLinesReview({
   view,
@@ -472,7 +680,21 @@ export function TemplateLinesReview({
   const formatFrequency = useFormatBillingFrequency();
   const formatLineType = useFormatContractLineType();
   const formatTiming = useFormatTemplateLineTiming();
+  const formatClientBillingCycle = useFormatClientBillingCycle();
   const money = useTemplateMoney(view.currency_code);
+  // What each line will actually bill on: the client's cycle for a line that
+  // follows the client schedule, the authored frequency only where it is read.
+  const billedCadence = (
+    line: ClientTemplateLinesView['lines'][number],
+    edit?: ClientTemplateLineEditInput,
+  ): string => {
+    const followsClientSchedule =
+      (line.cadence_owner ?? 'client') === 'client' && edit?.divergent_frequency_resolution !== 'contract-cadence';
+    if (followsClientSchedule && view.client_billing_cycle) {
+      return formatClientBillingCycle(view.client_billing_cycle);
+    }
+    return formatFrequency(edit?.billing_frequency ?? line.billing_frequency);
+  };
   const refsByLine = new Map<string, TemplateAmountFieldRef[]>();
   for (const ref of listTemplateAmountFields(view)) {
     const list = refsByLine.get(ref.line.template_line_id) ?? [];
@@ -480,18 +702,18 @@ export function TemplateLinesReview({
     refsByLine.set(ref.line.template_line_id, list);
   }
   return (
-    <div className="space-y-3">
+    <div className="space-y-head">
       <h3 className="text-base font-semibold">
         {t('wizardTemplateLines.reviewTitle', { defaultValue: 'Lines created from the template' })}
       </h3>
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-board-card text-sm">
         {view.lines.map((line) => {
           const edit = edits.find((e) => e.template_line_id === line.template_line_id);
           return (
-            <li key={line.template_line_id} className="rounded-md border p-3">
+            <li key={line.template_line_id} className="rounded-md border p-tile">
               <div className="font-medium">{edit?.line_name ?? line.line_name}</div>
               <div className="text-muted-foreground">
-                {formatLineType(line.line_type)} · {formatFrequency(edit?.billing_frequency ?? line.billing_frequency)} · {formatTiming(line)}
+                {formatLineType(line.line_type)} · {billedCadence(line, edit)} · {formatTiming(line)}
               </div>
               <div className="text-muted-foreground">
                 {line.services
@@ -516,6 +738,20 @@ export function TemplateLinesReview({
                     {describeTemplateAmountField(t, ref)}: {money(amount as number)}
                   </div>
                 ))}
+              {/* The terms the cloned line will bill time under, always stated:
+                  the line's own value, else the template's per-service copy. */}
+              {line.line_type === 'Hourly' && (
+                <div className="text-muted-foreground" id={`tpl-line-review-hourly-${line.template_line_id}`}>
+                  {templateHourlyTermsSummary(t, {
+                    minimum: edit?.minimum_billable_time !== undefined
+                      ? edit.minimum_billable_time
+                      : effectiveTemplateMinutes(line, 'minimum_billable_time'),
+                    roundUp: edit?.round_up_to_nearest !== undefined
+                      ? edit.round_up_to_nearest
+                      : effectiveTemplateMinutes(line, 'round_up_to_nearest'),
+                  })}
+                </div>
+              )}
             </li>
           );
         })}

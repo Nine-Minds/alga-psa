@@ -4,6 +4,8 @@ import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { IHourBlock } from '@alga-psa/types';
 import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { Temporal } from '@js-temporal/polyfill';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import { getDefaultCreditExpirationNotificationDays } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 
 export interface ExpiringHourBlocksNotificationJobData extends Record<string, unknown> {
   tenantId: string;
@@ -46,15 +48,12 @@ export async function expiringHourBlocksNotificationHandler(
       const defaultSettings = await tenantScopedTable(knex, 'default_billing_settings', tenantId)
         .first();
 
-      if (!defaultSettings || !defaultSettings.credit_expiration_notification_days) {
+      const notificationThresholds: number[] | null | undefined = defaultSettings
+        ? defaultSettings.credit_expiration_notification_days
+        : getDefaultCreditExpirationNotificationDays();
+
+      if (!notificationThresholds || !notificationThresholds.length) {
         console.log('No notification thresholds configured, skipping hour block notifications');
-        return;
-      }
-
-      const notificationThresholds: number[] = defaultSettings.credit_expiration_notification_days;
-
-      if (!notificationThresholds.length) {
-        console.log('Empty notification thresholds array, skipping hour block notifications');
         return;
       }
 
@@ -83,7 +82,10 @@ async function processNotificationsForThreshold(
   const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
   const targetDate = Temporal.PlainDate.from(today).add({ days: daysBeforeExpiration }).toString();
 
-  let query = (tenantScopedTable(knex, 'hour_blocks', tenant) as Knex.QueryBuilder<IHourBlock, IHourBlock[]>)
+  // Activation stores the successor immediately, but ownership changes only on its start date.
+  // Use the same tenant-business-date owner as the portal and prepaid balance alerts.
+  let query = (tenantScopedTable(knex, 'hour_blocks as hb', tenant) as Knex.QueryBuilder<IHourBlock, IHourBlock[]>)
+    .select('hb.*', knex.raw('? as contract_line_id', [blockOwnerAtDate(knex, tenant, today, 'contract_line_id')]))
     .where('status', 'active')
     .whereNotNull('expiration_date')
     .where('remaining_minutes', '>', 0)

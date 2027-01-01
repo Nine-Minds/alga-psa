@@ -1,10 +1,12 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { coManagedAttachmentParent, isRegisteredAttachmentThreadKind } from './attachmentParent';
 import { assertCoManagedAttachmentPath } from './attachmentStoragePath';
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isCoManagedLifecycleError, assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
-import { commentAudienceSql, isCommentAudienceVisible, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceSql, type CommentAudience } from '@alga-psa/shared/lib/commentAudience';
+import { isContentAudienceVisible } from '@alga-psa/shared/lib/contentAudience';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { withCoManagedCustomerTicket } from './customerWork';
 import { snapshotCoManagedSessionActor, assertCoManagedSessionUnexpired, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
@@ -67,7 +69,8 @@ async function withComment<T>(db: Knex, actor: CoManagedSessionActor, resource: 
       const query = owner.table('comments as c').where({ 'c.comment_id': comment.commentId, 'c.thread_id': comment.threadId, 'c.ticket_id': resource.id });
       owner.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { on: join => join.andOn('t.ticket_id', '=', 'c.ticket_id') });
       owner.tenantJoin(query, 'comments as root', 't.root_comment_id', 'root.comment_id', { on: join => join.andOn('root.thread_id', '=', 't.thread_id').andOn('root.ticket_id', '=', 't.ticket_id') });
-      query.where('c.publish_state', 'published').where('root.publish_state', 'published');
+      query.where('c.publish_state', 'published').where('root.publish_state', 'published')
+        .whereRaw('?', [mainStreamThreadSql(trx, 't')]);
       const row = await query.whereNull('c.deleted_at').forShare('c', 't', 'root')
         .select('c.*', { audience: commentAudienceSql(trx, 't', 'root', 'c') }).first();
       if (!row || (foreign && !['requester', 'shared_it'].includes(row.audience))) deny();
@@ -153,6 +156,7 @@ export interface CoManagedAttachmentTransferContext {
   comment: CoManagedCommentReference; audience: CommentAudience; action: 'update'; draftOperationId?: string;
   assertWriteAuthority: () => Promise<void>;
 }
+// LEVERAGE: pattern conversation-file-engine — the owner-qualified engine in packages/conversations (files/transfer.ts) is the second instance of this reserve/upload/ready transfer; converge later.
 export async function transferAuthorizedCoManagedAttachment(db: Knex, inputActor: { tenant: string; userId: string },
   inputResource: CoManagedSharedResource, input: CoManagedAttachmentUpload,
   withAuthority: <T>(work: (context: CoManagedAttachmentTransferContext) => Promise<T>) => Promise<T>,
@@ -253,7 +257,7 @@ export async function listPublishedCoManagedAttachments(context: CoManagedAttach
   const rows = await visibleAttachmentQuery(context).where('status', 'ready').forShare().orderBy('created_at').orderBy('attachment_id');
   return rows.map((row: any) => summary(row, context.audience));
 }
-/** Internal portable-source projection under already-retained customer read
+/** Internal AMP-source projection under already-retained customer read
  * admission. It grants no authority and never reads a foreign private store. */
 export async function listPublishedCoManagedAttachmentSources(context: CoManagedAttachmentReadContext) {
   if (!context.trx.isTransaction || context.comment.storeTenant !== context.resource.tenant) deny();
@@ -265,13 +269,13 @@ export async function listPublishedCoManagedAttachmentSources(context: CoManaged
 }
 /** The one access decision for reading a file's bytes, behind both the MSP route
  * and the portal route. Order: transaction + id shape, the shared audience
- * predicate (`isCommentAudienceVisible`, no second predicate), the visible-draft
+ * predicate (`isContentAudienceVisible`, no second predicate), the visible-draft
  * rule (an unpublished draft's files never resolve), the storage-path assertion,
  * then — after transport, in `readPublishedCoManagedAttachment` — size and hash. */
 function audienceReadable(context: CoManagedAttachmentReadContext): boolean {
   // LEVERAGE: friction audience-reader-from-tenant — this context carries a reader tenant + requester flag, so a seat
-  // technician arriving here would read as staff; S18 passes the resolved CommentAudienceReader through instead.
-  return isCommentAudienceVisible(context.audience, { tenant: context.comment.storeTenant },
+  // technician arriving here would read as staff; S18 passes the resolved ContentAudienceReader through instead.
+  return isContentAudienceVisible(context.audience, { tenant: context.comment.storeTenant },
     { kind: context.reader.requester ? 'requester' : 'staff', tenant: context.reader.tenant });
 }
 export async function resolveAttachmentAccess(context: CoManagedAttachmentReadContext, attachmentId: string) {

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { generateUUID } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -44,7 +45,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failures, setFailures] = useState<Array<{ ticketId: string } & BulkHandoffFailure>>([]);
   // One key per opening of the dialog: submitting the same selection again (a lost response) replays each ticket's receipt.
-  const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+  const [submissionId, setSubmissionId] = useState(() => generateUUID());
   const ticketIds = useMemo(() => tickets.map((ticket) => ticket.ticket_id), [tickets]);
   const ticketIdKey = ticketIds.join(',');
   const toClientIt = direction === 'client_it';
@@ -54,7 +55,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
     setNote('');
     setTechnicianId('');
     setFailures([]);
-    setSubmissionId(crypto.randomUUID());
+    setSubmissionId(generateUUID());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on opening only; the selection may shrink while open
   }, [isOpen]);
 
@@ -146,7 +147,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
       title={title}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`${id}-bulk-handoff-cancel`} type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -157,12 +158,12 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
       )}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {failures.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.handoff.failedItemsHeading', 'The following tickets could not be handed over:')}</p>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-head space-y-fact">
                   {failures.map((failure) => (
                     <li key={failure.ticketId}>
                       <span className="font-medium">{labelOf(failure.ticketId)}</span>: {failure.message}

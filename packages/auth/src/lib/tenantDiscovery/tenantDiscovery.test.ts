@@ -41,6 +41,7 @@ const {
   CLIENT_TENANT_DISCOVERY_PROFILE,
   INTERNAL_TENANT_DISCOVERY_PROFILE,
   TENANT_DISCOVERY_GENERIC_MESSAGE,
+  TENANT_DISCOVERY_LIMITED_MESSAGE,
   buildTenantSignInLink,
   requestTenantSignInLinks,
 } = await import('./index');
@@ -163,11 +164,56 @@ describe('tenant discovery engine', () => {
       expect(new URL(sendMock.mock.calls[0][1][0].loginUrl).searchParams.has('callbackUrl')).toBe(false);
     });
 
-    describe('one generic response for every outcome', () => {
-      it('rate limited', async () => {
+    describe('spent budget', () => {
+      const LIMITED = { success: false, message: TENANT_DISCOVERY_LIMITED_MESSAGE, status: 'rate_limited', retryAfterMinutes: 10 };
+
+      it('returns rate_limited with retry minutes (rounded up, min 1, fallback 15) and does no lookup and no send', async () => {
+        limitMock.mockResolvedValue({ success: false, msBeforeNext: 600_000 });
+        expect(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'dual@example.com')).toEqual(LIMITED);
         limitMock.mockResolvedValue({ success: false, msBeforeNext: 1000 });
-        expect(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'dual@example.com')).toEqual(GENERIC);
+        expect(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'dual@example.com')).toMatchObject({ retryAfterMinutes: 1 });
+        limitMock.mockResolvedValue({ success: false });
+        expect(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'dual@example.com')).toMatchObject({ retryAfterMinutes: 15 });
         expect(sendMock).not.toHaveBeenCalled();
+        expect(whereCalls).toEqual([]);
+        expect(resolveBaseMock).not.toHaveBeenCalled();
+      });
+
+      it('enumeration check: known and unknown addresses get an identical limited result; precondition is not consulted', async () => {
+        limitMock.mockResolvedValue({ success: false, msBeforeNext: 600_000, remainingPoints: 0 });
+        userRows = [{ tenant: 't-a', client_name: 'Acme MSP' }];
+        const known = await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'known@example.com');
+        userRows = [];
+        const precondition = vi.fn(async () => false);
+        const unknown = await requestTenantSignInLinks({ ...CLIENT_TENANT_DISCOVERY_PROFILE, precondition }, deps, 'nobody@example.com');
+        expect(JSON.stringify(known)).toBe(JSON.stringify(unknown));
+        expect(known).toEqual(LIMITED);
+        expect(precondition).not.toHaveBeenCalled();
+      });
+
+      it('an empty email is generic, never limited', async () => {
+        limitMock.mockResolvedValue({ success: false, msBeforeNext: 600_000 });
+        expect(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, '   ')).toEqual(GENERIC);
+        expect(limitMock).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('one generic response for every other outcome', () => {
+      it('all non-limited outcomes are byte-identical', async () => {
+        const outcomes: unknown[] = [];
+        outcomes.push(await requestTenantSignInLinks({ ...CLIENT_TENANT_DISCOVERY_PROFILE, precondition: async () => false }, deps, 'a@example.com'));
+        userRows = [];
+        outcomes.push(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'b@example.com'));
+        userRows = [{ tenant: 't-a', client_name: 'Acme MSP' }];
+        outcomes.push(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'c@example.com'));
+        sendMock.mockRejectedValueOnce(new Error('smtp down'));
+        outcomes.push(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'd@example.com'));
+        dbShouldThrow = true;
+        outcomes.push(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'e@example.com'));
+        limitMock.mockRejectedValueOnce(new Error('limiter'));
+        outcomes.push(await requestTenantSignInLinks(INTERNAL_TENANT_DISCOVERY_PROFILE, deps, 'f@example.com'));
+        expect(new Set(outcomes.map((o) => JSON.stringify(o))).size).toBe(1);
+        expect(outcomes[0]).toEqual(GENERIC);
       });
 
       it('precondition fails (client contact gate)', async () => {

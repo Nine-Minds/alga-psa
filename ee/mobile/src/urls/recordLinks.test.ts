@@ -23,4 +23,12 @@ describe("recordLinks behaviour (mobile copy)", () => {
       projectId: "p1",
     });
   });
+
+  it("round-trips a catalog product", () => {
+    expect(recordPath("product", "svc-1")).toBe("/msp/inventory/stock?productId=svc-1");
+    expect(matchRecordPath(recordUrl("product", "svc-1", "https://x.test/"))).toEqual({
+      entityType: "product",
+      id: "svc-1",
+    });
+  });
 });

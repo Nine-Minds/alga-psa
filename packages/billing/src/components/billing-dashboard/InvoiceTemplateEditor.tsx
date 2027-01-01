@@ -11,9 +11,13 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert'; // Impo
 import { getInvoiceTemplate, saveInvoiceTemplate } from '@alga-psa/billing/actions/invoiceTemplates'; // Correct function name
 import { IInvoiceTemplate } from '@alga-psa/types';
 import BackNav from '@alga-psa/ui/components/BackNav'; // Import BackNav
+import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
+import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
 import { Editor } from '@monaco-editor/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { DesignerVisualWorkspace } from '../invoice-designer/DesignerVisualWorkspace';
+import { DESIGNER_AREA_MIN_HEIGHT } from '../invoice-designer/designerArea';
 import { useInvoiceDesignerStore } from '../invoice-designer/state/designerStore';
 import {
   exportWorkspaceToTemplateAst,
@@ -22,6 +26,7 @@ import {
 } from '../invoice-designer/ast/workspaceAst';
 import { TEMPLATE_AST_VERSION } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 
 interface InvoiceTemplateEditorProps {
   templateId: string | null; // null indicates a new template
@@ -34,6 +39,10 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
   const templateId = requestedTemplateId ?? createdTemplateId;
   const { t } = useTranslation('msp/invoicing');
   const { formatDate } = useFormatters();
+  const focus = useDesignerFocusPreference('invoice_layout');
+  // In focus mode every level between the card and the designer shell passes the
+  // remaining height down, so the shell fills the window instead of a fixed budget.
+  const fillHeight = focus.isFocused ? 'flex min-h-0 flex-1 flex-col' : '';
   const router = useRouter();
   const searchParams = useSearchParams();
   const [template, setTemplate] = useState<Partial<IInvoiceTemplate> | null>(null);
@@ -44,6 +53,14 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
   const [editorHeight, setEditorHeight] = useState<string | number>('320px');
   const [editorTab, setEditorTab] = useState<'visual' | 'code'>('visual');
   const [visualWorkspaceTab, setVisualWorkspaceTab] = useState<'design' | 'transforms' | 'preview'>('design');
+  // In the normal layout the Design view takes the room left under the header, so it ends
+  // where the page ends and nothing scrolls.
+  const designerAreaRef = useRef<HTMLDivElement>(null);
+  const designerAreaHeight = useFitToAvailableHeight(designerAreaRef, {
+    enabled: !focus.isFocused && editorTab === 'visual' && visualWorkspaceTab === 'design',
+    minHeight: DESIGNER_AREA_MIN_HEIGHT,
+  });
+  const designerFills = focus.isFocused || designerAreaHeight !== null;
   const designerLoadWorkspace = useInvoiceDesignerStore((state) => state.loadWorkspace);
   const designerResetWorkspace = useInvoiceDesignerStore((state) => state.resetWorkspace);
   const designerExportWorkspace = useInvoiceDesignerStore((state) => state.exportWorkspace);
@@ -180,7 +197,8 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
     return () => {
       window.removeEventListener('resize', calculateHeight);
     };
-  }, [isLoading]); // Recalculate if loading state changes (might affect layout)
+    // Focus mode moves the editor up the window, so its height is recomputed too.
+  }, [isLoading, focus.isFocused]);
 
 
   const handleSave = async () => {
@@ -287,31 +305,57 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
   // Removed the old top-level error display
   // The loading state is now handled by disabling UI elements within the Card below.
 
-  // One compact header row (title, name, status, actions) leaves the rest of the
+  // The heading row and one row of fields leave the rest of the
   // window to the designer, so the page itself never needs to scroll while editing.
   return (
-    <Card>
-       <CardHeader className="pb-3">
-         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-           <BackNav>
-             {t('templateEditor.actions.back', {
-               defaultValue: 'Back to Invoice Layouts',
-             })}
-           </BackNav>
-           <h2 className="text-lg font-semibold">
-             {isNewTemplate
-               ? t('templateEditor.titles.create', {
-                 defaultValue: 'Create New Invoice Layout',
-               })
-               : t('templateEditor.titles.edit', {
-                 name: template?.name || templateId,
-                 defaultValue: 'Edit Layout: {{name}}',
-               })}
-           </h2>
-           <div className="flex min-w-[260px] flex-1 items-center gap-2">
+    <DesignerFocusSurface
+      id="invoice-template-editor-surface"
+      focused={focus.isFocused}
+      onFocusedChange={focus.setFocused}
+      focusedClassName="p-card"
+    >
+    <RecordHeading
+      back={<BackNav href="/msp/billing?tab=invoice-templates" backTo="invoiceLayouts" />}
+      title={isNewTemplate
+        ? t('templateEditor.titles.create', {
+          defaultValue: 'Create new invoice layout',
+        })
+        : t('templateEditor.titles.edit', {
+          name: template?.name || templateId,
+          defaultValue: 'Edit layout: {{name}}',
+        })}
+      crumb={template?.name || null}
+      badges={(
+        <span className="text-xs text-muted-foreground" aria-live="polite" id="template-save-status">
+          {template?.updated_at
+            ? t('templateEditor.fields.savedAt', {
+              defaultValue: 'Saved {{time}}',
+              time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
+            })
+            : t('templateEditor.fields.notSaved', { defaultValue: 'Not saved yet' })}
+        </span>
+      )}
+      actions={(
+        <>
+          <DesignerFocusToggle id="invoice-template-editor-focus-toggle" />
+          <Button id="cancel-template-edit-button" variant="outline" onClick={handleBack} disabled={isLoading}>
+            {t('templateEditor.actions.close', { defaultValue: 'Close' })}
+          </Button>
+          <Button id="save-template-button" onClick={handleSave} disabled={isLoading}>
+            {isLoading
+              ? t('common:actions.saving')
+              : t('templateEditor.actions.save', { defaultValue: 'Save template' })}
+          </Button>
+        </>
+      )}
+    />
+    <Card className={fillHeight || undefined}>
+       <CardHeader className="shrink-0">
+         <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">
+           <div className="flex min-w-[260px] flex-1 items-center gap-toolbar">
              <label htmlFor="templateName" className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]">
                {t('templateEditor.fields.templateName', {
-                 defaultValue: 'Template Name',
+                 defaultValue: 'Template name',
                })}
              </label>
              <Input
@@ -323,24 +367,6 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
                containerClassName="flex-1"
              />
            </div>
-           <div className="flex items-center gap-2">
-             <span className="text-xs text-muted-foreground" aria-live="polite" id="template-save-status">
-               {template?.updated_at
-                 ? t('templateEditor.fields.savedAt', {
-                   defaultValue: 'Saved {{time}}',
-                   time: formatDate(template.updated_at, { dateStyle: 'medium', timeStyle: 'short' }),
-                 })
-                 : t('templateEditor.fields.notSaved', { defaultValue: 'Not saved yet' })}
-             </span>
-             <Button id="cancel-template-edit-button" variant="outline" onClick={handleBack} disabled={isLoading}>
-               {t('templateEditor.actions.close', { defaultValue: 'Close' })}
-             </Button>
-             <Button id="save-template-button" onClick={handleSave} disabled={isLoading}>
-               {isLoading
-                 ? t('templateEditor.actions.saving', { defaultValue: 'Saving...' })
-                 : t('templateEditor.actions.save', { defaultValue: 'Save Template' })}
-             </Button>
-           </div>
          </div>
          {error && (
            <Alert variant="destructive" className="mt-2" id="template-editor-error-alert">
@@ -348,8 +374,12 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </Alert>
          )}
        </CardHeader>
-       <CardContent className="pt-0">
-           <Tabs value={editorTab} onValueChange={(value) => setEditorTab(value as 'visual' | 'code')}>
+       <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+           <Tabs
+             value={editorTab}
+             onValueChange={(value) => setEditorTab(value as 'visual' | 'code')}
+             className={fillHeight || undefined}
+           >
              <TabsList>
                <TabsTrigger value="visual" data-automation-id="invoice-template-editor-visual-tab">
                  {t('templateEditor.tabs.visual', { defaultValue: 'Visual' })}
@@ -358,17 +388,26 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
                  {t('templateEditor.tabs.code', { defaultValue: 'Code' })}
                </TabsTrigger>
              </TabsList>
-             <TabsContent value="visual" className="pt-3">
-               <div className="border rounded overflow-hidden bg-card" id="invoice-template-visual-designer">
+             <TabsContent value="visual" className={`pt-block ${fillHeight}`.trim()}>
+               <div
+                 ref={designerAreaRef}
+                 className={`border rounded overflow-hidden bg-card ${designerFills ? 'flex min-h-0 flex-1 flex-col' : ''}`.trim()}
+                 style={designerAreaHeight === null ? undefined : { height: designerAreaHeight }}
+                 id="invoice-template-visual-designer"
+               >
                    <DesignerVisualWorkspace
                      previewPaused={isLoading}
                      visualWorkspaceTab={visualWorkspaceTab}
                      onVisualWorkspaceTabChange={setVisualWorkspaceTab}
+                     fillHeight={designerFills}
                    />
                  </div>
              </TabsContent>
-             <TabsContent value="code" className="pt-3">
-               <Alert variant="info" className="mb-3" data-automation-id="invoice-template-editor-code-readonly-alert">
+             <TabsContent
+               value="code"
+               className={`pt-block ${focus.isFocused ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+             >
+               <Alert variant="info" className="mb-block" data-automation-id="invoice-template-editor-code-readonly-alert">
                  <AlertDescription>
                    {t('templateEditor.alerts.codeReadonly', {
                      defaultValue: 'Code view is generated from the Visual workspace and is read-only.',
@@ -380,7 +419,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
                    defaultValue: 'Template AST (JSON)',
                  })}
                </label>
-               <div ref={editorContainerRef} className="mt-1 border rounded-md overflow-hidden">
+               <div ref={editorContainerRef} className="mt-label border rounded-md overflow-hidden">
                  <Editor
                    height={editorHeight}
                    defaultLanguage="json"
@@ -400,6 +439,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </Tabs>
         </CardContent>
     </Card>
+    </DesignerFocusSurface>
   );
 };
 

@@ -119,7 +119,7 @@ export class PDFDocumentHandler extends BaseDocumentHandler {
             success: true, 
             previewImage: base64Image, 
             pageCount, 
-            content: `PDF Document\nPages: ${pageCount}` 
+            content: `PDF document\nPages: ${pageCount}`
           };
         } catch (conversionError) {
           console.error('PDF conversion error:', conversionError);
@@ -128,7 +128,7 @@ export class PDFDocumentHandler extends BaseDocumentHandler {
           return { 
             success: true, 
             pageCount, 
-            content: `PDF Document\nPages: ${pageCount}\n\nPreview image generation failed.` 
+            content: `PDF document\nPages: ${pageCount}\n\nPreview image generation failed.`
           };
         }
       } catch (pdfError) {
@@ -169,7 +169,7 @@ export class PDFDocumentHandler extends BaseDocumentHandler {
 
       return `
         <div class="pdf-info">
-          <h3>PDF Document</h3>
+          <h3>PDF document</h3>
           <p>Filename: ${document.document_name || 'Unknown'}</p>
           <p>Pages: ${pageCount}</p>
           <p>Size: ${document.file_size ? Math.round(document.file_size / 1024) + ' KB' : 'Unknown'}</p>

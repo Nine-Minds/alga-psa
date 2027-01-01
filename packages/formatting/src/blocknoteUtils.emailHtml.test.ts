@@ -14,6 +14,17 @@ const paragraph = (text: string, props?: Record<string, unknown>) => ({
 const SPACER =
   '<p style="margin:0 0 10px 0;font-size:10px;line-height:10px;mso-line-height-rule:exactly;">&nbsp;</p>';
 
+describe('formatBlockNoteContent with plain-text API comments', () => {
+  it.each(['\n', '\r\n', '\r'])('preserves blank lines and numbered lines in both email parts (%j)', (eol) => {
+    const comment = ['Hello,', '', '1. Mobile & desktop', '2. Open <Settings>'].join(eol);
+
+    expect(formatBlockNoteContent(comment)).toEqual({
+      html: '<p style="margin:0 0 10px 0;">Hello,<br><br>1. Mobile &amp; desktop<br>2. Open &lt;Settings&gt;</p>',
+      text: comment,
+    });
+  });
+});
+
 describe('normalizeBlockHtmlForEmail', () => {
   it('renders a mid-content empty paragraph as a single small spacer', () => {
     const { html } = formatBlockNoteContent([

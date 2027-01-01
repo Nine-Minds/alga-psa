@@ -165,15 +165,11 @@ function determineConnectivity(status) {
   if (status.cluster.apiReachable) {
     return 'kubernetes-available';
   }
-  if (status.host.status === 'healthy') {
-    return 'talos-only';
-  }
   return 'degraded';
 }
 
 function detectDnsFailure(status) {
   const signals = [
-    status.host.details,
     status.cluster.apiError,
     ...(status.recentEvents || []).map((entry) => entry.message),
     ...(status.flux.sources || []).map((entry) => entry.message),
@@ -388,19 +384,11 @@ function determineTopBlocker(status) {
     };
   }
 
-  if (status.host.status === 'unreachable') {
-    return {
-      layer: 'Talos host reachability',
-      reason: 'Talos API is unreachable',
-      nextAction: 'Verify node IP, talosconfig, and network reachability.',
-    };
-  }
-
   if (!status.cluster.apiReachable) {
     return {
       layer: 'Kubernetes availability',
       reason: 'Kubernetes API is unavailable',
-      nextAction: 'Check Talos control plane health and kubeconfig context.',
+      nextAction: 'Check the k3s service on the appliance and verify the kubeconfig context.',
     };
   }
 
@@ -736,34 +724,7 @@ async function collectBootstrapLogs(shell, kubeconfig, bootstrapJob) {
 export async function collectStatus(env, options = {}) {
   const shell = options.runner || new ShellRunner({ cwd: env.runtime.assetRoot });
   const kubeconfig = options.kubeconfig || env.paths.kubeconfig;
-  const talosconfig = options.talosconfig || env.paths.talosconfig;
   const nodeIp = options.nodeIp || env.nodeIp;
-
-  const host = {
-    status: 'unknown',
-    details: '',
-  };
-
-  if (talosconfig && nodeIp) {
-    const talosResult = await shell.runCapture('talosctl', [
-      '--talosconfig',
-      talosconfig,
-      '-n',
-      nodeIp,
-      '-e',
-      nodeIp,
-      'health',
-      '--wait-timeout',
-      '20s',
-    ]);
-    if (talosResult.ok) {
-      host.status = 'healthy';
-      host.details = 'Talos API reachable';
-    } else {
-      host.status = 'unreachable';
-      host.details = 'Talos health check failed';
-    }
-  }
 
   const apiResult = await shell.runCapture('kubectl', ['--kubeconfig', kubeconfig, 'get', '--raw=/readyz']);
   const cluster = {
@@ -965,9 +926,7 @@ export async function collectStatus(env, options = {}) {
     configPaths: {
       configDir: env.site.configDir,
       kubeconfig,
-      talosconfig,
     },
-    host,
     cluster,
     flux,
     workloads,

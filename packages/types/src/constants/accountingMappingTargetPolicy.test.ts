@@ -12,20 +12,22 @@ const matrix: Row[] = [
   ['xero', 'service', null, false],
   ['xero', 'service', undefined, false],
   ['xero', 'client', null, false],
-  // QuickBooks Desktop: unchanged.
+  ['quickbooks_csv', 'payment_term', null, true],
+  ['quickbooks_csv', 'service', null, false],
+  // QuickBooks Desktop.
   ['quickbooks_desktop', 'service', null, true],
   ['quickbooks_desktop', 'discount', null, true],
   ['quickbooks_desktop', 'tax_code', null, true],
   ['quickbooks_desktop', 'client', null, false],
-  ['quickbooks_desktop', 'payment_term', null, false],
-  // QuickBooks Online: services/products and the automatic discount only.
+  ['quickbooks_desktop', 'payment_term', null, true],
+  // QuickBooks Online.
   ['quickbooks_online', 'service', null, true],
   ['quickbooks_online', 'discount', null, true],
   ['quickbooks_online', 'tax_code', null, true],
   ['quickbooks_online', 'client', null, false],
   ['quickbooks_online', 'invoice', null, false],
   ['quickbooks_online', 'payment', null, false],
-  ['quickbooks_online', 'payment_term', null, false],
+  ['quickbooks_online', 'payment_term', null, true],
   ['quickbooks_online', 'service_category', null, false],
   // Xero metadata never leaks into other providers.
   ['quickbooks_online', 'client', { xeroTargetKind: 'account' }, false],

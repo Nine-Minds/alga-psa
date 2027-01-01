@@ -5,24 +5,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatArticleType } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { Input } from '@alga-psa/ui/components/Input';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { TagFilter } from '@alga-psa/ui/components';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import {
-  Search,
-  ChevronRight,
-  ChevronDown,
-  BookOpen,
-  HelpCircle,
-  Wrench,
-  FileText,
-  Folder,
-  FolderOpen,
-  Eye,
-  ThumbsUp,
-} from 'lucide-react';
+import { ChevronRight, ChevronDown, BookOpen, HelpCircle, Wrench, FileText, Folder, FolderOpen, Eye, ThumbsUp } from 'lucide-react';
 import {
   getClientKBArticles,
   getClientKBCategories,
@@ -34,6 +20,10 @@ import {
 import type { IKBArticleWithDocument, ArticleType } from '@alga-psa/types';
 import type { ITag } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { tagsFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (
   value: unknown
@@ -133,8 +123,8 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
       className="hover:shadow-md transition-shadow cursor-pointer"
       onClick={onClick}
     >
-      <CardContent className="p-4 !pt-4">
-        <div className="flex items-start gap-3">
+      <CardContent className="pt-card-y !pt-card-y">
+        <div className="flex items-start gap-block">
           <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
           </div>
@@ -142,7 +132,7 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
             <h4 className="text-sm font-medium line-clamp-2 break-words">
               {article.document_name || article.slug}
             </h4>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1 mt-fact text-xs text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {formatArticleType(article.article_type)}
               </Badge>
@@ -168,36 +158,40 @@ interface ClientKBPageProps {
 
 export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
   const { t } = useTranslation('features/documents');
+  const { t: tPortal } = useTranslation('client-portal');
   const formatArticleType = useFormatArticleType('features/documents');
 
   const [articles, setArticles] = useState<IKBArticleWithDocument[]>([]);
   const [categories, setCategories] = useState<ClientKBCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [isCategorySidebarCollapsed, setIsCategorySidebarCollapsed] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [availableTags, setAvailableTags] = useState<ITag[]>([]);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
-  const pageSize = 20;
+  const list = useListController({
+    id: 'client-kb',
+    search: { placeholder: t('kb.searchPlaceholder', 'Search articles...') },
+    filters: availableTags.length > 0 ? [tagsFilter({ key: 'tags', name: t('kb.tags', 'Tags'), tags: availableTags })] : [],
+    pageSize: 20,
+  });
+  const { query: { search, values, page, pageSize }, setPage } = list;
 
   const loadArticles = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
     try {
       const filters: ClientKBFilters = {};
-      if (searchTerm) {
-        filters.search = searchTerm;
+      if (search) {
+        filters.search = search;
       }
       if (selectedCategory) {
         filters.categoryId = selectedCategory;
       }
-      if (selectedTags.length > 0) {
-        filters.tags = selectedTags;
+      if (values.tags && values.tags.length > 0) {
+        filters.tags = values.tags;
       }
 
       const result = await getClientKBArticles(page, pageSize, filters);
@@ -214,7 +208,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [page, pageSize, searchTerm, selectedCategory, selectedTags, t]);
+  }, [page, pageSize, search, selectedCategory, values, t]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -251,17 +245,12 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
     void loadArticles();
   }, [loadArticles]);
 
-  const handleSearch = useCallback((value: string) => {
-    setSearchTerm(value);
-    setPage(1);
-  }, []);
-
   const handleCategorySelect = useCallback(
     (id: string | null) => {
       setSelectedCategory(id === selectedCategory ? null : id);
       setPage(1);
     },
-    [selectedCategory]
+    [selectedCategory, setPage]
   );
 
   const handleArticleClick = useCallback(
@@ -277,8 +266,11 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
   const rootCategories = categories.filter((c) => !c.parent_id);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-1 gap-4 min-h-0">
+    <ListPage edge="shell" className="h-full">
+      <ListPageHeading
+        title={tPortal('nav.knowledgeBase', { defaultValue: 'Knowledge base' })}
+      />
+      <div className="flex flex-1 gap-block min-h-0">
         {/* Category Sidebar */}
         {categories.length > 0 && (
           <div
@@ -287,28 +279,28 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
             }`}
           >
             <Card className="h-full">
-              <CardContent className="p-2 !pt-2 h-full overflow-auto">
+              <div className="p-tile h-full overflow-auto">
                 {isCategorySidebarCollapsed ? (
                   <CollapseToggleButton
                     id="kb-expand-categories"
                     isCollapsed={true}
-                    collapsedLabel="Show categories"
-                    expandedLabel="Collapse categories"
+                    collapsedLabel={t('kb.showCategories', { defaultValue: 'Show categories' })}
+                    expandedLabel={t('kb.collapseCategories', { defaultValue: 'Collapse categories' })}
                     expandDirection="right"
                     onClick={() => setIsCategorySidebarCollapsed(false)}
                     className="mx-auto"
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-2">
+                    <div className="flex items-center justify-between px-2 py-1 mb-label">
                       <span className="text-sm font-medium">
                         {t('kb.categories', 'Categories')}
                       </span>
                       <CollapseToggleButton
                         id="kb-collapse-categories"
                         isCollapsed={false}
-                        collapsedLabel="Show categories"
-                        expandedLabel="Collapse categories"
+                        collapsedLabel={t('kb.showCategories', { defaultValue: 'Show categories' })}
+                        expandedLabel={t('kb.collapseCategories', { defaultValue: 'Collapse categories' })}
                         expandDirection="right"
                         onClick={() => setIsCategorySidebarCollapsed(true)}
                       />
@@ -322,7 +314,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                       onClick={() => handleCategorySelect(null)}
                     >
                       <span className="text-sm">
-                        {t('kb.allArticles', 'All Articles')}
+                        {t('kb.allArticles', 'All articles')}
                       </span>
                     </div>
                     {rootCategories.map((category) => (
@@ -336,7 +328,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                     ))}
                   </>
                 )}
-              </CardContent>
+              </div>
             </Card>
           </div>
         )}
@@ -344,41 +336,19 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
         {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Search and Filters */}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder={t('kb.searchPlaceholder', 'Search articles...')}
-                value={searchTerm}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            {availableTags.length > 0 && (
-              <TagFilter
-                tags={availableTags}
-                selectedTags={selectedTags}
-                onToggleTag={(tag: string) => {
-                  setSelectedTags((prev) =>
-                    prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-                  );
-                  setPage(1);
-                }}
-                onClearTags={() => {
-                  setSelectedTags([]);
-                  setPage(1);
-                }}
-                placeholder={t('kb.filterByTags', 'Filter by tags...')}
-              />
+          <ListFilterToolbar
+            controller={list}
+            className="mb-block"
+            end={(
+              <span className="text-sm text-muted-foreground">
+                {t('kb.articleCount', '{{count}} articles', { count: total })}
+              </span>
             )}
-            <span className="text-sm text-muted-foreground">
-              {t('kb.articleCount', '{{count}} articles', { count: total })}
-            </span>
-          </div>
+          />
 
           {/* Error State */}
           {loadError && (
-            <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
+            <div className="mb-block p-tile rounded-md bg-destructive/10 text-destructive text-sm">
               {loadError}
             </div>
           )}
@@ -391,11 +361,11 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
               </div>
             ) : articles.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
-                <BookOpen className="w-12 h-12 mb-2 opacity-50" />
+                <BookOpen className="w-12 h-12 mb-head opacity-50" />
                 <p>{t('kb.noArticles', 'No articles found')}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-block">
                 {articles.map((article) => (
                   <ArticleCard
                     key={article.article_id}
@@ -409,12 +379,12 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t">
+            <div className="flex items-center justify-center gap-toolbar mt-block pt-block border-t">
               <Button
                 id="kb-previous-page"
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
               >
                 {t('common:pagination.previous', 'Previous')}
@@ -429,7 +399,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                 id="kb-next-page"
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page === totalPages}
               >
                 {t('common:pagination.next', 'Next')}
@@ -438,6 +408,6 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
           )}
         </div>
       </div>
-    </div>
+    </ListPage>
   );
 }

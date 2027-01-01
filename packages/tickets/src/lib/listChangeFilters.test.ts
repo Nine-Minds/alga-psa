@@ -44,7 +44,7 @@ describe('ticket list live change classification', () => {
     expect(matchesTicketListChange({ ...base, boardId: null, categoryIds: [] }, { boardId: 'no-board' })).toBe(true);
     expect(matchesTicketListChange(base, { boardId: 'no-board' })).toBe(false);
     expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryId: 'all' })).toBe(true);
-    expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryIds: ['no-category', 'category-a'] })).toBe(true);
+    expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryIds: ['no-category', 'category-a'] })).toBe(null);
     expect(matchesTicketListChange({ ...base, categoryIds: ['category-a'] }, { excludeCategoryIds: ['no-category'] })).toBe(true);
   });
 
@@ -64,4 +64,18 @@ describe('ticket list live change classification', () => {
       filterRecord: { tags: ['tag-id'] } }, { tags: ['urgent'] })).toBe(true);
   });
 
+});
+
+describe('ticket_id clause in live-change matching (T003)', () => {
+  const where = (...ids: string[]) => ({ where: { join: 'and' as const, clauses: [{ path: 'ticket_id', operator: 'in' as const, value: ids }] } });
+
+  it('returns true/false, never null, when filters carry a ticket_id clause', () => {
+    expect(matchesTicketListChange(base, where('t-1', 't-9'))).toBe(true);
+    expect(matchesTicketListChange(base, where('t-9'))).toBe(false);
+  });
+
+  it('combines with other filters', () => {
+    expect(matchesTicketListChange(base, { boardIds: ['b-1'], ...where('t-1') })).toBe(true);
+    expect(matchesTicketListChange(base, { boardIds: ['other'], ...where('t-1') })).toBe(false);
+  });
 });

@@ -1,5 +1,10 @@
 'use server';
 
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  assertBundledServiceRatesAreBilled,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { assertContractLineHasNoPrepaidBlock } from '../services/prepaidBlockConfigService';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -54,11 +59,19 @@ type BucketOverlayConfigRow = {
 export type BucketOverlayActionError = ActionMessageError | ActionPermissionError;
 
 function bucketOverlayActionErrorFrom(error: unknown): BucketOverlayActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
     }
-    if (error.message.startsWith('Cannot edit bucket overlay')) {
+    if (
+      error.message.startsWith('Cannot edit bucket overlay') ||
+      error.message.startsWith('Cannot upsert bucket overlay') ||
+      error.message.startsWith('Cannot add a bucket pool to a Prepaid Block line')
+    ) {
       return actionError(error.message);
     }
   }
@@ -237,7 +250,7 @@ export async function upsertBucketOverlayInTransaction(
 
   // Authorize from the rows this call will write, before any bucket row is
   // written: attaching a service (or its configuration) needs billing:create.
-  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId);
+  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId, 'live');
 
   const normalizedTotal = Math.max(0, Math.round(overlay.total_minutes));
   const normalizedOverage = Math.max(0, Math.round(overlay.overage_rate));
@@ -301,6 +314,9 @@ export async function upsertBucketOverlayInTransaction(
 
   // Keep the legacy service record in sync so hourly/usage configs on the
   // (line, service) pair keep their quantity/custom_rate.
+  const storedService = await db.table('contract_line_services')
+    .where({ contract_line_id: contractLineId, service_id: serviceId })
+    .first('custom_rate');
   await db.table('contract_line_services')
     .insert({
       tenant,
@@ -314,6 +330,9 @@ export async function upsertBucketOverlayInTransaction(
       quantity: quantity ?? null,
       custom_rate: customRate ?? null,
     });
+  if (customRate != null && (storedService?.custom_rate == null || Number(storedService.custom_rate) !== Number(customRate))) {
+    await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId, [serviceId]);
+  }
 
   return bucketId;
 }

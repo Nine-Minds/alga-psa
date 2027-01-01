@@ -1,6 +1,5 @@
 'use client';
 
-import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function PolicyManagement() {
@@ -8,14 +7,14 @@ export default function PolicyManagement() {
 
   return (
     <div>
-      <Flex direction="column" gap="4">
-        <Text size="5" weight="bold">
+      <div className="flex flex-col gap-4">
+        <span className="text-xl font-bold">
           {t('policyManagement.title')}
-        </Text>
-        <Text>
+        </span>
+        <span>
           {t('policyManagement.upgradeDescription')}
-        </Text>
-      </Flex>
+        </span>
+      </div>
     </div>
   );
 }

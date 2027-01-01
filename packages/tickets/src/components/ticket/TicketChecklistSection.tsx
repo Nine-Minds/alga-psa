@@ -10,11 +10,11 @@ import {
   ListChecks,
   Loader2,
   MoreVertical,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -74,6 +74,11 @@ interface TicketChecklistSectionProps {
   initialItems?: ITicketChecklistItem[];
   onItemsChanged?: (items: ITicketChecklistItem[]) => void;
   disabled?: boolean;
+  /**
+   * Whether the viewer may apply a checklist template (`ticket_settings:update`, which the apply action requires).
+   * When false the "Apply template" picker is absent; adding items one by one is unaffected.
+   */
+  canApplyTemplates?: boolean;
 }
 
 const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
@@ -82,6 +87,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
   initialItems,
   onItemsChanged,
   disabled: disabledProp = false,
+  canApplyTemplates = true,
 }) => {
   const { t } = useTranslation('features/tickets');
   // A read-only ticket screen (for example an ended workspace) shows the section without edits.
@@ -408,9 +414,9 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
       headerIcon={<ListChecks className="w-5 h-5" />}
       count={items.length}
     >
-      <div className="space-y-3">
+      <div className="space-y-field">
         {/* Progress summary + apply-template picker */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-toolbar">
           <span className="text-xs text-[rgb(var(--color-text-500))]">
             {items.length > 0
               ? t('checklist.progress', '{{done}} of {{total}} complete', {
@@ -419,6 +425,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                 })
               : null}
           </span>
+          {canApplyTemplates ? (
           <DropdownMenu
             onOpenChange={(open) => {
               if (open) void loadTemplates();
@@ -470,6 +477,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : null}
         </div>
 
         {summary.total > 0 ? (
@@ -490,7 +498,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
 
         {/* Checklist items */}
         {isLoading ? (
-          <p className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
+          <p className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
             <Loader2 className="w-4 h-4 animate-spin" />
             {t('checklist.loading', 'Loading checklist...')}
           </p>
@@ -499,14 +507,14 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
             {t('checklist.empty', 'No checklist items yet.')}
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {items.map((item, index) => {
               const itemKey = item.checklist_item_id;
               const isEditing = editingItemId === itemKey;
               return (
                 <div
                   key={itemKey}
-                  className="group flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
+                  className="group flex items-start gap-toolbar px-2 py-1.5 rounded-md hover:bg-[rgb(var(--color-border-50))] transition-colors"
                 >
                   <Checkbox
                     id={`${id}-item-${itemKey}-checkbox`}
@@ -636,7 +644,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                           className="text-red-600 focus:text-red-600"
                           onSelect={() => void handleDeleteItem(item)}
                         >
-                          <Trash2 className="w-3.5 h-3.5 mr-2" />
+                          <Trash2 className="w-3.5 h-3.5 mr-toolbar" />
                           {t('checklist.deleteItem', 'Delete item')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -649,7 +657,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
         )}
 
         {/* Add item row */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Input
             id={`${id}-add-item-input`}
             value={newItemName}
@@ -664,18 +672,15 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               }
             }}
           />
-          <Button
+          <CreateButton
             id={`${id}-add-item-btn`}
             type="button"
             size="sm"
             variant="default"
             onClick={() => void handleAddItem()}
             disabled={disabled || isAddingItem || !newItemName.trim()}
-            className="flex-shrink-0"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            {t('checklist.addItem', 'Add')}
-          </Button>
+            label={t('checklist.addItem', 'Add item')}
+          />
         </div>
       </div>
     </ContentCard>

@@ -12,6 +12,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import Contract from '../models/contract';
 import ContractTemplateModel from '../models/contractTemplate';
+import { lockTenantBilling } from './billing/billingMutationLock';
 
 export type ContractDeletionErrorCode = 'NOT_FOUND' | 'SYSTEM_MANAGED' | 'HAS_INVOICES';
 
@@ -49,6 +50,9 @@ export async function deleteContractWithEvents(
   // to wrap it or a mid-way failure orphans the contract header.
   // Everything commits together or rolls back; events are published only after commit.
   const clientContracts = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // The wizard locks billing before replacing assignments. Match its order, and
+    // keep an invoice run from slipping between the guard and the delete.
+    await lockTenantBilling(trx, tenant);
     const currentContract = await Contract.getById(trx, tenant, contractId);
     if (!currentContract) {
       throw new ContractDeletionError('NOT_FOUND', `Contract ${contractId} not found`);

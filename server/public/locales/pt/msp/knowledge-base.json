@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de conhecimento",
-    "subtitle": "Criar e gerenciar artigos da base de conhecimento",
     "actions": {
       "import": "Importar",
       "newArticle": "Novo artigo"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Falha ao carregar artigos",
       "createError": "Falha ao criar o artigo",
-      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível."
+      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível.",
+      "categoryLoadError": "Falha ao carregar categorias"
     },
     "newArticleTitle": "Novo artigo"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artigos da base de conhecimento",
     "countSummary": "Artigo(s) {{count}}",
     "itemLabel": "artigos",
     "empty": "Nenhum artigo encontrado",
-    "createFirst": "Crie seu primeiro artigo",
     "table": {
       "title": "Título",
       "type": "Tipo",
@@ -69,6 +67,7 @@
       "notHelpful": "Não é útil"
     },
     "actions": {
+      "open": "Abrir",
       "edit": "Editar",
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
@@ -120,36 +119,47 @@
         "delete": "Excluir",
         "clear": "Limpar seleção"
       }
+    },
+    "clientScope": {
+      "none": "Nenhum cliente",
+      "oneClient": "1 cliente selecionado",
+      "clientCount": "{{count}} clientes",
+      "tooltip": "Apenas estes clientes podem ver este artigo: {{clients}}",
+      "noneTooltip": "Limitado a clientes selecionados, mas nenhum está selecionado, portanto nenhum cliente pode vê-lo."
+    },
+    "externalSource": {
+      "stale": "Origem ausente",
+      "staleTooltip": "O artigo do {{integration}} do qual isto foi importado está arquivado ou não existe mais. Nada foi excluído aqui; o conteúdo já não é atualizado."
     }
   },
   "editor": {
     "header": {
-      "untitled": "Artigo sem título",
-      "back": "Voltar"
+      "untitled": "Artigo sem título"
     },
     "actions": {
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
-      "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados",
-      "saving": "Salvando...",
-      "saveContent": "Salvar"
+      "delete": "Excluir permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",
       "notFound": "Artigo não encontrado",
       "loadError": "Falha ao carregar o artigo",
-      "noChanges": "Nenhuma alteração para salvar",
       "saveError": "Falha ao salvar o artigo",
-      "saveSuccess": "Metadados do artigo salvos",
+      "saveSuccess": "Artigo salvo",
       "publishError": "Falha ao publicar o artigo",
       "publishSuccess": "Artigo publicado",
       "statusChangeError": "Falha ao alterar o status do artigo",
       "submitForReviewSuccess": "Artigo enviado para revisão",
       "archiveSuccess": "Artigo arquivado",
       "deleteError": "Falha ao excluir o artigo",
-      "deleteSuccess": "Artigo excluído permanentemente"
+      "deleteSuccess": "Artigo excluído permanentemente",
+      "snapshotSyncFailed": "Falha na sincronização do snapshot",
+      "contentSaveSuccess": "Conteúdo do artigo salvo",
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo",
+      "contentConflict": "Outra pessoa salvou uma versão mais recente deste artigo. Seu texto foi mantido no editor e não foi salvo.",
+      "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida."
     },
     "dialogs": {
       "delete": {
@@ -179,14 +189,25 @@
         "articleType": "Tipo de artigo",
         "audience": "Público",
         "category": "Categoria",
-        "reviewCycle": "Ciclo de Revisão",
+        "reviewCycle": "Ciclo de revisão",
         "nextReview": "Próxima revisão",
-        "noCategory": "Nenhuma categoria"
+        "noCategory": "Nenhuma categoria",
+        "clientScope": "Visível para",
+        "clientScopeAll": "Todos os clientes",
+        "clientScopeRestricted": "Clientes selecionados",
+        "clientScopePlaceholder": "Selecione clientes…",
+        "clientScopeEmpty": "Sem nenhum cliente selecionado, nenhum cliente pode ver este artigo.",
+        "clientScopePublicConflict": "Um artigo público não pode ser limitado a clientes específicos. Ao salvar, a restrição será removida."
       }
     },
     "tags": {
       "title": "Etiquetas"
     }
+  },
+  "reader": {
+    "details": "Detalhes",
+    "reviewCycleDays": "{{days}} dias",
+    "noTags": "Nenhuma etiqueta"
   },
   "filters": {
     "title": "Filtros",
@@ -199,7 +220,8 @@
       "audience": "Público",
       "articleType": "Tipo de artigo",
       "category": "Categoria",
-      "tags": "Etiquetas"
+      "tags": "Etiquetas",
+      "client": "Restrito ao cliente"
     },
     "placeholders": {
       "search": "Pesquisar artigos...",
@@ -207,7 +229,8 @@
       "audience": "Selecione o público...",
       "articleType": "Selecione o tipo...",
       "category": "Selecione a categoria...",
-      "tags": "Filtrar por tags..."
+      "tags": "Filtrar por tags...",
+      "client": "Qualquer cliente"
     },
     "options": {
       "status": {

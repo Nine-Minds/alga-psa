@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F001",
+    "description": "Interpret supported stored time formats consistently and guarantee progress at closing boundaries.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Use enabled days, holidays and timezone-aware intervals for ticket deadlines and threshold wake times.",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Keep 24/7 calculations correct and surface schedules with no reachable time.",
+    "implemented": true
+  }
+]

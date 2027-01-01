@@ -20,10 +20,14 @@ import {
   convertQuoteSchema,
   reorderQuoteItemsSchema,
 } from '../schemas/quoteSchemas';
-import {
-  runWithTenant,
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
+import {
+  createOrderedQuoteImportAuthorizer,
+  orderedQuoteImportSchema,
+  type OrderedQuoteImportResult,
+} from '@alga-psa/billing/services';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import {
   BuiltinAuthorizationKernelProvider,
@@ -340,7 +344,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           // alga-2026-0002902: quoteListQuerySchema was configured on the
@@ -415,7 +419,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -434,7 +438,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -463,7 +467,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -493,7 +497,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -514,7 +518,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -541,7 +545,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const quoteId = await this.extractIdFromPath(apiRequest);
@@ -575,7 +579,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const quoteId = await this.extractIdFromPath(apiRequest);
@@ -603,7 +607,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -634,7 +638,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -661,7 +665,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -688,7 +692,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -710,7 +714,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -736,7 +740,7 @@ export class ApiQuoteController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context.tenant);
@@ -754,7 +758,7 @@ export class ApiQuoteController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context.tenant);
@@ -777,7 +781,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkQuoteApprovePermission(apiRequest);
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -810,7 +814,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkQuoteApprovePermission(apiRequest);
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -850,7 +854,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -872,7 +876,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -881,6 +885,8 @@ export class ApiQuoteController extends ApiBaseController {
           // LEVERAGE: pattern api-json-body-400 — raw req.json() throws SyntaxError -> 500 on empty/bad bodies; readJsonBody() (added for request-changes) belongs in ApiBaseController.
           const body = await req.json();
           const data = convertQuoteSchema.parse(body);
+          // Same pair of permissions as the MSP action behind "Convert to sales order".
+          if (data.conversion_type === 'sales_order') await this.checkPermission(apiRequest, 'create');
 
           const result = await this.quoteService.convert(id, data, apiRequest.context);
 
@@ -896,6 +902,86 @@ export class ApiQuoteController extends ApiBaseController {
   }
 
   // ============================================================================
+  // Import of a quote ordered in an outside tool
+  // ============================================================================
+
+  /** 201 for a first import, 200 when the same quote was imported before. */
+  importOrdered() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          const { context } = apiRequest;
+          if (context.user?.user_type === 'client') {
+            throw new ForbiddenError('Permission denied: Cannot import quotes');
+          }
+          await this.checkPermission(apiRequest, 'create');
+          await this.checkPermission(apiRequest, 'update');
+
+          const data = orderedQuoteImportSchema.parse(await this.readJsonBody(req));
+          const knex = await getConnection(context.tenant);
+          const readGate = (quoteId: string) => this.assertQuoteReadAllowed(apiRequest, quoteId, knex)
+            .catch((error: unknown) => {
+              if (error instanceof NotFoundError) return null;
+              throw error;
+            });
+          const authorizer = createOrderedQuoteImportAuthorizer({
+            tenant: context.tenant,
+            user: context.user as unknown as IUserWithRoles,
+            apiKeyId: context.apiKeyId,
+            hasPermission: (resource, action) => hasApiContextPermission(context, resource, action),
+            canReadQuote: async (_conn, quoteId) => (await readGate(quoteId)) !== null,
+          });
+
+          const result = await this.quoteService.importOrdered(data, context, authorizer);
+          const gate = await readGate(result.quote.quote_id);
+          return createSuccessResponse(
+            this.serializeImportResult(gate, result),
+            result.outcome === 'imported' ? 201 : 200,
+            undefined,
+            apiRequest,
+          );
+        });
+      } catch (error) {
+        if (error instanceof ZodError) {
+          return handleApiError(new ValidationError('Validation failed', error.issues));
+        }
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * The import result under the quote's read decision: a field hidden on the quote or its lines is
+   * hidden here too. A quote the caller may not read at all still reports that the import happened,
+   * so the caller does not retry it.
+   */
+  private serializeImportResult(gate: AuthorizedProjection<Record<string, any>> | null, result: OrderedQuoteImportResult) {
+    const { outcome, complete, content_differs, options_differ } = result;
+    if (!gate) return { outcome, complete, content_differs, options_differ, quote: null };
+
+    const line = (fields: Record<string, any>): Record<string, any> => this.serializeQuoteItems(gate, [fields])[0] ?? {};
+    const quote = this.serializeQuote(gate, result.quote);
+    return {
+      ...result,
+      quote,
+      products_created: result.products_created.map(({ quoted_unit_price, ...product }) => ({
+        ...product,
+        quoted_unit_price: line({ service_id: product.service_id, unit_price: quoted_unit_price }).unit_price ?? null,
+      })),
+      materials: result.materials.map(({ rate, ...material }) => ({
+        ...material,
+        rate: line({ quote_item_id: material.quote_item_id, unit_price: rate }).unit_price ?? null,
+      })),
+      not_converted: result.not_converted.map(({ description, ...rest }) => ({
+        ...rest,
+        description: line({ quote_item_id: rest.quote_item_id, description }).description ?? null,
+      })),
+    };
+  }
+
+  // ============================================================================
   // Versioning
   // ============================================================================
 
@@ -904,7 +990,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -934,7 +1020,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
 
           const id = await this.extractIdFromPath(apiRequest);
@@ -960,7 +1046,7 @@ export class ApiQuoteController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);

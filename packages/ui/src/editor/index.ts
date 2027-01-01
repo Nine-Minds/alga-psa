@@ -13,5 +13,6 @@ export type { MentionSuggestionState, MentionUser as MentionSuggestionUser } fro
 export { AiResponseBlock } from './AiResponseBlock';
 export { SnippetPicker } from './SnippetPicker';
 export type { SnippetPickerProps } from './SnippetPicker';
+export { hasEditorContent } from './hasEditorContent';
 export { buildSnippetSections, filterSnippets, flattenSnippetSections, stripBlockIds } from './snippets';
 export type { EditorSnippet, EditorSnippetLabels, EditorSnippetsConfig, SnippetSection } from './snippets';

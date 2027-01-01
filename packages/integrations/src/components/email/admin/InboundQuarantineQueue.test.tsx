@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ColumnDefinition } from '@alga-psa/types';
+import { computeColumnFit, getColumnLayout } from '@alga-psa/ui/components/dataTableColumnFit';
 import { InboundQuarantineQueue } from './InboundQuarantineQueue';
 
-const { listInboundQuarantineMock, dismissInboundQuarantineMock } = vi.hoisted(() => ({
+const { tableProps, listInboundQuarantineMock, dismissInboundQuarantineMock } = vi.hoisted(() => ({
+  tableProps: { columns: [] as ColumnDefinition<any>[] },
   listInboundQuarantineMock: vi.fn(),
   dismissInboundQuarantineMock: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('../../../actions/email-actions/inboundQuarantineActions', () => ({
@@ -30,10 +40,23 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id }: any) => <div id={id} />,
+  default: ({ id, options = [] }: any) => (
+    <div id={id}>
+      {options.map((option: { value: string }) => <span key={option.value} data-value={option.value} />)}
+    </div>
+  ),
 }));
 
 // DataTable stays real on purpose: the column definitions are what this test exercises.
+vi.mock('@alga-psa/ui/components/DataTable', async (importOriginal) => {
+  const { DataTable } = await importOriginal<typeof import('@alga-psa/ui/components/DataTable')>();
+  return {
+    DataTable: (props: React.ComponentProps<typeof DataTable>) => {
+      tableProps.columns = props.columns;
+      return <DataTable {...props} />;
+    },
+  };
+});
 
 const ROW_ID = '11111111-1111-4111-8111-111111111111';
 const TICKET_ID = '22222222-2222-4222-8222-222222222222';
@@ -64,6 +87,7 @@ describe('InboundQuarantineQueue', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   it('renders each column through its render function: ticket number link, subject fallback, date, dismiss', async () => {
@@ -98,10 +122,83 @@ describe('InboundQuarantineQueue', () => {
       mailboxes: [],
     });
 
-    render(<InboundQuarantineQueue initialStatus="dismissed" />);
+    window.history.replaceState(null, '', '/msp/settings/email/quarantine?status=dismissed');
+    render(<InboundQuarantineQueue />);
 
     await waitFor(() => expect(screen.getAllByText('Hello').length).toBeGreaterThan(0));
     expect(screen.queryAllByRole('button', { name: 'Dismiss' })).toHaveLength(0);
     expect(document.querySelector('a[href^="/msp/tickets/"]')).toBeNull();
+  });
+
+  it('opens with the open entries of every ticket', async () => {
+    listInboundQuarantineMock.mockResolvedValue({ rows: [makeRow()], total: 1, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalledExactlyOnceWith({
+      providerId: undefined, reason: undefined, status: 'open', ticketId: undefined, page: 1, pageSize: 25,
+    }));
+    expect(screen.queryByText('Filtered to one ticket')).not.toBeInTheDocument();
+  });
+
+  it('shows the ticket of a link as a chip and lists every ticket once it is removed', async () => {
+    window.history.replaceState(null, '', `/msp/settings/email/quarantine?ticketId=${TICKET_ID}&status=all`);
+    listInboundQuarantineMock.mockResolvedValue({ rows: [makeRow()], total: 1, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ticketId: TICKET_ID, status: undefined }),
+    ));
+
+    expect(screen.getByText('Filtered to one ticket')).toBeInTheDocument();
+    fireEvent.click(document.getElementById('inbound-quarantine-filter-ticket-id-remove')!);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ticketId: undefined, status: undefined }),
+    ));
+    expect(window.location.search).toBe('?status=all');
+  });
+
+  it('offers no conversation reason in the Reason filter', async () => {
+    listInboundQuarantineMock.mockResolvedValue({ rows: [], total: 0, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalled());
+
+    const options = document.querySelectorAll('#inbound-quarantine-filter-reason [data-value]');
+    expect(Array.from(options, (option) => option.getAttribute('data-value'))).toEqual([
+      'all',
+      'unauthorized_thread_header_sender',
+      'reply_outside_sender_audience',
+      'co_managed_token_refused',
+      'co_managed_token_unserved',
+      'co_managed_sender_unauthenticated',
+    ]);
+  });
+
+  it.each(['en', 'af', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(
+    'labels the held conversation reply reasons in %s',
+    (locale) => {
+      const file = path.resolve(__dirname, `../../../../../../server/public/locales/${locale}/msp/email-providers.json`);
+      const { reasons } = JSON.parse(readFileSync(file, 'utf8')).quarantine;
+      for (const reason of [
+        'conversation_reply_evidence_invalid',
+        'conversation_reply_sender_unauthenticated',
+        'conversation_reply_identity_conflict',
+      ]) {
+        expect(reasons[reason], reason).toEqual(expect.any(String));
+        expect(reasons[reason], reason).not.toBe(reason);
+      }
+    },
+  );
+
+  // About 1126px is left for the table in a 1440px window, 15px less with a scrollbar.
+  it.each([1111, 1126])('shows all eight columns at %ipx', async (width) => {
+    listInboundQuarantineMock.mockResolvedValue({ rows: [makeRow()], total: 1, mailboxes: [] });
+
+    render(<InboundQuarantineQueue />);
+
+    await waitFor(() => expect(screen.getAllByText('T-1042').length).toBeGreaterThan(0));
+    const { visibleColumnIds } = computeColumnFit(
+      tableProps.columns,
+      width,
+      getColumnLayout(tableProps.columns, width)
+    );
+    expect(visibleColumnIds).toHaveLength(8);
   });
 });

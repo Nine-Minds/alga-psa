@@ -44,8 +44,19 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
 
 // A new collaborator of the service: this suite is about email-field forwarding, and the fake
 // transaction here is not a knex connection.
+vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
+  listGroupsForContacts: vi.fn(async () => new Map()),
+}));
+
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocationsForContacts: vi.fn(async () => new Map()),
+}));
+
+// The REST create goes through the one create command; its own gates are covered by contactCreateCommand*.integration.test.ts.
+// Here the command is a pass-through to the model mock so these suites keep asserting the input the service builds.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => createContactMock(input, tenant, trx),
+  isContactEmailInUseError: () => false,
 }));
 
 vi.mock('@alga-psa/shared/models/contactModel', () => ({
@@ -208,7 +219,8 @@ describe('ContactService hybrid email field forwarding', () => {
         ],
       }),
       'tenant-1',
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'rest_api' })
     );
     expect(updated.primary_email_type).toBe('Escalations');
     expect(updated.additional_email_addresses).toHaveLength(2);

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -7,10 +7,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 // Local type definition to avoid circular dependency
 interface BillingSettings {
@@ -23,10 +21,13 @@ interface BillingSettings {
 
 interface ClientCreditExpirationSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
-const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId }) => {
+const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [useDefault, setUseDefault] = useState(true);
   const [notificationDays, setNotificationDays] = useState<string>('');
@@ -34,7 +35,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setSettings(clientSettings);
           setNotificationDays(clientSettings.creditExpirationNotificationDays?.join(', ') || '');
@@ -71,16 +72,13 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
     }
   };
 
-  const handleExpirationDaysChange = (value: string) => {
-    if (!settings) return;
-    
-    const days = parseInt(value);
-    if (!isNaN(days) && days >= 0) {
-      setSettings({
-        ...settings,
-        creditExpirationDays: days
-      });
-    }
+  const handleExpirationDaysChange = (days: number | undefined) => {
+    if (!settings || days === undefined) return;
+
+    setSettings({
+      ...settings,
+      creditExpirationDays: days
+    });
   };
 
   const handleNotificationDaysChange = (value: string) => {
@@ -175,20 +173,20 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-block">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
-          {t('clientCreditExpirationSettings.title', { defaultValue: 'Credit Expiration Settings' })}
-        </Text>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
+          {t('clientCreditExpirationSettings.title', { defaultValue: 'Credit expiration settings' })}
+        </div>
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default-credit-expiration"
               checked={useDefault}
               onCheckedChange={handleUseDefaultChange}
             />
-            <div className="space-y-1">
-              <Label htmlFor="use-default-credit-expiration">{t('clientCreditExpirationSettings.useDefault', { defaultValue: 'Use Default Settings' })}</Label>
+            <div className="space-y-label">
+              <Label htmlFor="use-default-credit-expiration">{t('clientCreditExpirationSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientCreditExpirationSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for credit expiration' })}
               </p>
@@ -196,15 +194,15 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="flex items-center space-x-2 mb-4">
+            <div className="flex items-center space-x-toolbar mb-field">
               <Switch
                 id="enable-credit-expiration"
                 checked={settings?.enableCreditExpiration ?? true}
                 onCheckedChange={handleEnableChange}
                 disabled={useDefault}
               />
-              <div className="space-y-1">
-                <Label htmlFor="enable-credit-expiration">{t('clientCreditExpirationSettings.enable', { defaultValue: 'Enable Credit Expiration' })}</Label>
+              <div className="space-y-label">
+                <Label htmlFor="enable-credit-expiration">{t('clientCreditExpirationSettings.enable', { defaultValue: 'Enable credit expiration' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('clientCreditExpirationSettings.enabledHelp', { defaultValue: 'When enabled, credits will expire after the specified period' })}
                 </p>
@@ -213,24 +211,24 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
 
             {settings?.enableCreditExpiration && (
               <>
-                <div className="space-y-2 mb-4">
-                  <Label htmlFor="expiration-days">{t('clientCreditExpirationSettings.expirationPeriodDays', { defaultValue: 'Expiration Period (Days)' })}</Label>
-                  <div className="flex space-x-2 items-start">
-                    <Input
+                <div className="space-y-label mb-field">
+                  <Label htmlFor="expiration-days">{t('clientCreditExpirationSettings.expirationPeriodDays', { defaultValue: 'Expiration period (days)' })}</Label>
+                  <div className="flex space-x-toolbar items-start">
+                    <NumericInput
                       id="expiration-days"
-                      type="number"
-                      min="1"
-                      value={settings?.creditExpirationDays || ''}
-                      onChange={(e) => handleExpirationDaysChange(e.target.value)}
                       className="max-w-xs"
                       disabled={useDefault}
+                      maxDecimals={0}
+                      min={0}
+                      value={settings?.creditExpirationDays}
+                      onChange={handleExpirationDaysChange}
                     />
                     <Button 
                       onClick={saveExpirationDays} 
                       id="save-expiration-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -238,9 +236,9 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                   </p>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="notification-days">{t('clientCreditExpirationSettings.notificationDays', { defaultValue: 'Notification Days' })}</Label>
-                  <div className="flex space-x-2 items-start">
+                <div className="space-y-label">
+                  <Label htmlFor="notification-days">{t('clientCreditExpirationSettings.notificationDays', { defaultValue: 'Notification days' })}</Label>
+                  <div className="flex space-x-toolbar items-start">
                     <Input
                       id="notification-days"
                       value={notificationDays}
@@ -254,7 +252,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                       id="save-notification-days"
                       disabled={useDefault}
                     >
-                      {t('clientCreditExpirationSettings.save', { defaultValue: 'Save' })}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                   <p className="text-sm text-muted-foreground">

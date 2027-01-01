@@ -174,6 +174,31 @@ describe('isTaskRichTextEmpty', () => {
 });
 
 describe('extractTaskDescriptionText', () => {
+  it('projects Markdown images to text for activity previews without changing stored data', () => {
+    const description = 'Before\n\n![Screenshot](/api/documents/view/image)\n\nAfter';
+    expect(extractTaskDescriptionText(description)).toBe('Before\n\n\n\nAfter');
+    expect(extractTaskDescriptionText('![Screenshot](/api/documents/view/image)')).toBe('');
+    expect(extractTaskDescriptionText(description, true)).toBe(description);
+  });
+  it('exports image-only captions and URLs without changing text previews', () => {
+    const content = JSON.stringify([{ type: 'image', props: { url: '/api/documents/view/screenshot', caption: 'Screenshot' } }]);
+    expect(extractTaskDescriptionText(content, true)).toBe('![Screenshot](/api/documents/view/screenshot)');
+    expect(extractTaskDescriptionText(content)).toBe('');
+  });
+
+  it('exports multiple nested images in text-image-text order', () => {
+    const content = JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Before' }], children: [
+        { type: 'image', props: { url: '/first.png', caption: 'First' }, children: [
+          { type: 'image', props: { url: '/second.png', name: 'Second' } },
+        ] },
+      ] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+    ]);
+    expect(extractTaskDescriptionText(content, true)).toBe('Before\n![First](/first.png)\n![Second](/second.png)\nAfter');
+    expect(extractTaskDescriptionText('Before\n![Saved](/saved.png)\nAfter', true)).toBe('Before\n![Saved](/saved.png)\nAfter');
+  });
+
   it('returns an empty string for absent or blank descriptions', () => {
     for (const input of [null, undefined, '', '   ']) {
       expect(extractTaskDescriptionText(input)).toBe('');
@@ -291,5 +316,19 @@ describe('serializeTaskDescriptions', () => {
 
     expect(extractTaskDescriptionText(stored.description_rich_text)).toBe('Original body');
     expect(isTaskRichTextEmpty(reloaded)).toBe(false);
+  });
+});
+
+
+describe('Markdown-only description replacements', () => {
+  it('reloads text-image-text and image-only projections as rendered images', () => {
+    const image: PartialBlock = { type: 'image', props: { url: '/api/documents/view/123', name: 'Screenshot' } };
+    for (const blocks of [[image], [paragraph('Before'), image, paragraph('After')]]) {
+      const stored = serializeTaskDescriptions(blocks);
+      const reloaded = parseTaskRichTextContent(stored.description);
+      expect(reloaded.map(block => block.type)).toEqual(blocks.map(block => block.type));
+      expect(reloaded.find(block => block.type === 'image')?.props).toMatchObject({ url: '/api/documents/view/123' });
+      expect(serializeTaskDescriptions(reloaded).description).toBe(stored.description);
+    }
   });
 });

@@ -82,6 +82,7 @@ export default function OnboardingPage() {
             companyPostalCode,
             companyCountryCode,
             companyCountryName,
+            companyAddressPrefilled,
           } = initialDataResult.data;
           data = {
             ...data,
@@ -94,6 +95,7 @@ export default function OnboardingPage() {
             companyPostalCode,
             companyCountryCode,
             companyCountryName,
+            companyAddressPrefilled,
           };
         }
       }
@@ -116,7 +118,7 @@ export default function OnboardingPage() {
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-gray-600">{t('pages.loading.onboarding')}</p>
+          <p className="mt-block text-gray-600">{t('pages.loading.onboarding')}</p>
         </div>
       </div>
     );

@@ -4,6 +4,7 @@
  */
 
 import { hasApiContextPermission } from './apiContextPermission';
+import { apiWriteOrigin } from './apiWriteOrigin';
 import { NextRequest, NextResponse } from 'next/server';
 import { applyFieldRangeRequests } from '../utils/fieldRange';
 import { ZodSchema, ZodError } from 'zod';
@@ -12,6 +13,7 @@ import { findUserByIdForApi } from '@alga-psa/users/actions';
 import type { SafeApiUser } from '@alga-psa/users';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { runAsSystem } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import type { RateLimitDecision } from '../rateLimit/enforce';
 import { enforceApiRateLimit } from '../rateLimit/enforce';
 import { redactSensitiveFields } from '../utils/redactSensitiveFields';
@@ -118,6 +120,12 @@ export function createServerActionErrorResponse(error: ServerActionErrorResult):
     }, { status: 403 });
   }
 
+  // A refused external link is the same conflict here as when the create paths throw it.
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && EXTERNAL_LINK_ERROR_STATUS[code] === 409) {
+    return NextResponse.json({ error: { code, message: error.actionError } }, { status: 409 });
+  }
+
   const status = getActionErrorStatus(error.actionError);
   return NextResponse.json({
     error: {
@@ -125,6 +133,28 @@ export function createServerActionErrorResponse(error: ServerActionErrorResult):
       message: error.actionError,
     },
   }, { status });
+}
+
+/**
+ * The same status mapping as createServerActionErrorResponse, for a caller
+ * that must throw rather than return a NextResponse -- a service method
+ * sharing a transaction with its caller's insert, where only a thrown error
+ * rolls the write back. handleApiError already knows how to map the typed
+ * ApiError this throws, so the refusal still reaches the client as a 4xx
+ * instead of escaping as an unmapped fault.
+ */
+export function throwServerActionError(error: ServerActionErrorResult): never {
+  if ('permissionError' in error) {
+    throw new ForbiddenError(error.permissionError);
+  }
+  const status = getActionErrorStatus(error.actionError);
+  if (status === 404) {
+    throw new NotFoundError(error.actionError);
+  }
+  if (status === 409) {
+    throw new ConflictError(error.actionError);
+  }
+  throw new ValidationError(error.actionError);
 }
 
 const APPLICATION_ERROR_STATUS: Record<string, number> = {
@@ -171,6 +201,7 @@ const EXTERNAL_LINK_ERROR_STATUS: Record<string, number> = {
   system_label_required: 422,
   origin_exists: 409,
   duplicate_external_link: 409,
+  ambiguous_external_link: 409,
   system_in_use: 409,
 };
 
@@ -350,7 +381,8 @@ export function withApiKeyAuth(options: ApiKeyAuthOptions = {}) {
             };
             req.context.rateLimit = await enforceApiRateLimit(req, req.context);
             // Ensure system operations are allowed for downstream createSystemContext()
-            return await runAsSystem('withApiKeyAuth.system', async () => handler(req));
+            const systemOrigin = apiWriteOrigin(req.context);
+            return await runAsSystem('withApiKeyAuth.system', () => runWithWriteOrigin(systemOrigin, () => handler(req)));
           }
         }
 
@@ -362,7 +394,7 @@ export function withApiKeyAuth(options: ApiKeyAuthOptions = {}) {
         req.context = await buildAuthenticatedApiContext(keyRecord, req);
         req.context.rateLimit = await enforceApiRateLimit(req, req.context);
 
-        return await handler(req);
+        return await runWithWriteOrigin(apiWriteOrigin(req.context), () => handler(req));
       } catch (error) {
         return handleApiError(error);
       }
@@ -391,7 +423,7 @@ export async function withAuth(handler: (req: ApiRequest) => Promise<NextRespons
       req.context = await buildAuthenticatedApiContext(keyRecord, req);
       req.context.rateLimit = await enforceApiRateLimit(req, req.context);
 
-      return await handler(req);
+      return await runWithWriteOrigin(apiWriteOrigin(req.context), () => handler(req));
     } catch (error) {
       return handleApiError(error);
     }
@@ -463,6 +495,14 @@ export function withQueryValidation(schema: ZodSchema) {
       }
     };
   };
+}
+
+/**
+ * `withAuth` throws AuthenticationError when no session/API-key identity resolves.
+ * Matched by name, not instanceof: packages and tests hold separate copies of the class.
+ */
+function isAuthenticationError(error: any): boolean {
+  return error?.name === 'AuthenticationError';
 }
 
 /**
@@ -585,24 +625,37 @@ export function handleApiError(rawError: any): NextResponse {
   }
 
   if (error.code === '42703') { // PostgreSQL undefined column
-    // The raw db detail names the relation and column (e.g. `column "created_by"
-    // of relation "contracts" does not exist`), which is operational diagnostics,
-    // not a safe public message. Log it server-side only.
+    // Keep identifiers in structured logs for operators; never return them in
+    // production where responses may be copied into customer-visible reports.
+    const missingColumn = error.message?.match(/column\s+"([^"]+)"/i)?.[1];
+    const relation = error.message?.match(/relation\s+"([^"]+)"/i)?.[1];
+    const diagnostic = {
+      table: error.table ?? relation,
+      column: error.column ?? missingColumn,
+      timestamp: new Date().toISOString(),
+    };
     console.error('Undefined database column (42703):', {
+      ...diagnostic,
       message: error.message,
-      detail: error.detail,
-      table: error.table,
-      column: error.column,
-      constraint: error.constraint,
-      timestamp: new Date().toISOString()
     });
+    const isProduction = process.env.NODE_ENV === 'production';
     return NextResponse.json({
       error: {
         code: 'INTERNAL_CONFIGURATION',
         message: 'The server is misconfigured for this operation. Please contact support.',
-        details: undefined
+        ...(isProduction ? {} : { details: diagnostic }),
       }
     }, { status: 500 });
+  }
+
+  // withAuth could not resolve a caller: that is a 401, not a server fault.
+  if (isAuthenticationError(error)) {
+    return NextResponse.json({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: error.message || 'Unauthorized'
+      }
+    }, { status: 401 });
   }
 
   // Default server error

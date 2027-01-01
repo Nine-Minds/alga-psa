@@ -52,9 +52,11 @@ import {
 } from '@alga-psa/shared/billingClients';
 
 import {
-  loadClientCadenceContractBilledBoundaries,
+  billedHistoryBefore,
+  loadClientCadenceLineRules,
   resolveClientCadenceObligationStart,
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
+import { assignmentEndExclusive } from '@alga-psa/shared/billingClients/assignmentEndBoundary';
 import { clipRecurringCandidatesToObligationBounds } from '@alga-psa/shared/billingClients/clipRecurringCandidatesToObligationBounds';
 
 const RECURRING_SERVICE_PERIOD_PERMISSION_RESOURCE = 'billing.recurring_service_periods';
@@ -638,7 +640,9 @@ async function repairScheduleMaterialization(input: {
     const assignmentStart =
       normalizeUtcMidnightDateValue(context.assignment_start_date)
       ?? ensureUtcMidnightIsoDate(repairedAt);
-    const assignmentEnd = normalizeUtcMidnightDateValue(context.assignment_end_date);
+    const assignmentEnd = normalizeUtcMidnightDateValue(
+      assignmentEndExclusive(normalizeUtcMidnightDateValue(context.assignment_end_date)),
+    );
     const billingCycle = normalizeContractCadenceBillingCycle(context.billing_frequency);
     if (!billingCycle || !context.billing_timing || !scheduleStream) {
       throw new Error('The live contract line no longer matches the requested recurring schedule.');
@@ -672,7 +676,7 @@ async function repairScheduleMaterialization(input: {
       ? maxIsoDateOnly(assignmentStart, billedBoundaryEnd)
       : assignmentStart;
 
-    const candidateRecords = materializeContractCadenceServicePeriods({
+    const materialized = materializeContractCadenceServicePeriods({
       asOf: regenerationStart,
       materializedAt: repairedAt,
       billingCycle,
@@ -686,12 +690,12 @@ async function repairScheduleMaterialization(input: {
       sourceRuleVersion,
       sourceRunKey,
       recordIdFactory: recurringServicePeriodRecordIdFactory,
-    }).records.filter((record) => {
-      if (!assignmentEnd) {
-        return true;
-      }
-      return compareIsoDateOnly(record.servicePeriod.start, assignmentEnd) < 0;
     });
+    const candidateRecords = clipRecurringCandidatesToObligationBounds(
+      materialized.records,
+      assignmentStart,
+      assignmentEnd,
+    );
 
     const repairPlan = backfillRecurringServicePeriods({
       candidateRecords,
@@ -733,16 +737,21 @@ async function repairScheduleMaterialization(input: {
     throw new Error('The live client-cadence obligation no longer matches the requested schedule timing.');
   }
 
-  const billingSchedule = await getClientBillingCycleAnchor(trx, tenant, context.client_id);
+  const lineRules = await loadClientCadenceLineRules(trx, {
+    tenant,
+    clientId: context.client_id,
+    clientSchedule: await getClientBillingCycleAnchor(trx, tenant, context.client_id),
+  });
+  const billingSchedule = lineRules.scheduleFor(context.contract_line_id);
   // The line's CONTRACT boundary: a line added to an already-billed contract
   // starts after that contract's ledger, while another contract's invoices do
   // not suppress a new contract's first period (same rule as regeneration and
   // gap discovery).
   const billedBoundaryEnd = context.contract_id
-    ? (await loadClientCadenceContractBilledBoundaries(trx, {
-        tenant,
-        clientId: context.client_id,
-      })).get(context.contract_id) ?? null
+    ? lineRules.billedBoundaryFor({
+        contractLineId: context.contract_line_id,
+        contractId: context.contract_id,
+      })
     : null;
   const obligationStart =
     normalizeUtcMidnightDateValue(context.assignment_start_date)
@@ -753,7 +762,9 @@ async function repairScheduleMaterialization(input: {
     billedBoundaryEnd,
     fallbackStart: repairedAt,
   });
-  const obligationEnd = normalizeUtcMidnightDateValue(context.assignment_end_date);
+  const obligationEnd = normalizeUtcMidnightDateValue(
+    assignmentEndExclusive(normalizeUtcMidnightDateValue(context.assignment_end_date)),
+  );
 
   if (obligationEnd && compareIsoDateOnly(obligationEnd, regenerationStart) <= 0) {
     return {
@@ -786,6 +797,7 @@ async function repairScheduleMaterialization(input: {
     sourceRuleVersion,
     sourceRunKey,
     anchorSettings: billingSchedule.anchor,
+    historicalCycles: billedHistoryBefore(regenerationStart, billedBoundaryEnd),
     recordIdFactory: recurringServicePeriodRecordIdFactory,
   });
   const candidateRecords = clipRecurringCandidatesToObligationBounds(

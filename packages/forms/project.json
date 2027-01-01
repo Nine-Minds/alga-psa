@@ -1,0 +1,23 @@
+{
+  "name": "@alga-psa/forms",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/forms/src",
+  "projectType": "library",
+  "tags": ["scope:forms", "type:horizontal"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-script",
+      "options": {
+        "script": "build"
+      },
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["packages/forms/**/*.{ts,tsx}"]
+      }
+    }
+  }
+}

@@ -14,6 +14,8 @@ vi.mock('../unifiedInboundEmailQueue', () => ({
   claimUnifiedInboundEmailQueueJob: (...args: any[]) => claimUnifiedInboundEmailQueueJobMock(...args),
   ackUnifiedInboundEmailQueueJob: (...args: any[]) => ackUnifiedInboundEmailQueueJobMock(...args),
   failUnifiedInboundEmailQueueJob: (...args: any[]) => failUnifiedInboundEmailQueueJobMock(...args),
+  deferUnifiedInboundEmailQueueJob: vi.fn(),
+  promoteDueUnifiedInboundEmailQueueJobs: vi.fn(async () => 0),
   reclaimExpiredUnifiedInboundEmailQueueJobs: (...args: any[]) =>
     reclaimExpiredUnifiedInboundEmailQueueJobsMock(...args),
 }));

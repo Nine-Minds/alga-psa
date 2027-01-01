@@ -402,6 +402,40 @@ describe('Priority type vs board priority_type (integration)', () => {
       expect(ok.threw).toBeNull();
       expect(refusalMessage(ok)).toBe('');
     });
+
+    it('T325: refuses half an Impact/Urgency pair on an ITIL board, where the admin can read it', async () => {
+      await seedItilSide();
+      const onItilBoard = (overrides: Record<string, unknown>) =>
+        templateInput({ board_id: itilBoardId, priority_id: itilPriorityId, ...overrides });
+
+      // Half a pair cannot resolve to a priority, so every occurrence of such a template failed
+      // later, out of sight. The save says so instead.
+      for (const half of [{ itil_impact: 2 }, { itil_urgency: 2 }]) {
+        const refused = await attempt(() => templateActions.createTicketTemplate(onItilBoard(half) as any));
+        expect(refusalMessage(refused), JSON.stringify(half)).toContain(
+          'Impact and urgency must be set together on a board that uses ITIL priorities'
+        );
+      }
+      expect(await tt('ticket_templates').where({ board_id: itilBoardId })).toHaveLength(0);
+
+      // Both, or neither, saves; and an update may not break the pair of a saved template.
+      const whole = await attempt(() => templateActions.createTicketTemplate(onItilBoard({ itil_impact: 2, itil_urgency: 3 }) as any));
+      expect(refusalMessage(whole)).toBe('');
+      const templateId = (whole.value as { template_id: string }).template_id;
+      const broken = await attempt(() => templateActions.updateTicketTemplate(templateId, onItilBoard({ itil_impact: 2, itil_urgency: null }) as any));
+      expect(refusalMessage(broken)).toContain('Impact and urgency must be set together');
+      expect(await tt('ticket_templates').where({ template_id: templateId }).first()).toMatchObject({
+        itil_impact: 2,
+        itil_urgency: 3,
+      });
+      const cleared = await attempt(() => templateActions.updateTicketTemplate(templateId, onItilBoard({ itil_impact: null, itil_urgency: null }) as any));
+      expect(refusalMessage(cleared)).toBe('');
+
+      // A board with the tenant's own priorities does not price them from the pair, so it is not
+      // this rule's business.
+      const onOwnBoard = await attempt(() => templateActions.createTicketTemplate(templateInput({ itil_impact: 2 }) as any));
+      expect(refusalMessage(onOwnBoard)).toBe('');
+    });
   });
 
   // ---------------------------------------------------------- manual tickets

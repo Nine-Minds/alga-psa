@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { IComment } from '@alga-psa/types';
 import CommentItem from './CommentItem';
@@ -20,7 +20,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 const translations: Record<string, string> = {
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
   'conversation.bundledUpdate': 'Bundled update',
   'conversation.bundledUpdateFrom': 'Bundled update from {{number}}',
   'conversation.systemAuthor': 'System',
@@ -83,7 +83,7 @@ function buildComment(overrides: Partial<IComment>): IComment {
   } as IComment;
 }
 
-function renderComment(comment: IComment) {
+function renderComment(comment: IComment, props: Partial<React.ComponentProps<typeof CommentItem>> = {}) {
   return render(
     <CommentItem
       conversation={comment}
@@ -98,6 +98,7 @@ function renderComment(comment: IComment) {
       onClose={() => {}}
       onEdit={() => {}}
       onDelete={() => {}}
+      {...props}
     />
   );
 }
@@ -182,5 +183,28 @@ describe('CommentItem bundled-update rendering', () => {
     expect(
       container.querySelector('[data-automation-id="comment-1-bundled-update-badge"]')
     ).toBeNull();
+  });
+});
+
+describe('CommentItem time chip', () => {
+  const comment = buildComment({
+    user_id: AGENT_USER_ID, author_type: 'internal', time_entries: [{ entry_id: 'entry-1', minutes: 75 }],
+  });
+  const chip = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-automation-id="comment-1-time-chip"]');
+
+  it("opens the entry from the author's own comment and is plain text for anyone else", () => {
+    const onOpenTimeEntry = vi.fn();
+    const own = renderComment(comment, { currentUserId: AGENT_USER_ID, onOpenTimeEntry });
+    expect(chip(own.container)?.textContent).toMatch(/1.*15/);
+    fireEvent.click(chip(own.container)!);
+    expect(onOpenTimeEntry).toHaveBeenCalledWith('entry-1');
+    own.unmount();
+
+    const other = renderComment(comment, { onOpenTimeEntry });
+    expect(chip(other.container)?.tagName).toBe('SPAN');
+  });
+
+  it('never shows in the client portal', () => {
+    expect(chip(renderComment(comment, { hideInternalTab: true }).container)).toBeNull();
   });
 });

@@ -107,6 +107,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
         }));
         continue;
       }
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
       const content = await file.text();
       newFiles.push({ name: file.name, content, size: file.size });
     }
@@ -260,13 +261,13 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
   }, [files, audience, articleType, onImportComplete, stopPolling, t]);
 
   const footer = result ? (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="kb-import-done" variant="default" onClick={handleClose}>
         {t('common.done', 'Done')}
       </Button>
     </div>
   ) : (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="kb-import-cancel" variant="outline" onClick={handleClose}>
         {t('common.cancel', 'Cancel')}
       </Button>
@@ -295,15 +296,15 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('importDialog.title', { defaultValue: 'Import Articles' })}
+      title={t('importDialog.title', { defaultValue: 'Import articles' })}
       className="max-w-lg"
       id="kb-import-dialog"
       footer={footer}
     >
       {result ? (
         // Results view
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300">
+        <div className="space-y-block">
+          <div className="flex items-center gap-toolbar p-tile rounded-lg bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300">
             <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
             <span className="text-sm font-medium">
               {t('importDialog.results.summary', {
@@ -315,18 +316,18 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
           </div>
 
           {result.failed.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p className="text-sm font-medium text-destructive">
                 {t('importDialog.results.failedCount', {
                   defaultValue: '{{count}} failed:',
                   count: result.failed.length,
                 })}
               </p>
-              <div className="max-h-40 overflow-y-auto space-y-1">
+              <div className="max-h-40 overflow-y-auto space-y-fact">
                 {result.failed.map((f, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-2 p-2 rounded text-sm bg-destructive/10 text-destructive"
+                    className="flex items-start gap-toolbar p-2 rounded text-sm bg-destructive/10 text-destructive"
                   >
                     <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                     <span>
@@ -340,10 +341,10 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
         </div>
       ) : (
         // Upload view
-        <div className="space-y-4">
+        <div className="space-y-field">
           {/* Drop zone */}
           <div
-            className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+            className={`border-2 border-dashed rounded-lg p-empty text-center cursor-pointer transition-colors ${
               dragActive
                 ? 'border-primary bg-primary/5'
                 : 'border-[rgb(var(--color-border-200))] hover:border-primary/50'
@@ -353,11 +354,11 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
           >
-            <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+            <Upload className="w-8 h-8 mx-auto mb-head text-muted-foreground" />
             <p className="text-sm font-medium">
               {t('importDialog.dropzone.title', { defaultValue: 'Drop files here or click to browse' })}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-fact">
               {t('importDialog.dropzone.formats', { defaultValue: 'Supports .md and .html files' })}
             </p>
             <input
@@ -372,11 +373,11 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
 
           {/* File list */}
           {files.length > 0 && (
-            <div className="max-h-40 overflow-y-auto space-y-1">
+            <div className="max-h-40 overflow-y-auto space-y-fact">
               {files.map((file, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 p-2 rounded bg-[rgb(var(--color-border-100))]"
+                  className="flex items-center gap-toolbar p-2 rounded bg-[rgb(var(--color-border-100))]"
                 >
                   <FileText className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                   <span className="text-sm flex-1 truncate">{file.name}</span>
@@ -392,9 +393,9 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
           )}
 
           {/* Options */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">
+              <label className="text-xs font-medium text-muted-foreground mb-label block">
                 {t('importDialog.fields.audience', { defaultValue: 'Audience' })}
               </label>
               <CustomSelect
@@ -404,8 +405,8 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                {t('importDialog.fields.articleType', { defaultValue: 'Article Type' })}
+              <label className="text-xs font-medium text-muted-foreground mb-label block">
+                {t('importDialog.fields.articleType', { defaultValue: 'Article type' })}
               </label>
               <CustomSelect
                 options={articleTypeOptions}

@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const prevEdition = process.env.EDITION;
+process.env.EDITION = 'ee';
+afterAll(() => {
+  if (prevEdition === undefined) delete process.env.EDITION;
+  else process.env.EDITION = prevEdition;
+});
 
 const hasPermissionMock = vi.fn();
 const featureFlagIsEnabledMock = vi.fn();

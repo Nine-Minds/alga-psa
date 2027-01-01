@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Aggiungere",
-      "cancel": "Cancellare",
       "configure": "Configura",
       "delete": "Eliminare",
       "edit": "Modificare",
       "openMenu": "Apri il menu",
       "remove": "Rimuovere",
-      "reset": "Ripristina",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio..."
+      "reset": "Ripristina"
     },
     "errors": {
       "errorWithMessage": "Errore: {{message}}"
@@ -165,7 +160,7 @@
       "basics": {
         "billingFrequencyLabel": "Frequenza di fatturazione *",
         "billingFrequencyPlaceholder": "Seleziona la frequenza di fatturazione",
-        "cardTitle": "Modifica riga contratto: {{name}} (Utilizzo)",
+        "cardTitle": "Modifica riga contratto: {{name}} (utilizzo)",
         "description": "Assegna un nome alla riga del contratto e scegli come fatturare per impostazione predefinita.",
         "heading": "Nozioni di base sulla linea di contratto",
         "nameLabel": "Nome della linea di contratto *",
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Cancellare",
       "createPreset": "Crea preimpostazione linea contratto",
-      "saving": "Salvataggio...",
       "updatePreset": "Aggiorna la preimpostazione della linea di contratto"
     },
     "basics": {
@@ -259,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Quantità"
     },
     "errors": {
@@ -287,7 +280,7 @@
       "addHourlyService": "Aggiungi servizio orario",
       "alertBody": "Questi servizi vengono fatturati in base al tempo effettivo monitorato. Ogni inserimento verrà moltiplicato per la tariffa oraria per calcolare l'importo della fattura.",
       "alertTitle": "Cosa sono i servizi orari?",
-      "description": "Configura i servizi fatturati in base al tempo registrato. Perfetto per il lavoro T&M (Time & Materials).",
+      "description": "Configura i servizi fatturati in base al tempo registrato. Perfetto per il lavoro T&M (time & materials).",
       "emptyState": "Nessun servizio orario ancora aggiunto. Fai clic su \"Aggiungi servizio orario\" qui sopra per iniziare.",
       "enterHourlyRate": "Inserisci la tariffa oraria",
       "heading": "Servizi orari",
@@ -295,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/ora",
       "minimumBillableTimeHelp": "ad esempio, 15 minuti: qualsiasi tempo inserito inferiore a questo verrà arrotondato per eccesso",
       "minimumBillableTimeLabel": "Tempo minimo fatturabile (minuti)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Consiglia un sacco di ore",
       "roundUpToNearestHelp": "ad esempio, 15 minuti: i tempi immessi verranno arrotondati all'intervallo più vicino",
       "roundUpToNearestLabel": "Arrotonda per eccesso al più vicino (minuti)",
@@ -349,10 +341,6 @@
         "overageRatePerUnit": "Tasso di eccedenza per {{unit}}",
         "totalInBucket": "{{units}} totali nel pacchetto ore"
       },
-      "placeholders": {
-        "overageRate": "Inserisci la tariffa eccedente",
-        "totalHours": "Inserisci le ore totali"
-      },
       "tooltips": {
         "allowRollover": "Se selezionato, {{units}} non utilizzato da un periodo può essere utilizzato in quello successivo.",
         "overageRatePerUnit": "La tariffa applicata per ogni {{unit}} utilizzato oltre l'importo incluso. (ad esempio, $)",
@@ -389,7 +377,6 @@
         "roundUpToNearest": "Gli orari immessi verranno arrotondati all'intervallo di minuti specificato più vicino (ad esempio, 15 minuti). Impostare su 1 o 0 per disabilitare l'arrotondamento."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Aggiungi nuova tariffa",
         "heading": "Tariffe specifiche per tipo di utente",
         "options": {
           "administrator": "Amministratore",
@@ -424,7 +411,7 @@
         "addTier": "Aggiungi livello"
       },
       "aria": {
-        "fromAmount": "Livello {{tier}} Dall'importo",
+        "fromAmount": "Livello {{tier}} dall'importo",
         "rate": "Tasso di livello {{tier}}",
         "removeTier": "Rimuovere il livello {{tier}}",
         "toAmount": "Livello {{tier}} all'importo"
@@ -451,7 +438,6 @@
         "unitOfMeasure": "Unità di misura"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Seleziona unità"
       },
       "requiredFieldHint": "Indica un campo obbligatorio.",
@@ -461,11 +447,18 @@
         "unitOfMeasure": "ad esempio GB, Utente, Dispositivo."
       },
       "catalogUnitPrecedence": "L’unità del catalogo ha la precedenza sull’unità di questa configurazione di utilizzo."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Inserisci una quantità pari o superiore a zero.",
+      "blankUnitRate": "Lascia vuota la tariffa unitaria per usare il prezzo di catalogo nella valuta del cliente.",
+      "priceRemovalTitle": "Eliminare i prezzi in altre valute?",
+      "priceRemovalMessage": "Se cambi il modo in cui viene calcolato il prezzo di questo servizio, i prezzi salvati in queste valute verranno eliminati: {{currencies}}.",
+      "priceRemovalConfirm": "Elimina i prezzi e salva"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Aggiungi riga contratto"
+      "addContractLine": "Nuova riga contratto"
     },
     "columns": {
       "actions": "Azioni",
@@ -510,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Aggiungi la preimpostazione della linea di contratto"
+      "addContractLinePreset": "Nuova preimpostazione della linea di contratto"
     },
     "columns": {
       "actions": "Azioni",
@@ -525,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Cerca le preimpostazioni delle linee di contratto",
       "type": {
-        "allTypes": "Tutti i tipi",
-        "selectTypePlaceholder": "Seleziona il tipo"
+        "allTypes": "Tutti i tipi"
       }
     },
-    "heading": "Preimpostazioni della linea di contratto",
     "loading": "Caricamento delle preimpostazioni della riga di contratto",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "La preimpostazione della riga di contratto è stata eliminata correttamente"
@@ -596,7 +587,6 @@
         "heading": "Nozioni di base sulla preimpostazione della linea di contratto",
         "minimumBillableTimeHelp": "ad esempio, 15 minuti: qualsiasi tempo inserito inferiore a questo verrà arrotondato per eccesso",
         "minimumBillableTimeLabel": "Tempo minimo fatturabile (minuti)",
-        "minutesPlaceholder": "ad esempio, 15",
         "nameLabel": "Nome preimpostato linea contratto *",
         "namePlaceholder": "per esempio. Supporto in termini di tempo e materiali",
         "roundUpToNearestHelp": "ad esempio, 15 minuti: i tempi immessi verranno arrotondati all'intervallo più vicino",
@@ -631,7 +621,7 @@
       "basics": {
         "billingFrequencyLabel": "Frequenza di fatturazione *",
         "billingFrequencyPlaceholder": "Seleziona la frequenza di fatturazione",
-        "cardTitle": "Modifica preimpostazione linea contratto: {{name}} (Utilizzo)",
+        "cardTitle": "Modifica preimpostazione linea contratto: {{name}} (utilizzo)",
         "description": "Assegna un nome alla riga di contratto preimpostata e scegli la modalità di fatturazione per impostazione predefinita.",
         "heading": "Nozioni di base sulla preimpostazione della linea di contratto",
         "nameLabel": "Nome preimpostato linea contratto *",
@@ -702,7 +692,10 @@
         "defaultConfigType": "Predefinito",
         "standard": "Standard",
         "custom": "Personalizzato",
-        "unreviewed": "Non verificato"
+        "unreviewed": "Non verificato",
+        "fixed": "Fisso",
+        "hourly": "A ore",
+        "usage": "A consumo"
       },
       "billingMethod": {
         "fixed": "Prezzo fisso",
@@ -729,7 +722,6 @@
       },
       "loadingServices": "Caricamento servizi...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Inserisci la tariffa",
         "metadata": "Tipo di servizio: {{type}} | Metodo: {{method}}",
         "noCurrencyPrice": "Nessun prezzo {{currency}}",
         "rateDetail": "Tariffa: {{symbol}}{{amount}}",
@@ -823,6 +815,10 @@
       "missingField": "Manca un campo obbligatorio della linea contrattuale.",
       "missingFieldNamed": "Manca un campo obbligatorio della linea contrattuale: {{field}}.",
       "advanceTimingNotAllowed": "La fatturazione anticipata è disponibile solo per le righe di contratto fisse. Le righe a ore e a consumo vengono sempre fatturate in modo posticipato, dopo l’esecuzione del lavoro.",
+      "bundledServiceRateNotAllowed": "«{{service}}» fa parte di un pacchetto a canone fisso, quindi non può avere una tariffa personalizzata propria. Il prezzo di un pacchetto si imposta sulla riga di contratto. Su una riga esistente, inseriscilo nel campo «Tariffa unitaria» del servizio.",
+      "clientCadenceFrequencyNotAllowed": "Il ciclo di fatturazione di questa riga è {{cycle}}, quindi la sua tariffa viene addebitata una volta per periodo {{cycle}} e una frequenza {{frequency}} verrebbe ignorata. Imposti il prezzo della riga per periodo {{cycle}} oppure la sposti sul calendario proprio del contratto per fatturare {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Una frequenza {{frequency}} non può essere fatturata qui: il ciclo di fatturazione di questa riga è {{cycle}} e il calendario proprio del contratto supporta solo le frequenze di fatturazione mensile, trimestrale, semestrale e annuale. Imposti il prezzo della riga per periodo {{cycle}} oppure modifichi tale ciclo di fatturazione.",
+      "clientCadenceFrequencyUnsupported": "Una frequenza {{frequency}} non può essere fatturata qui: il ciclo di fatturazione di questa riga è {{cycle}} e il calendario proprio del contratto supporta solo le frequenze di fatturazione mensile, trimestrale, semestrale e annuale. Imposti il prezzo della riga per periodo {{cycle}} oppure modifichi tale ciclo di fatturazione.",
       "versionConflict": "Questa riga di contratto è stata modificata da un altro utente da quando hai iniziato a modificarla. Ricaricala e applica di nuovo la modifica."
     },
     "templateLine": {
@@ -847,7 +843,12 @@
       "notAllowed": "Uno dei valori del servizio non è consentito. Controllare il modulo e riprovare.",
       "addedOnce": "Un servizio può essere aggiunto una sola volta durante la modifica di una linea contrattuale.",
       "removedOnce": "Un servizio può essere rimosso una sola volta durante la modifica di una linea contrattuale.",
-      "addedAndRemoved": "Lo stesso servizio non può essere aggiunto e rimosso nella stessa modifica di una linea contrattuale."
+      "addedAndRemoved": "Lo stesso servizio non può essere aggiunto e rimosso nella stessa modifica di una linea contrattuale.",
+      "unitQuantityInvalid": "La quantità di \"{{service}}\" deve essere pari o superiore a zero.",
+      "unitQuantityNotWhole": "La quantità ricorrente di \"{{service}}\" deve essere un numero intero.",
+      "unitRateInvalid": "Inserisci una tariffa unitaria valida per \"{{service}}\".",
+      "pricingBasisInvalid": "Scegli il prezzo a pacchetto o il prezzo ricorrente per unità.",
+      "unitRateZero": "Inserisci un prezzo superiore a zero per \"{{service}}\" oppure lascia il campo vuoto per usare il prezzo di catalogo."
     },
     "configuration": {
       "unavailable": "La configurazione del servizio selezionata non è più disponibile. Aggiornare la pagina e riprovare.",

@@ -217,7 +217,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
                     }
                   }
                 }}
-                title={t('events.actions.viewDetails', { defaultValue: 'View Details' })}
+                title={t('events.actions.viewDetails', { defaultValue: 'View details' })}
                 onMouseDown={(e) => e.stopPropagation()}
               >
                 <ExternalLink className={`${compactClasses.button} pointer-events-none`} />
@@ -292,7 +292,7 @@ const ScheduleEvent: React.FC<ScheduleEventProps> = ({
                     }}
                   >
                     <ExternalLink className="w-4 h-4 mr-2" />
-                    {t('events.actions.viewDetails', { defaultValue: 'View Details' })}
+                    {t('events.actions.viewDetails', { defaultValue: 'View details' })}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={(e) => {

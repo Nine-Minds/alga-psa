@@ -271,7 +271,7 @@ describe('transform action input editor', () => {
       </QuickAskProvider>
     );
 
-    const askAi = await screen.findByRole('button', { name: 'Ask AI for JSONata help' });
+    const askAi = await screen.findByRole('button', { name: 'Ask AI for transform help' });
     expect(askAi).toBeInTheDocument();
 
     fireEvent.click(askAi);
@@ -308,7 +308,7 @@ describe('transform action input editor', () => {
       </QuickAskProvider>
     );
 
-    const askAi = await screen.findByRole('button', { name: 'Ask AI for regex help' });
+    const askAi = await screen.findByRole('button', { name: 'Ask AI for transform help' });
     expect(askAi).toBeInTheDocument();
 
     fireEvent.click(askAi);

@@ -33,6 +33,12 @@ const REASON_DESCRIPTIONS: Record<QuarantineReason, string> = {
     'the sender is not a contact, watcher or recipient on the ticket it replied to',
   reply_outside_sender_audience:
     'the reply answered a notification that was restricted to a narrower audience than the sender belongs to',
+  reply_to_named_conversation:
+    'it replied to a separate ticket conversation that does not accept replies this way',
+  conversation_reply_unserved: 'conversation reply processing was unavailable',
+  conversation_reply_evidence_invalid: 'the reply could not be matched safely to a conversation in this mailbox',
+  conversation_reply_sender_unauthenticated: 'the sender could not be authenticated',
+  conversation_reply_identity_conflict: 'a message with the same Message-ID was already accepted with different content',
   co_managed_token_refused: 'the co-managed reply link it used was refused (expired or no longer valid)',
   co_managed_token_unserved: 'the co-managed reply link it used belongs to a thread this workspace cannot accept replies for',
   co_managed_sender_unauthenticated:
@@ -50,7 +56,7 @@ export function buildQuarantineAnnouncement(params: InboundQuarantineNotificatio
   return (
     `Inbound email quarantined on ${mailbox}: a message from ${params.sender || 'an unknown sender'} ` +
     `with subject ${subject} was not added to your PSA because ${describeQuarantineReason(params.reason)}.${ticket} ` +
-    `Review quarantined email in Email Settings.`
+    `Review quarantined email in Email settings.`
   );
 }
 

@@ -5,7 +5,7 @@ import {
   currencyFractionDigits,
   displayCurrencySymbol,
   formatCurrencyFromMinorUnits,
-} from '@alga-psa/core';
+} from '@alga-psa/core/formatters';
 import { useOptionalI18n } from '../i18n/client';
 import { LOCALE_CONFIG } from '../i18n/config';
 

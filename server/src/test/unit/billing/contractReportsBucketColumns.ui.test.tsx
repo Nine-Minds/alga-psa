@@ -164,7 +164,7 @@ function statusFilter(): HTMLSelectElement {
 
 async function renderBucketTab() {
   render(<ContractReports />);
-  const tab = await screen.findByRole('tab', { name: 'Bucket Hours' });
+  const tab = await screen.findByRole('tab', { name: 'Bucket hours' });
   fireEvent.mouseDown(tab);
   fireEvent.click(tab);
   await waitFor(() => expect(document.getElementById('bucket-usage-column-toggle-total_hours')).not.toBeNull());
@@ -190,7 +190,7 @@ describe('Bucket Hours Utilization columns', () => {
     }
     expect(toggle('overage_hours')).not.toBeChecked();
     expect(printHeaders()).toEqual([
-      'Client', 'Contract', 'Service', 'Total Hours', 'Used Hours', 'Remaining', 'Utilization', 'Rate / hr', 'Remaining value', 'Valid from', 'Expires', 'Status',
+      'Client', 'Contract', 'Service', 'Total hours', 'Used hours', 'Remaining', 'Utilization', 'Rate / hr', 'Remaining value', 'Valid from', 'Expires', 'Status',
     ]);
     // 36 h x 110.00/h, formatted from minor units in the block's own currency.
     expect(within(document.getElementById('bucket-usage-print') as HTMLElement).getByText('$3,960.00')).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('Bucket Hours Utilization columns', () => {
 
     expect(toggle('overage_hours')).toBeChecked();
     for (const id of ['service_name', 'hourly_rate', 'remaining_value', 'valid_from', 'expiration_date', 'status']) expect(toggle(id)).not.toBeChecked();
-    expect(printHeaders()).toEqual(['Client', 'Contract', 'Total Hours', 'Used Hours', 'Remaining', 'Utilization', 'Overage']);
+    expect(printHeaders()).toEqual(['Client', 'Contract', 'Total hours', 'Used hours', 'Remaining', 'Utilization', 'Overage']);
   });
 
   it('lets the user show a defaulted-off column and hide a togglable core one, storing only those choices', async () => {

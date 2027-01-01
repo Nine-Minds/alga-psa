@@ -1,17 +1,19 @@
 /* @vitest-environment jsdom */
 /// <reference types="@testing-library/jest-dom/vitest" />
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   tenant: 't1' as string | undefined, located: null as null | { projectId: string }, screenRead: null as unknown,
-  redirected: null as string | null, nativeCalls: [] as string[],
+  redirected: null as string | null, pushed: null as string | null, nativeCalls: [] as string[],
 }));
 
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
   redirect: (to: string) => { state.redirected = to; throw new Error('NEXT_REDIRECT'); },
+  useRouter: () => ({ push: (to: string) => { state.pushed = to; } }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({ default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/auth', () => ({ getSession: async () => ({ user: { tenant: state.tenant, id: 'u1' } }) }));
@@ -61,13 +63,14 @@ describe('co-managed shared project and task routes: authorized read returns nul
     expect(await screen.findByText(/not available/i)).toBeInTheDocument();
     expect(document.getElementById('co-managed-shared-project-missing')).not.toBeNull();
     expect(document.getElementById('native-project-page')).toBeNull();
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/msp/co-management/tasks');
+    fireEvent.click(document.getElementById('co-managed-shared-project-back')!);
+    expect(state.pushed).toBe('/msp/co-management/tasks');
   });
 
   it('metadata is static: no native getProject/RSC project action is touched for a customer project id', async () => {
     await taskMetadata();
     const meta = await projectMetadata();
-    expect(meta.title).toBe('Shared Project');
+    expect(meta.title).toBe('Shared project');
     expect(state.nativeCalls).toEqual([]);
     expect(projectMetadata.length).toBe(0);
   });

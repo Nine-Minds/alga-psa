@@ -74,6 +74,10 @@ export const buildInvoiceTemplateBindings = (): NonNullable<TemplateAst['binding
     ticketGroups: { id: 'ticketGroups', kind: 'collection', path: 'ticketGroups' },
     timeEntries: { id: 'timeEntries', kind: 'collection', path: 'timeEntries' },
     ticketPresentationRows: { id: 'ticketPresentationRows', kind: 'collection', path: 'ticketPresentationRows' },
+    // Opt-in customer-safe marketplace licence breakdown collection populated
+    // from saved S12 invoice evidence snapshots when `marketplace-core` is
+    // enabled in Enterprise Edition. Unreferenced by standard templates.
+    licenseBreakdown: { id: 'licenseBreakdown', kind: 'collection', path: 'licenseBreakdown' },
   },
 });
 

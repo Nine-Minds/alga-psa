@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-// Load during collection (see clientActions.importCsv.test.ts); vi.mock is hoisted.
+// Load during collection; vi.mock is hoisted.
 import { markClientActiveWithContacts } from './clientActions';
 
 const registerAfterCommitMock = vi.hoisted(() => vi.fn());

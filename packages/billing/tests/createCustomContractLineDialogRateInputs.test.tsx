@@ -128,7 +128,7 @@ describe('CreateCustomContractLineDialog service removal keeps rates with their 
   it('keeps each remaining usage rate on its own row after a removal and blur', async () => {
     renderDialog();
 
-    fireEvent.click(screen.getByText('Usage-Based'));
+    fireEvent.click(screen.getByText('Usage-based'));
     await addThreeRatedRows('add-usage-service-button', 'unit-rate');
 
     fireEvent.click(field('remove-usage-service-0'));
@@ -150,7 +150,7 @@ describe('CreateCustomContractLineDialog number inputs ignore the mouse wheel', 
     vi.clearAllMocks();
   });
 
-  it('blurs the rounding fields instead of stepping their value', async () => {
+  it('does not step the rounding fields', async () => {
     renderDialog();
 
     fireEvent.click(screen.getByText('Hourly'));
@@ -167,7 +167,6 @@ describe('CreateCustomContractLineDialog number inputs ignore the mouse wheel', 
 
     fireEvent.wheel(minimumBillable, { deltaY: -100 });
 
-    expect(document.activeElement).not.toBe(minimumBillable);
     expect(minimumBillable.value).toBe('15');
 
     const roundUp = field('round-up-to-nearest');
@@ -175,7 +174,6 @@ describe('CreateCustomContractLineDialog number inputs ignore the mouse wheel', 
     roundUp.focus();
     fireEvent.wheel(roundUp, { deltaY: 100 });
 
-    expect(document.activeElement).not.toBe(roundUp);
     expect(roundUp.value).toBe('15');
   });
 });

@@ -5,7 +5,9 @@ import { ArrowRight, Zap } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { MarkList, type MarkListItem } from './MarkList';
 
 export type EntraConnectionMethod = 'direct' | 'cipp';
@@ -17,6 +19,7 @@ interface ConnectionMethodChooserProps {
   onChange: (method: EntraConnectionMethod) => void;
   onContinue: () => void;
   busy?: boolean;
+  /** Undefined while the picker is still resolving the bound app. */
   directProfileBound?: boolean;
   directProfilePicker?: React.ReactNode;
 }
@@ -64,10 +67,11 @@ export function ConnectionMethodChooser({
   onChange,
   onContinue,
   busy = false,
-  directProfileBound = false,
+  directProfileBound,
   directProfilePicker,
 }: ConnectionMethodChooserProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const directNeedsAppRegistration = value === 'direct' && directProfileBound === false;
 
   const options: Array<{
     method: EntraConnectionMethod;
@@ -97,7 +101,7 @@ export function ConnectionMethodChooser({
   ];
 
   return (
-    <div className="space-y-4" id="entra-connection-method-chooser">
+    <div className="space-y-field" id="entra-connection-method-chooser">
       <div className="flex items-center gap-2">
         <Zap className="h-4 w-4 flex-shrink-0 text-primary-500" aria-hidden="true" />
         <p className="text-sm font-semibold">{t('integrations.entra.setup.chooser.title')}</p>
@@ -116,7 +120,7 @@ export function ConnectionMethodChooser({
       <div
         role="radiogroup"
         aria-label={t('integrations.entra.setup.chooser.title')}
-        className="grid gap-3 md:grid-cols-2"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         id="entra-connection-method"
       >
         {options.map((option) => {
@@ -143,16 +147,14 @@ export function ConnectionMethodChooser({
               ].join(' ')}
             >
               <span className="flex items-start gap-3">
-                <input
+                <Radio
                   id={inputId}
-                  type="radio"
                   name="entra-connection-method"
                   value={option.method}
                   checked={selected}
                   disabled={busy}
                   onChange={() => onChange(option.method)}
-                  className="mt-1 h-4 w-4 flex-shrink-0"
-                  style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+                  className="mt-1"
                 />
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
@@ -170,7 +172,7 @@ export function ConnectionMethodChooser({
               </span>
 
               <span className="mt-3 block border-t border-border/60 pt-3">
-                <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="block text-xs font-medium text-muted-foreground">
                   {t('integrations.entra.setup.chooser.prerequisitesTitle')}
                 </span>
                 <MarkList className="mt-2" items={prerequisites} />
@@ -180,12 +182,13 @@ export function ConnectionMethodChooser({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <SettingsRow className="items-center">
         <Button
           id="entra-connection-method-continue"
           type="button"
           onClick={onContinue}
           disabled={busy || !value || (value === 'direct' && !directProfileBound)}
+          aria-describedby={directNeedsAppRegistration ? 'entra-connection-method-blocked' : undefined}
         >
           {busy
             ? t('integrations.entra.setup.chooser.continuing')
@@ -194,12 +197,16 @@ export function ConnectionMethodChooser({
               : t('integrations.entra.setup.chooser.continue')}
           <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
         </Button>
-        {value ? (
+        {directNeedsAppRegistration ? (
+          <span className="text-sm font-medium" id="entra-connection-method-blocked">
+            {t('integrations.entra.setup.chooser.directNeedsAppRegistration')}
+          </span>
+        ) : value ? (
           <span className="text-sm text-muted-foreground" id="entra-connection-method-reassurance">
             {t(REASSURANCE_KEYS[value])}
           </span>
         ) : null}
-      </div>
+      </SettingsRow>
     </div>
   );
 }

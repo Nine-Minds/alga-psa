@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import { createHash } from 'node:crypto';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 import { parseEmailReply } from '../../../lib/email/replyParser';
@@ -56,7 +57,7 @@ const emailTicketLookupResults: unknown[] = [];
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -69,7 +70,7 @@ function buildEmailData(
     attachments: [],
     headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com' },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
@@ -101,6 +102,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -115,7 +117,10 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -123,6 +128,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));
@@ -232,6 +238,24 @@ describe('processInboundEmailInApp auto-create contact', () => {
     expect(createTicketFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'client-domain', contact_id: 'created-contact', email_metadata: expect.objectContaining({ autoCreatedContactId: 'created-contact' }) }), 'tenant-1');
     expect(createCommentFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({ contact_id: 'created-contact', author_type: 'contact', metadata: expect.objectContaining({ unmatchedSender: false }) }), 'tenant-1');
     expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
+  });
+
+  it('marks the new-ticket comment as the opener with the non-inline attachment count and no legacy suppress flag', async () => {
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({
+        attachments: [
+          { id: 'a1', name: 'invoice.pdf', contentType: 'application/pdf', size: 10 },
+          { id: 'a2', name: 'logo.png', contentType: 'image/png', size: 5, contentId: 'cid-1', isInline: true },
+        ],
+      }),
+    });
+    const payload = createCommentFromEmailMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.opensTicket).toBe(true);
+    expect(payload.attachmentCount).toBe(1);
+    expect('suppressTechEmailNotification' in payload).toBe(false);
   });
 
   it('leaves the primary-contact fallback when domain auto-create is disabled', async () => {

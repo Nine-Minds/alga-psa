@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { XCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ListDetailLayout } from '@alga-psa/ui/components/ListDetailLayout';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { ListCard, ListCardBody, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, selectFilter, textFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -77,53 +77,20 @@ type WorkflowEventSummary = {
   error: number;
 };
 
-type WorkflowEventQuery = {
-  eventName: string;
-  correlationKey: string;
-  status: string;
-  from: string;
-  to: string;
-  page: number;
-  pageSize: number;
-  sortBy: WorkflowEventSortBy;
-  sortDirection: 'asc' | 'desc';
-};
-
 const EVENT_STATUS_VARIANTS: Record<WorkflowEventRecord['status'], 'success' | 'warning' | 'error'> = {
   matched: 'success',
   unmatched: 'warning',
   error: 'error'
 };
 
-const DEFAULT_QUERY: WorkflowEventQuery = {
-  eventName: '',
-  correlationKey: '',
-  status: 'all',
-  from: '',
-  to: '',
-  page: 1,
-  pageSize: 25,
-  sortBy: 'created_at',
-  sortDirection: 'desc'
-};
+const ADDRESS_PREFIX = 'events.';
 
-const FILTER_DEBOUNCE_MS = 300;
-
-// DatePicker works in Date objects; the query/server contract stays 'YYYY-MM-DD' strings.
-// Parse/format in local time so the calendar day round-trips regardless of timezone.
-const parseIsoDate = (value: string): Date | undefined => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return undefined;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(date.getTime()) ? undefined : date;
-};
-
-const formatIsoDate = (value: Date | undefined): string => {
-  if (!value) return '';
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+/** A link to the events of one type names it as the catalog does, `eventType`. */
+const upgradeAddress = (address: URLSearchParams) => {
+  const eventType = address.get('eventType');
+  if (eventType === null) return;
+  address.delete('eventType');
+  address.set(`${ADDRESS_PREFIX}search`, eventType);
 };
 
 const useFormatDateTime = () => {
@@ -157,11 +124,25 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
   const formatWorkflowEventStatus = useFormatWorkflowEventStatus();
   const workflowEventStatusOptions = useWorkflowEventStatusOptions();
 
-  // Single source of truth for everything that drives a fetch (filters, sort, page).
-  const [query, setQuery] = useState<WorkflowEventQuery>(DEFAULT_QUERY);
-  // Local, immediate text-input state; debounced into `query` so typing stays responsive.
-  const [eventNameInput, setEventNameInput] = useState('');
-  const [correlationKeyInput, setCorrelationKeyInput] = useState('');
+  const list = useListController({
+    id: 'workflow-events',
+    search: { placeholder: t('eventList.filters.eventNamePlaceholder', { defaultValue: 'Event name…' }) },
+    filters: [
+      textFilter({ key: 'correlationKey', name: t('eventList.filters.correlationKeyLabel', { defaultValue: 'Correlation key' }) }),
+      selectFilter({
+        key: 'status',
+        name: t('eventList.filters.statusLabel', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [{ value: 'all', label: t('filters.allStatuses', { defaultValue: 'All statuses' }) }, ...workflowEventStatusOptions],
+      }),
+      dateRangeFilter({ key: 'created', name: t('eventList.table.columns.created', { defaultValue: 'Created' }) }),
+    ],
+    defaultSort: { by: 'created_at', direction: 'desc' },
+    pageSize: 25,
+    address: { prefix: ADDRESS_PREFIX, upgrade: upgradeAddress },
+  });
+  const { query } = list;
+  const { correlationKey, status, created } = query.values;
 
   const [events, setEvents] = useState<WorkflowEventRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -193,37 +174,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const handleRunDetailsClose = useCallback(() => setSelectedRunId(null), []);
 
-  const statusOptions = useMemo<SelectOption[]>(
-    () => [
-      {
-        value: 'all',
-        label: t('filters.allStatuses', { defaultValue: 'All statuses' }),
-      },
-      ...workflowEventStatusOptions,
-    ],
-    [t, workflowEventStatusOptions]
-  );
-
-  const hasActiveFilters =
-    query.eventName !== '' ||
-    query.correlationKey !== '' ||
-    query.status !== 'all' ||
-    query.from !== '' ||
-    query.to !== '';
-
-  // Debounce the text filters into the query (and reset to page 1) without blocking keystrokes.
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      setQuery((prev) => {
-        if (prev.eventName === eventNameInput && prev.correlationKey === correlationKeyInput) {
-          return prev;
-        }
-        return { ...prev, eventName: eventNameInput, correlationKey: correlationKeyInput, page: 1 };
-      });
-    }, FILTER_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [eventNameInput, correlationKeyInput]);
-
   // One effect owns the event list. It re-runs whenever any query field changes — filters,
   // sort, and pagination all flow through here, so they never fight each other.
   useEffect(() => {
@@ -231,15 +181,15 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     let cancelled = false;
     setIsLoading(true);
     listWorkflowEventsPagedAction({
-      eventName: query.eventName || undefined,
-      correlationKey: query.correlationKey || undefined,
-      status: query.status || 'all',
-      from: query.from || undefined,
-      to: query.to || undefined,
+      eventName: query.search || undefined,
+      correlationKey: correlationKey || undefined,
+      status,
+      from: created.from || undefined,
+      to: created.to || undefined,
       page: query.page,
       pageSize: query.pageSize,
-      sortBy: query.sortBy,
-      sortDirection: query.sortDirection
+      sortBy: query.sort?.by as WorkflowEventSortBy | undefined,
+      sortDirection: query.sort?.direction
     })
       .then((data) => {
         if (cancelled) return;
@@ -258,29 +208,17 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     return () => {
       cancelled = true;
     };
-  }, [
-    isActive,
-    query.eventName,
-    query.correlationKey,
-    query.status,
-    query.from,
-    query.to,
-    query.page,
-    query.pageSize,
-    query.sortBy,
-    query.sortDirection,
-    t
-  ]);
+  }, [isActive, query, correlationKey, status, created, t]);
 
   // Summary is a breakdown of every status, so it ignores the status filter and pagination.
   useEffect(() => {
     if (!isActive) return;
     let cancelled = false;
     listWorkflowEventSummaryAction({
-      eventName: query.eventName || undefined,
-      correlationKey: query.correlationKey || undefined,
-      from: query.from || undefined,
-      to: query.to || undefined
+      eventName: query.search || undefined,
+      correlationKey: correlationKey || undefined,
+      from: created.from || undefined,
+      to: created.to || undefined
     })
       .then((data) => {
         if (!cancelled) setSummary(data as WorkflowEventSummary);
@@ -291,7 +229,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     return () => {
       cancelled = true;
     };
-  }, [isActive, query.eventName, query.correlationKey, query.from, query.to]);
+  }, [isActive, query.search, correlationKey, created]);
 
   const fetchEventDetail = useCallback(async (eventId: string) => {
     setDetailLoading(true);
@@ -339,30 +277,15 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     };
   }, [selectedEventId]);
 
-  const handleStatusChange = (value: string) =>
-    setQuery((prev) => ({ ...prev, status: value, page: 1 }));
-
-  const handleFromChange = (value: string) =>
-    setQuery((prev) => ({ ...prev, from: value, page: 1 }));
-
-  const handleToChange = (value: string) =>
-    setQuery((prev) => ({ ...prev, to: value, page: 1 }));
-
-  const handleResetFilters = () => {
-    setEventNameInput('');
-    setCorrelationKeyInput('');
-    setQuery(DEFAULT_QUERY);
-  };
-
   const handleExport = async (format: 'csv' | 'json') => {
     try {
       const result = await exportWorkflowEventsAction({
         format,
-        eventName: query.eventName || undefined,
-        correlationKey: query.correlationKey || undefined,
-        status: query.status !== 'all' ? (query.status as any) : undefined,
-        from: query.from || undefined,
-        to: query.to || undefined,
+        eventName: query.search || undefined,
+        correlationKey: correlationKey || undefined,
+        status: status !== 'all' ? status : undefined,
+        from: created.from || undefined,
+        to: created.to || undefined,
         limit: 1000,
         cursor: 0
       });
@@ -395,6 +318,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'event_name',
+        kind: 'name',
         sortable: true,
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="min-w-0">
@@ -405,20 +329,22 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.correlation', { defaultValue: 'Correlation' }),
         dataIndex: 'correlation_key',
+        kind: 'identifier',
+        keep: 4,
         sortable: true,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="font-mono text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+          <div className="font-identifier text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
       },
       {
         title: t('eventList.table.columns.schema', { defaultValue: 'Schema' }),
         dataIndex: 'payload_schema_ref',
+        kind: 'text',
+        keep: 5,
         sortable: false,
-        width: '220px',
         render: (value: unknown, record: WorkflowEventRecord) => (
-            <div className="text-[11px] text-[rgb(var(--color-text-600))] max-w-[260px]">
-              <div className="font-mono truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+            <div className="text-[11px] text-[rgb(var(--color-text-600))]">
+              <div className="font-identifier truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
               {record.schema_ref_conflict && (
               <div className="text-[10px] text-[rgb(var(--color-status-warning))]">
                 {t('eventList.table.schemaConflict', { defaultValue: 'catalog ≠ submission' })}
@@ -430,8 +356,9 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        keep: 1,
         sortable: true,
-        width: '120px',
+        kind: 'status',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <Badge variant={EVENT_STATUS_VARIANTS[record.status]}>
             {formatWorkflowEventStatus(record.status)}
@@ -439,20 +366,23 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         )
       },
       {
-        title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched Run' }),
+        title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched run' }),
         dataIndex: 'matched_run_id',
+        kind: 'identifier',
+        keep: 3,
         sortable: false,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="font-mono text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+          <div className="font-identifier text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
       },
       {
         title: t('eventList.table.columns.payload', { defaultValue: 'Payload' }),
         dataIndex: 'payload',
+        kind: 'longText',
+        keep: 6,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="text-xs text-[rgb(var(--color-text-600))] max-w-[220px] truncate">
+          <div className="text-xs text-[rgb(var(--color-text-600))] truncate">
             {payloadPreview(record.payload)}
           </div>
         )
@@ -460,8 +390,9 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.created', { defaultValue: 'Created' }),
         dataIndex: 'created_at',
+        keep: 2,
         sortable: true,
-        width: '180px',
+        kind: 'date',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="truncate">{formatDateTime(record.created_at)}</div>
         )
@@ -473,92 +404,38 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
     <ListDetailLayout
       id="workflow-events-layout"
       onBack={() => selectEvent(null)}
-      backLabel={t('eventList.actions.backToEvents', { defaultValue: 'Back to events' })}
+      backTo="workflowEvents"
       list={
-      <div className="flex-1 min-h-0 flex flex-col gap-3">
-        <Card className="p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput
-              id="workflow-events-name"
-              value={eventNameInput}
-              onChange={(event) => setEventNameInput(event.target.value)}
-              onClear={() => setEventNameInput('')}
-              placeholder={t('eventList.filters.eventNamePlaceholder', { defaultValue: 'Event name…' })}
-              className="w-56 max-w-full h-[38px]"
-            />
-            <SearchInput
-              id="workflow-events-correlation"
-              value={correlationKeyInput}
-              onChange={(event) => setCorrelationKeyInput(event.target.value)}
-              onClear={() => setCorrelationKeyInput('')}
-              placeholder={t('eventList.filters.correlationKeyPlaceholder', { defaultValue: 'Correlation key…' })}
-              className="w-48 max-w-full h-[38px]"
-            />
-            <CustomSelect
-              id="workflow-events-status"
-              options={statusOptions}
-              value={query.status}
-              onValueChange={handleStatusChange}
-              className="min-w-[150px]"
-            />
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[rgb(var(--color-text-500))]">{t('eventList.filters.fromLabel', { defaultValue: 'From' })}</span>
-              <DatePicker
-                id="workflow-events-from"
-                value={parseIsoDate(query.from)}
-                onChange={(date) => handleFromChange(formatIsoDate(date))}
-                clearable
-                placeholder={t('eventList.filters.datePlaceholder', { defaultValue: 'Any date' })}
-                className="w-[150px]"
-              />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[rgb(var(--color-text-500))]">{t('eventList.filters.toLabel', { defaultValue: 'To' })}</span>
-              <DatePicker
-                id="workflow-events-to"
-                value={parseIsoDate(query.to)}
-                onChange={(date) => handleToChange(formatIsoDate(date))}
-                clearable
-                placeholder={t('eventList.filters.datePlaceholder', { defaultValue: 'Any date' })}
-                className="w-[150px]"
-              />
-            </div>
-            {hasActiveFilters && (
-              <Button
-                id="workflow-events-reset"
-                variant="ghost"
-                size="sm"
-                onClick={handleResetFilters}
-                className="flex items-center gap-1 text-gray-500 hover:text-gray-700"
-              >
-                <XCircle className="h-4 w-4" />
-                {t('eventList.actions.reset', { defaultValue: 'Reset' })}
-              </Button>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Button id="workflow-events-export-csv" variant="outline" size="sm" onClick={() => handleExport('csv')}>
-                {t('eventList.actions.exportCsv', { defaultValue: 'Export CSV' })}
-              </Button>
-              <Button id="workflow-events-export-json" variant="outline" size="sm" onClick={() => handleExport('json')}>
-                {t('eventList.actions.exportJson', { defaultValue: 'Export JSON' })}
-              </Button>
-            </div>
-          </div>
+      <ListCard className="flex min-h-0 flex-col">
+        <ListToolbarSurface>
+          <ListFilterToolbar
+            controller={list}
+            end={
+              <>
+                <Button id="workflow-events-export-csv" variant="outline" size="sm" onClick={() => handleExport('csv')}>
+                  {t('eventList.actions.exportCsv', { defaultValue: 'Export CSV' })}
+                </Button>
+                <Button id="workflow-events-export-json" variant="outline" size="sm" onClick={() => handleExport('json')}>
+                  {t('eventList.actions.exportJson', { defaultValue: 'Export JSON' })}
+                </Button>
+              </>
+            }
+          />
           {summary && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="mt-head flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
               <span>{t('eventList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               <Badge variant="success">{t('eventList.summary.matched', { defaultValue: 'Matched' })}: {summary.matched}</Badge>
               <Badge variant="warning">{t('eventList.summary.unmatched', { defaultValue: 'Unmatched' })}: {summary.unmatched}</Badge>
               <Badge variant="error">{t('eventList.summary.errors', { defaultValue: 'Errors' })}: {summary.error}</Badge>
             </div>
           )}
-        </Card>
+        </ListToolbarSurface>
 
-        <Card className="p-4 flex-1 min-h-0 overflow-y-auto">
+        <ListCardBody className="min-h-0 overflow-y-auto">
           {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
-            <div className="text-center text-sm text-gray-500 py-6">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
+            <div className="text-center text-sm text-gray-500 py-empty">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
           )}
 
           <DataTable
@@ -567,10 +444,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             data={events}
             columns={columns}
             pagination={true}
-            currentPage={query.page}
-            onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-            pageSize={query.pageSize}
-            onItemsPerPageChange={(size) => setQuery((prev) => ({ ...prev, pageSize: size, page: 1 }))}
+            {...list.table}
             totalItems={totalItems}
             onRowClick={(row) => selectEvent((row as WorkflowEventRecord).event_id)}
             rowClassName={(row) =>
@@ -578,26 +452,15 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 ? 'bg-table-selected'
                 : ''
             }
-            manualSorting={true}
-            sortBy={query.sortBy}
-            sortDirection={query.sortDirection}
-            onSortChange={(nextSortBy, nextSortDirection) => {
-              setQuery((prev) => ({
-                ...prev,
-                sortBy: nextSortBy as WorkflowEventSortBy,
-                sortDirection: nextSortDirection,
-                page: 1
-              }));
-            }}
           />
-        </Card>
-      </div>
+        </ListCardBody>
+      </ListCard>
       }
       detail={selectedEventId ? (
         <>
-          <Card id="workflow-event-detail-panel" className="p-4 space-y-3">
+          <Card id="workflow-event-detail-panel" className="p-card space-y-field">
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event Detail' })}</div>
+              <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event detail' })}</div>
               <Button id="workflow-event-detail-close" variant="ghost" onClick={() => selectEvent(null)}>
                 {t('eventList.actions.close', { defaultValue: 'Close' })}
               </Button>
@@ -606,7 +469,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             {!detailLoading && eventDetail && (
               <>
                 <div className="text-xs text-gray-500">{t('eventList.detail.eventIdLabel', { defaultValue: 'Event ID' })}</div>
-                <div id="workflow-event-detail-event-id" className="text-xs font-mono">
+                <div id="workflow-event-detail-event-id" className="text-xs font-identifier">
                   {eventDetail.event.event_id}
                 </div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.statusLabel', { defaultValue: 'Status' })}</div>
@@ -619,11 +482,11 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 <div className="text-xs text-gray-500">{t('eventList.detail.eventNameLabel', { defaultValue: 'Event name' })}</div>
                 <div className="text-sm">{eventDetail.event.event_name}</div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.correlationKeyLabel', { defaultValue: 'Correlation key' })}</div>
-                <div id="workflow-event-detail-correlation" className="text-sm font-mono">
+                <div id="workflow-event-detail-correlation" className="text-sm font-identifier">
                   {eventDetail.event.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}
                 </div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.payloadSchemaRefLabel', { defaultValue: 'Payload schema ref' })}</div>
-                <div className="text-sm font-mono break-all">
+                <div className="text-sm font-identifier break-all">
                   {eventDetail.event.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}
                 </div>
                 {eventDetail.event.schema_ref_conflict && (
@@ -646,17 +509,17 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   })}</div>
                 )}
                 {launchSkips.length > 0 && (
-                  <div id="workflow-event-detail-launch-skips" className="space-y-2">
+                  <div id="workflow-event-detail-launch-skips" className="space-y-head">
                     <div className="text-xs text-gray-500">
                       {t('eventList.detail.launchSkips.title', { defaultValue: 'Workflows not launched' })}
                     </div>
-                    <ul className="space-y-2">
+                    <ul className="space-y-board-card">
                       {launchSkips.map((skip, index) => (
                         <li
                           key={`${skip.workflowKey ?? skip.workflowName ?? 'workflow'}-${skip.reason}-${index}`}
-                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-1"
+                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-fact"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-sm font-medium">
                               {skip.workflowName ?? t('eventList.detail.launchSkips.unknownWorkflow', { defaultValue: 'Deleted workflow' })}
                             </span>
@@ -678,9 +541,9 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   </div>
                 )}
                 {eventDetail.wait && (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <div className="text-xs text-gray-500">{t('eventList.detail.waitLabel', { defaultValue: 'Wait' })}</div>
-                    <div id="workflow-event-detail-wait-id" className="text-xs font-mono">
+                    <div id="workflow-event-detail-wait-id" className="text-xs">
                       {t('eventList.detail.waitIdLine', { defaultValue: 'Wait ID: {{waitId}}', waitId: eventDetail.wait.wait_id })}
                     </div>
                     <div id="workflow-event-detail-wait-status" className="text-xs">
@@ -694,7 +557,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 {eventDetail.run && (
                   <div className="space-y-2">
                     <div className="text-xs text-gray-500">{t('eventList.detail.matchedRunLabel', { defaultValue: 'Matched run' })}</div>
-                    <div id="workflow-event-detail-run-id" className="text-xs font-mono">
+                    <div id="workflow-event-detail-run-id" className="text-xs font-identifier">
                       {eventDetail.run.run_id}
                     </div>
                     <div id="workflow-event-detail-run-status" className="text-xs">
@@ -715,7 +578,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   value={detailPayload}
                   readOnly
                   rows={8}
-                  className="font-mono text-xs"
+                  className="font-code text-xs"
                 />
               </>
             )}

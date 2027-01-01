@@ -25,6 +25,11 @@ describe('ClientQuickView bundle boundary', () => {
     }
   });
 
+  it('loads the contact groups tab lazily, from the component the full client page uses', () => {
+    expect(read('./ClientQuickView.tsx')).toContain("lazy(() => import('./contact-groups/ClientContactGroupsTab'))");
+    expect(read('./ClientDetails.tsx')).toContain("dynamic(() => import('./contact-groups/ClientContactGroupsTab')");
+  });
+
   it('keeps full ClientDetails on the same extracted details-tab component', () => {
     const clientDetailsSource = read('./ClientDetails.tsx');
 

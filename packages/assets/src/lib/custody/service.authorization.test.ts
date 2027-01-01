@@ -45,8 +45,8 @@ vi.mock('./openCustody', () => ({
   },
 }));
 vi.mock('./receiveEquipment', () => ({
-  receiveEquipmentForTicket: async (_trx: unknown, _tenant: string, _actor: string, _input: unknown, authorize: (assetId: string) => Promise<void>) => {
-    await authorize('asset-1');
+  receiveEquipmentForTicket: async (_trx: unknown, _tenant: string, _actor: string, input: any, authorize: (assetId: string, options?: { transfer?: boolean }) => Promise<void>) => {
+    await authorize('asset-1', input?.transfer_to_ticket_client ? { transfer: true } : undefined);
     state.episodes.push({ custody_id: 'custody-received', asset_id: 'asset-1', state: 'in_office', closed_at: null });
     state.events.push({ event_id: 'event-received', custody_id: 'custody-received', asset_id: 'asset-1' });
     return { custody: { custody_id: 'custody-received' }, event: { event_id: 'event-received' } };
@@ -133,6 +133,22 @@ describe('custody service record-level authorization', () => {
 
   it('denies receiving an existing asset without record-level update', async () => {
     await expectDeniedWithoutMutation(() => receiveEquipmentInTransaction(trx, tenant, user, { ...input, ticket_id: 'ticket-1' }));
+  });
+
+  it('refuses the explicit client transfer with permission_denied (not not_found) without record-level update, before any write', async () => {
+    policy.allowed = new Set(['read']);
+    const before = snapshot();
+    await expect(receiveEquipmentInTransaction(trx, tenant, user, { ...input, ticket_id: 'ticket-1', transfer_to_ticket_client: true }))
+      .rejects.toMatchObject({ code: 'permission_denied' });
+    await expect(openCustodyService(knex, tenant, user, { ...input, ticket_id: 'ticket-1', transfer_to_ticket_client: true }))
+      .rejects.toMatchObject({ code: 'permission_denied' });
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('allows the explicit client transfer with record-level update', async () => {
+    policy.allowed = new Set(['update']);
+    await expect(receiveEquipmentInTransaction(trx, tenant, user, { ...input, ticket_id: 'ticket-1', transfer_to_ticket_client: true })).resolves.toBeDefined();
+    await expect(openCustodyService(knex, tenant, user, { ...input, ticket_id: 'ticket-1', transfer_to_ticket_client: true })).resolves.toBeDefined();
   });
 
   it('denies event recording before episode, event, or returned asset status changes', async () => {

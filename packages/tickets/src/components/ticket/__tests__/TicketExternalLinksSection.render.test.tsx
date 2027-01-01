@@ -195,6 +195,18 @@ describe('TicketExternalLinksSection behaviour', () => {
       expect.objectContaining({ portal_visible: !portal_visible, relationship: 'origin' })));
   });
 
+  it('edits the title and visibility of a URL-less imported identity', async () => {
+    actionMocks.listExternalSystems.mockResolvedValue([{ key: 'psa_import', label: 'Previous PSA', icon: 'ArrowLeftRight', allowTextIdentity: true, originCategory: 'other' }] as never);
+    const user = await openEdit(link({ system: 'psa_import', external_id: '10421', realm: 'mspmanager', url: null, portal_visible: true,
+      display: { label: 'Previous PSA', icon: 'ArrowLeftRight', href: null, realmLabel: null } }));
+    await user.type(document.getElementById('ticket-external-links-title')!, 'Legacy case');
+    await user.click(document.getElementById('ticket-external-links-visibility')!);
+    await user.click(screen.getByRole('option', { name: 'Internal only' }));
+    await user.click(document.getElementById('ticket-external-links-dialog-save')!);
+    await waitFor(() => expect(actionMocks.updateExternalLink).toHaveBeenCalledWith('l1',
+      expect.objectContaining({ title: 'Legacy case', portal_visible: false, url: null })));
+  });
+
   it('T133: editing preserves actor id and url alongside the edited handle/display name', async () => {
     const user = await openEdit(
       link({

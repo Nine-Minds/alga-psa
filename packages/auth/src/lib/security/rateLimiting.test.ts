@@ -23,9 +23,33 @@ import {
 let seq = 0;
 const key = () => `key-${++seq}-${Date.now()}`;
 
+import { consumeMailboxBudget } from './resetBudget';
+import { retryAfterMinutes } from './retryAfter';
+
 beforeEach(() => {
   auditLogMock.mockReset();
   createTenantKnexMock.mockReset().mockResolvedValue({ knex: { fake: true } });
+});
+
+describe('mailbox budget helper', () => {
+  it('rounds retry minutes up, minimum 1, fallback 15 when the limiter gives no value', () => {
+    expect(retryAfterMinutes(1)).toBe(1);
+    expect(retryAfterMinutes(60_000)).toBe(1);
+    expect(retryAfterMinutes(60_001)).toBe(2);
+    expect(retryAfterMinutes(899_000)).toBe(15);
+    expect(retryAfterMinutes(undefined)).toBe(15);
+    expect(retryAfterMinutes(0)).toBe(15);
+    expect(retryAfterMinutes(Number.NaN)).toBe(15);
+  });
+
+  it('the real limiter yields limited on the 4th request, identically for any address spelling, with no counts', async () => {
+    const base = key();
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push(await consumeMailboxBudget(`${base}@example.com`));
+    expect(results.slice(0, 3)).toEqual([null, null, null]);
+    expect(results[3]).toEqual({ status: 'rate_limited', retryAfterMinutes: 15 });
+    expect(Object.keys(results[3]!)).toEqual(['status', 'retryAfterMinutes']);
+  });
 });
 
 describe('limits', () => {
@@ -90,6 +114,7 @@ describe('logSecurityEvent', () => {
     await logSecurityEvent('t1', 'password_reset_requested', { recordId: 'u1', ip: '10.0.0.1' });
     expect(createTenantKnexMock).toHaveBeenCalledWith('t1');
     expect(auditLogMock).toHaveBeenCalledWith({ fake: true }, {
+      tenant: 't1',
       operation: 'password_reset_requested',
       tableName: 'audit_log',
       recordId: 'u1',

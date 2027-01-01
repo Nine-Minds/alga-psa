@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { SERVER_UNIT_SHARDS } from './lib/server-unit-scheduling.mjs';
 import { aggregateFlakyTests, renderFlakyTestReport } from './lib/flaky-test-report.mjs';
 
 const execute = promisify(execFile);
@@ -15,7 +16,7 @@ const execute = promisify(execFile);
 // scripts/tests/flaky-test-report.test.mjs derives this list from the workflow
 // matrices, so a lane growing a shard fails there instead of vanishing here.
 export const FLAKY_ARTIFACT_NAMES = Object.freeze([
-  ...[1, 2, 3, 4].map(shard => `flaky-tests-unit-shard-${shard}`),
+  ...SERVER_UNIT_SHARDS.map(shard => `flaky-tests-unit-shard-${shard}`),
   ...[1, 2, 3, 4].map(shard => `flaky-tests-integration-shard-${shard}`),
   ...[1, 2, 3].map(shard => `flaky-tests-infrastructure-shard-${shard}`),
   'flaky-tests-browser-community', 'flaky-tests-browser-enterprise',

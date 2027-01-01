@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
@@ -28,6 +28,14 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
 import type {
   ColumnDefinition,
@@ -49,6 +57,9 @@ import {
   type PurchaseOrderListRow,
 } from '../actions';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type ProductOption = {
   service_id: string;
@@ -84,6 +95,19 @@ interface ReceiveLineForm {
   location_id: string;
   quantity: string;
   serials: string; // newline-separated serial numbers; only used for serialized products
+}
+
+/**
+ * What was just received, offered for labelling. Receiving IS the moment stock gets labelled, so the
+ * quantity and the receiving location are already known and need not be typed again. A serialized line
+ * also offers the existing per-unit stock-unit labels for the units it created.
+ */
+interface ReceivedForLabels {
+  serviceId: string;
+  productName: string;
+  quantity: number;
+  locationId: string;
+  unitIds: string[];
 }
 
 const RECEIVABLE_STATUSES = new Set(['open', 'partially_received']);
@@ -147,8 +171,6 @@ export function PurchaseOrdersManager({
   loadErrorMessage?: string;
   defaultCurrencyCode?: string;
 }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const STATUS_FILTER_OPTIONS = [
@@ -170,18 +192,11 @@ export function PurchaseOrdersManager({
   };
   const statusLabel = (status?: string | null): string =>
     (status && PO_STATUS_LABELS[status]) || humanize(status);
-  const statusParam = searchParams?.get('status') ?? '';
-  const initialStatusFilter = STATUS_FILTER_OPTIONS.some((option) => option.value === statusParam)
-    ? statusParam
-    : '';
   const [pos, setPos] = useState<PurchaseOrderListRow[]>(initialPos || []);
   // Seeded from the server: a failed SSR load must read as an error, not as "no POs".
   const [loadFailed, setLoadFailed] = useState(loadError);
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
-  const [vendorFilter, setVendorFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm(defaultCurrencyCode));
   const [saving, setSaving] = useState(false);
@@ -189,6 +204,8 @@ export function PurchaseOrdersManager({
   const [landedCostPo, setLandedCostPo] = useState<IPurchaseOrder | null>(null);
 
   // Receive flow state.
+  const [received, setReceived] = useState<ReceivedForLabels | null>(null);
+  const [labelClass, setLabelClass] = useState<'product-identity' | 'stock-unit-identity' | null>(null);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [receivePo, setReceivePo] = useState<IPurchaseOrder | null>(null);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
@@ -247,10 +264,6 @@ export function PurchaseOrdersManager({
     void loadVendors();
     void loadProducts();
   }, [loadVendors, loadProducts]);
-
-  useEffect(() => {
-    setStatusFilter(initialStatusFilter);
-  }, [initialStatusFilter]);
 
   const vendorName = useCallback(
     (vendorId: string) => vendors.find((v) => v.vendor_id === vendorId)?.vendor_name || vendorId,
@@ -405,6 +418,7 @@ export function PurchaseOrdersManager({
       }
       setReceiveForms(forms);
       setReceivePo(full);
+      setReceived(null);
     } catch (e) {
       toast.error(errMessage(e, t('purchaseOrders.loadOneFailed', "Couldn't load the purchase order.")));
       setReceiveOpen(false);
@@ -447,6 +461,13 @@ export function PurchaseOrdersManager({
         await reload();
         return;
       }
+      setReceived({
+        serviceId: line.service_id,
+        productName: productName(line.service_id),
+        quantity,
+        locationId: rf.location_id,
+        unitIds: (result.units ?? []).map((unit) => unit.unit_id),
+      });
       if (result.over_receipt) {
         toast(t('purchaseOrders.overReceived', "Received {{quantity}}. You've now received more than was ordered.", { quantity }), { icon: '⚠️' });
       } else {
@@ -488,13 +509,16 @@ export function PurchaseOrdersManager({
     {
       // The row's identity — the string operators say out loud and search for. Give it
       // weight so it out-ranks the data around it.
-      title: t('purchaseOrders.columns.poNumber', 'PO Number'),
+      title: t('purchaseOrders.columns.poNumber', 'PO number'),
       dataIndex: 'po_number',
+      kind: 'identifier',
       render: (v: any) => <span className="font-medium text-gray-900">{v}</span>,
     },
     {
       title: t('purchaseOrders.columns.vendor', 'Vendor'),
       dataIndex: 'vendor_id',
+      kind: 'text',
+      keep: 1,
       // Server-joined name first; the client-side vendors lookup is only a fallback
       // (it loads async, which used to flash raw UUIDs).
       render: (v: any, rec) => rec.vendor_name || vendorName(v),
@@ -504,6 +528,8 @@ export function PurchaseOrdersManager({
       // in the PO's own currency (which is why there's no separate constant "Currency" column).
       title: t('purchaseOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (v: any, rec: PurchaseOrderListRow) => money(Number(v ?? 0), rec.currency_code),
@@ -511,6 +537,8 @@ export function PurchaseOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={statusVariant(v)} size="sm">
           {statusLabel(v)}
@@ -521,6 +549,8 @@ export function PurchaseOrdersManager({
       // The magnitude the "Partially received" badge omits: how much of the order has landed.
       title: t('purchaseOrders.columns.received', 'Received'),
       dataIndex: 'qty_received',
+      kind: 'number',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       sortable: false,
@@ -531,22 +561,26 @@ export function PurchaseOrdersManager({
       // "When is it arriving" — the question an open PO exists to answer.
       title: t('purchaseOrders.columns.expected', 'Expected'),
       dataIndex: 'expected_date',
+      kind: 'date',
+      keep: 5,
       render: (v: any) => formatDate(v) || t('common.emptyValue', '—'),
     },
     {
-      // Width matches the sibling managers (RMA/SO) so the labels never clip to
+      // Wide enough for the row buttons in every language, so the labels never clip to
       // "Submi"/"Receiv". Only the actions that actually apply to a row's status are
       // rendered — Submit on drafts, Receive on receivable POs, Cancel until terminal —
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
-      width: '230px',
+      kind: 'actions',
+      keep: 'always',
+      minWidth: '380px',
       render: (_: any, rec: IPurchaseOrder) => {
         const canSubmit = rec.status === 'draft';
         const canReceive = RECEIVABLE_STATUSES.has(rec.status);
         const canCancel = rec.status !== 'cancelled' && rec.status !== 'received';
         return (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             {/* The primary verb for the row's state (Submit a draft, Receive an open PO) gets
                 the emphasized soft variant; Cancel stays quiet. One clear action per row. */}
             {canSubmit && (
@@ -580,13 +614,31 @@ export function PurchaseOrdersManager({
     },
   ];
 
-  const q = search.trim().toLowerCase();
-  const filtered = pos.filter((p) => {
-    if (statusFilter && p.status !== statusFilter) return false;
-    if (vendorFilter && p.vendor_id !== vendorFilter) return false;
-    if (!q) return true;
-    return p.po_number.toLowerCase().includes(q) || vendorName(p.vendor_id).toLowerCase().includes(q);
+  const list = useListController({
+    id: 'purchase-orders',
+    search: { placeholder: t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor') },
+    filters: [
+      selectFilter({ key: 'status', name: t('stockUnits.filter.status', 'Status'), all: '', options: STATUS_FILTER_OPTIONS }),
+      selectFilter({
+        key: 'vendor',
+        name: t('purchaseOrders.columns.vendor', 'Vendor'),
+        all: '',
+        optionsLoadLater: true,
+        options: [
+          { value: '', label: t('purchaseOrders.allVendors', 'All vendors') },
+          ...vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name })),
+        ],
+      }),
+    ],
+    rows: pos,
+    match: (p, { search, values }) => {
+      if (values.status && p.status !== values.status) return false;
+      if (values.vendor && p.vendor_id !== values.vendor) return false;
+      const q = search.trim().toLowerCase();
+      return !q || p.po_number.toLowerCase().includes(q) || vendorName(p.vendor_id).toLowerCase().includes(q);
+    },
   });
+  const filtered = list.rows;
 
   // Money currently on order — the at-a-glance number for "what's outstanding".
   const outstanding = pos.filter((p) => OUTSTANDING_STATUSES.has(p.status));
@@ -596,123 +648,85 @@ export function PurchaseOrdersManager({
   const openTotal = canShowOpenTotal
     ? outstanding.reduce((sum, p) => sum + Number(p.total_amount ?? 0), 0)
     : 0;
-  const filtersActive = Boolean(q || statusFilter || vendorFilter);
-
-  const vendorFilterOptions = [
-    { value: '', label: t('purchaseOrders.allVendors', 'All vendors') },
-    ...vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name })),
-  ];
-
-  const clearFilters = () => {
-    setSearch('');
-    setStatusFilter('');
-    setVendorFilter('');
-    if (statusParam) router.push('/msp/inventory/purchase-orders');
-  };
 
   return (
-    <div className="p-6 space-y-4" id="purchase-orders-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('purchaseOrders.title', 'Purchase Orders')}</h1>
-          {!loadFailed && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {pos.length === 1
-                ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
-                : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
-              {outstanding.length > 0 && (
-                <span className="font-medium text-gray-700">
-                  {' '}
-                  · {canShowOpenTotal
-                    ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
-                    : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
+    <ListPage edge="shell" id="purchase-orders-page">
+      <ListPageHeading
+        title={t('purchaseOrders.title', 'Purchase orders')}
+        summary={!loadFailed && (
+          <>
+            {pos.length === 1
+              ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
+              : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
+            {outstanding.length > 0 && (
+              <span className="font-medium text-gray-700">
+                {' '}
+                · {canShowOpenTotal
+                  ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
+                  : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
+              </span>
+            )}
+          </>
+        )}
+        actions={
+          <CreateButton id="purchase-orders-add-button" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
+        }
+      />
+
+      <ListCard>
+        {!loadFailed && pos.length > 0 && (
+          <ListToolbarSurface>
+            <ListFilterToolbar
+              controller={list}
+              end={list.isFiltered && (
+                <span className="text-sm text-gray-500">
+                  {t('purchaseOrders.filteredCount', '{{filtered}} of {{total}}', { filtered: filtered.length, total: pos.length })}
                 </span>
               )}
-            </p>
+            />
+          </ListToolbarSurface>
+        )}
+        <ListCardBody className={!loadFailed && pos.length > 0 ? undefined : 'pt-list-y'}>
+          {loadFailed ? (
+            <EmptyState
+              title={t('purchaseOrders.loadErrorTitle', "Couldn't load purchase orders")}
+              description={loadErrorMessage ?? t('purchaseOrders.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
+              action={
+                <Button id="purchase-orders-retry" onClick={reload}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              }
+            />
+          ) : pos.length === 0 ? (
+            <EmptyState
+              title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
+              description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
+              action={
+                <CreateButton id="purchase-orders-empty-add" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
+              }
+            />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              title={t('purchaseOrders.noMatchTitle', 'No purchase orders match')}
+              action={
+                <Button id="purchase-orders-clear-filters" variant="link" onClick={list.reset}>
+                  {t('purchaseOrders.clearFilters', 'Clear filters')}
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable id="purchase-orders-table" data={filtered} columns={columns} {...list.paging} />
           )}
-        </div>
-        <Button id="purchase-orders-add-button" onClick={openCreate}>
-          {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
-        </Button>
-      </div>
-
-      {!loadFailed && pos.length > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="w-72">
-            <SearchInput
-              id="purchase-orders-search"
-              placeholder={t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
-            />
-          </div>
-          <div className="w-48">
-            <CustomSelect
-              id="purchase-orders-status-filter"
-              value={statusFilter}
-              options={STATUS_FILTER_OPTIONS}
-              onValueChange={setStatusFilter}
-              placeholder={t('purchaseOrders.status.allStatuses', 'All statuses')}
-            />
-          </div>
-          <div className="w-56">
-            <CustomSelect
-              id="purchase-orders-vendor-filter"
-              value={vendorFilter}
-              options={vendorFilterOptions}
-              onValueChange={setVendorFilter}
-              placeholder={t('purchaseOrders.allVendors', 'All vendors')}
-            />
-          </div>
-          {filtersActive && (
-            <span className="text-sm text-gray-500">
-              {t('purchaseOrders.filteredCount', '{{filtered}} of {{total}}', { filtered: filtered.length, total: pos.length })}
-            </span>
-          )}
-        </div>
-      )}
-
-      {loadFailed ? (
-        <EmptyState
-          title={t('purchaseOrders.loadErrorTitle', "Couldn't load purchase orders")}
-          description={loadErrorMessage ?? t('purchaseOrders.loadErrorDescription', 'Something went wrong loading this page. Try again.')}
-          action={
-            <Button id="purchase-orders-retry" onClick={reload}>
-              {t('common.retry', 'Retry')}
-            </Button>
-          }
-        />
-      ) : pos.length === 0 ? (
-        <EmptyState
-          title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
-          description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
-          action={
-            <Button id="purchase-orders-empty-add" onClick={openCreate}>
-              {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
-            </Button>
-          }
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title={t('purchaseOrders.noMatchTitle', 'No purchase orders match')}
-          action={
-            <Button id="purchase-orders-clear-filters" variant="link" onClick={clearFilters}>
-              {t('purchaseOrders.clearFilters', 'Clear filters')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable id="purchase-orders-table" data={filtered} columns={columns} />
-      )}
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+        title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
         id="purchase-order-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="purchase-order-vendor"
             label={t('purchaseOrders.fields.vendor', 'Vendor')}
@@ -723,7 +737,7 @@ export function PurchaseOrdersManager({
             options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <CurrencyPicker
               id="purchase-order-currency"
               label={t('purchaseOrders.fields.currency', 'Currency')}
@@ -732,13 +746,12 @@ export function PurchaseOrdersManager({
               onValueChange={(value) => setForm({ ...form, currency_code: value })}
             />
             <div>
-              <Label className="block mb-1" htmlFor="purchase-order-expected-date">
+              <Label className="block mb-label" htmlFor="purchase-order-expected-date">
                 {t('purchaseOrders.fields.expectedDate', 'Expected date')}
               </Label>
               <DatePicker
                 id="purchase-order-expected-date"
                 label={t('purchaseOrders.fields.expectedDate', 'Expected date')}
-                placeholder={t('purchaseOrders.fields.expectedDate', 'Expected date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_date)}
@@ -750,20 +763,18 @@ export function PurchaseOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('purchaseOrders.fields.items', 'Items')}</label>
-              <Button id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('purchaseOrders.actions.addItem', 'Add item')}
-              </Button>
+              <CreateButton id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('purchaseOrders.actions.addItem', 'Add item')} />
             </div>
             {/* Column headers once, so each line row carries inputs only — not a hand-rolled
                 label per field repeated down the list. */}
-            <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
+            <div className="flex gap-toolbar items-center text-xs font-medium text-gray-600">
               <div className="flex-1">{t('purchaseOrders.columns.product', 'Product')}</div>
               <div className="w-24 text-right">{t('purchaseOrders.columns.qty', 'Qty')}</div>
               <div className="w-32 text-right">{t('purchaseOrders.columns.unitCost', 'Unit cost')}</div>
               <div className="w-20" />
             </div>
             {form.lines.map((line, idx) => (
-              <div key={idx} className="flex gap-2 items-center" id={`purchase-order-line-${idx}`}>
+              <div key={idx} className="flex gap-toolbar items-center" id={`purchase-order-line-${idx}`}>
                 <div className="flex-1">
                   <CustomSelect
                     id={`purchase-order-line-service-${idx}`}
@@ -774,14 +785,13 @@ export function PurchaseOrdersManager({
                   />
                 </div>
                 <div className="w-24">
-                  <Input
+                  <NumericInput
                     id={`purchase-order-line-qty-${idx}`}
-                    type="number"
-                    min="1"
-                    step="1"
                     className="text-right tabular-nums"
-                    value={line.quantity_ordered}
-                    onChange={(e) => updateLine(idx, { quantity_ordered: e.target.value })}
+                    maxDecimals={0}
+                    min={1}
+                    value={textToNumber(line.quantity_ordered)}
+                    onChange={(value) => updateLine(idx, { quantity_ordered: numberToText(value) })}
                   />
                 </div>
                 <div className="w-32">
@@ -806,24 +816,58 @@ export function PurchaseOrdersManager({
             ))}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="purchase-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="purchase-order-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('purchaseOrders.actions.create', 'Create')}
+              {saving ? t('common:actions.saving') : t('purchaseOrders.actions.create', 'Create')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
       <Dialog
         isOpen={receiveOpen}
         onClose={() => setReceiveOpen(false)}
-        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive Purchase Order')}
+        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive purchase order')}
         id="receive-po-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
+          {received && (
+            <div
+              id="receive-print-labels-offer"
+              className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2"
+            >
+              <p className="text-sm text-[rgb(var(--color-primary-900))]">
+                {t('purchaseOrders.labels.offer', 'Received {{quantity}} × {{product}}. Print labels for it?', {
+                  quantity: received.quantity,
+                  product: received.productName,
+                })}
+              </p>
+              <div className="flex gap-toolbar">
+                <Button
+                  id="receive-print-product-labels"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLabelClass('product-identity')}
+                >
+                  {t('purchaseOrders.labels.printProduct', 'Print product labels')}
+                </Button>
+                {/* Serialized receipts also get the existing per-unit labels, one per serial. */}
+                {received.unitIds.length > 0 && (
+                  <Button
+                    id="receive-print-unit-labels"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLabelClass('stock-unit-identity')}
+                  >
+                    {t('purchaseOrders.labels.printUnits', 'Print unit labels ({{count}})', { count: received.unitIds.length })}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {!receivePo ? (
             <p className="text-sm text-gray-500">{t('purchaseOrders.loadingPo', 'Loading purchase order…')}</p>
           ) : (receivePo.lines ?? []).length === 0 ? (
@@ -836,7 +880,7 @@ export function PurchaseOrdersManager({
               return (
                 <div
                   key={line.po_line_id}
-                  className="border rounded p-3 space-y-2"
+                  className="border rounded p-tile space-y-field"
                   id={`receive-line-${line.po_line_id}`}
                 >
                   <div className="flex items-center justify-between">
@@ -844,14 +888,14 @@ export function PurchaseOrdersManager({
                       {productName(line.service_id)}
                       {line.vendor_sku && (
                         // The distributor's part number — what the vendor's paperwork shows (F057).
-                        <span className="ml-2 text-xs text-gray-500 font-mono">{line.vendor_sku}</span>
+                        <span className="ml-2 text-xs text-gray-500 font-identifier">{line.vendor_sku}</span>
                       )}
                     </span>
                     <span className="text-sm text-gray-600 tabular-nums">
                       {t('purchaseOrders.receivedOf', '{{received}} of {{ordered}} received', { received: Number(line.quantity_received), ordered: Number(line.quantity_ordered) })}
                     </span>
                   </div>
-                  <div className="flex gap-2 items-end">
+                  <div className="flex gap-field items-end">
                     <div className="flex-1">
                       <CustomSelect
                         id={`receive-line-location-${line.po_line_id}`}
@@ -863,14 +907,14 @@ export function PurchaseOrdersManager({
                       />
                     </div>
                     <div className="w-24">
-                      <Input
+                      <NumericInput
                         id={`receive-line-qty-${line.po_line_id}`}
                         label={t('purchaseOrders.columns.qty', 'Qty')}
-                        type="number"
-                        min="1"
                         className="text-right tabular-nums"
-                        value={rf?.quantity ?? ''}
-                        onChange={(e) => updateReceiveLine(line.po_line_id, { quantity: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(rf?.quantity)}
+                        onChange={(value) => updateReceiveLine(line.po_line_id, { quantity: numberToText(value) })}
                       />
                     </div>
                     <Button
@@ -900,13 +944,31 @@ export function PurchaseOrdersManager({
               );
             })
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="receive-po-close" variant="outline" onClick={() => setReceiveOpen(false)}>
               {t('common.close', 'Close')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
+
+      {/* Quantity and location come from the receipt, so nothing is retyped at the bench. */}
+      {labelClass !== null && received !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelClass(null)}
+          labelClass={labelClass}
+          ids={labelClass === 'stock-unit-identity' ? received.unitIds : [received.serviceId]}
+          {...(labelClass === 'product-identity'
+            ? {
+                recordLabels: { [received.serviceId]: received.productName },
+                defaultQuantities: { [received.serviceId]: received.quantity },
+                locationId: received.locationId,
+              }
+            : {})}
+          idPrefix="receive-label-print"
+        />
+      )}
 
       <PoLandedCostDialog
         po={landedCostPo}
@@ -934,6 +996,6 @@ export function PurchaseOrdersManager({
           setPendingCancel(null);
         }}
       />
-    </div>
+    </ListPage>
   );
 }

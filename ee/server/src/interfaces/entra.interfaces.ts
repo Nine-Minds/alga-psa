@@ -54,6 +54,26 @@ export interface EntraManagedTenantUserFilterRow {
   updated_at: string;
 }
 
+export const ENTRA_MAPPING_PARTITION_CRITERIA_VERSION = 1 as const;
+
+export interface EntraMappingPartitionCriteria {
+  version: typeof ENTRA_MAPPING_PARTITION_CRITERIA_VERSION;
+  groupIds: string[];
+  emailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+}
+
+export interface EntraMappingPartitionCriteriaInput {
+  version: typeof ENTRA_MAPPING_PARTITION_CRITERIA_VERSION;
+  groupIds?: readonly string[];
+  emailDomains?: readonly string[];
+  upnSuffixes?: readonly string[];
+  departments?: readonly string[];
+  companyNames?: readonly string[];
+}
+
 export interface EntraClientTenantMappingRow {
   tenant: string;
   mapping_id: string;
@@ -61,13 +81,16 @@ export interface EntraClientTenantMappingRow {
   client_id: string | null;
   mapping_state: EntraMappingState;
   confidence_score: number | null;
+  partition_criteria: EntraMappingPartitionCriteria | null;
+  deactivate_excluded_contacts: boolean | null;
+  revision: number;
   client_portal_entra_provisioning_mode:
     | 'inherit'
     | 'disabled'
     | 'built_in'
     | 'workflow_managed';
   client_portal_entitlement_group_id: string | null;
-  client_portal_entitlement_membership_mode: 'transitive';
+  client_portal_entitlement_membership_mode: 'direct' | 'transitive';
   client_portal_default_role_name: string | null;
   client_portal_workflow_target: string | null;
   client_portal_workflow_config: Record<string, unknown> | null;

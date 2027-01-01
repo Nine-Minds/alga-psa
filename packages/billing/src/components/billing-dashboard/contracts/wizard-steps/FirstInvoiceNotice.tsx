@@ -17,19 +17,25 @@ interface FirstInvoiceNoticeProps {
   billingFrequency?: string;
   startDate?: string;
   clientId?: string;
+  /** The contract's billing profile, whose own billing cycle the lines may bill on. */
+  billingProfileId?: string | null;
   /** Names of the lines this sentence covers; shown above it when more than one line could be meant. */
   lineNames?: string[];
   className?: string;
 }
 
 /**
- * Client cadence follows the client's own billing cycle, so it needs that cycle
+ * Client cadence follows the client's billing schedule, so it needs that cycle
  * before a date can be stated. A failed or forbidden fetch resolves to `null`
  * (rendered as a date-free sentence) rather than a guessed date.
  */
-function useFirstInvoiceDate(input: FirstInvoiceDateInput, clientId?: string) {
+function useFirstInvoiceDate(input: FirstInvoiceDateInput, clientId?: string, billingProfileId?: string | null) {
   const needsClientSchedule = input.cadenceOwner !== 'contract';
-  const { isLoading, schedule: clientSchedule } = useClientBillingSchedule(clientId, needsClientSchedule);
+  const { isLoading, newLineSchedule: clientSchedule } = useClientBillingSchedule(
+    clientId,
+    needsClientSchedule,
+    { contractProfileId: billingProfileId ?? null },
+  );
 
   const result = useMemo(
     () => resolveFirstInvoiceDate({ ...input, clientSchedule }),
@@ -52,6 +58,7 @@ export function FirstInvoiceNotice({
   billingFrequency,
   startDate,
   clientId,
+  billingProfileId,
   lineNames,
   className,
 }: FirstInvoiceNoticeProps) {
@@ -60,6 +67,7 @@ export function FirstInvoiceNotice({
   const { result, isLoading } = useFirstInvoiceDate(
     { cadenceOwner, billingTiming, billingFrequency, startDate },
     clientId,
+    billingProfileId,
   );
 
   if (isLoading) {
@@ -137,24 +145,30 @@ function describeFirstInvoice(
       });
     case 'client_arrears':
       if (result.startsMidPeriod) {
+        // The covered range is the client period CLIPPED to the start date, so
+        // the period itself has to be named: on a quarterly client, "covers
+        // 12/01 – 12/31" next to an unnamed period that ends 12/31 reads like a
+        // plain month, and the two dates look like they contradict each other.
         return t('wizardFirstInvoice.client.arrearsPartial', {
           date,
+          cycleStart: formatYmd(result.schedulePeriodStart),
+          cycleEnd: formatYmd(result.schedulePeriodEndInclusive),
           periodStart: formatYmd(result.servicePeriodStart),
           periodEnd: formatYmd(result.servicePeriodEndInclusive),
           defaultValue:
-            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends. Because the start date falls partway through that period, it covers {{periodStart}} – {{periodEnd}}.",
+            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
         });
       }
       return t('wizardFirstInvoice.client.arrears', {
         date,
         defaultValue:
-          "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends.",
+          "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the billing period containing the start date ends.",
       });
     case 'client_advance':
       return t('wizardFirstInvoice.client.advance', {
         date,
         defaultValue:
-          "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the client's billing period that contains the contract start date.",
+          "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the billing period that contains the contract start date.",
       });
   }
 }

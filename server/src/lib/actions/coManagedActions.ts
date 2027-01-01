@@ -12,6 +12,11 @@ import { getCoManagedManagementOptions, getCoManagedManagementStatus, changeCoMa
   getCoManagedClientOverview as readCoManagedClientOverview } from '@alga-psa/co-managed';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { admitCoManagedSponsor } from '../co-managed/admitSponsor';
+async function withBillingCatalogContext<T>(work: () => Promise<T>, tenantId?: string): Promise<T> {
+  if (!isEnterpriseEdition()) return work();
+  const { withBillingCatalogContext: run } = await import('@enterprise/lib/stripe/offerCatalog/surfaceProbe');
+  return run(work, tenantId);
+}
 
 // Enabling and management actions gate on `admits` (flag AND entitlement) before
 // touching the database. The two overview reads (seat capacity and the client
@@ -53,13 +58,14 @@ export interface CoManagedPurchaseAvailability {
  * Pool state plus purchase availability for the account surface.
  *
  * Deliberately not behind `admits`: eligibility is an entitlement row and a purchase is how the first
- * row comes to exist. The surface gate is the kill switch, the release flag and a configured price;
+ * row comes to exist. The surface gate is the kill switch and a configured price;
  * when it is closed this returns null before reading anything, and the screen renders nothing.
  */
 export const getCoManagedPurchaseState = withAuth(async (user, { tenant }) => {
   if (user.user_type !== 'internal') throw new Error('Permission denied');
-  if (!await isCoManagedPurchaseSurfaceOpen(tenant)) return null;
   if (!await hasPermission(user, 'account_management', 'read')) throw new Error('Permission denied');
+  return withBillingCatalogContext(async () => {
+  if (!await isCoManagedPurchaseSurfaceOpen(tenant)) return null;
   const { knex } = await createTenantKnex(tenant);
   const scoped = tenantDb(knex, tenant);
   const owner = await scoped.table('tenants').first('product_code', 'plan');
@@ -84,6 +90,7 @@ export const getCoManagedPurchaseState = withAuth(async (user, { tenant }) => {
     minimumQuantity: first.phase === 'established' ? state.allocated : Math.max(1, state.allocated),
     canPurchase: reason === 'available', canResume: reason === 'pending', reason };
   return { ...state, selfHosted, purchase: availability };
+  }, tenant);
 });
 
 export const getCoManagedProvisioningOptions = withAuth(async (user, { tenant }, search: string = '', selectedClientId?: string) => {

@@ -21,6 +21,7 @@ import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 // the Temporal worker, so it must stay resolvable.
 import { FileStoreModel } from '@alga-psa/storage/models/storage';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { EmailAttachment } from '@alga-psa/types';
 // Imported from the concrete modules rather than ./branding: that barrel also
 // re-exports suggestEmailPalette, whose @alga-psa/tenancy/lib/* deep import is
@@ -168,7 +169,7 @@ async function readLogoAsset(
   if (!document?.file_id) return missing('The tenant logo document has no file');
 
   const file = await runWithTenant(tenantId, () => FileStoreModel.findById(knex, document.file_id!));
-  if (!file?.storage_path) return missing('The tenant logo file is gone from storage');
+  if (!file?.storage_path || isProductArtifact(file)) return missing('The tenant logo file is gone from storage');
 
   // Gmail, Outlook and Yahoo render no SVG in mail, inline or remote, so an SVG
   // upload is treated as no logo rather than mailed as a broken image.

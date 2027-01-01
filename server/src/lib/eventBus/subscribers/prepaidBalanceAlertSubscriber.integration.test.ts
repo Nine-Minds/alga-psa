@@ -14,7 +14,8 @@ import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core'
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
-import { finalizeInvoiceWithKnex, hardDeleteInvoice, settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { handlePrepaidBalanceAlertScanRequested } from './prepaidBalanceAlertSubscriber';
 import {
@@ -903,6 +904,11 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       ? JSON.parse(after[0].payload)
       : after[0].payload as Record<string, unknown>;
     expect(payload.usedPercent).toBe(110);
+
+    // A deactivated line is not watched any more, and its alert closes.
+    await db('contract_lines').where({ tenant: tenantId }).update({ is_active: false });
+    await handlePrepaidBalanceAlertScanRequested(scanEvent(tenantId));
+    expect(await openAlerts(tenantId)).toEqual([]);
   });
 
   // -------------------------------------------------------------------------
@@ -1862,7 +1868,7 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       expect(await invoiceCount(tenantId, clientId)).toBe(1);
     });
 
-    it('uses end_date for non-renewing contracts and decision_due_date for renewing contracts', async () => {
+    it('uses end_date for non-renewing contracts and never pauses replenishment for an unblocked auto-renewing contract', async () => {
       const tenantId = await createTenant('replenishment-renewal-modes');
       createdTenants.push(tenantId);
       const nonRenewingClient = await createClient(tenantId);
@@ -1912,8 +1918,12 @@ describe('prepaid balance alert scan (DB-backed)', () => {
 
       const nonRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, nonRenewingClient);
       expect(nonRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
+      // An unblocked auto-renewing assignment is never "terminating": the queue
+      // job extends it through the decision window with no gap, so a pending
+      // decision_due_date must not pause replenishment the way it does for
+      // manual mode.
       const autoRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, autoRenewingClient);
-      expect(autoRenewingSummary).toMatchObject({ created: 0, skipped: 1 });
+      expect(autoRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
     });
 
     it('keeps draft invoices pending and records auto-issued invoices as issued until payment', async () => {

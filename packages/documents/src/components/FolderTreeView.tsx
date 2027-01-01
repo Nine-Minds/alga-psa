@@ -60,7 +60,7 @@ export default function FolderTreeView({
       }
       setFolderTree(tree);
     } catch (error) {
-      handleError(error, 'Failed to load folder tree');
+      handleError(error, t('documents.folders.loadFailed', { defaultValue: 'Failed to load folder tree' }));
     } finally {
       setLoading(false);
     }
@@ -179,7 +179,7 @@ export default function FolderTreeView({
         <div
           id={`folder-item-${node.path.replace(/\//g, '-')}`}
           className={`
-            flex items-center gap-2 py-2 px-3 cursor-pointer group
+            flex items-center gap-toolbar py-2 px-3 cursor-pointer group
             hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
             ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
           `}
@@ -217,7 +217,7 @@ export default function FolderTreeView({
               onClick={(e) => e.stopPropagation()}
               title={node.is_client_visible
                 ? t('documents.visibility.clientVisible', 'Client visible')
-                : t('documents.visibility.internalOnly', 'Internal only')}
+                : t('documents.visibility.internalOnly', 'Internal')}
             >
               <VisibilityToggle
                 id={`folder-visibility-indicator-${node.path.replace(/\//g, '-')}`}
@@ -250,7 +250,7 @@ export default function FolderTreeView({
 
   if (loading) {
     return (
-      <div className="p-4 text-sm text-gray-500">
+      <div className="p-card text-sm text-gray-500">
         {t('documents.folders.loading', 'Loading folders...')}
       </div>
     );
@@ -258,7 +258,7 @@ export default function FolderTreeView({
 
   return (
     <div className="h-full overflow-y-auto flex flex-col">
-      <div className="p-3 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-center justify-between">
+      <div className="p-tile border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-center justify-between">
         <h3 className="text-sm font-semibold">
           {t('documents.folders.title', 'Folders')}
         </h3>
@@ -278,13 +278,13 @@ export default function FolderTreeView({
       <div
         id="folder-root"
         className={`
-          flex items-center gap-2 py-2 px-3 cursor-pointer
+          flex items-center gap-toolbar py-2 px-3 cursor-pointer
           hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
           ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
         `}
         onClick={() => onFolderSelect(null)}
       >
-        <span className="text-sm font-mono text-gray-700">&lt;root&gt;</span>
+        <span className="text-sm font-identifier text-gray-700">&lt;root&gt;</span>
       </div>
 
       {folderTree.map(node => renderFolderNode(node, 0))}
@@ -294,12 +294,12 @@ export default function FolderTreeView({
         isOpen={folderToDelete !== null}
         onClose={() => setFolderToDelete(null)}
         onConfirm={confirmDeleteFolder}
-        title={t('documents.folders.deleteTitle', 'Delete Folder')}
+        title={t('documents.folders.deleteTitle', 'Delete folder')}
         message={t('documents.folders.deleteConfirm', {
           name: folderToDelete ?? '',
           defaultValue: `Are you sure you want to delete the folder "${folderToDelete}"? This will only work if the folder is empty.`
         })}
-        confirmLabel={t('documents.folders.deleteAction', 'Delete')}
+        confirmLabel={t('documents.folders.deleteAction', 'Delete folder')}
       />
 
       <ConfirmationDialog

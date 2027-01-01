@@ -133,7 +133,7 @@ async function createItilPriorities(tenantId: string, userId: string, levels: nu
   return priorityIds;
 }
 
-async function createItilSlaPolicy(tenantId: string, priorityIds: string[]) {
+async function createItilSlaPolicy(tenantId: string, priorityIds: string[], flagged = true) {
   const policyId = uuidv4();
 
   await tenantTable(tenantId, 'sla_policies').insert({
@@ -142,6 +142,9 @@ async function createItilSlaPolicy(tenantId: string, priorityIds: string[]) {
     policy_name: 'ITIL Standard',
     description: 'Auto-created for ITIL priorities',
     is_default: false,
+    // What makes a policy the auto-created one is the flag, not the name
+    // (F124 of ee/plans/2026-11-21-itil-remediation); the migration backfills it.
+    is_itil_standard: flagged,
   });
 
   await tenantTable(tenantId, 'sla_notification_thresholds').insert({
@@ -258,7 +261,7 @@ describe('ITIL board deletion cleanup', () => {
     const result = await deleteBoard(itilBoardId, true, true);
 
     expect(result.success).toBe(true);
-    expect(result.message).toContain('Cleaned up');
+    expect(result.itilCleanup?.prioritiesDeleted).toBeGreaterThan(0);
 
     const remainingBoards = await tenantTable(tenantId, 'boards').pluck('board_id');
     expect(remainingBoards).toEqual([defaultBoardId]);
@@ -352,6 +355,28 @@ describe('ITIL board deletion cleanup', () => {
     expect(ticket.sla_policy_id).toBeNull();
   }, HOOK_TIMEOUT);
 
+  it('keeps a policy the tenant named "ITIL Standard" itself', async () => {
+    // Only the auto-created policy is retired, and what marks it is is_itil_standard (F124).
+    // A policy of the tenant's own that happens to carry the name is its own to keep.
+    const defaultBoardId = uuidv4();
+    const itilBoardId = uuidv4();
+    const { tenantId, userId } = await createTenantFixture([
+      { boardId: defaultBoardId, name: 'General', isDefault: true },
+      { boardId: itilBoardId, name: 'ITIL Service Desk', categoryType: 'itil', priorityType: 'itil' },
+    ]);
+
+    const itilPriorityIds = await createItilPriorities(tenantId, userId, [1, 2]);
+    const policyId = await createItilSlaPolicy(tenantId, itilPriorityIds, false);
+
+    const result = await deleteBoard(itilBoardId, true, true);
+    expect(result.success).toBe(true);
+
+    const remainingPolicies = await tenantTable(tenantId, 'sla_policies').pluck('sla_policy_id');
+    expect(remainingPolicies).toEqual([policyId]);
+    // Its targets went with the retiring priorities, but the policy itself stays.
+    expect(await tenantTable(tenantId, 'sla_policy_targets').select('*')).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
   it('keeps an ITIL priority that tickets still use, along with its SLA target', async () => {
     const defaultBoardId = uuidv4();
     const itilBoardId = uuidv4();
@@ -384,7 +409,7 @@ describe('ITIL board deletion cleanup', () => {
     const result = await deleteBoard(itilBoardId, true, true);
 
     expect(result.success).toBe(true);
-    expect(result.message).toContain('still in use');
+    expect(result.itilCleanup?.prioritiesRetained).toBe(true);
 
     const remainingPriorities = await tenantTable(tenantId, 'priorities').pluck('priority_id');
     expect(remainingPriorities).toEqual([usedPriorityId]);
@@ -513,7 +538,10 @@ describe('ITIL board deletion cleanup', () => {
     expect(remainingStatuses).toEqual([survivingStatusId]);
   }, HOOK_TIMEOUT);
 
-  it('re-points ITIL categories to a remaining ITIL board when another one is left', async () => {
+  // T087 — F043 of `ee/plans/2026-11-21-itil-remediation` (`category-rules`). Replaces the
+  // re-pointing test: every ITIL board owns its own categories (D9), so the deleted board's
+  // categories go with it and the surviving board's set is untouched.
+  it('deletes an ITIL board’s own categories and leaves the other ITIL board’s set alone', async () => {
     const defaultBoardId = uuidv4();
     const dyingItilBoardId = uuidv4();
     const survivingItilBoardId = uuidv4();
@@ -524,27 +552,42 @@ describe('ITIL board deletion cleanup', () => {
     ]);
 
     const priorityIds = await createItilPriorities(tenantId, userId, [1]);
-    const categoryId = uuidv4();
-    await tenantTable(tenantId, 'categories').insert({
-      tenant: tenantId,
-      category_id: categoryId,
-      category_name: 'Incident',
-      board_id: dyingItilBoardId,
-      is_from_itil_standard: true,
-      created_by: userId,
-    });
+    const standardRow = await db('standard_categories')
+      .where({ is_itil_standard: true })
+      .whereNull('parent_category_uuid')
+      .first('id');
+    const dyingCategoryId = uuidv4();
+    const survivingCategoryId = uuidv4();
+    await tenantTable(tenantId, 'categories').insert([
+      {
+        tenant: tenantId,
+        category_id: dyingCategoryId,
+        category_name: 'Incident',
+        board_id: dyingItilBoardId,
+        standard_category_id: standardRow.id,
+        is_from_itil_standard: true,
+        created_by: userId,
+      },
+      {
+        tenant: tenantId,
+        category_id: survivingCategoryId,
+        category_name: 'Incident',
+        board_id: survivingItilBoardId,
+        standard_category_id: standardRow.id,
+        is_from_itil_standard: true,
+        created_by: userId,
+      },
+    ]);
 
-    const result = await deleteBoard(dyingItilBoardId);
+    const result = await deleteBoard(dyingItilBoardId, true);
 
     expect(result.success).toBe(true);
 
     const remainingBoards = await tenantTable(tenantId, 'boards').pluck('board_id');
     expect(remainingBoards.sort()).toEqual([defaultBoardId, survivingItilBoardId].sort());
 
-    const category = await tenantTable(tenantId, 'categories')
-      .where({ category_id: categoryId })
-      .first('board_id');
-    expect(category.board_id).toBe(survivingItilBoardId);
+    const categories = await tenantTable(tenantId, 'categories').select('category_id', 'board_id');
+    expect(categories).toEqual([{ category_id: survivingCategoryId, board_id: survivingItilBoardId }]);
 
     // Other ITIL boards remain, so the shared ITIL priorities stay put.
     const remainingPriorities = await tenantTable(tenantId, 'priorities').pluck('priority_id');
