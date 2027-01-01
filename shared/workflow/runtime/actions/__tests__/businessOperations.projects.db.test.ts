@@ -2034,7 +2034,177 @@ describe('project business operation db actions', () => {
       .toMatchObject({ ticket_id: a.ticketId, entity_type: 'project_task' });
   });
 
-  it('checks linked tickets and cross-project dependencies before indirect writes', async () => {
+  async function linkScopedTask(
+    task: { projectId: string; phaseId: string; taskId: string },
+    ticketId: string,
+    entityOnly = false,
+  ) {
+    const tenant = runtimeState.tenantId;
+    if (!entityOnly) await createProjectTicketLink(db, tenant, { ...task, ticketId });
+    await tenantTable(db, tenant, 'ticket_entity_links').insert({
+      tenant, ticket_id: ticketId, entity_type: 'project_task', entity_id: task.taskId,
+      link_type: 'project_task', metadata: { project_id: task.projectId, phase_id: task.phaseId },
+    });
+  }
+
+  function associationSnapshot() {
+    return Promise.all(['project_ticket_links', 'ticket_entity_links'].map((table) =>
+      tenantTable(db, runtimeState.tenantId, table).select('*').orderBy('link_id')
+    ));
+  }
+
+  it.each([
+    { label: 'omitted', options: {} },
+    { label: 'false', options: { copy_ticket_links: false } },
+  ])('duplicates a task with a protected linked ticket when copy_ticket_links is $label', async ({ options }) => {
+    const { a, b } = await createScopedProjectFixture();
+    await linkScopedTask(a, b.ticketId);
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.duplicate_task', {
+      source_task_id: a.taskId, target_phase_id: a.phaseId, ...options,
+    });
+
+    expect(result).toMatchObject({ copied_ticket_link_count: 0, target_phase_id: a.phaseId });
+    expect(result.task_id).not.toBe(a.taskId);
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where('task_id', result.task_id).first())
+      .toMatchObject({ phase_id: a.phaseId, task_name: 'Scoped task (Copy)' });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('denies duplication atomically when a copied link is protected or authorization resolution fails', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId);
+    const input = { source_task_id: a.taskId, target_phase_id: a.phaseId, copy_ticket_links: true };
+    const before = await mutationSnapshot();
+
+    await expect(invokeAction('projects.duplicate_task', input)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED', details: { ticket_id: b.ticketId },
+    });
+    expect(await mutationSnapshot()).toEqual(before);
+
+    runtimeState.rejectBundleScope = 'ticket:update';
+    try {
+      await expect(invokeAction('projects.duplicate_task', input)).rejects.toThrow('Bundle store unavailable');
+      expect(await mutationSnapshot()).toEqual(before);
+    } finally {
+      runtimeState.rejectBundleScope = null;
+    }
+  });
+
+  it('copies exactly the authorized project links into both tables with a protected entity-only link present', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId, true);
+    const [projectLinksBefore, entityLinksBefore] = await associationSnapshot();
+
+    const result = await invokeAction('projects.duplicate_task', {
+      source_task_id: a.taskId, target_phase_id: targetPhaseId, copy_ticket_links: true,
+    });
+
+    expect(result).toMatchObject({ copied_ticket_link_count: 1, target_phase_id: targetPhaseId });
+    expect(result.task_id).not.toBe(a.taskId);
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', result.task_id).first())
+      .toMatchObject({ phase_id: targetPhaseId, task_name: 'Scoped task (Copy)' });
+    const [projectLinks, entityLinks] = await associationSnapshot();
+    expect(projectLinks.filter((link) => link.task_id === result.task_id)).toMatchObject([{
+      ticket_id: a.ticketId, project_id: a.projectId, phase_id: targetPhaseId,
+    }]);
+    expect(entityLinks.filter((link) => link.entity_id === result.task_id)).toMatchObject([{
+      ticket_id: a.ticketId, entity_type: 'project_task', link_type: 'project_task',
+      metadata: { project_id: a.projectId, phase_id: targetPhaseId },
+    }]);
+    expect(projectLinks.filter((link) => link.task_id !== result.task_id)).toEqual(projectLinksBefore);
+    expect(entityLinks.filter((link) => link.entity_id !== result.task_id)).toEqual(entityLinksBefore);
+  });
+
+  it('changes status within the same phase with a protected linked ticket', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    await linkScopedTask(a, b.ticketId);
+    const statusId = uuidv4();
+    await tenantTable(db, tenant, 'statuses').insert({
+      tenant, status_id: statusId, status_type: 'project_task', name: 'In progress', order_number: 2,
+      created_by: runtimeState.actorUserId,
+    });
+    const mappingId = await createProjectStatusMapping(db, tenant, a.projectId, { statusId, displayOrder: 2 });
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', {
+      task_id: a.taskId, target_phase_id: a.phaseId, target_project_status_mapping_id: mappingId,
+    });
+
+    expect(result).toMatchObject({
+      previous_phase_id: a.phaseId, current_phase_id: a.phaseId,
+      current_project_status_mapping_id: mappingId, current_status_id: statusId,
+    });
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', a.taskId).first())
+      .toMatchObject({ phase_id: a.phaseId, project_status_mapping_id: mappingId, status_id: statusId });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('changes order within the same phase with a protected linked ticket', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    await linkScopedTask(a, b.ticketId);
+    const tasks = tenantTable(db, tenant, 'project_tasks');
+    const original = await tasks.clone().where('task_id', a.taskId).first();
+    const neighbour = await createTask(db, tenant, a.phaseId, a.projectId, {
+      taskName: 'Neighbour', statusId: original.status_id,
+      projectStatusMappingId: original.project_status_mapping_id, orderKey: 'a1',
+    });
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', {
+      task_id: a.taskId, target_phase_id: a.phaseId, after_task_id: neighbour,
+    });
+
+    expect(result).toMatchObject({
+      previous_phase_id: a.phaseId, current_phase_id: a.phaseId,
+      current_project_status_mapping_id: original.project_status_mapping_id, order_key: 'a2',
+    });
+    expect(await tasks.clone().where('task_id', a.taskId).first()).toMatchObject({
+      phase_id: a.phaseId, project_status_mapping_id: original.project_status_mapping_id, order_key: 'a2',
+    });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('denies a phase change atomically when a rewritten link is protected', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId);
+    const before = await mutationSnapshot();
+
+    await expect(invokeAction('projects.move_task', { task_id: a.taskId, target_phase_id: targetPhaseId }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { ticket_id: b.ticketId } });
+    expect(await mutationSnapshot()).toEqual(before);
+  });
+
+  it('rewrites only authorized project links on a phase change with a protected entity-only link present', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId, true);
+    const [projectLinksBefore, entityLinksBefore] = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', { task_id: a.taskId, target_phase_id: targetPhaseId });
+
+    expect(result).toMatchObject({ previous_phase_id: a.phaseId, current_phase_id: targetPhaseId });
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', a.taskId).first())
+      .toMatchObject({ phase_id: targetPhaseId });
+    expect(await associationSnapshot()).toEqual([
+      projectLinksBefore.map((link) => ({ ...link, phase_id: targetPhaseId })),
+      entityLinksBefore,
+    ]);
+  });
+
+  it('checks linked tickets and cross-project dependencies before deletes', async () => {
     const { a, b } = await createScopedProjectFixture();
     const tenant = runtimeState.tenantId;
     await createProjectTicketLink(db, tenant, {
@@ -2042,9 +2212,6 @@ describe('project business operation db actions', () => {
     });
     const before = await mutationSnapshot();
     for (const [action, input] of [
-      ['duplicate_task', { source_task_id: a.taskId, target_phase_id: a.phaseId, copy_ticket_links: true }],
-      ['duplicate_task', { source_task_id: a.taskId, target_phase_id: a.phaseId }],
-      ['move_task', { task_id: a.taskId, target_phase_id: a.phaseId }],
       ['delete_task', { task_id: a.taskId }],
       ['delete_phase', { phase_id: a.phaseId }],
       ['delete', { project_id: a.projectId }],

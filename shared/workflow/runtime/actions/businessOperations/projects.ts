@@ -2146,7 +2146,6 @@ export function registerProjectActions(): void {
 
         const targetProject = await ensureProjectExists(ctx, tx, targetProjectId);
         await assertProjectAuthorized(ctx, tx, targetProject, 'update');
-        await assertTaskTicketLinksWritable(ctx, tx, [input.task_id]);
 
         const targetProjectStatusMappingId = await resolveTargetProjectStatusMappingId(tx, {
           sourceTask,
@@ -2189,6 +2188,7 @@ export function registerProjectActions(): void {
           statusMappingId: targetProjectStatusMappingId as string,
           statusId: targetStatusId,
           orderKey,
+          authorizeTicketLinkUpdates: (ticketIds) => assertTicketLinksWritable(ctx, tx, ticketIds),
         });
 
         await writeRunAudit(ctx, tx, {
@@ -2357,12 +2357,12 @@ export function registerProjectActions(): void {
         const sourceLinks = input.copy_ticket_links
           ? await tenantScopedTable(tx, 'project_ticket_links')
               .where('task_id', input.source_task_id)
-              .select<Record<string, unknown>[]>('*')
+              .select<Array<Record<string, unknown> & { ticket_id: string }>>('*')
           : [];
         if (sourceLinks.length > 0) {
           await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
+          await assertTicketLinksWritable(ctx, tx, sourceLinks.map((link) => link.ticket_id));
         }
-        await assertTaskTicketLinksWritable(ctx, tx, [input.source_task_id]);
 
         const explicitMapping = input.target_project_status_mapping_id
           ? await ensureStatusMappingExists(ctx, tx, input.target_project_status_mapping_id)

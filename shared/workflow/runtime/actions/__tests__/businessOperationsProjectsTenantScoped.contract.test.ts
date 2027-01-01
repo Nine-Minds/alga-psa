@@ -39,6 +39,11 @@ const moveTaskSection = source.slice(
   source.indexOf("id: 'projects.move_task'"),
   source.indexOf("id: 'projects.assign_task'")
 );
+const taskWriter = fs.readFileSync(path.resolve(__dirname, '../../../../lib/projects/projectTaskWriteCore.ts'), 'utf8');
+const moveTaskWriterSection = taskWriter.slice(
+  taskWriter.indexOf('export async function moveProjectTaskToPhase'),
+  taskWriter.indexOf('export async function assignProjectTask')
+);
 const assignTaskSection = source.slice(
   source.indexOf("id: 'projects.assign_task'"),
   source.indexOf("id: 'projects.duplicate_task'")
@@ -158,6 +163,14 @@ describe('project workflow business operations tenant-scoped query contract', ()
     expect(moveTaskSection).not.toContain(".where({ tenant: tx.tenantId");
   });
 
+  it('authorizes the phase move ticket links before the writer updates the task or links', () => {
+    expect(moveTaskSection).toContain('authorizeTicketLinkUpdates: (ticketIds) => assertTicketLinksWritable(ctx, tx, ticketIds)');
+    const authorize = moveTaskWriterSection.indexOf('await authorizeTicketLinkUpdates(ticketIds)');
+    expect(authorize).toBeGreaterThan(moveTaskWriterSection.indexOf('return moveProjectTaskStatus('));
+    expect(authorize).toBeLessThan(moveTaskWriterSection.indexOf('await writeTaskRows('));
+    expect(authorize).toBeLessThan(moveTaskWriterSection.indexOf('await ticketLinks.update('));
+  });
+
   it('uses structural tenant scoping for assign-task roots', () => {
     expect(assignTaskSection).toContain('assignProjectTask(tx.trx, tx.tenantId, ');
     expect(assignTaskSection).not.toContain("tx.trx('project_tasks')");
@@ -171,7 +184,6 @@ describe('project workflow business operations tenant-scoped query contract', ()
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_checklist_items')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'task_resources')");
     expect(duplicateTaskSection).toContain("tenantScopedTable(tx, 'project_ticket_links')");
-    expect(duplicateTaskSection).toContain('assertTaskTicketLinksWritable(ctx, tx, [input.source_task_id])');
     expect(duplicateTaskSection).not.toContain(".where({ tenant: tx.tenantId");
     expect(duplicateTaskSection).not.toContain("tx.trx('tickets').where({ tenant: tx.tenantId");
   });
@@ -196,10 +208,9 @@ describe('project workflow business operations tenant-scoped query contract', ()
     [assignTaskSection, "assertProjectAuthorized(ctx, tx, project, 'update')", 'assignProjectTask'],
     [moveTaskSection, "assertProjectAuthorized(ctx, tx, sourceProject, 'update')", 'moveProjectTaskToPhase'],
     [moveTaskSection, "assertProjectAuthorized(ctx, tx, targetProject, 'update')", 'moveProjectTaskToPhase'],
-    [moveTaskSection, 'assertTaskTicketLinksWritable(ctx, tx,', 'moveProjectTaskToPhase'],
     [duplicateTaskSection, "assertProjectAuthorized(ctx, tx, sourceProject, 'read')", 'createProjectTask'],
     [duplicateTaskSection, "assertProjectAuthorized(ctx, tx, targetProject, 'create_task')", 'createProjectTask'],
-    [duplicateTaskSection, 'assertTaskTicketLinksWritable(ctx, tx,', 'createProjectTask'],
+    [duplicateTaskSection, 'assertTicketLinksWritable(ctx, tx, sourceLinks.map(', 'createProjectTask'],
     ...deleteSection.split(/\n    id: 'projects\.delete(?:_task|_phase)?'/).slice(1).flatMap((section) => [
       [section, "assertProjectAuthorized(ctx, tx, project, 'delete')", 'deleteProjectTasks'],
       [section, 'assertTaskTicketLinksWritable(ctx, tx,', 'deleteProjectTasks'],
