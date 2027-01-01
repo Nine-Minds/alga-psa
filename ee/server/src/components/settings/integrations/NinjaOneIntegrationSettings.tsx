@@ -52,7 +52,8 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
   const [selectedRegion, setSelectedRegion] = useState<NinjaOneRegion>('US');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  // Separate from `error`, which a successful status refresh clears.
+  // Both separate from `error`, which a successful status refresh clears.
+  const [authorizationFailure, setAuthorizationFailure] = useState<string | null>(null);
   const [webhookFailure, setWebhookFailure] = useState<NinjaOneWebhookFailureReason | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, startRefresh] = useTransition();
@@ -156,7 +157,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
         setError(null);
       } else if (ninjaStatus === 'failure' || ninjaError) {
         const detail = ninjaMessage ?? ninjaError ?? '';
-        setError(
+        setAuthorizationFailure(
           detail
             ? t('integrations.rmm.ninjaOne.toasts.connectFailedWithDetail', { defaultValue: 'NinjaOne connection failed: {{detail}}', detail })
             : t('integrations.rmm.ninjaOne.toasts.connectFailed', { defaultValue: 'NinjaOne connection failed.' })
@@ -189,6 +190,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
 
   const startAuthorization = async (region: NinjaOneRegion) => {
     setSuccessMessage(null);
+    setAuthorizationFailure(null);
     setError(null);
     try {
       const connectUrl = await getNinjaOneConnectUrl(region);
@@ -231,6 +233,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
         const result = await disconnectNinjaOneIntegration();
         if (result.success) {
           setWebhookFailure(null);
+          setAuthorizationFailure(null);
           setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.disconnectSuccess', { defaultValue: 'NinjaOne connection successfully disconnected.' }));
         } else {
           console.error('NinjaOne disconnect failed:', result.error);
@@ -306,6 +309,8 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
   const isActive = status?.is_active;
   const reconnectRequired = status?.reconnect_required;
   const webhookSetupRequired = isConnected && status?.webhook_setup_required;
+  // A failed re-registration keeps the earlier one, so the setup flag alone can miss it.
+  const reconnectEmphasized = Boolean(reconnectRequired || webhookSetupRequired || webhookFailure);
 
   // The line above the settings says whether NinjaOne is connected. This says what follows from it.
   const renderStatusPanel = () => {
@@ -392,9 +397,9 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
               </Alert>
             )}
 
-            {error && (
+            {(error ?? authorizationFailure) && (
               <Alert variant="destructive" id="ninjaone-error-alert">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{error ?? authorizationFailure}</AlertDescription>
               </Alert>
             )}
 
@@ -553,13 +558,15 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
             <SettingsRow>
               {isConnected ? (
                 <>
-                  {/* A failed re-registration keeps the earlier one, so the setup flag alone can miss it. */}
-                  {(webhookSetupRequired || webhookFailure) && (
-                    <Button id="ninjaone-reconnect-button" onClick={handleReconnect}>
-                      <Link className="mr-2 h-4 w-4" />
-                      {t('integrations.rmm.ninjaOne.actions.reconnect', { defaultValue: 'Reconnect' })}
-                    </Button>
-                  )}
+                  {/* Always offered while connected: saved credentials and mappings are kept. */}
+                  <Button
+                    id="ninjaone-reconnect-button"
+                    variant={reconnectEmphasized ? 'default' : 'secondary'}
+                    onClick={handleReconnect}
+                  >
+                    <Link className="mr-2 h-4 w-4" />
+                    {t('integrations.rmm.ninjaOne.actions.reconnect', { defaultValue: 'Reconnect' })}
+                  </Button>
                   <Button
                     id="ninjaone-refresh-status"
                     variant="outline"

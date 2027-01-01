@@ -395,7 +395,10 @@ describe('NinjaOne webhook registration', () => {
 
     const response = await oauthCallback(new NextRequest(url));
     const landing = new URL(response.headers.get('location')!);
-    expect(landing.searchParams.get('ninjaone_status')).toBe('success');
+    // The settings route itself, not a legacy URL that depends on a redirect.
+    expect(landing.pathname).toBe('/msp/settings/integrations');
+    expect(Object.fromEntries(landing.searchParams)).toMatchObject(
+      { category: 'rmm', rmmProvider: 'ninjaone', ninjaone_status: 'success' });
     return landing;
   }
 

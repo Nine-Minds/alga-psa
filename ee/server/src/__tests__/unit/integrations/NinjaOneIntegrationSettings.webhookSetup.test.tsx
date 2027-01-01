@@ -46,6 +46,9 @@ const connected = {
 };
 
 const reconnectButton = () => document.getElementById('ninjaone-reconnect-button');
+// The Button variants differ only in their classes.
+const PRIMARY = 'bg-[rgb(var(--color-primary-500))]';
+const SECONDARY = 'bg-[rgb(var(--color-secondary-500))]';
 
 async function renderWithStatus(status: Record<string, unknown>) {
   actions.getNinjaOneConnectionStatus.mockResolvedValue(status);
@@ -65,18 +68,43 @@ describe('NinjaOne settings: incomplete webhook setup', () => {
 
   afterEach(cleanup);
 
-  it('warns and offers Reconnect', async () => {
+  it('warns and offers Reconnect as the primary action', async () => {
     await renderWithStatus({ ...connected, webhook_setup_required: true });
 
     expect(document.getElementById('ninjaone-webhook-setup-alert')).not.toBeNull();
     expect(reconnectButton()?.textContent).toContain('Reconnect');
+    expect(reconnectButton()?.className).toContain(PRIMARY);
   });
 
-  it('shows neither for a healthy integration', async () => {
+  it('offers a secondary Reconnect, and no warning, for a healthy integration', async () => {
     await renderWithStatus({ ...connected, webhook_setup_required: false });
 
     expect(document.getElementById('ninjaone-webhook-setup-alert')).toBeNull();
-    expect(reconnectButton()).toBeNull();
+    expect(document.getElementById('ninjaone-webhook-failure-alert')).toBeNull();
+    expect(reconnectButton()?.className).toContain(SECONDARY);
+    expect(reconnectButton()?.className).not.toContain(PRIMARY);
+
+    fireEvent.click(reconnectButton()!);
+    await waitFor(() => expect(actions.getNinjaOneConnectUrl).toHaveBeenCalledWith('EU'));
+    expect(actions.disconnectNinjaOneIntegration).not.toHaveBeenCalled();
+  });
+
+  it('emphasizes Reconnect when the authorization has to be renewed', async () => {
+    await renderWithStatus({ ...connected, reconnect_required: true });
+
+    expect(screen.getByText(/authorization can no longer be refreshed/)).toBeTruthy();
+    expect(document.getElementById('ninjaone-webhook-setup-alert')).toBeNull();
+    expect(reconnectButton()?.className).toContain(PRIMARY);
+  });
+
+  it('says both when the authorization has expired and webhook setup is incomplete', async () => {
+    await renderWithStatus({ ...connected, reconnect_required: true, webhook_setup_required: true });
+
+    expect(screen.getByText(/authorization can no longer be refreshed/)).toBeTruthy();
+    expect(document.getElementById('ninjaone-webhook-setup-alert')).not.toBeNull();
+    // One button answers both.
+    expect(document.querySelectorAll('#ninjaone-reconnect-button')).toHaveLength(1);
+    expect(reconnectButton()?.className).toContain(PRIMARY);
   });
 
   it.each([
@@ -152,6 +180,6 @@ describe('NinjaOne settings: webhook setup failed during authorization', () => {
 
     expect(failureAlert()).not.toBeNull();
     expect(document.getElementById('ninjaone-webhook-setup-alert')).toBeNull();
-    expect(reconnectButton()).not.toBeNull();
+    expect(reconnectButton()?.className).toContain(PRIMARY);
   });
 });

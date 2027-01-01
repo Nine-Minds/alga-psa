@@ -92,8 +92,9 @@ const getRedirectUri = () => {
 
 // UI redirect URLs - category=rmm keeps the user on the RMM tab, rmmProvider opens
 // the NinjaOne card, which is what reads the status
-const SUCCESS_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&rmmProvider=ninjaone&ninjaone_status=success';
-const FAILURE_REDIRECT_URL = '/msp/settings?tab=integrations&category=rmm&rmmProvider=ninjaone&ninjaone_status=failure&error=';
+const NINJAONE_SETTINGS_URL = '/msp/settings/integrations?category=rmm&rmmProvider=ninjaone';
+const SUCCESS_REDIRECT_URL = `${NINJAONE_SETTINGS_URL}&ninjaone_status=success`;
+const FAILURE_REDIRECT_URL = `${NINJAONE_SETTINGS_URL}&ninjaone_status=failure&error=`;
 
 // State timeout (10 minutes)
 const STATE_TIMEOUT_MS = 10 * 60 * 1000;

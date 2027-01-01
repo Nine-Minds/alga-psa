@@ -361,6 +361,26 @@ describe('getIntegrationHealthAlerts', () => {
     ]);
   });
 
+  it('reports both when a NinjaOne authorization has expired and webhook setup is incomplete', async () => {
+    tableRows.current.rmm_integrations = [
+      {
+        integration_id: 'int-1',
+        provider: 'ninjaone',
+        sync_status: 'completed',
+        settings: { tokenLifecycle: { status: 'reconnect_required' } },
+      },
+    ];
+
+    const alerts = await getIntegrationHealthAlerts();
+
+    expect(alerts.map((alert) => alert.reason)).toEqual([
+      'rmm_reconnect_required',
+      'rmm_webhook_setup_required',
+    ]);
+    // Distinct ids, so the banner shows two alerts and each is dismissed on its own.
+    expect(new Set(alerts.map((alert) => alert.id)).size).toBe(2);
+  });
+
   it('reports no webhook setup alert for a healthy NinjaOne integration or another provider', async () => {
     tableRows.current.rmm_integrations = [
       {
