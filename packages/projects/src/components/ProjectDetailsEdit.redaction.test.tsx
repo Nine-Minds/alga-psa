@@ -24,7 +24,10 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null }));
-vi.mock('@alga-psa/ui/components/Drawer', () => ({ DrawerFooter: ({ children }: React.PropsWithChildren) => <div>{children}</div> }));
+vi.mock('@alga-psa/ui/components/Drawer', () => ({
+  DrawerFooter: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+}));
 vi.mock('./settings/projects/ProjectTaskStatusSettings', () => ({ ProjectTaskStatusSettings: () => null }));
 vi.mock('./ClientPortalConfigEditor', () => ({ default: () => null }));
 

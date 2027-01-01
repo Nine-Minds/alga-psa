@@ -30,6 +30,7 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: ({ id, value, onChange, label }: any) => <textarea id={id} aria-label={label} value={value} onChange={onChange} />,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({

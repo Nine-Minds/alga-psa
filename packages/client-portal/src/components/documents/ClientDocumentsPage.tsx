@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { TextPreview } from '@alga-psa/ui/components/Code';
 
 const isReturnedActionError = (
   value: unknown
@@ -26,7 +27,7 @@ const isReturnedActionError = (
   isActionMessageError(value) || isActionPermissionError(value);
 
 // Uploads are allowed up to the storage cap, and buffering a multi-megabyte log
-// or CSV export into a <pre> wedges the tab. Bigger text files stay download-only.
+// or CSV export for preview wedges the tab. Bigger text files stay download-only.
 const MAX_INLINE_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
 
 const canPreviewAsText = (doc: IDocument): boolean =>
@@ -150,19 +151,19 @@ interface DocumentCardProps {
 function DocumentCard({ document, onView, onDownload, isDownloading, labels }: DocumentCardProps) {
   return (
     <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="p-4 !pt-4">
+      <CardContent className="pt-card-y !pt-card-y">
         {/* Beside an expanded folder sidebar an 800px portal leaves a 224px card,
             and sharing the name's row with the actions cut the name to ~15px.
             Under 18rem of card width the actions take their own line (~126px of
             name instead); wider cards keep the original single row. */}
-        <div className="@container flex items-start gap-3">
+        <div className="@container flex items-start gap-block">
           <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
             {getDocumentIcon(document.mime_type)}
           </div>
-          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-3">
+          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
             <div className="flex-1 min-w-0">
               <button type="button" id={`client-docs-title-view-${document.document_id}`} className="block w-full text-sm font-medium truncate text-left" title={document.document_name} onClick={() => onView(document)}>{document.document_name}</button>
-              <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-toolbar mt-help text-xs text-muted-foreground">
                 <span>{formatFileSize(document.file_size)}</span>
                 <span>·</span>
                 <span>{formatDate(document.entered_at)}</span>
@@ -326,7 +327,7 @@ export default function ClientDocumentsPage() {
         if (!response.ok) throw new UserFacingError(t('portal.previewError', 'Could not load this preview. Please try again.'));
         const text = await response.text();
         if (requestId !== previewRequestId.current) return;
-        setPreviewContent({ ...content, content: { kind: 'text', content: text } });
+        setPreviewContent({ ...content, content: { kind: 'text', content: text, mimeType: doc.mime_type } });
         return;
       }
       if (content.content.kind === 'file' && (doc.mime_type === 'application/pdf' || doc.mime_type?.startsWith('image/') && doc.mime_type !== 'image/svg+xml')) {
@@ -449,7 +450,7 @@ export default function ClientDocumentsPage() {
               </div>
             ) : documents.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
-                <FileText className="w-12 h-12 mb-2 opacity-50" />
+                <FileText className="w-12 h-12 mb-head opacity-50" />
                 <p>{t('empty.default', 'No documents found')}</p>
               </div>
             ) : (
@@ -503,9 +504,11 @@ export default function ClientDocumentsPage() {
           )}
         </div>
       </div>
-      <Dialog isOpen={!!preview} onClose={closePreview} title={preview?.document_name || t('portal.view', 'View')} className="max-w-4xl" footer={preview && <div className="flex justify-end gap-2">{preview.file_id ? <Button id={`client-docs-preview-download-${preview.document_id}`} onClick={() => void handleDownload(preview)}>{t('portal.download', 'Download')}</Button> : <><Button id={`client-docs-preview-download-pdf-${preview.document_id}`} onClick={() => void handleDownload(preview, 'pdf')}>{t('portal.downloadPdf', 'Download PDF')}</Button><Button id={`client-docs-preview-markdown-${preview.document_id}`} variant="outline" onClick={() => void handleDownload(preview, 'md')}>{t('portal.downloadMarkdown', 'Download Markdown')}</Button></>}</div>}>
+      <Dialog isOpen={!!preview} onClose={closePreview} title={preview?.document_name || t('portal.view', 'View')} className="max-w-4xl" footer={preview && <div className="flex justify-end gap-toolbar">{preview.file_id ? <Button id={`client-docs-preview-download-${preview.document_id}`} onClick={() => void handleDownload(preview)}>{t('portal.download', 'Download')}</Button> : <><Button id={`client-docs-preview-download-pdf-${preview.document_id}`} onClick={() => void handleDownload(preview, 'pdf')}>{t('portal.downloadPdf', 'Download PDF')}</Button><Button id={`client-docs-preview-markdown-${preview.document_id}`} variant="outline" onClick={() => void handleDownload(preview, 'md')}>{t('portal.downloadMarkdown', 'Download Markdown')}</Button></>}</div>}>
         <DialogContent>
-          {previewError ? <p role="alert" className="text-destructive">{previewError}</p> : isPreviewLoading || !previewContent ? <div role="status" aria-label={t('portal.loadingPreview', 'Loading preview…')}><Spinner size="sm" /></div> : previewContent.content.kind === 'block' ? <DocumentRenderBoundary key={preview?.document_id} fallback={t('portal.previewError', 'Could not load this preview. Please try again.')}><DocumentViewerRenderer render={renderDocumentViewer} content={previewContent.content.blockData} /></DocumentRenderBoundary> : previewContent.content.kind === 'text' ? <pre className="whitespace-pre-wrap break-words">{previewContent.content.content}</pre> : previewUrl && preview?.mime_type === 'application/pdf' ? <iframe title={preview.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="w-full h-[70vh]" /> : previewUrl ? <img alt={preview?.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="max-w-full max-h-[70vh] mx-auto" /> : <p>{t('portal.previewUnavailable', 'Preview is not available for this file type.')}</p>}
+          {previewError ? <p role="alert" className="text-destructive">{previewError}</p> : isPreviewLoading || !previewContent ? <div role="status" aria-label={t('portal.loadingPreview', 'Loading preview…')}><Spinner size="sm" /></div> : previewContent.content.kind === 'block' ? <DocumentRenderBoundary key={preview?.document_id} fallback={t('portal.previewError', 'Could not load this preview. Please try again.')}><DocumentViewerRenderer render={renderDocumentViewer} content={previewContent.content.blockData} /></DocumentRenderBoundary> : previewContent.content.kind === 'text' ? (
+            <TextPreview mimeType={previewContent.content.mimeType}>{previewContent.content.content}</TextPreview>
+          ) : previewUrl && preview?.mime_type === 'application/pdf' ? <iframe title={preview.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="w-full h-[70vh]" /> : previewUrl ? <img alt={preview?.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="max-w-full max-h-[70vh] mx-auto" /> : <p>{t('portal.previewUnavailable', 'Preview is not available for this file type.')}</p>}
         </DialogContent>
       </Dialog>
     </ListPage>

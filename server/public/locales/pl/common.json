@@ -1079,7 +1079,8 @@
       "edit": "Edytuj",
       "upload": "Prześlij",
       "closePreview": "Zamknij podgląd",
-      "cancel": "Anuluj"
+      "cancel": "Anuluj",
+      "close": "Zamknij"
     },
     "viewMode": {
       "grid": "Siatka",
@@ -1658,12 +1659,42 @@
     "selectedCount": "Wybrano: {{count}}",
     "clearAll": "Wyczyść wszystko"
   },
+  "datePicker": {
+    "clear": "Wyczyść",
+    "today": "Dzisiaj",
+    "tomorrow": "Jutro",
+    "yesterday": "Wczoraj",
+    "selectToday": "Wybierz dzisiaj",
+    "openCalendar": "Otwórz kalendarz",
+    "previousMonth": "Poprzedni miesiąc",
+    "nextMonth": "Następny miesiąc",
+    "previousYear": "Poprzedni rok",
+    "nextYear": "Następny rok",
+    "monthAndYear": "Wybierz miesiąc i rok",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "rrrr"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Zamknij",
+    "empty": "puste",
+    "footerBoth": "Wybierz dzień, aby przejść dalej, lub godzinę, aby zapisać i zamknąć",
+    "footerDateOnly": "Wybierz dzień, aby zapisać i zamknąć",
+    "footerTimeOnly": "Wybierz godzinę, aby zapisać i zamknąć",
+    "invalidDate": "To nie jest data, pozostaje: {{value}}",
+    "invalidTime": "To nie jest godzina, pozostaje: {{value}}",
+    "unavailableDate": "Tego dnia nie można wybrać, pozostaje: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Wybierz godzinę",
-    "hour": "Godzina",
-    "minute": "Minuta",
-    "period": "Pora dnia",
-    "open": "Otwórz wybór godziny"
+    "open": "Otwórz wybór godziny",
+    "heading": "Godzina",
+    "format": {
+      "hour": "gg",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Wybierz strefę czasową...",
@@ -2680,7 +2711,9 @@
     "boards": "Wróć do tablic",
     "clients": "Wróć do klientów",
     "contacts": "Wróć do kontaktów",
+    "contact": "Wróć do kontaktu",
     "assets": "Wróć do zasobów",
+    "asset": "Wróć do zasobu",
     "siteAudits": "Wróć do audytów lokalizacji",
     "licenses": "Wróć do licencji",
     "projects": "Wróć do projektów",
@@ -2706,6 +2739,8 @@
     "taxRates": "Wróć do stawek podatkowych",
     "quickBooksSettings": "Wróć do ustawień QuickBooks",
     "serviceRequests": "Wróć do zgłoszeń serwisowych",
+    "serviceRequest": "Wróć do zgłoszenia serwisowego",
+    "surveyTemplates": "Wróć do szablonów ankiet",
     "myRequests": "Wróć do moich zgłoszeń",
     "knowledgeBase": "Wróć do bazy wiedzy",
     "articles": "Wróć do artykułów",

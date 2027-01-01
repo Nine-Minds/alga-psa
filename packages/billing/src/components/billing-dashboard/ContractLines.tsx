@@ -312,7 +312,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             <Button
               id="contract-line-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -427,7 +427,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             <Button
               id="plan-service-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -460,14 +460,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="space-y-field">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
         <Card>
-          <div className="p-4">
-            <h3 className="text-lg font-semibold mb-4">
+          <div className="p-card">
+            <h3 className="text-lg font-semibold mb-head">
               {t('list.heading', { defaultValue: 'Contract lines' })}
             </h3>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-head flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <ContractLineDialog
                 onPlanAdded={(newPlanId) => {
                   fetchContractLines().then(async () => {
@@ -509,13 +509,13 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
           </div>
         </Card>
         <Card>
-          <div className="p-4">
-            <h3 className="text-lg font-semibold mb-4">
+          <div className="p-card">
+            <h3 className="text-lg font-semibold mb-head">
               {t('list.planServices.heading', { defaultValue: 'Plan services' })}
             </h3>
             {selectedPlan ? (
               <>
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex justify-between items-center mb-head">
                   <h4>
                     {t('list.planServices.servicesFor', {
                       defaultValue: 'Services for {{name}}',
@@ -531,7 +531,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                     pagination={false}
                   />
                 </div>
-                <div className="flex space-x-2 mt-4">
+                <div className="flex space-x-toolbar mt-field">
                   <CustomSelect
                     options={availableServices.map((s): { value: string; label: string } => ({
                       value: s.service_id!,

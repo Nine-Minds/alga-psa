@@ -1341,7 +1341,6 @@
       "modeLabel": "Läge:",
       "modePinned": "Låst",
       "modeInferred": "Härlett",
-      "close": "Stäng",
       "loadingSchema": "Läser in schema…",
       "publishedContractSchema": "Publicerat datakontraktsschema",
       "publishedSnapshot": "Publicerad ögonblicksbild av schemat.",

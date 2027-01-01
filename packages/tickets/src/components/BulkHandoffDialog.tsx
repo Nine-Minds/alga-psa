@@ -147,7 +147,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
       title={title}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`${id}-bulk-handoff-cancel`} type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -158,12 +158,12 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
       )}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {failures.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.handoff.failedItemsHeading', 'The following tickets could not be handed over:')}</p>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-head space-y-fact">
                   {failures.map((failure) => (
                     <li key={failure.ticketId}>
                       <span className="font-medium">{labelOf(failure.ticketId)}</span>: {failure.message}

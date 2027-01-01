@@ -248,8 +248,8 @@ export function TemplateStatusColumnsStep({
     : t('templates.statuses.template_defaults');
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h3 className="text-lg font-semibold">{t('settings.statuses.project.title')}</h3>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           {t('templates.statuses.manage_description')}
@@ -257,7 +257,7 @@ export function TemplateStatusColumnsStep({
       </div>
 
       {data.phases.length > 0 && (
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label>{t('settings.statuses.scope_label')}</Label>
         <CustomSelect
           value={selectedScope}
@@ -277,7 +277,7 @@ export function TemplateStatusColumnsStep({
 
       {selectedPhaseTempId && (
         <div className="space-y-2">
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               variant={isUsingTemplateDefaults ? 'default' : 'outline'}
               size="sm"
@@ -305,12 +305,12 @@ export function TemplateStatusColumnsStep({
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-field">
         {sortedMappings.length === 0 ? (
-          <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-            <Circle className="w-12 h-12 mx-auto text-gray-400 mb-3" />
-            <p className="text-gray-600 dark:text-gray-400 mb-4">{t('templates.statuses.empty')}</p>
-            <div className="flex justify-center gap-2">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+            <Circle className="w-12 h-12 mx-auto text-gray-400 mb-head" />
+            <p className="text-gray-600 dark:text-gray-400 mb-block">{t('templates.statuses.empty')}</p>
+            <div className="flex justify-center gap-toolbar">
               {availableStatuses.length > 0 ? (
                 <CustomSelect
                   value=""
@@ -366,7 +366,7 @@ export function TemplateStatusColumnsStep({
                 const availableOptions = getAvailableOptionsForMapping(mapping.status_id);
 
                 return (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     {!mapping.status_id ? (
                       <ColorPicker
                         currentBackgroundColor={getStatusColor(mapping)}
@@ -404,7 +404,7 @@ export function TemplateStatusColumnsStep({
                       />
                     )}
                     <div className="flex-1">
-                      <Label className="text-xs text-gray-500 mb-1 block">
+                      <Label className="text-xs text-gray-500 mb-label block">
                         {t('settings.statuses.task_statuses_label')}
                       </Label>
                       <CustomSelect
@@ -431,7 +431,7 @@ export function TemplateStatusColumnsStep({
               }}
             />
 
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-toolbar pt-2">
               <CreateButton
                 id="add-existing-status"
                 variant="outline"

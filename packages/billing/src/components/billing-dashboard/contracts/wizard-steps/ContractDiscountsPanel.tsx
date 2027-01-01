@@ -11,6 +11,9 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { validateDiscountInput } from '../../../../lib/billing/discountAuthoring';
 
@@ -103,7 +106,7 @@ export function ContractDiscountsPanel({
   return (
     <section
       aria-labelledby="contract-wizard-discounts-heading"
-      className="space-y-3 border-t pt-6"
+      className="space-y-field border-t pt-block"
     >
       <h3 id="contract-wizard-discounts-heading" className="text-base font-semibold">
         {t('contractDiscounts.title', { defaultValue: 'Discounts' })}
@@ -118,14 +121,14 @@ export function ContractDiscountsPanel({
       {discounts.map((discount) => (
         <div
           key={discount.draft_key}
-          className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+          className="flex items-center justify-between gap-toolbar border-b pb-2 text-sm"
         >
           <span>
             {discount.discount_name} · {formatValue(discount)} ·{' '}
             {discount.start_date}
             {discount.end_date ? ` → ${discount.end_date}` : ''}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id={`edit-wizard-discount-${discount.draft_key}-button`}
               type="button"
@@ -148,7 +151,7 @@ export function ContractDiscountsPanel({
         </div>
       ))}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-field md:grid-cols-2">
         <Input
           id="wizard-discount-name"
           label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
@@ -161,7 +164,7 @@ export function ContractDiscountsPanel({
         <div>
           <label
             htmlFor="wizard-discount-kind"
-            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
           >
             {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
           </label>
@@ -200,20 +203,22 @@ export function ContractDiscountsPanel({
             onChange={(amount) => setValue(numberToText(amount))}
           />
         )}
-        <Input
-          id="wizard-discount-start-date"
-          label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
-          type="date"
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-        <Input
-          id="wizard-discount-end-date"
-          label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
-          type="date"
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
+        <FormField label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}>
+          <DatePicker
+            id="wizard-discount-start-date"
+            clearable
+            value={dateFromString(startDate)}
+            onChange={(date) => setStartDate(dateToString(date))}
+          />
+        </FormField>
+        <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
+          <DatePicker
+            id="wizard-discount-end-date"
+            clearable
+            value={dateFromString(endDate)}
+            onChange={(date) => setEndDate(dateToString(date))}
+          />
+        </FormField>
       </div>
 
       {error && (
@@ -222,7 +227,7 @@ export function ContractDiscountsPanel({
         </Alert>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {editingKey && (
           <Button
             id="cancel-wizard-discount-edit-button"

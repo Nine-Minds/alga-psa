@@ -177,9 +177,9 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
       className="rounded-none border-x-0 border-t-0 shadow-none"
       aria-label={t('licenseBanner.ariaLabel', { defaultValue: 'License status' })}
     >
-      <AlertDescription className="flex items-center justify-between gap-4">
+      <AlertDescription className="flex items-center justify-between gap-block">
         <span>{message}</span>
-        <div className="flex flex-shrink-0 items-center gap-3">
+        <div className="flex flex-shrink-0 items-center gap-toolbar">
           {updatePaymentUrl ? (
             <Button id="license-banner-update-payment-button" variant="link" size="xs" asChild>
               <a href={updatePaymentUrl} target="_blank" rel="noopener noreferrer">

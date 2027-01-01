@@ -1615,7 +1615,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           : t('clientsPage.deleteSelectedClients', { defaultValue: 'Delete selected clients' })}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {multiDeleteError ? (
               <div className="text-red-600">{multiDeleteError}</div>
             ) : multiDeleteResults ? (
@@ -1634,10 +1634,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
                 {/* Failed clients section */}
                 {multiDeleteResults.failedClients.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <Alert variant="warning">
                       <AlertDescription>
-                        <p className="font-semibold mb-2">
+                        <p className="font-semibold mb-head">
                           {t('clientsPage.multiDeleteFailedSummary', {
                             defaultValue: '{{count}} clients could not be deleted',
                             count: multiDeleteResults.failedClients.length,
@@ -1695,7 +1695,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           </div>
 
           <DialogFooter>
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button
                 variant="outline"
                 onClick={() => {

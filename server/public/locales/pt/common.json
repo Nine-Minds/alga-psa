@@ -1158,7 +1158,8 @@
       "edit": "Editar",
       "upload": "Carregar",
       "closePreview": "Fechar visualização",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "close": "Fechar"
     },
     "viewMode": {
       "grid": "Grade",
@@ -1649,12 +1650,42 @@
       "system": "Sistema"
     }
   },
+  "datePicker": {
+    "clear": "Limpar",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "yesterday": "Ontem",
+    "selectToday": "Selecionar hoje",
+    "openCalendar": "Abrir o calendário",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "previousYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "monthAndYear": "Selecionar mês e ano",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Fechar",
+    "empty": "vazio",
+    "footerBoth": "Escolha um dia para continuar ou uma hora para salvar e fechar",
+    "footerDateOnly": "Escolha um dia para salvar e fechar",
+    "footerTimeOnly": "Escolha uma hora para salvar e fechar",
+    "invalidDate": "Não é uma data; valor mantido: {{value}}",
+    "invalidTime": "Não é uma hora; valor mantido: {{value}}",
+    "unavailableDate": "Esse dia não pode ser escolhido; valor mantido: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Selecionar hora",
-    "hour": "Hora",
-    "minute": "Minuto",
-    "period": "Período",
-    "open": "Abrir o seletor de hora"
+    "open": "Abrir o seletor de hora",
+    "heading": "Hora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Selecione o fuso horário...",
@@ -2653,7 +2684,9 @@
     "boards": "Voltar para quadros",
     "clients": "Voltar para clientes",
     "contacts": "Voltar para contatos",
+    "contact": "Voltar para o contato",
     "assets": "Voltar para ativos",
+    "asset": "Voltar para o ativo",
     "siteAudits": "Voltar para auditorias no local",
     "licenses": "Voltar para licenças",
     "projects": "Voltar para projetos",
@@ -2679,6 +2712,8 @@
     "taxRates": "Voltar para taxas de imposto",
     "quickBooksSettings": "Voltar para as configurações do QuickBooks",
     "serviceRequests": "Voltar para solicitações de serviço",
+    "serviceRequest": "Voltar para a solicitação de serviço",
+    "surveyTemplates": "Voltar para modelos de pesquisa",
     "myRequests": "Voltar para minhas solicitações",
     "knowledgeBase": "Voltar para a base de conhecimento",
     "articles": "Voltar para artigos",

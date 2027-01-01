@@ -16,7 +16,7 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ITaxRegion } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { createTaxRegion, updateTaxRegion } from '../../../actions/taxSettingsActions';
@@ -102,16 +102,28 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
   const { errors } = form.formState;
 
   return (
-    <GenericDialog
+    <Dialog
       isOpen={isOpen}
       onClose={onClose}
       title={isEditing
         ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit tax region' })
         : t('tax.regions.dialog.addTitle', { defaultValue: 'Add new tax region' })}
-      id="tax-region-dialog"
+      id="tax-region"
+      className="max-w-md"
+      footer={
+        <FormActions
+          id="tax-region-dialog"
+          cancelId="tax-region-dialog-cancel-button"
+          saveId="tax-region-dialog-save-button"
+          mode={isEditing ? 'edit' : 'create'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="tax-region-form"
+        />
+      }
     >
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-region-form">
-        <div className="space-y-1">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-region-form">
+        <div className="space-y-label">
           <Label htmlFor="tax-region-code-field">
             {t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
           </Label>
@@ -135,7 +147,7 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
           )}
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor="tax-region-name-field">
             {t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
           </Label>
@@ -171,17 +183,7 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
             </div>
           )}
         />
-
-        <FormActions
-          id="tax-region-dialog"
-          cancelId="tax-region-dialog-cancel-button"
-          saveId="tax-region-dialog-save-button"
-          mode={isEditing ? 'edit' : 'create'}
-          isSaving={isSubmitting}
-          onCancel={onClose}
-          className="pt-4"
-        />
       </form>
-    </GenericDialog>
+    </Dialog>
   );
 }

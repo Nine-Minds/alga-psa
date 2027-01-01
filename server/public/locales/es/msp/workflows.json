@@ -1463,7 +1463,6 @@
       "modeLabel": "Modo:",
       "modePinned": "Anclado",
       "modeInferred": "Inferido",
-      "close": "Cerrar",
       "loadingSchema": "Cargando esquema…",
       "publishedContractSchema": "Esquema del contrato publicado",
       "publishedSnapshot": "Instantánea del esquema publicado.",

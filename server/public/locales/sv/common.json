@@ -1157,7 +1157,8 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt"
+      "cancel": "Avbryt",
+      "close": "Stäng"
     },
     "viewMode": {
       "grid": "Rutnät",
@@ -1648,12 +1649,42 @@
       "system": "System"
     }
   },
+  "datePicker": {
+    "clear": "Rensa",
+    "today": "Idag",
+    "tomorrow": "Imorgon",
+    "yesterday": "Igår",
+    "selectToday": "Välj idag",
+    "openCalendar": "Öppna kalendern",
+    "previousMonth": "Föregående månad",
+    "nextMonth": "Nästa månad",
+    "previousYear": "Föregående år",
+    "nextYear": "Nästa år",
+    "monthAndYear": "Välj månad och år",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "åååå"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Stäng",
+    "empty": "tomt",
+    "footerBoth": "Välj en dag för att fortsätta, välj en tid för att spara och stänga",
+    "footerDateOnly": "Välj en dag för att spara och stänga",
+    "footerTimeOnly": "Välj en tid för att spara och stänga",
+    "invalidDate": "Inte ett datum, värdet är kvar: {{value}}",
+    "invalidTime": "Inte en tid, värdet är kvar: {{value}}",
+    "unavailableDate": "Den dagen går inte att välja, värdet är kvar: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Välj tid",
-    "hour": "Timme",
-    "minute": "Minut",
-    "period": "Period",
-    "open": "Öppna tidsväljare"
+    "open": "Öppna tidsväljare",
+    "heading": "Tid",
+    "format": {
+      "hour": "tt",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Välj tidszon…",
@@ -2652,7 +2683,9 @@
     "boards": "Tillbaka till tavlor",
     "clients": "Tillbaka till kunder",
     "contacts": "Tillbaka till kontakter",
+    "contact": "Tillbaka till kontakten",
     "assets": "Tillbaka till tillgångar",
+    "asset": "Tillbaka till tillgången",
     "siteAudits": "Tillbaka till inventeringar på plats",
     "licenses": "Tillbaka till licenser",
     "projects": "Tillbaka till projekt",
@@ -2678,6 +2711,8 @@
     "taxRates": "Tillbaka till skattesatser",
     "quickBooksSettings": "Tillbaka till QuickBooks-inställningar",
     "serviceRequests": "Tillbaka till tjänsteförfrågningar",
+    "serviceRequest": "Tillbaka till tjänsteförfrågan",
+    "surveyTemplates": "Tillbaka till enkätmallar",
     "myRequests": "Tillbaka till mina förfrågningar",
     "knowledgeBase": "Tillbaka till kunskapsbasen",
     "articles": "Tillbaka till artiklar",
