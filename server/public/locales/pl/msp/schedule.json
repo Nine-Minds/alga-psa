@@ -145,7 +145,8 @@
       "title": "Zajęty",
       "close": "Zamknij",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Wczytaj więcej terminów"
   },
   "weeklyEvent": {
     "actions": {
@@ -175,14 +176,14 @@
       "teamsMeetingGenerated": "Utworzono spotkanie Microsoft Teams"
     },
     "filters": {
-      "statusLabel": "Filtruj według stanu",
       "statusOptions": {
         "all": "Wszystkie",
         "pending": "Oczekujące",
         "approved": "Zatwierdzone",
         "declined": "Odrzucone",
         "cancelled": "Anulowane"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Nieprawidłowa data/godzina"
@@ -371,8 +372,7 @@
           "placeholder": "Pozostaw puste, aby użyć ustawień domyślnych usługi"
         },
         "bufferAfter": {
-          "label": "Czas buforowania pomiędzy spotkaniami (minuty)",
-          "placeholder": "15"
+          "label": "Czas buforowania pomiędzy spotkaniami (minuty)"
         },
         "defaultApprover": {
           "label": "Osoby zatwierdzające",

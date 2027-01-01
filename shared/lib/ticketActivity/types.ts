@@ -70,6 +70,8 @@ export const TICKET_ACTIVITY_EVENT = {
   WATCHER_PAUSED: 'TICKET_WATCHER_PAUSED',
   WATCHER_RESUMED: 'TICKET_WATCHER_RESUMED',
   WATCHER_REMOVED: 'TICKET_WATCHER_REMOVED',
+  /** One email round to the ticket's contact group, and how many of its members it reached. */
+  CONTACT_GROUP_NOTIFIED: 'TICKET_CONTACT_GROUP_NOTIFIED',
 } as const;
 
 /**
@@ -167,6 +169,7 @@ export const CURATED_TICKET_FIELDS = [
   'subcategory_id',
   'client_id',
   'contact_name_id',
+  'contact_group_id',
   'due_date',
   'response_state',
   'closed_at',

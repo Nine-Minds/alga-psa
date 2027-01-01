@@ -1,3 +1,4 @@
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Action } from '@alga-psa/workflows/forms/actionHandlerRegistry';
 import { ActionButton } from './ActionButton';
 
@@ -38,7 +39,7 @@ export function ActionButtonGroup({
   }
   
   return (
-    <div className={`flex justify-end space-x-2 mt-4 ${className}`}>
+    <DrawerFooter className={className}>
       {sortedActions.map((action) => (
         <ActionButton
           key={action.id}
@@ -47,6 +48,6 @@ export function ActionButtonGroup({
           disabled={isSubmitting}
         />
       ))}
-    </div>
+    </DrawerFooter>
   );
 }

@@ -43,8 +43,8 @@ export function AutoTicketCallKinds({
   };
 
   return (
-    <fieldset className="pt-2" disabled={disabled}>
-      <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <fieldset disabled={disabled}>
+      <legend className="text-sm font-medium">
         {t('integrations.telephony.autoTicketKinds.legend', { defaultValue: 'Which calls' })}
       </legend>
       <div className="mt-2 space-y-2">
@@ -60,7 +60,7 @@ export function AutoTicketCallKinds({
         ))}
       </div>
       {selected.length === 0 && (
-        <p className="mt-1 text-xs text-muted-foreground" id={`${idPrefix}-auto-ticket-kind-none`}>
+        <p className="mt-help text-sm text-muted-foreground" id={`${idPrefix}-auto-ticket-kind-none`}>
           {t('integrations.telephony.autoTicketKinds.none', {
             defaultValue: 'No call creates a ticket automatically while every box is clear.',
           })}

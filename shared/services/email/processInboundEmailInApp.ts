@@ -3,13 +3,12 @@ import { countNonInlineAttachments } from './countNonInlineAttachments';
 import { classifyReplyToken, coManagedDeliverySeam, coManagedInboundCommentSeam, coManagedInboundOperationId, parseCm2Metadata } from '../../lib/coManagedDelivery';
 import { resolveCommentAudienceForRead, type CommentAudience } from '../../lib/commentAudience';
 import { readNotificationAudience, resolveInboundReplyAudience } from '../../lib/notificationAudience';
-import type { TenantDb } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { htmlToVisibleText } from '../../lib/email/replyParser';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import type { IEventPublisher } from '@alga-psa/types';
 import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailWorkflowActions';
 import { createHash, randomUUID } from 'node:crypto';
-import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
 import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
@@ -21,10 +20,13 @@ import {
 import { isMailboxOriginProven } from '../../lib/email/mailboxOrigin';
 import { classifySubjectPrefix } from '../../lib/email/subjectPrefix';
 import { buildMailboxOwnerReplyMetadata } from '../../lib/tickets/mailboxOwnerReply';
+import type { InboundReopenRateLimitResult } from './inboundReopenRateLimiter';
 import {
-  checkInboundReopenRateLimit,
-  type InboundReopenRateLimitResult,
-} from './inboundReopenRateLimiter';
+  applyInboundReplyReopenTransition,
+  decideInboundReplyReopen,
+  loadInboundReplyPolicyContext,
+  type InboundReplyReopenPolicyContext,
+} from './inboundReplyReopen';
 import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
@@ -43,15 +45,11 @@ import {
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
 import { getTicketOneOffRecipients } from '../../lib/tickets/commentEmailRecipients';
-import {
-  resolveInboundReplyAcknowledgementDecider,
-  type InboundReplyAckDeciderResult,
-} from './inboundReplyAcknowledgementDecider';
 import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
-import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
 export type { QuarantineReason };
@@ -120,6 +118,8 @@ async function logInboundSenderAuthFailure(input: {
 
 export interface ProcessInboundEmailInAppOptions {
   collectDiagnostics?: boolean;
+  /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
+  loadSourceSha256?: () => Promise<string>;
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -221,13 +221,13 @@ export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unkn
    */
   notificationLoop?: NotificationLoopDetectionResult;
   outcome?: {
-    kind: 'skipped' | 'deduped' | 'replied' | 'created' | 'quarantined';
+    kind: 'skipped' | 'deduped' | 'replied' | 'created' | 'quarantined' | 'conversation_accepted';
     matchedBy?: 'reply_token' | 'thread_headers';
     ticketId?: string;
     ticketNumber?: string;
     commentId?: string;
     dedupeKey?: string;
-    reason?: 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
+    reason?: QuarantineReason | 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
     rule?: { ruleId: string; ruleName: string };
   };
 }
@@ -261,9 +261,10 @@ type ProcessInboundEmailInAppBaseResult =
   | {
       outcome: 'quarantined';
       reason: QuarantineReason;
-      ticketId: string;
-      matchedBy: 'thread_headers' | 'reply_token';
-    };
+      ticketId: string | null;
+      matchedBy: 'thread_headers' | 'reply_token' | null;
+    }
+  | { outcome: 'conversation_accepted' };
 
 export type ProcessInboundEmailInAppResult = ProcessInboundEmailInAppBaseResult & {
   diagnostics?: ProcessInboundEmailInAppDiagnostics;
@@ -288,22 +289,6 @@ function getReplyTokenFingerprint(token?: string): {
     replyTokenSuffix: trimmedToken.slice(-REPLY_TOKEN_SUFFIX_LENGTH),
   };
 }
-
-type InboundReplyReopenPolicyContext = {
-  ticketId: string;
-  boardId: string;
-  statusId: string | null;
-  statusIsClosed: boolean;
-  ticketIsClosed: boolean;
-  closedAt: string | null;
-  inboundReplyReopenEnabled: boolean;
-  inboundReplyReopenCutoffHours: number;
-  inboundReplyReopenStatusId: string | null;
-  inboundReplyAiAckSuppressionEnabled: boolean;
-  clientId: string | null;
-  contactId: string | null;
-  attributes: unknown;
-};
 
 type InboundReplyDecisionMetadata = {
   policyEnabled: boolean;
@@ -337,6 +322,7 @@ function buildDiagnostics(params: {
   conversationToken?: string;
 }): ProcessInboundEmailInAppDiagnostics {
   const fingerprint = getReplyTokenFingerprint(params.conversationToken);
+  if (isTicketConversationReplyToken(params.conversationToken)) fingerprint.replyTokenSuffix = null;
 
   return {
     parser: {
@@ -419,11 +405,14 @@ function withDiagnostics<T extends ProcessInboundEmailInAppBaseResult>(
                 ticketNumber: result.ticketNumber,
                 commentId: result.commentId,
               }
-            : {
-                kind: result.outcome,
-                ticketId: result.ticketId,
-                matchedBy: result.matchedBy,
-              };
+            : result.outcome === 'quarantined'
+              ? {
+                  kind: result.outcome,
+                  ticketId: result.ticketId ?? undefined,
+                  matchedBy: result.matchedBy ?? undefined,
+                  reason: result.reason,
+                }
+              : { kind: result.outcome };
 
   return {
     ...result,
@@ -441,39 +430,6 @@ function extractConversationToken(parsedEmail: any): string | undefined {
     return nested.trim();
   }
   return undefined;
-}
-
-function normalizePositiveInteger(value: unknown, fallback: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return fallback;
-  }
-  return Math.max(1, Math.floor(parsed));
-}
-
-function toIsoOrNull(value: unknown): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-function isClosedTicketBeyondReopenCutoff(params: {
-  closedAt: string | null;
-  receivedAt?: string;
-  cutoffHours: number;
-}): boolean {
-  if (!params.closedAt || !params.receivedAt) {
-    return false;
-  }
-
-  const closedAtMs = new Date(params.closedAt).getTime();
-  const receivedAtMs = new Date(params.receivedAt).getTime();
-  if (Number.isNaN(closedAtMs) || Number.isNaN(receivedAtMs)) {
-    return false;
-  }
-
-  const cutoffMs = params.cutoffHours * 60 * 60 * 1000;
-  return (receivedAtMs - closedAtMs) > cutoffMs;
 }
 
 /**
@@ -494,185 +450,6 @@ async function loadTicketOneOffRecipients(tenantId: string, ticketId: string): P
     });
     return new Set<string>();
   }
-}
-
-async function loadInboundReplyPolicyContext(params: {
-  tenantId: string;
-  ticketId: string;
-}): Promise<InboundReplyReopenPolicyContext | null> {
-  return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
-    const ticket = await db.table('tickets')
-      .select(
-        'ticket_id',
-        'board_id',
-        'status_id',
-        'is_closed',
-        'closed_at',
-        'client_id',
-        'contact_name_id',
-        'attributes',
-      )
-      .where('ticket_id', params.ticketId)
-      .first();
-
-    if (!ticket?.ticket_id || !ticket?.board_id) {
-      return null;
-    }
-
-    const status = ticket.status_id
-      ? await db.table('statuses')
-          .select('is_closed')
-          .where({
-            status_id: ticket.status_id,
-          })
-          .first()
-      : null;
-
-    const board = await db.table('boards')
-      .select(
-        'inbound_reply_reopen_enabled',
-        'inbound_reply_reopen_cutoff_hours',
-        'inbound_reply_reopen_status_id',
-        'inbound_reply_ai_ack_suppression_enabled',
-      )
-      .where({
-        board_id: ticket.board_id,
-      })
-      .first();
-
-    const statusIsClosed = Boolean(status?.is_closed);
-    const ticketIsClosed = ticket.is_closed === null || ticket.is_closed === undefined
-      ? statusIsClosed
-      : Boolean(ticket.is_closed);
-
-    return {
-      ticketId: ticket.ticket_id,
-      boardId: ticket.board_id,
-      statusId: ticket.status_id ?? null,
-      statusIsClosed,
-      ticketIsClosed,
-      closedAt: toIsoOrNull(ticket.closed_at),
-      inboundReplyReopenEnabled: Boolean(board?.inbound_reply_reopen_enabled),
-      inboundReplyReopenCutoffHours: normalizePositiveInteger(board?.inbound_reply_reopen_cutoff_hours, 168),
-      inboundReplyReopenStatusId: board?.inbound_reply_reopen_status_id ?? null,
-      inboundReplyAiAckSuppressionEnabled: Boolean(board?.inbound_reply_ai_ack_suppression_enabled),
-      clientId: ticket.client_id ?? null,
-      contactId: ticket.contact_name_id ?? null,
-      attributes: ticket.attributes,
-    };
-  });
-}
-
-async function resolveBoardReopenStatusTarget(params: {
-  tenantId: string;
-  boardId: string;
-  explicitStatusId: string | null;
-}): Promise<{ statusId: string; source: 'explicit' | 'board_default' }> {
-  const { TicketModel } = await import('../../models/ticketModel');
-
-  return withTenantAdminTransaction(params.tenantId, async (trx: any, db: any) => {
-    if (params.explicitStatusId) {
-      const explicitStatus = await db.table('statuses')
-        .select('status_id', 'is_closed')
-        .where({
-          board_id: params.boardId,
-          status_id: params.explicitStatusId,
-          status_type: 'ticket',
-        })
-        .first();
-
-      if (explicitStatus?.status_id && !explicitStatus.is_closed) {
-        return {
-          statusId: explicitStatus.status_id,
-          source: 'explicit' as const,
-        };
-      }
-    }
-
-    const defaultStatusId = await TicketModel.getDefaultStatusId(params.tenantId, trx, params.boardId);
-    if (!defaultStatusId) {
-      throw new Error(`No default open ticket status found for board ${params.boardId}`);
-    }
-
-    return {
-      statusId: defaultStatusId,
-      source: 'board_default' as const,
-    };
-  });
-}
-
-async function applyInboundReplyReopenTransition(params: {
-  tenantId: string;
-  ticketId: string;
-  statusId: string;
-  updatedByUserId?: string;
-  existingConnection?: any;
-  /** Durable-path outbox publisher; the status event is enqueued in the same transaction. */
-  eventPublisher?: IEventPublisher;
-}): Promise<void> {
-  const {
-    writeTicketActivity,
-    TICKET_ACTIVITY_EVENT,
-    TICKET_ACTIVITY_ENTITY,
-    TICKET_ACTIVITY_ACTOR,
-    TICKET_ACTIVITY_SOURCE,
-  } = await import('../../lib/ticketActivity/index');
-
-  await withTenantAdminTransaction(
-    params.tenantId,
-    async (trx: any, db: TenantDb) => {
-    const previous = await db.table('tickets')
-      .select('status_id')
-      .where({ ticket_id: params.ticketId })
-      .first();
-    const beforeSnapshot = await captureTicketTransitionSnapshot(trx, params.tenantId, params.ticketId);
-
-    await db.table('tickets')
-      .where({ ticket_id: params.ticketId })
-      // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
-      .update({
-        status_id: params.statusId,
-        ...ticketStatusClockPatch(trx, params.statusId),
-        is_closed: false,
-        closed_at: null,
-        closed_by: null,
-        updated_at: trx.fn.now(),
-        updated_by: params.updatedByUserId ?? null,
-      });
-
-    // Reopen activity row. Source is inbound_email even though we don't have
-    // an email contact_id here — the reopen was triggered by inbound mail.
-    await writeTicketActivity(trx, {
-      tenant: params.tenantId,
-      ticketId: params.ticketId,
-      eventType: TICKET_ACTIVITY_EVENT.REOPENED,
-      entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-      entityId: params.ticketId,
-      actor: {
-        actorType: TICKET_ACTIVITY_ACTOR.SYSTEM,
-        userId: params.updatedByUserId ?? null,
-      },
-      source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
-      changes: {
-        status_id: { old: previous?.status_id ?? null, new: params.statusId },
-        closed_at: { old: null, new: null },
-      },
-      details: {
-        reopen_trigger: 'inbound_email_reply',
-      },
-    });
-
-    if (beforeSnapshot) {
-      await publishTicketTransitionsAfterCommit(trx, {
-        tenant: params.tenantId,
-        before: beforeSnapshot,
-        actorUserId: params.updatedByUserId,
-        publisher: params.eventPublisher,
-      });
-    }
-  },
-    params.existingConnection
-  );
 }
 
 function buildDedupeKey(input: ProcessInboundEmailInAppInput): string {
@@ -805,14 +582,28 @@ async function findExistingEmailTicket(params: {
   providerId: string;
   messageId: string;
   sourceSha256?: string;
-}): Promise<{ ticketId: string; ticketNumber?: string } | null> {
+  includeMailbox?: boolean;
+}): Promise<{
+  ticketId: string;
+  ticketNumber?: string;
+  mailbox?: { address: string | null; conversationReplyAcceptedAt: Date | null; hasConversationRoutes?: boolean };
+} | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const forms = rfcMessageIdLookupForms(params.messageId);
     if (forms.length === 0) {
       return null;
     }
-    const row = await db.table('tickets as t')
-      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber')
+    const query = db.table('tickets as t')
+      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber');
+    if (params.includeMailbox) {
+      db.tenantJoin(query, 'email_providers as ep', 't.tenant', 'ep.tenant', {
+        type: 'left',
+        rootTenantColumn: 't.tenant',
+        on: (join: import('knex').Knex.JoinClause) => join.andOnVal('ep.id', '=', params.providerId),
+      });
+      query.select('ep.mailbox', 'ep.conversation_reply_accepted_at', 'ep.conversation_routes_issued_at');
+    }
+    const row = await query
       .andWhere(function (this: any) {
         for (const form of forms) {
           this.orWhereRaw("t.email_metadata->>'messageId' = ? AND (t.email_metadata->>'sourceSha256' = ? OR t.email_metadata->>'sourceSha256' IS NULL)", [form, params.sourceSha256 || null]);
@@ -825,7 +616,16 @@ async function findExistingEmailTicket(params: {
         );
       })
       .first();
-    return row?.ticketId ? { ticketId: row.ticketId, ticketNumber: row.ticketNumber } : null;
+    if (!row?.ticketId) return null;
+    return {
+      ticketId: row.ticketId,
+      ticketNumber: row.ticketNumber,
+      mailbox: params.includeMailbox ? {
+        address: normalizeEmailAddress(row.mailbox ?? undefined),
+        conversationReplyAcceptedAt: row.conversation_reply_accepted_at ?? null,
+        hasConversationRoutes: row.conversation_routes_issued_at != null,
+      } : undefined,
+    };
   });
 }
 
@@ -845,12 +645,13 @@ async function cmTokenIsRequesterThread(tenantId: string, metadata: unknown): Pr
 async function resolveReplyTargetFromComment(params: {
   tenantId: string;
   commentId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<{ ticketId: string; threadId: string; parentCommentId: string; namedConversation?: true } | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
-    const source = await db.table('comments')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
-      .where({ comment_id: params.commentId })
-      .first();
+    const sourceQuery = db.table('comments')
+      .select('comments.ticket_id as ticketId', 'comments.thread_id as threadId', 'thread.conversation_id as conversationId')
+      .where({ 'comments.comment_id': params.commentId });
+    db.tenantJoin(sourceQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+    const source = await sourceQuery.first();
 
     if (!source?.ticketId || !source?.threadId) {
       return null;
@@ -868,6 +669,7 @@ async function resolveReplyTargetFromComment(params: {
           ticketId: source.ticketId,
           threadId: source.threadId,
           parentCommentId: latest.parentCommentId,
+          ...(source.conversationId ? { namedConversation: true as const } : {}),
         }
       : null;
   });
@@ -876,10 +678,10 @@ async function resolveReplyTargetFromComment(params: {
 async function resolveReplyTargetFromCommentThread(params: {
   tenantId: string;
   threadId: string;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const thread = await db.table('comment_threads')
-      .select('ticket_id as ticketId', 'thread_id as threadId')
+      .select('ticket_id as ticketId', 'thread_id as threadId', 'conversation_id as conversationId')
       .where({ thread_id: params.threadId })
       .first();
 
@@ -894,6 +696,17 @@ async function resolveReplyTargetFromCommentThread(params: {
       .orderBy('comment_id', 'desc')
       .first();
 
+    // A named thread stays a match even with no comment left: "no match" would let the message
+    // fall through to another thread or a new ticket instead of being quarantined.
+    if (thread.conversationId) {
+      return {
+        ticketId: thread.ticketId,
+        threadId: thread.threadId,
+        parentCommentId: latest?.parentCommentId ?? null,
+        namedConversation: true,
+      };
+    }
+
     return latest?.parentCommentId
       ? {
           ticketId: thread.ticketId,
@@ -905,7 +718,13 @@ async function resolveReplyTargetFromCommentThread(params: {
 }
 
 type OutboundLogRow = { threadId: string | null; entityType: string | null; entityId: string | null };
-type ReplyTarget = { ticketId: string; threadId: string | null; parentCommentId: string | null };
+type ReplyTarget = {
+  ticketId: string;
+  threadId: string | null;
+  parentCommentId: string | null;
+  /** The matched thread belongs to a named conversation: quarantine, never write. */
+  namedConversation?: true;
+};
 
 // LEVERAGE: friction rfc-lookup-forms-bracketed — rfcMessageIdLookupForms yields bare + raw forms, but
 // email_sending_logs stores the bracketed header value, so callers re-derive the bracketed variant.
@@ -1024,7 +843,7 @@ async function resolveReplyTargetFromReferences(params: {
 async function resolveReplyTargetFromProviderThreadId(params: {
   tenantId: string;
   providerThreadId?: string | null;
-}): Promise<{ ticketId: string; threadId: string; parentCommentId: string } | null> {
+}): Promise<ReplyTarget | null> {
   const providerThreadId = params.providerThreadId?.trim();
   if (!providerThreadId) {
     return null;
@@ -1096,9 +915,19 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
-export async function processInboundEmailInApp(
+export function processInboundEmailInApp(
   input: ProcessInboundEmailInAppInput,
   options: ProcessInboundEmailInAppOptions = {}
+): Promise<ProcessInboundEmailInAppResult> {
+  return runWithWriteOrigin(
+    { kind: 'inbound_email', id: input?.providerId || undefined },
+    () => processInboundEmail(input, options),
+  );
+}
+
+async function processInboundEmail(
+  input: ProcessInboundEmailInAppInput,
+  options: ProcessInboundEmailInAppOptions
 ): Promise<ProcessInboundEmailInAppResult> {
   if (!input?.tenantId || !input?.providerId || !input?.emailData?.id) {
     const diagnostics = options.collectDiagnostics
@@ -1182,13 +1011,119 @@ export async function processInboundEmailInApp(
 
   const skipInlineArtifacts = Boolean(durableExecution);
 
-  // Fast-path: if we've already created a ticket for this email, never create a second one.
+  const {
+    parseEmailReplyBody,
+    findTicketByReplyToken,
+    findTicketByEmailThread,
+    resolveInboundTicketDefaults,
+    resolveEffectiveInboundTicketDefaults,
+    findContactByEmail,
+    findInboundEmailDomainMapping,
+    createContactForInboundSender,
+    findValidClientPrimaryContactId,
+    findInboundEmailProviderMailbox,
+    upsertTicketWatchListRecipients,
+    createTicketFromEmail,
+    createCommentFromEmail,
+  } = await import('../../workflow/actions/emailWorkflowActions');
+
+  let parsedEmail: any | null = null;
+  let parseError: string | null = null;
+  try {
+    parsedEmail = await parseEmailReplyBody({
+      text: emailData.body?.text,
+      html: emailData.body?.html,
+    });
+  } catch (error) {
+    parseError = error instanceof Error ? error.message : String(error);
+  }
+  const replyToken = extractConversationToken(parsedEmail);
+  // Read the receiving mailbox alongside a dedupe hit so that returning an
+  // existing ticket costs one read. Admission still decides before the return.
   const existingTicket = await findExistingEmailTicket({
     tenantId,
     providerId,
     messageId: emailData.id,
     sourceSha256: emailData.sourceSha256,
+    includeMailbox: true,
   });
+  const mailbox = existingTicket?.mailbox ?? await findInboundEmailProviderMailbox(providerId, tenantId).catch(() => {
+    throw new InboundRetryLaterError('could not read inbound mailbox admission state');
+  });
+  const providerMailboxEmail = mailbox.address;
+  const diagnostics = options.collectDiagnostics
+    ? buildDiagnostics({ emailData, senderEmail, parsedEmail, parseError, conversationToken: replyToken })
+    : undefined;
+
+  /**
+   * THE choke point for every quarantined return. Builds the result, marks the
+   * diagnostics, keeps the `security_event` log, and surfaces the quarantine
+   * (durable row + best-effort admin notification). Conversation admission
+   * requires the quarantine row before acknowledgment and retries a failed
+   * write. Native quarantine keeps its existing best-effort behavior.
+   */
+  const quarantined = async (params: {
+    reason: QuarantineReason;
+    conversationAdmission?: boolean;
+    ticketId?: string | null;
+    matchedBy?: 'thread_headers' | 'reply_token' | null;
+    /** Overrides the generic security log line for sites that already had a specific one. */
+    securityEvent?: { name: string; details: Record<string, unknown> };
+  }): Promise<ProcessInboundEmailInAppResult> => {
+    if (diagnostics) diagnostics.threading.failureReason = 'quarantined';
+    console.warn(`security_event: ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
+      tenantId,
+      providerId,
+      ticketId: params.ticketId ?? null,
+      ...(params.conversationAdmission ? {} : { emailId: emailData.id }),
+      reason: params.reason,
+      matchedBy: params.matchedBy ?? null,
+    });
+    const quarantine = {
+      tenant: tenantId,
+      providerId,
+      messageId: emailData.id,
+      sender: senderEmail ?? emailData.from?.email ?? null,
+      subject: params.conversationAdmission ? null : emailData.subject ?? null,
+      receivedAt: emailData.receivedAt ?? null,
+      reason: params.reason,
+      matchedBy: params.matchedBy ?? null,
+      ticketId: params.ticketId ?? null,
+    };
+    if (params.conversationAdmission) {
+      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx).catch(() => {
+        throw new InboundRetryLaterError('could not record conversation quarantine');
+      });
+    } else {
+      await surfaceInboundQuarantine(quarantine);
+    }
+    return withDiagnostics({
+      outcome: 'quarantined',
+      reason: params.reason,
+      ticketId: params.ticketId ?? null,
+      matchedBy: params.matchedBy ?? null,
+    }, params.conversationAdmission ? undefined : diagnostics);
+  };
+
+  const admission = await admitTicketConversationInbound({ ...input, replyToken, mailbox, options }).catch(() => {
+    throw new InboundRetryLaterError('could not decide conversation inbound admission');
+  });
+  if (admission.outcome !== 'not_ours') {
+    return admission.outcome === 'quarantined'
+      ? quarantined({ reason: admission.reason, conversationAdmission: true })
+      : admission;
+  }
+
+  if (parseError) {
+    console.warn('processInboundEmailInApp: parseEmailReplyBody failed (continuing)', {
+      tenantId, providerId, emailId: emailData.id, error: parseError,
+    });
+  }
+
+  // The reserved token namespace never reaches native storage or lookup.
+  const conversationToken = isTicketConversationReplyToken(replyToken) ? undefined : replyToken;
+
+  // Fast-path: if we've already created a ticket for this email, never create a second one.
   if (existingTicket) {
     const diagnostics = options.collectDiagnostics
       ? buildDiagnostics({
@@ -1207,38 +1142,6 @@ export async function processInboundEmailInApp(
     }, diagnostics);
   }
 
-  const {
-    parseEmailReplyBody,
-    findTicketByReplyToken,
-    findTicketByEmailThread,
-    resolveInboundTicketDefaults,
-    resolveEffectiveInboundTicketDefaults,
-    findContactByEmail,
-    findInboundEmailDomainMapping,
-    createContactForInboundSender,
-    findValidClientPrimaryContactId,
-    findEmailProviderMailboxAddress,
-    upsertTicketWatchListRecipients,
-    createTicketFromEmail,
-    createCommentFromEmail,
-  } = await import('../../workflow/actions/emailWorkflowActions');
-
-  let parsedEmail: any | null = null;
-  let parseError: string | null = null;
-  try {
-    parsedEmail = await parseEmailReplyBody({
-      text: emailData.body?.text,
-      html: emailData.body?.html,
-    });
-  } catch (error) {
-    parseError = error instanceof Error ? error.message : String(error);
-    console.warn('processInboundEmailInApp: parseEmailReplyBody failed (continuing)', {
-      tenantId,
-      providerId,
-      emailId: emailData.id,
-      error: parseError,
-    });
-  }
   const resolveSenderContact = async (context: {
     ticketId?: string;
     defaultClientId?: string | null;
@@ -1277,18 +1180,6 @@ export async function processInboundEmailInApp(
     return null;
   };
 
-  let providerMailboxEmail: string | null = null;
-  try {
-    providerMailboxEmail = await findEmailProviderMailboxAddress(providerId, tenantId);
-  } catch (error) {
-    console.warn('processInboundEmailInApp: failed to resolve provider mailbox address (continuing)', {
-      tenantId,
-      providerId,
-      emailId: emailData.id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-
   let inboundWatchListRecipients: TicketWatchListRecipientInput[] = [];
   try {
     inboundWatchListRecipients = buildInboundWatchListRecipients({
@@ -1305,17 +1196,6 @@ export async function processInboundEmailInApp(
       error: error instanceof Error ? error.message : String(error),
     });
   }
-
-  const conversationToken = extractConversationToken(parsedEmail);
-  const diagnostics = options.collectDiagnostics
-    ? buildDiagnostics({
-        emailData,
-        senderEmail,
-        parsedEmail,
-        parseError,
-        conversationToken,
-      })
-    : undefined;
 
   // Notification-loop guard (another connected mailbox, or a group, alias or
   // forwarding rule that delivers into this one): runs before the narrower
@@ -1601,48 +1481,6 @@ export async function processInboundEmailInApp(
     }
   };
 
-  /**
-   * THE choke point for every quarantined return. Builds the result, marks the
-   * diagnostics, keeps the `security_event` log, and surfaces the quarantine
-   * (durable row + best-effort admin notification). Surfacing never throws and
-   * never changes the outcome. No site may build a quarantined result
-   * without going through here.
-   */
-  const quarantined = async (params: {
-    reason: QuarantineReason;
-    ticketId: string;
-    matchedBy: 'thread_headers' | 'reply_token';
-    /** Overrides the generic security log line for sites that already had a specific one. */
-    securityEvent?: { name: string; details: Record<string, unknown> };
-  }): Promise<ProcessInboundEmailInAppResult> => {
-    if (diagnostics) diagnostics.threading.failureReason = 'quarantined';
-    console.warn(`security_event: ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
-      tenantId,
-      providerId,
-      ticketId: params.ticketId,
-      emailId: emailData.id,
-      reason: params.reason,
-      matchedBy: params.matchedBy,
-    });
-    await surfaceInboundQuarantine({
-      tenant: tenantId,
-      providerId,
-      messageId: emailData.id,
-      sender: senderEmail ?? emailData.from?.email ?? null,
-      subject: emailData.subject ?? null,
-      receivedAt: emailData.receivedAt ?? null,
-      reason: params.reason,
-      matchedBy: params.matchedBy,
-      ticketId: params.ticketId,
-    });
-    return withDiagnostics({
-      outcome: 'quarantined',
-      reason: params.reason,
-      ticketId: params.ticketId,
-      matchedBy: params.matchedBy,
-    }, diagnostics);
-  };
-
   let rerouteToNewTicket = false;
   let rerouteReasonMetadata: InboundReplyDecisionMetadata | null = null;
 
@@ -1655,7 +1493,21 @@ export async function processInboundEmailInApp(
     authorizedRequesterClientId?: string;
     /** The audience the answered notification was sent with, when its reply token recorded one. */
     notificationAudience?: CommentAudience | null;
+    namedConversation?: boolean;
   }): Promise<ProcessInboundEmailInAppResult | null> => {
+    // First, for every sender: a native match on a named conversation's thread is quarantined
+    // before dedupe, reopen, new-ticket reroute, watch list or internal-thread retargeting.
+    if (params.namedConversation) {
+      return quarantined({
+        reason: 'reply_to_named_conversation',
+        ticketId: params.ticketId,
+        matchedBy: params.matchedBy,
+        securityEvent: {
+          name: 'inbound_reply_to_named_conversation',
+          details: { tenantId, providerId, ticketId: params.ticketId, emailId: emailData.id, matchedBy: params.matchedBy },
+        },
+      });
+    }
     let matchedSenderContact: Awaited<ReturnType<typeof resolveSenderContact>> | undefined;
     if (params.authorizedRequesterContactId) {
       try {
@@ -1924,96 +1776,71 @@ export async function processInboundEmailInApp(
       aiSuppression: aiSuppressionDefault,
     };
 
-    let shouldReopen = false;
     // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
     // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
     if (policyContext?.ticketIsClosed && !isOwnerReply) {
-      if (!policyContext.inboundReplyReopenEnabled) {
-        decisionMetadata.action = 'comment_only';
-      } else {
-        const cutoffExceeded = isClosedTicketBeyondReopenCutoff({
-          closedAt: policyContext.closedAt,
-          receivedAt: emailData.receivedAt,
-          cutoffHours: policyContext.inboundReplyReopenCutoffHours,
-        });
-        decisionMetadata.cutoffExceeded = cutoffExceeded;
-
-        if (cutoffExceeded) {
-          decisionMetadata.action = 'new_ticket';
-          rerouteToNewTicket = true;
-          rerouteReasonMetadata = decisionMetadata;
-          console.info('processInboundEmailInApp: rerouting closed-ticket reply to new ticket due to cutoff', {
-            tenantId,
-            providerId,
-            emailId: emailData.id,
-            ticketId: params.ticketId,
-            matchedBy: params.matchedBy,
-            metadata: decisionMetadata,
-          });
-          return null;
-        }
-
-        if (automatedSignal.isAutomated) {
-          // RFC 3834/5230: never reopen a closed ticket on an automated message
-          // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
-          // This breaks the notification -> auto-reply -> reopen email loop. The reply
-          // is still recorded as a comment; only the reopen transition is suppressed.
-          decisionMetadata.action = 'comment_only';
-          console.info('processInboundEmailInApp: suppressing reopen for automated inbound message (RFC 3834)', {
-            tenantId,
-            providerId,
-            emailId: emailData.id,
-            ticketId: params.ticketId,
-            matchedBy: params.matchedBy,
-            reason: automatedSignal.reason,
-            detail: automatedSignal.detail,
-          });
-        } else if (matchedSenderIsInternalUser) {
-          shouldReopen = true;
-        } else {
-          const aiSuppressionEnabled = policyContext.inboundReplyAiAckSuppressionEnabled;
-          decisionMetadata.aiSuppression.enabled = aiSuppressionEnabled;
-
-          if (aiSuppressionEnabled) {
-            const decider = await resolveInboundReplyAcknowledgementDecider();
-            const ackResult: InboundReplyAckDeciderResult = await decider.decide({
-              tenantId,
-              boardId: policyContext.boardId,
-              ticketId: params.ticketId,
-              subject: emailData.subject,
-              text: parsedText ?? '',
-            });
-            decisionMetadata.aiSuppression = {
-              enabled: aiSuppressionEnabled,
-              attempted: ackResult.attempted,
-              decision: ackResult.decision,
-              source: ackResult.source,
-              reason: ackResult.reason,
-              model: ackResult.model ?? null,
-              error: ackResult.error ?? null,
-              rawOutput: ackResult.rawOutput ?? null,
-            };
-            shouldReopen = ackResult.decision !== 'ACK';
-          } else {
-            shouldReopen = true;
-          }
-        }
-      }
-    }
-
-    if (shouldReopen && policyContext?.ticketIsClosed) {
-      // RFC 5230 backstop: cap inbound-triggered reopens per ticket per window so that an
-      // auto-responder which slips past the auto-reply header detection cannot drive a
-      // runaway reopen loop. Only consulted on the reopen path so ordinary comment-only
-      // replies are not counted. Fails open (see inboundReopenRateLimiter).
-      const reopenRateLimit = await checkInboundReopenRateLimit({
+      const reopen = await decideInboundReplyReopen({
         tenantId,
         ticketId: params.ticketId,
+        policy: policyContext,
+        // Native replies have no switch of their own: the board's reopen option is enough.
+        sideEnabled: true,
+        receivedAt: emailData.receivedAt,
+        automated: automatedSignal.isAutomated,
+        senderIsInternal: Boolean(matchedSenderIsInternalUser),
+        reply: { subject: emailData.subject, text: parsedText ?? '' },
       });
-      decisionMetadata.reopenRateLimit = reopenRateLimit;
+      decisionMetadata.cutoffExceeded = reopen.result === 'past_cutoff';
 
-      if (!reopenRateLimit.allowed) {
-        decisionMetadata.action = 'comment_only';
+      if (reopen.result === 'past_cutoff') {
+        decisionMetadata.action = 'new_ticket';
+        rerouteToNewTicket = true;
+        rerouteReasonMetadata = decisionMetadata;
+        console.info('processInboundEmailInApp: rerouting closed-ticket reply to new ticket due to cutoff', {
+          tenantId,
+          providerId,
+          emailId: emailData.id,
+          ticketId: params.ticketId,
+          matchedBy: params.matchedBy,
+          metadata: decisionMetadata,
+        });
+        return null;
+      }
+
+      if (reopen.result === 'automated') {
+        // RFC 3834/5230: never reopen a closed ticket on an automated message
+        // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
+        // This breaks the notification -> auto-reply -> reopen email loop. The reply
+        // is still recorded as a comment; only the reopen transition is suppressed.
+        console.info('processInboundEmailInApp: suppressing reopen for automated inbound message (RFC 3834)', {
+          tenantId,
+          providerId,
+          emailId: emailData.id,
+          ticketId: params.ticketId,
+          matchedBy: params.matchedBy,
+          reason: automatedSignal.reason,
+          detail: automatedSignal.detail,
+        });
+      }
+
+      const ackResult = reopen.acknowledgement;
+      if (ackResult) {
+        decisionMetadata.aiSuppression = {
+          enabled: true,
+          attempted: ackResult.attempted,
+          decision: ackResult.decision,
+          source: ackResult.source,
+          reason: ackResult.reason,
+          model: ackResult.model ?? null,
+          error: ackResult.error ?? null,
+          rawOutput: ackResult.rawOutput ?? null,
+        };
+      }
+
+      const reopenRateLimit = reopen.rateLimit;
+      if (reopenRateLimit) decisionMetadata.reopenRateLimit = reopenRateLimit;
+
+      if (reopen.result === 'rate_limited' && reopenRateLimit) {
         console.warn('processInboundEmailInApp: suppressing reopen; inbound reopen rate limit exceeded', {
           tenantId,
           providerId,
@@ -2024,23 +1851,21 @@ export async function processInboundEmailInApp(
           limit: reopenRateLimit.limit,
           windowSeconds: reopenRateLimit.windowSeconds,
         });
-      } else {
-        const reopenTarget = await resolveBoardReopenStatusTarget({
-          tenantId,
-          boardId: policyContext.boardId,
-          explicitStatusId: policyContext.inboundReplyReopenStatusId,
-        });
+      } else if (reopen.result === 'no_open_status') {
+        // Thrown so that the message is retried once the board is repaired.
+        throw new Error(`No default open ticket status found for board ${policyContext.boardId}`);
+      } else if (reopen.result === 'reopen' && reopen.target) {
         await applyInboundReplyReopenTransition({
           tenantId,
           ticketId: params.ticketId,
-          statusId: reopenTarget.statusId,
+          statusId: reopen.target.statusId,
           updatedByUserId: matchedSenderIsInternalUser ? senderContact?.user_id : undefined,
           existingConnection: durableExecution?.trx,
           eventPublisher: durableExecution?.eventPublishers?.comment ?? durableExecution?.eventPublishers?.ticket,
         });
         decisionMetadata.action = 'reopen';
-        decisionMetadata.reopenTargetSource = reopenTarget.source;
-        decisionMetadata.reopenTargetStatusId = reopenTarget.statusId;
+        decisionMetadata.reopenTargetSource = reopen.target.source;
+        decisionMetadata.reopenTargetStatusId = reopen.target.statusId;
       }
     }
 
@@ -2352,6 +2177,7 @@ export async function processInboundEmailInApp(
           authorizedRequesterContactId,
           authorizedRequesterClientId,
           notificationAudience: readNotificationAudience(match.metadata),
+          namedConversation: replyTarget?.namedConversation,
         });
         if (handled) {
           return handled;
@@ -2379,6 +2205,7 @@ export async function processInboundEmailInApp(
   let threadedTicketId: string | null = null;
   let threadedParentCommentId: string | null = null;
   let threadedThreadId: string | null = null;
+  let threadedNamedConversation = false;
   if (!rerouteToNewTicket) {
     if (diagnostics) {
       diagnostics.threading.headerLookupAttempted = true;
@@ -2408,6 +2235,7 @@ export async function processInboundEmailInApp(
         threadedTicketId = threadTarget.ticketId;
         threadedParentCommentId = threadTarget.parentCommentId;
         threadedThreadId = threadTarget.threadId;
+        threadedNamedConversation = Boolean(threadTarget.namedConversation);
         if (diagnostics) {
           diagnostics.threading.headerLookupMatched = true;
           diagnostics.threading.headerLookupMissReason = null;
@@ -2461,6 +2289,7 @@ export async function processInboundEmailInApp(
       matchedBy: 'thread_headers',
       parentCommentId: threadedParentCommentId,
       threadId: threadedThreadId,
+      namedConversation: threadedNamedConversation,
     });
     if (handled) {
       return handled;

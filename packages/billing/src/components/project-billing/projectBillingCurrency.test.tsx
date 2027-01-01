@@ -165,7 +165,7 @@ describe('project billing currency drift', () => {
 
     expect(document.getElementById('project-billing-cap-currency-stale')).toBeNull();
     const capInput = document.getElementById('billing-cap-amount') as HTMLInputElement;
-    expect(capInput.value).toBe('1000');
+    expect(capInput.value).toBe('1,000.00');
 
     fireEvent.click(document.getElementById('billing-cap-save') as HTMLElement);
     await waitFor(() => expect(updateProjectBillingConfigMock).toHaveBeenCalledTimes(1));

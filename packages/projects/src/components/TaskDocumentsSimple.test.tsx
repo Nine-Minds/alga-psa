@@ -16,18 +16,22 @@ afterEach(() => {
 
 const uploadState = vi.hoisted(() => ({ props: null as any }));
 const createBlockDocument = vi.hoisted(() => vi.fn());
+const getDocument = vi.hoisted(() => vi.fn());
+const downloadDocument = vi.hoisted(() => vi.fn());
+const documentsDrawer = vi.hoisted(() => ({ props: null as any }));
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({
     getDocumentsByEntity: vi.fn().mockResolvedValue({ documents: [] }),
     removeDocumentAssociations: vi.fn(),
     ensureEntityFolders: vi.fn().mockResolvedValue({ success: true }),
-    getBlockContent: vi.fn(),
-    updateBlockContent: vi.fn(),
+    getDocument,
     createBlockDocument,
-    updateDocument: vi.fn(),
-    downloadDocumentInBrowser: vi.fn(),
-    downloadDocument: vi.fn(),
+    downloadDocument,
+    renderDocuments: (props: any) => {
+      documentsDrawer.props = props;
+      return <div data-testid="shared-documents-drawer">{props.documentToOpen.document_name}</div>;
+    },
     renderDocumentUpload: (props: any) => {
       uploadState.props = props;
       return <div data-testid="upload-stub" />;
@@ -36,7 +40,7 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
     renderFolderSelectorModal: (props: any) => props.isOpen
       ? <button onClick={() => props.onSelectFolder(null)}>Confirm folder</button>
       : null,
-    renderDocumentStorageCard: () => null,
+    renderDocumentStorageCard: (props: any) => <button key={props.key} onClick={props.onClick}>{props.document.document_name}</button>,
   }),
 }));
 
@@ -45,7 +49,6 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
-  RichTextViewer: () => null,
   TextEditor: () => null,
 }));
 
@@ -75,6 +78,8 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div>{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -187,7 +192,7 @@ describe('TaskDocumentsSimple document creation', () => {
     return { container, onDocumentAdded };
   };
 
-  it('closes a successfully saved new document without asking to discard it', async () => {
+  it('shows a successfully saved new document for reading without asking to discard it', async () => {
     const { container, onDocumentAdded } = await openNamedDocument();
     fireEvent.click(container.querySelector('#task-document-save-btn')!);
     await waitFor(() => expect(onDocumentAdded).toHaveBeenCalledWith({
@@ -196,6 +201,27 @@ describe('TaskDocumentsSimple document creation', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Document name')).not.toBeInTheDocument());
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(createBlockDocument).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'task-1', entityType: 'project_task' }));
+    expect(screen.getByTestId('shared-documents-drawer')).toHaveTextContent('Task reference');
+    expect(documentsDrawer.props.documentToOpen).toMatchObject({ document_id: 'created-document' });
+  });
+
+  it('keeps the name of a pending document in step with a rename in the drawer', async () => {
+    const onPendingDocumentsChange = vi.fn();
+    const pending = [{ document_id: 'created-document', document_name: 'Task reference', type: 'block' as const }];
+    getDocument.mockResolvedValue({ document_id: 'created-document', document_name: 'Yellow brick road' });
+    const { container, rerender } = render(<TaskDocumentsSimple pendingDocuments={[]} onPendingDocumentsChange={onPendingDocumentsChange} />);
+    fireEvent.click(container.querySelector('#task-documents-create-new-btn')!);
+    fireEvent.click(await screen.findByText('Confirm folder'));
+    fireEvent.change(screen.getByPlaceholderText('Document name'), { target: { value: 'Task reference' } });
+    fireEvent.click(container.querySelector('#task-document-save-btn')!);
+    await waitFor(() => expect(onPendingDocumentsChange).toHaveBeenLastCalledWith(pending));
+    rerender(<TaskDocumentsSimple pendingDocuments={pending} onPendingDocumentsChange={onPendingDocumentsChange} />);
+    await screen.findByTestId('shared-documents-drawer');
+
+    await act(async () => { await documentsDrawer.props.onDocumentCreated(); });
+
+    expect(getDocument).toHaveBeenCalledWith('created-document');
+    expect(onPendingDocumentsChange).toHaveBeenLastCalledWith([{ ...pending[0], document_name: 'Yellow brick road' }]);
   });
 
   it('still asks before discarding a new document that has not been saved', async () => {
@@ -204,5 +230,40 @@ describe('TaskDocumentsSimple document creation', () => {
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Unsaved changes');
     expect(screen.getByPlaceholderText('Document name')).toHaveValue('Task reference');
     expect(createBlockDocument).not.toHaveBeenCalled();
+  });
+});
+
+describe('TaskDocumentsSimple opening a document', () => {
+  const inApp = { document_id: 'doc-1', document_name: 'Runbook', type_name: 'text/plain' } as any;
+  const upload = { document_id: 'doc-2', document_name: 'scan.pdf', file_id: 'file-2' } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    documentsDrawer.props = null;
+  });
+
+  it('opens an in-app document in the shared documents drawer and never in an editor of its own', async () => {
+    const { container } = render(<TaskDocumentsSimple taskId="task-1" initialDocuments={[inApp]} />);
+    fireEvent.click(screen.getByText('Attachments'));
+    fireEvent.click(screen.getByText('Runbook'));
+
+    expect(screen.getByTestId('shared-documents-drawer')).toHaveTextContent('Runbook');
+    // Reading first, Edit by the server's answer and Close are the shared drawer's own rules.
+    expect(documentsDrawer.props).toMatchObject({
+      drawerOnly: true, documentToOpen: inApp, entityId: 'task-1', entityType: 'project_task',
+    });
+    expect(container.querySelector('#task-document-save-btn')).not.toBeInTheDocument();
+
+    act(() => documentsDrawer.props.onDocumentClosed());
+    expect(screen.queryByTestId('shared-documents-drawer')).not.toBeInTheDocument();
+  });
+
+  it('downloads an uploaded file instead of opening it', async () => {
+    render(<TaskDocumentsSimple taskId="task-1" initialDocuments={[upload]} />);
+    fireEvent.click(screen.getByText('Attachments'));
+    fireEvent.click(screen.getByText('scan.pdf'));
+
+    await waitFor(() => expect(downloadDocument).toHaveBeenCalledWith('/api/documents/download/doc-2', 'scan.pdf', true));
+    expect(screen.queryByTestId('shared-documents-drawer')).not.toBeInTheDocument();
   });
 });

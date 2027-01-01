@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Zarządzaj typami usług",
         "import": "Importuj ze standardu",
-        "add": "Dodaj nowy",
+        "add": "Dodaj rodzaj usługi",
         "confirmAdd": "Dodaj typ usługi"
       },
       "noteLabel": "Uwaga:",
@@ -493,7 +493,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Najpierw zapisz bieżącego członka zespołu",
-      "addAnother": "Dodaj kolejnego członka zespołu"
+      "addAnother": "Dodaj członka zespołu"
     },
     "unsaved": {
       "title": "Niezapisany członek zespołu",
@@ -533,7 +533,7 @@
       "tip": "Kliknij gwiazdkę w kolumnie Domyślna, aby zmienić domyślną tablicę.",
       "actions": {
         "import": "Importuj ze standardu",
-        "add": "Dodaj nową tablicę",
+        "add": "Dodaj tablicę",
         "confirmAdd": "Dodaj tablicę"
       },
       "addForm": {
@@ -615,7 +615,7 @@
       "description": "Kategorie pomagają organizować zgłoszenia według rodzaju problemu lub prośby. Możesz tworzyć kategorie nadrzędne z podkategoriami, aby lepiej organizować strukturę. Przykłady to Wsparcie techniczne (z podkategoriami takimi jak Sprzęt, Oprogramowanie, Sieć) lub Wnioski o usługę.",
       "actions": {
         "import": "Importuj ze standardu",
-        "add": "Dodaj nową kategorię",
+        "add": "Dodaj kategorię",
         "confirmAdd": "Dodaj kategorię"
       },
       "addForm": {
@@ -683,7 +683,7 @@
       "noBoardWarning": "Utwórz lub zaimportuj tablicę, zanim skonfigurujesz statusy. Każda tablica potrzebuje własnego domyślnego otwartego statusu.",
       "actions": {
         "import": "Importuj ze standardu",
-        "add": "Dodaj nowy status",
+        "add": "Dodaj status",
         "confirmAdd": "Dodaj status"
       },
       "addForm": {
@@ -758,7 +758,7 @@
       "description": "Priorytety pomagają określić pilność zgłoszeń i umów SLA. Każdy priorytet ma kolor dla szybkiej identyfikacji wizualnej. Typowe priorytety to Krytyczny (czerwony), Wysoki (pomarańczowy), Średni (niebieski) i Niski (zielony).",
       "actions": {
         "import": "Importuj ze standardu",
-        "add": "Dodaj nowy priorytet",
+        "add": "Dodaj priorytet",
         "confirmAdd": "Dodaj priorytet"
       },
       "addForm": {

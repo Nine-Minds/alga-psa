@@ -62,6 +62,7 @@ export interface LabelResolutionMap {
   contact?: Map<string, string>;
   location?: Map<string, string>;
   ticket?: Map<string, string>;
+  contactGroup?: Map<string, string>;
 }
 
 function parseAttributes(raw: unknown): Record<string, unknown> | null {
@@ -182,6 +183,10 @@ export function buildCuratedTicketDiff(
       case 'master_ticket_id':
         entry.oldLabel = labelFor(labels?.ticket, oldValue);
         entry.newLabel = labelFor(labels?.ticket, newValue);
+        break;
+      case 'contact_group_id':
+        entry.oldLabel = labelFor(labels?.contactGroup, oldValue);
+        entry.newLabel = labelFor(labels?.contactGroup, newValue);
         break;
       default:
         break;
@@ -325,7 +330,7 @@ export async function buildCuratedTicketDiffWithLabels(
     }
   };
 
-  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, tickets] = await Promise.all([
+  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, tickets, contactGroups] = await Promise.all([
     tryResolve('statuses', 'status_id', 'name', collect('status_id')),
     tryResolve('priorities', 'priority_id', 'priority_name', collect('priority_id')),
     tryResolve('users', 'user_id', 'first_name', [
@@ -343,6 +348,7 @@ export async function buildCuratedTicketDiffWithLabels(
     resolveLocationLabels(knex, tenant, collect('location_id')),
     // A bundle master reads as its ticket number, never its ID.
     tryResolve('tickets', 'ticket_id', 'ticket_number', collect('master_ticket_id')),
+    tryResolve('client_portal_visibility_groups', 'group_id', 'name', collect('contact_group_id')),
   ]);
 
   labels.status = statuses;
@@ -355,6 +361,7 @@ export async function buildCuratedTicketDiffWithLabels(
   labels.contact = contacts;
   labels.location = locations;
   labels.ticket = tickets;
+  labels.contactGroup = contactGroups;
 
   return buildCuratedTicketDiff(current, update, labels);
 }

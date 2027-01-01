@@ -126,27 +126,16 @@ export const updateTeamMemberRoleSchema = z.object({
 // Team Hierarchy and Reporting Schemas
 // ============================================================================
 
-// Team hierarchy node schema
-export const teamHierarchyNodeSchema: z.ZodType<any> = z.object({
+// Team hierarchy root schema
+export const teamHierarchyNodeSchema = z.object({
   team_id: uuidSchema,
   team_name: z.string(),
   manager_id: uuidSchema.nullable(),
-  manager_name: z.string().optional(),
-  parent_team_id: uuidSchema.optional().nullable(),
-  level: z.number().min(0),
-  member_count: z.number().min(0),
-  subteams: z.array(z.lazy(() => teamHierarchyNodeSchema)).optional()
-});
-
-// Create team hierarchy relationship schema
-export const createTeamHierarchySchema = z.object({
-  parent_team_id: uuidSchema,
-  child_team_id: uuidSchema
-});
-
-// Update team hierarchy schema
-export const updateTeamHierarchySchema = z.object({
-  parent_team_id: uuidSchema.nullable()
+  manager_name: z.string().nullable(),
+  parent_team_id: z.null(),
+  level: z.literal(0),
+  member_count: z.number().int().nonnegative(),
+  subteams: z.array(z.object({})).max(0)
 });
 
 // Team reporting structure schema

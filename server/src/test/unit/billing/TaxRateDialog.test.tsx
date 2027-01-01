@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: state.t, i18n: { language: 'en' } }),
 }));
 vi.mock('@alga-psa/core', async () => ({
@@ -114,7 +115,7 @@ describe('Tax rate dialog cap configuration', () => {
   });
 
   it.each([
-    ['5.001', 'more decimal places'], ['-1', 'zero or more'], ['5 dollars', 'decimal separator'],
+    ['5.001', 'more decimal places'], ['-1', 'zero or more'],
   ])('rejects %s with the localized message and focuses the amount', async (text, expected) => {
     open();
     change('tax-rate-cap-field', text);
@@ -123,6 +124,13 @@ describe('Tax rate dialog cap configuration', () => {
     expect(byId('tax-rate-cap-field')).toHaveAttribute('aria-invalid', 'true');
     expect(byId('tax-rate-cap-field')).toHaveFocus();
     expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('does not accept letters in the cap', () => {
+    open();
+    change('tax-rate-cap-field', '5 dollars');
+    fireEvent.blur(byId('tax-rate-cap-field'));
+    expect(byId('tax-rate-cap-field')).toHaveValue('5.00');
   });
 
   it('requires a currency before setting a new cap and focuses the currency picker', async () => {
@@ -143,6 +151,23 @@ describe('Tax rate dialog cap configuration', () => {
     save();
     await waitFor(() => expect(state.add).toHaveBeenCalledOnce());
     expect(state.add.mock.calls[0][0]).toMatchObject({ cap_amount: 0, currency_code: 'JPY' });
+  });
+
+  it('keeps a rate of 8.875 exactly, and asks for the percentage when it is left empty', async () => {
+    open();
+    change('tax-rate-percentage-field', '');
+    expect(byId('tax-rate-percentage-field')).toHaveValue('');
+    fireEvent.blur(byId('tax-rate-percentage-field'));
+    expect(byId('tax-rate-percentage-field')).toHaveValue('');
+    save();
+    expect(state.update).not.toHaveBeenCalled();
+
+    change('tax-rate-percentage-field', '8.875');
+    fireEvent.blur(byId('tax-rate-percentage-field'));
+    expect(byId('tax-rate-percentage-field')).toHaveValue('8.875');
+    save();
+    await waitFor(() => expect(state.update).toHaveBeenCalledOnce());
+    expect(state.update.mock.calls[0][0]).toMatchObject({ tax_percentage: 8.875 });
   });
 
   it('keeps a failed save editable and shows the returned message', async () => {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 const dbRef = vi.hoisted(() => ({
@@ -15,7 +16,7 @@ const userRef = vi.hoisted(() => ({
 const hasPermissionMock = vi.hoisted(() => vi.fn(async () => true));
 const publishEventMock = vi.hoisted(() => vi.fn(async () => undefined));
 const publishWorkflowEventMock = vi.hoisted(() => vi.fn(async () => undefined));
-const sendNotificationMock = vi.hoisted(() => vi.fn(async () => undefined));
+const sendNotificationMock = vi.hoisted(() => vi.fn(async () => ({ status: 'sent' })));
 
 // The auto-close handler no longer sends the warning email itself — it emits a
 // TICKET_AUTO_CLOSE_WARNING event and the server-side subscriber resolves the
@@ -226,6 +227,21 @@ describe('auto-close engine', () => {
     expect(initialScheduled).toBeGreaterThan(Date.now());
     expect(initialScheduled).toBeLessThan(Date.now() + 3 * DAY_MS);
 
+    // The record of an email round to the contact group is not activity
+    await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
+      tenant: fixture.tenantId,
+      ticket_id: ticketId,
+      event_type: 'TICKET_CONTACT_GROUP_NOTIFIED',
+      entity_type: 'ticket',
+      actor_type: 'system',
+      source: 'system',
+      occurred_at: db.fn.now(),
+      changes: '{}',
+      details: '{}',
+    });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(new Date((await getState(fixture, ticketId)).scheduled_close_at).getTime()).toBe(initialScheduled);
+
     // New activity (a fresh audit row) pushes the schedule back
     await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').insert({
       tenant: fixture.tenantId,
@@ -395,6 +411,34 @@ describe('auto-close engine', () => {
     // Second run: not resent
     await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
     expect(sendNotificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('T031c: the contact group is warned with the requester, and a silent rule warns neither', async () => {
+    const scopedDb = scopedDbFor(fixture.tenantId);
+    const [group_id, contact_name_id] = [uuidv4(), uuidv4()];
+    await scopedDb.table('contacts').insert({
+      tenant: fixture.tenantId, contact_name_id, client_id: fixture.clientId, full_name: 'Group member', email: 'group.member@example.com',
+    });
+    await scopedDb.table('client_portal_visibility_groups').insert({
+      tenant: fixture.tenantId, group_id, client_id: fixture.clientId, name: 'Approvers', limits_portal_visibility: false,
+    });
+    await setContactGroups(db, fixture.tenantId, contact_name_id, group_id);
+    const rounds = (ticketId: string) => scopedDb.table('ticket_audit_logs')
+      .where({ ticket_id: ticketId, event_type: 'TICKET_CONTACT_GROUP_NOTIFIED' });
+
+    const ruleId = await insertAutoCloseRule(fixture, { warning_days_before: 2, suppress_contact_notifications: true });
+    const silent = await insertStaleTicket(fixture, 4, { contact_group_id: group_id });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect((await getState(fixture, silent)).warning_sent_at).not.toBeNull();
+    expect(sendNotificationMock).not.toHaveBeenCalled();
+    expect(await rounds(silent)).toEqual([]);
+
+    await scopedDb.table('board_auto_close_rules').where({ rule_id: ruleId }).update({ suppress_contact_notifications: false });
+    const warned = await insertStaleTicket(fixture, 4, { contact_group_id: group_id });
+    await autoCloseTicketsHandler({ tenantId: fixture.tenantId });
+    expect(sendNotificationMock.mock.calls.map(([args]: any[]) => args.emailAddress))
+      .toEqual([expect.stringContaining('close-rules-'), 'group.member@example.com']);
+    expect(await rounds(warned)).toHaveLength(1);
   });
 
   it('T031b: no warning configured means no send', async () => {

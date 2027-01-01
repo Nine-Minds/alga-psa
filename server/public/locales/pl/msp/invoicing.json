@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wybierz grupy nadrzędne lub pojedyncze wiersze, aby kontrolować generowanie faktur.",
       "filterPlaceholder": "Filtruj wiersze gotowe do wystawienia faktury",
       "dateRange": "Okno faktury",
-      "search": "Szukaj",
       "groupedPreviewUnavailable": "Podgląd obsługuje zaznaczenia grupowe; bezpośrednie „Generuj z podglądu” pozostaje tylko pojedynczym wyborem.",
       "selectionHintCombined": "1 faktura, jeśli wybrano opcję nadrzędną",
       "selectionHintSeparate": "Wybierz elementy indywidualnie",
@@ -342,12 +341,10 @@
       "notYetDue": "Jeszcze nie wymagalne"
     },
     "filters": {
-      "title": "Filtry",
       "windowOpen": "Okno otwarte",
       "charge": "Rodzaj",
       "currency": "Waluta",
-      "any": "dowolne",
-      "clear": "Wyczyść",
+      "any": "Dowolne",
       "countSummary": "{{groups}} grup(y) · {{obligations}} pozycj(e)"
     },
     "lateTime": {
@@ -364,6 +361,15 @@
       },
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
       "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
+    },
+    "inactiveLineWork": {
+      "title": "Nierozliczone: praca na nieaktywnych liniach kontraktu",
+      "description": "Ten zatwierdzony czas i zużycie nigdy nie zostały zafakturowane, a ich linia kontraktu została usunięta lub dezaktywowana. Dopóki linia jest nieaktywna, nie obejmie ich żadna faktura.",
+      "columns": {
+        "contractLine": "Linia kontraktu",
+        "quantity": "Ilość"
+      },
+      "hours": "{{hours}} godz."
     },
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
@@ -703,7 +709,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Powtarzające się okresy świadczenia usług",
     "description": "Przejrzyj okresy obowiązywania faktury okresowej dla pozycji umowy klienta, rozwiąż problemy, dlaczego prace są wymagane lub nie, i sprawdź historię rozliczeń powiązaną z wierszami szczegółów faktury.",
     "fields": {
       "scheduleSelect": "Wybierz harmonogram",
@@ -798,6 +803,8 @@
       "integrity_repair": "Naprawiony pod kątem integralności",
       "invoice_linkage_repair": "Naprawiony po korekcie powiązania faktury",
       "admin_correction": "Poprawione administracyjnie",
+      "contract_line_inactive": "Linia kontraktu była nieaktywna",
+      "contract_line_fee_discarded": "Opłata anulowana przy usunięciu linii kontraktu",
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
       "backfill_materialization": "Wygenerowane podczas uzupełniania",
       "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na zużyciu są rozliczane z dołu)",
@@ -847,12 +854,9 @@
     }
   },
   "billingCycles": {
-    "title": "Cykle rozliczeniowe",
-    "tooltip": "Skonfiguruj harmonogramy rozliczeń klientów i przeglądaj okna fakturowania tworzone dla usług cyklicznych z częstotliwością obsługi klienta.",
-    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
+    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Profil rozliczeniowy może mieć własny cykl; ta lista pokazuje cykl, w którym rozliczany jest domyślny profil klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
-    "search": "Szukaj",
     "loading": "Ładowanie cykli rozliczeniowych",
     "errors": {
       "loadFailed": "Nie udało się pobrać danych. Spróbuj ponownie później."
@@ -1169,7 +1173,6 @@
     }
   },
   "templates": {
-    "title": "Układy faktur",
     "columns": {
       "templateName": "Nazwa szablonu",
       "type": "Typ",
@@ -1187,7 +1190,7 @@
       "setDefault": "Ustaw jako domyślny",
       "delete": "Usuń",
       "openMenu": "Otwórz menu",
-      "create": "Utwórz nowy układ"
+      "create": "Nowy układ"
     },
     "loading": "Ładowanie układów faktur",
     "values": {
@@ -1362,7 +1365,11 @@
       "notConfigured": "Dla tego klienta nie skonfigurowano żadnego adresu e-mail.",
       "billingProfile": "Profil rozliczeniowy",
       "billingProfileNamed": "Profil rozliczeniowy: {{name}}",
-      "billingProfileDefault": "domyślny profil klienta"
+      "billingProfileDefault": "domyślny profil klienta",
+      "onlyCopies_one": "Brak głównego odbiorcy. Kopię ma otrzymać {{count}} osoba, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_few": "Brak głównego odbiorcy. Kopie mają otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_many": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osób, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_other": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego."
     },
     "fields": {
       "due": "Termin",
@@ -1485,7 +1492,6 @@
       "descriptionOptional": "Opis (optional)"
     },
     "placeholders": {
-      "amount": "Wpisz kwotę",
       "prepaymentDescription": "Przedpłata na przyszłe usługi"
     },
     "errors": {
@@ -1515,7 +1521,6 @@
     }
   },
   "hub": {
-    "title": "Fakturowanie",
     "tabs": {
       "generate": "Spowodować",
       "drafts": "Wersje robocze",
@@ -2012,7 +2017,7 @@
         "defaultLabel": "Załącznik",
         "title": "Tytuł",
         "items": "Elementy",
-        "add": "Dodaj",
+        "add": "Dodaj załącznik",
         "empty": "Nie zdefiniowano załączników."
       },
       "media": {
@@ -2096,6 +2101,44 @@
           "running": "W toku",
           "success": "Sukces",
           "error": "Błąd"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Proste usługi",
+            "description": "Niewielka faktura za usługi z prostymi pozycjami dotyczącymi robocizny i monitorowania."
+          },
+          "sample-mixed-recurring": {
+            "label": "Usługi cykliczne + opłaty jednorazowe",
+            "description": "Faktura obejmująca usługi cykliczne i jednorazowe opłaty za projekt."
+          },
+          "sample-discount-credit": {
+            "label": "Rabat + kredyt",
+            "description": "Faktura z rabatem i korektami w formie kredytu."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Szczegóły czasu zgłoszeń",
+            "description": "Zafakturowany czas pracy nad zgłoszeniami pogrupowany według zgłoszeń (w tym jedno z różnymi stawkami) oraz czas pracy nad zadaniami projektu."
+          },
+          "sample-high-line-count": {
+            "label": "Duża liczba pozycji",
+            "description": "Duża faktura do sprawdzania wyświetlania tabel z wieloma pozycjami i kwot łącznych."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Pakiety usług zarządzanych",
+            "description": "Pakiety o stałej cenie z wierszami składników: liczba stanowisk, zmiana +/- względem poprzedniego okresu oraz pakiet łączący opłaty za stanowiska z kwotami przypisanymi do składników."
+          },
+          "sample-simple-quote": {
+            "label": "Prosta oferta",
+            "description": "Niewielka oferta usług z prostymi pozycjami cyklicznymi."
+          },
+          "sample-phased-quote": {
+            "label": "Projekt podzielony na fazy",
+            "description": "Oferta projektu podzielonego na fazy, z opcjonalnymi dodatkami i rabatami."
+          },
+          "sample-large-quote": {
+            "label": "Duże przedsiębiorstwo",
+            "description": "Oferta z dużą liczbą pozycji dotycząca wdrożenia w przedsiębiorstwie."
+          }
         }
       },
       "tabs": {
@@ -3431,10 +3474,10 @@
       "pipeline": {
         "title": "Potok transformacji",
         "description": "Operacje są wykonywane od góry do dołu.",
-        "addFilter": "+ Filtr",
-        "addSort": "+ Sortowanie",
-        "addGroup": "+ Grupa",
-        "addAggregate": "+ Agregacja",
+        "addFilter": "Dodaj filtr",
+        "addSort": "Dodaj sortowanie",
+        "addGroup": "Dodaj grupę",
+        "addAggregate": "Dodaj agregację",
         "empty": "Dodaj operacje, aby zbudować potok transformacji.",
         "moveUp": "Przenieś {{operation}} wyżej",
         "moveDown": "Przenieś {{operation}} niżej",
@@ -3453,13 +3496,13 @@
         "sortKey": "Klucz sortowania {{index}}",
         "remove": "Usuń",
         "direction": "Kierunek",
-        "addSortKey": "+ Klucz sortowania",
+        "addSortKey": "Dodaj klucz sortowania",
         "groupField": "Pole grupowania",
         "groupLabel": "Etykieta (opcjonalna)",
         "aggregation": "Agregacja {{index}}",
         "outputId": "Identyfikator wyjścia",
         "operation": "Operacja",
-        "addAggregation": "+ Agregacja"
+        "addAggregation": "Dodaj agregację"
       },
       "output": {
         "title": "Podgląd danych wyjściowych",
@@ -3571,7 +3614,7 @@
       },
       "columns": {
         "title": "Kolumny tabeli",
-        "add": "+ Kolumna",
+        "add": "Dodaj kolumnę",
         "quickAdd": "Szybkie dodawanie:",
         "newColumnHeader": "Nowa kolumna",
         "empty": "Nie zdefiniowano kolumn. Dodaj co najmniej jedną kolumnę.",
@@ -3585,13 +3628,13 @@
         "type": "Typ",
         "width": "Szerokość",
         "stackedLines": "Wiersze skumulowane",
-        "addLine": "+ Wiersz",
+        "addLine": "Dodaj wiersz",
         "clearLines": "Pojedynczy wiersz",
         "stackedLinesHint": "Każdy niepusty wiersz jest wyświetlany w osobnym wierszu. Gdy wszystkie wiersze są puste, wyświetlany jest klucz powiązania kolumny podany powyżej.",
         "removeLine": "Usuń wiersz {{index}}",
         "valueLabels": "Brzmienie wartości",
-        "addKnownValues": "+ Znane wartości",
-        "addValueLabel": "+ Wartość",
+        "addKnownValues": "Dodaj znane wartości",
+        "addValueLabel": "Dodaj wartość",
         "valueLabelsHint": "Wybierz słowa drukowane dla wartości, np. true → Wliczone. Pusta etykieta nic nie drukuje.",
         "valueLabelKey": "Wartość",
         "valueLabelKeyPlaceholder": "true",
@@ -3695,7 +3738,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Układy dokumentu: {{type}}",
-    "description": "Projektuj układy służące do generowania plików PDF i podglądów dla dokumentów typu „{{type}}”.",
     "availableLayouts": "Dostępne układy",
     "actions": {
       "newLayout": "Nowy układ",

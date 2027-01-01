@@ -126,9 +126,10 @@ import {
 import { tenantDb } from '@alga-psa/db';
 import { updateTicketWithCache } from '../../../../packages/tickets/src/actions/optimizedTicketActions';
 import {
-  addChildrenToBundleAction, promoteBundleMasterAction, removeChildFromBundleAction, unbundleMasterTicketAction,
+  addChildrenToBundleAction, bundleTicketsAction, promoteBundleMasterAction, removeChildFromBundleAction, unbundleMasterTicketAction,
 } from '../../../../packages/tickets/src/actions/ticketBundleActions';
 import { propagateBundleMasterStatus } from '../../../../packages/tickets/src/actions/ticketBundleUtils';
+import { updateTicket as updateTicketAction } from '../../../../packages/tickets/src/actions/ticketActions';
 import { TicketModel } from '../../../../shared/models/ticketModel';
 import { applyTicketPatch } from '../../../../shared/lib/ticketActivity';
 import { registerTicketActions } from '../../../../shared/workflow/runtime/actions/businessOperations/tickets';
@@ -738,4 +739,77 @@ describe('workflow close, seat handoff and user deactivation leave one entry at 
     expect(row.changes.assigned_to).toMatchObject({ old: leaving, new: null });
     expect(row.changes.assigned_team_id).toMatchObject({ old: teamId, new: null });
   }, HOOK_TIMEOUT);
+});
+
+
+describe('merge of main: promotion through both promoteBundleMaster callers, one contact group entry', () => {
+  const newestPerTicket = async (ticketId: string) => {
+    const [ticket, rows] = [await ticketRow(ticketId), await auditRows(ticketId, { event_type: 'TICKET_BUNDLE_MEMBERSHIP_CHANGED' })];
+    // Entries for this ticket's membership change, at the stamp the write left in Last Updated.
+    const atStamp = rows.filter((row: any) => instant(row.occurred_at) === instant(ticket.updated_at));
+    return { ticket, rows, atStamp };
+  };
+  const mk = async (n: number) => Promise.all(Array.from({ length: n }, () => insertTicket(db, fixture)));
+  const clear = async (ids: string[]) => { await db('ticket_audit_logs').where({ tenant: tenant() }).whereIn('ticket_id', ids).del(); };
+
+  it('promoteBundleMasterAction (caller 1): promoted, demoted and sibling tickets each get one entry at updated_at', async () => {
+    const [oldMaster, promoted, sibling] = await mk(3);
+    await db('tickets').where({ tenant: tenant() }).whereIn('ticket_id', [promoted, sibling]).update({ master_ticket_id: oldMaster });
+    await db('ticket_bundle_settings').insert({ tenant: tenant(), master_ticket_id: oldMaster, mode: 'link_only', reopen_on_child_reply: false });
+    await clear([oldMaster, promoted, sibling]);
+
+    await promoteBundleMasterAction({ oldMasterTicketId: oldMaster, newMasterTicketId: promoted });
+
+    for (const id of [oldMaster, promoted, sibling]) {
+      const { atStamp, rows } = await newestPerTicket(id);
+      expect(rows).toHaveLength(1);
+      expect(atStamp).toHaveLength(1);
+      expect(atStamp[0].source).toBe('ui');
+    }
+    expect((await auditRows(promoted))[0].details).toMatchObject({ bundle_role: 'promoted' });
+    expect((await ticketRow(promoted)).master_ticket_id).toBeNull();
+  }, HOOK_TIMEOUT);
+
+  it('bundleTicketsAction promoting a child through bundleTicketsUnderRequestedMaster (caller 2): same entries, once each', async () => {
+    const [oldMaster, requested, extra] = await mk(3);
+    await db('tickets').where({ tenant: tenant(), ticket_id: requested }).update({ master_ticket_id: oldMaster });
+    await db('ticket_bundle_settings').insert({ tenant: tenant(), master_ticket_id: oldMaster, mode: 'link_only', reopen_on_child_reply: false });
+    await clear([oldMaster, requested, extra]);
+
+    const result: any = await bundleTicketsAction({ masterTicketId: requested, childTicketIds: [oldMaster, extra], mode: 'link_only' } as any);
+    expect(result.masterTicketId).toBe(requested);
+
+    expect((await ticketRow(requested)).master_ticket_id).toBeNull();
+    expect((await ticketRow(oldMaster)).master_ticket_id).toBe(requested);
+    expect((await ticketRow(extra)).master_ticket_id).toBe(requested);
+    for (const id of [oldMaster, requested, extra]) {
+      const { atStamp, rows } = await newestPerTicket(id);
+      // Exactly one membership entry at the final stamp, never a duplicate from the promote step.
+      expect(atStamp).toHaveLength(1);
+      expect(rows.filter((row: any) => instant(row.occurred_at) === instant(atStamp[0].occurred_at))).toHaveLength(1);
+    }
+    expect((await newestPerTicket(requested)).atStamp[0].details).toMatchObject({ bundle_role: 'promoted' });
+    expect((await newestPerTicket(oldMaster)).atStamp[0].changes.master_ticket_id).toMatchObject({ old: null, new: requested });
+  }, HOOK_TIMEOUT);
+
+  describe.each([
+    ['the MSP ticket screen save', (ticketId: string, patch: Record<string, unknown>) => updateTicketWithCache(ticketId, patch as any)],
+    ['the UI updateTicket action', (ticketId: string, patch: Record<string, unknown>) => updateTicketAction(ticketId, patch as any)],
+    ['the REST API update', (ticketId: string, patch: Record<string, unknown>) => new TicketService().update(ticketId, patch as any, serviceContext())],
+    ['the shared ticket model update', (ticketId: string, patch: Record<string, unknown>) =>
+      db.transaction((trx) => TicketModel.updateTicket(ticketId, patch as any, tenant(), trx, TEST_ACTIVITY))],
+  ])('contact group change through %s', (_name, write) => {
+    it('leaves exactly one entry, at updated_at, carrying the group', async () => {
+      const ticketId = await insertTicket(db, fixture, { contact_group_id: null });
+      const groupId = randomUUID();
+      await db('client_portal_visibility_groups').insert({ tenant: tenant(), group_id: groupId, client_id: fixture.clientId, name: `R2 group ${groupId.slice(0, 8)}` });
+      await db('ticket_audit_logs').where({ tenant: tenant(), ticket_id: ticketId }).del();
+
+      await write(ticketId, { contact_group_id: groupId });
+
+      expect((await ticketRow(ticketId)).contact_group_id).toBe(groupId);
+      const row = await expectOneEntryAtStamp(ticketId);
+      expect(row.changes.contact_group_id).toMatchObject({ old: null, new: groupId });
+    }, HOOK_TIMEOUT);
+  });
 });

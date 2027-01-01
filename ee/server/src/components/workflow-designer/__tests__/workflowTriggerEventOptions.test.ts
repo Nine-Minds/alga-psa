@@ -80,7 +80,7 @@ describe('workflowTriggerEventOptions', () => {
     ]);
 
     expect(buildWorkflowTriggerEventOptions(entries, WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN, 'missing.event', englishText)).toEqual([
-      { value: 'missing.event', label: 'Unknown event ({{eventName}})' },
+      { value: 'missing.event', label: 'Unknown event (missing.event)' },
     ]);
   });
 

@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Instrucciones de configuración",
+      "description": "Lo que debe preparar en Microsoft o Google antes de añadir un buzón aquí.",
       "microsoft": {
         "title": "Configuración de Microsoft 365",
         "ownApp": "Traiga su propia aplicación de Microsoft: regístrela en Azure AD (Microsoft Entra ID), conceda permisos de correo y conéctela a su buzón de Microsoft 365.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Buscar proveedores...",
-      "allProviders": "Todos los proveedores"
+      "allProviders": "Todos los proveedores",
+      "providerType": "Tipo de proveedor"
     },
     "actions": {
       "refresh": "Refrescar"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Elija su proveedor de correo electrónico",
-      "description": "Seleccione el servicio de correo electrónico que desea utilizar para el procesamiento de correo electrónico entrante. Puede configurar varios proveedores de correo electrónico por cuenta."
+      "title": "Elija su proveedor de correo electrónico"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integración de Google Workspace/Gmail",
-        "features": {
-          "accounts": "✓ Cuentas de Gmail y Google Workspace",
-          "filtering": "✓ Filtrado de correo electrónico basado en etiquetas",
-          "processing": "✓ Procesamiento de correo electrónico en tiempo real",
-          "authentication": "✓ Autenticación automática OAuth"
-        },
-        "action": "Configurar Gmail"
+        "description": "Integración de Google Workspace/Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integración de Microsoft 365/Outlook",
-        "features": {
-          "accounts": "✓ Cuentas de Microsoft 365 y Outlook",
-          "filtering": "✓ Filtrado de correo electrónico basado en carpetas",
-          "processing": "✓ Procesamiento de correo electrónico en tiempo real",
-          "authentication": "✓ Integración de Azure AD OAuth"
-        },
-        "action": "Configurar Microsoft 365"
+        "description": "Integración de Microsoft 365/Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integración personalizada del servidor IMAP",
-        "features": {
-          "accounts": "✓ Cualquier buzón compatible con IMAP",
-          "filtering": "✓ Filtrado de correo electrónico basado en carpetas",
-          "authentication": "✓ Autenticación OAuth2 o contraseña",
-          "listener": "✓ Oyente IDLE en tiempo real"
-        },
-        "action": "Configurar IMAP"
+        "description": "Integración personalizada del servidor IMAP"
       }
     },
+    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico.",
     "actions": {
-      "cancel": "Cancelar"
-    },
-    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
+      "setUp": "Configurar"
+    }
   },
   "wizard": {
     "title": {
@@ -277,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Conectar Microsoft 365"
+        "sectionTitle": "Conectar Microsoft 365",
+        "sectionDescription": "Inicie sesión con Microsoft para dar a AlgaPSA acceso a este buzón."
       },
       "validation": {
         "providerNameRequired": "El nombre de configuración es obligatorio",
@@ -815,7 +796,7 @@
       "domainsDescription": "Añada un dominio personalizado y siga las instrucciones DNS para verificar la propiedad.",
       "domainLabel": "Dominio",
       "domainPlaceholder": "ejemplo.com",
-      "addDomainButton": "Añadir dominio",
+      "addDomainButton": "Agregar dominio",
       "smtpConfigTitle": "Configuración SMTP",
       "smtpConfigDescription": "Introduzca los detalles de su servidor SMTP para enviar correo saliente.",
       "smtp": {
@@ -886,6 +867,7 @@
         "saved": "Buzón de envío actualizado."
       },
       "diagnosticsButton": "Ejecutar diagnóstico de correo saliente",
+      "diagnosticsDescription": "Compruebe paso a paso la configuración de salida guardada. También puede enviar un mensaje de prueba.",
       "saveSettings": "Guardar configuración de salida",
       "discardChanges": "Descartar cambios",
       "unsaved": "Cambios sin guardar",
@@ -981,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Agregar regla",
+      "addRule": "Nueva regla",
       "aiClassify": "Clasificar con IA",
       "aiClassifyUpsell": "Requiere el complemento Asistente de IA",
       "extractAssign": "Asignar cliente a partir del texto extraído",
@@ -1075,7 +1057,8 @@
         "order": "• Las reglas se ejecutan de arriba hacia abajo en el correo entrante nuevo; se aplica la primera regla que coincida.",
         "replies": "• Las respuestas a tickets existentes siempre se convierten en comentarios: las reglas nunca las afectan."
       },
-      "title": "Cómo funciona"
+      "title": "Cómo funciona",
+      "description": "Lo que las reglas hacen con un correo y lo que no tocan."
     },
     "loading": "Cargando reglas de entrada...",
     "menu": {
@@ -1217,8 +1200,7 @@
       "allMailboxes": "Todos los buzones",
       "allReasons": "Todos los motivos",
       "allStatuses": "Todos los estados",
-      "ticket": "Filtrado por un ticket",
-      "clearTicket": "Mostrar todos los tickets"
+      "ticket": "Filtrado por un ticket"
     },
     "status": {
       "open": "Abierto",
@@ -1237,6 +1219,11 @@
     "reasons": {
       "unauthorized_thread_header_sender": "El remitente no está en el ticket",
       "reply_outside_sender_audience": "Respuesta fuera de la audiencia de la notificación",
+      "reply_to_named_conversation": "Respuesta a una conversación con nombre",
+      "conversation_reply_unserved": "Procesamiento de respuestas a conversaciones no disponible",
+      "conversation_reply_evidence_invalid": "No se pudo asociar con seguridad la respuesta a una conversación",
+      "conversation_reply_sender_unauthenticated": "Remitente de la respuesta a una conversación no autenticado",
+      "conversation_reply_identity_conflict": "La respuesta a una conversación entra en conflicto con un mensaje ya aceptado",
       "co_managed_token_refused": "Enlace de respuesta de gestión compartida rechazado",
       "co_managed_token_unserved": "Hilo de gestión compartida no aceptado aquí",
       "co_managed_sender_unauthenticated": "Remitente de gestión compartida no verificado"

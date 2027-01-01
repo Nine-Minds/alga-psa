@@ -11,6 +11,7 @@ import type { GetUserAvatarUrlsBatch } from './UserPicker';
 import { Input } from './Input';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useTranslation } from '../lib/i18n/client';
 
 interface MultiUserPickerProps {
@@ -63,6 +64,8 @@ const MultiUserPicker = ({
   'data-automation-id': dataAutomationId
 }: MultiUserPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const triggerId = id || 'multi-user-picker';
+  const field = useFormFieldButton(triggerId);
   const placeholder = placeholderProp ?? t('pickers.selectUsers', { defaultValue: 'Select users...' });
   const unnamedUser = t('pickers.unnamedUser', { defaultValue: 'Unnamed user' });
   const [isOpen, setIsOpen] = useState(false);
@@ -448,7 +451,7 @@ const MultiUserPicker = ({
                 className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 autoComplete="off"
               />
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             </div>
           </div>
         )}
@@ -569,25 +572,25 @@ const MultiUserPicker = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      {label && <h5 className="font-bold mb-1">{label}</h5>}
+      {label && !field.inField && <h5 className="font-bold mb-1">{label}</h5>}
 
       <Button
         ref={buttonRef}
-        id={id || 'multi-user-picker'}
+        id={triggerId}
+        {...field.aria}
         data-automation-id={dataAutomationId}
         type="button"
         variant="outline"
         onClick={toggleDropdown}
         disabled={disabled}
-        className={`inline-flex items-start justify-between min-h-[38px] h-auto w-full py-2 ${compactDisplay ? 'min-w-[150px]' : ''}`}
+        className={`inline-flex items-center justify-between h-auto min-h-control w-full py-[3px] ${compactDisplay ? 'min-w-[150px]' : ''}`}
       >
         {renderTriggerContent()}
         <ChevronDown className="w-4 h-4 text-gray-500 ml-2 flex-shrink-0" />
       </Button>
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );

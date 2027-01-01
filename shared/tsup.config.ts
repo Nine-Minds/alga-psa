@@ -11,8 +11,11 @@ export default defineConfig({
     'workflow/streams/domainEventBuilders/quoteEventBuilders': 'workflow/streams/domainEventBuilders/quoteEventBuilders.ts',
     'lib/quotes/quoteLifecycleEvents': 'lib/quotes/quoteLifecycleEvents.ts',
     'lib/quotes/quoteLineImages': 'lib/quotes/quoteLineImages.ts',
+    'lib/quotes/quoteClientChangeTax': 'lib/quotes/quoteClientChangeTax.ts',
     'lib/ticketQuery/ticketQuerySchema': 'lib/ticketQuery/ticketQuerySchema.ts',
     'lib/ticketQuery/ticketSlaSql': 'lib/ticketQuery/ticketSlaSql.ts',
+    'lib/commentAudience': 'lib/commentAudience.ts',
+    'lib/mentionUserIds': 'lib/mentionUserIds.ts',
     'lib/ticketCommentAttachments': 'lib/ticketCommentAttachments.ts',
     'lib/ticketCommentAttachmentToken': 'lib/ticketCommentAttachmentToken.ts',
     'lib/net/outboundTarget': 'lib/net/outboundTarget.ts',
@@ -57,7 +60,9 @@ export default defineConfig({
     'lib/tickets/boardFieldFallbackTrace': 'lib/tickets/boardFieldFallbackTrace.ts',
     'lib/tickets/boardFieldRules': 'lib/tickets/boardFieldRules.ts',
     'lib/tickets/boardPriorityOptions': 'lib/tickets/boardPriorityOptions.ts',
+    'lib/tickets/bundleReopen': 'lib/tickets/bundleReopen.ts',
     'lib/tickets/standardCategoryFilterOptions': 'lib/tickets/standardCategoryFilterOptions.ts',
+    'lib/tickets/ticketContactGroup': 'lib/tickets/ticketContactGroup.ts',
     'services/entra/entraCallbackUrl': 'services/entra/entraCallbackUrl.ts',
     'workflow/index': 'workflow/index.ts',
     'workflow/runtime/index': 'workflow/runtime/index.ts',
@@ -125,6 +130,8 @@ export default defineConfig({
     'models/ticketModel': 'models/ticketModel.ts',
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
+    'utils/scheduleReadCursor': 'utils/scheduleReadCursor.ts',
+    'utils/scheduleHolidayRead': 'utils/scheduleHolidayRead.ts',
     'extensions/domain': 'extensions/domain.ts',
     'extensions/installs': 'extensions/installs.ts',
     'extensions/types': 'extensions/types.ts',
@@ -143,6 +150,11 @@ export default defineConfig({
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
     'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
+    'billingClients/taxProvider/featureFlag': 'billingClients/taxProvider/featureFlag.ts',
+    'billingClients/taxProvider/resolveEffectiveTaxProvider': 'billingClients/taxProvider/resolveEffectiveTaxProvider.ts',
+    'billingClients/taxProvider/documentRepository': 'billingClients/taxProvider/documentRepository.ts',
+    'billingClients/taxProvider/operationRepository': 'billingClients/taxProvider/operationRepository.ts',
+    'billingClients/taxProvider/invoiceTaxPending': 'billingClients/taxProvider/invoiceTaxPending.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the
     // exports map into dist/ rather than being transpiled from source the way
@@ -155,6 +167,10 @@ export default defineConfig({
     'billingClients/weightedBurn': 'billingClients/weightedBurn.ts',
     'billingClients/drawAdjustments': 'billingClients/drawAdjustments.ts',
     'billingClients/templateClone': 'billingClients/templateClone.ts',
+    'billingClients/bundledServiceRateError': 'billingClients/bundledServiceRateError.ts',
+    'billingClients/bundledServiceRateRule': 'billingClients/bundledServiceRateRule.ts',
+    'billingClients/clonedBundleCatalogSnapshots': 'billingClients/clonedBundleCatalogSnapshots.ts',
+    'billingClients/publishedCatalogPrices': 'billingClients/publishedCatalogPrices.ts',
     'billingClients/templateAmounts': 'billingClients/templateAmounts.ts',
     'billingClients/ticketProjectAttribution': 'billingClients/ticketProjectAttribution.ts',
     'billingClients/renewalTicket': 'billingClients/renewalTicket.ts',
@@ -223,6 +239,9 @@ export default defineConfig({
   ],
   noExternal: [
     /^@shared\//,
+    // The bounded recurrence iterator uses rrule's ESM internals, whose
+    // extensionless imports need bundling before native Node can load them.
+    /^rrule(?:\/|$)/,
     // Pure and sandbox-safe; bundled so the worker image needs no extra package dist.
     /^@alga-psa\/predicates/,
     ...SOURCE_ONLY_ALGA_IMPORTS,

@@ -13,7 +13,7 @@ import {
 import { serviceRequestSubmittedEventPayloadSchema } from './domain/serviceRequestEventSchemas';
 import { z } from 'zod';
 import { collaborationActorPayloadIssue, collaborationActorReferenceSchema } from './collaborationActorSchemas';
-import { actorTypeSchema } from './domain/commonEventPayloadSchemas';
+import { actorTypeSchema, writeOriginField } from './domain/commonEventPayloadSchemas';
 import {
   EXTENSION_EVENT_TYPES,
   EXTENSION_PAYLOAD_SCHEMAS,
@@ -53,6 +53,7 @@ import {
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
   projectTaskUnassignedEventPayloadSchema,
+  projectTaskChecklistUpdatedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
 } from './domain/projectEventSchemas';
 import {
@@ -194,6 +195,7 @@ import {
   ticketAssignedEventPayloadSchema,
   ticketAutoCloseWarningEventPayloadSchema,
   ticketClosedEventPayloadSchema,
+  ticketConversationMessageAddedEventPayloadSchema,
   ticketCreatedEventPayloadSchema,
   ticketCustomerRepliedEventPayloadSchema,
   ticketEscalatedEventPayloadSchema,
@@ -252,6 +254,7 @@ const CORE_EVENT_TYPES = [
   'TICKET_ASSIGNED',
   'TICKET_ADDITIONAL_AGENT_ASSIGNED',
   'TICKET_COMMENT_ADDED',
+  'TICKET_CONVERSATION_MESSAGE_ADDED',
   'TICKET_COMMENT_UPDATED',
   'TICKET_COMMENT_DELETED',
   'TICKET_DELETED',
@@ -335,6 +338,7 @@ const CORE_EVENT_TYPES = [
   'PROJECT_TASK_CREATED',
   'PROJECT_TASK_STATUS_CHANGED',
   'PROJECT_TASK_UNASSIGNED',
+  'PROJECT_TASK_CHECKLIST_UPDATED',
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_DEPENDENCY_BLOCKED',
   'PROJECT_TASK_DEPENDENCY_UNBLOCKED',
@@ -638,6 +642,9 @@ export const BasePayloadSchema = z.object({
   tenantId: z.string().guid(),
 });
 
+/** Base of the ticket, project task and task comment payloads, which also say where the change came from. */
+const BaseWriteOriginPayloadSchema = BasePayloadSchema.extend(writeOriginField);
+
 const TicketNotificationSuppressionSchema = {
   suppressContactNotifications: z.boolean().optional().default(false),
   suppressInternalNotifications: z.boolean().optional().default(false),
@@ -652,7 +659,7 @@ export const BaseEventSchema = z.object({
 });
 
 // Ticket event payload schema
-export const TicketEventPayloadSchema = BasePayloadSchema.extend({
+export const TicketEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   // Acting user. Present only when a user acted; see actorType. Never a substitute id.
   // (TICKET_ASSIGNED requires it and means the assignee: TicketAssignedLegacyPayloadSchema.)
@@ -677,7 +684,7 @@ export const TicketEventPayloadSchema = BasePayloadSchema.extend({
 });
 
 // Ticket additional agent event payload schema
-export const TicketAdditionalAgentPayloadSchema = BasePayloadSchema.extend({
+export const TicketAdditionalAgentPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   primaryAgentId: z.string().guid(),      // Existing primary agent
   additionalAgentId: z.string().guid(),   // New additional agent
@@ -774,7 +781,7 @@ export const ProjectBillingPaymentStatusEventPayloadSchema = BasePayloadSchema.e
 });
 
 // Project task event payload schema
-export const ProjectTaskEventPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   assignedToId: z.string().guid(),
@@ -785,7 +792,7 @@ export const ProjectTaskEventPayloadSchema = BasePayloadSchema.extend({
 });
 
 // Project task additional agent event payload schema
-export const ProjectTaskAdditionalAgentPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskAdditionalAgentPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   primaryAgentId: z.string().guid(),      // Existing primary agent
@@ -793,7 +800,7 @@ export const ProjectTaskAdditionalAgentPayloadSchema = BasePayloadSchema.extend(
   assignedByUserId: z.string().guid(),    // Who performed the action
 });
 
-export const ProjectTaskSearchEventPayloadSchema = BasePayloadSchema.extend({
+export const ProjectTaskSearchEventPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   projectId: z.string().guid(),
   taskId: z.string().guid(),
   // Optional: the task's (destination) phase. Carried so webhook/workflow
@@ -837,7 +844,7 @@ export const ProjectTaskDeletedPayloadSchema = ProjectTaskSearchEventPayloadSche
 });
 
 // Task comment event payload schemas
-export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentAddedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid(), // User who created the comment
@@ -847,7 +854,7 @@ export const TaskCommentAddedPayloadSchema = BasePayloadSchema.extend({
   isUpdate: z.boolean().optional(), // Always false for ADDED
 });
 
-export const TaskCommentUpdatedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentUpdatedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid(), // User who updated the comment
@@ -858,7 +865,7 @@ export const TaskCommentUpdatedPayloadSchema = BasePayloadSchema.extend({
   isUpdate: z.boolean().optional(), // Always true for UPDATED
 });
 
-export const TaskCommentDeletedPayloadSchema = BasePayloadSchema.extend({
+export const TaskCommentDeletedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   taskId: z.string().guid(),
   projectId: z.string().guid(),
   userId: z.string().guid().optional(),
@@ -873,7 +880,7 @@ export const TaskCommentDeletedPayloadSchema = BasePayloadSchema.extend({
 
 // Ticket comment delete event payload schema.
 // commentId is top-level so the search index subscriber's extractObjectId can resolve it.
-export const TicketCommentDeletedPayloadSchema = BasePayloadSchema.extend({
+export const TicketCommentDeletedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   commentId: z.string().guid(),
   userId: z.string().guid().optional(),
@@ -1209,7 +1216,7 @@ export const SurveyNegativeResponsePayloadSchema = BasePayloadSchema.extend({
     : value.ticketNumber !== undefined && value.projectNumber === undefined,
   { message: 'Survey subject number must match its subject type' });
 
-export const TicketResponseStateChangedPayloadSchema = BasePayloadSchema.extend({
+export const TicketResponseStateChangedPayloadSchema = BaseWriteOriginPayloadSchema.extend({
   ticketId: z.string().guid(),
   userId: z.string().guid().nullable(),
   previousState: z.enum(['awaiting_client', 'awaiting_internal']).nullable(),
@@ -1385,6 +1392,7 @@ export const CorePayloadSchemas = {
   TICKET_ASSIGNED: TicketAssignedPayloadSchema,
   TICKET_ADDITIONAL_AGENT_ASSIGNED: TicketAdditionalAgentPayloadSchema,
   TICKET_COMMENT_ADDED: TicketEventPayloadSchema,
+  TICKET_CONVERSATION_MESSAGE_ADDED: ticketConversationMessageAddedEventPayloadSchema,
   TICKET_COMMENT_UPDATED: TicketCommentUpdatedPayloadSchema,
   TICKET_COMMENT_DELETED: TicketCommentDeletedPayloadSchema,
   TICKET_RESPONSE_STATE_CHANGED: TicketResponseStateChangedPayloadSchemaV2,
@@ -1465,6 +1473,7 @@ export const CorePayloadSchemas = {
   PROJECT_TASK_CREATED: projectTaskCreatedEventPayloadSchema,
   PROJECT_TASK_STATUS_CHANGED: projectTaskStatusChangedEventPayloadSchema,
   PROJECT_TASK_UNASSIGNED: projectTaskUnassignedEventPayloadSchema,
+  PROJECT_TASK_CHECKLIST_UPDATED: projectTaskChecklistUpdatedEventPayloadSchema,
   PROJECT_TASK_COMPLETED: projectTaskCompletedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_BLOCKED: projectTaskDependencyBlockedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: projectTaskDependencyUnblockedEventPayloadSchema,

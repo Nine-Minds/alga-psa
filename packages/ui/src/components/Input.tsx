@@ -5,13 +5,16 @@ import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { CommonActions } from '../ui-reflection/actionBuilders';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
+import { FIELD_LABEL_CLASS, FieldError, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 
 type InputSize = 'sm' | 'md' | 'lg';
 
 const inputSizeClasses: Record<InputSize, string> = {
-  sm: 'py-1 px-2 text-xs h-8',
-  md: 'py-1.5 px-3 text-sm h-9',
-  lg: 'py-3 px-4 text-base h-12',
+  sm: 'px-2 text-xs h-control-sm',
+  md: 'px-control-x text-sm h-control',
+  lg: 'px-4 text-base h-control-lg',
 };
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'size'> {
@@ -40,12 +43,12 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 
 }
 
 export function Input({
-  label,
+  label: ownLabel,
   className,
   containerClassName,
   preserveCursor = true,
   id,
-  required,
+  required: ownRequired,
   value,
   disabled,
   onChange,
@@ -64,6 +67,13 @@ export function Input({
   const cursorPositionRef = useRef<number | null>(null);
   const isComposing = useRef(false);
   const generatedId = useId();
+  // One id for both sides of the label association: the caller's id, else a
+  // React-generated one. Not the automation id: that may be a static
+  // data-automation-id shared by repeated rows, which would duplicate DOM ids.
+  const fieldId = id || generatedId;
+  const field = useFormFieldControl(fieldId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
 
   const mergedRef = useCallback(
     (element: HTMLInputElement | null) => {
@@ -99,11 +109,6 @@ export function Input({
 
   // Always use the generated automation props (which include our override ID if provided)
   const finalAutomationProps = textProps;
-
-  // One id for both sides of the label association: the caller's id, else a
-  // React-generated one. Not the automation id: that may be a static
-  // data-automation-id shared by repeated rows, which would duplicate DOM ids.
-  const fieldId = id || generatedId;
 
   // Update metadata when field props change
   useEffect(() => {
@@ -156,13 +161,14 @@ export function Input({
 
   const displayErrors = errors || (error ? [error] : []);
   const hasErrorState = hasError || displayErrors.length > 0;
+  const errorId = displayErrors.length > 0 ? `${fieldId}-error` : undefined;
 
   return (
     <div className={containerClassName !== undefined ? containerClassName : "mb-0"}>
-      {label && (
-        <label htmlFor={fieldId} className={`block text-sm font-medium mb-1 ${hasErrorState ? 'text-destructive' : 'text-[rgb(var(--color-text-700))]'}`}>
+      {label && !field.inField && (
+        <label htmlFor={fieldId} className={cn(FIELD_LABEL_CLASS, 'mb-label', hasErrorState && 'text-destructive')}>
+          {required && <RequiredMark />}
           {label}
-          {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       <div className="relative">
@@ -175,10 +181,10 @@ export function Input({
           {...finalAutomationProps}
           id={fieldId}
           ref={mergedRef}
-          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${
+          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${props.type === 'file' ? 'leading-[calc(var(--ui-control-height)-2px)]' : ''} ${
           hasErrorState
             ? 'border-destructive focus:ring-destructive focus:border-destructive bg-[rgb(var(--color-destructive)/0.1)]'
-            : 'border-border focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent file:mr-3 file:rounded-md file:border-0 file:bg-[rgba(var(--color-primary-500),0.08)] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[rgb(var(--color-primary-700))]'
+            : 'border-border focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent file:mr-3 file:rounded-md file:border-0 file:bg-[rgba(var(--color-primary-500),0.08)] file:px-3 file:py-0.5 file:text-sm file:leading-5 file:font-medium file:text-[rgb(var(--color-primary-700))]'
         } ${className}`}
         value={value}
         disabled={disabled}
@@ -186,18 +192,13 @@ export function Input({
         onChange={handleChange}
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
+          {...field.aria}
+          aria-invalid={hasErrorState || field.invalid || undefined}
+          aria-describedby={[errorId, field.aria['aria-describedby']].filter(Boolean).join(' ') || undefined}
           {...props}
         />
       </div>
-      {displayErrors.length > 0 && (
-        <div className="mt-1">
-          {displayErrors.map((errorMsg, index) => (
-            <p key={index} className="text-sm text-destructive">
-              {errorMsg}
-            </p>
-          ))}
-        </div>
-      )}
+      <FieldError id={errorId} messages={displayErrors} />
     </div>
   );
 }

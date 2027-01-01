@@ -33,6 +33,8 @@ export interface MarketplacePriceBookPreviewRowView {
   competingSources: MarketplaceCostSourceKind[];
   requiresAuthorityChoice: boolean;
   validationError: string | null;
+  refusedWholesaleCost?: { text: string; reason: string };
+  refusedSuggestedRetail?: { text: string; reason: string };
 }
 
 export interface MarketplacePriceBookPreviewData {

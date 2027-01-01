@@ -145,7 +145,8 @@
       "title": "Occupé",
       "close": "Fermer",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Charger plus de rendez-vous"
   },
   "weeklyEvent": {
     "actions": {
@@ -175,14 +176,14 @@
       "teamsMeetingGenerated": "Réunion Microsoft Teams créée"
     },
     "filters": {
-      "statusLabel": "Filtrer par statut",
       "statusOptions": {
         "all": "Tous",
         "pending": "En attente",
         "approved": "Approuvé",
         "declined": "Refusé",
         "cancelled": "Annulé"
-      }
+      },
+      "status": "Statut"
     },
     "fallbacks": {
       "invalidDateTime": "Date/heure invalide"
@@ -371,8 +372,7 @@
           "placeholder": "Laissez vide pour utiliser le service par défaut"
         },
         "bufferAfter": {
-          "label": "Temps tampon entre les rendez-vous (minutes)",
-          "placeholder": "15"
+          "label": "Temps tampon entre les rendez-vous (minutes)"
         },
         "defaultApprover": {
           "label": "Approbateurs",

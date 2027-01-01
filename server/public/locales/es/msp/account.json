@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan y nivel",
+    "sectionDescription": "El nivel que tiene ahora y las funciones que incluye.",
     "currentTier": "Nivel actual",
     "tierDescription": "Su nivel de suscripción determina qué funciones están disponibles",
     "soloNotice": "Su plan Solo incluye las funciones básicas de PSA, el diseñador de flujos de trabajo y acceso móvil. Mejore a Pro para obtener integraciones avanzadas y colaboración en equipo.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Detalles de licencia",
+    "sectionDescription": "Cuántas licencias tiene, cuántas están en uso y cuánto cuestan al mes.",
     "currentPlan": "Plan actual",
     "planLabel": "Plan {{plan}}",
     "totalLicenses": "Total de licencias",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Información de pago",
+    "sectionDescription": "La tarjeta con la que se paga su suscripción y el correo electrónico que se usa para la facturación.",
     "currentPaymentMethod": "Método de pago actual",
     "expires": "Caduca {{month}}/{{year}}",
     "billingEmail": "Correo de facturación",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Detalles de la suscripción",
+    "sectionDescription": "Su ciclo de facturación, el período actual y el próximo pago. Aquí puede cambiar entre facturación mensual y anual.",
     "subscriptionStatus": "Estado de la suscripción",
     "billingCycle": "Ciclo de facturación",
     "annual": "Anual",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Facturas recientes",
+    "sectionDescription": "Las facturas más recientes de su suscripción, con un PDF cuando lo hay.",
     "paidOn": "Pagado el {{date}}",
     "statusLine": "Estado: {{status}}",
     "viewPdf": "Ver PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Zona de peligro",
+    "description": "Cancele la suscripción de toda su organización.",
     "body": "Cancelar su suscripción desactivará el acceso para todos los usuarios al final del período de facturación actual.",
     "cancelSubscription": "Cancelar suscripción",
     "scheduledBody": "Su suscripción finalizará el {{date}}. Todos podrán seguir usando AlgaPSA hasta entonces."

@@ -77,6 +77,19 @@ const scenarios: Array<{
     expectedMessage: 'Pro trial expires in 3 days. Enter a license key to keep Pro features.',
   },
   {
+    name: 'active trial with a stored license for another registration',
+    status: {
+      ...baseStatus,
+      state: 'trial',
+      tier: 'pro',
+      daysRemaining: 12,
+      expiresAt: '2030-01-31T12:00:00.000Z',
+      trialUsed: true,
+      storedLicenseWrongTenant: true,
+    },
+    expectedMessage: /^Pro trial active until .*2030\. The stored license was issued for a different appliance and will not take over after that\./,
+  },
+  {
     name: 'available trial',
     status: baseStatus,
     expectedMessage: 'Running Essentials features. Start a free 15-day Pro trial to unlock all features.',

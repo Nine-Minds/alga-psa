@@ -97,6 +97,7 @@ try {
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(temporary, 'node_modules'));
   fs.cpSync(path.join(root, 'server/migrations'), migrationDirectory, { recursive: true });
   fs.cpSync(path.join(root, 'ee/server/migrations'), migrationDirectory, { recursive: true, force: true });
+  fs.cpSync(path.join(root, 'ee/server/permission-catalog'), path.join(temporary, 'ee/server/permission-catalog'), { recursive: true });
   for (const directory of ['src', 'seeds']) fs.symlinkSync(path.join(root, 'server', directory), path.join(temporary, 'server', directory));
   db = knex({ client: 'pg', connection: { ...connection, database: databaseName },
     migrations: { directory: migrationDirectory, loadExtensions: ['.cjs', '.js'] } });

@@ -443,6 +443,30 @@ describe('Teams change_status action (T008 DB integration)', () => {
     return ticketId;
   }
 
+  it('create_ticket_from_message shares the ticket with the client’s default contact group', async () => {
+    const [groupId, priorityId, permissionId] = [uuidv4(), uuidv4(), uuidv4()];
+    await t('client_portal_visibility_groups').insert({ tenant: testTenant, group_id: groupId, client_id: clientId, name: 'Approvers', is_client_default: true });
+    await t('priorities').insert({
+      tenant: testTenant, priority_id: priorityId, priority_name: 'Medium', item_type: 'ticket', order_number: 1, color: '#ccc', created_by: authorizedUser.user_id,
+    });
+    await t('permissions').insert({ tenant: testTenant, permission_id: permissionId, resource: 'ticket', action: 'create', msp: true, client: false });
+    const { role_id } = await t('user_roles').where({ user_id: authorizedUser.user_id }).first('role_id');
+    await t('role_permissions').insert({ tenant: testTenant, role_id, permission_id: permissionId });
+    await t('teams_integrations').update({ allowed_actions: JSON.stringify(['create_ticket_from_message']) });
+
+    const result = await executeTeamsAction({
+      actionId: 'create_ticket_from_message', surface: 'message_extension', tenantId: testTenant, user: authorizedUser, idempotencyKey: uuidv4(),
+      input: { title: 'From Teams', description: 'Help', boardId: boardAId, statusId: boardAOpenStatusId, clientId },
+    });
+    expect(result.success, JSON.stringify(result)).toBe(true);
+    expect(await t('tickets').where({ title: 'From Teams' }).first('contact_group_id')).toEqual({ contact_group_id: groupId });
+
+    await t('ticket_audit_logs').delete();
+    await t('tickets').delete();
+    await t('client_portal_visibility_groups').delete();
+    await t('priorities').delete();
+  });
+
   it('updates tickets.status_id, closure fields, publishes TICKET_STATUS_CHANGED after commit, and records a success audit row for valid board transitions', async () => {
     const ticketId = await seedTicket();
 
