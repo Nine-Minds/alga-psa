@@ -31,13 +31,18 @@ describe('contract line service configuration policy', () => {
     );
   });
 
-  it('falls back to Fixed-only for unknown line modes', () => {
+  it('defaults legacy Bucket membership to Bucket and still allows explicit Fixed terms', () => {
+    expect(resolveContractLineServiceConfigurationType('Bucket')).toBe('Bucket');
     expect(resolveContractLineServiceConfigurationType('Bucket', 'Fixed')).toBe('Fixed');
     expect(() => resolveContractLineServiceConfigurationType('Bucket', 'Hourly')).toThrow(
-      'Configuration type Hourly is not valid for Bucket contract lines. Allowed: Fixed.'
+      'Configuration type Hourly is not valid for Bucket contract lines. Allowed: Bucket, Fixed.'
     );
-    expect(() => resolveContractLineServiceConfigurationType('Bucket')).toThrow(
-      'Configuration type Bucket is not valid for Bucket contract lines. Allowed: Fixed.'
+  });
+
+  it('falls back to Fixed-only for unknown line modes', () => {
+    expect(resolveContractLineServiceConfigurationType('Unknown', 'Fixed')).toBe('Fixed');
+    expect(() => resolveContractLineServiceConfigurationType('Unknown', 'Hourly')).toThrow(
+      'Configuration type Hourly is not valid for Unknown contract lines. Allowed: Fixed.'
     );
   });
 });

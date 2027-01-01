@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -7,6 +8,8 @@ import {
   saveContractLineEdit,
   type ContractLineEditDraft,
 } from '../src/actions/contractLineSaveAction';
+import { getContractLineServicesWithConfigurations } from '../src/actions/contractLineServiceActions';
+import { getContractOverview } from '../src/actions/contractActions';
 import { isContractLineConflict } from '../src/lib/billing/contractLineConflict';
 import { ContractLineServiceConfigurationService } from '../src/services/contractLineServiceConfigurationService';
 import { syncRecurringServicePeriodsForContractLine } from '../src/actions/recurringServicePeriodSync';
@@ -35,8 +38,11 @@ let runWithTenantCtxBase: <T>(t: string, fn: () => Promise<T>) => Promise<T>;
 let runWithTenantCtx: <T>(fn: () => Promise<T>) => Promise<T>;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId }, { tenant }, ...args)),
+  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args)),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
+}));
+vi.mock('@alga-psa/auth/withAuth', async () => ({
+  withAuth: (await import('@alga-psa/auth')).withAuth,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', async () => {
@@ -119,6 +125,7 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       'catalog_price_books',
       'service_catalog',
       'service_types',
+      'client_billing_profiles',
       'clients',
     ]) {
       await db(table).where({ tenant }).delete();
@@ -158,15 +165,19 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     for (const serviceId of [fixedServiceId, hourlyServiceId]) {
       await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: serviceId });
     }
-    const [fixedConfigId, hourlyConfigId] = await runWithTenantCtx(async () => [
-    await svc.createConfiguration(
+    const fixedConfigId = await runWithTenantCtx(() => svc.createConfiguration(
       { tenant, contract_line_id: lineId, service_id: fixedServiceId, configuration_type: 'Fixed', quantity: 2 } as any,
       { base_rate: 1000, base_rate_basis: 'per_unit' } as any,
-    ),
-    await svc.createConfiguration(
-      { tenant, contract_line_id: lineId, service_id: hourlyServiceId, configuration_type: 'Hourly', quantity: 1 } as any,
-      { hourly_rate: 9000 } as any,
-    )]);
+    ));
+    // This mixed historical line predates line-type validation.
+    const hourlyConfigId = uuidv4();
+    await db('contract_line_service_configuration').insert({
+      tenant, config_id: hourlyConfigId, contract_line_id: lineId, service_id: hourlyServiceId,
+      configuration_type: 'Hourly', quantity: 1,
+    });
+    await db('contract_line_service_hourly_configs').insert({
+      tenant, config_id: hourlyConfigId, hourly_rate: 9000, minimum_billable_time: 15, round_up_to_nearest: 15,
+    });
     // A shared two-member pool: overlaying either member is refused (step 5 failure).
     const bucketId = uuidv4();
     await db('contract_line_buckets').insert({
@@ -207,6 +218,189 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     effective_boundary: null,
     expected_version: v,
     ...over,
+  });
+
+  async function addHourlyService(rateDraft: { hourly_rate?: number }, price?: {
+    currency_code: string;
+    effective_date: string;
+    is_retired?: boolean;
+  }) {
+    const { lineId } = seed;
+    const line = await db('contract_lines').where({ tenant, contract_line_id: lineId }).first('contract_id');
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    await db('contracts').where({ tenant, contract_id: line.contract_id }).update({ currency_code: 'JPY' });
+    const serviceId = await seedService('New hourly service', 'hourly');
+    if (price) await db('service_prices').insert({ tenant, service_id: serviceId, rate: 125, ...price });
+
+    const before = await snapshot();
+    const result = await saveContractLineEdit(lineId, draft(await version(), {
+      line: { invoice_line_description: 'Updated description' },
+      added_service_ids: [serviceId],
+      members: [{
+        service_id: serviceId,
+        configuration_type: 'Hourly',
+        quantity: 1,
+        custom_rate: undefined,
+        ...rateDraft,
+      }],
+    }));
+    return { before, result, serviceId };
+  }
+
+  it.each([
+    { scenario: 'no published price', price: undefined, rateDraft: { hourly_rate: undefined } },
+    { scenario: 'a retired price only', price: { currency_code: 'JPY', effective_date: '2020-01-01', is_retired: true }, rateDraft: {} },
+    { scenario: 'a future price only', price: { currency_code: 'JPY', effective_date: '2999-01-01' }, rateDraft: {} },
+    { scenario: 'a current price in another currency only', price: { currency_code: 'USD', effective_date: '2020-01-01' }, rateDraft: {} },
+  ])('rejects an untouched new Hourly addition with $scenario atomically', async ({ price, rateDraft }) => {
+    const { before, result, serviceId } = await addHourlyService(rateDraft, price);
+    expect(result).toMatchObject({
+      messageKey: 'msp/contracts:wizardHourly.labels.hourlyRateRequiredForServices',
+      messageParams: { services: 'New hourly service', currency: 'JPY' },
+    });
+    const identity = { tenant, contract_line_id: seed.lineId, service_id: serviceId };
+    expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+    expect(await snapshot()).toBe(before);
+  });
+
+  it.each([
+    { scenario: 'inherited', price: { currency_code: 'JPY', effective_date: '2020-01-01' }, rateDraft: {}, stored: null, effective: 125 },
+    { scenario: 'positive override', price: undefined, rateDraft: { hourly_rate: 75 }, stored: 75, effective: 75 },
+    { scenario: 'explicit zero', price: undefined, rateDraft: { hourly_rate: 0 }, stored: 0, effective: 0 },
+  ])('reopens a new Hourly addition with its $scenario rate', async ({ price, rateDraft, stored, effective }) => {
+    const { result, serviceId } = await addHourlyService(rateDraft, price);
+    expect(result).toMatchObject({ status: 'saved' });
+    const lines = await getContractLineServicesWithConfigurations(seed.lineId, 'live');
+    if (!Array.isArray(lines)) throw new Error('Contract roster read failed');
+    const member = lines.find(({ service }) => service.service_id === serviceId);
+    expect(member?.configuration_missing).toBeFalsy();
+    expect(member?.typeConfig).toMatchObject({ hourly_rate: stored });
+    expect(member?.effective_hourly_rate).toBe(effective);
+    if (stored === null) expect(member?.configuration.custom_rate).toBeNull();
+  });
+
+  it('persists inheritance, deliberate zero, and untouched hourly rates through the Lines save', async () => {
+    const { lineId, hourlyServiceId, hourlyConfigId, newServiceId } = seed;
+    const { contract_id: contractId } = await db('contract_lines').where({ tenant, contract_line_id: lineId }).first();
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    await db('contracts').where({ tenant, contract_id: contractId }).update({ currency_code: 'JPY' });
+    await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: newServiceId });
+    await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).update({ custom_rate: 80 });
+    const write = async (fields: { hourly_rate?: number | null; quantity?: number }) => saveContractLineEdit(lineId, draft(await version(), {
+      members: [{ service_id: hourlyServiceId, config_id: hourlyConfigId, ...fields }],
+    }));
+    const stored = () => db('contract_line_service_hourly_configs').where({ tenant, config_id: hourlyConfigId }).first();
+
+    expect(await write({ hourly_rate: 75 })).toMatchObject({ status: 'saved' });
+    expect(Number((await stored()).hourly_rate)).toBe(75);
+    expect(await write({ quantity: 2 })).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).first())
+      .toMatchObject({ quantity: 2 });
+    expect(Number((await stored()).hourly_rate)).toBe(75);
+    expect(await write({ hourly_rate: null })).toMatchObject({ actionError: expect.stringContaining('publish a current JPY catalog price') });
+    expect(Number((await stored()).hourly_rate)).toBe(75);
+    await db('service_prices').insert({
+      tenant, service_id: hourlyServiceId, currency_code: 'JPY', rate: 125, effective_date: '2020-01-01',
+    });
+
+    const assertRoster = async (effective: number) => {
+      const lines = await getContractLineServicesWithConfigurations(lineId, 'live');
+      const overview = await getContractOverview(contractId);
+      expect(Array.isArray(lines)).toBe(true);
+      if (!Array.isArray(lines) || !('contractLines' in overview)) throw new Error('Contract roster read failed');
+      const overviewServices = overview.contractLines.find((line) => line.contract_line_id === lineId)!.services;
+      expect(overview.serviceCount).toBe(3);
+      expect(overviewServices.map((service) => [service.service_id, service.service_name, service.custom_rate]).sort()).toEqual(
+        lines.map(({ service, effective_hourly_rate }) => [service.service_id, service.service_name, effective_hourly_rate]).sort(),
+      );
+      expect(lines.find(({ service }) => service.service_id === hourlyServiceId)?.effective_hourly_rate).toBe(effective);
+      expect(lines.find(({ service }) => service.service_id === newServiceId)?.configuration_missing).toBe(true);
+    };
+
+    expect(await write({ hourly_rate: null })).toMatchObject({ status: 'saved' });
+    expect(await stored()).toMatchObject({ hourly_rate: null, hourly_rate_explicit_zero: false });
+    expect(await db('contract_line_service_configuration').where({ tenant, config_id: hourlyConfigId }).first())
+      .toMatchObject({ custom_rate: null });
+    await assertRoster(125);
+
+    await db('service_prices').where({ tenant, service_id: hourlyServiceId }).delete();
+    expect(await write({ hourly_rate: 0 })).toMatchObject({ status: 'saved' });
+    expect(await stored()).toMatchObject({ hourly_rate_explicit_zero: true });
+    expect(Number((await stored()).hourly_rate)).toBe(0);
+    await assertRoster(0);
+  });
+
+  it('adds and removes a legacy Bucket membership through the transactional Lines save', async () => {
+    const { lineId, newServiceId } = seed;
+    const identity = { tenant, contract_line_id: lineId, service_id: newServiceId };
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Bucket' });
+    const pools = () => db('contract_line_buckets').where({ tenant, contract_line_id: lineId });
+    const original = await pools();
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      added_service_ids: [newServiceId],
+      members: [{ service_id: newServiceId, configuration_type: 'Bucket', quantity: 4 }],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where(identity)).toEqual([
+      expect.objectContaining({ configuration_type: 'Bucket', bucket_membership_only: true, custom_rate: null }),
+    ]);
+    expect(await db('contract_line_services').where(identity).first()).toMatchObject({ quantity: 4 });
+    expect(await pools()).toEqual(original);
+
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      removed_service_ids: [newServiceId],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await db('contract_line_service_configuration').where(identity)).toEqual([]);
+    expect(await db('contract_line_services').where(identity)).toEqual([]);
+    expect(await pools()).toEqual(original);
+  });
+
+  it('reopens a pool-only Usage edit and removes its configuration with the service', async () => {
+    const { lineId, newServiceId } = seed;
+    const { repairTenant } = createRequire(import.meta.url)('../../../server/migrations/20270101110000_persist_usage_pool_only_configurations.cjs');
+    const identity = { tenant, contract_line_id: lineId, service_id: newServiceId };
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ contract_line_type: 'Usage' });
+    const poolId = crypto.randomUUID();
+    await db('contract_line_buckets').insert({
+      tenant, bucket_id: poolId, contract_line_id: lineId, bucket_name: 'Usage allowance',
+      total_minutes: 2, overage_rate: 100, billing_period: 'monthly', covers_all_services: false,
+    });
+    await db('contract_line_services').insert(identity);
+    await db('contract_line_bucket_services').insert({ ...identity, bucket_id: poolId, burn_multiplier: 1 });
+    expect(await repairTenant(db, tenant)).toMatchObject({ repairedPoolUsage: 1 });
+    const load = async () => {
+      const services = await getContractLineServicesWithConfigurations(lineId, 'live');
+      expect(Array.isArray(services)).toBe(true);
+      return Array.isArray(services) ? services.find((row) => row.service.service_id === newServiceId) : undefined;
+    };
+    const initial = await load();
+    expect(initial).toMatchObject({
+      configuration_missing: false, configuration: { configuration_type: 'Usage', usage_pool_only: true },
+    });
+    const configId = initial!.configuration.config_id;
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      members: [{ service_id: newServiceId, config_id: configId, base_rate: 0 }],
+      bucket_overlays: [{
+        service_id: newServiceId,
+        overlay: { total_minutes: 3, overage_rate: 100, billing_period: 'monthly' },
+      }],
+    }))).toMatchObject({ status: 'saved' });
+    const reopened = await load();
+    expect(reopened?.configuration).toMatchObject({ config_id: configId, usage_pool_only: true });
+    expect(reopened?.typeConfig).toMatchObject({ base_rate: expect.anything() });
+    expect(Number((reopened?.typeConfig as { base_rate: number }).base_rate)).toBe(0);
+    const pool = await db('contract_line_buckets').where({ tenant, bucket_id: poolId }).first();
+    expect(Number(pool.total_minutes)).toBe(3);
+    expect(await db('contract_line_service_configuration').where(identity)).toHaveLength(1);
+
+    expect(await saveContractLineEdit(lineId, draft(await version(), {
+      removed_service_ids: [newServiceId],
+    }))).toMatchObject({ status: 'saved' });
+    expect(await load()).toBeUndefined();
+    expect(await db('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+    expect(await db('contract_line_service_usage_config').where({ tenant, config_id: configId }).first()).toBeUndefined();
+    expect(await db('contract_line_bucket_services').where(identity).first()).toBeUndefined();
   });
 
   it('a failing bucket overlay after earlier writes leaves every table exactly as it was', async () => {

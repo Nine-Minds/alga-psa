@@ -44,6 +44,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({
     formatCurrency: (amount: number, currencyCode: string) =>
       `${currencyCode} ${amount.toFixed(2)}`,
+    formatDate: (value: string) => `on ${value}`,
   }),
 }));
 
@@ -213,18 +214,18 @@ describe('contract overview products lines', () => {
 });
 
 describe('Overview service rates', () => {
-  it('prints an hourly override as a rate per hour', async () => {
+  it.each([[15000, '150.00'], [0, '0.00']])('prints hourly rate %s per hour', async (rate, display) => {
     const card = await renderExpanded(
       [
         line({
           contract_line_name: 'Labor',
           contract_line_type: 'Hourly',
-          services: [service({ service_id: 'svc-hourly', billing_method: 'hourly', custom_rate: 15000 })],
+          services: [service({ service_id: 'svc-hourly', billing_method: 'hourly', custom_rate: rate })],
         }),
       ],
       'Labor',
     );
-    expect(card.textContent).toContain('AUD 150.00/hr');
+    expect(card.textContent).toContain(`AUD ${display}/hr`);
   });
 });
 
@@ -237,5 +238,24 @@ describe('Overview cadence labels', () => {
     render(<ContractOverview contractId="contract-1" />);
     expect(await screen.findByText(owner === 'contract' ? 'quarterly' : 'monthly')).toBeTruthy();
     expect(screen.queryByText(owner === 'contract' ? 'monthly' : 'quarterly')).toBeNull();
+  });
+
+  it('says a repaired service is charged from its start date and that earlier periods keep their previous charges', async () => {
+    await renderExpanded(
+      [
+        line({
+          contract_line_name: 'Support',
+          contract_line_type: 'Hourly',
+          services: [
+            service({ service_id: 'repaired', service_name: 'Repaired', repair_effective_from: '2027-01-15' }),
+            service({ service_id: 'authored', service_name: 'Authored' }),
+          ],
+        }),
+      ],
+      'Support',
+    );
+    expect(screen.getByTestId('repair-starts-repaired').textContent)
+      .toBe('Charged from the first billing period that starts on or after on 2027-01-15. Earlier periods keep their previous charges.');
+    expect(screen.queryByTestId('repair-starts-authored')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { removeServiceFromContractLineInTransaction } from '@alga-psa/billing/lib/billing/contractLineMembership';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Contract Line Service
@@ -1100,22 +1101,15 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
-      // Get configuration to delete
-      const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
-        .where('contract_line_id', planId)
-        .where('service_id', serviceId)
-        .first();
-      
-      if (!config) {
-        throw new NotFoundError('Service configuration not found in plan');
+      await lockTenantBilling(trx, context.tenant);
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
+      const member = await tenantDb(trx, context.tenant).table('contract_line_services')
+        .where({ contract_line_id: planId, service_id: serviceId }).first('service_id');
+      if (!member && !await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
+        .where({ contract_line_id: planId, service_id: serviceId }).first('config_id')) {
+        throw new NotFoundError('Service not found in plan');
       }
-      
-      // Use service to delete configuration and related data
-      this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
-      await this.planServiceConfigService.deleteConfiguration(config.config_id);
-      await tenantDb(trx, context.tenant).table('contract_line_services')
-        .where({ contract_line_id: planId, service_id: serviceId })
-        .delete();
+      await removeServiceFromContractLineInTransaction(trx, context.tenant, planId, serviceId, 'live');
     });
   }
 

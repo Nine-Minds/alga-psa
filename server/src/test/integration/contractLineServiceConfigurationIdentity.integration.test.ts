@@ -321,13 +321,12 @@ describe('contract line service configuration identity is immutable on update', 
       .where({ tenant: tenantId, config_id: source.configId }).first();
     allowedPermissions = new Set(['create', 'delete']);
 
-    const result: any = await rebindConfiguration(source.configId, {
+    await expect(rebindConfiguration(source.configId, {
       targetContractLineId: target.lineId,
       targetServiceId: source.serviceId,
       configurationType: 'Hourly',
-      typeConfig: { hourly_rate: null } as any,
-    });
-    expect(result).toHaveProperty('actionError');
+      typeConfig: { hourly_rate: -1 },
+    })).rejects.toThrow('must be a numeric value');
     const after: any = await tenantTable(db, tenantId, 'contract_line_service_configuration')
       .where({ tenant: tenantId, config_id: source.configId }).first();
     expect(after).toMatchObject({

@@ -45,6 +45,7 @@ import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   latestEffectivePriceRowsIncludingRetiredByCurrency,
+  loadPublishedCatalogRates,
   priceBookCreatedCatalogItemIds,
   primaryCurrencyFromEffectiveRows,
   publishedServicePriceRows,
@@ -341,6 +342,21 @@ export const getServiceCatalogRatesForCurrency = withAuth(async (
     }
     return result;
   });
+});
+
+/** Effective published hourly inheritance prices in the contract currency. */
+export const getPublishedHourlyCatalogRates = withAuth(async (
+  user,
+  { tenant },
+  serviceIds: string[],
+  currencyCode: string,
+): Promise<Record<string, number | null> | ActionPermissionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
+  const { knex } = await createTenantKnex();
+  const rates = await loadPublishedCatalogRates(knex, tenant, serviceIds, currencyCode);
+  return Object.fromEntries(serviceIds.map((id) => [id, rates.get(id) ?? null]));
 });
 
 export interface ProductCatalogCostInfo {

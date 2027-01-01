@@ -1,3 +1,5 @@
+import { loadContractLineServiceRoster } from '../lib/billing/contractLineServiceRoster';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -162,54 +164,25 @@ interface CoveredService {
   hourly_rate: number;
 }
 
-/**
- * The line's covered services with their effective hourly rate: the hourly
- * config's rate, falling back to the service allocation's custom rate. The
- * billing engine bills a missing rate as 0, which is why a block line refuses
- * a zero rate (overage must never be free).
- */
+/** Baseline rates for prepaid block eligibility, in the owning contract's currency. */
 export async function loadCoveredServicesWithHourlyRates(
   trx: Knex | Knex.Transaction,
   tenant: string,
   contractLineId: string,
 ): Promise<CoveredService[]> {
   const db = tenantDb(trx, tenant);
-  const query = db.table('contract_line_services as cls');
-  db.tenantJoin(query, 'service_catalog as sc', 'sc.service_id', 'cls.service_id', { type: 'left' });
-  db.tenantJoin(query, 'contract_line_service_configuration as cfg', 'cfg.service_id', 'cls.service_id', {
-    type: 'left',
-    on: (join) => { join.andOn('cfg.contract_line_id', 'cls.contract_line_id'); },
-  });
-  const rows = await (query as Knex.QueryBuilder)
-    .where('cls.contract_line_id', contractLineId)
-    .select('cls.service_id as service_id', 'sc.service_name as service_name', 'cfg.config_id as config_id', 'cfg.custom_rate as custom_rate') as Array<{
-      service_id: string; service_name: string | null; config_id: string | null; custom_rate: string | number | null;
-    }>;
-  const configIds = rows.map((r) => r.config_id).filter((id): id is string => !!id);
-  const hourly = configIds.length === 0
-    ? []
-    : await db.table('contract_line_service_hourly_configs').whereIn('config_id', configIds).select('config_id', 'hourly_rate');
-  const hourlyByConfig = new Map<string, number | null>(
-    hourly.map((h: { config_id: string; hourly_rate: string | number | null }) => [
-      h.config_id,
-      h.hourly_rate == null ? null : Number(h.hourly_rate),
-    ]),
+  const query = db.table('contract_lines as line');
+  db.tenantJoin(query, 'contracts as contract', 'line.contract_id', 'contract.contract_id');
+  const contract = await query.where('line.contract_line_id', contractLineId).first('contract.currency_code');
+  const currency = contract?.currency_code ?? await getEffectiveTenantDefaultCurrency(trx, tenant);
+  const roster = await loadContractLineServiceRoster(
+    trx, tenant, contractLineId, 'Hourly', currency, new Date().toISOString().slice(0, 10),
   );
-  const byService = new Map<string, CoveredService>();
-  for (const row of rows) {
-    const hourlyRate = row.config_id ? hourlyByConfig.get(row.config_id) ?? null : null;
-    const rate = hourlyRate ?? (row.custom_rate == null ? 0 : Number(row.custom_rate));
-    const existing = byService.get(row.service_id);
-    // Several config rows can share a service; the best positive rate wins.
-    if (!existing || rate > existing.hourly_rate) {
-      byService.set(row.service_id, {
-        service_id: row.service_id,
-        service_name: row.service_name ?? row.service_id,
-        hourly_rate: rate,
-      });
-    }
-  }
-  return [...byService.values()].sort((a, b) => a.service_name.localeCompare(b.service_name) || a.service_id.localeCompare(b.service_id));
+  return roster.map(({ service, effectiveHourlyRate }) => ({
+    service_id: service.service_id,
+    service_name: service.service_name ?? service.service_id,
+    hourly_rate: effectiveHourlyRate ?? 0,
+  })).sort((a, b) => a.service_name.localeCompare(b.service_name) || a.service_id.localeCompare(b.service_id));
 }
 
 /** Throws when the line is a Prepaid Block line (block lines carry no bucket pools). */

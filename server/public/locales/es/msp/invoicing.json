@@ -297,6 +297,7 @@
       "servicePeriodRange": "Período de servicio: del {{start}} al {{end}}",
       "invoiceWindowRange": "Ventana de factura: del {{start}} al {{end}}"
     },
+    "fixedLineSkipped": "No se cobra: {{lines}} empieza a facturarse el {{date}}, y este período es anterior a esa fecha.",
     "errors": {
       "title": "Se produjeron errores al finalizar las facturas:",
       "titleFinalize": "Se produjeron errores al finalizar las facturas:",
@@ -493,6 +494,7 @@
       "NOTHING_TO_BILL": "No hay nada listo para facturar en esta ventana. Las líneas facturadas a período vencido solo se pueden facturar cuando termina su período de servicio, así que revise el momento de facturación y las fechas.",
       "FIXED_LINE_RATE_UNRESOLVED": "La línea de tarifa fija {{lines}} no tiene tarifa. Defina una tarifa en la línea del contrato (o un precio para sus servicios en la moneda del contrato) e inténtelo de nuevo.",
       "FIXED_LINE_NO_SERVICES": "La línea de tarifa fija {{lines}} tiene una tarifa pero ningún servicio en el que facturarla. Agregue un servicio a la línea del contrato e inténtelo de nuevo.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} no se cobra en este período porque el período es anterior a la fecha de inicio {{date}}. No hay nada más pendiente en esta ventana.",
       "SOURCE_ALREADY_BILLED": "Algunos elementos seleccionados ya no son facturables (ya facturados, no aprobados o eliminados). Actualiza e inténtalo de nuevo.",
       "SOURCE_CHANGED": "Un producto o servicio de tarifa fija cambió o ya se facturó. Actualice los cargos e inténtelo de nuevo.",
       "SOURCE_NOT_ELIGIBLE": "Uno de los elementos seleccionados no pertenece a este ticket o ya no es elegible. Actualiza e inténtalo de nuevo.",

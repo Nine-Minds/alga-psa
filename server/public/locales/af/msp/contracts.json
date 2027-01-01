@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} dienste",
     "serviceCountSingle": "{{count}} diens",
     "services": {
+      "unknown": "Onbekende diens",
       "empty": "Geen dienste vir hierdie kontrakreël opgestel nie.",
       "hourlyRate": "Uurtarief",
       "quantity": "Hoeveelheid",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Aandeel van reëlfooi",
       "title": "Dienste ({{count}})",
       "typeLabel": "Diens van tipe {{type}}",
+      "usagePoolOnly": "Gebruik, gefaktureer soos aangeteken tensy 'n poel dit dek",
       "unitOfMeasure": "Maateenheid",
       "unitPlaceholder": "eenheid",
       "unitRate": "Eenheidstarief",
@@ -719,7 +721,8 @@
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
       "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
-      "upcomingRate": "{{rate}} geld vanaf {{date}}"
+      "upcomingRate": "{{rate}} geld vanaf {{date}}",
+      "repairStartsFrom": "Word gehef vanaf die eerste faktureringstydperk wat op of na {{date}} begin. Vroeëre tydperke behou hul vorige heffings."
     },
     "title": "Kontrakreëls",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Voer die uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
+      "inheritPublishedHourlyRate": "Laat leeg om die katalogusprys van {{rate}} per uur te gebruik.",
+      "hourlyRateRequiredForServices": "Voer ’n uurtarief vir {{services}} in of publiseer ’n geldige katalogusprys in {{currency}}.",
+      "catalogLookupPending": "Gepubliseerde uurtariewe word nagegaan…",
+      "catalogLookupFailed": "Gepubliseerde uurtariewe kon nie bevestig word nie. Voer ’n tarief in of heropen die assistent om weer te probeer.",
+      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -2670,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} het geen verbruikstarief in {{currencyCode}} nie, dus word die aktiwiteit daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingProductPrice": "{{serviceName}} het geen produkprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "missingLicensePrice": "{{serviceName}} het geen lisensieprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "repairNotInEffect": "{{lineName}} word nie gehef vir tydperke voor {{date}} nie, wanneer die herstelde diensinstellings begin.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {
@@ -2844,6 +2853,7 @@
       "overageRate": "Oorskrydingstarief",
       "serviceBaseRate": "Basistarief vir diens",
       "rateOverriddenByLine": "Tarief deur herhalende reëlprys vervang",
+      "rateVariesByServicePeriod": "Wissel per diensperiode",
       "fromServiceRates": "Volgens dienstariewe",
       "proration": "proporsionele berekening",
       "removeAdjustment": "Verwyder aanpassing",

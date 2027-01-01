@@ -260,6 +260,7 @@
       "servicePeriodRange": "Service period: {{start}} to {{end}}",
       "invoiceWindowRange": "Invoice window: {{start}} to {{end}}"
     },
+    "fixedLineSkipped": "Not charged: {{lines}} starts billing on {{date}}, and this period is before that date.",
     "errors": {
       "title": "Errors occurred while finalizing invoices:",
       "titleFinalize": "Errors occurred while finalizing invoices:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Nothing is ready to invoice for this window. Arrears lines can only be invoiced after their service period ends, so check the billing timing and the dates.",
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} is not charged for this period because the period is before the start date {{date}}. Nothing else is due in this window.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
       "SOURCE_CHANGED": "A product or fixed-fee service changed or was already billed. Refresh the charges and try again.",
       "SOURCE_NOT_ELIGIBLE": "A selected item is not one of this ticket's billable items, or it is no longer eligible. Refresh and try again.",

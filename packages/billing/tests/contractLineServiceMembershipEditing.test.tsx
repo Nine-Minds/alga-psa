@@ -177,7 +177,10 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
+  Input: ({ leadingAdornment, containerClassName: _containerClassName, ...props }: React.InputHTMLAttributes<HTMLInputElement> & {
+    leadingAdornment?: string;
+    containerClassName?: string;
+  }) => <input {...props} data-currency-symbol={leadingAdornment} />,
 }));
 
 vi.mock('@alga-psa/ui/components/Label', () => ({
@@ -293,13 +296,14 @@ const availableServices = [
   },
 ];
 
-const renderContractLines = (clientId: string | null = null) => render(
+const renderContractLines = (clientId: string | null = null, focusContractLineId?: string, currency = 'USD') => render(
   <ContractLines
     clientId={clientId}
+    focusContractLineId={focusContractLineId}
     contract={{
       contract_id: 'contract-1',
       contract_name: 'Managed Services',
-      currency_code: 'USD',
+      currency_code: currency,
       is_template: false,
     } as any}
   />
@@ -343,6 +347,30 @@ describe('contract line service membership editing', () => {
     actionMocks.updateConfiguration.mockResolvedValue(true);
     actionMocks.updateContractLine.mockResolvedValue({ contract_line_id: 'line-1' });
     actionMocks.upsertBucketConfiguration.mockResolvedValue(true);
+  });
+
+  it('loads the service roster and effective hourly rate when a link focuses the line', async () => {
+    const [line] = await actionMocks.getDetailedContractLines();
+    actionMocks.getDetailedContractLines.mockResolvedValue([{ ...line, contract_line_type: 'Hourly' }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([{
+      ...existingServiceConfiguration,
+      service: { ...existingServiceConfiguration.service, billing_method: 'hourly' },
+      configuration: { ...existingServiceConfiguration.configuration, configuration_type: 'Hourly', custom_rate: null },
+      typeConfig: { hourly_rate: null },
+      effective_hourly_rate: 12500,
+    }]);
+
+    const scrollFrame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+    try {
+      renderContractLines(null, 'line-1');
+
+      expect(await screen.findByText('Services (1)')).toBeTruthy();
+      expect(screen.getByText('Existing service')).toBeTruthy();
+      expect(screen.getByText('$125.00')).toBeTruthy();
+      expect(actionMocks.getContractLineServicesWithConfigurations).toHaveBeenCalledExactlyOnceWith('line-1', 'live', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    } finally {
+      scrollFrame.mockRestore();
+    }
   });
 
   it.each(['failed', 'forbidden', 'loading'].flatMap((state) =>
@@ -570,6 +598,59 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.applyContractLineServiceMembershipChanges).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Usage', 'JPY', '125', 125],
+    ['Fixed', 'JPY', '125', 125],
+    ['Usage', 'USD', '12.50', 1250],
+    ['Fixed', 'USD', '12.50', 1250],
+  ])('round-trips an edited %s rate in %s through the Lines save', async (type, currency, entered, stored) => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_line_id: 'line-1', contract_line_type: type, contract_line_name: 'Managed Services line',
+      billing_frequency: 'monthly', display_order: 0,
+    }]);
+    const configuration = { ...existingServiceConfiguration.configuration, configuration_type: type, custom_rate: null };
+    const reload = (base_rate: number | null) => {
+      const typeConfig = { base_rate };
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+        { ...existingServiceConfiguration, configuration, typeConfig },
+      ]);
+      actionMocks.getConfigurationWithDetails.mockResolvedValue({ baseConfig: configuration, typeConfig });
+    };
+    reload(null);
+    actionMocks.saveContractLineEdit.mockImplementation(async (_id, draft) => {
+      if (draft.members[0].base_rate !== undefined) reload(draft.members[0].base_rate);
+      return { status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false };
+    });
+    const edit = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(document.getElementById('rate-existing-config')).toBeTruthy());
+      return document.getElementById('rate-existing-config') as HTMLInputElement;
+    };
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+    renderContractLines(null, undefined, currency);
+    const input = await edit();
+    expect(input.value).toBe('');
+    fireEvent.change(input, { target: { value: entered } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+    const [member] = actionMocks.saveContractLineEdit.mock.calls[0][1].members;
+    expect(member.base_rate).toBe(stored);
+    expect((await edit()).value).toBe(entered);
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(2));
+    expect(actionMocks.saveContractLineEdit.mock.calls[1][1].members[0].base_rate).toBe(stored);
+
+    fireEvent.change(await edit(), { target: { value: '0' } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(3));
+    expect(actionMocks.saveContractLineEdit.mock.calls[2][1].members[0].base_rate).toBe(0);
+
+    fireEvent.change(await edit(), { target: { value: '' } });
+    save();
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(4));
+    expect(actionMocks.saveContractLineEdit.mock.calls[3][1].members[0].base_rate).toBeUndefined();
+  });
+
   it('ordinary seat edits remain available after billing and submit a prospective boundary without changing line settings', async () => {
     actionMocks.hasContractLineProtectedHistory.mockResolvedValue(true);
     const seats = {...existingServiceConfiguration, typeConfig: {base_rate: 10000, pricing_basis: 'unit'}};
@@ -621,6 +702,49 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.applyContractLineServiceMembershipChanges).not.toHaveBeenCalled();
     expect(actionMocks.updateConfiguration).not.toHaveBeenCalled();
     expect(actionMocks.updateContractLine).not.toHaveBeenCalled();
+  });
+
+  it('sends an untouched Hourly addition to the transactional save after a pricing date reload', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_id: 'contract-1', contract_line_id: 'line-1', contract_line_name: 'Hourly agreement',
+      contract_line_type: 'Hourly', billing_frequency: 'monthly', display_order: 1,
+    }]);
+    // A historical mixed line has an existing member with dated unit pricing.
+    const existing = { ...existingServiceConfiguration, typeConfig: { base_rate: 12000, pricing_basis: 'unit' } };
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([existing]);
+    actionMocks.getConfigurationWithDetails.mockResolvedValue({
+      baseConfig: existing.configuration,
+      typeConfig: existing.typeConfig,
+    });
+    actionMocks.getServices.mockResolvedValue({
+      services: [{ ...availableServices[2], billing_method: 'hourly', unit_of_measure: 'hour' }],
+      totalCount: 1,
+    });
+
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByText('Fallback service'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    typeDay('quantity-effective-line-1', '11/01/2026');
+    await waitFor(() => expect(actionMocks.getConfigurationWithDetails).toHaveBeenCalledWith('existing-config', '2026-11-01'));
+    const save = screen.getByRole('button', { name: 'common:actions.save' }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      added_service_ids: ['fallback-service'],
+      members: expect.arrayContaining([{
+        service_id: 'fallback-service',
+        configuration_type: 'Hourly',
+        quantity: 1,
+        custom_rate: undefined,
+        hourly_rate: undefined,
+      }]),
+    })));
   });
 
   it('preserves the selected base rate when creating a usage-service configuration', async () => {

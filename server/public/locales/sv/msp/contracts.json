@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} tjänster",
     "serviceCountSingle": "{{count}} tjänst",
     "services": {
+      "unknown": "Okänd tjänst",
       "empty": "Inga tjänster är konfigurerade för den här avtalsraden.",
       "hourlyRate": "Timtaxa",
       "quantity": "Antal",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Andel av radavgiften",
       "title": "Tjänster ({{count}})",
       "typeLabel": "Tjänst av typen {{type}}",
+      "usagePoolOnly": "Användning, debiteras som registrerad om inte en pott täcker den",
       "unitOfMeasure": "Måttenhet",
       "unitPlaceholder": "enhet",
       "unitRate": "Enhetstaxa",
@@ -719,7 +721,8 @@
       "recurringUnits": "Återkommande användarlicenser/enheter",
       "semanticsEffectiveFrom": "Ändrad tjänsteprissättning och mätning gäller från",
       "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning.",
-      "upcomingRate": "{{rate}} gäller från {{date}}"
+      "upcomingRate": "{{rate}} gäller från {{date}}",
+      "repairStartsFrom": "Debiteras från den första faktureringsperioden som börjar den {{date}} eller senare. Tidigare perioder behåller sina tidigare avgifter."
     },
     "title": "Avtalsrader",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Ange timtaxan",
       "hourlyRate": "Timtaxa",
       "hourlyRatePerHour": "{{rate}}/timme",
+      "inheritPublishedHourlyRate": "Lämna fältet tomt för att använda katalogpriset på {{rate}} per timme.",
+      "hourlyRateRequiredForServices": "Ange ett timpris för {{services}} eller publicera ett aktuellt katalogpris i {{currency}}.",
+      "catalogLookupPending": "Kontrollerar publicerade timpriser…",
+      "catalogLookupFailed": "Katalogens timpriser kunde inte verifieras. Ange ett pris eller öppna guiden igen.",
+      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Timdebiterade tjänster",
       "selectServicePlaceholder": "Välj en tjänst",
       "serviceItem": "Tjänst {{index}}",
@@ -2670,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "repairNotInEffect": "{{lineName}} debiteras inte för perioder före {{date}}, då de reparerade tjänstinställningarna börjar gälla.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {
@@ -2844,6 +2853,7 @@
       "overageRate": "Överförbrukningstaxa",
       "serviceBaseRate": "Tjänstens grundavgift",
       "rateOverriddenByLine": "Taxan ersätts av det återkommande radpriset",
+      "rateVariesByServicePeriod": "Varierar per tjänsteperiod",
       "fromServiceRates": "Från tjänstetaxor",
       "proration": "proportionell justering",
       "removeAdjustment": "Ta bort justering",

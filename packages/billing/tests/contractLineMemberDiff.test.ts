@@ -76,6 +76,20 @@ describe('planExistingMemberWrite for Fixed members', () => {
   });
 });
 
+describe('planExistingMemberWrite for Hourly members', () => {
+  it.each([
+    { rate: null, expected: { base: { custom_rate: null }, type: { hourly_rate: null } } },
+    { rate: 0, expected: { base: {}, type: { hourly_rate: 0 } } },
+    { rate: undefined, expected: null },
+  ])('distinguishes an hourly rate draft of $rate', ({ rate, expected }) => {
+    expect(planExistingMemberWrite({
+      configurationType: 'Hourly',
+      member: { config_id: 'cfg-1', service_id: 'svc-1', hourly_rate: rate, custom_rate: 8500 },
+      current: { baseConfig: { custom_rate: 8500 }, typeConfig: { hourly_rate: 9000 } },
+    })).toEqual(expected);
+  });
+});
+
 describe('rateInputValue', () => {
   it('returns empty string for null, undefined, and non-finite values', () => {
     expect(rateInputValue(null)).toBe('');

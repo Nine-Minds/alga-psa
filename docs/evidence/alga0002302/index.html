@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contract service roster and hourly rate review</title>
+  <style>
+    body { background: #f7f8fa; color: #192635; font: 1rem/1.55 system-ui, sans-serif; margin: 0; }
+    main { max-width: 66rem; margin: auto; padding: 2rem 1.25rem 4rem; }
+    h2 { border-bottom: 1px solid #c8d2de; margin-top: 2.25rem; padding-bottom: .4rem; }
+    a { color: #125d88; }
+    li { margin-bottom: .5rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #c8d2de; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+    th { background: #eaf0f6; }
+    pre { background: #eaf0f6; border-radius: .35rem; overflow: auto; padding: 1rem; }
+    .table-wrap { overflow: auto; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Contract service roster and hourly rates</h1>
+    <p>The workflow card records <code>linked-existing</code> for finding 3 on <a href="http://100.87.179.114:3000/msp/tickets/ff5419f0-f02a-4a35-9438-9a999f475b20">alga0002302</a>, ticket ID <code>ff5419f0-f02a-4a35-9438-9a999f475b20</code>. Both contract tabs use the same service roster. The configuration repair lets billing apply the contract’s pricing rules to previously missing members.</p>
+    <p><a href="https://github.com/Nine-Minds/alga-psa/pull/5076">PR #5076</a> · <a href="http://100.87.179.114:4310/review-5d29.html">Earlier walkthrough at 5d29defb18b0</a> · <a href="http://100.87.179.114:4310/review-2a631.html">Earlier walkthrough at 2a631cf85c8d</a></p>
+  </header>
+
+  <section>
+    <h2>Live walkthrough for Prepare Human Review</h2>
+    <p>Confirm the app is serving the published PR head before capturing evidence. Open the existing ticket from the workflow card and record its number and ID. Use the review workspace’s QA login and disposable contract fixtures.</p>
+    <ol>
+      <li>Start in the simulator with a saved Hourly service carrying both a USD 75 base configuration rate and a USD 100 hourly rate. Publish USD prices of 125 and 150 effective at the starts of two successive service periods. Assume one hour per period. Run the saved scenario at USD 100 per hour, then blank <strong>Hourly rate</strong> and run again. Include the invoices that bill both periods in arrears. Compare the USD 125 and USD 150 subtotals with live billing for matching approved hours after clearing in Lines on an equivalent fixture. Enter zero and confirm both periods charge zero. Reopen the original contract and confirm the simulator edits left the saved rates in place.</li>
+      <li>In <strong>Billing → Contracts → Client contracts</strong>, open <strong>Help Desk Agreement · Review 2302</strong>. Compare the service names, count, and hourly rates in <strong>Overview</strong> and <strong>Lines</strong>. The earlier USD fixture has one <strong>Help Desk Support</strong> service at USD 125/hour when it inherits. Confirm the current published price in the catalog if the fixture has changed.</li>
+      <li>Add a catalog service to the Hourly line and save. Reopen the contract and compare the names, counts, and effective rates in Overview and Lines. Remove the added service, save, and reload both tabs to verify the removal persisted.</li>
+      <li>In <strong>Lines</strong>, edit the Hourly line. Enter an override different from the published price, save, and reopen. Check the stored override in the editor and the same effective rate in both tabs. Save a line edit that leaves the rate field alone and verify the override again.</li>
+      <li>Clear the field, leave it, save, and reopen. The editable rate stays blank. Both tabs display the published catalog rate. Preview an approved hour in an unbilled period with that published price and compare the selected rate and the total.</li>
+      <li>Enter <strong>0</strong> and save and reopen. Both tabs display zero. In a JPY contract, save <strong>125</strong> and reopen. Both tabs display ¥125 and the editor shows 125. Use the JPY fixture from the earlier walkthrough or a disposable JPY contract.</li>
+      <li>Use an Hourly service with no current published price in the contract currency. With an override saved, clear it and try to save. The editor stays open, identifies the service and currency, and keeps the stored override. Repeat with a future-only price and with the latest price retired.</li>
+      <li>In the wizard, select the same unpriced service and try to continue with a blank rate. Enter zero and continue to Review. Then try a currently priced service with a blank, whitespace, or lone decimal. The hint and Review show the effective catalog rate. Save and reopen the contract to verify inheritance.</li>
+    </ol>
+    <p>Record the deployed SHA, fixture IDs, price effective dates, period boundaries, quantities, and invoice changes so the review can be repeated. Capture both tabs after membership edits and after reopening the rate edits. Include the simulator sequence and the billing comparisons in the table below. Open the finished HTML guide, verify the links, and confirm its attachment to the review. Earlier browser artifacts remain attributed to their recorded revisions, including <code>5d29defb18b0</code> and <code>2a631cf85c8d</code>.</p>
+  </section>
+
+  <section>
+    <h2>Production calculator and simulator fixtures</h2>
+    <p>All amounts below are before tax. The calculator runs against a migrated PostgreSQL fixture and the simulator reads an actual contract snapshot. Periods are defined by their service-period start.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fixture</th><th>Before repair</th><th>After repair</th></tr></thead>
+        <tbody>
+          <tr><td>All-orphan Hourly</td><td>One hour each at USD 50 and USD 80, totaling USD 130.</td><td>USD 130. The historical price remains available for its period even though the USD 50 service now has a retirement marker.</td></tr>
+          <tr><td>Mixed Hourly</td><td>One configured hour at USD 50.</td><td>USD 130. The repaired service becomes eligible and adds one hour at USD 80.</td></tr>
+          <tr><td>Bucket-only plus orphan Hourly</td><td>Two covered hours consume one included hour and produce USD 10 overage. The other service adds USD 80.</td><td>USD 90 with the same quantities in both calculators.</td></tr>
+          <tr><td>Fixed</td><td>USD 0 in charges for the test member with missing configuration.</td><td>The new Fixed configuration activates the existing USD 100 fee.</td></tr>
+          <tr><td>Usage with dated prices and a legacy member rate</td><td>Three units at USD 2 on Jan 15 and at USD 3 on Feb 15, for USD 6 and USD 9. The ledger’s USD 99.99 legacy membership rate has no pricing effect.</td><td>The rates and totals match. The draft and future prices have no effect.</td></tr>
+          <tr><td>Usage with a genuine override</td><td>The configured override of 274.25 minor units rounds up to USD 2.75. Three units cost USD 8.25 in each period.</td><td>USD 8.25 in each period after a repair run that adds configuration for a separate orphan.</td></tr>
+          <tr><td>Bucket-only plus orphan Usage</td><td>Five recorded units consume two included units and produce three excess units at USD 1, totaling USD 3. Three separately recorded units for the orphan cost USD 6 in the first period.</td><td>USD 9 for the same first-period activity. The Bucket-only member remains eligible for additive pricing when pools are excluded. With the allowance applied, its consumption produces one overage charge.</td></tr>
+          <tr><td>Unavailable Usage price</td><td>The March retirement makes dated usage unavailable for pricing. Live billing reports a calculation error for three recorded units and the simulator emits an unavailable-price diagnostic.</td><td>Same result. Neither calculator creates a zero-priced Usage charge for those units.</td></tr>
+          <tr><td>Explicit zero and JPY</td><td>A historical unmarked hourly zero inherits the dated rate. A marked zero bills at zero.</td><td>The marker survives repair. Lines and Overview agree at inherited ¥125 and at explicit ¥0, and the wizard saves ¥125 as 125 minor units.</td></tr>
+          <tr><td>Clear USD Hourly override with a positive base</td><td>With USD 75 saved in the base configuration and USD 100 in the hourly configuration, the saved hourly rate wins. Clearing in the simulator incorrectly charges USD 75 per hour in both periods.</td><td>Clearing restores USD 125 and USD 150 per hour, matching production billing with both override fields cleared. For three hours per period, the simulator changes from USD 225 in each period to USD 375 and USD 450. A zero edit charges USD 0 in both periods.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Mixed Hourly and Fixed gains come from restored configuration and eligibility. The dated Usage fixture keeps the live price before and after repair. A covered Bucket-only Usage member settles through its existing allowance, avoiding a second ordinary Usage charge for those units. Typed Usage configurations retain their prior billing behavior.</p>
+  </section>
+
+  <section>
+    <h2>Migration verification</h2>
+    <p>The fresh scratch runs passed on PostgreSQL 15.20 and the Citus 12.1.6 image. Each repaired two Hourly, one Fixed, and one Usage membership and reported one Hourly membership without a current catalog price. Each rerun reported zero repairs and zero missing-price diagnostics. The fixture verifies that a neighboring tenant with the same IDs stays isolated and that a forced typed insert failure rolls back the base insert. These results match the earlier scratch runs.</p>
+  </section>
+
+  <section>
+    <h2>Hourly clearing verification</h2>
+    <p>The <a href="https://github.com/Nine-Minds/alga-psa/commit/dbfd36b1aa68f50e570d9a8f7d6dbffd50df88da">hourly clearing repair</a> was checked offline. At baseline <code>2a631cf85c8d</code>, the new ScenarioPanel test showed USD 225 in both periods after clearing, because the saved USD 75 base rate remained active. With the repair, clearing removes both rates from the working scenario and the same test yields USD 375 and USD 450. Entering zero yields USD 0 and displays USD 0.00.</p>
+    <p>The migrated PostgreSQL test loads the USD 75 base and USD 100 hourly rates from the saved contract, then simulates one hour in each period. The saved rate produces two USD 100 subtotals. Clearing produces USD 125 and USD 150, matching production charges when the test applies the same persisted state as the Lines save. Zero produces two zero subtotals. The original snapshot and both stored overrides survive the scenario edits.</p>
+    <ul>
+      <li>Passed 186 simulator tests across 24 files, 261 billing tests across 37 files, and 58 focused production billing unit tests across three files.</li>
+      <li>Passed 21 migrated PostgreSQL simulator and billing parity tests, nine Lines database tests, and one migration fixture per backend. The Lines tests exercise the actual save and reopen reads, including inherited, explicit-zero, and JPY prices.</li>
+      <li>Passed the shared and billing package builds, shared and billing typechecks, the scoped simulator typecheck, and the full server typecheck. Billing typecheck exhausted the default Node heap and passed with an 8 GB heap. The server typecheck used a 13.5 GB heap.</li>
+      <li>The offline enterprise build passed with an 18 GB Node heap. Webpack compiled in 19.6 minutes, Next generated all 78 static pages, and the command exited 0 after build tracing. The separate server typecheck supplied TypeScript validation.</li>
+      <li>An additional server billing run passed 30 of 40 tests. The same ten Usage and query-mock failures reproduced on detached baseline <code>2a631cf85c8d</code>.</li>
+    </ul>
+    <p>On the card workspace, find the red and green logs, scoped typecheck configuration, test commands, and build logs under <code>.git/contract-line-repair-evidence/</code>. This round uses the <code>hourly-clearing/</code> log directory. The linked earlier walkthroughs contain the existing browser evidence. Prepare Human Review owns the current-revision browser walkthrough and guide attachment.</p>
+  </section>
+
+  <section>
+    <h2>Earlier automated results</h2>
+    <p>The review follow-up checks the USD 7 Usage scenario override before and after membership repair. It prices the retired period while the override is set and restores dated inheritance after clearing it. Wizard tests cover delayed and rejected lookups as well as confirmed missing prices.</p>
+    <ul>
+      <li>259 billing UI and unit tests, 58 server billing engine tests, 180 simulator unit tests, and 20 migrated-schema simulator integration tests passed.</li>
+      <li>61 wizard and template integration tests, nine Lines save tests, and 74 clone and live REST regression tests passed.</li>
+      <li>The shared and billing builds and typechecks passed. The scoped simulator typecheck, Next server-action transform, and localization checks passed. The full server typecheck passed with a 13.5 GB heap after the 10 GB run exhausted its heap. The standalone enterprise webpack compile exhausted its 10 GB heap and exited during compilation.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Legacy Bucket membership and currency rates</h2>
+    <p>Open a legacy Bucket contract line with both explicit and catch-all pool coverage. Compare its service roster in Overview and Lines, including a direct link to the line. The pool controls own the allowance and overage rate. Clone the line through a template and confirm the roster, coverage, and burn multipliers carry over.</p>
+    <p>On JPY and USD contracts, edit a non-product Usage rate and a Fixed service rate in Lines. Save 125 in JPY and 12.50 in USD. Reopen each editor, save again without changes, and compare the engine and simulator at the same service-period boundary. The stored values are 125 and 1,250 minor units, respectively.</p>
+    <p>The PostgreSQL and Citus commands below run the membership migration regressions. The additional fixture commands and results for the Bucket and currency repair are in <code>.git/contract-line-repair-evidence/legacy-bucket-currency/</code>.</p>
+  </section>
+
+  <section>
+    <h2>Repeat the automated checks</h2>
+    <p>For live review, provision the QA account with <code>node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa</code>. Keep its output out of captures.</p>
+    <p>Run from the checkout containing this guide. Ports 5472 and 5473 are for disposable PostgreSQL and Citus containers. The commands generate disposable passwords and use the environment secret provider. CI mode keeps <code>wireLocalTestDbEnv</code> from substituting checkout credentials. The checks run independently of the application server.</p>
+    <pre><code>set -euo pipefail
+export DB_HOST=127.0.0.1 DB_PORT=5472 DB_USER_ADMIN=postgres DB_USER_SERVER=app_user
+export CI=true SECRET_READ_CHAIN=env SECRET_WRITE_PROVIDER=env SECRET_ENV_PREFIX=ALGA_REVIEW_2302
+export DB_PASSWORD_ADMIN="$(openssl rand -hex 32)"
+export DB_PASSWORD_SERVER="$(openssl rand -hex 32)"
+export ALGA_REVIEW_2302_postgres_password="$DB_PASSWORD_ADMIN"
+export ALGA_REVIEW_2302_db_password_server="$DB_PASSWORD_SERVER"
+export POSTGRES_PASSWORD="$DB_PASSWORD_ADMIN"
+docker run --detach --rm --name line-review-pg-2302 -p 127.0.0.1:5472:5432 \
+  -e POSTGRES_PASSWORD "$(node scripts/lib/pinned-images.mjs pgvector)"
+trap 'docker stop line-review-pg-2302 &gt;/dev/null' EXIT
+docker run --detach --rm --name line-review-citus-2302 -p 127.0.0.1:5473:5432 \
+  -e POSTGRES_PASSWORD citusdata/citus:12.1.6
+trap 'docker stop line-review-pg-2302 line-review-citus-2302 &gt;/dev/null' EXIT
+unset POSTGRES_PASSWORD
+for port in 5472 5473; do
+  for attempt in {1..30}; do
+    pg_isready -h 127.0.0.1 -p "$port" &gt;/dev/null &amp;&amp; break
+    sleep 1
+  done
+  pg_isready -h 127.0.0.1 -p "$port"
+done
+
+npm -w @alga-psa/shared run build
+npm -w @alga-psa/billing run build
+npm -w @alga-psa/billing test -- HourlyServicesStep ReviewContractStep contractWizard \
+  draftContractForResumeActions contractLinesHourlyTerms ContractOverview contractLineMemberDiff \
+  contractLineServiceConfigPolicy ContractLineBillingTiming.summaries --maxWorkers=3
+npm -w sebastian-ee exec -- vitest run -c vitest.unit.config.ts \
+  contractSimulator.scenarioPanel.test.tsx -t 'clears a saved hourly override' --coverage.enabled=false
+npm -w sebastian-ee exec -- vitest run -c vitest.unit.config.ts contractSimulator --coverage.enabled=false --maxWorkers=3
+
+npm -w server exec -- vitest run \
+  migrations/__tests__/contractLineServiceRepair.integration.test.ts --coverage.enabled=false --silent=false
+TEST_DB_BACKEND=citus DB_PORT=5473 npm -w server exec -- vitest run \
+  migrations/__tests__/contractLineServiceRepair.integration.test.ts --coverage.enabled=false --silent=false
+
+export TEST_DB_NAME=contract_sim_hourly2302 DB_NAME_SERVER=contract_sim_hourly2302
+npm -w sebastian-ee exec -- \
+  vitest run -c vitest.integration.config.ts src/__tests__/integration/contractSimulator.integration.test.ts \
+  --coverage.enabled=false
+export CONTRACT_LINE_SAVE_DB_TESTS=1 CONTRACT_LINE_SAVE_DB_PORT=5472 CONTRACT_LINE_SAVE_DB_USER=postgres
+export CONTRACT_LINE_SAVE_DB_NAME="$TEST_DB_NAME" CONTRACT_LINE_SAVE_DB_PASSWORD="$DB_PASSWORD_ADMIN"
+npm -w server exec -- vitest run -c vitest.workspace-db.config.ts contractLineSave.db.test.ts
+
+npm -w server exec -- vitest run src/test/unit/billing/billingEngine.timing.test.ts \
+  src/test/unit/billing/engineUnhandledChargeConfiguration.test.ts \
+  src/test/unit/billing/projectBillingEngine.test.ts --coverage.enabled=false --maxWorkers=2
+npm -w @alga-psa/shared run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/billing run typecheck
+NODE_OPTIONS=--max-old-space-size=13824 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=9216 node_modules/.bin/tsc --noEmit \
+  -p .git/contract-line-repair-evidence/tsconfig.review-result.json</code></pre>
+
+    <p>Run the project build in a separate checkout shell from the disposable database test script. The output directory is for offline verification.</p>
+    <pre><code>NEXT_DIST_DIR=.next-hourly-clearing-verification NEXT_BUILD_CPUS=2 \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=18432 \
+  npm run build:ee</code></pre>
+  </section>
+  <section>
+    <h2>Start-date decision</h2>
+    <p>The captain has decided when the repair takes effect: <strong>from each contract's first billing period that starts on or after the day the repair runs</strong>. Periods before that keep their old charges, whether invoiced or still open. Sent invoices never change. This replaces the earlier open question about prospective or retrospective treatment.</p>
+    <ul>
+      <li><strong>Persisted anchor.</strong> Migration <code>20270101100000</code> adds <code>contract_line_service_configuration.repair_effective_from</code> (nullable date); the two later repair migrations add it defensively too. Only the repair writes it, as the day it runs. Authored rows keep NULL, meaning always in effect. A rerun repairs zero rows and never moves an anchor.</li>
+      <li><strong>One cutover function.</strong> <code>shared/billingClients/repairCutover.ts</code> decides, for an anchor and a service period start, whether the repaired behaviour applies. The billing engine, the simulator snapshot and Overview/Lines all call it; none copies the date logic.</li>
+      <li><strong>Earlier work stays visible.</strong> Work the old behaviour skipped is shown as not charged. It is not hidden, deleted or marked billed. Overview and Lines show a "Charged from" note with the anchor date.</li>
+      <li><strong>Case 1, open hourly bill.</strong> The period before the start date stays at USD 50, not USD 130. From the start date, the corrected hourly charge applies.</li>
+      <li><strong>Case 2, fixed fee.</strong> The other customer gets no new USD 100 fixed fee for an earlier period. The USD 100 fee applies from the start date on.</li>
+      <li>Each case compares Overview/Lines display, simulator preview and the generated invoice in the migrated simulator integration suite ("repair start date").</li>
+    </ul>
+    <p>Note for Prepare Human Review: the Seattle review database already recorded migrations 20261226000000 and 20261227110000 under their old names. They were re-dated to 20270101100000, 20270101110000 and 20270101120000 because main's newest migration is newer. Rows repaired there earlier have no anchor and count as already in effect. Do not edit <code>knex_migrations</code> by hand; use a fresh or reset database for the walkthrough.</p>
+  </section>
+  <section>
+    <h2>Board-review corrections</h2>
+    <ol>
+      <li><strong>Legacy Fixed lines with Hourly services.</strong> Overview, Lines, the simulator and the engine use one effective-rate resolver, exposed as the roster's <code>effectiveHourlyRate</code>. With a USD 75 base and a USD 100 hourly override both screens show USD 100. With both overrides cleared, Lines shows the inherited published price billing uses.</li>
+      <li><strong>Hourly line with a catch-all pool and no Hourly configurations.</strong> The simulator no longer counts the synthesized Hourly member as pool-covered, matching live billing before repair. The cutover rule keeps earlier periods as they were, so time recorded outside the pool does not vanish from hourly charges. A ledger-plus-charges test covers before repair, after repair and after a rerun.</li>
+      <li><strong>Usage roster selection.</strong> <code>selectPreferredUsageRow</code> in <code>shared/billingClients/contractLineServiceConfigPolicy.ts</code> prefers an authored Usage configuration over a pool-only row. The roster, engine and simulator share it, so Lines labels, displays and edits the row billing uses. The test runs both ID orders.</li>
+      <li><strong>Repair migration locking.</strong> The repair migrations take the full shared billing lock, including the tenant lock row, before they look for missing configurations. <code>lockTenantBilling</code> in <code>server/migrations/utils/tenantDb.cjs</code> copies the semantics of the helper the write paths use. The fixture passes on PostgreSQL and Citus 12.1.6 and fails without the lock.</li>
+    </ol>
+  </section>
+  <section>
+    <h2>Review round 3 changes</h2>
+    <ul>
+      <li><strong>Catch-all pool ledger.</strong> The earlier "awaiting draw" row-existence rule could still lose time when another configured service created the period's pool row first. It is replaced by a guarantee: before the engine reads hourly time and pool usage for a window where a repaired configuration is in effect on a pooled line, <code>reconcileRepairedPoolDraws</code> (<code>shared/billingClients/bucketUsageService.ts</code>) rebuilds the pool period from time entries using the same period-aware configured-service set as <code>reconcileBucketUsageRecord</code>, under the billing lock. Rows that are already consistent are not touched, periods before the start date are not reconciled, and the simulator treats repaired members as pool-covered exactly when billing reconciles them. The extended migrated-PostgreSQL test has a second configured service create the post-repair pool row first, and asserts hourly minutes plus pool minutes equal the recorded minutes before repair, after repair, after other saves and after a rerun, with invoice, simulator and display matching. It failed on 67b836431a (ledger 30 instead of 150). Note for review: settling writes pool rows even when the engine runs for a preview.</li>
+      <li><strong>Correction 1 and 3 comparisons.</strong> Migrated-PostgreSQL integration tests compare Overview, Lines, simulator and the generated invoice: the legacy Fixed line with a USD 75 base and USD 100 override, then cleared across the USD 125 and USD 150 periods; and the Usage line with authored and pool-only rows in both ID orders, including the row the Lines editor saves to.</li>
+      <li><strong>Fixed period before the start date.</strong> Superseded in repair round 2: the period is now skipped, not refused. See "Repair round 2".</li>
+      <li><strong>Lines editor.</strong> An Hourly service on a non-Hourly line now opens at the effective hourly rate the display shows. Saving an untouched value does not store an override.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Repair round 2</h2>
+    <ul>
+      <li><strong>Fixed period before the start date is skipped, not refused.</strong> When a Fixed line has no billable service only because its repaired configuration starts after the period start, the line adds no charge and changes no other amount. Preview, generation and the simulator each show a localized reason: not charged, because the period is before the start date. The decision is one function in <code>shared/billingClients/repairCutover.ts</code>, used by the billing engine and the simulator. A genuine missing service or rate still refuses. A line staff authored, or edited so the repair marker is cleared, bills normally.</li>
+      <li><strong>Pool reconciliation is scoped to the billed client,</strong> so two clients sharing a line each use only their own time.</li>
+      <li><strong>Rollover corrections carry forward</strong> to later open periods only. Invoiced periods never change, and a second reconciliation writes nothing.</li>
+      <li><strong>Copy.</strong> The note now says earlier periods keep their previous charges.</li>
+      <li><strong>Simulator rate display</strong> uses the line's own dates.</li>
+      <li><strong>Migrations re-dated</strong> to <code>20270101100000</code>, <code>20270101110000</code> and <code>20270101120000</code> so they sort after main's newest.</li>
+      <li>The live walkthrough for this round is still pending. To sign in for it, provision the QA account with <code>node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa</code>.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Review recommendation</h2>
+    <p>The hourly clearing regression supports moving to live review. Inspect the USD 75 base and USD 100 hourly fixture first. Recommend approval after the current-revision walkthrough also confirms the start-date cases and the four corrections above, and confirms the two dated prices, zero, membership persistence, and the billing comparisons. In the Usage comparison, set USD 7 across a retired-price period, then clear it. The earlier periods should use their dated prices and the retired period should report unavailable pricing.</p>
+  </section>
+</main>
+</body>
+</html>

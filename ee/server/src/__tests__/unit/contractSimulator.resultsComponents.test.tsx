@@ -129,6 +129,50 @@ const periods: SimulatedPeriod[] = [
 ];
 
 describe("contract simulator result components", () => {
+  it("displays three units at ¥125 as ¥375 in the timeline and invoice", () => {
+    const period: SimulatedPeriod = {
+      ...periods[0],
+      subtotal: 375,
+      tax: 0,
+      total: 375,
+      lines: [{
+        ...invoiceLine,
+        charge_type: "usage",
+        quantity_label: "3 units",
+        rate_label: "¥125",
+        quantity: 3,
+        unit_price: 125,
+        net_amount: 375,
+        tax_amount: 0,
+        total: 375,
+      }],
+    };
+    render(
+      <>
+        <SimulationTimeline
+          periods={[period]}
+          baselinePeriods={[{ ...period, total: 600 }]}
+          currencyCode="JPY"
+          selectedIndex={0}
+          onSelectPeriod={vi.fn()}
+        />
+        <SimulatedInvoiceDetail
+          period={period}
+          currencyCode="JPY"
+          selectedChargeKey={null}
+          lineDeltas={[]}
+          template={null}
+          actualInvoice={null}
+          onExplainLine={vi.fn()}
+        />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "August, ¥375" })).toBeInTheDocument();
+    expect(screen.getByText("−¥225 from current contract")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /3 units ¥125 ¥375/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: "Total ¥375" })).toBeInTheDocument();
+  });
+
   it("drops rejected shape text when the scenario is replaced, even if the stored value is unchanged", () => {
     const scenario = {
       client_binding: { kind: "client", client_id: "client-1", client_name: "Client" },

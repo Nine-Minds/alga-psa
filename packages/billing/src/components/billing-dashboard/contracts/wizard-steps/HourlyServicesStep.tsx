@@ -2,16 +2,16 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState } from 'react';
+import React from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import { X, Clock, Coins } from 'lucide-react';
-import { getCurrencySymbol } from '@alga-psa/core';
+import { currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,17 +19,19 @@ import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnu
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
 import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
-import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
+import { minorUnitsToRateText } from '../../../../lib/currency/rateInput';
 import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
 
 interface HourlyServicesStepProps {
+  catalogPricesUnverified?: boolean;
   data: ContractWizardData;
+  catalogRates?: Readonly<Record<string, number | null>>;
   updateData: (data: Partial<ContractWizardData>) => void;
 }
 
-export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps) {
+export function HourlyServicesStep({ data, updateData, catalogRates = {}, catalogPricesUnverified = false }: HourlyServicesStepProps) {
   const { t } = useTranslation('msp/contracts');
   const [bucketSchedules, setBucketSchedules] = React.useState<Array<{
     schedule_id: string;
@@ -59,10 +61,6 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       isActive = false;
     };
   }, []);
-  // Legacy default_rate (untagged) from service_catalog, shown as a hint when no currency-specific price exists.
-  const [legacyDefaultRates, setLegacyDefaultRates] = useState<Record<number, number | null>>({});
-  // Marks rows where the picked service has no service_prices row in the contract currency.
-  const [missingCurrencyPrice, setMissingCurrencyPrice] = useState<Record<number, boolean>>({});
 
   const handleAddService = () => {
     updateData({
@@ -80,44 +78,29 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
 
   const handleServiceChange = (index: number, item: ServiceCatalogPickerItem) => {
     const next = [...data.hourly_services];
-    // Shared authoring precedence: contract-currency price, then the
-    // currency-untagged catalog default_rate, else manual entry.
-    const resolved = resolveContractAuthoringRate(item, data.currency_code);
-    const resolvedRate = resolved.rate ?? undefined;
     next[index] = {
       ...next[index],
       service_id: item.service_id,
       service_name: item.service_name,
-      hourly_rate: resolvedRate,
+      hourly_rate: undefined,
+      follows_catalog_hourly_rate: true,
     };
     updateData({ hourly_services: next });
-    setLegacyDefaultRates((prev) => ({
-      ...prev,
-      [index]: item.default_rate > 0 ? item.default_rate : null,
-    }));
-    // A resolved catalog default still means there is no exact contract-currency
-    // price, so the row keeps its provenance hint.
-    setMissingCurrencyPrice((prev) => ({ ...prev, [index]: resolved.source !== 'currency-price' }));
   };
 
-  const handleRateChange = (index: number, cents: number) => {
+  const { money, symbol, currencyCode: defaultCurrency } = useCurrencyFormat();
+  const rateCurrency = data.currency_code || defaultCurrency;
+  const currencySymbol = symbol(rateCurrency);
+
+  const handleRateChange = (index: number, value: number | undefined) => {
+    const rate = value === undefined ? null : toMinorUnits(value, undefined, rateCurrency);
     const next = [...data.hourly_services];
-    const previousRate = next[index].hourly_rate;
-    next[index] = { ...next[index], hourly_rate: cents };
+    next[index] = {
+      ...next[index],
+      hourly_rate: rate ?? undefined,
+      follows_catalog_hourly_rate: rate === null,
+    };
     updateData({ hourly_services: next });
-    // A changed rate is the author's own value; stop attributing it to the
-    // catalog. An unchanged blur keeps the provenance hint.
-    if (previousRate !== cents) {
-      setMissingCurrencyPrice((prev) => ({ ...prev, [index]: false }));
-      setLegacyDefaultRates((prev) => ({ ...prev, [index]: null }));
-    }
-  };
-
-  const currencySymbol = getCurrencySymbol(data.currency_code);
-
-  const formatCurrency = (cents: number | undefined) => {
-    if (!cents) return `${currencySymbol}0.00`;
-    return `${currencySymbol}${(cents / 100).toFixed(2)}`;
   };
 
   const formatBillingFrequency = useFormatBillingFrequency();
@@ -214,95 +197,91 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
           {t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' })}
         </Label>
 
-        {data.hourly_services.map((service, index) => (
-          <div
-            key={index}
-            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-          >
-            <div className="flex-1 space-y-field">
-              <div className="space-y-label">
-                <Label htmlFor={`hourly-service-${index}`} className="text-sm">
-                  {t('wizardHourly.labels.serviceItem', {
-                    defaultValue: 'Service {{index}}',
-                    index: index + 1,
-                  })}
-                </Label>
-                {service.cadence_owner && (
-                  <ContractLineFrequencyResolution
-                    lineId={`draft-hourly_services-${index}`}
-                    cadenceOwner={service.cadence_owner}
-                    storedBillingFrequency={service.billing_frequency}
-                    draftBillingFrequency={service.billing_frequency}
-                    clientBillingCycle={data.client_billing_cycle}
-                    onChange={(patch) => updateData({ hourly_services: (data.hourly_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
-                  />
-                )}
-                <ServiceCatalogPicker
-                  id={`hourly-service-${index}`}
-                  value={service.service_id}
-                  selectedLabel={service.service_name}
-                  onSelect={(item) => handleServiceChange(index, item)}
-                  itemKinds={['service']}
-                  currencyCode={data.currency_code}
-                  placeholder={t('wizardHourly.labels.selectServicePlaceholder', { defaultValue: 'Select a service' })}
-                />
-              </div>
-
-              <div className="space-y-label">
-                <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                  <Coins className="h-3 w-3" />
-                  {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
-                </Label>
-                <CurrencyInput
-                  id={`hourly-rate-${index}`}
-                  currencyCode={data.currency_code}
-                  min={0}
-                  value={service.hourly_rate === undefined ? undefined : service.hourly_rate / 100}
-                  onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
-                />
-                <p className="text-xs text-[rgb(var(--color-text-400))]">
-                  {service.hourly_rate
-                    ? t('wizardHourly.labels.hourlyRatePerHour', {
-                      defaultValue: '{{rate}}/hour',
-                      rate: formatCurrency(service.hourly_rate),
-                    })
-                    : t('wizardHourly.labels.enterHourlyRate', { defaultValue: 'Enter the hourly rate' })}
-                </p>
-                {service.service_id && missingCurrencyPrice[index] ? (
-                  legacyDefaultRates[index] ? (
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t('wizardHourly.labels.catalogDefaultRateHint', {
-                        defaultValue:
-                          'No {{currency}} catalog price; using the catalog default rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-amber-700">
-                      {t('wizardHourly.labels.noCurrencyPriceEnterRate', {
-                        defaultValue:
-                          'No {{currency}} price in the catalog. Enter an hourly rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  )
-                ) : null}
-              </div>
-
-            </div>
-
-            <Button
-              id={`remove-hourly-service-${index}`}
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleRemoveService(index)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+        {data.hourly_services.map((service, index) => {
+          const override = service.follows_catalog_hourly_rate ? undefined : service.hourly_rate;
+          const catalogRate = catalogRates[service.service_id];
+          return (
+            <div
+              key={index}
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
             >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
+                  <Label htmlFor={`hourly-service-${index}`} className="text-sm">
+                    {t('wizardHourly.labels.serviceItem', {
+                      defaultValue: 'Service {{index}}',
+                      index: index + 1,
+                    })}
+                  </Label>
+                  {service.cadence_owner && (
+                    <ContractLineFrequencyResolution
+                      lineId={`draft-hourly_services-${index}`}
+                      cadenceOwner={service.cadence_owner}
+                      storedBillingFrequency={service.billing_frequency}
+                      draftBillingFrequency={service.billing_frequency}
+                      clientBillingCycle={data.client_billing_cycle}
+                      onChange={(patch) => updateData({ hourly_services: (data.hourly_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                    />
+                  )}
+                  <ServiceCatalogPicker
+                    id={`hourly-service-${index}`}
+                    value={service.service_id}
+                    selectedLabel={service.service_name}
+                    onSelect={(item) => handleServiceChange(index, item)}
+                    itemKinds={['service']}
+                    currencyCode={data.currency_code}
+                    placeholder={t('wizardHourly.labels.selectServicePlaceholder', { defaultValue: 'Select a service' })}
+                  />
+                </div>
+
+                <div className="space-y-label">
+                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
+                    <Coins className="h-3 w-3" />
+                    {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
+                  </Label>
+                  <NumericInput
+                    id={`hourly-rate-${index}`}
+                    value={override == null ? undefined : fromMinorUnits(override, undefined, rateCurrency)}
+                    onChange={(value) => handleRateChange(index, value)}
+                    min={0}
+                    precision={currencyFractionDigits(rateCurrency)}
+                    placeholder={minorUnitsToRateText(0, rateCurrency)}
+                    leadingAdornment={currencySymbol}
+                  />
+                  <p className="text-xs text-[rgb(var(--color-text-400))]">
+                    {override != null
+                      ? t('wizardHourly.labels.hourlyRatePerHour', {
+                        defaultValue: '{{rate}}/hour',
+                        rate: money(override, rateCurrency),
+                      })
+                      : catalogRate != null
+                        ? t('wizardHourly.labels.inheritPublishedHourlyRate', {
+                          defaultValue: 'Leave blank to use the catalog price of {{rate}}/hour.',
+                          rate: money(catalogRate, rateCurrency),
+                        })
+                        : !catalogPricesUnverified && service.service_id && t('wizardHourly.labels.hourlyRateRequiredForServices', {
+                          defaultValue: 'Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.',
+                          services: service.service_name || t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' }),
+                          currency: rateCurrency,
+                        })}
+                  </p>
+                </div>
+
+              </div>
+
+              <Button
+                id={`remove-hourly-service-${index}`}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRemoveService(index)}
+                className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          );
+        })}
 
         <CreateButton
           id="add-hourly-service-button"

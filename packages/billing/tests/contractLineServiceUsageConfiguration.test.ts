@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   baseCreate: vi.fn(),
   lockTenantBilling: vi.fn(),
+  table: vi.fn(),
   usageCreate: vi.fn(),
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/db')>(),
+  tenantDb: () => ({ table: mocks.table }),
 }));
 
 vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: mocks.lockTenantBilling }));
@@ -44,6 +50,18 @@ describe('ContractLineServiceConfigurationService usage configuration', () => {
   });
 
   it('passes the selected usage base rate to the persisted type configuration', async () => {
+    const existingConfiguration = {
+      orderBy: vi.fn().mockReturnThis(),
+      first: vi.fn().mockResolvedValue(undefined),
+    };
+    const ignore = vi.fn().mockResolvedValue(undefined);
+    const insert = vi.fn(() => ({ onConflict: vi.fn(() => ({ ignore })) }));
+    const tables = {
+      contract_lines: { where: () => ({ first: async () => ({ contract_line_type: 'Usage' }) }) },
+      contract_line_service_configuration: { where: () => existingConfiguration },
+      contract_line_services: { insert },
+    };
+    mocks.table.mockImplementation((table: keyof typeof tables) => tables[table]);
     const trx = {
       transaction: async (callback: (nestedTrx: unknown) => Promise<unknown>) => callback(trx),
     } as any;
@@ -71,6 +89,8 @@ describe('ContractLineServiceConfigurationService usage configuration', () => {
 
     expect(mocks.lockTenantBilling).toHaveBeenCalledWith(trx, 'tenant-1');
     expect(mocks.lockTenantBilling).toHaveBeenCalledBefore(mocks.baseCreate);
+    expect(insert).toHaveBeenCalledWith({ tenant: 'tenant-1', contract_line_id: 'line-1', service_id: 'usage-service' });
+    expect(ignore).toHaveBeenCalledOnce();
     expect(mocks.usageCreate).toHaveBeenCalledWith({
       config_id: 'config-1',
       unit_of_measure: 'item',

@@ -13,9 +13,11 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     tenantJoin: () => undefined,
     table: (table: string) => {
-      const rows = table.startsWith('service_catalog')
-        ? [{ service_id: 'svc-1', service_name: 'Seat', item_kind: 'service' }]
-        : [];
+      const rows = table.startsWith('contract_lines')
+        ? [{ contract_line_type: mocks.configurationType, contract_id: 'contract-1' }]
+        : table.startsWith('contracts')
+          ? [{ currency_code: 'USD' }]
+          : [];
       const builder: any = {
         where: () => builder,
         select: () => builder,
@@ -40,14 +42,22 @@ vi.mock('../src/lib/billing/seatRevisions', () => ({
 }));
 vi.mock('../src/lib/billing/pricing/loadCatalogUnitRates', () => ({ loadCatalogUnitRates: mocks.loadCatalogUnitRates }));
 vi.mock('../src/models/contractLineServiceHourlyConfig', () => ({ default: class {} }));
-vi.mock('../src/actions/contractLineServiceConfigurationActions', () => ({
-  getConfigurationsForPlan: async () => [
-    { config_id: 'config-1', service_id: 'svc-1', configuration_type: mocks.configurationType },
-  ],
-  getConfigurationWithDetails: async () => ({
-    baseConfig: {},
-    typeConfig: mocks.typeConfig,
-  }),
+vi.mock('../src/lib/billing/contractLineServiceRoster', () => ({
+  loadContractLineServiceRoster: async () => [{
+    service: { service_id: 'svc-1', service_name: 'Seat', item_kind: 'service', default_rate: 5000 },
+    configuration: { config_id: 'config-1', configuration_type: mocks.configurationType },
+    bucketConfiguration: null,
+    quantity: null,
+    memberRate: null,
+    effectiveHourlyRate: null,
+  }],
+}));
+vi.mock('../src/services/contractLineServiceConfigurationService', () => ({
+  ContractLineServiceConfigurationService: class {
+    async getConfigurationWithDetails() {
+      return { baseConfig: {}, typeConfig: mocks.typeConfig };
+    }
+  },
 }));
 
 import { getContractLineServicesWithConfigurations } from '../src/actions/contractLineServiceActions';

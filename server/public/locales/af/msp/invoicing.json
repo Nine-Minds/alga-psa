@@ -260,6 +260,7 @@
       "servicePeriodRange": "Dienstydperk: {{start}} tot {{end}}",
       "invoiceWindowRange": "Faktureringsvenster: {{start}} tot {{end}}"
     },
+    "fixedLineSkipped": "Nie gehef nie: {{lines}} begin faktureer op {{date}}, en hierdie tydperk is voor daardie datum.",
     "errors": {
       "title": "Foute het voorgekom tydens die finalisering van fakture:",
       "titleFinalize": "Foute het voorgekom tydens die finalisering van fakture:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Niks is gereed vir fakturering in hierdie venster nie. Reëls wat agterna gefaktureer word, kan eers ná die einde van hul dienstydperk gefaktureer word. Gaan die faktureringstydstip en die datums na.",
       "FIXED_LINE_RATE_UNRESOLVED": "Die reël vir ’n vaste fooi ({{lines}}) het geen tarief nie. Stel ’n tarief vir die kontrakreël in (of ’n prys vir die dienste in die kontrakgeldeenheid) en probeer weer.",
       "FIXED_LINE_NO_SERVICES": "Die reël vir ’n vaste fooi ({{lines}}) het ’n tarief, maar geen diens waarop dit gehef kan word nie. Voeg ’n diens by die kontrakreël en probeer weer.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} word nie vir hierdie tydperk gehef nie omdat die tydperk voor die begindatum {{date}} is. Niks anders is in hierdie venster verskuldig nie.",
       "SOURCE_ALREADY_BILLED": "Sommige gekose items kan nie meer gefaktureer word nie (reeds gefaktureer, nie goedgekeur nie of verwyder). Verfris en probeer weer.",
       "SOURCE_CHANGED": "’n Produk of diens teen ’n vaste tarief het verander of is reeds gefaktureer. Verfris die heffings en probeer weer.",
       "SOURCE_NOT_ELIGIBLE": "’n Gekose item is nie een van hierdie ondersteuningskaartjie se faktureerbare items nie of kom nie meer in aanmerking nie. Verfris en probeer weer.",

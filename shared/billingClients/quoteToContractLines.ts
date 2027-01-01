@@ -399,6 +399,7 @@ export async function insertQuoteContractLines(
         tenant,
         config_id: configId,
         hourly_rate: item.unit_price,
+        hourly_rate_explicit_zero: item.unit_price === 0,
         minimum_billable_time: 15,
         round_up_to_nearest: 15,
         created_at: nowIso,

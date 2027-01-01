@@ -48,6 +48,7 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
+import { billsOrdinaryUsage, selectMeteredMemberIds } from "@alga-psa/shared/billingClients/contractLineServiceConfigPolicy";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
@@ -63,6 +64,11 @@ import {
   splitAssumedMinutes,
   syntheticConfigId,
 } from "./syntheticActivity";
+import {
+  resolveScenarioHourlyPricing,
+  resolveScenarioUsagePricing,
+} from "./scenarioServicePricing";
+import { configuredScenarioServiceIds } from "./scenarioPoolCoverage";
 import {
   baselineFixedRateCents,
   isUnitPricingResolved,
@@ -102,6 +108,11 @@ export interface ScenarioChargeSourceInput {
   lineCycle: string;
   diagnostics: SimulationDiagnostic[];
   run: ScenarioRunState;
+  /**
+   * First day the line's repaired configuration bills, when this period's view
+   * of a Fixed line has no billable service solely because it starts later.
+   */
+  repairDeferredFrom?: string | null;
 }
 
 const isProductService = (service: ScenarioLineService): boolean =>
@@ -161,13 +172,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
   }
 
   async configuredServiceIds(): Promise<string[]> {
-    return Array.from(
-      new Set(
-        this.input.line.services
-          .filter((service) => !isProductService(service))
-          .map((service) => service.service_id),
-      ),
-    );
+    return Array.from(configuredScenarioServiceIds(this.input.line));
   }
 
   async configuredServices(): Promise<ConfiguredService[] | null> {
@@ -506,7 +511,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
   /* -------------------------------------------------------------- */
 
   async fixed(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"fixed"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle, currencyCode } = this.input;
     const fixedServices = line.services.filter(
       (service) => !isProductService(service) && isFixed(service),
     );
@@ -579,9 +584,14 @@ export class ScenarioChargeSource implements ContractChargeSource {
       timing,
     );
 
+    const repairDeferredFrom =
+      planServices.length === 0 && !fallbackService ? (this.input.repairDeferredFrom ?? null) : null;
+    if (repairDeferredFrom) this.reportRepairNotInEffect(repairDeferredFrom);
+
     return {
       facts: {
         kind: "fixed",
+        ...(repairDeferredFrom ? { repairDeferredFrom } : {}),
         line: lineFacts,
         client: { clientId: client.client_id, isTaxExempt: client.is_tax_exempt },
         billingPeriod,
@@ -638,7 +648,8 @@ export class ScenarioChargeSource implements ContractChargeSource {
     );
     const timeEntries = [] as Array<ReturnType<typeof buildSyntheticTimeEntry>>;
 
-    for (const service of hourlyServices) {
+    for (const member of hourlyServices) {
+      const service = resolveScenarioHourlyPricing(member, timing.servicePeriodStart);
       // The full assumed demand: what the blocks cover is subtracted by the
       // resolver from prepaidCoverage(), the same rule the engine's draws use.
       const assumedHours = resolveAssumedQuantity(
@@ -723,15 +734,25 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
-  // LEVERAGE: pattern usage-pooled-exclusion — neither source excludes pool-absorbed usage from the plain usage charge the way hourly excludes pooled time (PooledTimeExclusion is hourly-only); a Usage-line pool and its plain usage charge can both bill.
-  async usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
+  async usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[]): Promise<SuppliedCharge<"usage"> | null> {
+    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
+      this.input;
     const periodIndex = this.input.periodIndex;
-    const usageServices = line.services.filter(
-      (service) =>
-        !isProductService(service) &&
-        service.configuration.configuration_type === "Usage",
-    );
+    const pooled = new Set(pooledServiceIds);
+    const services = line.services.filter((service) => !isProductService(service));
+    const fallbackEligible = new Set(selectMeteredMemberIds(
+      "Usage",
+      services.map((service) => service.service_id),
+      services.filter((service) => !service.usage_membership_fallback && !service.bucket_membership_only).map((service) => ({
+        serviceId: service.service_id,
+        baseConfig: service.configuration,
+      })),
+    ));
+    const usageServices = services
+      .filter((service) => service.configuration.configuration_type === "Usage" &&
+        (!service.usage_membership_fallback || fallbackEligible.has(service.service_id)) &&
+        billsOrdinaryUsage(!service.usage_membership_fallback, pooled.has(service.service_id)))
+      .map((service) => resolveScenarioUsagePricing(service, timing.servicePeriodStart));
     const usageRecords = [] as Array<ReturnType<typeof buildSyntheticUsageRecord>>;
 
     for (const service of usageServices) {
@@ -752,7 +773,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     }
     if (usageRecords.length === 0) return null;
 
-    const configs = buildUsageServiceConfigMap(line);
+    const configs = buildUsageServiceConfigMap({ ...line, services: usageServices });
     return {
       facts: {
         kind: "usage",
@@ -814,6 +835,21 @@ export class ScenarioChargeSource implements ContractChargeSource {
    * zero. Consecutive unpriced periods extend one warning. The warnings live in
    * the shared diagnostics because a source covers only one invoice window.
    */
+  /** Said once per line: the fee is not charged because the period is before the repair start date. */
+  private reportRepairNotInEffect(effectiveFrom: string): void {
+    const { line, diagnostics } = this.input;
+    const messageKey = "contractSimulator.diagnostics.repairNotInEffect";
+    if (diagnostics.some((d) => d.line_key === line.key && d.message_key === messageKey)) return;
+    diagnostics.push({
+      severity: "info",
+      line_key: line.key,
+      line_name: line.contract_line_name,
+      message: `${line.contract_line_name} is not charged for periods before ${effectiveFrom}, when its repaired service settings start.`,
+      message_key: messageKey,
+      message_params: { lineName: line.contract_line_name, date: effectiveFrom },
+    });
+  }
+
   private reportUnpriced(service: ScenarioLineService, timing: ResolvedBillingTiming): void {
     const { line, diagnostics, currencyCode } = this.input;
     const messageKey = "contractSimulator.diagnostics.missingPrice";

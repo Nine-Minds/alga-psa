@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React, { useMemo, useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type {
   ScenarioLine,
@@ -8,9 +9,15 @@ import type {
   ScenarioPricingSchedule,
   ScenarioDiscount,
   IBillingCharge,
+  ContractScenario,
+  SimulationDiagnostic,
 } from "@alga-psa/types";
 import ScenarioPanel from "@ee/components/billing/simulator/ScenarioPanel";
 import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
+import type { ResolvedBillingTiming } from "@alga-psa/billing/lib/billing/domain";
+import { calculateNormalizedContractCharge } from "@alga-psa/billing/lib/billing/domain/calculateContractCharge";
+import { ScenarioChargeSource, createScenarioRunState } from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { assumptionKey, setHourlyCustomRate, setUsageCustomRate } from "@ee/lib/billing/simulator/syntheticActivity";
 import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
@@ -143,8 +150,11 @@ function Harness({
         candidate.configuration.configuration_type === configurationType,
     );
     if (service?.configuration.configuration_type === "Usage") {
-      service.configuration.base_rate = cents;
+      setUsageCustomRate(service, cents);
+    } else if (service?.configuration.configuration_type === "Hourly") {
+      setHourlyCustomRate(service, cents);
     }
+    onLines?.(next);
     setLines(next);
   };
   return (
@@ -193,7 +203,183 @@ function Harness({
   );
 }
 
+async function priceEditedLine(line: ScenarioLine, currencyCode: string, start = "2026-08-01") {
+  const diagnostics: SimulationDiagnostic[] = [];
+  const end = start === "2026-08-01" ? "2026-09-01" : "2026-10-01";
+  const timing: ResolvedBillingTiming = {
+    duePosition: "arrears", servicePeriodStart: start, servicePeriodEnd: end,
+    servicePeriodStartExclusive: start, servicePeriodEndExclusive: end, coverageRatio: 1,
+  };
+  const scenario: ContractScenario = {
+    scenario_id: "rate-editor", name: "Rate editor", contract_id: "contract",
+    is_system_managed_default: false,
+    invoice_schedule: { billing_cycle: "monthly", anchor: { day_of_month: 1, month_of_year: null, day_of_week: null, reference_date: null } },
+    client_binding: { kind: "client", client_id: "client", client_name: "Client" },
+    billing_frequency: "monthly", currency_code: currencyCode,
+    contract_start_date: start, contract_end_date: null, lines: [line], pricing_schedules: [],
+    assumptions: { [assumptionKey(line.key, line.services[0].service_id)]: { flat: 3 } },
+    horizon: { start_date: start, period_count: 1 },
+  };
+  const source = new ScenarioChargeSource({
+    scenario, line, diagnostics, currencyCode, periodIndex: 0,
+    lineCycle: "monthly", run: createScenarioRunState(), timings: { line: timing },
+    lineFacts: {
+      tenantId: "tenant", clientId: "client", clientContractLineId: line.key,
+      contractLineId: line.key, contractLineType: line.contract_line_type, currencyCode,
+    },
+    client: { client_id: "client" },
+    billingPeriod: { tenant: "tenant", startDate: start, endDate: end },
+    taxPorts: {
+      getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
+      getLocationTaxRegionCode: () => null,
+      getClientDefaultTaxRegionCode: () => null,
+      isTaxExemptForProfile: () => true,
+      calculateTax: () => ({ taxRate: 0, taxAmount: 0 }),
+    },
+  });
+  const supplied = line.contract_line_type === "Hourly"
+    ? await source.hourly(timing, null)
+    : await source.usage(timing, []);
+  const charges = supplied
+    ? calculateNormalizedContractCharge(supplied.facts, "simulate", supplied.taxContext).charges
+    : [];
+  return { charges, diagnostics };
+}
+
+function editServiceRate(label: string, value: string, initialValue?: string) {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: label });
+  if (initialValue !== undefined) expect(input.value).toBe(initialValue);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+}
+
 describe("contract simulator ScenarioPanel", () => {
+  it.each([200, null])("inherits a dated Usage catalog rate of %s after entering zero", async (rate) => {
+    let line: ScenarioLine = {
+      ...initialLine,
+      services: [{
+        ...usageService,
+        default_rate: rate,
+        usage_catalog_prices: [
+          { effective_date: "2026-09-01", rate },
+          { effective_date: "2026-08-01", rate: 200 },
+        ],
+      }],
+    };
+    render(<Harness initialLines={[line]} onLines={([edited]) => { line = edited; }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Usage plan/ }));
+    editServiceRate("Usage rate", "0", "2.50");
+    expect(line.services[0].custom_rate).toBeNull();
+    expect(screen.getByRole("button", { name: "Usage rate" }))
+      .toHaveTextContent(rate === null ? "N/A" : "$2.00");
+    expect((await priceEditedLine(line, "USD")).charges).toEqual([
+      expect.objectContaining({ rate: 200, total: 600 }),
+    ]);
+    const september = await priceEditedLine(line, "USD", "2026-09-01");
+    if (rate === null) {
+      expect(september.charges).toEqual([]);
+      expect(september.diagnostics).toEqual([
+        expect.objectContaining({ message: expect.stringContaining("has no USD usage rate") }),
+      ]);
+    } else {
+      expect(september.charges).toEqual([expect.objectContaining({ rate: 200, total: 600 })]);
+    }
+  });
+
+  it("clears a saved hourly override and its base override, while preserving explicit zero", async () => {
+    const savedLine: ScenarioLine = {
+      ...initialLine,
+      contract_line_name: "Hourly plan",
+      contract_line_type: "Hourly",
+      services: [{
+        ...usageService,
+        custom_rate: 7500,
+        configuration_custom_rate: 7500,
+        default_rate: 15000,
+        hourly_catalog_prices: [
+          { effective_date: "2026-09-01", rate: 15000 },
+          { effective_date: "2026-08-01", rate: 12500 },
+        ],
+        configuration: {
+          configuration_type: "Hourly",
+          hourly_rate: 10000,
+          minimum_billable_time: 0,
+          round_up_to_nearest: 0,
+          user_type_rates: [],
+        },
+      }],
+    };
+    let line = savedLine;
+    const ratesAndTotals = async () => {
+      const results = await Promise.all(
+        ["2026-08-01", "2026-09-01"].map((start) => priceEditedLine(line, "USD", start)),
+      );
+      return results.map(({ charges }) => charges.map(({ rate, total }) => [rate, total]));
+    };
+    render(<Harness initialLines={[savedLine]} onLines={([edited]) => { line = edited; }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Hourly plan/ }));
+    expect(await ratesAndTotals()).toEqual([[[10000, 30000]], [[10000, 30000]]]);
+
+    editServiceRate("Hourly rate", "", "100.00");
+    expect(await ratesAndTotals()).toEqual([[[12500, 37500]], [[15000, 45000]]]);
+    expect(line.services[0]).toMatchObject({
+      custom_rate: null,
+      configuration_custom_rate: null,
+      configuration: { hourly_rate: null },
+    });
+    expect(screen.getByRole("button", { name: "Hourly rate" })).toHaveTextContent("$150.00");
+
+    editServiceRate("Hourly rate", "0", "150.00");
+    expect(screen.getByRole("button", { name: "Hourly rate" })).toHaveTextContent("$0.00");
+    expect(await ratesAndTotals()).toEqual([[[0, 0]], [[0, 0]]]);
+    expect(savedLine.services[0]).toMatchObject({
+      custom_rate: 7500,
+      configuration_custom_rate: 7500,
+      configuration: { hourly_rate: 10000 },
+    });
+  });
+
+  it.each(["Hourly", "Usage"] as const)("prices and clears a JPY %s edit in whole yen", async (type) => {
+    let line: ScenarioLine = {
+      ...initialLine, contract_line_type: type,
+      services: [{
+        ...usageService, custom_rate: null, configuration_custom_rate: null, default_rate: 200,
+        ...(type === "Hourly"
+          ? {
+              hourly_catalog_prices: [
+                { effective_date: "2026-09-01", rate: 300 },
+                { effective_date: "2026-08-01", rate: 200 },
+              ],
+              configuration: {
+                configuration_type: "Hourly", hourly_rate: null,
+                minimum_billable_time: 0, round_up_to_nearest: 0, user_type_rates: [],
+              },
+            }
+          : {
+              usage_catalog_prices: [
+                { effective_date: "2026-09-01", rate: 300 },
+                { effective_date: "2026-08-01", rate: 200 },
+              ],
+            }),
+      }],
+    };
+    render(<Harness currencyCode="JPY" initialLines={[line]} onLines={([edited]) => { line = edited; }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Usage plan/ }));
+    const label = `${type} rate`;
+    editServiceRate(label, "125", "200");
+    expect(screen.getByRole("button", { name: label })).toHaveTextContent("¥125");
+    expect((await priceEditedLine(line, "JPY")).charges).toEqual([
+      expect.objectContaining({ rate: 125, total: 375 }),
+    ]);
+
+    editServiceRate(label, "", "125");
+    expect(screen.getByRole("button", { name: label })).toHaveTextContent("¥200");
+    const rates = await Promise.all(["2026-08-01", "2026-09-01"].map((start) => priceEditedLine(line, "JPY", start)));
+    expect(rates.map(({ charges }) => charges.map(({ rate, total }) => [rate, total])))
+      .toEqual([[[200, 600]], [[300, 900]]]);
+  });
+
   it("carries the catalog unit onto a service added in the simulator", () => {
     let lines: ScenarioLine[] = [];
     render(

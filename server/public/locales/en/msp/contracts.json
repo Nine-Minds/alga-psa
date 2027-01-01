@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} services",
     "serviceCountSingle": "{{count}} service",
     "services": {
+      "unknown": "Unknown service",
       "empty": "No services configured for this contract line.",
       "hourlyRate": "Hourly rate",
       "quantity": "Quantity",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Share of line fee",
       "title": "Services ({{count}})",
       "typeLabel": "{{type}} service",
+      "usagePoolOnly": "Usage, billed as recorded unless a pool covers it",
       "unitOfMeasure": "Unit of measure",
       "unitPlaceholder": "unit",
       "unitRate": "Unit rate",
@@ -719,7 +721,8 @@
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
       "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
-      "upcomingRate": "{{rate}} starts {{date}}"
+      "upcomingRate": "{{rate}} starts {{date}}",
+      "repairStartsFrom": "Charged from the first billing period that starts on or after {{date}}. Earlier periods keep their previous charges."
     },
     "title": "Contract lines",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Enter the hourly rate",
       "hourlyRate": "Hourly rate",
       "hourlyRatePerHour": "{{rate}}/hour",
+      "inheritPublishedHourlyRate": "Leave blank to use the catalog price of {{rate}}/hour.",
+      "hourlyRateRequiredForServices": "Enter an hourly rate for {{services}} or publish a current {{currency}} catalog price.",
+      "catalogLookupPending": "Checking published hourly catalog prices…",
+      "catalogLookupFailed": "Hourly catalog prices could not be verified. Enter an explicit rate or reopen the wizard to try again.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Hourly services",
       "selectServicePlaceholder": "Select a service",
       "serviceItem": "Service {{index}}",
@@ -2670,6 +2678,7 @@
       "missingUsageRate": "{{serviceName}} has no {{currencyCode}} usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
       "missingProductPrice": "{{serviceName}} has no {{currencyCode}} product price. Add a catalog or service rate to include it.",
       "missingLicensePrice": "{{serviceName}} has no {{currencyCode}} license price. Add a catalog or service rate to include it.",
+      "repairNotInEffect": "{{lineName}} is not charged for periods before {{date}}, when its repaired service settings start.",
       "unnamedLine": "Contract line"
     },
     "explanation": {
@@ -2844,6 +2853,7 @@
       "overageRate": "Overage rate",
       "serviceBaseRate": "Service base rate",
       "rateOverriddenByLine": "Rate replaced by recurring line price",
+      "rateVariesByServicePeriod": "Varies by service period",
       "fromServiceRates": "From service rates",
       "proration": "proration",
       "removeAdjustment": "Remove adjustment",

@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} diensten",
     "serviceCountSingle": "{{count}} dienst",
     "services": {
+      "unknown": "Onbekende service",
       "empty": "Geen services geconfigureerd voor deze contractregel.",
       "hourlyRate": "Uurtarief",
       "quantity": "Hoeveelheid",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Aandeel in het regeltarief",
       "title": "Services ({{count}})",
       "typeLabel": "{{type}}-service",
+      "usagePoolOnly": "Gebruik, gefactureerd zoals vastgelegd tenzij een bundel het dekt",
       "unitOfMeasure": "Meeteenheid",
       "unitPlaceholder": "eenheid",
       "unitRate": "Tarief per eenheid",
@@ -719,7 +721,8 @@
       "recurringUnits": "Terugkerende plaatsen/eenheden",
       "semanticsEffectiveFrom": "Wijzigingen in prijzen en meting van de service gelden vanaf",
       "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle.",
-      "upcomingRate": "{{rate}} gaat in op {{date}}"
+      "upcomingRate": "{{rate}} gaat in op {{date}}",
+      "repairStartsFrom": "Wordt in rekening gebracht vanaf de eerste factureringsperiode die op of na {{date}} begint. Eerdere periodes behouden hun eerdere kosten."
     },
     "title": "Contractregels",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Voer het uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
+      "inheritPublishedHourlyRate": "Laat dit veld leeg om de catalogusprijs van {{rate}} per uur te gebruiken.",
+      "hourlyRateRequiredForServices": "Voer een uurtarief voor {{services}} in of publiceer een actuele catalogusprijs in {{currency}}.",
+      "catalogLookupPending": "Gepubliceerde catalogusuurtarieven worden gecontroleerd…",
+      "catalogLookupFailed": "De catalogusuurtarieven konden niet worden gecontroleerd. Voer een tarief in of open de wizard opnieuw.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Uurservices",
       "selectServicePlaceholder": "Selecteer een service",
       "serviceItem": "Service {{index}}",
@@ -2645,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} heeft geen verbruikstarief in {{currencyCode}}, daarom wordt de activiteit weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingProductPrice": "{{serviceName}} heeft geen productprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingLicensePrice": "{{serviceName}} heeft geen licentieprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "repairNotInEffect": "{{lineName}} wordt niet in rekening gebracht voor periodes vóór {{date}}, wanneer de herstelde service-instellingen ingaan.",
       "unnamedLine": "Contractregel"
     },
     "emptyScenario": {
@@ -2843,6 +2852,7 @@
       "productUnitPrice": "Stukprijs",
       "proration": "verrekening naar rato",
       "rateOverriddenByLine": "Tarief vervangen door de terugkerende lijnprijs",
+      "rateVariesByServicePeriod": "Verschilt per serviceperiode",
       "recurringLinePrice": "Terugkerende lijnprijs",
       "removeAdjustment": "Correctie verwijderen",
       "removeDiscount": "Korting verwijderen",

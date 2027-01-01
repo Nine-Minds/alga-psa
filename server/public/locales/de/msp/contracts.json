@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} Services",
     "serviceCountSingle": "{{count}} Service",
     "services": {
+      "unknown": "Unbekannter Service",
       "empty": "Keine Services für diese Vertragslinie konfiguriert.",
       "hourlyRate": "Stundensatz",
       "quantity": "Menge",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Anteil am Positionspreis",
       "title": "Dienste ({{count}})",
       "typeLabel": "{{type}}-Service",
+      "usagePoolOnly": "Nutzung, wie erfasst abgerechnet, sofern kein Kontingent sie abdeckt",
       "unitOfMeasure": "Maßeinheit",
       "unitPlaceholder": "Einheit",
       "unitRate": "Einheitstarif",
@@ -719,7 +721,8 @@
       "recurringUnits": "Wiederkehrende Plätze/Einheiten",
       "semanticsEffectiveFrom": "Preis- und Messänderungen des Dienstes wirksam ab",
       "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen.",
-      "upcomingRate": "{{rate}} gilt ab {{date}}"
+      "upcomingRate": "{{rate}} gilt ab {{date}}",
+      "repairStartsFrom": "Wird ab der ersten Abrechnungsperiode berechnet, die am oder nach dem {{date}} beginnt. Frühere Perioden behalten ihre bisherigen Gebühren."
     },
     "title": "Vertragslinien",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Stundensatz eingeben",
       "hourlyRate": "Stundensatz",
       "hourlyRatePerHour": "{{rate}}/Stunde",
+      "inheritPublishedHourlyRate": "Leer lassen, um den Katalogpreis von {{rate}} pro Stunde zu verwenden.",
+      "hourlyRateRequiredForServices": "Geben Sie einen Stundensatz für {{services}} ein oder veröffentlichen Sie einen aktuellen Katalogpreis in {{currency}}.",
+      "catalogLookupPending": "Veröffentlichte Katalogstundensätze werden geprüft…",
+      "catalogLookupFailed": "Die Katalogstundensätze konnten nicht geprüft werden. Geben Sie einen Satz ein oder öffnen Sie den Assistenten erneut.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Stunden-Services",
       "selectServicePlaceholder": "Service auswählen",
       "serviceItem": "Dienst {{index}}",
@@ -2645,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} hat keinen Nutzungssatz in {{currencyCode}}, daher wird die zugehörige Aktivität ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingProductPrice": "{{serviceName}} hat keinen Produktpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingLicensePrice": "{{serviceName}} hat keinen Lizenzpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "repairNotInEffect": "{{lineName}} wird für Zeiträume vor {{date}} nicht berechnet, dem Start der korrigierten Leistungseinstellungen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {
@@ -2843,6 +2852,7 @@
       "productUnitPrice": "Stückpreis",
       "proration": "anteilige Berechnung",
       "rateOverriddenByLine": "Preis durch wiederkehrenden Linienpreis ersetzt",
+      "rateVariesByServicePeriod": "Je Leistungszeitraum unterschiedlich",
       "recurringLinePrice": "Wiederkehrender Linienpreis",
       "removeAdjustment": "Korrektur entfernen",
       "removeDiscount": "Rabatt entfernen",

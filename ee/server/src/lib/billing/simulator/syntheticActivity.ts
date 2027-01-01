@@ -14,7 +14,6 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
-import { scenarioUsageRateCents } from './scenarioUnitPricing';
 import type {
   HourlyServiceConfigEntry,
   TimeEntryComputeRow,
@@ -99,8 +98,6 @@ export function buildSyntheticTimeEntry(
         `for service ${service.service_id} on line ${line.key}`,
     );
   }
-  const hourly = expectHourlyConfig(service);
-
   const start = new Date(
     `${toISODate(toPlainDate(servicePeriodStart))}T00:00:00Z`,
   );
@@ -116,7 +113,7 @@ export function buildSyntheticTimeEntry(
     service_id: service.service_id,
     service_name: service.service_name,
     tax_rate_id: service.tax_rate_id,
-    custom_rate: hourly.hourly_rate ?? service.custom_rate ?? null,
+    custom_rate: hourlyCustomRate(service),
     currency_rate: service.default_rate,
     billable_duration: input.billableMinutes ?? assumedHours * 60,
   };
@@ -142,7 +139,7 @@ export function buildHourlyServiceConfigMap(
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        hourly_rate: hourly.hourly_rate ?? 0,
+        hourly_rate: hourly.hourly_rate,
         minimum_billable_time: hourly.minimum_billable_time ?? 0,
         round_up_to_nearest: hourly.round_up_to_nearest ?? 0,
       },
@@ -189,7 +186,7 @@ export function buildUsageServiceConfigMap(
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        custom_rate: scenarioUsageRateCents(service),
+        custom_rate: usageCustomRate(service),
         minimum_usage: usage.minimum_usage,
         enable_tiered_pricing: usage.enable_tiered_pricing,
       },
@@ -199,10 +196,47 @@ export function buildUsageServiceConfigMap(
   return configMap;
 }
 
+export function usageCustomRate(service: ScenarioLineService): number | null {
+  const usage = expectUsageConfig(service);
+  // Live billing uses the base configuration override. The typed base rate
+  // remains available to draft/template scenarios that author amounts there.
+  // Billing reads only the configuration's own override, so a snapshot that
+  // states it (even as null) is authoritative over the service row.
+  const rate = service.configuration_custom_rate !== undefined
+    ? service.configuration_custom_rate
+    : service.usage_catalog_prices ? service.custom_rate : service.custom_rate ?? usage.base_rate;
+  // Live Usage treats a zero override as catalog inheritance.
+  return rate || null;
+}
+
+export function setUsageCustomRate(service: ScenarioLineService, rate: number | null): void {
+  const usage = expectUsageConfig(service);
+  service.custom_rate = rate || null;
+  service.configuration_custom_rate = rate || null;
+  usage.base_rate = null;
+  for (const revision of usage.pricing_revisions ?? []) {
+    delete revision.custom_rate;
+    delete revision.terms.base_rate;
+  }
+}
+
+export function hourlyCustomRate(service: ScenarioLineService): number | null {
+  return expectHourlyConfig(service).hourly_rate ?? service.custom_rate ?? null;
+}
+
+export function setHourlyCustomRate(service: ScenarioLineService, rate: number | null): void {
+  expectHourlyConfig(service).hourly_rate = rate;
+  if (rate === null) {
+    // Lines clears the base configuration override along with the hourly rate.
+    service.custom_rate = null;
+    service.configuration_custom_rate = null;
+  }
+}
+
 export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
   const usage = expectUsageConfig(service);
   return (
-    scenarioUsageRateCents(service) != null ||
+    Boolean(usageCustomRate(service)) ||
     service.default_rate != null ||
     (usage.enable_tiered_pricing && usage.tiers.length > 0)
   );
@@ -214,12 +248,7 @@ export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
  * and surfaces a diagnostic instead of aborting the whole timeline.
  */
 export function hasResolvableHourlyRate(service: ScenarioLineService): boolean {
-  const hourly = expectHourlyConfig(service);
-  return (
-    hourly.hourly_rate != null ||
-    service.custom_rate != null ||
-    service.default_rate != null
-  );
+  return hourlyCustomRate(service) != null || service.default_rate != null;
 }
 
 function expectHourlyConfig(service: ScenarioLineService): ScenarioHourlyConfig {

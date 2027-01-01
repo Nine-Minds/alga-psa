@@ -36,7 +36,7 @@ import {
 } from '@alga-psa/billing/actions/recurringBillingRunActions';
 import { repairAllRecurringServicePeriodsForTenant } from '@alga-psa/billing/actions/recurringServicePeriodActions';
 import { upsertUsagePeriodTotal } from '@alga-psa/billing/actions/usagePeriodTotalActions';
-import { WasmInvoiceViewModel, type PreviewInvoiceResponse, type IUsageServicePeriodStatus, type RecurringInvoiceFailureCode } from '@alga-psa/types';
+import { WasmInvoiceViewModel, type PreviewInvoiceResponse, type IUsageServicePeriodStatus, type IFixedLineSkip, type RecurringInvoiceFailureCode } from '@alga-psa/types';
 import {
   getRecurringInvoiceHistoryPaginated,
   reverseRecurringInvoice,
@@ -54,6 +54,7 @@ import { LateHourlyTimeNotices } from './LateHourlyTimeNotices';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -763,6 +764,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       data: WasmInvoiceViewModel;
       selectorInputs: IRecurringDueSelectionInput[];
       usageServicePeriodStatuses?: IUsageServicePeriodStatus[];
+      fixedLineSkips?: IFixedLineSkip[];
       expectedUsagePeriodTotals?: IExpectedUsagePeriodTotal[];
       expectedRecurringPricingSources?: IExpectedRecurringPricingSource[];
       billingEmailWarning?: InvoiceBillingEmailWarning;
@@ -1705,7 +1707,20 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     }
   }, []);
 
-  const hasCreatedInvoice = (result: { invoicesCreated: number }, fromPreview = false): boolean => {
+  /** Says why a Fixed line is missing: it is not charged because the period is before its start date. */
+  const fixedLineSkipText = (skips: IFixedLineSkip[]): string => {
+    const lines = Array.from(new Map(skips.map((skip) => [skip.contractLineId, skip])).values());
+    return t('automaticInvoices.fixedLineSkipped', {
+      lines: lines.map((skip) => skip.contractLineName).join(', '),
+      date: formatDate(lines.map((skip) => skip.effectiveFrom).sort()[0], { timeZone: 'UTC', dateStyle: 'medium' }),
+      defaultValue: 'Not charged: {{lines}} starts billing on {{date}}, and this period is before that date.',
+    });
+  };
+
+  const hasCreatedInvoice = (result: { invoicesCreated: number; fixedLineSkips?: IFixedLineSkip[] }, fromPreview = false): boolean => {
+    if (result.fixedLineSkips && result.fixedLineSkips.length > 0) {
+      toast(fixedLineSkipText(result.fixedLineSkips));
+    }
     if (result.invoicesCreated > 0) return true;
     setErrors({ [fromPreview ? 'preview' : 'generation']: t('automaticInvoices.errors.noInvoicesCreated', {
       defaultValue: 'No invoice was created. Refresh the list and check whether this period was already invoiced or has nothing to bill.',
@@ -3484,6 +3499,18 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           defaultValue: `${previewEntry.billingEmailWarning.params.clientName} has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location.`,
                         })}
                       </AlertDescription>
+                    </Alert>
+                  )}
+                  {(previewEntry.fixedLineSkips?.length ?? 0) > 0 && (
+                    // A Fixed line whose repaired service settings start later
+                    // adds no charge to this period. Said here so a missing
+                    // line is never a surprise.
+                    <Alert
+                      id={`preview-fixed-line-skipped-${previewEntry.previewGroupKey}`}
+                      variant="info"
+                      data-testid={`preview-fixed-line-skipped-${previewEntry.previewGroupKey}`}
+                    >
+                      <AlertDescription>{fixedLineSkipText(previewEntry.fixedLineSkips ?? [])}</AlertDescription>
                     </Alert>
                   )}
                   {(previewEntry.usageServicePeriodStatuses?.length ?? 0) > 0 && (() => {

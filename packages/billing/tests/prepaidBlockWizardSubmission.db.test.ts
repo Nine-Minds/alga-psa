@@ -151,6 +151,46 @@ describe.runIf(enabled)('Prepaid Block lines in the contract and template wizard
     expect(issuances.map((r) => [r.trigger_kind, r.status])).toEqual([['contract_start', 'scheduled']]);
   });
 
+  it('resumes and rebuilds pool-only Usage with its inherited rate and pool', async () => {
+    const submission = clientSubmission({
+      usage_services: [{ service_id: svcA, unit_rate: 200 }, { service_id: svcB, unit_rate: 400 }],
+    });
+    const initial = await wizard.createClientContractFromWizard(submission, { isDraft: true });
+    expect(messageOf(initial)).toBe('');
+    contractIds.push(initial.contract_id);
+    const lineId = initial.contract_line_id;
+    const poolId = uuidv4();
+    const identity = { tenant, contract_line_id: lineId, service_id: svcB };
+    const coverage = await db('contract_line_service_configuration').where(identity).first();
+    await db('contract_line_service_configuration').where(identity).update({ usage_pool_only: true, custom_rate: null });
+    await db('contract_line_service_usage_config').where({ tenant, config_id: coverage.config_id }).update({ base_rate: null });
+    await db('contract_line_buckets').insert({
+      tenant, contract_line_id: lineId, bucket_id: poolId, total_minutes: 2, overage_rate: 100,
+      billing_period: 'monthly', allow_rollover: false, covers_all_services: false,
+    });
+    await db('contract_line_bucket_services').insert({ ...identity, bucket_id: poolId, burn_multiplier: 1 });
+    const draft = await wizard.getDraftContractForResume(initial.contract_id);
+    expect(messageOf(draft)).toBe('');
+    expect(draft.usage_services.find((service: { service_id: string }) => service.service_id === svcB))
+      .toMatchObject({ unit_rate: undefined, source_contract_line_id: lineId });
+    const saved = await wizard.createClientContractFromWizard({
+      ...submission, ...draft, contract_id: initial.contract_id,
+    }, { isDraft: true });
+    expect(messageOf(saved)).toBe('');
+    const memberships = await db('contract_line_services')
+      .where({ tenant, contract_line_id: saved.contract_line_id }).pluck('service_id');
+    expect(memberships.sort()).toEqual([svcA, svcB].sort());
+    const repaired = await db('contract_line_service_configuration')
+      .where({ ...identity, contract_line_id: saved.contract_line_id }).first();
+    expect(repaired).toMatchObject({ configuration_type: 'Usage', usage_pool_only: true, custom_rate: null });
+    expect(await db('contract_line_service_usage_config').where({ tenant, config_id: repaired.config_id }).first())
+      .toMatchObject({ base_rate: null });
+    const pool = await db('contract_line_buckets').where({ tenant, contract_line_id: saved.contract_line_id }).first();
+    expect([Number(pool.total_minutes), Number(pool.overage_rate)]).toEqual([2, 100]);
+    expect(await db('contract_line_bucket_services').where({ tenant, bucket_id: pool.bucket_id }).pluck('service_id'))
+      .toEqual([svcB]);
+  });
+
   it('locks billing before clearing an existing draft and rebuilding its services', async () => {
     const submission = clientSubmission({ hourly_services: [{ service_id: svcA, hourly_rate: 12000 }] });
     const draft = await wizard.createClientContractFromWizard(submission, { isDraft: true });

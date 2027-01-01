@@ -9,6 +9,15 @@ export interface IContractLineServiceConfiguration extends TenantEntity {
   contract_line_id: string;
   service_id: string;
   configuration_type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
+  /** Usage settings that retain membership fallback and defer to an applicable pool. */
+  usage_pool_only?: boolean;
+  /** Membership on a legacy Bucket line with terms owned by line pools. */
+  bucket_membership_only?: boolean;
+  /**
+   * Set when the contract line service repair created this row: the day the
+   * repair ran (`YYYY-MM-DD`). Read it only through `shared/billingClients/repairCutover`.
+   */
+  repair_effective_from?: string | null;
   custom_rate?: number | null;
   quantity?: number;
   instance_name?: string;
@@ -88,7 +97,8 @@ export interface IContractLineServiceFixedConfig extends TenantEntity {
  */
 export interface IContractLineServiceHourlyConfig extends TenantEntity {
   config_id: string;
-  hourly_rate: number; // Added
+  hourly_rate: number | null; // Null inherits the contract-currency catalog price
+  hourly_rate_explicit_zero?: boolean;
   minimum_billable_time: number;
   round_up_to_nearest: number;
   // Removed contract-line-wide fields: enable_overtime, overtime_rate, overtime_threshold, enable_after_hours_rate, after_hours_multiplier

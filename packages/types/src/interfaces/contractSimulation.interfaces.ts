@@ -88,6 +88,12 @@ export interface ScenarioUsageConfig extends ScenarioPoolRef {
   /** Cents per unit. */
   base_rate: number | null;
   tiers: ScenarioRateTier[];
+  /** Saved Usage pricing changes, latest service-period boundary first. */
+  pricing_revisions?: Array<{
+    effective_date: string;
+    custom_rate?: number | null;
+    terms: Partial<Pick<ScenarioUsageConfig, "unit_of_measure" | "minimum_usage" | "enable_tiered_pricing" | "base_rate" | "tiers">>;
+  }>;
 }
 
 export interface ScenarioBucketConfig extends ScenarioPoolRef {
@@ -118,6 +124,20 @@ export interface ScenarioLineService {
   default_rate: number | null;
   /** Currency-agnostic legacy catalog rate, retained for display/audit only. */
   legacy_default_rate?: number | null;
+  /** Published hourly catalog history, latest date first. Null marks a retirement. */
+  hourly_catalog_prices?: Array<{ effective_date: string; rate: number | null }>;
+  /** Published Usage catalog history for a live member, latest date first. Null marks a retirement. */
+  usage_catalog_prices?: ScenarioLineService['hourly_catalog_prices'];
+  /** A synthesized live Usage member without a typed Usage configuration. */
+  usage_membership_fallback?: boolean;
+  /**
+   * A synthesized live Hourly member with no Hourly configuration. Billing
+   * bills it from membership and no catch-all pool covers it until a
+   * configuration exists.
+   */
+  hourly_membership_fallback?: boolean;
+  /** Legacy Bucket member whose allowance and coverage live entirely on the line pools. */
+  bucket_membership_only?: boolean;
   service_quantity?: number | null;
   service_custom_rate?: number | null;
   configuration_quantity?: number | null;
@@ -254,7 +274,7 @@ export interface ScenarioLine {
   start_date?: ISO8601String | null;
   end_date?: ISO8601String | null;
   contract_line_name: string;
-  contract_line_type: "Fixed" | "Hourly" | "Usage";
+  contract_line_type: "Fixed" | "Hourly" | "Usage" | "Bucket";
   billing_frequency: string;
   billing_timing: "arrears" | "advance";
   cadence_owner: CadenceOwner;
@@ -284,7 +304,29 @@ export interface ScenarioLine {
   prepaid_block?: ScenarioPrepaidBlockConfig | null;
   services: ScenarioLineService[];
   /** Line-owned pools; see ScenarioPool. */
+  /** On legacy Bucket lines, a defined list is the complete pool inventory. */
   pools?: ScenarioPool[];
+  /**
+   * The line as billing saw it before each contract line service repair started,
+   * by ascending repair start day (`YYYY-MM-DD`). A billing period that starts
+   * before a repair's start day is simulated on the first view whose `before`
+   * is later than it; choose through `selectRepairView` in
+   * `@alga-psa/shared/billingClients/repairCutover`, never by comparing dates.
+   * Absent when no repaired configuration exists.
+   */
+  repair_views?: Array<{
+    before: string;
+    view: {
+      services: ScenarioLineService[];
+      pools?: ScenarioPool[];
+      /**
+       * Set on a Fixed line's view that has no billable service solely because
+       * the repaired configurations start later: the first day one bills
+       * (`fixedLineRepairDeferral`). The fee is then skipped, not refused.
+       */
+      repair_deferred_from?: string;
+    };
+  }>;
 }
 
 export interface ScenarioPricingSchedule {

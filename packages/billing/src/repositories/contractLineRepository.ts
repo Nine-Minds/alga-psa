@@ -1,3 +1,5 @@
+import { ensureContractLineServiceConfiguration } from '@alga-psa/shared/billingClients/ensureContractLineServiceConfiguration';
+import { readStoredHourlyRate } from '../lib/contractLineServiceConfigPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { deleteTemplateLineDependents, deleteWizardBackingLines } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
@@ -644,6 +646,8 @@ export interface ClonedServiceConfigurationSpec {
   contract_line_id: string;
   service_id: string;
   configuration_type: string;
+  usage_pool_only?: boolean;
+  bucket_membership_only?: boolean;
   /** Configuration-row rate (Usage convention); Fixed/Hourly keep it null. */
   custom_rate: number | null;
   quantity: number | null;
@@ -699,6 +703,8 @@ async function writeClonedServiceConfiguration(
     contract_line_id: spec.contract_line_id,
     service_id: spec.service_id,
     configuration_type: spec.configuration_type,
+    ...(spec.usage_pool_only ? { usage_pool_only: true } : {}),
+    ...(spec.bucket_membership_only ? { bucket_membership_only: true } : {}),
     custom_rate: spec.custom_rate,
     quantity: spec.quantity,
     created_at: spec.created_at ?? now,
@@ -726,7 +732,8 @@ async function writeClonedServiceConfiguration(
     await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_configs').insert({
       tenant,
       config_id: spec.config_id,
-      hourly_rate: spec.hourly.hourly_rate ?? 0,
+      hourly_rate: spec.hourly.hourly_rate,
+      hourly_rate_explicit_zero: spec.hourly.hourly_rate === 0,
       minimum_billable_time: spec.hourly.minimum_billable_time ?? 0,
       round_up_to_nearest: spec.hourly.round_up_to_nearest ?? 0,
       created_at: now,
@@ -1110,7 +1117,9 @@ export async function cloneTemplateLineToContract(
       template_line_id: templateLineId,
       service_id: service.service_id,
     });
-    const templateMemberRate = positiveCentsOrNull(amounts.amountBySlot.get(memberSlotKey));
+    const poolOnlyUsage = configuration?.usage_pool_only === true;
+    const normalizeMemberRate = lineType === 'Hourly' || poolOnlyUsage ? nonNegativeCentsOrNull : positiveCentsOrNull;
+    const templateMemberRate = normalizeMemberRate(amounts.amountBySlot.get(memberSlotKey));
 
     let memberRate: number | null;
     let rateFromEdit = false;
@@ -1120,7 +1129,7 @@ export async function cloneTemplateLineToContract(
     // price per unit.
     let memberRateBasis: 'per_unit' | 'share' = isUnitMember ? 'per_unit' : 'share';
     if (edit && edit.rate !== undefined) {
-      memberRate = edit.rate === null ? null : positiveCentsOrNull(edit.rate);
+      memberRate = normalizeMemberRate(edit.rate);
       rateFromEdit = true;
     } else if (lineType === 'Fixed' && lineRateEdited && !anyServiceRateEdit && !isUnitMember) {
       // The line rate was edited: re-split it across bundle members by quantity.
@@ -1135,26 +1144,19 @@ export async function cloneTemplateLineToContract(
     } else {
       memberRate = templateMemberRate;
     }
-    if (memberRate === 0) memberRate = null;
-
-    // Nothing from the edit or template: resolve in the contract currency only.
-    // Fixed members snapshot just a configured fixed-mode default and otherwise
-    // follow the catalog at billing time; Hourly/Usage members need a number
-    // now, so they take the mode default, then the current catalog price.
-    if (memberRate === null && !rateFromEdit && currencyRates) {
+    // Mode-specific defaults are authoring values. A generic Hourly price
+    // stays live and is resolved in the contract currency at billing time.
+    if (memberRate === null && !rateFromEdit && currencyRates && !poolOnlyUsage) {
       if (lineType === 'Fixed') memberRateBasis = 'per_unit';
-      memberRate =
-        lineType === 'Fixed'
-          ? currencyRates.modeDefaults.get(service.service_id) ?? null
-          : currencyRates.modeDefaults.get(service.service_id) ??
-            currencyRates.currentPrices.get(service.service_id) ??
-            null;
+      memberRate = currencyRates.modeDefaults.get(service.service_id)
+        ?? (lineType === 'Usage' ? currencyRates.currentPrices.get(service.service_id) : null)
+        ?? null;
     }
 
+    const coveredByCatalog =
+      lineType === 'Bucket' || poolOnlyUsage || ((lineType === 'Fixed' || lineType === 'Hourly') && (currencyRates?.pricedServiceIds.has(service.service_id) ?? false));
     if (currencyRates && memberRate === null) {
-      // A line rate pays for bundle members only, never for a per-seat member.
       const coveredByLineRate = lineType === 'Fixed' && !isUnitMember && effectiveLineRate !== null;
-      const coveredByCatalog = lineType === 'Fixed' && currencyRates.pricedServiceIds.has(service.service_id);
       if (!coveredByLineRate && !coveredByCatalog) {
         unpricedServices.push({
           service_id: service.service_id,
@@ -1162,12 +1164,7 @@ export async function cloneTemplateLineToContract(
         });
       }
     }
-
-    {
-      const coveredByCatalogFollow =
-        lineType === 'Fixed' && currencyRates !== null && currencyRates.pricedServiceIds.has(service.service_id);
-      recordSlot(memberSlotKey, memberRate, coveredByCatalogFollow);
-    }
+    recordSlot(memberSlotKey, memberRate, coveredByCatalog);
 
     // ----- contract_line_services -----------------------------------------
     await writeClonedLineService(trx, tenant, {
@@ -1178,6 +1175,9 @@ export async function cloneTemplateLineToContract(
     });
 
     // ----- contract_line_service_configuration (+ typed configs) ----------
+    if (configurations.length === 0) {
+      await ensureContractLineServiceConfiguration(trx, tenant, newContractLineId, service.service_id, memberRate);
+    }
     // Every template configuration row is cloned.
     for (const templateConfiguration of configurations as any[]) {
       const newConfigId = uuidv4();
@@ -1226,7 +1226,7 @@ export async function cloneTemplateLineToContract(
         recordSlot(memberOvertimeKey, memberOvertime);
 
         hourlySpec = {
-          hourly_rate: memberRate ?? 0,
+          hourly_rate: memberRate,
           minimum_billable_time: hourlyMinimum ?? 0,
           round_up_to_nearest: hourlyRoundUp ?? 0,
           enable_overtime: templateHourly?.enable_overtime ?? templateLine.enable_overtime ?? false,
@@ -1255,6 +1255,8 @@ export async function cloneTemplateLineToContract(
         contract_line_id: newContractLineId,
         service_id: service.service_id,
         configuration_type: configurationType,
+        usage_pool_only: templateConfiguration.usage_pool_only,
+        bucket_membership_only: templateConfiguration.bucket_membership_only,
         custom_rate: configurationType === 'Usage' ? memberRate : null,
         quantity,
         created_at: templateConfiguration.created_at ?? now,
@@ -1264,7 +1266,7 @@ export async function cloneTemplateLineToContract(
       }, now);
 
       const bucketConfig =
-        !hasTemplatePools
+        !hasTemplatePools && !templateConfiguration.bucket_membership_only
           ? await tenantScopedTable(trx, tenant, 'contract_template_line_service_bucket_config')
               .where('config_id', templateConfiguration.config_id)
               .first()
@@ -1548,24 +1550,24 @@ async function cloneContractLineServiceRows(
       contract_line_id: params.targetContractLineId,
       service_id: configuration.service_id,
       configuration_type: configurationType,
+      usage_pool_only: configuration.usage_pool_only,
+      bucket_membership_only: configuration.bucket_membership_only,
       custom_rate: usageState ? usageState.custom_rate : configuration.custom_rate ?? null,
       quantity: configuration.quantity ?? null,
       created_at: configuration.created_at ?? now,
-      fixed: sourceFixed
+      fixed: configurationType === 'Fixed' || sourceFixed
         ? {
-            base_rate: sourceFixed.base_rate === null || sourceFixed.base_rate === undefined
+            base_rate: sourceFixed?.base_rate == null
               ? null
               : Number(sourceFixed.base_rate),
-            base_rate_basis: sourceFixed.base_rate_basis ?? 'per_unit',
-            pricing_basis: sourceFixed.pricing_basis ?? null,
-            rate_provenance: sourceFixed.rate_provenance ?? null,
+            base_rate_basis: sourceFixed?.base_rate_basis ?? 'per_unit',
+            pricing_basis: sourceFixed?.pricing_basis ?? null,
+            rate_provenance: sourceFixed?.rate_provenance ?? null,
           }
         : null,
-      hourly: sourceHourlyTerms || sourceHourlyRate
+      hourly: configurationType === 'Hourly' || sourceHourlyTerms || sourceHourlyRate
         ? {
-            hourly_rate: sourceHourlyRate?.hourly_rate === null || sourceHourlyRate?.hourly_rate === undefined
-              ? 0
-              : Number(sourceHourlyRate.hourly_rate),
+            hourly_rate: readStoredHourlyRate(sourceHourlyRate?.hourly_rate, sourceHourlyRate?.hourly_rate_explicit_zero),
             minimum_billable_time:
               sourceHourlyRate?.minimum_billable_time ?? sourceHourlyTerms?.minimum_billable_time ?? 0,
             round_up_to_nearest:
@@ -1581,8 +1583,18 @@ async function cloneContractLineServiceRows(
             })),
           }
         : null,
-      usage: usageState ? usageState.usage : null,
+      usage: usageState?.usage ?? (configurationType === 'Usage' ? {
+        unit_of_measure: null, unit_code: null, base_rate: null,
+        enable_tiered_pricing: false, minimum_usage: 0,
+      } : null),
     }, now);
+  }
+
+  const configuredServiceIds = new Set(configurations.map((configuration: { service_id: string }) => configuration.service_id));
+  for (const service of services) {
+    if (!configuredServiceIds.has(service.service_id)) {
+      await ensureContractLineServiceConfiguration(trx, tenant, params.targetContractLineId, service.service_id);
+    }
   }
 
   const defaults = await tenantScopedTable(trx, tenant, 'contract_line_service_defaults')

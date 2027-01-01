@@ -702,6 +702,7 @@
     "serviceCountPlural": "{{count}} servizi",
     "serviceCountSingle": "{{count}} servizio",
     "services": {
+      "unknown": "Servizio sconosciuto",
       "empty": "Nessun servizio configurato per questa linea contrattuale.",
       "hourlyRate": "Tariffa oraria",
       "quantity": "Quantità",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Quota del canone della riga",
       "title": "Servizi ({{count}})",
       "typeLabel": "Servizio {{type}}",
+      "usagePoolOnly": "Utilizzo, fatturato come registrato salvo che un monte unità lo copra",
       "unitOfMeasure": "Unità di misura",
       "unitPlaceholder": "unità",
       "unitRate": "Tariffa unitaria",
@@ -719,7 +721,8 @@
       "recurringUnits": "Postazioni/unità ricorrenti",
       "semanticsEffectiveFrom": "Modifiche a prezzi e misurazione del servizio con effetto dal",
       "prospectiveSemanticsHelp": "Le modifiche si applicano al confine del periodo di servizio; quantità, misurazione e prezzi precedenti restano invariati. Cambiando la data si ricaricano le impostazioni applicabili da rivedere.",
-      "upcomingRate": "{{rate}} a partire dal {{date}}"
+      "upcomingRate": "{{rate}} a partire dal {{date}}",
+      "repairStartsFrom": "Addebitato dal primo periodo di fatturazione che inizia il {{date}} o dopo. I periodi precedenti mantengono gli addebiti precedenti."
     },
     "title": "Linee contrattuali",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "Inserisci la tariffa oraria",
       "hourlyRate": "Tariffa oraria",
       "hourlyRatePerHour": "{{rate}}/ora",
+      "inheritPublishedHourlyRate": "Lascia vuoto il campo per usare il prezzo di catalogo di {{rate}} all’ora.",
+      "hourlyRateRequiredForServices": "Inserisci una tariffa oraria per {{services}} o pubblica un prezzo di catalogo valido in {{currency}}.",
+      "catalogLookupPending": "Verifica delle tariffe orarie pubblicate…",
+      "catalogLookupFailed": "Impossibile verificare le tariffe orarie di catalogo. Inserisci una tariffa o riapri la procedura guidata.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Servizi orari",
       "selectServicePlaceholder": "Seleziona un servizio",
       "serviceItem": "Servizio {{index}}",
@@ -2645,6 +2653,7 @@
       "missingUsageRate": "{{serviceName}} non ha una tariffa di utilizzo in {{currencyCode}}, quindi la relativa attività viene omessa. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingProductPrice": "{{serviceName}} non ha un prezzo del prodotto in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingLicensePrice": "{{serviceName}} non ha un prezzo della licenza in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "repairNotInEffect": "{{lineName}} non viene addebitata per i periodi precedenti al {{date}}, quando iniziano le sue impostazioni di servizio corrette.",
       "unnamedLine": "Linea contrattuale"
     },
     "emptyScenario": {
@@ -2843,6 +2852,7 @@
       "productUnitPrice": "Prezzo unitario",
       "proration": "ripartizione proporzionale",
       "rateOverriddenByLine": "Tariffa sostituita dal prezzo ricorrente della linea",
+      "rateVariesByServicePeriod": "Varia in base al periodo di servizio",
       "recurringLinePrice": "Prezzo ricorrente della linea",
       "removeAdjustment": "Rimuovi rettifica",
       "removeDiscount": "Rimuovi sconto",

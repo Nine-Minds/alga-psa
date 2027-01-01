@@ -702,6 +702,7 @@
     "serviceCountPlural": "⟦{{count}} şḗřṽīƈḗş⟧",
     "serviceCountSingle": "⟦{{count}} şḗřṽīƈḗ⟧",
     "services": {
+      "unknown": "⟦Ŭƞķƞȯẇƞ şḗřṽīƈḗ⟧",
       "empty": "⟦Ƞȯ şḗřṽīƈḗş ƈȯƞƒīɠŭřḗḓ ƒȯř ŧħīş ƈȯƞŧřȧƈŧ ŀīƞḗ.⟧",
       "hourlyRate": "⟦Ħȯŭřŀẏ řȧŧḗ⟧",
       "quantity": "⟦Ɋŭȧƞŧīŧẏ⟧",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "⟦Şħȧřḗ ȯƒ ŀīƞḗ ƒḗḗ⟧",
       "title": "⟦Şḗřṽīƈḗş ({{count}})⟧",
       "typeLabel": "⟦{{type}} şḗřṽīƈḗ⟧",
+      "usagePoolOnly": "⟦Ŭşȧɠḗ, ƀīŀŀḗḓ ȧş řḗƈȯřḓḗḓ ŭƞŀḗşş ȧ ƥȯȯŀ ƈȯṽḗřş īŧ⟧",
       "unitOfMeasure": "⟦Ŭƞīŧ ȯƒ ḿḗȧşŭřḗ⟧",
       "unitPlaceholder": "⟦ŭƞīŧ⟧",
       "unitRate": "⟦Ŭƞīŧ řȧŧḗ⟧",
@@ -719,7 +721,8 @@
       "recurringUnits": "⟦Řḗƈŭřřīƞɠ şḗȧŧş/ŭƞīŧş⟧",
       "semanticsEffectiveFrom": "⟦Şḗřṽīƈḗ ƥřīƈīƞɠ ȧƞḓ ḿḗȧşŭřḗḿḗƞŧ ƈħȧƞɠḗş ḗƒƒḗƈŧīṽḗ ƒřȯḿ⟧",
       "prospectiveSemanticsHelp": "⟦Ƈħȧƞɠḗş ȧƥƥŀẏ ȧŧ ŧħīş şḗřṽīƈḗ-ƥḗřīȯḓ ƀȯŭƞḓȧřẏ; ḗȧřŀīḗř ʠŭȧƞŧīŧīḗş, ḿḗȧşŭřḗḿḗƞŧ ȧƞḓ ƥřīƈīƞɠ ȧřḗ ƥřḗşḗřṽḗḓ. Ƈħȧƞɠīƞɠ ŧħḗ ḓȧŧḗ řḗŀȯȧḓş ŧħḗ ȧƥƥŀīƈȧƀŀḗ şḗŧŧīƞɠş ƒȯř řḗṽīḗẇ.⟧",
-      "upcomingRate": "⟦{{rate}} şŧȧřŧş {{date}}⟧"
+      "upcomingRate": "⟦{{rate}} şŧȧřŧş {{date}}⟧",
+      "repairStartsFrom": "⟦Ƈħȧřɠḗḓ ƒřȯḿ ŧħḗ ƒīřşŧ ƀīŀŀīƞɠ ƥḗřīȯḓ ŧħȧŧ şŧȧřŧş ȯƞ ȯř ȧƒŧḗř {{date}}. Ḗȧřŀīḗř ƥḗřīȯḓş ķḗḗƥ ŧħḗīř ƥřḗṽīȯŭş ƈħȧřɠḗş.⟧"
     },
     "title": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗş⟧",
     "rateProvenance": {
@@ -1969,6 +1972,11 @@
       "enterHourlyRate": "⟦Ḗƞŧḗř ŧħḗ ħȯŭřŀẏ řȧŧḗ⟧",
       "hourlyRate": "⟦Ħȯŭřŀẏ řȧŧḗ⟧",
       "hourlyRatePerHour": "⟦{{rate}}/ħȯŭř⟧",
+      "inheritPublishedHourlyRate": "⟦Ŀḗȧṽḗ ƀŀȧƞķ ŧȯ ŭşḗ ŧħḗ ƈȧŧȧŀȯɠ ƥřīƈḗ ȯƒ {{rate}}/ħȯŭř.⟧",
+      "hourlyRateRequiredForServices": "⟦Ḗƞŧḗř ȧƞ ħȯŭřŀẏ řȧŧḗ ƒȯř {{services}} ȯř ƥŭƀŀīşħ ȧ ƈŭřřḗƞŧ {{currency}} ƈȧŧȧŀȯɠ ƥřīƈḗ.⟧",
+      "catalogLookupPending": "⟦Ƈħḗƈķīƞɠ ƥŭƀŀīşħḗḓ ħȯŭřŀẏ ƈȧŧȧŀȯɠ ƥřīƈḗş…⟧",
+      "catalogLookupFailed": "⟦Ħȯŭřŀẏ ƈȧŧȧŀȯɠ ƥřīƈḗş ƈȯŭŀḓ ƞȯŧ ƀḗ ṽḗřīƒīḗḓ. Ḗƞŧḗř ȧƞ ḗẋƥŀīƈīŧ řȧŧḗ ȯř řḗȯƥḗƞ ŧħḗ ẇīẑȧřḓ ŧȯ ŧřẏ ȧɠȧīƞ.⟧",
+      "hourlyRatePlaceholder": "⟦0.00⟧",
       "hourlyServices": "⟦Ħȯŭřŀẏ şḗřṽīƈḗş⟧",
       "selectServicePlaceholder": "⟦Şḗŀḗƈŧ ȧ şḗřṽīƈḗ⟧",
       "serviceItem": "⟦Şḗřṽīƈḗ {{index}}⟧",
@@ -2670,6 +2678,7 @@
       "missingUsageRate": "⟦{{serviceName}} ħȧş ƞȯ {{currencyCode}} ŭşȧɠḗ řȧŧḗ, şȯ īŧş ȧƈŧīṽīŧẏ īş ȯḿīŧŧḗḓ. Ȧḓḓ ȧ ƈȧŧȧŀȯɠ ȯř şḗřṽīƈḗ řȧŧḗ ŧȯ īƞƈŀŭḓḗ īŧ.⟧",
       "missingProductPrice": "⟦{{serviceName}} ħȧş ƞȯ {{currencyCode}} ƥřȯḓŭƈŧ ƥřīƈḗ. Ȧḓḓ ȧ ƈȧŧȧŀȯɠ ȯř şḗřṽīƈḗ řȧŧḗ ŧȯ īƞƈŀŭḓḗ īŧ.⟧",
       "missingLicensePrice": "⟦{{serviceName}} ħȧş ƞȯ {{currencyCode}} ŀīƈḗƞşḗ ƥřīƈḗ. Ȧḓḓ ȧ ƈȧŧȧŀȯɠ ȯř şḗřṽīƈḗ řȧŧḗ ŧȯ īƞƈŀŭḓḗ īŧ.⟧",
+      "repairNotInEffect": "⟦{{lineName}} īş ƞȯŧ ƈħȧřɠḗḓ ƒȯř ƥḗřīȯḓş ƀḗƒȯřḗ {{date}}, ẇħḗƞ īŧş řḗƥȧīřḗḓ şḗřṽīƈḗ şḗŧŧīƞɠş şŧȧřŧ.⟧",
       "unnamedLine": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ⟧"
     },
     "explanation": {
@@ -2844,6 +2853,7 @@
       "overageRate": "⟦Ȯṽḗřȧɠḗ řȧŧḗ⟧",
       "serviceBaseRate": "⟦Şḗřṽīƈḗ ƀȧşḗ řȧŧḗ⟧",
       "rateOverriddenByLine": "⟦Řȧŧḗ řḗƥŀȧƈḗḓ ƀẏ řḗƈŭřřīƞɠ ŀīƞḗ ƥřīƈḗ⟧",
+      "rateVariesByServicePeriod": "⟦Ṽȧřīḗş ƀẏ şḗřṽīƈḗ ƥḗřīȯḓ⟧",
       "fromServiceRates": "⟦Ƒřȯḿ şḗřṽīƈḗ řȧŧḗş⟧",
       "proration": "⟦ƥřȯřȧŧīȯƞ⟧",
       "removeAdjustment": "⟦Řḗḿȯṽḗ ȧḓĵŭşŧḿḗƞŧ⟧",

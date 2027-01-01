@@ -1,6 +1,8 @@
 // @alga-psa/billing/actions.ts
 'use server'
 
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { loadContractLineServiceRoster } from '../lib/billing/contractLineServiceRoster';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
@@ -1146,6 +1148,12 @@ export interface IContractLineOverview {
     item_kind: string | null;
     custom_rate: number | null;  // In cents
     /**
+     * The day the contract line service repair created this member's
+     * configuration. It bills from the first period starting on or after it;
+     * earlier periods keep their previous charges. Null for a member that was never repaired.
+     */
+    repair_effective_from?: string | null;
+    /**
      * Fixed-allocation quantity. Always null for Usage lines: usage billing is
      * record-driven (only usage_tracking records/period totals create charges),
      * so any legacy configured quantity is inert audit metadata that must never
@@ -1228,7 +1236,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     const isTemplate = Boolean(templateRecord);
 
     // Templates carry their own base currency; contracts have theirs.
-    let currencyCode = templateRecord?.currency_code ?? 'USD';
+    let currencyCode: string | null | undefined = templateRecord?.currency_code;
     let clientId: string | null = null;
     if (!isTemplate) {
       const contractRecord = await tenantScopedTable(knex, tenant, 'contracts')
@@ -1250,6 +1258,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       }
     }
 
+    currencyCode ??= await getEffectiveTenantDefaultCurrency(knex, tenant);
     // A contract that has not started yet is shown as it will first bill: a rate
     // saved before the start is effective from the start, not from today.
     const displayDate = isTemplate
@@ -1380,60 +1389,6 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
 
       // Get services for each line
       for (const line of lines) {
-        const serviceQuery = facade.table('contract_line_services as cls');
-        facade.tenantJoin(serviceQuery, 'service_catalog as s', 'cls.service_id', 's.service_id', { type: 'left' });
-
-        const services = await serviceQuery
-          .where({ 'cls.contract_line_id': line.contract_line_id })
-          .select([
-            'cls.service_id',
-            's.service_name',
-            's.billing_method',
-            's.unit_of_measure',
-            's.item_kind',
-            's.default_rate'
-          ]);
-
-        // Get service configurations for rates
-        const configs = await tenantScopedTable(knex, tenant, 'contract_line_service_configuration as config')
-          .where({ 'config.contract_line_id': line.contract_line_id })
-          .select([
-            'config.config_id',
-            'config.service_id',
-            'config.custom_rate',
-            'config.quantity',
-            'config.configuration_type',
-          ]);
-
-        const configMap = new Map<string, any>((configs as any[]).map((c: any) => [c.service_id, c]));
-
-        // Explicit billing semantics per configuration. They decide how this
-        // row must read: a unit-priced fixed member is a recurring seat count
-        // billed at a unit rate, a bundle member's quantity is only an
-        // allocation, and a usage member states its measurement mode. Legacy
-        // rows have no value and keep their legacy meaning.
-        const configIds = (configs as any[]).map((c: any) => c.config_id).filter(Boolean);
-        const fixedSemantics = configIds.length > 0
-          ? await tenantScopedTable(knex, tenant, 'contract_line_service_fixed_config')
-              .whereIn('config_id', configIds)
-              .select(['config_id', 'pricing_basis', 'base_rate'])
-          : [];
-        const usageSemantics = configIds.length > 0
-          ? await tenantScopedTable(knex, tenant, 'contract_line_service_usage_config')
-              .whereIn('config_id', configIds)
-              .select(['config_id', 'measurement_mode'])
-          : [];
-        const fixedSemanticsMap = new Map<string, any>(
-          (fixedSemantics as any[]).map((row: any) => [row.config_id, row]),
-        );
-        const usageSemanticsMap = new Map<string, any>(
-          (usageSemantics as any[]).map((row: any) => [row.config_id, row]),
-        );
-
-        const itemKindByService = new Map<string, string | null>(
-          (services as any[]).map((svc: any) => [svc.service_id, svc.item_kind ?? null]),
-        );
-
         // Unit pricing follows the Contract lines tab: the first service boundary
         // for a line that has never billed, otherwise the contract's display date.
         const asOf = await resolveUnitPricingViewDate({
@@ -1443,13 +1398,25 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           asOf: displayDate,
         });
         priceDateByLine.set(line.contract_line_id, asOf);
+        const roster = await loadContractLineServiceRoster(
+          knex, tenant, line.contract_line_id, line.contract_line_type, currencyCode, asOf,
+        );
+        const services = roster.map(({ service }) => service);
+        const configs = roster.flatMap(({ configuration }) => configuration ? [configuration] : []);
+        const members = new Map(roster.map((member) => [member.service.service_id, member]));
+        const configMap = new Map(configs.map((config) => [config.service_id, config]));
+        const fixedSemanticsMap = new Map(roster.flatMap(({ fixed }) => fixed ? [[fixed.config_id, fixed]] : []));
+        const usageSemanticsMap = new Map<string, { measurement_mode: 'additive' | 'period_total' | null }>(
+          roster.flatMap(({ usage }) => usage ? [[usage.config_id, usage]] : []),
+        );
+        const itemKindByService = new Map(services.map((service) => [service.service_id, service.item_kind ?? null]));
         // Configuration IDs whose displayed quantity/rate reflect the effective
         // revision-aware values rather than frozen columns.
         const effectiveUnitConfigIds = new Set<string>();
         // Configuration IDs whose effective revision switched to catalog
         // inheritance: a stale configuration custom_rate must not resurface.
         const catalogPolicyConfigIds = new Set<string>();
-        for (const config of configs as any[]) {
+        for (const config of configs) {
           const fixed = fixedSemanticsMap.get(config.config_id);
           const itemKind = itemKindByService.get(config.service_id) ?? null;
           // Products and explicitly unit-priced services share the revision
@@ -1492,7 +1459,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         // use, so the row reads quantity x rate = amount and cannot show a
         // blank or stale rate for what the client is actually billed.
         const catalogRateByConfig = new Map<string, number | null>();
-        const inheritingUnitConfigs = (configs as any[]).filter((config: any) => {
+        const inheritingUnitConfigs = configs.filter((config) => {
           const fixed = fixedSemanticsMap.get(config.config_id);
           const isProduct = itemKindByService.get(config.service_id) === 'product';
           // A product is always quantity x rate (the engine never reads its
@@ -1508,7 +1475,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
             .whereIn('service_id', inheritingServiceIds)
             .select('price_id', 'service_id', 'currency_code', 'rate', 'effective_date', 'created_at')) as ServicePriceRateRow[];
           const defaultRateByService = new Map<string, number | null>(
-            (services as any[]).map((svc: any) => [svc.service_id, svc.default_rate ?? null]),
+            services.map((svc) => [svc.service_id, svc.default_rate ?? null]),
           );
           const tenantSettings = await tenantScopedTable(knex, tenant, 'default_billing_settings')
             .select('default_currency_code')
@@ -1548,11 +1515,11 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           base_rate: line.base_rate ? Number(line.base_rate) : null,
           recurring_amount: null,
           display_order: line.display_order ?? 0,
-          services: (services as any[]).map((svc: any) => {
+          services: services.map((svc) => {
             const config = configMap.get(svc.service_id);
-            const semantics = fixedSemanticsMap.get(config?.config_id);
-            const isScheduledUnit = effectiveUnitConfigIds.has(config?.config_id);
-            const isCatalogPolicy = catalogPolicyConfigIds.has(config?.config_id);
+            const semantics = config && fixedSemanticsMap.get(config.config_id);
+            const isScheduledUnit = config != null && effectiveUnitConfigIds.has(config.config_id);
+            const isCatalogPolicy = config != null && catalogPolicyConfigIds.has(config.config_id);
             const isProduct = svc.item_kind === 'product';
             const isUnitValued = semantics?.pricing_basis === 'unit' || isScheduledUnit || isProduct;
             return {
@@ -1560,7 +1527,11 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
               service_name: svc.service_name || 'Unknown Service',
               billing_method: svc.billing_method || 'fixed',
               item_kind: svc.item_kind ?? null,
-              custom_rate: config?.custom_rate ? Number(config.custom_rate) : null,
+              // An Hourly service reads its effective hourly rate whatever the line type,
+              // as Lines, the simulator and billing do.
+              custom_rate: line.contract_line_type === 'Hourly' || config?.configuration_type === 'Hourly'
+                ? members.get(svc.service_id)?.effectiveHourlyRate ?? null
+                : config?.custom_rate != null ? Number(config.custom_rate) : null,
               // Usage lines bill recorded usage only; legacy configured
               // quantities are audit metadata and must not read as billable.
               quantity: config?.configuration_type === 'Usage' ? null : (config?.quantity ?? 1),
@@ -1570,14 +1541,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
                   : null,
               unit_of_measure: svc.unit_of_measure || null,
               config_id: config?.config_id ?? null,
+              repair_effective_from: config?.repair_effective_from ?? null,
               pricing_basis: semantics?.pricing_basis ?? (isScheduledUnit ? 'unit' : null),
-              measurement_mode: usageSemanticsMap.get(config?.config_id)?.measurement_mode ?? null,
+              measurement_mode: (config ? usageSemanticsMap.get(config.config_id)?.measurement_mode : null) ?? null,
               // A catalog-policy revision inherits the catalog price; do not
               // fall back to a stale configuration custom_rate.
               unit_rate: !isUnitValued
                 ? null
-                : catalogRateByConfig.has(config?.config_id)
-                  ? catalogRateByConfig.get(config?.config_id) ?? null
+                : config && catalogRateByConfig.has(config.config_id)
+                  ? catalogRateByConfig.get(config.config_id) ?? null
                   : (semantics?.base_rate != null && !isProduct
                       ? Number(semantics.base_rate)
                       : (config?.custom_rate != null ? Number(config.custom_rate) : null))

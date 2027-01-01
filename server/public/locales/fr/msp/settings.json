@@ -2980,6 +2980,7 @@
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
         "refund_origin": "lien vers le remboursement en ligne",
+        "contract_line_repair": "la facturation d’une ligne de contrat réparée",
         "tax_provider": "informations du service externe de calcul des taxes",
         "prepaid_origin": "lien vers l’achat d’heures prépayées",
         "pricing_snapshot": "calcul de prix enregistré",

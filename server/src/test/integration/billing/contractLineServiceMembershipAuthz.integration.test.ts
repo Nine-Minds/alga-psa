@@ -296,6 +296,23 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     await db?.destroy();
   });
 
+  it('refuses configuration creation outside the contract client scope before writing', async () => {
+    const { createConfiguration } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    const lineId = await insertLiveLine();
+    const { contract_id: contractId } = await t('contract_lines').where({ contract_line_id: lineId }).first();
+    await t('contracts').where({ contract_id: contractId }).update({ owner_client_id: await insertClient() });
+    const { serviceId } = await insertService('Outside client scope');
+    const identity = { contract_line_id: lineId, service_id: serviceId };
+
+    const result = await asFullUser(() => createConfiguration({
+      tenant: tenantId, ...identity, configuration_type: 'Fixed', quantity: 1,
+    }, {}));
+
+    expect(permissionDenied(result)).toContain('outside your client scope');
+    expect(await t('contract_line_services').where(identity).first()).toBeUndefined();
+    expect(await t('contract_line_service_configuration').where(identity).first()).toBeUndefined();
+  });
+
   it('1. refuses a create-only user on an already-attached, configured service and leaves the configuration unchanged', async () => {
     const lineId = await insertPricedLiveLine();
     const { serviceId, serviceName } = await insertService('Managed Backup');

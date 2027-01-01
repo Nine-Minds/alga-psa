@@ -20,10 +20,10 @@ vi.mock('@alga-psa/sla/actions', () => ({ getBusinessHoursSchedules: vi.fn(async
 vi.mock('@alga-psa/billing/actions/bucketPoolActions', () => ({
   listBucketBusinessHoursSchedules: vi.fn(async () => []),
 }));
-vi.mock('@alga-psa/core', () => ({
+vi.mock('@alga-psa/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core')>()),
   getCurrencySymbol: () => '$',
   displayCurrencySymbol: () => '$',
-  currencyFractionDigits: () => 2,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (...args: unknown[]) => mocks.translate(...args) }),

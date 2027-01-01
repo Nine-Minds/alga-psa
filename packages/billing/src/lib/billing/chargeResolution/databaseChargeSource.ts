@@ -11,11 +11,15 @@
  * Pool definitions and per-window pool state (`bucket_usage`) are read here.
  */
 
+import { inEffectForPeriod, repairPeriodStart } from "@alga-psa/shared/billingClients/repairCutover";
+import { preservesMembershipPoolScope } from '../../contractLineServiceConfigPolicy';
 import type { Knex } from "knex";
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import type { IBillingPeriod, IClientContractLine } from "@alga-psa/types";
-import { computePoolContributionsByService } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { computePoolContributionsByService, includeOnlyClientTimeEntries, reconcileRepairedPoolDraws } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { lockTenantBilling } from "../billingMutationLock";
+import { commercialTimeEntrySql } from "@alga-psa/types";
 import type {
   ChargeComputeClient,
   ChargeComputeTaxContext,
@@ -67,7 +71,7 @@ export interface DatabaseChargeLoaders {
     exclusion: PooledTimeExclusion | null,
     sink: ContractObligationSink,
   ): Promise<void>;
-  usage(timing: ResolvedBillingTiming, sink: ContractObligationSink): Promise<void>;
+  usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[], sink: ContractObligationSink): Promise<void>;
   recurringQuantity(
     kind: "product" | "license",
     timing: ResolvedBillingTiming,
@@ -175,6 +179,8 @@ export class DatabaseChargeSource implements ContractChargeSource {
   readonly usageStatuses: Array<unknown> = [];
   private clientRowPromise?: Promise<ClientRow>;
   private loadedServices: ConfiguredService[] | null = null;
+  private repairedServiceIds: string[] = [];
+  private settledLedgerWindows = new Map<string, Promise<void>>();
 
   constructor(
     private readonly host: DatabaseChargeHost,
@@ -315,7 +321,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
 
     const members = await db
       .table<any>("contract_line_bucket_services")
-      .where({ tenant: this.host.tenant })
+      .where({ tenant: this.host.tenant, contract_line_id: this.input.clientContractLine.contract_line_id })
       .whereIn(
         "bucket_id",
         rows.map((row) => row.bucket_id),
@@ -338,23 +344,100 @@ export class DatabaseChargeSource implements ContractChargeSource {
 
   async configuredServiceIds(): Promise<string[]> {
     const db = tenantDb(this.host.knex, this.host.tenant);
-    const rows = await db
-      .table<any>("contract_line_service_configuration")
-      .where({
-        tenant: this.host.tenant,
-        contract_line_id: this.input.clientContractLine.contract_line_id,
-      })
-      .select("service_id", "configuration_type");
+    // A row the contract line service repair created counts from its start
+    // date: for an earlier billing period the service is not configured, so no
+    // pool covers it and it bills as it did before the repair.
+    const rows = inEffectForPeriod(
+      await db
+        .table<any>("contract_line_service_configuration")
+        .where({
+          tenant: this.host.tenant,
+          contract_line_id: this.input.clientContractLine.contract_line_id,
+        })
+        .select(
+          "service_id",
+          "configuration_type",
+          "usage_pool_only",
+          "bucket_membership_only",
+          'repair_effective_from',
+        ),
+      repairPeriodStart(
+        this.input.recurringTimingSelections?.line?.servicePeriodStart,
+        this.input.billingPeriod.startDate,
+      ),
+    );
+    // Repaired services whose repair is in effect for this period (rows of an
+    // earlier period were filtered out above, so it keeps its old behaviour).
+    this.repairedServiceIds = rows
+      .filter((row) => row.repair_effective_from != null && !preservesMembershipPoolScope(row))
+      .map((row) => row.service_id as string);
     this.loadedServices = rows.map((row) => ({
       serviceId: row.service_id as string,
       configurationType: (row.configuration_type as string | null) ?? null,
     }));
-    return Array.from(new Set(rows.map((row) => row.service_id as string)));
+    return Array.from(new Set(rows.filter((row) => !preservesMembershipPoolScope(row)).map((row) => row.service_id as string)));
   }
 
   /** Only what configuredServiceIds() already read; never a new query. */
   async configuredServices(): Promise<ConfiguredService[] | null> {
     return this.loadedServices;
+  }
+
+  /**
+   * A repaired service's time entered before the repair has no pool draw, and a
+   * pool row another service created holds only that service's minutes. Billing
+   * takes the repaired service's time off the hourly charge once a pool covers
+   * it, so settle the pool period from the recorded time before either side is
+   * read (`reconcileRepairedPoolDraws`). Idempotent; a period the repair does
+   * not yet cover has no repaired services here and is left as it was.
+   */
+  private settleRepairedPoolLedger(timing: ResolvedBillingTiming | undefined): Promise<void> {
+    const start = String(timing?.servicePeriodStart ?? this.input.billingPeriod.startDate).slice(0, 10);
+    const end = String(timing?.servicePeriodEndExclusive ?? this.input.billingPeriod.endDate).slice(0, 10);
+    const key = `${start}:${end}`;
+    let settled = this.settledLedgerWindows.get(key);
+    if (!settled) {
+      settled = this.runSettleRepairedPoolLedger(start, end);
+      this.settledLedgerWindows.set(key, settled);
+    }
+    return settled;
+  }
+
+  private async runSettleRepairedPoolLedger(start: string, end: string): Promise<void> {
+    if (this.input.documentScope || this.input.projectTarget) return;
+    // The resolver loads the configured services whenever the line has a pool;
+    // with no pool there is no ledger to settle.
+    if (this.loadedServices === null || this.repairedServiceIds.length === 0) return;
+    const { host } = this;
+    const tenant = host.tenant;
+    const contractLineId = this.input.clientContractLine.contract_line_id;
+    const window = {
+      periodStart: new Date(`${start}T00:00:00.000Z`),
+      periodEndExclusive: new Date(`${end}T00:00:00.000Z`),
+    };
+    // Cheap read first: most periods have nothing to settle, and settling takes the billing lock.
+    const pendingDb = tenantDb(host.knex, tenant);
+    const pendingQuery = pendingDb
+      .table("time_entries")
+      .where({ tenant, contract_line_id: contractLineId })
+      .whereRaw(commercialTimeEntrySql("time_entries"))
+      .whereIn("service_id", this.repairedServiceIds)
+      .where("start_time", ">=", window.periodStart)
+      .where("start_time", "<", window.periodEndExclusive)
+      .where("billable_duration", ">", 0);
+    // The billed client's time only: another client's time on a shared line is not pending here.
+    includeOnlyClientTimeEntries(pendingDb, pendingQuery, this.input.clientId);
+    const pending = await pendingQuery.first("entry_id");
+    if (!pending) return;
+    await host.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await reconcileRepairedPoolDraws(trx, tenant, {
+        clientId: this.input.clientId,
+        contractLineId,
+        repairedServiceIds: this.repairedServiceIds,
+        ...window,
+      });
+    });
   }
 
   async poolPeriodState(
@@ -365,6 +448,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
     const tenant = host.tenant;
     const db = tenantDb(host.knex, tenant);
     const clientId = this.input.clientId;
+    await this.settleRepairedPoolLedger(timing);
     const poolRow = this.poolRows.get(pool.poolId);
     if (!poolRow) {
       throw new Error(`Pool ${pool.poolId} was not loaded by pools()`);
@@ -483,6 +567,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
       contributionsByPeriod.set(
         key,
         await computePoolContributionsByService(host.knex, tenant, {
+          clientId,
           bucketId: pool.poolId,
           contractLineId: poolRow.contract_line_id,
           coversAllServices: pool.coversAllServices,
@@ -604,13 +689,14 @@ export class DatabaseChargeSource implements ContractChargeSource {
   }
 
   async hourly(timing: ResolvedBillingTiming, exclusion: PooledTimeExclusion | null) {
+    await this.settleRepairedPoolLedger(timing);
     return this.drain<"hourly">((sink) =>
       this.input.loaders.hourly(timing, exclusion, sink),
     );
   }
 
-  async usage(timing: ResolvedBillingTiming) {
-    return this.drain<"usage">((sink) => this.input.loaders.usage(timing, sink));
+  async usage(timing: ResolvedBillingTiming, pooledServiceIds: readonly string[]) {
+    return this.drain<"usage">((sink) => this.input.loaders.usage(timing, pooledServiceIds, sink));
   }
 
   async recurringQuantity(kind: "product" | "license", timing: ResolvedBillingTiming) {

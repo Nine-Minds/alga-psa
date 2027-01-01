@@ -702,6 +702,7 @@
     "serviceCountPlural": "Liczba usług: {{count}}",
     "serviceCountSingle": "Liczba usług: {{count}}",
     "services": {
+      "unknown": "Nieznana usługa",
       "empty": "Nie skonfigurowano usług dla tej linii kontraktowej.",
       "hourlyRate": "Stawka godzinowa",
       "quantity": "Ilość",
@@ -711,6 +712,7 @@
       "shareOfLineFee": "Udział w opłacie pozycji",
       "title": "Usługi ({{count}})",
       "typeLabel": "Usługa {{type}}",
+      "usagePoolOnly": "Użycie rozliczane wg zapisów, chyba że pokrywa je pula",
       "unitOfMeasure": "Jednostka miary",
       "unitPlaceholder": "jednostka",
       "unitRate": "Stawka jednostkowa",
@@ -719,7 +721,8 @@
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
       "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
-      "upcomingRate": "{{rate}} od {{date}}"
+      "upcomingRate": "{{rate}} od {{date}}",
+      "repairStartsFrom": "Naliczane od pierwszego okresu rozliczeniowego, który zaczyna się {{date}} lub później. Wcześniejsze okresy zachowują swoje dotychczasowe opłaty."
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {
@@ -1973,6 +1976,11 @@
       "enterHourlyRate": "Wprowadź stawkę godzinową",
       "hourlyRate": "Stawka godzinowa",
       "hourlyRatePerHour": "{{rate}}/godz.",
+      "inheritPublishedHourlyRate": "Pozostaw pole puste, aby użyć ceny katalogowej {{rate}} za godzinę.",
+      "hourlyRateRequiredForServices": "Wprowadź stawkę godzinową dla {{services}} lub opublikuj aktualną cenę katalogową w walucie {{currency}}.",
+      "catalogLookupPending": "Sprawdzanie opublikowanych stawek godzinowych…",
+      "catalogLookupFailed": "Nie udało się zweryfikować katalogowych stawek godzinowych. Wprowadź stawkę lub otwórz kreator ponownie.",
+      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -2655,6 +2663,7 @@
       "missingUsageRate": "Brak stawki za zużycie w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej aktywność została pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingProductPrice": "Brak ceny produktu w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "missingLicensePrice": "Brak ceny licencji w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "repairNotInEffect": "Pozycja {{lineName}} nie jest naliczana za okresy przed {{date}}, kiedy zaczynają obowiązywać naprawione ustawienia usług.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
@@ -2857,6 +2866,7 @@
       "productUnitPrice": "Cena jednostkowa",
       "proration": "rozliczenie proporcjonalne",
       "rateOverriddenByLine": "Stawka zastąpiona cykliczną ceną linii",
+      "rateVariesByServicePeriod": "Zależy od okresu świadczenia usługi",
       "recurringLinePrice": "Cykliczna cena linii",
       "removeAdjustment": "Usuń korektę",
       "removeDiscount": "Usuń rabat",

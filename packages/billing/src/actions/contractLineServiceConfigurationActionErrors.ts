@@ -42,6 +42,7 @@ export function contractLineServiceConfigActionErrorFrom(error: unknown): Contra
       error.message.startsWith('This item has scheduled recurring quantity/price revisions.') ||
       error.message.startsWith('This item appears on an issued invoice.') ||
       error.message.startsWith('Configuration type ') ||
+      error.message === 'Moving a pool-only service requires explicit Usage pool coverage for the target service.' ||
       error.message.includes('is inactive and cannot be attached to contract lines.') ||
       error.message === 'Products can only be added to fixed-fee contract lines.'
     ) {

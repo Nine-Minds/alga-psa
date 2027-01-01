@@ -260,6 +260,7 @@
       "servicePeriodRange": "Serviceperiode: {{start}} t/m {{end}}",
       "invoiceWindowRange": "Factuurvenster: {{start}} t/m {{end}}"
     },
+    "fixedLineSkipped": "Niet in rekening gebracht: {{lines}} wordt gefactureerd vanaf {{date}}, en deze periode ligt daarvoor.",
     "errors": {
       "title": "Er zijn fouten opgetreden bij het finaliseren van facturen:",
       "titleFinalize": "Er zijn fouten opgetreden bij het finaliseren van facturen:",
@@ -456,6 +457,7 @@
       "NOTHING_TO_BILL": "Er is niets klaar om te factureren voor dit venster. Regels die achteraf worden gefactureerd kunnen pas na afloop van hun serviceperiode worden gefactureerd. Controleer het factureringsmoment en de data.",
       "FIXED_LINE_RATE_UNRESOLVED": "Voor de vastetariefregel {{lines}} is geen tarief ingesteld. Stel een tarief in op de contractregel (of een prijs voor de bijbehorende services in de contractvaluta) en probeer het opnieuw.",
       "FIXED_LINE_NO_SERVICES": "Vaste-tariefregel {{lines}} heeft een tarief maar geen dienst om het op te factureren. Voeg een dienst toe aan de contractregel en probeer het opnieuw.",
+      "FIXED_LINE_REPAIR_NOT_IN_EFFECT": "{{lines}} wordt voor deze periode niet in rekening gebracht, omdat de periode vóór de startdatum {{date}} ligt. Er is in dit venster niets anders verschuldigd.",
       "SOURCE_ALREADY_BILLED": "Sommige geselecteerde items zijn niet meer factureerbaar (al gefactureerd, niet goedgekeurd of verwijderd). Vernieuw en probeer opnieuw.",
       "SOURCE_CHANGED": "Een product of service met een vast tarief is gewijzigd of al gefactureerd. Vernieuw de posten en probeer het opnieuw.",
       "SOURCE_NOT_ELIGIBLE": "Een geselecteerd item hoort niet bij dit ticket of is niet langer in aanmerking komend. Vernieuw en probeer opnieuw.",

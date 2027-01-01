@@ -12,6 +12,8 @@ import type {
   ScenarioLine,
   SimulationHorizon,
 } from '@alga-psa/types';
+import { resolveContractLineBillingWindow } from '@alga-psa/billing/lib/billing/contractLineWindow';
+import { RECURRING_RANGE_SEMANTICS } from '@alga-psa/types';
 import { ScenarioChargeSource } from '@ee/lib/billing/simulator/scenarioChargeSource';
 import { compareSimulations } from '@ee/lib/billing/simulator/compareSimulations';
 import {
@@ -19,6 +21,7 @@ import {
   buildRecentAssumptionPeriods,
 } from '@ee/lib/billing/simulator/activityAssumptions';
 import {
+  assignLineServiceTimings,
   assignServicePeriodsToInvoicePeriods,
   buildInvoicePeriods,
   generateLineServicePeriods,
@@ -868,4 +871,50 @@ it.each([
   } as any);
   const charge = await source.fixed({ servicePeriodStartExclusive: '2026-11-02', servicePeriodEndExclusive: '2026-11-09' } as any);
   expect(charge?.metadata).toMatchObject({ lineCycle, periodQuantity, quantityLabel });
+});
+
+describe('assignLineServiceTimings honours the line-narrowed window', () => {
+  const horizon: SimulationHorizon = { start_date: '2025-11-01T00:00:00Z', period_count: 1 };
+  // Same derivation as loadSimulationCalculationInput: line dates narrow the contract's.
+  const timingFor = (
+    contract: { start_date: string; end_date: string | null },
+    lineDates: { start_date?: string; end_date?: string },
+  ) => {
+    const line = buildLine({ billing_timing: 'advance', ...lineDates } as Partial<ScenarioLine>);
+    const window = resolveContractLineBillingWindow(contract, line);
+    const assigned = assignLineServiceTimings({
+      line,
+      horizon,
+      invoiceSchedule: MONTHLY_FIRST,
+      contractStartDate: `${contract.start_date}T00:00:00Z`,
+      contractEndDate: contract.end_date ? `${contract.end_date}T00:00:00Z` : null,
+      scenarioId: 'scenario-1',
+      invoicePeriods: buildInvoicePeriods(horizon, MONTHLY_FIRST),
+      activityWindow: {
+        start: window.coverageStart ?? undefined,
+        end: window.coverageEndExclusive ?? undefined,
+        semantics: RECURRING_RANGE_SEMANTICS,
+      },
+    });
+    return assigned.find(({ stream }) => stream === 'line')!.assignments.find(({ timing }) => timing)?.timing;
+  };
+
+  it('ends a line that ends inside the period on the day before its end date', () => {
+    const timing = timingFor({ start_date: '2025-11-01', end_date: null }, { end_date: '2025-11-21' });
+    expect(timing).toMatchObject({ servicePeriodStart: '2025-11-01', servicePeriodEnd: '2025-11-20', servicePeriodEndExclusive: '2025-11-21' });
+    expect(timing!.coverageRatio).toBeCloseTo(20 / 30);
+  });
+
+  it('starts a line that starts inside the period on its own start date', () => {
+    const timing = timingFor({ start_date: '2025-11-01', end_date: null }, { start_date: '2025-11-21' });
+    expect(timing).toMatchObject({ servicePeriodStart: '2025-11-21', servicePeriodEnd: '2025-11-30' });
+    expect(timing!.coverageRatio).toBeCloseTo(10 / 30);
+  });
+
+  it('starts a line after a mid-month contract start on the line start, not the contract start', () => {
+    const timing = timingFor({ start_date: '2025-11-11', end_date: null }, { start_date: '2025-11-21' });
+    // The period stays anchored on the contract (Nov 11 to Dec 10); only the covered days narrow.
+    expect(timing).toMatchObject({ servicePeriodStart: '2025-11-21', servicePeriodEnd: '2025-12-10' });
+    expect(timing!.coverageRatio).toBeCloseTo(20 / 30);
+  });
 });
