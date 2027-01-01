@@ -105,7 +105,7 @@ export function RecurrenceRuleEditor({ value, onChange, idPrefix = 'recurrence',
   const weekdayOptions = WEEKDAYS.map((day) => ({ value: day, label: weekdayName(day, WEEKDAY_ENGLISH[day]) }));
 
   return (
-    <div id={`${idPrefix}-editor`} className="space-y-4">
+    <div id={`${idPrefix}-editor`} className="space-y-field">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-40">
           <Label htmlFor={`${idPrefix}-frequency`}>{label('repeats', 'Repeats')}</Label>

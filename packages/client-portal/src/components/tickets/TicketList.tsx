@@ -403,12 +403,12 @@ export function TicketList() {
             <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
               <Link
                 href={`/client-portal/tickets/${record.ticket_id}`}
-                className="shrink-0 font-mono text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
+                className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {record.ticket_number}
               </Link>
-              {record.source_ticket_number && <span className="font-mono">· {record.source_ticket_number}</span>}
+              {record.source_ticket_number && <span className="font-identifier">· {record.source_ticket_number}</span>}
               {categoryLabel && (
                 <>
                   <span className="text-[rgb(var(--color-text-300))]">·</span>
@@ -440,7 +440,7 @@ export function TicketList() {
             : ((record as { is_closed?: boolean }).is_closed ?? false);
         const hue = statusPillHue(value || '', closed);
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
@@ -503,7 +503,7 @@ export function TicketList() {
       kind: 'status',
       keep: 5,
       render: (value: string, record: ClientTicketListResponse) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span
             className="h-3.5 w-[3px] shrink-0 rounded-full"
             style={{ backgroundColor: record.priority_color || '#94a3b8' }}
@@ -552,7 +552,7 @@ export function TicketList() {
         const additionalCount = record.additional_agent_count || 0;
         const additionalAgents = record.additional_agents || [];
         return (
-          <div className="text-sm text-[rgb(var(--color-text-700))] flex items-center gap-2">
+          <div className="text-sm text-[rgb(var(--color-text-700))] flex items-center gap-toolbar">
             {value ? (
               <UserAvatar
                 userId={value}
@@ -581,10 +581,10 @@ export function TicketList() {
             {additionalCount > 0 && (
               <Tooltip
                 content={
-                  <div className="text-xs space-y-1.5">
-                    <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional agents:' })}</div>
+                  <div className="text-xs space-y-fact">
+                    <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional agents:' })}</div>
                     {additionalAgents.map((agent, i) => (
-                      <div key={i} className="flex items-center gap-2">
+                      <div key={i} className="flex items-center gap-toolbar">
                         <UserAvatar
                           userId={agent.name}
                           userName={agent.name}
@@ -627,7 +627,7 @@ export function TicketList() {
 
   if (error) {
     return (
-      <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
+      <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-tile">
         <p className="text-destructive">{error}</p>
       </div>
     );

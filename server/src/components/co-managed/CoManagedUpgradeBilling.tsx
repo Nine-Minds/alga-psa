@@ -22,13 +22,13 @@ export default function CoManagedUpgradeBilling({ seatsRequired, paidSeats, canC
     } catch { if (alive.current) setError(true); }
     finally { if (alive.current) setBusy(false); }
   };
-  return <section className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-4">
+  return <section className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
     <h2 className="font-semibold">{t('coManaged.upgrade.billingTitle')}</h2>
     {error && <p role="alert" className="text-destructive">{t('coManaged.upgrade.billingError')}</p>}
     <Button id="co-upgrade-payment-method" variant="outline" disabled={busy} onClick={() => void open('payment_method')}>
       {t('coManaged.upgrade.paymentMethod')}</Button>
-    {canChangeSeats && <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-2"><Label htmlFor="co-upgrade-paid-seats">{t('coManaged.upgrade.paidSeats')}</Label>
+    {canChangeSeats && <div className="flex flex-wrap items-end gap-toolbar">
+      <div className="space-y-label"><Label htmlFor="co-upgrade-paid-seats">{t('coManaged.upgrade.paidSeats')}</Label>
         <NumericInput id="co-upgrade-paid-seats" maxDecimals={0} min={seatsRequired} max={100000} value={quantity}
           disabled={busy} onChange={setQuantity} /></div>
       <Button id="co-upgrade-review-seats" variant="outline" disabled={busy || quantity === paidSeats || quantity === undefined || quantity < seatsRequired || quantity > 100000}

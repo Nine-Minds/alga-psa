@@ -172,8 +172,9 @@ function GuidanceBlock({
   items,
 }: {
   title: string;
-  items: Array<{ label: string; value: string }>;
+  items: Array<{ label: string; value?: string | null }>;
 }) {
+  const { t } = useTranslation('msp/integrations');
   return (
     <div>
       <div className="mb-label text-sm font-medium">{title}</div>
@@ -181,7 +182,9 @@ function GuidanceBlock({
         {items.map((item) => (
           <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
             {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
-            <span className="break-all font-mono text-xs">{item.value}</span>
+            <span className={item.value ? 'break-all font-identifier text-xs' : 'text-xs'}>
+              {item.value || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+            </span>
           </div>
         ))}
       </div>
@@ -1049,7 +1052,7 @@ export function TeamsIntegrationSettings() {
                       id={`teams-permission-${permissionSlug(entry.permission)}`}
                       className="flex items-center justify-between gap-3"
                     >
-                      <span className="font-mono text-xs">{entry.permission}</span>
+                      <span className="font-identifier text-xs">{entry.permission}</span>
                       <Badge variant={entry.granted ? 'success' : 'error'}>
                         {entry.granted
                           ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1072,7 +1075,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1267,11 +1270,11 @@ export function TeamsIntegrationSettings() {
         <GuidanceBlock
           title={t('integrations.teams.settings.guidance.redirectUris', { defaultValue: 'Redirect URIs' })}
           items={[
-            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
-            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
+            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab },
+            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot },
             {
               label: t('integrations.teams.settings.guidance.messageExtension', { defaultValue: 'Message extension' }),
-              value: redirectUris?.teamsMessageExtension || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+              value: redirectUris?.teamsMessageExtension,
             },
           ]}
         />
@@ -1801,7 +1804,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })

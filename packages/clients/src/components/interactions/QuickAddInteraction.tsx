@@ -888,7 +888,7 @@ export function QuickAddInteraction({
 
   const getTypeLabel = (type: IInteractionType) => {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <InteractionIcon icon={type.icon} typeName={type.type_name} />
         <span>{type.type_name}</span>
       </div>
@@ -912,7 +912,7 @@ export function QuickAddInteraction({
         options.unshift({
           value: currentTypeId,
           label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <InteractionIcon icon={editingInteraction?.icon} typeName={typeName} />
               <span className="capitalize">{typeName}</span>
             </div>
@@ -1244,7 +1244,6 @@ export function QuickAddInteraction({
                     setDurationMinutes('');
                   }
                 }}
-                placeholder={t('interactions.quickAdd.fields.startTime.placeholder', { defaultValue: 'Select start time' })}
                 clearable
               />
             </FormField>
@@ -1265,15 +1264,14 @@ export function QuickAddInteraction({
                     setDurationMinutes('');
                   }
                 }}
-                placeholder={t('interactions.quickAdd.fields.endTime.placeholder', { defaultValue: 'Select end time' })}
                 minDate={startTime}
                 clearable
               />
             </FormField>
           </FormRow>
           <FormField label={t('interactions.quickAdd.fields.duration', { defaultValue: 'Duration' })}>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
+              <div className="flex items-center gap-toolbar">
                 <NumericInput
                   {...durationHoursProps}
                   aria-label={t('interactions.quickAdd.fields.durationHours.label', { defaultValue: 'Duration hours' })}
@@ -1286,7 +1284,7 @@ export function QuickAddInteraction({
                 />
                 <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.hours', { defaultValue: 'hours' })}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <NumericInput
                   {...durationMinutesProps}
                   aria-label={t('interactions.quickAdd.fields.durationMinutes.label', { defaultValue: 'Duration minutes' })}

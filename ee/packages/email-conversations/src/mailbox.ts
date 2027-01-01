@@ -57,7 +57,8 @@ export async function validateMailboxReadiness(
   const db = tenantDb(trx, tenant);
   const receivers = db.table<ReceivingProvider>('email_providers')
     .where({ is_active: true, status: 'connected' })
-    .whereNull('inbound_paused_at').forShare();
+    .whereNull('inbound_paused_at');
+  if (check !== 'delivery') receivers.forShare();
   const receiver = await (microsoftProviderId
     ? receivers.where({ id: microsoftProviderId, provider_type: 'microsoft' })
     : receivers.whereIn('provider_type', Object.keys(receiverConfigTables))
@@ -82,7 +83,7 @@ export async function validateMailboxReadiness(
   }
 
   // Delivery initializes the exact tenant transport outside the database transaction.
-  if (check === 'delivery') return { from, transport: transport.providerType, microsoftProviderId };
+  if (check === 'delivery') return { from, transport: transport.providerType, microsoftProviderId, receivingProviderId: receiver.id };
   try {
     const manager = new EmailProviderManager();
     if (check === 'configuration') {
@@ -107,7 +108,7 @@ export async function validateMailboxReadiness(
   if (check === 'connection' && !await receivingConfig().forShare()) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
-  return { from, transport: transport.providerType, microsoftProviderId };
+  return { from, transport: transport.providerType, microsoftProviderId, receivingProviderId: receiver.id };
 }
 
 export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: string, mailboxId: string) {

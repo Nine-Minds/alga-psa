@@ -36,6 +36,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from "@alga-psa/ui/lib/errorHandling";
+import { RadioGroup } from "@alga-psa/ui/components/RadioGroup";
 import {
   listRmmAlertRules,
   createRmmAlertRule,
@@ -493,10 +494,10 @@ function RuleEditorDialog({
       className="max-w-2xl"
       footer={footer}
     >
-      <div className="space-y-5">
+      <div className="space-y-field">
         {/* Basic fields */}
-        <div className="space-y-3">
-          <div className="space-y-1">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor="rule-name">
               {t("integrations.rmm.alertAutomation.fields.nameRequired")}
             </Label>
@@ -510,7 +511,7 @@ function RuleEditorDialog({
               disabled={saving}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="rule-description">
               {t("integrations.rmm.alertAutomation.fields.description")}
             </Label>
@@ -526,7 +527,7 @@ function RuleEditorDialog({
               disabled={saving}
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="rule-active"
               checked={f.isActive}
@@ -540,7 +541,7 @@ function RuleEditorDialog({
         </div>
 
         {/* Match section */}
-        <div className="rounded-md border p-4 space-y-4">
+        <div className="rounded-md border p-tile space-y-field">
           <div className="text-sm font-semibold">
             {t("integrations.rmm.alertAutomation.rules.matchConditions")}
           </div>
@@ -559,12 +560,12 @@ function RuleEditorDialog({
         </div>
 
         {/* Actions section */}
-        <div className="rounded-md border p-4 space-y-4">
+        <div className="rounded-md border p-tile space-y-field">
           <div className="text-sm font-semibold">
             {t("integrations.rmm.alertAutomation.rules.actions")}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="rule-create-ticket"
               checked={f.createTicket}
@@ -577,8 +578,8 @@ function RuleEditorDialog({
           </div>
 
           {f.createTicket && (
-            <div className="space-y-3 pl-2 border-l-2 border-border/40">
-              <div className="space-y-1">
+            <div className="space-y-field pl-2 border-l-2 border-border/40">
+              <div className="space-y-label">
                 <Label htmlFor="rule-board">
                   {t("integrations.rmm.alertAutomation.rules.board")}
                 </Label>
@@ -603,7 +604,7 @@ function RuleEditorDialog({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="rule-priority">
                   {t("integrations.rmm.alertAutomation.rules.priorityOverride")}
                 </Label>
@@ -628,7 +629,7 @@ function RuleEditorDialog({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="rule-assign-user">
                   {t("integrations.rmm.alertAutomation.rules.assignToUser")}
                 </Label>
@@ -655,7 +656,7 @@ function RuleEditorDialog({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="rule-title-template">
                   {t("integrations.rmm.alertAutomation.rules.titleTemplate")}
                 </Label>
@@ -677,7 +678,7 @@ function RuleEditorDialog({
                 </div>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="rule-desc-template">
                   {t(
                     "integrations.rmm.alertAutomation.rules.descriptionTemplate",
@@ -706,7 +707,7 @@ function RuleEditorDialog({
                   <Label>
                     {t("integrations.rmm.alertAutomation.rules.notifyUsers")}
                   </Label>
-                  <div className="max-h-28 overflow-y-auto space-y-1 rounded border p-2">
+                  <div className="max-h-28 overflow-y-auto space-y-fact rounded border p-2">
                     {formOptions.users.map((u) => (
                       <Checkbox
                         key={u.user_id}
@@ -727,7 +728,7 @@ function RuleEditorDialog({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="rule-auto-resolve"
               checked={f.autoResolveTicket}
@@ -742,7 +743,7 @@ function RuleEditorDialog({
           </div>
 
           {f.autoResolveTicket && (
-            <div className="space-y-1 pl-2 border-l-2 border-border/40">
+            <div className="space-y-label pl-2 border-l-2 border-border/40">
               <Label htmlFor="rule-resolve-status">
                 {t("integrations.rmm.alertAutomation.rules.resolveStatus")}
               </Label>
@@ -770,7 +771,7 @@ function RuleEditorDialog({
           )}
 
           {!hideResetOnClose && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Switch
                 id="rule-reset-on-close"
                 checked={f.resetAlertOnTicketClose}
@@ -882,8 +883,8 @@ function WindowEditorDialog({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title={title} className="max-w-xl" footer={footer} allowOverflow>
-      <div className="space-y-4">
-        <div className="space-y-1">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="win-name">
             {t("integrations.rmm.alertAutomation.fields.nameRequired")}
           </Label>
@@ -898,7 +899,7 @@ function WindowEditorDialog({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="win-active"
             checked={f.isActive}
@@ -911,11 +912,11 @@ function WindowEditorDialog({
         </div>
 
         {/* Scope */}
-        <div className="rounded-md border p-3 space-y-3">
+        <div className="rounded-md border p-tile space-y-field">
           <div className="text-sm font-semibold">
             {t("integrations.rmm.alertAutomation.scope.title")}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="win-scope-integration"
               checked={f.scopeThisIntegration}
@@ -934,7 +935,7 @@ function WindowEditorDialog({
               : t("integrations.rmm.alertAutomation.scope.allRmmHelp")}
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label>
               {t("integrations.rmm.alertAutomation.scope.clientOptional")}
             </Label>
@@ -955,44 +956,34 @@ function WindowEditorDialog({
         </div>
 
         {/* Schedule type */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t("integrations.rmm.alertAutomation.schedule.type")}</Label>
-          <div className="flex gap-4">
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "onetime"}
-                onChange={() =>
-                  setF((p) => ({ ...p, scheduleType: "onetime" }))
-                }
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.oneOff")}
-            </label>
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "weekly"}
-                onChange={() => setF((p) => ({ ...p, scheduleType: "weekly" }))}
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.weeklyRecurring")}
-            </label>
-          </div>
+          <RadioGroup
+            id="win-schedule-type"
+            name="win-schedule-type"
+            label={t("integrations.rmm.alertAutomation.schedule.type")}
+            orientation="horizontal"
+            value={f.scheduleType}
+            onChange={(type) =>
+              setF((p) => ({ ...p, scheduleType: type as typeof p.scheduleType }))
+            }
+            disabled={saving}
+            options={[
+              { value: "onetime", label: t("integrations.rmm.alertAutomation.schedule.oneOff") },
+              { value: "weekly", label: t("integrations.rmm.alertAutomation.schedule.weeklyRecurring") },
+            ]}
+          />
         </div>
 
         {f.scheduleType === "onetime" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="win-starts-at">
                 {t("integrations.rmm.alertAutomation.schedule.startsAt")}
               </Label>
               <DateTimePicker
                 id="win-starts-at"
                 label={t("integrations.rmm.alertAutomation.schedule.startsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.startsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.startsAt)}
@@ -1002,16 +993,13 @@ function WindowEditorDialog({
                 disabled={saving}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="win-ends-at">
                 {t("integrations.rmm.alertAutomation.schedule.endsAt")}
               </Label>
               <DateTimePicker
                 id="win-ends-at"
                 label={t("integrations.rmm.alertAutomation.schedule.endsAt")}
-                placeholder={t(
-                  "integrations.rmm.alertAutomation.schedule.endsAt",
-                )}
                 clearable
                 className="w-full"
                 value={dateTimeFromString(f.endsAt)}
@@ -1025,12 +1013,12 @@ function WindowEditorDialog({
         )}
 
         {f.scheduleType === "weekly" && (
-          <div className="space-y-3">
-            <div className="space-y-1">
+          <div className="space-y-field">
+            <div className="space-y-label">
               <Label>
                 {t("integrations.rmm.alertAutomation.schedule.days")}
               </Label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-toolbar">
                 {DAY_KEYS.map((dayKey, idx) => (
                   <Checkbox
                     key={idx}
@@ -1044,8 +1032,8 @@ function WindowEditorDialog({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor="win-start-time">
                   {t("integrations.rmm.alertAutomation.schedule.startTime")}
                 </Label>
@@ -1056,7 +1044,7 @@ function WindowEditorDialog({
                   disabled={saving}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="win-end-time">
                   {t("integrations.rmm.alertAutomation.schedule.endTime")}
                 </Label>
@@ -1075,7 +1063,7 @@ function WindowEditorDialog({
               </div>
             )}
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="win-timezone">
                 {t("integrations.rmm.alertAutomation.schedule.timezone")}
               </Label>

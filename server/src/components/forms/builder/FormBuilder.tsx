@@ -15,7 +15,6 @@
  * surveys share one designer instead of one of them bending the other's assumptions.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   DndContext,
   PointerSensor,
@@ -28,7 +27,6 @@ import {
 } from '@dnd-kit/core';
 import {
   AlignLeft,
-  ArrowLeft,
   Calendar,
   CalendarClock,
   CheckSquare,
@@ -120,6 +118,8 @@ import { ratingDefaultLabelFrom } from './ratingDefaultLabels';
 import { FormBuilderCanvas } from './FormBuilderCanvas';
 import { FormBuilderInspector } from './FormBuilderInspector';
 import { FormBuilderOutline } from './FormBuilderOutline';
+import BackNav from '@alga-psa/ui/components/BackNav';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { FormBuilderTemplateGallery } from './FormBuilderTemplateGallery';
 import {
   FORM_PALETTE_CATEGORY_ORDER,
@@ -657,7 +657,6 @@ export function FormBuilder({
 
   const rendererLabels = {
     selectPlaceholder: t('editor.form.selectOption'),
-    datePlaceholder: t('formBuilder.canvas.datePlaceholder'),
     unsupportedField: t('formBuilder.canvas.unsupportedField'),
   };
 
@@ -730,15 +729,6 @@ export function FormBuilder({
 
   const toolbar = (
     <>
-      <Link
-        id="service-request-form-builder-back"
-        href={host.backHref}
-        className="flex min-w-0 items-center gap-1.5 rounded px-1 py-1 text-sm text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-text-900))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
-      >
-        <ArrowLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-        <span className="max-w-[16rem] truncate">{documentName}</span>
-      </Link>
-      <span className="h-5 w-px shrink-0 bg-[rgb(var(--color-border-200))]" />
       <Button
         id="service-request-form-builder-undo"
         variant="ghost"
@@ -759,17 +749,6 @@ export function FormBuilder({
       >
         <Redo2 className="h-4 w-4" />
       </Button>
-      <DesignerSaveStatus
-        id="service-request-form-builder-save-status"
-        i18nNamespace="msp/service-requests"
-        state={getDesignerSaveState({
-          hasDefinition: true,
-          hasWorkflow: lastSavedAt !== null || !isDirty,
-          isSaving,
-          isDirty,
-          lastSavedAt,
-        })}
-      />
       <span className="flex-1" />
       <ViewSwitcher
         size="sm"
@@ -808,23 +787,13 @@ export function FormBuilder({
       >
         <Settings className="h-4 w-4" />
       </Button>
-      <DesignerFocusToggle id="service-request-form-builder-focus-toggle" />
-      <Button
-        id="service-request-form-builder-publish"
-        size="sm"
-        className="shrink-0 whitespace-nowrap"
-        disabled={isPublishing}
-        onClick={() => void publish()}
-      >
-        {isPublishing ? t('editor.publishing') : t('editor.publish')}
-      </Button>
     </>
   );
 
   const canvas =
     mode === 'try' ? (
-      <div className="p-6">
-        <div className="mx-auto mb-3 flex max-w-2xl items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
+      <div className="p-card">
+        <div className="mx-auto mb-block flex max-w-2xl items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('formBuilder.tryIt.banner')}
           </p>
@@ -962,6 +931,36 @@ export function FormBuilder({
 
   return (
     <FormBuilderNamespaceContext.Provider value={host.i18nNamespace}>
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <RecordHeading
+      back={<BackNav id="service-request-form-builder-back" href={host.backHref} backTo={host.backTo} />}
+      title={documentName}
+      badges={(
+        <DesignerSaveStatus
+          id="service-request-form-builder-save-status"
+          i18nNamespace="msp/service-requests"
+          state={getDesignerSaveState({
+            hasDefinition: true,
+            hasWorkflow: lastSavedAt !== null || !isDirty,
+            isSaving,
+            isDirty,
+            lastSavedAt,
+          })}
+        />
+      )}
+      actions={(
+        <>
+          <DesignerFocusToggle id="service-request-form-builder-focus-toggle" />
+          <Button
+            id="service-request-form-builder-publish"
+            disabled={isPublishing}
+            onClick={() => void publish()}
+          >
+            {isPublishing ? t('editor.publishing') : t('editor.publish')}
+          </Button>
+        </>
+      )}
+    />
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
@@ -972,6 +971,7 @@ export function FormBuilder({
         rootRef={builderRef}
         idPrefix="service-request-form-builder"
         toolbar={toolbar}
+        className="flex-1 overflow-hidden rounded-lg border border-[rgb(var(--color-border-200))]"
         leftPane={leftPane}
         inspector={inspector}
         inspectorWidth={inspectorWidth}
@@ -987,7 +987,7 @@ export function FormBuilder({
               variant={notice.tone === 'success' ? 'success' : 'destructive'}
               className="shrink-0 rounded-none border-x-0 border-t-0 py-2 pr-2 shadow-none"
             >
-              <AlertDescription className="flex items-center gap-2 pl-7">
+              <AlertDescription className="flex items-center gap-toolbar pl-7">
                 <span className="min-w-0 flex-1">
                   {notice.message}
                   {notice.detail ? (
@@ -1016,7 +1016,7 @@ export function FormBuilder({
         {backup ? (
           <div
             id="service-request-form-builder-restore"
-            className="mx-6 mt-4 flex items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2"
+            className="mx-card-x mt-block flex items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2"
           >
             <p className="text-xs text-[rgb(var(--color-text-700))]">
               {t('formBuilder.messages.restoreBackup')}
@@ -1050,6 +1050,7 @@ export function FormBuilder({
         {canvas}
       </DesignerShell>
     </DndContext>
+    </div>
     </FormBuilderNamespaceContext.Provider>
   );
 }

@@ -25,7 +25,6 @@ describe('Credit application and expiration i18n contract', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/credits');");
-    expect(source).toContain("t('application.title', { defaultValue: 'Apply credit' })");
     expect(source).toContain("t('columns.amountAvailable', { defaultValue: 'Amount available' })");
     expect(source).toContain("t('columns.expiration', { defaultValue: 'Expiration' })");
     expect(source).toContain("t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })");

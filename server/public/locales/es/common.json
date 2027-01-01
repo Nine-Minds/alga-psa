@@ -1073,7 +1073,8 @@
       "edit": "Editar",
       "upload": "Subir",
       "closePreview": "Cerrar vista previa",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "close": "Cerrar"
     },
     "viewMode": {
       "grid": "Cuadrícula",
@@ -1649,12 +1650,42 @@
     "selectedCount": "{{count}} seleccionados",
     "clearAll": "Borrar todo"
   },
+  "datePicker": {
+    "clear": "Limpiar",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "selectToday": "Seleccionar hoy",
+    "openCalendar": "Abrir el calendario",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "previousYear": "Año anterior",
+    "nextYear": "Año siguiente",
+    "monthAndYear": "Seleccionar mes y año",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Cerrar",
+    "empty": "vacío",
+    "footerBoth": "Elija un día para continuar o una hora para guardar y cerrar",
+    "footerDateOnly": "Elija un día para guardar y cerrar",
+    "footerTimeOnly": "Elija una hora para guardar y cerrar",
+    "invalidDate": "No es una fecha; se conserva: {{value}}",
+    "invalidTime": "No es una hora; se conserva: {{value}}",
+    "unavailableDate": "Ese día no se puede elegir; se conserva: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Seleccionar hora",
-    "hour": "Hora",
-    "minute": "Minuto",
-    "period": "Periodo",
-    "open": "Abrir el selector de hora"
+    "open": "Abrir el selector de hora",
+    "heading": "Hora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Seleccione zona horaria...",
@@ -2653,7 +2684,9 @@
     "boards": "Volver a tableros",
     "clients": "Volver a clientes",
     "contacts": "Volver a contactos",
+    "contact": "Volver al contacto",
     "assets": "Volver a activos",
+    "asset": "Volver al activo",
     "siteAudits": "Volver a las auditorías de sitios",
     "licenses": "Volver a licencias",
     "projects": "Volver a proyectos",
@@ -2679,6 +2712,8 @@
     "taxRates": "Volver a tasas impositivas",
     "quickBooksSettings": "Volver a la configuración de QuickBooks",
     "serviceRequests": "Volver a solicitudes de servicio",
+    "serviceRequest": "Volver a la solicitud de servicio",
+    "surveyTemplates": "Volver a plantillas de encuesta",
     "myRequests": "Volver a mis solicitudes",
     "knowledgeBase": "Volver a la base de conocimientos",
     "articles": "Volver a los artículos",

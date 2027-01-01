@@ -19,6 +19,7 @@ const action = {
     properties: {
       summary: {
         type: 'string',
+        maxLength: 120,
         description: 'Ticket summary',
       },
     },
@@ -92,6 +93,17 @@ describe('ActionSchemaReference', () => {
     expect(screen.getByText('summary')).toBeInTheDocument();
     expect(screen.getByText('ticket_id')).toBeInTheDocument();
     expect(screen.getAllByText(/vars\.ticketResult/)).toHaveLength(2);
+  });
+
+  it('marks the schema type as code without styling the constraint hint', () => {
+    render(<ActionSchemaReference action={action} saveAs="ticketResult" />);
+    fireEvent.click(screen.getByRole('button', { name: 'View schema details' }));
+    fireEvent.click(screen.getByRole('button', { name: /Input Schema/i }));
+
+    const type = screen.getByText('string');
+    expect(type).toHaveClass('font-code');
+    fireEvent.mouseEnter(type);
+    expect(screen.getByText(/Max length/).closest('.font-code')).toBeNull();
   });
 
   it('T239: transform action descriptions explain the resulting output shape', () => {
