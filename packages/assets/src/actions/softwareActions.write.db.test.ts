@@ -188,7 +188,7 @@ it('preserves a migrated installation through duplicate Add, side-by-side Add an
   const require = createRequire(import.meta.url);
   const original = '20251130120002_create_software_inventory_tables.cjs';
   const distribution = '20261112130000_distribute_software_inventory.cjs';
-  const expansion = '20261227052416_preserve_software_installations.cjs';
+  const expansion = '20270101000000_preserve_software_installations.cjs';
   const migrate = (names: string[]) => scratch.migrate.latest({
     migrationSource: {
       getMigrations: async () => names,

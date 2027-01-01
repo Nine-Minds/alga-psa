@@ -8,7 +8,7 @@ const { cutoverSoftwareInstallations } = require('../../../server/migrations/uti
 
 const original = '20251130120002_create_software_inventory_tables.cjs';
 const distribute = '20261112130000_distribute_software_inventory.cjs';
-const candidate = '20261227052416_preserve_software_installations.cjs';
+const candidate = '20270101000000_preserve_software_installations.cjs';
 const citus = process.argv.includes('--citus');
 const fresh = process.argv.includes('--fresh');
 const earlyDeployment = process.argv.includes('--early-deployment');
