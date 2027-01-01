@@ -1399,6 +1399,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     await replay();
     const client = () => db('clients').where({ tenant, client_id: invoice.clientId });
     await client().update({ billing_email: null });
+    await db('client_locations').where({ tenant, client_id: invoice.clientId }).update({ email: null });
+    const { resolveInvoiceBillingRecipient } = await import('@alga-psa/billing/services');
+    await expect(resolveInvoiceBillingRecipient({ knexOrTrx: db, tenantId: tenant, clientId: invoice.clientId }))
+      .resolves.toMatchObject({ recipientSource: 'none' });
     await replay();
     await client().update({ billing_email: 'persisted@example.test' });
     await db('invoices').where({ tenant, invoice_id: invoice.invoiceId })
