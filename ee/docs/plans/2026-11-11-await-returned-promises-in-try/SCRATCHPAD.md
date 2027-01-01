@@ -68,3 +68,7 @@ A temporary TypeScript compiler scan reviewed 586 returns across the original 50
 ### Billing timing regression from CI
 
 Server unit shard 1 on `e45d83acebc9a133d2df85eed7df00280f5d920b` failed billing timing T158 and T150. Awaiting prepared-period billing inside the setup catch converted rollout rejections into empty error results. Run prepared-period billing after the setup handler so rollout rejections and structured catalog pricing errors reach their callers. The setup handler continues to map failures while loading the billing cycle and preparing the period. The prepared-period call stays inside the pinned transaction.
+
+### Document denial assertions from CI
+
+Integration shard 2 on `f9486bb540e073cb7c2730292a44ca7f1bfa0fcd` exposed assertions that expected a rejected promise from `downloadClientDocument`. The awaited action resolves its pre-existing `actionError` for hidden documents. Update the document, ticket attachment, and Zoom Phone integration assertions to check that exact result. Authorization and route response assertions retain their existing behavior.
