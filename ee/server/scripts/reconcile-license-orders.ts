@@ -11,7 +11,7 @@
  *   npx tsx --tsconfig server/tsconfig.json ee/server/scripts/reconcile-license-orders.ts [--tenant=<tenant-id>] [--apply]
  */
 import { getAdminConnection, destroyAdminConnection } from '@alga-psa/db/admin';
-import { createApplianceStripeClient } from '../src/lib/licensing/applianceStripe';
+import { createOperatorStripeClient } from '../src/lib/payments/operatorStripeConfig';
 import { reconcileLicenseOrders } from './reconcileLicenseOrdersLogic';
 
 async function main() {
@@ -25,7 +25,7 @@ async function main() {
   try {
     const findings = await reconcileLicenseOrders({
       knex,
-      getStripe: createApplianceStripeClient,
+      getStripe: createOperatorStripeClient,
       apply,
       tenant,
       log: (message) => console.warn(message),

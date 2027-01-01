@@ -10,7 +10,8 @@ const CLIENT = '00000000-0000-4000-8000-000000000001';
 const PROFILE = '00000000-0000-4000-8000-000000000002';
 const CUSTOMER = 'cus_ManagedNerds';
 const PAYMENT_METHOD = 'pm_ManagedNerds';
-const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import' };
+const ACCOUNT = 'acct_ManagedNerds';
+const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import', stripe_account_id: ACCOUNT };
 
 const cardCustomer: StripeCustomerSnapshot = {
   id: CUSTOMER,
@@ -54,7 +55,7 @@ describe('Stripe customer card imports on Citus', () => {
       capabilities: () => ({ supportedCurrencies: ['USD'] }),
     };
     const alga: AlgaState = {
-      tenantId: TENANT,
+      tenantId: TENANT, accountId: ACCOUNT,
       clients: [{ clientId: CLIENT, clientName: 'Managed Nerds', isInactive: false, currency: 'usd' }],
       profiles: [{ clientId: CLIENT, billingProfileId: PROFILE, clientName: 'Managed Nerds', profileName: 'Default', isActive: true, currency: 'usd' }],
       mappings: [], paymentMethods: [], enrolledProfileIds: [], supportedCurrencies: ['USD'], now: new Date('2026-11-11T12:00:00.000Z'),
@@ -62,7 +63,7 @@ describe('Stripe customer card imports on Citus', () => {
     };
     const input = { rowId: 'managed-nerds', customerId: CUSTOMER, target: { kind: 'profile' as const, clientId: CLIENT, billingProfileId: PROFILE } };
     const seen = classifyImport({ rows: [input], customers: [redactCustomer(cardCustomer)], alga: redactAlgaState(alga) }).rows[0];
-    const service = new StripeCustomerImportService(TENANT, db, gateway);
+    const service = new StripeCustomerImportService(TENANT, db, gateway, ACCOUNT);
     vi.spyOn(service, 'loadAlgaState').mockResolvedValue(alga);
 
     const results = await service.execute([{ ...input, digest: rowFingerprint(seen) }], { permissions: alga.permissions });

@@ -1387,10 +1387,11 @@ number has no fixed scale, such as a workflow input, takes `maxDecimals={20}`.
 or 12.50 in the currency's major unit. A screen that stores minutes or cents converts in its
 own `value` and `onChange`, and keeps doing it the way its save path expects.
 
-- **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
-  typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
-  English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
-- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
+- **Decimal sign.** Both controls show the one of the user's language and read both: "1,5"
+  typed in English is 1.5, and "22.50" typed in French is 22.5. Only a separator that groups
+  thousands is skipped, so "1,500" in English and "1.500" in German are 1500.
+- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them only while it
+  is not focused, so that deleting a digit cannot turn a group sign into a decimal sign.
 - **Alignment.** Left in a form, right in a table column of numbers.
 - **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
   open: give the field a smallest width, `containerClassName="min-w-32"` for money and

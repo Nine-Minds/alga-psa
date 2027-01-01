@@ -93,7 +93,7 @@ worker may stop between commit and publish.
   conditional, so it cannot replace an existing stamp.
 - `licensing/licenseCheckout.ts`: the one reading of a retrieved checkout, used by sweep and script. The
   field paths are those of the pinned API version, `2024-12-18.acacia`.
-- `licensing/applianceStripe.ts`: the Stripe client for sweep and script. It honours `STRIPE_API_BASE_URL`
+- `licensing/operatorStripeConfig.ts`: the Stripe client for sweep and script. It honours `STRIPE_API_BASE_URL`
   through the existing `stripeApiOverride`, so the emulator can be used.
 - `applianceLicenseIssuanceTemporal.ts`: set `workflowIdReusePolicy: 'REJECT_DUPLICATE'`. The default allows a
   new run once the first has closed, so the "already completed" no-op in the comment does not hold today.

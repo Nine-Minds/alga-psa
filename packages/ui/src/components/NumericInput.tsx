@@ -5,33 +5,7 @@ import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
 import { clampNumber, useNumberText } from '../lib/useNumberText';
-import { getNumberSeparators } from './CurrencyInput';
-
-const GROUPED = /^-?[1-9]\d{0,2}(?:[.,]\d{3})+$/;
-
-/**
- * Typed or pasted text as a plain decimal string. With both separators the last
- * one is the decimal sign. A single separator that is not the locale's decimal
- * sign is still read as one ("1,5" in English is 1.5), unless it groups
- * thousands ("1,500" is 1500).
- */
-function normalizeNumberText(raw: string, locale: string): string {
-  const kept = raw.replace(/\u2212/g, '-').replace(/[^\d.,-]/g, '');
-  const separators: string[] = kept.match(/[.,]/g) ?? [];
-  const last = separators[separators.length - 1];
-  let decimal: string | undefined = last;
-  if (separators.includes('.') && separators.includes(',')) {
-    if (separators.filter((separator) => separator === last).length > 1) decimal = last === '.' ? ',' : '.';
-  } else if (GROUPED.test(kept) && (separators.length > 1 || last !== getNumberSeparators(locale).decimal)) {
-    decimal = undefined;
-  }
-  const point = decimal === undefined ? -1 : kept.indexOf(decimal);
-  return Array.from(kept, (character, index) => {
-    if (character === '-') return index === 0 ? character : '';
-    if (character === '.' || character === ',') return index === point ? '.' : '';
-    return character;
-  }).join('');
-}
+import { normalizeNumberText } from '../lib/numberText';
 
 /** NaN while the text is empty or incomplete ("-", "."). A whole number (`maxDecimals` 0) is cut, not rounded. */
 export function parseNumericValue(raw: string, locale: string, maxDecimals?: number): number {

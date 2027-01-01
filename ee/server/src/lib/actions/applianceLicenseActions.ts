@@ -2,11 +2,10 @@
 
 import { getSession } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { isLicenseDistributionTenant } from '@alga-psa/licensing';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { createApplianceStripeClient } from '../licensing/applianceStripe';
+import { createOperatorStripeClient } from '../payments/operatorStripeConfig';
 
 export type ApplianceLicenseTier = 'pro';
 export type ApplianceLicenseTransport = 'connected-monthly' | 'connected-annual' | 'airgap-annual';
@@ -94,7 +93,7 @@ export async function createApplianceLicenseCheckout(
     throw new Error(`Stripe price not configured for ${tier}:${transport} (env: ${priceEnvKey})`);
   }
 
-  const stripe = await createApplianceStripeClient();
+  const stripe = await createOperatorStripeClient();
 
   const isSubscription = transport !== 'airgap-annual';
   const baseUrl = getAppBaseUrl();

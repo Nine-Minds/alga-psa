@@ -1101,6 +1101,20 @@
         "return": "Rückgabegebühr",
         "dispute": "Streitfallgebühr",
         "payout": "Auszahlungsgebühr"
+      },
+      "repaymentWait": {
+        "queued": "Eine Erstattung über {{amount}} steht aus. Alga hat sie eingereiht und sendet sie in Kürze.",
+        "closing_request": "Eine Erstattung über {{amount}} steht aus. Alga schließt die alte Zahlungsanforderung und sendet die Erstattung, sobald AlgaPay die Schließung bestätigt.",
+        "active_payment": "Eine Erstattung über {{amount}} steht aus. Eine Zahlung zur alten Anforderung läuft noch. Alga schließt die Anforderung und sendet die Erstattung, sobald diese Zahlung abgeschlossen ist.",
+        "request_mismatch": "Eine Erstattung über {{amount}} steht aus. Die Zahlungsanforderung in AlgaPay passt nicht zu dieser Rechnung, daher wurde die Erstattung nicht gesendet. Prüfen Sie die Anforderung in AlgaPay.",
+        "close_not_permitted": "Eine Erstattung über {{amount}} steht aus. Alga darf die alte Zahlungsanforderung nicht schließen. Autorisieren Sie die AlgaPay-Verbindung erneut mit Berechtigungen für Zahlungsanforderungen.",
+        "connection_unavailable": "Eine Erstattung über {{amount}} steht aus. AlgaPay ist über diese Verbindung nicht erreichbar. Prüfen Sie die AlgaPay-Verbindung, falls dies anhält.",
+        "refund_failed": "Eine Erstattung über {{amount}} ist fehlgeschlagen. Wiederholen Sie die Erstattung oder geben Sie den Einzug des unveränderten Saldos frei.",
+        "needs_review": "Eine Erstattung über {{amount}} ist angehalten und wird nicht von selbst fortgesetzt. Prüfen Sie die Zahlung, bevor Sie weitere Schritte unternehmen.",
+        "actionRequired": "Ein Eingreifen durch Mitarbeitende ist erforderlich.",
+        "noAction": "Es ist keine Aktion erforderlich.",
+        "since": "Ausstehend seit {{date}}.",
+        "nextCheck": "Nächste Prüfung {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3892,7 +3906,8 @@
       "activeAttemptReservation": "Für diese Rechnung läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung stornieren.",
       "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren.",
       "linkedRefundNote": "Diese Gutschrift dokumentiert eine AlgaPay-Erstattungskorrektur. Sie kann weder storniert noch gelöscht, zurückgesetzt oder geändert werden.",
-      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen."
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen.",
+      "algaPayCreditInAccounting": "Für diese Rechnung wurde AlgaPay-Guthaben verwendet, das in Ihrem Buchhaltungssystem erfasst ist oder sein kann. Sie kann daher nicht nur in AlgaPSA storniert werden. Stornieren Sie sie stattdessen in beiden Systemen: Verwenden Sie die normale Stornierung, die das Guthaben in der Buchhaltung zurückgibt. Wenn Sie Xero verwenden, stornieren Sie die Rechnung anschließend selbst in Xero, nachdem das Guthaben zurückgegeben wurde."
     },
     "reversePayment": {
       "permissionDenied": "Zugriff verweigert: Zum Stornieren von Rechnungszahlungen ist die Berechtigung für Rechnungszahlungen erforderlich.",

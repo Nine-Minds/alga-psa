@@ -155,14 +155,14 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
     ...actual,
     getSecretProviderInstance: vi.fn(async () => ({
       getAppSecret: async (name: string) =>
-        name === 'stripe_webhook_secret' ? PLATFORM_SECRET : name === 'stripe_secret_key' ? 'sk_test_fake' : undefined,
+        name === 'stripe_payment_webhook_secret' ? PLATFORM_SECRET : name === 'stripe_secret_key' ? 'sk_test_fake' : undefined,
       getTenantSecret: async () => undefined,
     })),
   };
 });
 vi.mock('../../../../packages/integrations/src/webhooks/stripe/paymentsTenants', () => ({
-  listEnabledStripeTenants: async () => [],
-  isStripeTenantEnabled: async () => false,
+  listEnabledStripeConnections: async () => [],
+  findEnabledStripeConnection: async () => null,
 }));
 vi.mock('@alga-psa/db/admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db/admin')>();
