@@ -1151,7 +1151,10 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
-/** Best-effort: the reply is recorded, and a redelivery retries what failed here. */
+/**
+ * Legacy path only, best-effort: the reply is kept and a failed file is logged, not retried.
+ * A repeat announcement is dropped as a duplicate before it reaches this function.
+ */
 async function importConversationReplyFiles(
   tenantId: string,
   providerId: string,

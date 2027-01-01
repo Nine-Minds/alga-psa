@@ -2442,7 +2442,7 @@ describe('S25 inbound email conversations', () => {
       await expectNoTicketArtifacts(f, 1);
     });
 
-    it('keeps the accepted message through a storage failure and completes on retry', async () => {
+    it('keeps the accepted message through a storage failure and completes when the import runs again', async () => {
       const f = await world();
       const msg = await fileReply(f, {
         references: [f.a.issued],
@@ -2467,6 +2467,8 @@ describe('S25 inbound email conversations', () => {
       expect(await f.table('comments')).toHaveLength(1);
 
       if (path === 'legacy') {
+        // Calls the importer again, past the queue's duplicate check: a repeat announcement
+        // would not get here. This shows only that a second run adds the missing file once.
         await deliver(f, path, msg);
       } else {
         await drain(f, inboxId);
