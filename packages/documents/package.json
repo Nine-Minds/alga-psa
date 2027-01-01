@@ -74,6 +74,10 @@
       "import": "./src/lib/attachmentContent/index.ts",
       "types": "./src/lib/attachmentContent/index.ts"
     },
+    "./lib/documentDownloadResponse": {
+      "import": "./src/lib/documentDownloadResponse.ts",
+      "types": "./src/lib/documentDownloadResponse.ts"
+    },
     "./lib/documentPreviewGenerator": {
       "import": "./src/lib/documentPreviewGenerator.ts",
       "types": "./src/lib/documentPreviewGenerator.ts"
