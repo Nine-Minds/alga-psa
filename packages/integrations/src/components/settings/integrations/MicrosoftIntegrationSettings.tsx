@@ -743,7 +743,9 @@ export function MicrosoftIntegrationSettings({
 
   const appRegistrations = (
     <>
-      {loading ? (
+      {/* Keep the list during a reload: a shorter placeholder would move the
+          service selects below it, even while one is open. */}
+      {loading && !hasProfiles ? (
         <div className="space-y-block">
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-28 w-full" />
