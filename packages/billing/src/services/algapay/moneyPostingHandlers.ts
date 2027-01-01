@@ -156,6 +156,8 @@ interface MoneyExecutionContext {
   verifiedDeferredPair?: boolean;
   occurredAt: Date;
   refundSnapshot?: RefundSnapshotPosition & {
+    /** Every row of the complete snapshot being applied; absent on replayed observations. */
+    reversals?: readonly SnapshotReversal[];
     conflictingRefunds: Set<string>;
     matchedFailures: Map<string, string>;
     deferVerification?: (resolve: () => Promise<void>) => void;
@@ -2977,6 +2979,46 @@ async function hasSnapshotRefundObservation(ctx: MoneyExecutionContext, evidence
     .first('transaction_id'));
 }
 
+/**
+ * A refund posted from an event stores no reversal ID. Until a snapshot lists it under its own
+ * transaction and allocation, an unknown row on the same settlement may be that same money.
+ */
+async function findUnaccountedRefundPosting(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
+  const { trx, tenant, connectionId, refundSnapshot: snapshot } = ctx;
+  if (!snapshot?.reversals) return;
+  const pay = algapayTables(trx, tenant);
+  const postings = await pay.transactionIdentities()
+    .where({
+      connection_id: connectionId, transaction_kind: 'refund',
+      original_transaction_id: evidence.originalTransactionId,
+    })
+    .whereNotNull('applied_at')
+    .whereRaw("metadata->>'algapay_adjustment_leg_id' IS NOT NULL")
+    .whereRaw("metadata->>'refund_snapshot_reversal_id' IS NULL")
+    .whereRaw("metadata->'prior_refund_failure'->>'refund_snapshot_reversal_id' IS NULL")
+    .whereRaw(`not exists (
+      select 1 from algapay_adjustment_attempts attempt
+      where attempt.tenant = ? and attempt.connection_id = ?
+        and attempt.outcome_evidence->>'transaction_id' = algapay_transaction_identities.transaction_id
+        and coalesce(attempt.outcome_evidence->>'snapshot_reversal_id',
+          attempt.outcome_evidence->'contradictory_success'->>'snapshot_reversal_id') is not null
+    )`, [tenant, connectionId])
+    .orderBy('transaction_id');
+  for (const posting of postings) {
+    // A snapshot cut before the posting event cannot list that refund. An unknown order holds.
+    const sequence = await deferredSuccessEventSequence(ctx, { eventId: posting.first_event_id });
+    if (sequence !== undefined && snapshot.highWaterSequence < sequence) continue;
+    const allocation = await pay.allocationIdentities()
+      .where({ connection_id: connectionId, transaction_id: posting.transaction_id }).first('allocation_id');
+    // One reversal ID on two different rows is contradictory, whichever row comes first.
+    const listed = snapshot.reversals.some(row => row.kind === 'refund' &&
+      row.status.trim().toLowerCase() === 'succeeded' && row.reversal_id !== evidence.snapshotReversalId &&
+      row.transaction_id === posting.transaction_id && row.allocation_id === allocation?.allocation_id &&
+      row.original_transaction_id === posting.original_transaction_id);
+    if (!listed) return posting;
+  }
+}
+
 async function applyRefundEvidence(
   ctx: MoneyExecutionContext,
   incoming: RefundEvidence,
@@ -3073,6 +3115,12 @@ async function applyRefundEvidence(
     if (!correlation.verifiedCommand && incoming.status === 'succeeded') {
       const scopes = await findConflictingRefundScopes(trx, tenant, connectionId, incoming);
       if (scopes.some(scope => scope.hasUnresolvedAttempt)) return conflict(false, scopes);
+      const unaccounted = !posting && !existing?.applied_at && await findUnaccountedRefundPosting(ctx, incoming);
+      if (unaccounted) {
+        return recordRefundConflict(ctx, incoming, {
+          posting: unaccounted, scopes, deferred: true, reconcileBySnapshotReversal: true,
+        });
+      }
     }
   }
   if (correlation.kind === 'awaiting_identity') {
@@ -4351,6 +4399,7 @@ export async function reconcileMoneyFromSnapshot(
     refundSnapshot: {
       generatedAt: ctx.snapshot.generated_at,
       highWaterSequence: ctx.snapshot.high_water_sequence,
+      reversals: ctx.snapshot.reversals,
       conflictingRefunds,
       matchedFailures: new Map(),
       deferFailureResolution: resolve => { failureResolutions.push(resolve); },

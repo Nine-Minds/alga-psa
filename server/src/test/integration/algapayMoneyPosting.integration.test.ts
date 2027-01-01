@@ -4303,6 +4303,197 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     (['event', 'snapshot'] as const).flatMap(path =>
       [false, true].map(correctFirst => ({ lost, path, correctFirst }))));
 
+  /** A refund posted from refund.succeeded, then wire snapshots through the validating client. */
+  async function eventPostedRefund() {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, false);
+    const beforeEvent = syntheticSequence;
+    await f.deliver(refund, 'succeeded');
+    const eventSequence = syntheticSequence;
+    await expectBalances(f, 40000, 10000, 0);
+    const { snapshot } = failedRefundSnapshot(f, refund);
+    const corrected = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'stable_reversal' };
+    const wrong = { ...corrected, transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation' };
+    let page: unknown;
+    const engine = makeMoneyEngine({ clientFactory: accessToken => new AlgaPayClient({
+      environment: 'sandbox', baseUrl: apiBaseUrl, accessToken, clock: () => host.clock.now(),
+      fetch: async () => Response.json(page),
+    }) });
+    const repair = async (reversals: Array<typeof corrected>, highWaterSequence = ++syntheticSequence) => {
+      host.clock.advance(1000);
+      page = { snapshot_id: randomUUID(), generated_at: host.clock.now().toISOString(),
+        high_water_cursor: 'repair_cursor', high_water_sequence: highWaterSequence, open_payment_requests: [],
+        transactions: [], reversals, next_page_token: null, has_more: false };
+      await engine.repairFromSnapshot(f.tenant, f.connectionId);
+    };
+    const repeat = () => engine.repairFromSnapshot(f.tenant, f.connectionId);
+    return { f, refund, corrected, wrong, repair, repeat, beforeEvent, eventSequence };
+  }
+
+  const paymentAmounts = async (f: AdjustmentFixture) =>
+    (await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b);
+
+  async function expectEventPostedRefundHeld(f: AdjustmentFixture, commandCount = 1) {
+    expect(await refundIdentityReviews(f)().where({ status: 'open' })).toHaveLength(1);
+    await expectRefundRecoveryHeld(f, commandCount);
+    await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+      .rejects.toThrow(/reconcil/i);
+  }
+
+  it.each([
+    ['both IDs', {}],
+    ['both IDs and amount', { amount: 9000 }],
+    ['both IDs and currency', { currency: 'CAD' }],
+  ] as const)('T019 event-first refund holds a snapshot row with changed %s and recovers', async (_change, change) => {
+    const { f, corrected, wrong, repair, repeat } = await eventPostedRefund();
+    const mismatched = { ...wrong, ...change };
+    await repair([mismatched]);
+    const held = await refundIdentityReviews(f)();
+    expect(held).toMatchObject([{ status: 'open', history: [{
+      action: 'detected', metadata: { observed_snapshot_reversal_id: corrected.reversal_id },
+    }] }]);
+    expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+    expect((await f.effects()).filter(effect => effect.effect_kind === 'consumed_adjustment')).toHaveLength(1);
+    await expectBalances(f, 40000, 10000, 0);
+    await expectEventPostedRefundHeld(f);
+
+    await repair([corrected]);
+    const resolved = await refundIdentityReviews(f)();
+    expect(resolved).toMatchObject([{
+      discrepancy_id: held[0].discrepancy_id, status: 'resolved', history: expect.arrayContaining(held[0].history),
+    }]);
+    expect(resolved[0].history.at(-1)).toMatchObject({ action: 'refund_identity_verified' });
+    await expectReconciledOrdinaryRefund(f, 2);
+
+    await repeat();
+    await repair([corrected]);
+    expect(await refundIdentityReviews(f)()).toEqual(resolved);
+    await expectReconciledOrdinaryRefund(f, 2);
+  }, 30_000);
+
+  it.each(['old mismatched', 'corrected'] as const)(
+    'T019 event-first refund ignores a redelivered %s snapshot after recovery', async replay => {
+      const { f, corrected, wrong, repair, eventSequence } = await eventPostedRefund();
+      const oldSequence = eventSequence + 1;
+      await repair([wrong], oldSequence);
+      syntheticSequence = oldSequence;
+      await repair([corrected]);
+      const resolved = await refundIdentityReviews(f)();
+      expect(resolved).toMatchObject([{ status: 'resolved' }]);
+      await repair(replay === 'corrected' ? [corrected] : [wrong], replay === 'corrected' ? undefined : oldSequence);
+      expect(await refundIdentityReviews(f)()).toEqual(resolved);
+      await expectReconciledOrdinaryRefund(f, 2);
+    }, 30_000);
+
+  it.each(['transaction', 'allocation', 'matched first'] as const)(
+    'T019 event-first refund records one movement after a %s snapshot', async mode => {
+      const { f, corrected, wrong, repair } = await eventPostedRefund();
+      if (mode === 'matched first') await repair([corrected]);
+      await repair([mode === 'matched first' ? wrong
+        : { ...corrected, [`${mode}_id`]: `wrong_${mode}` }]);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+      await expectEventPostedRefundHeld(f);
+      await repair([corrected]);
+      await expectReconciledOrdinaryRefund(f, 2);
+    }, 30_000);
+
+  it.each(['original first', 'distinct first'] as const)(
+    'T019 event-first refund posts a distinct refund listed beside it (%s)', async order => {
+      const { f, corrected, wrong, repair, repeat } = await eventPostedRefund();
+      const distinct = { ...wrong, reversal_id: 'external_reversal' };
+      await repair(order === 'original first' ? [corrected, distinct] : [distinct, corrected]);
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+      expect(await refundIdentityReviews(f)()).toEqual([]);
+      await repeat();
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+    }, 30_000);
+
+  it.each(['correct first', 'mismatched first'] as const)(
+    'T019 event-first refund holds one reversal ID on two rows of a snapshot (%s)', async order => {
+      const { f, corrected, wrong, repair } = await eventPostedRefund();
+      await repair(order === 'correct first' ? [corrected, wrong] : [wrong, corrected]);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+      await expectEventPostedRefundHeld(f);
+      await repair([corrected]);
+      await expectReconciledOrdinaryRefund(f, 2);
+    }, 30_000);
+
+  it.each(['recoverable', 'unrecoverable'] as const)(
+    'T019 event-first refund persisted without a reversal ID is protected (event order %s)', async order => {
+      const { f, refund, corrected, wrong, repair, beforeEvent } = await eventPostedRefund();
+      const posting = () => db('algapay_transaction_identities').where({
+        tenant: f.tenant, connection_id: f.connectionId, transaction_id: refund.transaction_id,
+      });
+      // The shape written before this check: nothing on the posting or attempt names a reversal.
+      expect(Object.keys((await posting().first()).metadata).sort()).toEqual([
+        'alga_payment_id', 'algapay_adjustment_leg_id', 'algapay_refund_id', 'original_alga_payment_id',
+        'payment_id', 'reason', 'refund_id', 'refund_reason',
+      ]);
+      expect((await f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id }))!.outcome_evidence)
+        .toMatchObject({ snapshot_reversal_id: null });
+      if (order === 'unrecoverable') await posting().update({ first_event_id: null });
+      // An older cut only proves absence when the posting event's order is known.
+      await repair([wrong], order === 'unrecoverable' ? beforeEvent : undefined);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+      await expectEventPostedRefundHeld(f);
+      await repair([corrected]);
+      await expectReconciledOrdinaryRefund(f, 2);
+    }, 30_000);
+
+  it.each(['before', 'at'] as const)(
+    'T019 event-first refund judges absence only from a snapshot cut %s its event or later', async cut => {
+      const { f, wrong, repair, beforeEvent, eventSequence } = await eventPostedRefund();
+      // A snapshot is fetched outside the connection lock, so the event can post before it is applied.
+      await repair([{ ...wrong, reversal_id: 'external_reversal' }], cut === 'before' ? beforeEvent : eventSequence);
+      if (cut === 'before') {
+        expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+        expect(await refundIdentityReviews(f)()).toEqual([]);
+      } else {
+        expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+        await expectEventPostedRefundHeld(f);
+      }
+    }, 30_000);
+
+  it('T019 event-first refund keeps a distinct refund held after it was once seen alone', async () => {
+    const { f, corrected, wrong, repair } = await eventPostedRefund();
+    const distinct = { ...wrong, reversal_id: 'external_reversal' };
+    await repair([distinct]);
+    await expectEventPostedRefundHeld(f);
+    await repair([corrected, distinct]);
+    expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+    await expectEventPostedRefundHeld(f);
+  }, 30_000);
+
+  it.each(['unknown first', 'unknown last'] as const)(
+    'T019 event-first sibling refunds hold while one is unaccounted (%s)', async order => {
+      const { f, refund, corrected, wrong, repair, repeat } = await eventPostedRefund();
+      const sibling = await f.submitAdjustment();
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      const { payload } = await f.cashCommands().where({ command_id: sibling.attempt.command_id }).first();
+      await f.deliver({
+        ...refund, refund_id: payload.remote_refund_id, transaction_id: payload.remote_transaction_id,
+        allocation_id: payload.remote_allocation_id,
+      }, 'succeeded');
+      const second = {
+        ...corrected, reversal_id: 'second_reversal',
+        transaction_id: payload.remote_transaction_id, allocation_id: payload.remote_allocation_id,
+      };
+      const unknown = { ...wrong, reversal_id: second.reversal_id };
+      await repair(order === 'unknown first' ? [unknown, corrected] : [corrected, unknown]);
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+      await expectBalances(f, 30000, 20000, 0);
+      await expectEventPostedRefundHeld(f, 2);
+
+      await repair(order === 'unknown first' ? [second, corrected] : [corrected, second]);
+      const resolved = await refundIdentityReviews(f)();
+      expect(resolved).toMatchObject([{ status: 'resolved' }]);
+      await repeat();
+      expect(await refundIdentityReviews(f)()).toEqual(resolved);
+      expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
+      await expectBalances(f, 30000, 20000, 0);
+      expect(refundRequests).toHaveLength(3);
+    }, 30_000);
+
   async function beginRefundRecovery(f: AdjustmentFixture, lost: boolean) {
     if (lost) await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
     expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject(lost ? { retried: 1 } : { succeeded: 1 });
