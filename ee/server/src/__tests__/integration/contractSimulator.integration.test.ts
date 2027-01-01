@@ -56,11 +56,11 @@ process.env.DB_PORT =
   process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;
 
 const { repairTenant: repairMemberships } = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20261227000000_persist_usage_pool_only_configurations.cjs",
+  "../../../../../server/migrations/20270101010000_persist_usage_pool_only_configurations.cjs",
 ) as { repairTenant(db: Knex, tenant: string): Promise<{ repaired: number; repairedPoolUsage: number; existingUsageWithPool: number; hourlyWithoutCurrentPrice: number }> };
 
 const { repairLiveTenant: repairLegacyBucket } = createRequire(import.meta.url)(
-  "../../../../../server/migrations/20261227110000_repair_legacy_bucket_memberships.cjs",
+  "../../../../../server/migrations/20270101020000_repair_legacy_bucket_memberships.cjs",
 ) as { repairLiveTenant(db: Knex, tenant: string): Promise<{ repaired: number; skipped: number; unresolved: number }> };
 
 let authenticatedTenant = "";
