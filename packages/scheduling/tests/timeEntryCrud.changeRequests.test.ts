@@ -19,6 +19,7 @@ const computeWorkDateFieldsMock = vi.fn();
 const createTimeEntryChangeRequestRecordMock = vi.fn();
 const fetchTimeEntryChangeRequestsForEntryIdsFromDbMock = vi.fn();
 const markTimeEntryChangeRequestsHandledMock = vi.fn();
+const runTimeSheetTransitionMock = vi.fn();
 const resolveContractLineSelectionMock = vi.fn(async () => ({
   selectedContractLineId: null,
   decision: 'ambiguous_or_unresolved' as const,
@@ -66,6 +67,13 @@ vi.mock('../src/actions/timeEntryDelegationAuth', () => ({
   assertCanActOnBehalf: (...args: any[]) => assertCanActOnBehalfMock(...args),
 }));
 
+// The row-locked lifecycle engine is exercised against PostgreSQL in
+// timeSheetService.createUpdate.integration.test.ts; this fake DB only checks the hand-off.
+vi.mock('../src/lib/timeSheetApprovalTransition', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  runTimeSheetTransition: (...args: any[]) => runTimeSheetTransitionMock(...args),
+}));
+
 vi.mock('../src/lib/contractLineDisambiguation', () => ({
   resolveContractLineSelection: (...args: any[]) => resolveContractLineSelectionMock(...args),
 }));
@@ -100,7 +108,7 @@ function createDbStub(config: DbStubConfig) {
   };
 
   const db: any = (table: string) => {
-    const state: { criteria?: Record<string, any>; selectColumns?: string[] } = {};
+    const state: { criteria?: Record<string, any>; selectColumns?: string[]; forUpdate?: boolean } = {};
 
     const builder: any = {
       where(criteria: Record<string, any>) {
@@ -108,6 +116,7 @@ function createDbStub(config: DbStubConfig) {
         return builder;
       },
       forUpdate() {
+        state.forUpdate = true;
         return builder;
       },
       select(...columns: string[]) {
@@ -120,6 +129,13 @@ function createDbStub(config: DbStubConfig) {
         }
 
         if (table === 'time_entries') {
+          if (state.forUpdate) {
+            return Promise.resolve({
+              ...config.existingEntry,
+              approval_status: config.existingEntry.approval_status ?? 'DRAFT',
+              billable_duration: config.initialBillableDuration ?? 0,
+            });
+          }
           if (state.selectColumns?.includes('billable_duration')) {
             return Promise.resolve({ billable_duration: config.initialBillableDuration ?? 0 });
           }
@@ -292,6 +308,7 @@ describe('time entry change-request action integration', () => {
       work_timezone: 'America/New_York',
     }));
     fetchTimeEntryChangeRequestsForEntryIdsFromDbMock.mockResolvedValue(new Map());
+    runTimeSheetTransitionMock.mockResolvedValue(undefined);
   });
 
   it('T003/T025: requesting changes creates a change-request record and keeps creating new records across review cycles', async () => {
@@ -327,8 +344,19 @@ describe('time entry change-request action integration', () => {
       },
     );
 
-    expect(calls.entryUpdates).toHaveLength(2);
-    expect(calls.sheetUpdates).toHaveLength(2);
+    // Each review cycle goes through the lifecycle engine for the entry's parent sheet; the action
+    // itself writes neither the entry nor the sheet.
+    expect(runTimeSheetTransitionMock).toHaveBeenCalledTimes(2);
+    expect(runTimeSheetTransitionMock).toHaveBeenCalledWith(expect.objectContaining({
+      knex: db,
+      tenant: 'tenant-1',
+      timeSheetId: 'sheet-1',
+      operation: 'requestEntryChanges',
+      entryIds: ['entry-1'],
+      actor: expect.objectContaining({ userId: 'manager-1' }),
+    }));
+    expect(calls.entryUpdates).toHaveLength(0);
+    expect(calls.sheetUpdates).toHaveLength(0);
     expect(createTimeEntryChangeRequestRecordMock).toHaveBeenCalledTimes(2);
     expect(createTimeEntryChangeRequestRecordMock).toHaveBeenNthCalledWith(1, db, {
       tenant: 'tenant-1',
@@ -422,7 +450,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -485,7 +512,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Updated notes',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         service_id: 'service-1',
       },
     );
@@ -546,7 +572,6 @@ describe('time entry change-request action integration', () => {
           billable_duration: 60,
           notes: `${scenario.label} update`,
           user_id: 'user-1',
-          approval_status: 'DRAFT',
           service_id: 'service-1',
         },
       );
@@ -575,7 +600,6 @@ describe('time entry change-request action integration', () => {
       billable_duration: 0,
       notes: 'Updated notes',
       user_id: 'user-1',
-      approval_status: 'DRAFT',
       tenant: 'tenant-1',
     })).toThrowError(ZodError);
   });
@@ -652,7 +676,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 60,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',
@@ -691,7 +714,6 @@ describe('time entry change-request action integration', () => {
         billable_duration: 0,
         notes: 'Should not persist',
         user_id: 'user-1',
-        approval_status: 'DRAFT',
         created_at: '2026-03-10T09:00:00.000Z',
         updated_at: '2026-03-10T09:00:00.000Z',
         service_id: 'service-1',

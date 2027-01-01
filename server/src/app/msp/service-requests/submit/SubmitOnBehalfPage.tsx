@@ -1,5 +1,6 @@
 'use client';
 
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { v4 as uuidv4 } from 'uuid';
@@ -28,6 +29,12 @@ interface SubmitOnBehalfPageProps {
   initialClientId: string | null;
   initialContactId: string | null;
   initialDefinitionId: string | null;
+}
+
+/** Only a succeeded request reads as a success; anything unfinished or unknown does not. */
+function outcomeVariant(status: ServiceRequestSubmissionExecutionStatus): 'success' | 'warning' | 'info' {
+  if (status === 'succeeded') return 'success';
+  return status === 'failed' || status === 'unpaid' ? 'warning' : 'info';
 }
 
 export default function SubmitOnBehalfPage({ canSubmit, ...props }: SubmitOnBehalfPageProps) {
@@ -152,15 +159,21 @@ function SubmitOnBehalfFlow({
       />
       <div className="space-y-block">
         {outcome?.status === 'success' ? (
-          <Alert variant={outcome.executionStatus === 'failed' ? 'warning' : outcome.executionStatus === 'pending' ? 'info' : 'success'}>
+          <Alert variant={outcomeVariant(outcome.executionStatus)}>
             <AlertTitle>
               {outcome.executionStatus === 'failed'
                 ? t('submit.failedTitle', { defaultValue: 'Request saved, but processing failed' })
-                : outcome.executionStatus === 'pending'
-                  ? t('submit.pendingTitle', { defaultValue: 'Request saved' })
-                  : outcome.replayed
-                    ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
-                    : t('submit.submitted', { defaultValue: 'Service request submitted' })}
+                : outcome.executionStatus === 'awaiting_payment'
+                  ? t('submit.awaitingPaymentTitle', { defaultValue: 'Request saved, waiting for payment' })
+                  : outcome.executionStatus === 'unpaid'
+                    ? t('submit.unpaidTitle', { defaultValue: 'Request saved, not paid' })
+                    : outcome.executionStatus === 'cancelled'
+                      ? t('submit.cancelledTitle', { defaultValue: 'This request was cancelled' })
+                      : outcome.executionStatus !== 'succeeded'
+                        ? t('submit.pendingTitle', { defaultValue: 'Request saved' })
+                        : outcome.replayed
+                          ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
+                          : t('submit.submitted', { defaultValue: 'Service request submitted' })}
             </AlertTitle>
             <AlertDescription>
               {outcome.executionStatus === 'failed' ? (
@@ -169,6 +182,10 @@ function SubmitOnBehalfFlow({
                     defaultValue: "The request was saved, but processing it failed. See the request's submission details for the reason.",
                   })}
                 </p>
+              ) : outcome.executionStatus === 'awaiting_payment' ? (
+                <p>{t('submit.awaitingPaymentBody', { defaultValue: 'The order is not complete until the customer pays and the license is issued.' })}</p>
+              ) : outcome.executionStatus === 'unpaid' ? (
+                <p>{t('submit.unpaidBody', { defaultValue: 'The checkout ended without payment. The request can be submitted again.' })}</p>
               ) : outcome.executionStatus === 'pending' ? (
                 <p>{t('submit.pendingBody', { defaultValue: 'The request was saved and is still being processed.' })}</p>
               ) : null}

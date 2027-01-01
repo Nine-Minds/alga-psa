@@ -235,7 +235,14 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     beforeEach(() => {
       dbMocks.tenantDb.mockReset();
       dbMocks.algapayTables.mockReset();
-      dbMocks.algapayTables.mockImplementation(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }) }));
+      dbMocks.algapayTables.mockImplementation(() => ({
+        invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }),
+        // No outside-refund review is open in these fixtures.
+        reconciliationDiscrepancies: () => {
+          const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+          return query;
+        },
+      }));
       dbMocks.startInvoiceAutopay.mockClear();
       process.env.EDITION = 'ee';
     });

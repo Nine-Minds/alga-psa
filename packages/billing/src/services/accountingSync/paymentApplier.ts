@@ -392,6 +392,46 @@ async function matchExistingAlgaPayAllocations(
   }
 }
 
+/**
+ * Our own repayment correction relinks part of a recorded payment from its
+ * invoice to a correcting entry. The books already hold that reversal, so the
+ * change is absorbed only when the remaining allocations plus the verified
+ * corrections equal exactly what was recorded, with the same payment total.
+ */
+async function isOwnRelink(
+  deps: PaymentApplierDeps,
+  change: AccountingExternalChange,
+  allocations: PaymentAllocation[],
+  existing: { alga_entity_id: string; metadata?: Record<string, any> | null },
+): Promise<boolean> {
+  const normalized = isNormalizedPaymentPayload(change.normalized) ? change.normalized : null;
+  if (!normalized?.correctionAllocations?.length) return false;
+  // Restored per invoice: a partial relink splits one recorded allocation in two.
+  const restored = new Map(allocations.map(allocation => [allocation.invoiceId, { ...allocation, amountCents: 0 }]));
+  for (const allocation of allocations) restored.get(allocation.invoiceId)!.amountCents += allocation.amountCents;
+  for (const correction of normalized.correctionAllocations) {
+    const mapping = await deps.ledger.findByExternalId('invoice', correction.externalInvoiceId, deps.targetRealm);
+    if (!mapping) return false;
+    restored.set(mapping.alga_entity_id, {
+      externalInvoiceId: correction.externalInvoiceId,
+      invoiceId: mapping.alga_entity_id,
+      amountCents: (restored.get(mapping.alga_entity_id)?.amountCents ?? 0) + correction.amountCents
+    });
+  }
+  let recorded: RecordedAllocation[] = existing.metadata?.allocations ?? [];
+  if (!recorded.length) {
+    // A mapping saved without allocations still names the local payment.
+    const row = await tenantDb(deps.knex, deps.tenantId).table('invoice_payments')
+      .where({ payment_id: existing.alga_entity_id }).first('invoice_id', 'amount');
+    if (!row) return false;
+    recorded = [{ invoiceId: row.invoice_id as string, externalInvoiceId: '', amountCents: Number(row.amount),
+      algaPaymentId: existing.alga_entity_id }];
+  }
+  const total = recorded.reduce((sum, allocation) => sum + allocation.amountCents, 0) +
+    Number(existing.metadata?.unapplied_cents ?? 0);
+  return normalized.totalCents === total && allocationsMatchRecorded([...restored.values()], recorded);
+}
+
 async function loadTargetInvoices(
   deps: PaymentApplierDeps,
   allocations: PaymentAllocation[]
@@ -535,6 +575,20 @@ export async function applyExternalPaymentChange(
     if (result.created) {
       deps.stats.exceptionsCreated += 1;
     }
+    return;
+  }
+
+  if (existing && !existing.metadata?.deleted && await isOwnRelink(deps, change, allocations, existing)) {
+    await deps.ledger.update(existing.id, {
+      syncStatus: 'synced',
+      metadata: { ...(existing.metadata ?? {}), sync_token: change.syncToken ?? existing.metadata?.sync_token ?? null },
+      touchSyncedAt: true,
+    });
+    deps.stats.paymentsSkipped += 1;
+    logger.info('[accountingSync] Absorbed the echo of an AlgaPay repayment correction', {
+      tenantId: deps.tenantId,
+      externalPaymentId: change.externalId,
+    });
     return;
   }
 

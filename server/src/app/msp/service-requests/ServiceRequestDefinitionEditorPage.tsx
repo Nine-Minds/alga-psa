@@ -1,5 +1,6 @@
 'use client';
 
+import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import Link from 'next/link';
@@ -156,7 +157,7 @@ interface DefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  execution_status: ServiceRequestSubmissionExecutionStatus;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: string | Date;

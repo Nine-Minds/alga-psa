@@ -390,6 +390,7 @@
       "customLayout": "Personalizzato",
       "tenantDefault": "Predefinito tenant",
       "changeLayout": "Modifica",
+      "savedTotalReason": "Totale salvato: {{amount}}. Il salvataggio ricalcola questo preventivo con le voci e le aliquote fiscali attuali.",
       "totalsError": "Non è stato possibile calcolare imposte e totali, che restano nascosti fino al prossimo aggiornamento riuscito: modifica di nuovo le voci o ricarica la pagina.",
       "hidden": "Nascosto"
     },

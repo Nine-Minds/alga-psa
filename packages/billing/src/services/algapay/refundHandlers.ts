@@ -18,9 +18,11 @@ import { closeRepaymentRequest } from './repaymentRequestClosure';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
+  AlgaPayCommandHandlerContext,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
+import type { AlgaPaySyncTx } from './syncStore';
 
 /**
  * Outbox command handler for Slice S14 permissioned staff refunds
@@ -157,6 +159,25 @@ export function buildAlgaPayRefundIdempotencyKey(
 }
 
 /**
+ * Settles the refunds an unacknowledged legacy command claimed, in the caller's
+ * transaction. `acknowledgedTransactionId` is null when the command ended without one.
+ */
+async function settleLegacyClaims(
+  tx: AlgaPaySyncTx,
+  tenant: string,
+  connectionId: string,
+  commandId: string,
+  acknowledgedTransactionId: string | null,
+  now: Date,
+): Promise<void> {
+  if (!tx.knexTx) return;
+  const { reconcileLegacyRefundClaimsInTx } = await import('./moneyPostingHandlers');
+  await reconcileLegacyRefundClaimsInTx(
+    tx.knexTx, tenant, connectionId, commandId, acknowledgedTransactionId, now,
+  );
+}
+
+/**
  * `refund.create` — executes `POST /v1/refunds` with `Idempotency-Key` and `X-Writer-Generation`.
  * Does NOT require active collection authority (`requiresUsableAuthority: false`) because refunds
  * target already-settled payments whose delegation may be in terminal `paid` or expired state.
@@ -243,6 +264,11 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               } : {}),
             },
           });
+          // With the IDs, so a stored acknowledgment never leaves claims unsettled.
+          if (!attempt) {
+            await settleLegacyClaims(tx, ctx.tenant, ctx.connectionId, ctx.command.command_id,
+              refund.transaction_id, ctx.clock());
+          }
         });
       }
 
@@ -255,7 +281,13 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
 
       return { outcome: 'succeeded' };
     },
-    onConflict: async (_ctx, error) => {
+    // A command abandoned without an acknowledgment cannot vouch for a refund it
+    // claimed. Adjustment commands never claim one, so this finds nothing for them.
+    onAbandoned: async ({ tenant, connectionId, command, tx, clock }) => {
+      if (command.payload.remote_transaction_id || command.payload.remote_refund_id) return;
+      await settleLegacyClaims(tx, tenant, connectionId, command.command_id, null, clock());
+    },
+    onConflict: async (ctx, error) => {
       const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
       return {
         outcome: 'park',
