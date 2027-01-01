@@ -4,7 +4,7 @@ import type { Knex } from 'knex';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
-const migration = createRequire(import.meta.url)('../20261227090000_bind_configuration_tag_definitions.cjs');
+const migration = createRequire(import.meta.url)('../20270101105037_bind_configuration_tag_definitions.cjs');
 let db: Knex;
 
 beforeAll(async () => {
