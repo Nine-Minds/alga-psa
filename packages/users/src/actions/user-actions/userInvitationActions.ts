@@ -371,6 +371,7 @@ export async function completeUserInvitationSetup(
       return await completeSeatInvitationSetup(tenantFromInvitation, token, password, invitee.email);
     }
 
+    const email = invitee.email.trim().toLowerCase();
     const result = await runWithTenant(tenantFromInvitation, async () => {
       const { knex, tenant } = await createTenantKnex();
       if (!tenant) {
@@ -380,7 +381,7 @@ export async function completeUserInvitationSetup(
       const scopedDb = tenantDb(knex, tenant);
 
       const existingUser = await scopedDb.table('users')
-        .where({ email: invitee.email, user_type: 'internal' })
+        .where({ email, user_type: 'internal' })
         .first();
       if (existingUser) {
         return { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } as const;
@@ -439,8 +440,8 @@ export async function completeUserInvitationSetup(
             const systemContext = createSystemContext(tenant);
 
             const userData = {
-              username: invitee.email,
-              email: invitee.email,
+              username: email,
+              email,
               password,
               first_name: invitee.first_name,
               last_name: invitee.last_name,
@@ -503,7 +504,7 @@ export async function completeUserInvitationSetup(
       return {
         success: true,
         userId: newUser.user_id,
-        username: invitee.email,
+        username: email,
         message: 'Account created successfully'
       } as const;
     });

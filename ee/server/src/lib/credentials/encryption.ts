@@ -144,6 +144,7 @@ async function decryptWithVault(ciphertext: string, cfg: TransitConfig): Promise
 type CredentialEncryptionState = {
   aesKeyPromise: Promise<Buffer> | null;
   writesBlocked: boolean;
+  validation: Promise<void> | null;
 };
 
 declare global {
@@ -155,6 +156,7 @@ declare global {
 const encryptionState = globalThis.__algaCredentialEncryptionState ??= {
   aesKeyPromise: null,
   writesBlocked: false,
+  validation: null,
 };
 
 async function loadAesKey(): Promise<Buffer> {
@@ -178,32 +180,47 @@ export function resetCredentialAesKeyCache(): void {
   encryptionState.aesKeyPromise = null;
 }
 
-/** Validate the configured write key and, when available, a stored ciphertext. */
-export async function assertCredentialEncryptionConfigured(
-  loadSample?: (scheme: CredentialEncryptionScheme) => Promise<string | null>,
-): Promise<void> {
-  encryptionState.writesBlocked = true;
+async function loadCredentialSample(scheme: CredentialEncryptionScheme): Promise<string | null> {
+  const { getAdminConnection, tenantDb } = await import('@alga-psa/db');
+  const db = await getAdminConnection();
+  const sample = await tenantDb(db, 'credential-startup-validation')
+    .unscoped('credentials', 'validate the installation-wide credential encryption key')
+    .where('encryption_scheme', scheme)
+    .where((query) => query.whereNotNull('password_ciphertext').orWhereNotNull('otp_secret_ciphertext'))
+    .first('password_ciphertext', 'otp_secret_ciphertext');
+  return sample?.password_ciphertext ?? sample?.otp_secret_ciphertext ?? null;
+}
+
+async function validateCredentialEncryption(): Promise<void> {
   const transit = resolveTransitConfig();
   if (transit) {
-    if (loadSample) {
-      const sample = await loadSample(CREDENTIAL_SCHEME_VAULT_TRANSIT);
-      if (sample) {
-        await decryptWithVault(sample, transit);
-      } else {
-        const probe = 'credential vault startup validation';
-        const encrypted = await encryptWithVault(probe, transit);
-        if (await decryptWithVault(encrypted, transit) !== probe) {
-          throw new Error('Credential vault Transit validation failed');
-        }
+    const sample = await loadCredentialSample(CREDENTIAL_SCHEME_VAULT_TRANSIT);
+    if (sample) {
+      await decryptWithVault(sample, transit);
+    } else {
+      const probe = 'credential vault startup validation';
+      const encrypted = await encryptWithVault(probe, transit);
+      if (await decryptWithVault(encrypted, transit) !== probe) {
+        throw new Error('Credential vault Transit validation failed');
       }
     }
   } else {
     const key = await loadAesKey();
-    const sample = await loadSample?.(CREDENTIAL_SCHEME_AES_GCM);
+    const sample = await loadCredentialSample(CREDENTIAL_SCHEME_AES_GCM);
     if (sample) decryptAesGcm(sample, key);
     encryptionState.aesKeyPromise = Promise.resolve(key);
   }
-  encryptionState.writesBlocked = false;
+}
+
+/** Validate at startup or retry a failed validation before a protected save. */
+export function assertCredentialEncryptionConfigured(): Promise<void> {
+  if (!encryptionState.validation) {
+    encryptionState.writesBlocked = true;
+    encryptionState.validation = validateCredentialEncryption()
+      .then(() => { encryptionState.writesBlocked = false; })
+      .finally(() => { encryptionState.validation = null; });
+  }
+  return encryptionState.validation;
 }
 
 /** Pure AES-256-GCM encrypt; payload layout `enc:{b64(iv(12)+tag(16)+ct)}`. */
@@ -243,7 +260,11 @@ export async function encryptCredentialValues(values: CredentialValueSet): Promi
   }
 
   if (encryptionState.writesBlocked) {
-    throw new Error('Credential vault encryption is unavailable. Check the configured key and restart the application.');
+    try {
+      await assertCredentialEncryptionConfigured();
+    } catch {
+      throw new Error('Credential vault encryption is unavailable. Check the configured key and service connectivity, then try again.');
+    }
   }
   const scheme = schemeForNewWrites();
   if (scheme === CREDENTIAL_SCHEME_VAULT_TRANSIT) {

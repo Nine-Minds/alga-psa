@@ -4,8 +4,8 @@ const { validateVault, developmentSetup, logError } = vi.hoisted(() => ({
   validateVault: vi.fn(), developmentSetup: vi.fn(), logError: vi.fn(),
 }));
 
-vi.mock('../../../lib/features', () => ({ isEnterprise: true }));
-vi.mock('../../../lib/eventBus/initialize', () => ({ initializeEventBus: vi.fn(), cleanupEventBus: vi.fn() }));
+vi.mock('@main-server/lib/features', () => ({ isEnterprise: true }));
+vi.mock('@main-server/lib/eventBus/initialize', () => ({ initializeEventBus: vi.fn(), cleanupEventBus: vi.fn() }));
 vi.mock('@alga-psa/core', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: logError },
   registerFeatureFlagChecker: vi.fn(),
@@ -25,15 +25,15 @@ vi.mock('server/src/lib/jobs/scheduleContractCadenceReplenishment', () => ({ reg
 vi.mock('server/src/lib/db/db', () => ({}));
 vi.mock('@alga-psa/jobs/lib/migrations/tenantHold', () => ({}));
 vi.mock('server/src/lib/jobs', () => ({}));
-vi.mock('../../../lib/validation/emailConfigValidation', () => ({ validateEmailConfiguration: () => ({ warnings: [] }) }));
-vi.mock('../../../lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ initializeNotificationAccumulator: vi.fn() }));
+vi.mock('@main-server/lib/validation/emailConfigValidation', () => ({ validateEmailConfiguration: () => ({ warnings: [] }) }));
+vi.mock('@main-server/lib/eventBus/subscribers/ticketEmailSubscriber', () => ({ initializeNotificationAccumulator: vi.fn() }));
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: { resolveOutboundSenderForTenant: vi.fn() },
   sendPasswordResetEmail: vi.fn(), StaticTemplateProcessor: {}, EmailProviderManager: {},
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({ buildTenantPortalUrl: vi.fn() }));
 vi.mock('@alga-psa/core/rateLimit', () => ({}));
-vi.mock('../../../lib/notifications/EventEmailRetryQueue', () => ({}));
+vi.mock('@main-server/lib/notifications/EventEmailRetryQueue', () => ({}));
 vi.mock('@alga-psa/auth', () => ({ registerAuthEmailProvider: vi.fn() }));
 vi.mock('@alga-psa/notifications', () => ({}));
 vi.mock('@alga-psa/opportunities/lib/quoteLifecycleHooks', () => ({ onQuoteSent: vi.fn() }));
@@ -44,17 +44,17 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
   registerWorkflowDocumentPreviewGenerator: vi.fn(), registerWorkflowEmailProvider: vi.fn(),
 }));
 vi.mock('@alga-psa/workflows/lib/jobRunnerProvider', () => ({ registerWorkflowScheduleJobRunner: vi.fn() }));
-vi.mock('../../../config/redisConfig', () => ({}));
-vi.mock('../../../lib/storage/registerEnterpriseStorageProviders', () => ({ registerEnterpriseStorageProviders: vi.fn() }));
+vi.mock('@main-server/config/redisConfig', () => ({}));
+vi.mock('@main-server/lib/storage/registerEnterpriseStorageProviders', () => ({ registerEnterpriseStorageProviders: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: () => ({ getAppSecret: vi.fn() }) }));
-vi.mock('../../../lib/api/rateLimit/apiRateLimitConfigGetter', () => ({}));
-vi.mock('../../../lib/webhooks/rateLimitConfig', () => ({}));
-vi.mock('../../../lib/inboundWebhooks/rateLimitConfig', () => ({}));
-vi.mock('../../../lib/inboundWebhooks/actions/bootstrap', () => ({ bootstrapInboundWebhookActions: vi.fn() }));
-vi.mock('../../../lib/webhooks/WebhookDeliveryQueue', () => ({}));
-vi.mock('../../../lib/webhooks/processWebhookDeliveryJob', () => ({}));
-vi.mock('../../../lib/feature-flags/featureFlags', () => ({ featureFlags: {} }));
-vi.mock('../../../lib/developmentEnvironmentSetup', () => ({ setupDevelopmentEnvironment: developmentSetup }));
+vi.mock('@main-server/lib/api/rateLimit/apiRateLimitConfigGetter', () => ({}));
+vi.mock('@main-server/lib/webhooks/rateLimitConfig', () => ({}));
+vi.mock('@main-server/lib/inboundWebhooks/rateLimitConfig', () => ({}));
+vi.mock('@main-server/lib/inboundWebhooks/actions/bootstrap', () => ({ bootstrapInboundWebhookActions: vi.fn() }));
+vi.mock('@main-server/lib/webhooks/WebhookDeliveryQueue', () => ({}));
+vi.mock('@main-server/lib/webhooks/processWebhookDeliveryJob', () => ({}));
+vi.mock('@main-server/lib/feature-flags/featureFlags', () => ({ featureFlags: {} }));
+vi.mock('@main-server/lib/developmentEnvironmentSetup', () => ({ setupDevelopmentEnvironment: developmentSetup }));
 vi.mock('@enterprise/lib/credentials/encryption', () => ({ assertCredentialEncryptionConfigured: validateVault }));
 
 describe('initializeApp credential vault validation', () => {
@@ -68,12 +68,12 @@ describe('initializeApp credential vault validation', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it.each(['valid', 'missing', 'incorrect'])('runs later initialization with a %s key', async (configuration) => {
+  it.each(['valid', 'missing', 'incorrect', 'unavailable'])('runs later initialization when credential validation is %s', async (configuration) => {
     const diagnostic = new Error('test diagnostic containing a sensitive value');
     if (configuration === 'valid') validateVault.mockResolvedValue(undefined);
     else validateVault.mockRejectedValue(diagnostic);
 
-    const { initializeApp } = await import('../../../lib/initializeApp');
+    const { initializeApp } = await import('../../../../../../server/src/lib/initializeApp');
     await expect(initializeApp()).resolves.toBeNull();
     expect(validateVault).toHaveBeenCalledOnce();
     expect(developmentSetup).toHaveBeenCalledOnce();

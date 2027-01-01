@@ -48,7 +48,7 @@ describe('matchingRuleTemplateIds SQL bindings', () => {
     expect(compiled[0].bindings).toEqual([hostileTitle]);
     expect(compiled[0].sql).not.toContain(hostileTitle);
     expect(compiled[0].sql).toContain('"t"."title"');
-    expect(compiled[1].bindings).toEqual([true]);
+    expect(compiled[1].bindings).toEqual(['tenant', true]);
     expect(compiled[1].sql).toContain('"t"."tenant"');
     expect(compiled[1].sql).toContain('"t"."ticket_id"');
     expect(compiled[2].bindings).toEqual([]);

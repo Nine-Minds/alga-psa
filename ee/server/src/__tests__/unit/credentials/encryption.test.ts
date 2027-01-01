@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getSecretMock } = vi.hoisted(() => ({
+const { getSecretMock, readSample } = vi.hoisted(() => ({
+  readSample: vi.fn(),
   getSecretMock: vi.fn(async () => 'test-credential-encryption-key-12345'),
 }));
 
@@ -14,6 +15,16 @@ vi.mock('@alga-psa/core/secrets', () => ({
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  getAdminConnection: async () => ({}),
+  tenantDb: () => ({
+    unscoped: () => ({
+      where: vi.fn().mockReturnThis(),
+      first: readSample,
+    }),
+  }),
 }));
 
 import {
@@ -36,12 +47,14 @@ beforeEach(() => {
   if (globalThis.__algaCredentialEncryptionState) {
     globalThis.__algaCredentialEncryptionState.writesBlocked = false;
   }
+  readSample.mockReset().mockResolvedValue(undefined);
   getSecretMock.mockReset();
   getSecretMock.mockResolvedValue('test-credential-encryption-key-12345');
 });
 
 afterEach(() => {
   process.env = { ...REAL_ENV };
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -141,7 +154,8 @@ describe('credential encryption — startup configuration guard', () => {
     resetCredentialAesKeyCache();
     getSecretMock.mockResolvedValue(configuration === 'correct' ? 'test-known-key' : configuration === 'missing' ? '' : 'test-other-key');
 
-    const verify = assertCredentialEncryptionConfigured(async () => passwordCiphertext);
+    readSample.mockResolvedValue({ password_ciphertext: passwordCiphertext });
+    const verify = assertCredentialEncryptionConfigured();
     if (configuration === 'correct') {
       await expect(verify).resolves.toBeUndefined();
       await expect(encryptCredentialValues({ password: 'next', otpSecret: null })).resolves.toMatchObject({
@@ -167,27 +181,53 @@ describe('credential encryption — startup configuration guard', () => {
     expect(action.encryptCredentialValues).not.toBe(startup.encryptCredentialValues);
 
     getSecretMock.mockResolvedValue('test-other-key');
-    const loadSample = async () => passwordCiphertext;
-    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).rejects.toThrow();
+    readSample.mockResolvedValue({ password_ciphertext: passwordCiphertext });
+    await expect(startup.assertCredentialEncryptionConfigured()).rejects.toThrow();
     await expect(action.encryptCredentialValues({ password: 'next', otpSecret: null }))
       .rejects.toThrow(/vault encryption is unavailable/);
 
     getSecretMock.mockResolvedValue('test-known-key');
-    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).resolves.toBeUndefined();
+    await expect(startup.assertCredentialEncryptionConfigured()).resolves.toBeUndefined();
     const recovered = await action.encryptCredentialValues({ password: 'next', otpSecret: null });
     await expect(decryptCredentialValue(recovered.passwordCiphertext, recovered.scheme)).resolves.toBe('next');
 
     getSecretMock.mockResolvedValue('test-other-key');
-    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).rejects.toThrow();
+    await expect(startup.assertCredentialEncryptionConfigured()).rejects.toThrow();
     action.resetCredentialAesKeyCache();
     await expect(action.encryptCredentialValues({ password: 'next', otpSecret: null }))
       .rejects.toThrow(/vault encryption is unavailable/);
+  });
+
+  it('retries validation on a protected save when the database becomes available', async () => {
+    delete process.env.ALGA_VAULT_ADDR;
+    delete process.env.VAULT_ADDR;
+    const sample = await encryptCredentialValues({ password: 'existing', otpSecret: null });
+    readSample
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockResolvedValue({ password_ciphertext: sample.passwordCiphertext });
+
+    await expect(assertCredentialEncryptionConfigured()).rejects.toThrow('database unavailable');
+    const save = () => encryptCredentialValues({ password: 'new value', otpSecret: null });
+    const firstSave = save();
+    const concurrentSave = save();
+    await expect(firstSave).rejects.toThrow(/vault encryption is unavailable/);
+    await expect(concurrentSave).rejects.toThrow(/vault encryption is unavailable/);
+    const recovered = await save();
+    await expect(decryptCredentialValue(recovered.passwordCiphertext, recovered.scheme)).resolves.toBe('new value');
+    expect(readSample).toHaveBeenCalledTimes(3);
   });
 
   it('passes when Vault Transit is configured even without an AES key', async () => {
     process.env.ALGA_VAULT_ADDR = 'https://vault.example.test';
     process.env.ALGA_VAULT_TOKEN = 'vault-token';
     getSecretMock.mockResolvedValue('');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { ciphertext: 'vault:v1:probe' } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: {
+        plaintext: Buffer.from('credential vault startup validation').toString('base64'),
+      } })));
+    vi.stubGlobal('fetch', fetchMock);
 
     await expect(assertCredentialEncryptionConfigured()).resolves.toBeUndefined();
     expect(getSecretMock).not.toHaveBeenCalled();
@@ -245,6 +285,29 @@ describe('credential encryption — Vault Transit round-trip (mocked HTTP)', () 
 
     const encryptUrl = String(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[0]);
     expect(encryptUrl).toContain('/v1/transit/encrypt/alga-credentials-test');
+  });
+
+  it('blocks protected saves during a Transit outage and retries validation on the next save', async () => {
+    process.env.ALGA_VAULT_ADDR = 'https://vault.example.test';
+    process.env.ALGA_VAULT_TOKEN = 'vault-token';
+    readSample.mockResolvedValue({ otp_secret_ciphertext: 'vault:v1:existing' });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { plaintext: 'ZXhpc3Rpbmc=' } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { ciphertext: 'vault:v1:new' } })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(assertCredentialEncryptionConfigured()).rejects.toThrow(/HTTP 503/);
+    const save = () => encryptCredentialValues({ password: 'next', otpSecret: null });
+    await expect(save()).rejects.toThrow(/vault encryption is unavailable/);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/decrypt/'),
+      expect.stringContaining('/decrypt/'),
+    ]);
+    await expect(save()).resolves.toMatchObject({ passwordCiphertext: 'vault:v1:new' });
+    expect(fetchMock).toHaveBeenNthCalledWith(3, expect.stringContaining('/decrypt/'), expect.anything());
+    expect(fetchMock).toHaveBeenNthCalledWith(4, expect.stringContaining('/encrypt/'), expect.anything());
   });
 
   it('throws when transit ciphertext rows exist but transit is not configured', async () => {

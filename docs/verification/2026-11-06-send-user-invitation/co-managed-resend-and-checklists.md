@@ -45,7 +45,7 @@ Run from the repository root with the workspace dependencies installed. The cont
   set -e
   pg_fixture="alga-4224-pg-$$"
   docker run --rm -d --name "$pg_fixture" -p 127.0.0.1::5432 \
-    -e POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:pg16
+    -e POSTGRES_HOST_AUTH_METHOD=trust "$(node scripts/lib/pinned-images.mjs pgvector)"
   trap 'docker stop "$pg_fixture" >/dev/null' EXIT
   until docker exec "$pg_fixture" pg_isready -h 127.0.0.1 -U postgres >/dev/null; do sleep 1; done
   export DB_HOST=127.0.0.1 DB_PORT="$(docker port "$pg_fixture" 5432 | cut -d: -f2)"

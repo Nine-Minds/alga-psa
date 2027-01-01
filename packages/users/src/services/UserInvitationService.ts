@@ -106,6 +106,8 @@ export class UserInvitationService {
         await tenantDb(trx, tenant).table('user_invitations')
           .where({ invitation_id: existingInvitation.invitation_id })
           .update({
+            email: normalizedEmail,
+            email_normalized: normalizedEmail,
             first_name: params.firstName,
             last_name: params.lastName,
             role_id: params.roleId,

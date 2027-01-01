@@ -4,7 +4,7 @@ import { logger, registerFeatureFlagChecker, registerJobEnqueuer, registerSchedu
 import { validateEnv } from 'server/src/config/envConfig';
 import { validateRequiredConfiguration, validateDatabaseConnectivity, validateSecretUniqueness } from 'server/src/config/criticalEnvValidation';
 import { config } from 'dotenv';
-import { getAdminConnection, tenantDb } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import { InvoiceZipJobHandler } from 'server/src/lib/jobs/handlers/invoiceZipHandler';
 import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipHandler';
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
@@ -425,18 +425,10 @@ export async function initializeApp() {
         const { assertCredentialEncryptionConfigured } = await import(
           '@enterprise/lib/credentials/encryption'
         );
-        await assertCredentialEncryptionConfigured(async (scheme) => {
-          const db = await getAdminConnection();
-          const sample = await tenantDb(db, 'credential-startup-validation')
-            .unscoped('credentials', 'validate the installation-wide credential encryption key')
-            .where('encryption_scheme', scheme)
-            .where((query) => query.whereNotNull('password_ciphertext').orWhereNotNull('otp_secret_ciphertext'))
-            .first('password_ciphertext', 'otp_secret_ciphertext');
-          return sample?.password_ciphertext ?? sample?.otp_secret_ciphertext ?? null;
-        });
+        await assertCredentialEncryptionConfigured();
         logger.info('Credential vault encryption configuration validated');
       } catch {
-        logger.error('Credential vault encryption validation failed. Check the configured key. Vault saves remain unavailable.');
+        logger.error('Credential vault encryption validation failed. Check the configured key and service connectivity. Vault saves require successful validation.');
       }
 
       // Register EE implementations for the auth package's SSO registry

@@ -17,6 +17,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuthCheck: (fn: any) => fn,
   hasPermission: vi.fn(async () => true),
   preCheckDeletion: vi.fn(),
+  checkPortalInvitationLimit: vi.fn(async () => ({ success: true })),
   localizeActionError: async (error: any) => error,
 }));
 vi.mock('@alga-psa/user-composition/lib/permissions', () => ({
@@ -29,12 +30,19 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: context.db, tenant: context.tenant }),
 }));
+vi.mock('@alga-psa/email', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/email')>(),
+  TenantEmailService: { getInstance: () => ({ isConfigured: async () => true }) },
+  sendTeamInvitationEmail: vi.fn(async () => undefined),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/storage', () => ({ uploadEntityImage: vi.fn(), deleteEntityImage: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
 import { createSystemContext, runAsSystem, runWithTenant } from '@alga-psa/db';
 import { updateUser as updateUserAction } from '@alga-psa/users/actions/user-actions/userActions';
+import { completeUserInvitationSetup, sendUserInvitation } from '@alga-psa/users/actions/user-actions/userInvitationActions';
+import { UserInvitationService } from '../../../../packages/users/src/services/UserInvitationService';
 import { UserService } from '../../../../packages/users/src/services/UserService';
 import { countCoManagedCommittedSeats } from '../../../../packages/licensing/src/lib/co-managed-admission';
 
@@ -112,6 +120,47 @@ it('stores no user without an active state', async () => {
   expect(columns.is_nullable).toBe('NO');
 });
 
+it.each(['resend', 'direct acceptance'])('canonicalizes a historical padded invitation on %s', async (path) => {
+  await seedUser(false);
+  const roleId = randomUUID();
+  await db('roles').insert({ tenant: context.tenant, role_id: roleId, role_name: 'Technician', msp: true });
+  const email = `team-${randomUUID()}@example.test`;
+  const params = { email, firstName: 'Team', lastName: 'Member', roleId };
+  const send = () => runWithTenant(context.tenant, () => sendUserInvitation(params));
+  const issued = await send();
+  expect(issued).toMatchObject({ success: true, invitationId: expect.any(String) });
+  const invitation = () => db('user_invitations').where({ tenant: context.tenant, invitation_id: issued.invitationId });
+  const original = await invitation().first('token');
+  const paddedEmail = `\t${email.toUpperCase()}\u00a0`;
+  await invitation().update({ email: paddedEmail });
+  expect(await invitation().first('email', 'email_normalized')).toEqual({ email: paddedEmail, email_normalized: email });
+
+  if (path === 'resend') {
+    await expect(send()).resolves.toMatchObject({ success: true, invitationId: issued.invitationId });
+  }
+
+  const pending = await invitation().first('email', 'email_normalized', 'token', 'role_id', 'metadata');
+  expect(pending).toMatchObject({
+    email: path === 'resend' ? email : paddedEmail,
+    email_normalized: email,
+    role_id: roleId,
+    metadata: { role_grant: { granted_by: context.userId, role_id: roleId } },
+  });
+  if (path === 'resend') {
+    expect(pending.token).not.toBe(original.token);
+  }
+  const accepted = await completeUserInvitationSetup(pending.token, 'Zq7!quartzFern');
+  expect(accepted).toMatchObject({ success: true, username: email });
+  expect(await db('users').where({ tenant: context.tenant, user_id: accepted.userId }).first('username', 'email'))
+    .toEqual({ username: email, email });
+  expect(await invitation().first('email', 'email_normalized', 'used_at', 'invited_user_id')).toEqual({
+    email: path === 'resend' ? email : paddedEmail,
+    email_normalized: email,
+    used_at: expect.any(Date),
+    invited_user_id: accepted.userId,
+  });
+});
+
 async function seedOtherActiveInternalUser(): Promise<void> {
   const otherId = randomUUID();
   await db('users').insert({
@@ -128,9 +177,9 @@ async function seedCoManagedSeatWorld() {
   context.tenant = randomUUID();
   await db('tenants').insert([
     { tenant: sponsor, client_name: 'Sponsor', email: `${sponsor}@example.test`, product_code: 'psa', plan: 'pro' },
-    { tenant: context.tenant, client_name: 'Customer', email: `${context.tenant}@example.test`, product_code: 'co_managed', licensed_user_count: 1 },
+    { tenant: context.tenant, client_name: 'Customer', email: `${context.tenant}@example.test`, product_code: 'co_managed', licensed_user_count: 2 },
   ]);
-  await db('co_managed_entitlements').insert({ tenant: sponsor, source: 'admin_grant', source_reference: randomUUID(), capacity: 1,
+  await db('co_managed_entitlements').insert({ tenant: sponsor, source: 'admin_grant', source_reference: randomUUID(), capacity: 2,
     verified_at: db.fn.now(), valid_until: db.raw("now() + interval '1 year'") });
   const relationshipId = randomUUID();
   const operationId = randomUUID();
@@ -143,27 +192,34 @@ async function seedCoManagedSeatWorld() {
     escalation_board_id: randomUUID(), customer_board_id: randomUUID(), customer_client_id: randomUUID(),
     administrator_invitation_id: randomUUID(), request_fingerprint: 'a'.repeat(64), request: {}, state: 'pending_acceptance' });
   await db('co_managed_allocations').insert({ tenant: sponsor, allocation_id: allocationId, operation_id: operationId,
-    request_fingerprint: 'a'.repeat(64), customer_tenant: context.tenant, relationship_id: relationshipId, seats: 1, state: 'active' });
+    request_fingerprint: 'a'.repeat(64), customer_tenant: context.tenant, relationship_id: relationshipId, seats: 2, state: 'active' });
 
+  const [inviter] = await db('users').insert({
+    tenant: context.tenant, username: 'inviter', email: `inviter-${randomUUID()}@example.test`,
+    first_name: 'Seat', last_name: 'Inviter', user_type: 'internal', hashed_password: 'unused', is_inactive: false,
+  }).returning('*');
   const roleId = randomUUID();
-  await db('roles').insert({ tenant: context.tenant, role_id: roleId, role_name: `Seat member ${roleId}` });
+  await db('roles').insert({ tenant: context.tenant, role_id: roleId, role_name: `Seat member ${roleId}`, msp: true });
   const email = `member-${randomUUID()}@example.test`;
-  const invitationToken = randomUUID();
+  const issued = await runWithTenant(context.tenant, () => db.transaction(trx =>
+    UserInvitationService.createInvitationWithTransaction(
+      { email, firstName: 'Seat', lastName: 'Member', roleId }, trx, 1, inviter,
+    )));
+  expect(issued).toMatchObject({ success: true, token: expect.any(String) });
+  const original = await db('user_invitations')
+    .where({ tenant: context.tenant, invitation_id: issued.invitationId })
+    .first('metadata', 'expires_at');
   const duplicateInvitationId = randomUUID();
-  await db('user_invitations').insert([
-    { tenant: context.tenant, invitation_id: randomUUID(), email, email_normalized: email, invited_user_id: null,
-      first_name: 'Seat', last_name: 'Member', role_id: roleId, token: invitationToken,
-      expires_at: db.raw("now() + interval '1 day'") },
-    { tenant: context.tenant, invitation_id: duplicateInvitationId, email, email_normalized: email, invited_user_id: null,
-      first_name: 'Seat', last_name: 'Member', role_id: roleId, token: randomUUID(),
-      expires_at: db.raw("now() + interval '1 day'") },
-  ]);
-  return { sponsor, relationshipId, email, invitationToken, duplicateInvitationId, roleId };
+  await db('user_invitations').insert({
+    ...original, tenant: context.tenant, invitation_id: duplicateInvitationId, email, email_normalized: email,
+    invited_user_id: null, first_name: 'Seat', last_name: 'Member', role_id: roleId, token: randomUUID(),
+  });
+  return { email, invitationToken: issued.token!, duplicateInvitationId, roleId };
 }
 
 async function acceptCoManagedInvitation(email: string, invitationToken: string, roleId: string) {
-  // Two duplicate pending invitations reserve one distinct seat before acceptance.
-  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(1);
+  // The inviter occupies one seat and the two pending invitations reserve one distinct seat.
+  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(2);
   return runWithTenant(context.tenant, () => runAsSystem('co-managed-seat-test', async () => db.transaction(trx =>
     new UserService().createFromInvitation({ username: email, email, password: 'Passw0rd!x', first_name: 'Seat',
       last_name: 'Member', user_type: 'internal', is_inactive: false, role_ids: [roleId] },
@@ -174,7 +230,7 @@ async function expectAcceptedReservationState(userId: string, duplicateInvitatio
   const invitation = await db('user_invitations').where({ tenant: context.tenant, invitation_id: duplicateInvitationId })
     .first('invited_user_id', 'used_at', 'email_normalized');
   expect(invitation).toMatchObject({ invited_user_id: userId, used_at: null });
-  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(1);
+  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(2);
   return invitation.email_normalized as string;
 }
 
@@ -208,7 +264,7 @@ it('reactivates an accepted member through the action while its retained duplica
 
   await expect(updateUser(context.userId, { is_inactive: true })).resolves.toMatchObject({ success: true });
   expect(await db('users').where({ tenant: context.tenant, user_id: context.userId }).first('is_inactive')).toEqual({ is_inactive: true });
-  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(1);
+  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(2);
 
   await expect(updateUser(context.userId, { is_inactive: false })).resolves.toMatchObject({ success: true });
   expect(await db('users').where({ tenant: context.tenant, user_id: context.userId }).first('is_inactive')).toEqual({ is_inactive: false });
@@ -236,7 +292,7 @@ it('reactivates an accepted member through UserService at full allocation and re
 
   await runWithTenant(context.tenant, () => runAsSystem('co-managed-seat-test', async () =>
     new UserService().update(userId, { is_inactive: true } as any, createSystemContext(context.tenant))));
-  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(1);
+  expect(await db.transaction(trx => countCoManagedCommittedSeats(trx, context.tenant))).toBe(2);
 
   await expect(runWithTenant(context.tenant, () => runAsSystem('co-managed-seat-test', async () =>
     new UserService().update(userId, { is_inactive: false } as any, createSystemContext(context.tenant))))).resolves.toMatchObject({ user_id: userId });

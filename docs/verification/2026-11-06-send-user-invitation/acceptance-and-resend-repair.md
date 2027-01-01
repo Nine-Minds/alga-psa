@@ -82,7 +82,7 @@ transport through test adapters.
 ### Replay
 
 Run from the repository root with an isolated PostgreSQL instance. The run used
-`pgvector/pgvector:pg16` in a disposable container bound to a loopback port.
+the `pgvector` image from [docker-compose.images.yaml](../../../docker-compose.images.yaml) in a disposable container bound to a loopback port.
 Use the disposable instance for the named workspace databases in these
 commands. The canonical, previously normalized, and partially applied
 migration checks are in the same PostgreSQL suite.
