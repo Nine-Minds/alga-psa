@@ -236,7 +236,8 @@ describe('TimeEntryService create/update contract-line linkage (real DB)', () =>
     expect(createTimeEntrySchema.safeParse({
       ...body(seed.ticketId, 8), approval_status: 'APPROVED',
     }).success).toBe(false);
-    expect(updateTimeEntrySchema.safeParse({ approval_status: 'APPROVED' }).success).toBe(false);
+    // The update schema admits any valid status: whether it changes the stored one is the service's call, asserted below.
+    expect(updateTimeEntrySchema.safeParse({ approval_status: 'APPROVED' }).success).toBe(true);
     const existing = await asTenant(() => service.create(body(seed.ticketId, 8) as any, ctx));
     await tenantDb(db, tenantId).table('time_sheet_comments').insert({
       tenant: tenantId, comment_id: randomUUID(), time_sheet_id: existing.time_sheet_id, user_id: userId,

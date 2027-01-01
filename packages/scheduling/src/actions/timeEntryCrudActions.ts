@@ -559,7 +559,23 @@ export const saveTimeEntry = withAuth(async (
   // A submitted approval_status is never written: prepareTimeEntryForSave records it and the write core checks it
   // against the locked stored row (new entry: DRAFT only; existing entry: its current status only).
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
-  const { approval_status: _submittedApprovalStatus, ...timeEntry } = rawTimeEntry;
+  const { approval_status: submittedApprovalStatus, ...timeEntry } = rawTimeEntry;
+  // A submitted status is refused before a time source sees the call or anything is written. It is read only when one
+  // was sent, so an ordinary save keeps its statement count. An entry with no native row is left to its owner.
+  if (submittedApprovalStatus !== undefined) {
+    try {
+      const { knex: statusDb } = await createTenantKnex();
+      const stored = timeEntry.entry_id
+        ? await (tenantDb(statusDb, tenant) as any).table('time_entries').where({ entry_id: timeEntry.entry_id }).first('approval_status')
+        : null;
+      if (!timeEntry.entry_id || stored) assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, stored?.approval_status ?? null);
+    } catch (error) {
+      console.error('Error saving time entry:', error);
+      const expected = timeSheetActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  }
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: timeEntry.work_item_type, workItemId: timeEntry.work_item_id }, (source, ctx) => source.entries.admit(ctx, timeEntry));
   if (delegated.handled) return delegated.value;
   const {knex: db} = await createTenantKnex();

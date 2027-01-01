@@ -411,14 +411,13 @@ export async function runTimeSheetTransition(input: {
     // Every self-approval is audited in audit_logs (same store and metadata shape as the quote precedent):
     // one row per approved entry when sheetless, otherwise one on the sheet. A sheet also gets the visible comment.
     if (allowSelfApproval) {
-      const audited = sheetless
-        ? { table: 'time_entries', ids: targetIds }
-        : { table: 'time_sheets', ids: [timeSheetId as string] };
-      for (const recordId of audited.ids) {
+      const auditedIds = sheetless ? targetIds : [timeSheetId as string];
+      for (const recordId of auditedIds) {
         await scopedDb.table('audit_logs').insert({
           audit_id: uuidv4(),
           tenant,
-          table_name: audited.table,
+          // Written out here, not held in a variable, so the audit-policy scanner can read both tables.
+          table_name: sheetless ? 'time_entries' : 'time_sheets',
           operation: 'time_self_approval',
           record_id: recordId,
           user_id: actor.userId,

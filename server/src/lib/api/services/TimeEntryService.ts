@@ -558,18 +558,24 @@ export class TimeEntryService extends BaseService<any> {
   }
 
   async update(id: string, submitted: UpdateTimeEntryData, context: ServiceContext): Promise<any> {
-    // The status is compared with the stored row below (the schema cannot know it) and never written.
+    // The status is compared with the stored row (the schema cannot know it) and never written.
     const { approval_status: submittedApprovalStatus, ...data } = submitted as UpdateTimeEntryData & { approval_status?: unknown };
+    // A submitted status is refused before a time source sees the call or anything is written. The row is read here only
+    // when one was sent, and the native path below reuses it, so an ordinary update keeps its statement count.
+    let existing: any | null | undefined;
+    if (submittedApprovalStatus !== undefined) {
+      existing = await this.getById(id, context);
+      if (existing) this.admitApprovalStatus({ approval_status: submittedApprovalStatus }, existing.approval_status);
+    }
     // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
     const delegated = await delegateRest({ tenant: context.tenant, userId: context.userId }, 'entries', 'update', [id, data, context]);
     if (delegated.handled) return delegated.value;
     this.assertNativeWorkItemType((data as { work_item_type?: string }).work_item_type);
     const { knex } = await this.getKnex();
-    const existing = await this.getById(id, context);
+    existing ??= await this.getById(id, context);
     if (!existing) {
       return null;
     }
-    this.admitApprovalStatus({ approval_status: submittedApprovalStatus }, existing.approval_status);
 
     // Check if user can update this entry (owner / managed delegation + kernel bundle rules, F020)
     await this.assertCanMutateExistingEntry(knex, existing, 'update', context);
