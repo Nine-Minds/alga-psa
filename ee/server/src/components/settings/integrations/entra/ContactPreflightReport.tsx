@@ -556,6 +556,39 @@ export function ContactPreflightReport({
     const clientName = readableClientName(client.clientName, clientFallback);
     const baseTotal = Math.max(client.totalIdentities, 1);
 
+    /** An outcome whose details are just who is in it: a description, then "name · email" with a "more" tail. */
+    // LEVERAGE: pattern preflight-identity-name-list — updates still renders its own copy of this list.
+    const renderIdentityNameList = (
+      outcome: 'unchanged' | 'dismissed',
+      description: string,
+      category: { count: number; samples: EntraPreflightIdentitySample[] }
+    ) => (
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">{description}</p>
+        <ul
+          className="flex flex-wrap gap-x-4 gap-y-1"
+          id={`entra-preflight-samples-${client.clientId}-${outcome}`}
+        >
+          {category.samples.map((sample) => {
+            const label = readableIdentityLabel(sample, personFallback);
+            return (
+              <li key={`${client.clientId}-${outcome}-${sample.entraObjectId}`} className="text-sm">
+                {label}
+                {sample.email && sample.email !== label ? ` · ${sample.email}` : ''}
+              </li>
+            );
+          })}
+          {category.count > category.samples.length ? (
+            <li className="text-sm text-muted-foreground">
+              {t('integrations.entra.preflight.moreNames', {
+                count: category.count - category.samples.length,
+              })}
+            </li>
+          ) : null}
+        </ul>
+      </div>
+    );
+
     const rows: Array<{
       key: ClientOutcomeKey;
       label: string;
@@ -844,73 +877,28 @@ export function ContactPreflightReport({
       },
       {
         // Email held at another client and the review item already dismissed: skipped, not waiting on anyone.
-        // LEVERAGE: pattern preflight-identity-name-list — unchanged, updates and dismissed each render the same name · email list with a "more" tail.
         key: 'dismissed',
         label: t('integrations.entra.preflight.outcomes.dismissed.label'),
         count: client.dismissed?.count ?? 0,
         show: (client.dismissed?.count ?? 0) > 0,
-        renderDetails: () => (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              {t('integrations.entra.preflight.outcomes.dismissed.description')}
-            </p>
-            <ul
-              className="flex flex-wrap gap-x-4 gap-y-1"
-              id={`entra-preflight-samples-${client.clientId}-dismissed`}
-            >
-              {(client.dismissed?.samples ?? []).map((sample) => {
-                const label = readableIdentityLabel(sample, personFallback);
-                return (
-                  <li key={`${client.clientId}-dis-${sample.entraObjectId}`} className="text-sm">
-                    {label}
-                    {sample.email && sample.email !== label ? ` · ${sample.email}` : ''}
-                  </li>
-                );
-              })}
-              {(client.dismissed?.count ?? 0) > (client.dismissed?.samples.length ?? 0) ? (
-                <li className="text-sm text-muted-foreground">
-                  {t('integrations.entra.preflight.moreNames', {
-                    count: (client.dismissed?.count ?? 0) - (client.dismissed?.samples.length ?? 0),
-                  })}
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        ),
+        renderDetails: () =>
+          renderIdentityNameList(
+            'dismissed',
+            t('integrations.entra.preflight.outcomes.dismissed.description'),
+            client.dismissed ?? { count: 0, samples: [] }
+          ),
       },
       {
         key: 'unchanged',
         label: t('integrations.entra.preflight.outcomes.unchanged.label'),
         count: client.unchanged.count,
         show: true,
-        renderDetails: () => (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              {t('integrations.entra.preflight.outcomes.unchanged.description')}
-            </p>
-            <ul
-              className="flex flex-wrap gap-x-4 gap-y-1"
-              id={`entra-preflight-samples-${client.clientId}-unchanged`}
-            >
-              {client.unchanged.samples.map((sample) => {
-                const label = readableIdentityLabel(sample, personFallback);
-                return (
-                  <li key={`${client.clientId}-unc-${sample.entraObjectId}`} className="text-sm">
-                    {label}
-                    {sample.email && sample.email !== label ? ` · ${sample.email}` : ''}
-                  </li>
-                );
-              })}
-              {client.unchanged.count > client.unchanged.samples.length ? (
-                <li className="text-sm text-muted-foreground">
-                  {t('integrations.entra.preflight.moreNames', {
-                    count: client.unchanged.count - client.unchanged.samples.length,
-                  })}
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        ),
+        renderDetails: () =>
+          renderIdentityNameList(
+            'unchanged',
+            t('integrations.entra.preflight.outcomes.unchanged.description'),
+            client.unchanged
+          ),
       },
     ];
 

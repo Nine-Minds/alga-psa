@@ -6,7 +6,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserManagementSettings } from './UserManagementSettings';
 import ClientUserDetails from './ClientUserDetails';
-import { createOrFindContactByEmail } from '@alga-psa/clients/actions/queryActions';
 
 const openDrawerMock = vi.fn();
 const closeDrawerMock = vi.fn();
@@ -18,6 +17,7 @@ const getClientPortalRolesMock = vi.fn();
 const getClientUserRolesMock = vi.fn();
 const getClientUserByIdMock = vi.fn();
 const getClientUserManagerOptionsMock = vi.fn();
+const createOrFindContactByEmailMock = vi.fn();
 
 const USER_ID = 'user-ada';
 const ROLE_NAME = 'Client Admin Role Text';
@@ -95,7 +95,7 @@ vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({
 }));
 
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
-  createOrFindContactByEmail: vi.fn(),
+  createOrFindContactByEmail: (...a: any[]) => createOrFindContactByEmailMock(...a),
 }));
 
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({
@@ -231,13 +231,13 @@ describe('UserManagementSettings new user with an address already in use', () =>
 
   it('shows the returned sentence that names who holds the address', async () => {
     const named = 'This email address already belongs to Benjamin Dixon at Muscle Corp.';
-    vi.mocked(createOrFindContactByEmail).mockResolvedValue({ actionError: named } as any);
+    createOrFindContactByEmailMock.mockResolvedValue({ actionError: named } as any);
     await submitNewUser();
     expect(await screen.findByText(named)).toBeTruthy();
   });
 
   it('still shows the generic in-use text when the action throws the generic refusal', async () => {
-    vi.mocked(createOrFindContactByEmail).mockRejectedValue(
+    createOrFindContactByEmailMock.mockRejectedValue(
       new Error('EMAIL_EXISTS: This email address is already in use'),
     );
     await submitNewUser();
