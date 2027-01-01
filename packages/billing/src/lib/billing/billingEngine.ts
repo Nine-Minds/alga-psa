@@ -6524,9 +6524,38 @@ export class BillingEngine {
       // retain their existing attribution path instead of hiding them.
       // Which services a pool absorbs is decided by the shared resolver
       // (chargeResolution), not here.
+      const awaitingDraw = pooledTimeExclusion.awaitingDrawServiceIds ?? [];
       query.where(function (this: Knex.QueryBuilder) {
         this.whereNull("time_entries.contract_line_id")
           .orWhereNotIn("time_entries.service_id", pooledTimeExclusion.serviceIds);
+        if (awaitingDraw.length > 0) {
+          // Repaired coverage, time with no pool draw yet: not absorbed by the
+          // pool, so it stays on the hourly charge. The draw that covers the
+          // entry's day is the ledger row the recorded-time path writes.
+          this.orWhere(function (this: Knex.QueryBuilder) {
+            this.whereIn("time_entries.service_id", awaitingDraw).whereNotExists(function (this: Knex.QueryBuilder) {
+              this.select(1)
+                .from("bucket_usage as bu")
+                .whereRaw("bu.tenant = time_entries.tenant")
+                .where("bu.client_id", clientId)
+                .whereRaw("bu.contract_line_id = time_entries.contract_line_id")
+                .whereRaw("(time_entries.start_time AT TIME ZONE 'UTC')::date between bu.period_start and bu.period_end")
+                .where(function (this: Knex.QueryBuilder) {
+                  this.whereIn("bu.bucket_id", function (this: Knex.QueryBuilder) {
+                    this.select("clbs.bucket_id").from("contract_line_bucket_services as clbs")
+                      .whereRaw("clbs.tenant = time_entries.tenant")
+                      .whereRaw("clbs.contract_line_id = time_entries.contract_line_id")
+                      .whereRaw("clbs.service_id = time_entries.service_id");
+                  }).orWhereIn("bu.bucket_id", function (this: Knex.QueryBuilder) {
+                    this.select("clb.bucket_id").from("contract_line_buckets as clb")
+                      .whereRaw("clb.tenant = time_entries.tenant")
+                      .whereRaw("clb.contract_line_id = time_entries.contract_line_id")
+                      .where("clb.covers_all_services", true);
+                  });
+                });
+            });
+          });
+        }
       });
     }
 

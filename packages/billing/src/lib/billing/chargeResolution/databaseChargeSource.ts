@@ -177,6 +177,7 @@ export class DatabaseChargeSource implements ContractChargeSource {
   readonly usageStatuses: Array<unknown> = [];
   private clientRowPromise?: Promise<ClientRow>;
   private loadedServices: ConfiguredService[] | null = null;
+  private repairedServiceIds: string[] = [];
 
   constructor(
     private readonly host: DatabaseChargeHost,
@@ -362,6 +363,9 @@ export class DatabaseChargeSource implements ContractChargeSource {
         this.input.billingPeriod.startDate,
       ),
     );
+    this.repairedServiceIds = rows
+      .filter((row) => row.repair_effective_from != null && !preservesMembershipPoolScope(row))
+      .map((row) => row.service_id as string);
     this.loadedServices = rows.map((row) => ({
       serviceId: row.service_id as string,
       configurationType: (row.configuration_type as string | null) ?? null,
@@ -621,8 +625,14 @@ export class DatabaseChargeSource implements ContractChargeSource {
   }
 
   async hourly(timing: ResolvedBillingTiming, exclusion: PooledTimeExclusion | null) {
+    const awaiting = exclusion
+      ? this.repairedServiceIds.filter((id) => exclusion.serviceIds.includes(id))
+      : [];
+    const narrowed = exclusion && awaiting.length > 0
+      ? { ...exclusion, awaitingDrawServiceIds: awaiting }
+      : exclusion;
     return this.drain<"hourly">((sink) =>
-      this.input.loaders.hourly(timing, exclusion, sink),
+      this.input.loaders.hourly(timing, narrowed, sink),
     );
   }
 

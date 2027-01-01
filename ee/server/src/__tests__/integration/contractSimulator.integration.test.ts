@@ -1,3 +1,4 @@
+import { findOrCreateCurrentBucketUsageRecord, reconcileBucketUsageRecord } from "@alga-psa/shared/billingClients/bucketUsageService";
 import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runWithTenant } from "@alga-psa/db";
@@ -946,9 +947,18 @@ describe("Contract simulator – migrated-schema integration", () => {
         await db(table).where({ tenant }).whereIn("config_id", configs).delete();
       }
       await persistPeriods(line, "fixed");
+      // The client's other charge in the same earlier period: the Hourly line
+      // has one recorded hour at $50 in the first period.
+      await db("contract_lines").where({ tenant, contract_line_id: fixture.lines.hourly }).update({ cadence_owner: "contract" });
+      await seedHistoricalActivity(context, fixture);
+      await persistPeriods(fixture.lines.hourly, "hourly");
 
       const before = await measure(fixture, line, "Fixed", () => ({}));
       expect(before.map((period) => [period.live, period.simulated])).toEqual([[0, 0], [0, 0]]);
+      // Before any repair the earlier period is refused for a rate with no service to bill it on.
+      // The repaired earlier period below must refuse in the same way: the
+      // blocker code is unchanged from 5a9b9b151b, and the data it sees is the same.
+      await expect(generate(fixture, line, "Fixed", periods[0])).rejects.toMatchObject({ code: "FIXED_LINE_NO_SERVICES" });
 
       await repairMemberships(db, tenant, { today: REPAIRED_ON });
       const after = await measure(fixture, line, "Fixed", () => ({}));
@@ -960,6 +970,8 @@ describe("Contract simulator – migrated-schema integration", () => {
       const billedBefore = await db("invoice_charges").where({ tenant }).count({ count: "*" }).first();
       await expect(generate(fixture, line, "Fixed", periods[0])).rejects.toMatchObject({ code: "FIXED_LINE_NO_SERVICES" });
       expect(await db("invoice_charges").where({ tenant }).count({ count: "*" }).first()).toEqual(billedBefore);
+      // The block is this Fixed line's alone: the client's other charge in the same earlier period still invoices.
+      expect(await generate(fixture, fixture.lines.hourly, "Hourly", periods[0])).toBe(5000);
       expect(await generate(fixture, line, "Fixed", periods[1])).toBe(10000);
       expect(await repairMemberships(db, tenant, { today: "2025-03-01" })).toMatchObject({ repaired: 0 });
     }, 180_000);
@@ -984,10 +996,13 @@ describe("Contract simulator – migrated-schema integration", () => {
       await seedHistoricalActivity(context, fixture);
       await persistPeriods(line, "hourly");
       const assumptions = (periodIndex: number) => ({ [assumptionKey(line, service)]: { flat: periodIndex === 0 ? 1 : 2 } });
-      // What the ledger holds once the repair is in effect: billing writes it
-      // when the time is recorded, so only the second period has a draw.
       const ledger = async () => sum((await db("bucket_usage").where({ tenant, bucket_id: pool.bucket_id }))
         .map((row) => Number(row.minutes_used)));
+      const recordedMinutes = async (from: string, to: string) => sum(
+        (await db("time_entries").where({ tenant, contract_line_id: line, service_id: service })
+          .where("start_time", ">=", `${from}T00:00:00Z`).where("start_time", "<", `${to}T00:00:00Z`))
+          .map((entry) => Number(entry.billable_duration)),
+      );
       const measureBoth = async () => {
         const [first, second] = await measure(fixture, line, "Hourly", assumptions);
         return { first, second };
@@ -999,30 +1014,44 @@ describe("Contract simulator – migrated-schema integration", () => {
       expect(before.second).toMatchObject({ live: 10000, simulated: 10000, liveHourlyHours: 2 });
       expect(await ledger()).toBe(0);
 
-      // Repair between the periods. The ledger gets the second period's draw.
+      // Repair between the periods. The second period's time was recorded
+      // before it, so it has no pool draw: billing and the preview keep it on
+      // the hourly charge, and the ledger holds none of it.
       expect(await repairMemberships(db, tenant, { today: REPAIRED_ON })).toMatchObject({ repaired: 1 });
-      await insertSupportedRows(db, "bucket_usage", [{
-        tenant, usage_id: uuidv4(), bucket_id: pool.bucket_id, client_id: clientId, contract_line_id: line,
-        period_start: "2025-02-15", period_end: "2025-03-14",
-        minutes_used: 120, overage_minutes: 60, rolled_over_minutes: 0, hours_used: 2, overage_hours: 1,
-      }]);
+      const undrawn = await measureBoth();
+      expect(undrawn.first).toMatchObject({ live: 5000, simulated: 5000, liveHourlyHours: 1 });
+      expect(undrawn.second).toMatchObject({ live: 10000, simulated: 10000, liveHourlyHours: 2 });
+      expect(await ledger()).toBe(0);
+      expect(undrawn.second.liveHourlyHours * 60 + await ledger()).toBe(await recordedMinutes("2025-02-15", "2025-03-15"));
+
+      // The production path that records a draw for time entered on that day
+      // (what saving a time entry runs): find or create the window's row, then
+      // reconcile it from the recorded entries, those from before the repair too.
+      const recordDraw = () => db.transaction(async (trx) => {
+        const record = await findOrCreateCurrentBucketUsageRecord(trx, clientId, service, "2025-02-20", line, tenant);
+        await reconcileBucketUsageRecord(trx, record.usage_id, tenant);
+      });
+      await recordDraw();
       const after = await measureBoth();
       // First period: unchanged, and still hourly. Second: the pool's overage
       // replaces the hourly charge for the same two hours.
       expect(after.first).toMatchObject({ live: 5000, simulated: 5000, liveHourlyHours: 1 });
       expect(after.second).toMatchObject({ live: 1000, simulated: 1000, liveHourlyHours: 0 });
-      // Every recorded hour is in the ledger or on the hourly charge, never neither.
-      expect(after.first.liveHourlyHours * 60 + 0).toBe(60);
-      expect(after.second.liveHourlyHours * 60 + await ledger()).toBe(120);
+      // Every recorded minute is in the ledger or on the hourly charge, never neither.
+      expect(after.first.liveHourlyHours * 60 + 0).toBe(await recordedMinutes("2025-01-15", "2025-02-15"));
+      expect(after.second.liveHourlyHours * 60 + await ledger()).toBe(await recordedMinutes("2025-02-15", "2025-03-15"));
+      expect(await ledger()).toBe(120);
       // The screens show the repaired member as covered by the pool from the second period only.
       expect(after.first.display.find((entry) => entry.serviceId === service)).toMatchObject({ charged: false, rate: 5000 });
       expect(after.second.display.find((entry) => entry.serviceId === service)).toMatchObject({ charged: true, rate: 5000 });
 
-      // A rerun repairs nothing and changes neither period.
+      // A rerun repairs nothing, records no second draw and changes neither period.
       expect(await repairMemberships(db, tenant, { today: "2025-03-01" })).toMatchObject({ repaired: 0 });
+      await recordDraw();
       const rerun = await measureBoth();
       expect([rerun.first.live, rerun.first.simulated, rerun.second.live, rerun.second.simulated]).toEqual([5000, 5000, 1000, 1000]);
-      expect(await ledger()).toBe(120);
+      expect(rerun.second.liveHourlyHours * 60 + await ledger()).toBe(await recordedMinutes("2025-02-15", "2025-03-15"));
+      expect(await db("bucket_usage").where({ tenant, bucket_id: pool.bucket_id }).count({ count: "*" }).first()).toMatchObject({ count: "1" });
     }, 180_000);
   });
 

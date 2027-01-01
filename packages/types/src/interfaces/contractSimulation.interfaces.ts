@@ -314,6 +314,12 @@ export interface ScenarioLine {
    * `@alga-psa/shared/billingClients/repairCutover`, never by comparing dates.
    * Absent when no repaired configuration exists.
    */
+  /**
+   * Days (`YYYY-MM-DD`, UTC) on which time is already recorded for a repaired
+   * pooled service with no pool draw covering the day. Such time stays on the
+   * hourly charge, as in billing, until a draw exists. Absent when none.
+   */
+  undrawn_time?: Array<{ service_id: string; date: string }>;
   repair_views?: Array<{
     before: string;
     view: { services: ScenarioLineService[]; pools?: ScenarioPool[] };
