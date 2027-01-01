@@ -344,13 +344,14 @@ export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
         // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
         // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
-        // MSP callers: `user:read` sees every role, otherwise [].
+        // MSP callers: `user:read` sees every role; `client:update` alone (the contact Portal role picker)
+        // sees only the pure client roles, as the assign path allows; anyone else gets [].
         const clientCaller = isClientUserType(user.user_type);
-        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
-            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
-        if (!canSeeRoles) return [];
+        const canReadUsers = await hasPermission(user, 'user', 'read', trx);
+        const canManageClients = !canReadUsers && await hasPermission(user, 'client', 'update', trx);
+        if (!canReadUsers && !canManageClients) return [];
         const query = tenantScopedTable(trx, 'roles', tenant);
-        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
+        if (clientCaller || canManageClients) query.where(CLIENT_ONLY_ROLE_FILTER);
         const all = await query.select(...ROLE_LIST_COLUMNS);
         // Privileged roles are not listed to callers who could not hold or assign them.
         return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);

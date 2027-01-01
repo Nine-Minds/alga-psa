@@ -82,16 +82,17 @@ export const getRoles = withAuth(async (
     return withTransaction(db, async (trx: Knex.Transaction) => {
         // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
         // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
-        // MSP callers: `user:read` sees every role, otherwise [].
+        // MSP callers: `user:read` sees every role; `client:update` alone sees only the pure client roles,
+        // as the assign path allows; anyone else gets [].
         const clientCaller = isClientUserType(user.user_type);
-        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
-            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
-        if (!canSeeRoles) return [];
+        const canReadUsers = await hasPermission(user, 'user', 'read', trx);
+        const canManageClients = !canReadUsers && await hasPermission(user, 'client', 'update', trx);
+        if (!canReadUsers && !canManageClients) return [];
 
         // A capability-owned role is never a manual choice.
         // LEVERAGE: pattern role-picker-omit-managed — every role picker data source repeats `managed_by IS NULL` (auth getRoles, users getRoles, getAllRoles, MCP agents, service principals, bundles)
         const query = tenantDb(trx, tenant).table('roles').whereNull('managed_by');
-        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
+        if (clientCaller || canManageClients) query.where(CLIENT_ONLY_ROLE_FILTER);
         const all = await query.select('role_id', 'role_name', 'description', 'tenant', 'msp', 'client');
         // Privileged roles are not listed to callers who could not hold or assign them.
         return filterRolesVisibleToUser<IRole>(trx, tenant, user.user_id, all as IRole[]);

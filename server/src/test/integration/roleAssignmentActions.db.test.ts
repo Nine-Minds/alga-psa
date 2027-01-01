@@ -121,7 +121,7 @@ describe('T008: role assignment server actions use the real role policy', () => 
       await db('contacts').insert({ tenant, contact_name_id: id, client_id: clientId, full_name: key, email: `${key}-${id.slice(0, 6)}@example.test`, is_client_admin: key === 'portalAdmin' });
     }
     const users: Array<[string, 'internal' | 'client']> = [
-      ['admin', 'internal'], ['manager', 'internal'], ['target', 'internal'], ['clientManager', 'internal'],
+      ['admin', 'internal'], ['manager', 'internal'], ['target', 'internal'], ['clientManager', 'internal'], ['nobody', 'internal'],
       ['portalAdmin', 'client'], ['portalUser', 'client'],
     ];
     for (const [key, user_type] of users) {
@@ -220,10 +220,21 @@ describe('T008: role assignment server actions use the real role policy', () => 
       expect(names).toEqual(Object.keys(ROLES).sort());
     });
 
-    it('lists no role to an MSP user with client:update but not user:read', async () => {
-      // Main's getRoles gate: an MSP caller sees roles only with user:read. Assigning a pure client-portal
-      // role with client:update is unchanged (see the assign cases above); only the picker list is empty.
+    it('lists the pure client-portal roles to an MSP user with client:update', async () => {
       as('clientManager');
+      const names = (await mod.getRoles()).map((r: any) => r.role_name);
+      expect(names).toContain('Portal User');
+      expect(names).not.toContain('MSP Admin');
+    });
+
+    it('lists only pure client-portal roles to an MSP user with client:update but not user:read', async () => {
+      as('clientManager');
+      const names = (await mod.getRoles()).map((r: any) => r.role_name).sort();
+      expect(names).toEqual(['Portal Admin', 'Portal User']);
+    });
+
+    it('lists no role to an MSP user with neither user:read nor client:update', async () => {
+      as('nobody');
       expect(await mod.getRoles()).toEqual([]);
     });
   });
