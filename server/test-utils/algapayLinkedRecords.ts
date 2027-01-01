@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
 import { tenantDb, type ServiceContext } from '@alga-psa/db';
+import { applyCreditToInvoice } from '@alga-psa/billing/actions/creditActions';
 import {
   addManualItemsToInvoice,
   finalizeInvoiceWithKnex,
@@ -20,6 +21,8 @@ import { voidInvoice, voidInvoiceInAlgaOnly } from '@alga-psa/billing/actions/vo
 import { invoiceInboundActions } from '@alga-psa/billing/actions/inboundActions';
 import { voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
 import { applyExternalVoidToInvoice } from '@alga-psa/billing/services/accountingSync/externalVoidApplier';
+import { ApiInvoiceController } from '../src/lib/api/controllers/ApiInvoiceController';
+import { handleApiError } from '../src/lib/api/middleware/apiMiddleware';
 import { FinancialService } from '../src/lib/api/services/FinancialService';
 import { InvoiceService } from '../src/lib/api/services/InvoiceService';
 
@@ -35,6 +38,56 @@ export function linkedRecordServices(knex: Knex, tenant: string, actor: string) 
     user: { user_id: actor, tenant, user_type: 'internal' },
   } as ServiceContext;
   return { financial, invoices, ctx };
+}
+
+/** `POST /invoices/bulk/credit` through its controller, which words the per-invoice errors. */
+export async function bulkApplyCredit(
+  invoices: InvoiceService, ctx: ServiceContext, invoiceIds: string[], amount: number,
+): Promise<{ results: Array<{ invoice_id: string }>; errors: string[] }> {
+  const controller = new ApiInvoiceController();
+  (controller as any).invoiceService = invoices;
+  vi.spyOn(controller as any, 'authenticate').mockResolvedValue({ context: ctx });
+  vi.spyOn(controller as any, 'checkPermission').mockResolvedValue(undefined);
+  const response = await controller.bulkApplyCredit()({
+    json: async () => ({ invoice_ids: invoiceIds, credit_amount_per_invoice: amount }),
+  } as any);
+  return (await response.json()).data;
+}
+
+/** No REST path or UI action records a payment or applies credit against a refund note. */
+async function expectSettlementRefused(knex: Knex, tenant: string, actor: string, noteId: string) {
+  const { financial, invoices, ctx } = linkedRecordServices(knex, tenant, actor);
+  const db = tenantDb(knex, tenant);
+  const { client_id } = await db.table('invoices').where({ invoice_id: noteId }).first('client_id');
+  const row = { client_id, invoice_id: noteId, amount: 100, balance_after: 0, tenant };
+  const [unrelated] = await db.table('transactions')
+    .insert({ tenant, client_id, type: 'service_adjustment', status: 'completed', amount: 100 })
+    .returning('transaction_id');
+  const before = await tenantBooks(knex, tenant);
+  const reason = /records an AlgaPay refund correction/;
+
+  const calls: Array<() => Promise<unknown>> = [
+    () => invoices.recordPayment({ invoice_id: noteId, payment_amount: 100, payment_method: 'check' } as any, ctx),
+    () => invoices.applyCredit({ invoice_id: noteId, credit_amount: 100 }, ctx),
+    () => financial.applyCreditToInvoice({ client_id, invoice_id: noteId, requested_amount: 100 }, ctx),
+    ...['payment', 'partial_payment', 'credit_application'].flatMap((type) => [
+      () => financial.createTransaction({ ...row, type } as any, ctx),
+      () => financial.update(unrelated.transaction_id, { type, invoice_id: noteId } as any, ctx),
+    ]),
+  ];
+  for (const call of calls) {
+    const error: any = await call().then(() => null, (failure) => failure);
+    expect(error?.message).toMatch(reason);
+    expect(handleApiError(error).status).toBe(409);
+  }
+  expect(await bulkApplyCredit(invoices, ctx, [noteId], 100)).toEqual({
+    results: [], errors: [expect.stringMatching(reason)],
+  });
+  expect(await applyCreditToInvoice(client_id, noteId, 100))
+    .toMatchObject({ actionError: expect.stringMatching(reason) });
+
+  expect(await tenantBooks(knex, tenant)).toEqual(before);
+  await db.table('transactions').where(unrelated).delete();
 }
 
 /** Every financial record a refusal must leave alone. */
@@ -130,6 +183,7 @@ export async function expectRefundNoteProtected(
 ) {
   await expectVoidRefused(knex, tenant, actor, noteId, 'linked_refund_note');
   await expectReopenRefused(knex, tenant, actor, noteId);
+  await expectSettlementRefused(knex, tenant, actor, noteId);
 
   const db = tenantDb(knex, tenant);
   const before = await tenantBooks(knex, tenant);

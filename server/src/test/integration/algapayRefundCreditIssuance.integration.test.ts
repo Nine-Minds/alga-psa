@@ -18,7 +18,8 @@ import { FinancialService } from '../../lib/api/services/FinancialService';
 import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { handleApiError } from '../../lib/api/middleware/apiMiddleware';
 import {
-  expectRefundNoteProtected, expectReopenRefused, expectVoidRefused, linkedRecordServices, tenantBooks,
+  bulkApplyCredit, expectRefundNoteProtected, expectReopenRefused, expectVoidRefused, linkedRecordServices,
+  setStatusByWebhook, tenantBooks,
 } from '../../../test-utils/algapayLinkedRecords';
 import { recordExternalPayment, reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { applyCreditToInvoiceSchema, creditListQuerySchema } from '../../lib/api/schemas/financialSchemas';
@@ -1596,6 +1597,123 @@ describe('T002 linked AlgaPay corrections refuse generic mutation (issued credit
     await expect(effect().update({ consumed_credit_note_invoice_id: issued.creditNoteInvoiceId }))
       .rejects.toThrow('algapay_adj_effect_consumed_note_check');
     expect(await tenantBooks(context.db, f.tenant)).toEqual(before);
+  });
+
+  /** A consuming invoice holding `amount` of the issued refund credit. */
+  async function drawnInvoice(f: Fixture, amount: number) {
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    expect(await applyCreditToInvoice(f.client.client_id, invoiceId, amount)).toBeUndefined();
+    return invoiceId;
+  }
+
+  const webhook = (f: Fixture, invoiceId: string, status: string) =>
+    setStatusByWebhook(context.db, f.tenant, invoiceId, status);
+
+  const invoiceBooks = async (f: Fixture, invoiceId: string) => Promise.all(
+    ['invoices', 'transactions', 'credit_allocations'].map(async (table) =>
+      (await f.db.table(table).where({ invoice_id: invoiceId })) as Array<Record<string, any>>));
+
+  const restorations = async (f: Fixture, invoiceId: string) =>
+    (await invoiceBooks(f, invoiceId))[1].filter(row => row.type === 'credit_adjustment');
+
+  it('restores exactly the cancelled invoice\'s own draw when a webhook cancels it, once', async () => {
+    const { f } = await issuedFixture();
+    const cancelled = await drawnInvoice(f, 3000);
+    const other = await drawnInvoice(f, 1500);
+    expect(await available(f)).toBe(500);
+    const untouched = await invoiceBooks(f, other);
+
+    expect(await webhook(f, cancelled, 'cancelled'))
+      .toMatchObject({ success: true, metadata: { status: 'cancelled' } });
+    const [[invoice]] = await invoiceBooks(f, cancelled);
+    expect(invoice).toMatchObject({
+      status: 'cancelled', custom_fields: { inbound_webhook_status_delivery_id: expect.any(String) },
+    });
+    expect(Number(invoice.credit_applied)).toBe(0);
+    expect(await available(f)).toBe(3500);
+    expect((await restorations(f, cancelled)).map(row => Number(row.amount))).toEqual([3000]);
+    expect(await invoiceBooks(f, other)).toEqual(untouched);
+
+    // A redelivery under a new ID, and a second pass through `cancelled`, find no draw left.
+    const before = await tenantBooks(context.db, f.tenant);
+    expect(await webhook(f, cancelled, 'cancelled')).toMatchObject({ success: true });
+    expect(await tenantBooks(context.db, f.tenant)).toEqual(before);
+    expect(await webhook(f, cancelled, 'sent')).toMatchObject({ success: true });
+    expect(await webhook(f, cancelled, 'cancelled')).toMatchObject({ success: true });
+    expect(await restorations(f, cancelled)).toHaveLength(1);
+    expect(await available(f)).toBe(3500);
+  });
+
+  it('keeps the draw through a webhook `draft` and restores it on the following `cancelled`', async () => {
+    const { f } = await issuedFixture();
+    const invoiceId = await drawnInvoice(f, 3000);
+
+    expect(await webhook(f, invoiceId, 'draft')).toMatchObject({ success: true });
+    expect(await available(f)).toBe(2000);
+    expect(await webhook(f, invoiceId, 'cancelled')).toMatchObject({ success: true });
+    expect(await available(f)).toBe(5000);
+    expect(await restorations(f, invoiceId)).toHaveLength(1);
+  });
+
+  it('refuses a webhook cancellation of a consuming invoice with a recorded payment', async () => {
+    const { f } = await issuedFixture();
+    const invoiceId = await drawnInvoice(f, 3000);
+    await f.db.table('invoice_payments').insert({
+      tenant: f.tenant, invoice_id: invoiceId, amount: 1000, payment_method: 'check', status: 'completed',
+    });
+    const before = await tenantBooks(context.db, f.tenant);
+
+    expect(await webhook(f, invoiceId, 'cancelled'))
+      .toMatchObject({ success: false, message: expect.stringContaining('before voiding') });
+    expect(await tenantBooks(context.db, f.tenant)).toEqual(before);
+  });
+
+  it('keeps the bare status write for webhook cancellations without refund credit', async () => {
+    const f = await fixture({ amount: 5000, switchDefault: false });
+    await addLegacyCredit(f, 1000);
+    const withCredit = await drawnInvoice(f, 1000);
+    const plain = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+
+    for (const invoiceId of [withCredit, plain]) {
+      const [[invoice], ...ledger] = await invoiceBooks(f, invoiceId);
+      expect(await webhook(f, invoiceId, 'cancelled')).toMatchObject({ success: true });
+      const [[after], ...afterLedger] = await invoiceBooks(f, invoiceId);
+      expect(after).toMatchObject({ status: 'cancelled', credit_applied: invoice.credit_applied });
+      expect(afterLedger).toEqual(ledger);
+    }
+  });
+
+  it('still records payments and applies credit on ordinary invoices through every guarded path', async () => {
+    const { f } = await issuedFixture();
+    const { financial, invoices, ctx } = linkedRecordServices(context.db, f.tenant, f.actor);
+    const client_id = f.client.client_id;
+    const target = () => targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const read = (invoiceId: string) => f.db.table('invoices').where({ invoice_id: invoiceId }).first();
+
+    const paid = await target();
+    await invoices.recordPayment({ invoice_id: paid, payment_amount: 100, payment_method: 'check' } as any, ctx);
+    expect(await f.db.table('invoice_payments').where({ invoice_id: paid })).toHaveLength(1);
+
+    const [viaInvoice, viaBulk, viaFinancial, viaAction] = [
+      await target(), await target(), await target(), await target(),
+    ];
+    await invoices.applyCredit({ invoice_id: viaInvoice, credit_amount: 100 }, ctx);
+    expect(await bulkApplyCredit(invoices, ctx, [viaBulk], 100)).toMatchObject({ errors: [] });
+    await financial.applyCreditToInvoice({ client_id, invoice_id: viaFinancial, requested_amount: 100 }, ctx);
+    expect(await applyCreditToInvoice(client_id, viaAction, 100)).toBeUndefined();
+    for (const invoiceId of [viaInvoice, viaBulk, viaFinancial, viaAction]) {
+      expect(Number((await read(invoiceId)).credit_applied)).toBe(100);
+    }
+    // Other failures keep the bulk endpoint's generic wording.
+    expect((await bulkApplyCredit(invoices, ctx, [viaBulk], 1_000_000)).errors)
+      .toEqual([`Error applying credit to invoice ${viaBulk}: credit application failed.`]);
+
+    const row = { client_id, invoice_id: paid, amount: 100, balance_after: 0, tenant: f.tenant };
+    for (const type of ['payment', 'partial_payment', 'credit_application']) {
+      const { data } = await financial.createTransaction({ ...row, type } as any, ctx);
+      await financial.update((data as any).transaction_id, { type, invoice_id: paid } as any, ctx);
+    }
+    expect(await f.db.table('transactions').where({ invoice_id: paid })).toHaveLength(3);
   });
 
   it('leaves ordinary invoices, credit notes, payments and transactions as before in the same tenant', async () => {

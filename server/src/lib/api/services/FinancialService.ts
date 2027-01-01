@@ -17,7 +17,7 @@
  */
 
 import type { Knex } from 'knex';
-import { isLinkedAdjustmentTransaction, LINKED_TRANSACTION_MESSAGE } from '@alga-psa/billing/lib/algapayLinkedRecords';
+import { assertNotLinkedRefundNote, isLinkedAdjustmentTransaction, LINKED_TRANSACTION_MESSAGE } from '@alga-psa/billing/lib/algapayLinkedRecords';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
@@ -55,6 +55,9 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../middleware/apiMiddleware';
+
+/** Transaction types that record a payment or a credit application against their invoice. */
+const INVOICE_SETTLEMENT_TYPES = new Set(['payment', 'partial_payment', 'credit_application']);
 
 function throwTaxCalculationApiError(error: unknown): never {
   if (!(error instanceof Error)) {
@@ -413,6 +416,10 @@ export class FinancialService extends BaseService<ITransaction> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      if (data.invoice_id && INVOICE_SETTLEMENT_TYPES.has(data.type)) {
+        await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
+      }
+
       // Calculate balance after transaction
       const lastTransaction = await tenantDb(trx, context.tenant).table('transactions')
         .where('client_id', data.client_id)
@@ -452,6 +459,21 @@ export class FinancialService extends BaseService<ITransaction> {
         links: this.generateHATEOASLinks('transactions', transaction.transaction_id, context)
       };
     });
+  }
+
+  /** An update must not turn a row into what createTransaction refuses to write. */
+  async update(id: string, data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
+    if (data.type || data.invoice_id) {
+      const { knex } = await this.getKnex();
+      const existing = await tenantDb(knex, context.tenant).table('transactions')
+        .where('transaction_id', id)
+        .first('type', 'invoice_id');
+      const next = { ...existing, ...data };
+      if (existing && next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
+        await assertNotLinkedRefundNote(knex, context.tenant, next.invoice_id);
+      }
+    }
+    return super.update(id, data, context);
   }
 
   /**

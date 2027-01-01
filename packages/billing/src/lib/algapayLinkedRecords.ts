@@ -137,6 +137,29 @@ export async function findLinkedRefundNoteRefusal(
   return await findRefundNoteKind(conn, tenant, invoiceId) ? refundNoteRefusal() : null;
 }
 
+/** A payment or credit application aimed at a refund note. REST callers receive it as a 409. */
+export class LinkedRefundNoteError extends Error {
+  readonly statusCode = 409;
+  readonly code = 'CONFLICT';
+  readonly messageKey: string;
+
+  constructor(refusal: LinkedRecordRefusal) {
+    super(refusal.message);
+    this.name = 'LinkedRefundNoteError';
+    this.messageKey = refusal.messageKey;
+  }
+}
+
+/** For writers that post money or credit against an invoice. */
+export async function assertNotLinkedRefundNote(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<void> {
+  const refusal = await findLinkedRefundNoteRefusal(conn, tenant, invoiceId);
+  if (refusal) throw new LinkedRefundNoteError(refusal);
+}
+
 /** Source payments of adjustments and the reversal payments they posted. */
 export async function isLinkedAdjustmentPayment(
   conn: Knex | Knex.Transaction,

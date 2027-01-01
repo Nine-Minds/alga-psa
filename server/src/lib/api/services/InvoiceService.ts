@@ -55,7 +55,7 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
-import { findLinkedRefundNoteRefusal } from '@alga-psa/billing/lib/algapayLinkedRecords';
+import { assertNotLinkedRefundNote, findLinkedRefundNoteRefusal } from '@alga-psa/billing/lib/algapayLinkedRecords';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
@@ -1783,6 +1783,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (invoice.status === 'cancelled') {
         throw new ConflictError('Cannot record payment for cancelled invoice');
       }
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
 
       // Insert payment record
       const paymentData = {
@@ -1991,6 +1992,9 @@ export class InvoiceService extends BaseService<IInvoice> {
     if (!invoice) {
       throw new NotFoundError('Invoice not found');
     }
+
+    // Ahead of the amount checks: a note's negative total would fail those first.
+    await assertNotLinkedRefundNote(knex, context.tenant, data.invoice_id);
 
     // Validate credit amount
     if (data.credit_amount <= 0) {

@@ -34,6 +34,7 @@ import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDi
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { canApplyRefundCredit, hasAppliedRefundCredit, requireRefundCreditIssuance } from '../lib/refundCreditApplication';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
+import { assertNotLinkedRefundNote, LinkedRefundNoteError } from '../lib/algapayLinkedRecords';
 import {
     assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
     isAlgaPayDelegationBlockedError,
@@ -153,6 +154,9 @@ const DIRECT_COLLECTION_IN_PROGRESS = 'Wait for the direct payment or Checkout s
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
     if (isAlgaPayDelegationBlockedError(error)) {
         return actionError(error.message);
+    }
+    if (error instanceof LinkedRefundNoteError) {
+        return actionError(error.message, error.messageKey);
     }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {
@@ -1008,6 +1012,7 @@ export async function applyCreditToInvoiceInternal(
         if (!invoice) {
             throw new Error(`Invoice ${invoiceId} not found`);
         }
+        await assertNotLinkedRefundNote(trx, tenant, invoiceId);
 
         // The locked invoice row is authoritative for credit ownership. Reject
         // mismatches before writes, including pre-profile and legacy credits.
