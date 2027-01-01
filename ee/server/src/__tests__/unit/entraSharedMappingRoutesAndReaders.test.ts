@@ -164,16 +164,16 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
   });
 
   describe('Capability gate & GET /api/integrations/entra', () => {
-    it('keeps sharedDirectoryWrites closed (false) on main and exposes it in status response', async () => {
-      expect(ENTRA_SHARED_DIRECTORY_WRITES_ENABLED).toBe(false);
-      expect(isEntraSharedDirectoryWritesEnabled()).toBe(false);
+    it('enables sharedDirectoryWrites (true) by default and exposes it in status response', async () => {
+      expect(ENTRA_SHARED_DIRECTORY_WRITES_ENABLED).toBe(true);
+      expect(isEntraSharedDirectoryWritesEnabled()).toBe(true);
 
       const { GET } = await import('../../app/api/integrations/entra/route');
       const res = await GET();
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.success).toBe(true);
-      expect(body.data.capabilities).toEqual({ sharedDirectoryWrites: false });
+      expect(body.data.capabilities).toEqual({ sharedDirectoryWrites: true });
     });
   });
 
@@ -219,7 +219,31 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
       expect(hoisted.confirmEntraMappingsMock).not.toHaveBeenCalled();
     });
 
-    it('rejects multi-client sibling writes with 400 while capability is closed without calling confirmEntraMappings', async () => {
+    it('forwards multi-client sibling writes to confirmEntraMappings with allowSharedDirectoryWrites: true', async () => {
+      let capturedParams: Record<string, unknown> | null = null;
+      hoisted.confirmEntraMappingsMock.mockImplementationOnce(async (params: any) => {
+        capturedParams = params;
+        return {
+          confirmedMappings: 2,
+          mappings: [
+            {
+              mappingId: 'map-a',
+              managedTenantId: 'mt-shared',
+              clientId: 'client-a',
+              mappingState: 'mapped',
+              revision: 1,
+            },
+            {
+              mappingId: 'map-b',
+              managedTenantId: 'mt-shared',
+              clientId: 'client-b',
+              mappingState: 'mapped',
+              revision: 1,
+            },
+          ],
+        };
+      });
+
       const { POST } = await import('../../app/api/integrations/entra/mappings/confirm/route');
       const res = await POST(
         new Request('http://localhost/api/integrations/entra/mappings/confirm', {
@@ -243,8 +267,14 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
         })
       );
 
-      expect(res.status).toBe(400);
-      expect(hoisted.confirmEntraMappingsMock).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(hoisted.confirmEntraMappingsMock).toHaveBeenCalledTimes(1);
+      expect(capturedParams).toMatchObject({
+        tenant: 'tenant-1',
+        userId: 'user-1',
+        allowSharedDirectoryWrites: true,
+      });
+      expect((capturedParams as any)?.mappings).toHaveLength(2);
     });
 
     it('preserves explicit deactivateExcludedContacts: false, validates partition groups (security + M365) vs entitlement groups (security only), and maps 409 / 400 errors', async () => {
@@ -375,6 +405,31 @@ describe('S13: shared-directory capability, EE mapping routes, providers, and no
       expect(await validationRes.json()).toEqual({
         success: false,
         error: 'Invalid criteria payload.',
+      });
+
+      // Closed shared-directory capability gate (rollback posture) -> HTTP 409 with SHARED_DIRECTORY_WRITES_DISABLED
+      hoisted.confirmEntraMappingsMock.mockRejectedValueOnce(
+        new EntraMappingValidationError(
+          'Shared multi-client Entra directory mappings are not enabled.',
+          'SHARED_DIRECTORY_WRITES_DISABLED'
+        )
+      );
+      const gatedRes = await POST(
+        new Request('http://localhost/api/integrations/entra/mappings/confirm', {
+          method: 'POST',
+          body: JSON.stringify({
+            mappings: [
+              { managedTenantId: 'mt-1', clientId: 'client-1', mappingState: 'mapped' },
+              { managedTenantId: 'mt-1', clientId: 'client-2', mappingState: 'mapped' },
+            ],
+          }),
+        })
+      );
+      expect(gatedRes.status).toBe(409);
+      expect(await gatedRes.json()).toEqual({
+        success: false,
+        error: 'Shared multi-client Entra directory mappings are not enabled.',
+        code: 'SHARED_DIRECTORY_WRITES_DISABLED',
       });
     });
 

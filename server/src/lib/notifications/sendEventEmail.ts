@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
 import { claimDelivery, finishDelivery, readDelivery, recordCopyDeliveries, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
@@ -15,14 +16,14 @@ import { getUserInfoForEmail, resolveEmailLocale } from '@alga-psa/notifications
 import { SupportedLocale } from '@alga-psa/core/i18n/config';
 import Handlebars from 'handlebars';
 import { EmailAddress, EmailAttachment } from '../../types/email.types';
-import { normalizeTicketSubject } from './ticketSubject';
+import { buildUniformTicketSubject, normalizeTicketSubject } from './ticketSubject';
 import { htmlToVisibleText } from '@shared/lib/email/replyParser';
 import { AUTO_GENERATED_MAIL_HEADERS } from '@shared/lib/email/automatedMessage';
 import { coManagedDeliverySeam } from '@shared/lib/coManagedDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
-import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isTicketEmailTemplate, templateVariablesHiddenFromClients, TICKET_EMAIL_TEMPLATES_COPIED_FROM } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { isInlineTicketImageCid, rewriteTicketImagesToCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
 import { attachmentEmailProse } from './ticketCommentAttachmentProse';
 
@@ -173,6 +174,13 @@ export interface SendEmailParams {
    * Deliberately separate from `replyContext.commentId`, which decides reply threading.
    */
   quotedComment?: { ticketId: string; commentId: string; contextTarget: QuotedCommentTarget };
+  /**
+   * Who a ticket email is written for. Only `'client'` (requester contact, external watcher)
+   * gets the uniform `[Ticket #N] <title>` subject. `'msp'` or absent is staff mail (assignee,
+   * internal watcher, board notification, co-managed sponsor) and keeps its event subject.
+   * Set by the sender from its resolved rendering; a plain string so it survives the retry queue.
+   */
+  ticketAudience?: 'client' | 'msp';
   replyContext?: {
     ticketId?: string;
     projectId?: string;
@@ -479,7 +487,13 @@ export async function resolveEventEmailLocale(
   return recipientLocale;
 }
 
-export async function sendEventEmail(params: SendEmailParams): Promise<void> {
+export async function sendEventEmail(
+  params: SendEmailParams,
+  options?: {
+    /** Used by a durable caller that reauthorizes each attempt and owns every retry. */
+    authorizeDelivery: () => Promise<boolean>;
+  },
+): Promise<void> {
   try {
     let sponsorRedactions: readonly string[] | null = null;
     if (params.coManagedRecipient) {
@@ -517,6 +531,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     let templateContent;
     let emailSubject = params.subject;
     let templateSource = 'system';
+    let tenantCustomSubject = false;
 
     try {
       // The tenant's own template under this name, else the stock one.
@@ -536,6 +551,39 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       templateContent = found.template.html_content;
       emailSubject = found.template.subject || params.subject;
       templateSource = found.source;
+      if (found.source === 'tenant' && found.template.subject) {
+        // A tenant row only counts as a custom subject when it differs from the matching
+        // system template: body-only edits copy the system subject into the override row.
+        // A copied `*-client` row (migration 20261115121000) keeps the shared template's old
+        // stock subject, so that stock subject counts as default too.
+        const stockSubjects: unknown[] = [];
+        let lookupFailed = false;
+        try {
+          const systemTemplateId = (found.template as { system_template_id?: unknown }).system_template_id;
+          const systemMatch = await db.table('system_email_templates')
+            .where(systemTemplateId
+              ? { id: systemTemplateId }
+              : { name: found.template.name, language_code: found.template.language_code ?? null })
+            .first();
+          stockSubjects.push(systemMatch?.subject);
+          const sharedName = TICKET_EMAIL_TEMPLATES_COPIED_FROM[found.template.name];
+          if (sharedName) {
+            const sharedMatch = await db.table('system_email_templates')
+              .where({ name: sharedName, language_code: found.template.language_code ?? null })
+              .first();
+            stockSubjects.push(sharedMatch?.subject);
+          }
+        } catch (lookupError) {
+          lookupFailed = true;
+          logger.warn('[SendEventEmail] System subject lookup failed; treating tenant subject as custom', {
+            template: params.template,
+            error: lookupError instanceof Error ? lookupError.message : String(lookupError)
+          });
+        }
+        const canon = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+        const tenantSubject = canon(found.template.subject);
+        tenantCustomSubject = lookupFailed || !stockSubjects.some((stock) => canon(stock) === tenantSubject);
+      }
     } catch (error) {
       logger.error('[SendEventEmail] Error during template lookup:', {
         error,
@@ -603,7 +651,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         // Recheck persisted visibility on each queued attempt, never trust an old event payload.
         let quotable = true;
         if (!await isPublicAttachmentComment(knex, params.tenantId, attachmentCommentId, attachmentTicketId)) {
-          const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId }).first();
+          const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId })
+            .whereRaw('?', [mainStreamCommentSql(knex, 'comments')]).first();
           const staffRecipient = await db.table('users').where({ user_type: 'internal', is_inactive: false })
             .whereRaw('lower(email) = ?', [params.to.trim().toLowerCase()]).first();
           // Preserve staff text notifications; never send private files or stale
@@ -686,11 +735,35 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       subject = `New Comment on Ticket: ${typeof title === 'string' ? title : 'Shared ticket'}`;
     }
 
-    // For ticket emails, prepend a stable [Ticket #N] token (idempotent) so all
-    // event types present consistently and clients have a subject grouping signal.
+    // Customer-facing ticket mail (`ticketAudience: 'client'`) carries ONE subject per ticket:
+    // `<Re:/Fwd:>[Ticket #N] <title>`, whatever the event type rendered.
+    // Mail clients thread on matching subjects as well as RFC headers, so a subject
+    // that changes per event splits one ticket into a conversation per notification.
+    // The event type stays in the body heading; the rendered subject contributes only
+    // its reply/forward prefix. Tenant-customised ticket subjects are kept (per the
+    // human decision: only the default subjects become uniform) and get only the
+    // `[Ticket #N]` tag. Default subjects (system template, params.subject fallback,
+    // blank or body-only-edited tenant rows, copied `*-client` rows still holding the
+    // shared stock subject) use the ticket's CURRENT title: nothing is pinned, so a
+    // rename may start a new conversation in the mail client (human decision, alga0002306).
+    // The subject is rendered after sponsor projection, so a redacted title stays redacted.
+    // Staff mail (`'msp'` or absent: assignees, internal watchers, board notifications,
+    // co-managed sponsors, direct callers) keeps its event subject with only the tag.
     if (params.replyContext?.ticketId) {
-      const ticketNumber = (params.context as { ticket?: { id?: unknown } } | undefined)?.ticket?.id;
-      subject = normalizeTicketSubject(subject, ticketNumber);
+      const ticket = (params.context as { ticket?: { id?: unknown; ticket_number?: unknown; title?: unknown } } | undefined)?.ticket;
+      const ticketNumber = ticket?.ticket_number ?? ticket?.id;
+      const renderedTitle = typeof ticket?.title === 'string' ? ticket.title.trim() : '';
+      if (params.ticketAudience === 'client' && !params.coManagedRecipient && !tenantCustomSubject && renderedTitle) {
+        subject = buildUniformTicketSubject(subject, ticketNumber, renderedTitle);
+      } else {
+        if (params.ticketAudience === 'client' && !params.coManagedRecipient && tenantCustomSubject) {
+          logger.debug('[SendEventEmail] Tenant-customised ticket subject kept and tagged', {
+            template: params.template,
+            ticketId: params.replyContext.ticketId,
+          });
+        }
+        subject = normalizeTicketSubject(subject, ticketNumber);
+      }
     }
 
     logger.debug('[SendEventEmail] Template rendered with Handlebars:', {
@@ -779,19 +852,34 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         await recordCopyDeliveries(knex, claim!.ledger, claim!.tenant, params.delivery.copies, state);
       }
     };
+    if (options && !claim) throw new Error('Guarded email delivery requires a delivery ledger');
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
       const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
     }
+    if (options) {
+      let authorized: boolean;
+      try {
+        authorized = await options.authorizeDelivery();
+      } catch (error) {
+        // Authorization failed before transport started. The caller can safely retry.
+        await finishLedger('failed', { errorCode: 'DELIVERY_AUTHORIZATION_UNAVAILABLE' });
+        throw error;
+      }
+      if (!authorized) {
+        await finishLedger('sent'); // Terminal skip, as with an opted-out in-app notification.
+        return;
+      }
+    }
     const result = await service.sendEmail({
       mailClass: params.mailClass,
       boardId: params.boardId,
       senderId: params.senderId,
-      // Sponsor deliveries must return through EventEmailRetryQueue (or routing recovery)
-      // so persisted rendered messages cannot bypass current authorization on rate-limit retry.
-      revalidateCommentOnRetry: managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
+      // Authorization-bound deliveries return through their owning recovery path.
+      // The low-level rate-limit queue stores already rendered messages.
+      revalidateCommentOnRetry: Boolean(options) || managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
       to: params.to,
       ...(params.cc?.length ? { cc: params.cc } : {}),
       ...(params.bcc?.length ? { bcc: params.bcc } : {}),
@@ -813,7 +901,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       if (!ledgered) throw error;
       const providerError = error as { message?: string; errorCode?: string; metadata?: Record<string, unknown>; isRetryable?: boolean };
       const notSent = providerError.metadata?.definitelyNotSent === true;
-      await finishLedger(notSent ? 'failed' : 'sending', {
+      const state = notSent ? (options && providerError.isRetryable === false ? 'sent' : 'failed') : 'sending';
+      await finishLedger(state, {
         error: providerError.message || 'Email service failed with an unknown outcome', errorCode: providerError.errorCode || 'OUTCOME_UNKNOWN',
       });
       throw new EmailProviderError(providerError.message || 'Email delivery requires reconciliation', 'unknown', 'unknown',
@@ -827,7 +916,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         await finishLedger('sent');
       } else if (result.metadata?.definitelyNotSent === true ||
         Number(result.metadata?.status) === 429) {
-        await finishLedger('failed', { error: result.error, errorCode: String(result.metadata?.errorCode || 'NOT_SENT') });
+        // The ledger's terminal state also covers deliberate skips. Preserve the provider's
+        // rejection details while letting recovery retry only transient failures.
+        const state = options && result.metadata?.retryable === false ? 'sent' : 'failed';
+        await finishLedger(state, { error: result.error, errorCode: String(result.metadata?.errorCode || 'NOT_SENT') });
       } else {
         await finishLedger('sending', { error: result.error || 'Provider outcome is unknown', errorCode: String(result.metadata?.errorCode || 'OUTCOME_UNKNOWN') });
       }

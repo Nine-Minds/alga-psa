@@ -10,6 +10,7 @@ vi.mock('../src/actions/timeEntryServices', () => ({ fetchServicesForTimeEntry: 
 vi.mock('../src/actions/timeEntryServiceDefaults', () => ({ resolveDefaultTicketTimeEntryService: (...args: unknown[]) => h.defaultService(...args) }));
 vi.mock('../src/actions/timePeriodsActions', () => ({ getTimeEntryUserTimeZone: async () => 'UTC' }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useFormatters: () => ({ formatDate: (date: Date) => date.toISOString() }),
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
 }));
@@ -82,6 +83,16 @@ describe('CommentTimeLogFields', () => {
     fireEvent.change(field('duration-hours'), { target: { value: '1' } });
     expect(last().isValid).toBe(false);
     expect(field('error').textContent).toContain('Service is required');
+  });
+
+  it('lets the duration be emptied while typing and shows 0 once it is left', async () => {
+    await open();
+    fireEvent.change(field('duration-minutes'), { target: { value: '20' } });
+    fireEvent.change(field('duration-minutes'), { target: { value: '' } });
+    expect(field('duration-minutes').value).toBe('');
+    expect(last().value.durationMinutes).toBe(0);
+    fireEvent.blur(field('duration-minutes'));
+    expect(field('duration-minutes').value).toBe('0');
   });
 
   it('refuses a duration that reaches into yesterday', async () => {

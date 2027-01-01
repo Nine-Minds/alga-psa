@@ -209,7 +209,7 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
   const accentColor = branding?.primaryColor || '#6366F1';
 
   return (
-    <div className={typeof gradientStyle === 'string' ? `min-h-screen ${gradientStyle}` : 'min-h-screen'}
+    <div className={typeof gradientStyle === 'string' ? `flex min-h-screen flex-col ${gradientStyle}` : 'flex min-h-screen flex-col'}
          style={typeof gradientStyle === 'object' ? gradientStyle : undefined}>
       <TwoFactorInput
         isOpen={isOpen2FA}
@@ -225,8 +225,8 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
         onClose={() => setIsAlertOpen(false)}
       />
 
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 p-8 flex justify-between items-center">
+      {/* Header: over the page beside the features, in a row of its own where the card takes the whole width */}
+      <div className="flex items-center justify-between p-page-edge lg:absolute lg:inset-x-0 lg:top-0">
         <div className="flex items-center">
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
@@ -235,14 +235,14 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
                 alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
-                className="rounded-full mr-4 object-contain dark:hidden"
+                className="rounded-full mr-toolbar object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
-                className="rounded-full mr-4 object-contain hidden dark:block"
+                className="rounded-full mr-toolbar object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -251,7 +251,7 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
               alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
               width={50}
               height={50}
-              className="rounded-full mr-4 object-contain"
+              className="rounded-full mr-toolbar object-contain"
             />
           ) : (
             <Image
@@ -259,7 +259,7 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
               alt={t('auth.logoAlt', 'Logo')}
               width={50}
               height={50}
-              className="rounded-full mr-4"
+              className="rounded-full mr-toolbar"
             />
           )}
           <div>
@@ -272,11 +272,11 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
         </div>
       </div>
 
-      <div className="flex min-h-screen">
+      <div className="flex flex-1">
         {/* Left side with features */}
-        <div className="hidden lg:flex lg:w-1/2 p-12 flex-col justify-center items-center">
+        <div className="hidden lg:flex lg:w-1/2 p-page-edge flex-col justify-center items-center">
           <div className="max-w-lg">
-            <div className="bg-card rounded-full p-8 mb-8 mx-auto w-48 h-48 flex items-center justify-center shadow-lg">
+            <div className="bg-card rounded-full p-card mb-head mx-auto w-48 h-48 flex items-center justify-center shadow-lg">
               {branding?.logoUrl && branding?.logoDarkUrl ? (
                 <>
                   <img
@@ -300,35 +300,35 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
                 <Ticket className="w-24 h-24" style={{ color: accentColor }} />
               )}
             </div>
-            <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-4 text-center">
+            <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-title text-center">
               {t('auth.welcomeTitle', 'Welcome to your client portal')}
             </h1>
-            <p className="text-lg text-[rgb(var(--color-text-600))] mb-8 text-center">
+            <p className="text-lg text-[rgb(var(--color-text-600))] mb-block text-center">
               {t('auth.welcomeSubtitle', 'Manage your support tickets and stay connected')}
             </p>
-            <div className="space-y-4">
-              <div className="flex items-start space-x-3">
+            <div className="space-y-block">
+              <div className="flex items-start space-x-toolbar">
                 <Ticket className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.submitTickets.title', 'Submit support tickets')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.submitTickets.description', 'Create and manage your support requests')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-3">
+              <div className="flex items-start space-x-toolbar">
                 <Eye className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.trackStatus.title', 'Track ticket status')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.trackStatus.description', 'Monitor progress in real-time')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-3">
+              <div className="flex items-start space-x-toolbar">
                 <History className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.ticketHistory.title', 'Ticket history')}</h3>
                   <p className="text-[rgb(var(--color-text-600))] text-sm">{t('auth.features.ticketHistory.description', 'Access your complete support history')}</p>
                 </div>
               </div>
-              <div className="flex items-start space-x-3">
+              <div className="flex items-start space-x-toolbar">
                 <FileText className="w-6 h-6 mt-1 flex-shrink-0" style={{ color: accentColor }} />
                 <div>
                   <h3 className="text-[rgb(var(--color-text-800))] font-semibold">{t('auth.features.documentation.title', 'Documentation access')}</h3>
@@ -340,9 +340,9 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
         </div>
 
         {/* Right side with login form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-page-edge">
           <Card className="max-w-md w-full bg-card shadow-xl dark:border dark:border-border-200">
-            <CardHeader className="space-y-1">
+            <CardHeader className="space-y-title">
               <CardTitle className="text-2xl font-bold text-center">
                 {t('auth.signIn', 'Sign in')}
               </CardTitle>
@@ -359,7 +359,7 @@ export default function ClientPortalSignIn({ branding, callbackUrl, portalDomain
                 portalDomain={resolvedPortalDomain}
                 offeredProviders={offeredProviders}
               />
-              <div className="mt-6 pt-6 border-t text-center">
+              <div className="mt-block pt-block border-t text-center">
                 <a href="/auth/msp/signin" className="text-sm text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))]">
                   {t('auth.mspStaffLogin', 'MSP staff? Login here →')}
                 </a>

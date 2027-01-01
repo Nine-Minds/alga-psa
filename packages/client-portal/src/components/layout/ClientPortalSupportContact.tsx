@@ -31,7 +31,7 @@ export function ClientPortalSupportContact({ sidebarOpen }: { sidebarOpen: boole
   const title = t('sidebar.needHelp.title', 'Need help?');
 
   const lines = (idPrefix: string, linkClassName: string, addressClassName: string) => (
-    <div className="space-y-1 text-sm">
+    <div className="space-y-fact text-sm">
       {phone && (
         telHref ? (
           <a

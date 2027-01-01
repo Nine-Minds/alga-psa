@@ -5,16 +5,19 @@
 
 import { Knex } from 'knex';
 import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb, runWithTenant } from '@alga-psa/db';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createClientScopeContext, permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
-import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { ContactEmailInUseError, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { describeContactEmailConflict, isEmailOwnershipError } from '@alga-psa/shared/models/contactEmailOwnership';
+import enContactLocale from '../../../../public/locales/en/msp/contacts.json';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
+import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
 import {
   CONTACT_LOCATION_CLIENT_MISMATCH,
@@ -61,6 +64,20 @@ async function attachLocations<T extends IContact>(
   return contacts.map((contact) => ({
     ...contact,
     locations: byContact.get(contact.contact_name_id) ?? [],
+  }));
+}
+
+/** The links every contact response carries: `locations`, and `contact_groups` in one more batched read. */
+async function attachLinks<T extends IContact>(
+  conn: Knex,
+  tenant: string,
+  contacts: T[],
+): Promise<Array<T & { contact_groups: ContactGroupSummary[] }>> {
+  const withLocations = await attachLocations(conn, tenant, contacts);
+  const byContact = await listGroupsForContacts(conn, tenant, contacts);
+  return withLocations.map((contact) => ({
+    ...contact,
+    contact_groups: byContact.get(contact.contact_name_id) ?? [],
   }));
 }
 
@@ -119,6 +136,65 @@ function applyDefaultPhoneJoins(query: Knex.QueryBuilder, knex: Knex, tenant: st
     rootTenantColumn: 'cpn_default.tenant',
   });
   return query;
+}
+
+/** API messages are English; the keys are the same ones the UI formatter reads. */
+function englishContactText(key: string, params: Record<string, string> = {}): string {
+  const text = key.split('.').reduce<unknown>(
+    (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+    enContactLocale as unknown
+  );
+  return typeof text === 'string'
+    ? text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name] ?? '')
+    : key;
+}
+
+/**
+ * May the API caller read the contact that owns a conflicting email (and its client)? The same decision every other
+ * conflict path makes (permitsContactRecordRead: contact read, client read when the owner has a client, bundle scope
+ * over both). The transport may attach only ids, so the caller's user type is read from the database when it is
+ * missing; roles are always read from the database by user id. Anything undecidable answers false.
+ */
+async function apiCallerMayReadContactRecord(
+  conn: Knex | Knex.Transaction,
+  context: ServiceContext,
+  record: { contactNameId: string; clientId: string | null }
+): Promise<boolean> {
+  try {
+    const subject = { ...subjectFromServiceContext(context), tenant: context.tenant };
+    if (!subject.user_type) {
+      const row = await tenantDb(conn, context.tenant).table('users').where('user_id', context.userId).first('user_type');
+      if (!row?.user_type) return false;
+      subject.user_type = row.user_type;
+    }
+    const scope = await createClientScopeContext(conn, context.tenant, subject);
+    return await permitsContactRecordRead(conn, context.tenant, subject, record, scope);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An email-ownership conflict names its owner only when the API caller may read that contact and its client;
+ * otherwise it is main's generic "already in use" result, byte for byte.
+ */
+async function throwContactModelApiErrorForCaller(
+  error: unknown,
+  context: ServiceContext,
+  conn: Knex | Knex.Transaction
+): Promise<never> {
+  if (isEmailOwnershipError(error)) {
+    const owner = error.conflict;
+    const mayRead = await apiCallerMayReadContactRecord(conn, context, {
+      contactNameId: owner.contactNameId,
+      clientId: owner.clientId,
+    });
+    if (mayRead) {
+      throw new ConflictError(describeContactEmailConflict(owner, true, englishContactText));
+    }
+    throwContactModelApiError(new ContactEmailInUseError());
+  }
+  throwContactModelApiError(error);
 }
 
 function throwContactModelApiError(error: unknown): never {
@@ -261,7 +337,7 @@ export class ContactService extends BaseService<IContact> {
     ]);
 
     return {
-      data: (await attachLocations(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
+      data: (await attachLinks(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
         ...contact,
         display_tags: displayTags.get(displayTagKey('contact', contact.contact_name_id)) ?? [],
       })),
@@ -308,8 +384,8 @@ export class ContactService extends BaseService<IContact> {
       }
 
       const [hydrated] = await ContactModel.hydrateContactsWithPhoneNumbers([baseContact as any], context.tenant, trx);
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated as IContact]);
-      return withLocations;
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated as IContact]);
+      return withLinks;
     });
 
     if (!contact) {
@@ -372,9 +448,9 @@ export class ContactService extends BaseService<IContact> {
 
       const hydrated = await ContactModel.getContactById(created.contact_name_id, context.tenant, trx);
       if (!hydrated) return hydrated;
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated]);
-      return withLocations;
-    }).catch(throwContactModelApiError);
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated]);
+      return withLinks;
+    }).catch((error) => throwContactModelApiErrorForCaller(error, context, knex));
 
     if (!contact) {
       throw new NotFoundError('Contact not found');
@@ -426,14 +502,17 @@ export class ContactService extends BaseService<IContact> {
 
       // ContactModel already dropped the links when the client changed; an explicit `locations`
       // then writes the new set, and an omitted one leaves whatever survived.
-      const updated = await ContactModel.updateContact(id, data, context.tenant, trx);
+      const updated = await ContactModel.updateContact(id, data, context.tenant, trx, {
+        actorUserId: typeof context.userId === 'string' ? context.userId : undefined,
+        source: 'rest_api',
+      });
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
       if (locations !== undefined) {
         await replaceContactLocations(trx, context.tenant, id, locations, {
           createdBy: typeof context.userId === 'string' ? context.userId : null,
         });
       }
-      const [after] = await attachLocations(trx, context.tenant, [updated]);
+      const [after] = await attachLinks(trx, context.tenant, [updated]);
 
       if (data.tags) {
         await this.handleTags(id, data.tags, context, trx);
@@ -441,7 +520,7 @@ export class ContactService extends BaseService<IContact> {
 
       const updatedFieldKeys = Object.keys(data).filter((key) => (data as Record<string, unknown>)[key] !== undefined);
       return { before, after, updatedFieldKeys };
-    }).catch(throwContactModelApiError);
+    }).catch((error) => throwContactModelApiErrorForCaller(error, context, knex));
 
     const occurredAt = result.after.updated_at ?? new Date().toISOString();
     const actor = maybeUserActorFromContext(context);
@@ -506,7 +585,7 @@ export class ContactService extends BaseService<IContact> {
         .orderBy('c.full_name', 'asc');
 
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(
@@ -640,7 +719,7 @@ export class ContactService extends BaseService<IContact> {
 
     const hydratedContacts = await withTransaction(knex, async (trx) => {
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(contacts as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(

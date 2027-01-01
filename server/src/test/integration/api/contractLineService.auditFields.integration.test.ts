@@ -385,11 +385,6 @@ describe('contract line audit-field persistence (real schema)', () => {
       const contractId = await insertContract(tenantId, clientId);
       const contractLineId = await insertContractLine(tenantId, { contract_id: contractId, is_active: true });
 
-      // validateSafeUnassignment reads invoices.client_contract_line_id, a column
-      // the current schema does not have (pre-existing, unrelated to audit
-      // fields). Stub the guard so the audit-stamped deactivation runs for real.
-      vi.spyOn(service as any, 'validateSafeUnassignment').mockResolvedValue(undefined);
-
       await service.unassignPlanFromClient(contractLineId, context);
 
       const row = await tenantTable(tenantId, 'contract_lines')

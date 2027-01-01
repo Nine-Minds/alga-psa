@@ -301,15 +301,20 @@ describe('client portal domain session exchange', () => {
     expect(setCookieCall).toMatchObject({ secure: false });
   });
 
-  it.each(['https://untrusted.invalid', '//untrusted.invalid', '/\\untrusted.invalid'])(
-    'falls back to the dashboard for an unsafe legacy return path %s',
-    async (returnPath) => {
-      const record = await consumeOttMock();
-      consumeOttMock.mockResolvedValue({ metadata: { ...record.metadata, returnPath: undefined } });
-      const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
-      expect((await response.json()).redirectTo).toBe('/client-portal/dashboard');
-    },
-  );
+  it.each([
+    ['/client-portal/tickets?id=1', '/client-portal/tickets?id=1'],
+    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
+    ['/\\unregistered.test', '/client-portal/dashboard'],
+    ['/\t/unregistered.test', '/client-portal/dashboard'],
+    ['https://unregistered.test/', '/client-portal/dashboard'],
+  ])('answers legacy return path %j with %s', async (returnPath, expected) => {
+    const record = await consumeOttMock();
+    consumeOttMock.mockResolvedValue({ metadata: { ...record.metadata, returnPath: undefined } });
+    const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).redirectTo).toBe(expected);
+  });
 
   it('returns error when OTT is invalid', async () => {
     consumeOttMock.mockResolvedValue(null);

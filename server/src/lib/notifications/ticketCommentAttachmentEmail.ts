@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb, runWithTenant, withTransaction } from '@alga-psa/db';
 import { authorizeAndRedactDocuments } from '@alga-psa/documents/actions/documentActions';
@@ -9,6 +10,7 @@ import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { listAudienceCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { resolveContactBoardRestriction } from '@shared/models/contactGroupMembership';
 import { providerAttachmentBudget } from './providerAttachmentBudget';
 import { resolveCommentEmailAudience, type CommentEmailAudienceDecision } from './ticketCommentEmailAudience';
 import { attachmentEmailProse } from './ticketCommentAttachmentProse';
@@ -55,9 +57,8 @@ async function recipientMeetsClientFilePolicy(db: Knex, tenant: string, ticketId
   if (users.length) return false;
   const contact = await scoped.table('contacts').where({ client_id: ticket.client_id }).whereRaw('lower(email) = ?', [recipient.toLowerCase()]).first();
   if (contact) {
-    if (!contact.portal_visibility_group_id) return true;
-    const group = await scoped.table('client_portal_visibility_groups').where({ group_id: contact.portal_visibility_group_id, client_id: ticket.client_id }).first();
-    return Boolean(group && await scoped.table('client_portal_visibility_group_boards').where({ group_id: group.group_id, board_id: ticket.board_id }).first());
+    const boardIds = await resolveContactBoardRestriction(db, tenant, contact);
+    return boardIds === null || boardIds.includes(ticket.board_id);
   }
   // Ticket notifications use the default active location when no contact is set.
   const location = await scoped.table('client_locations')
@@ -117,7 +118,8 @@ export async function prepareCommentAttachmentEmail(input: {
   // One audience decision for this message, reused by every document below.
   const audience = await resolveCommentEmailAudience(db, tenant, ticketId, commentId, input.recipient);
   const documents = await listAudienceCommentAttachments(db, tenant, ticketId, commentId, { internalReader: audience.internalReader });
-  const comment = await tenantDb(db, tenant).table('comments').where({ ticket_id: ticketId, comment_id: commentId }).first();
+  const comment = await tenantDb(db, tenant).table('comments').where({ ticket_id: ticketId, comment_id: commentId })
+    .whereRaw('?', [mainStreamCommentSql(db, 'comments')]).first();
   const allowedDocuments = (await Promise.all(documents.map(async document =>
     await authorizedRecipientCommentDocument(db, tenant, ticketId, commentId, document.document_id, input.recipient, audience) ? document : null
   ))).filter((document): document is NonNullable<typeof document> => document !== null);

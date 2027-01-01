@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
@@ -31,12 +32,13 @@ async function withPortalComment<T>(db: Knex, inputActor: CoManagedSessionActor,
     if (!contact || contact.is_inactive === true) deny();
     const visibility = await getClientContactVisibilityContext(trx, actor.tenant, user.contact_id);
     if (!await owner.table('tickets as t').where({ 't.ticket_id': ticketId, 't.client_id': visibility.clientId })
-      .modify(query => applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id' }))
+      .modify(query => applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', contactGroupColumn: 't.contact_group_id' }))
       .forShare().first('t.ticket_id')) deny();
     const query = owner.table('comments as c').where({ 'c.ticket_id': ticketId, 'c.thread_id': threadId, 'c.comment_id': commentId });
     owner.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { on: join => join.andOn('t.ticket_id', '=', 'c.ticket_id') });
     owner.tenantJoin(query, 'comments as root', 't.root_comment_id', 'root.comment_id', { on: join => join.andOn('root.ticket_id', '=', 'c.ticket_id').andOn('root.thread_id', '=', 't.thread_id') });
     if (!await query.where({ 'c.publish_state': 'published', 'root.publish_state': 'published' }).whereNull('c.deleted_at')
+      .whereRaw('?', [mainStreamThreadSql(trx, 't')])
       .whereRaw('?', [commentAudienceVisibleSql(trx, { kind: 'requester', tenant: actor.tenant }, { thread: 't', root: 'root', comment: 'c', ownerTenant: 'c.tenant' })]).forShare('c', 't', 'root').first('c.comment_id')) deny();
     await assertCoManagedSessionUnexpired(trx, actor);
     // A root tombstone does not hide surviving requester-facing replies.

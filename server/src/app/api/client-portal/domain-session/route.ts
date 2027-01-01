@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { promises as dns } from 'node:dns';
 import logger from '@alga-psa/core/logger';
+import { toAppRelativeLocation } from '@alga-psa/core/redirectToAppPath';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { UserSession } from '@alga-psa/db/models/UserSession';
 
@@ -24,11 +25,11 @@ function sanitizeReturnPath(returnPath: unknown, fallback: string): string {
     return fallback;
   }
 
-  if (!returnPath.startsWith('/') || returnPath.startsWith('//') || /[\\\u0000-\u001f\u007f]/u.test(returnPath)) {
+  try {
+    return toAppRelativeLocation(returnPath);
+  } catch {
     return fallback;
   }
-
-  return returnPath;
 }
 
 interface HostParts {

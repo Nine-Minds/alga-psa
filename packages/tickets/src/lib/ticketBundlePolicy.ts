@@ -31,6 +31,15 @@ export function resolveClosedMasterChoices(params: {
 }
 
 /**
+ * The choice preselected when the closed-master question is asked: keep the
+ * master closed when that is allowed, otherwise the first allowed choice.
+ * Always one of `allowedChoices` (null only when none is allowed).
+ */
+export function defaultClosedMasterChoice(allowedChoices: readonly ClosedMasterChoice[]): ClosedMasterChoice | null {
+  return allowedChoices.includes('keep_closed') ? 'keep_closed' : (allowedChoices[0] ?? null);
+}
+
+/**
  * Thrown when the guarded link UPDATE no longer matches every selected child.
  * Extends Error so it can cross the transaction boundary and be mapped to the
  * caller's conflict error; a `throw` (rather than a returned failure) is what

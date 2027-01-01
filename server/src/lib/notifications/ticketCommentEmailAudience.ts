@@ -1,8 +1,10 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AppSurface } from '@alga-psa/shared/core/portalDomainSurface';
 import { getActiveWatchListEmails } from '@shared/lib/tickets/watchList';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
+import { listTicketContactGroupRecipients } from '@shared/lib/tickets/ticketContactGroupRecipients';
 import { canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { admitInternalReaderAudienceSql } from '@alga-psa/shared/lib/commentAudience';
 import {
@@ -73,6 +75,15 @@ async function boardRuleRecipient(
   return false;
 }
 
+/** The address is a current member of the contact group of one of these tickets. */
+async function contactGroupMember(
+  conn: Connection, tenant: string, tickets: Array<Record<string, any>>, address: string,
+): Promise<boolean> {
+  const shared = tickets.filter((ticket) => ticket.contact_group_id).map((ticket) => ticket.ticket_id);
+  const groups = await listTicketContactGroupRecipients(conn, tenant, shared);
+  return [...groups.values()].some((group) => group.members.some((member) => normalize(member.email) === address));
+}
+
 /** The recipients a ticket email of this comment is addressed to, read from the rows that build them. */
 async function addressInTicketAudience(
   conn: Connection,
@@ -88,6 +99,7 @@ async function addressInTicketAudience(
     if (normalize(contact?.email) === address) return true;
   }
   if (await clientDefaultAddressMatches(db, [ticket.client_id], address)) return true;
+  if (await contactGroupMember(conn, tenant, [ticket], address)) return true;
   // The watch list as it stands now: a paused or removed watcher is out of the audience.
   if (getActiveWatchListEmails(ticket.attributes).some((email) => normalize(email) === address)) return true;
   // The one-off Cc/Bcc stored on this very comment.
@@ -102,12 +114,13 @@ async function addressInTicketAudience(
   db.tenantJoin(resourceQuery, 'users as u', 'tr.additional_user_id', 'u.user_id');
   if (await resourceQuery.whereRaw('lower(u.email) = ?', [address]).first('tr.ticket_id')) return true;
   if (await boardRuleRecipient(conn, tenant, ticket, comment, address)) return true;
-  // A bundle child requester receives the master's public comment, so its files are theirs too —
-  // on the master's own client, where that contact already stands. Bundling shares public updates,
+  // A bundle child's requester and contact group receive the master's public comment, so its files
+  // are theirs too — on the master's own client, where those contacts already stand. Bundling shares public updates,
   // not document permissions, so a child of another client is still decided by its own standing.
   const children = await db.table('tickets').where({ master_ticket_id: ticket.ticket_id, client_id: ticket.client_id })
-    .select('ticket_id', 'client_id', 'contact_name_id');
+    .select('ticket_id', 'client_id', 'contact_name_id', 'contact_group_id');
   if (!children.length) return false;
+  if (await contactGroupMember(conn, tenant, children, address)) return true;
   const childContactIds = children.map((child) => child.contact_name_id).filter(Boolean);
   if (childContactIds.length && await db.table('contacts').whereIn('contact_name_id', childContactIds)
     .whereRaw('lower(email) = ?', [address]).first('contact_name_id')) return true;
@@ -130,6 +143,7 @@ async function admitsInternalReader(
     if (!audience) return true;
     const row = await tenantDb(conn, tenant).table('comments')
       .where({ comment_id: commentId, ticket_id: ticketId })
+      .whereRaw('?', [mainStreamCommentSql(conn, 'comments')])
       .first('comment_id', conn.raw('(?) as audience_visible', [audience.commentVisible('comments.comment_id')]));
     if (row?.audience_visible === true) return true;
   }
@@ -138,10 +152,10 @@ async function admitsInternalReader(
 
 /**
  * One audience check for a comment's files. Grants when the comment is still visible to that
- * audience AND the address is one of: the requester contact or the client's default address, an
- * active watcher, a one-off Cc/Bcc of that comment, the assigned or an additional agent, a
- * recipient of a board notification rule that fires for this client reply, or a bundle child
- * requester.
+ * audience AND the address is one of: the requester contact or the client's default address, a
+ * member of the ticket's contact group, an active watcher, a one-off Cc/Bcc of that comment, the
+ * assigned or an additional agent, a recipient of a board notification rule that fires for this
+ * client reply, or a bundle child's requester or contact group member.
  *
  * An active client account that cannot open the ticket in the portal still receives the files of a
  * message it is in the audience of — the text already goes out. A deactivated account is refused,
@@ -158,10 +172,11 @@ export async function resolveCommentEmailAudience(
   if (!address || !tenant || !ticketId || !commentId) return REFUSED;
   const db = tenantDb(conn, tenant);
   const ticket = await db.table('tickets').where({ ticket_id: ticketId })
-    .first('ticket_id', 'client_id', 'board_id', 'attributes', 'contact_name_id', 'assigned_to',
+    .first('ticket_id', 'client_id', 'board_id', 'attributes', 'contact_name_id', 'contact_group_id', 'assigned_to',
       'priority_id', 'category_id', 'ticket_origin', 'source', 'email_metadata');
   if (!ticket) return REFUSED;
-  const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId }).first();
+  const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(conn, 'comments')]).first();
   if (!comment || comment.deleted_at || comment.publish_state === 'canceled') return REFUSED;
 
   const users = await db.table('users').whereRaw('lower(email) = ?', [address]);

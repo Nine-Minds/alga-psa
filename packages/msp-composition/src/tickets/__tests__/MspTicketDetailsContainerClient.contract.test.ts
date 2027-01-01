@@ -31,4 +31,14 @@ describe('MspTicketDetailsContainerClient static contracts', () => {
     expect(source).toContain('disableAttachmentSharing={isAlgaDeskMode}');
     expect(source).toContain('disableAttachmentLinking={isAlgaDeskMode}');
   });
+
+  it('builds the associated-assets panel from the live ticket client, hidden in AlgaDesk', () => {
+    const source = readTicketCompositionSource();
+
+    expect(source).toContain('renderAssociatedAssets={isAlgaDeskMode ? undefined : renderAssociatedAssets}');
+    expect(source).toContain('initialAssets={associatedAssetsStream}');
+    expect(source).toContain('id="ticket-details-associated-assets"');
+    expect(source).toContain('entityType="ticket"');
+    expect(source).toContain("from './TicketAssociatedAssets'");
+  });
 });

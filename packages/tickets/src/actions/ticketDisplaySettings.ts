@@ -88,7 +88,7 @@ export const getTicketingDisplaySettings = withAuth(async (_user, { tenant }): P
 /**
  * Whether the caller may author default views (`ticket_settings:update`).
  *
- * Purely for hiding the save/reset items in the `View ▾` menu — the actions
+ * Purely for hiding the save/reset items in the list's view panel — the actions
  * themselves are gated server-side, so this is presentation, not enforcement.
  * A separate read rather than an inference from the settings payload, because
  * "can see the display settings" and "can change them for everyone" are
@@ -124,8 +124,9 @@ export const updateTicketingDisplaySettings = withAuth(async (user, { tenant }, 
   // This mattered the moment `list` widened from two keys to the full
   // TicketViewSettings, because it now has two writers that own different
   // subsets of it: Settings → Display authors columnVisibility +
-  // tagsInlineUnderTitle, while `View ▾` → "save as default" authors the whole
-  // document (columnOrder, densityLevel, filters included). Replacing `list`
+  // tagsInlineUnderTitle, while "Save as the default for everyone" in the view
+  // panel authors the whole document (columnOrder, densityLevel, filters
+  // included). Replacing `list`
   // wholesale meant whichever screen saved last silently deleted the other's
   // keys — save a tenant default view, then change anything in Display
   // Settings, and the tenant's column order, density and filters were gone with

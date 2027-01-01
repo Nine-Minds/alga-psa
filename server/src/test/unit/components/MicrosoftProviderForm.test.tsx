@@ -509,12 +509,12 @@ describe('MicrosoftProviderForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<MicrosoftProviderForm {...defaultProps} />);
 
-    const maxEmailsInput = screen.getByDisplayValue(50);
-    expect(maxEmailsInput).toHaveValue(50); // Default value
+    const maxEmailsInput = screen.getByDisplayValue('50');
+    expect(maxEmailsInput).toHaveValue('50'); // Default value
 
     await user.clear(maxEmailsInput);
     await user.type(maxEmailsInput, '200');
-    expect(maxEmailsInput).toHaveValue(200);
+    expect(maxEmailsInput).toHaveValue('200');
   });
 
   it('lists the managed issuer as Recommended alongside eligible tenant apps', async () => {

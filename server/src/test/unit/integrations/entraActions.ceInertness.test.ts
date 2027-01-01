@@ -28,6 +28,9 @@ vi.mock('@alga-psa/integrations/entra/routes/entry', () => ({
     mappingsPreviewRoute: routeLoaderSpy,
     mappingsGroupsRoute: routeLoaderSpy,
     mappingsConfirmRoute: routeLoaderSpy,
+    mappingsUnmapRoute: routeLoaderSpy,
+    mappingsRemapRoute: routeLoaderSpy,
+    syncPreflightRoute: routeLoaderSpy,
   },
 }));
 
@@ -55,7 +58,12 @@ describe('Entra actions CE inertness (F045)', () => {
       getEntraConfirmedMappings,
       getEntraMappingPreview,
       listEntraMappingGroups,
+      listEntraClientPortalRoles,
       confirmEntraMappings,
+      inspectEntraMappingAffectedLinks,
+      unmapEntraTenant,
+      remapEntraTenant,
+      runEntraPreflight,
       startEntraSync,
     } = await import('@alga-psa/integrations/actions/integrations/entraActions');
 
@@ -72,9 +80,41 @@ describe('Entra actions CE inertness (F045)', () => {
     expect(
       await listEntraMappingGroups(user, ctx, { managedTenantId: 'mt-1', scope: 'partition' })
     ).toEqual(expected);
+    expect(await listEntraClientPortalRoles(user, ctx)).toEqual(expected);
     expect(
       await confirmEntraMappings(user, ctx, {
         mappings: [{ managedTenantId: 'mt-1', clientId: 'client-1', mappingState: 'mapped' }],
+      })
+    ).toEqual(expected);
+    expect(
+      await inspectEntraMappingAffectedLinks(user, ctx, { mappingId: 'map-1', managedTenantId: 'mt-1' })
+    ).toEqual(expected);
+    expect(
+      await unmapEntraTenant(user, ctx, {
+        mappingId: 'map-1',
+        managedTenantId: 'mt-1',
+        expectedRevision: 1,
+        linkReconciliation: 'deactivate_links_and_contacts',
+      })
+    ).toEqual(expected);
+    expect(
+      await remapEntraTenant(user, ctx, {
+        mappingId: 'map-1',
+        managedTenantId: 'mt-1',
+        targetClientId: 'client-2',
+        expectedRevision: 1,
+        linkReconciliation: 'transfer_to_target',
+      })
+    ).toEqual(expected);
+    expect(
+      await runEntraPreflight(user, ctx, {
+        managedTenantId: 'mt-1',
+        proposedMappings: [
+          {
+            clientId: 'client-1',
+            partitionCriteria: { version: 1, emailDomains: ['alpha.test'] },
+          },
+        ],
       })
     ).toEqual(expected);
     expect(

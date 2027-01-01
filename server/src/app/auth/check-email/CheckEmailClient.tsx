@@ -10,6 +10,7 @@ import { Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TenantBranding } from '@alga-psa/tenancy/actions';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface CheckEmailClientProps {
   branding: TenantBranding | null;
@@ -65,9 +66,9 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
   }).split('\u0000');
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 auth-page-surface">
-      <div className="w-full max-w-md">
-        <div className="bg-card rounded-lg shadow-lg p-8">
+    <PublicPage className="auth-page-surface">
+      <div>
+        <div className="bg-card rounded-lg shadow-lg p-card">
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
               <img
@@ -75,14 +76,14 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -91,21 +92,21 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               alt={branding.clientName || t('auth.checkEmail.logoAlt', 'Client logo')}
               width={60}
               height={60}
-              className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain"
             />
           ) : null}
 
           {/* Title */}
-          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
+          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-title flex items-center justify-center gap-toolbar">
             <Mail className="w-6 h-6" />
             {t('auth.checkEmail.title', 'Check your email')}
           </h2>
-          <p className="text-[rgb(var(--color-text-600))] text-center mb-6">
+          <p className="text-[rgb(var(--color-text-600))] text-center mb-block">
             {t('auth.checkEmail.subtitle', "We've sent you a password reset link")}
           </p>
 
           {/* Info Box */}
-          <div className="mb-6">
+          <div className="mb-block">
             <Alert>
               <AlertDescription>
                 {linkNoteStart}<strong>{email}</strong>{linkNoteEnd}
@@ -114,10 +115,10 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           </div>
 
           {/* What's next section */}
-          <div className="mb-6">
-            <div className="p-4 bg-[rgb(var(--color-primary-50))] rounded-lg">
-              <h4 className="font-medium text-sm mb-2 text-[rgb(var(--color-primary-900))]">{t('auth.checkEmail.whatsNext')}</h4>
-              <ol className="text-sm text-[rgb(var(--color-primary-700))] space-y-1">
+          <div className="mb-block">
+            <div className="p-tile bg-[rgb(var(--color-primary-50))] rounded-lg">
+              <h4 className="font-medium text-sm mb-head text-[rgb(var(--color-primary-900))]">{t('auth.checkEmail.whatsNext')}</h4>
+              <ol className="text-sm text-[rgb(var(--color-primary-700))] space-y-fact">
                 <li>1. {t('auth.checkEmail.stepInbox', 'Check your email inbox')}</li>
                 <li>2. {t('auth.checkEmail.stepLink', 'Click the reset link in the email')}</li>
                 <li>3. {t('auth.checkEmail.stepPassword', 'Set your new password')}</li>
@@ -126,11 +127,11 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           </div>
 
           {/* Didn't receive section */}
-          <div className="mb-6">
+          <div className="mb-block">
             <Alert variant="info">
               <AlertDescription>
-                <h4 className="font-medium text-sm mb-2">{t('auth.checkEmail.didntReceive')}</h4>
-                <ul className="text-sm space-y-1">
+                <h4 className="font-medium text-sm mb-head">{t('auth.checkEmail.didntReceive')}</h4>
+                <ul className="text-sm space-y-fact">
                   <li>• {t('auth.checkEmail.hintSpam', 'Check your spam or junk folder')}</li>
                   <li>• {t('auth.checkEmail.hintAddress', 'Make sure you entered the correct email')}</li>
                   <li>• {t('auth.checkEmail.hintExpiry', 'The link expires in 1 hour')}</li>
@@ -140,7 +141,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           </div>
 
           {/* Buttons */}
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Button
               id="send-reset-link-button"
               onClick={handleResend}
@@ -161,7 +162,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           </div>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 };
 
