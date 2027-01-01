@@ -31,26 +31,26 @@ function Balance({
     : balance.currencyCode;
 
   return (
-    <div className="border-t border-gray-100 pt-3">
+    <div className="border-t border-border pt-block">
       <h4 className="text-sm font-medium">{heading}</h4>
       {balance.refundCredits.length > 0 && (
-        <div className="mt-2">
-          <p className="text-xs font-medium text-gray-700">
+        <div className="mt-tile-head">
+          <p className="text-xs font-medium text-foreground">
             {t('credits.client.refundCredit', 'Refund credit (never expires)')}
           </p>
           <p className="text-2xl font-semibold">{money(balance.refundAvailableMinor)}</p>
           {balance.refundHeldMinor > 0 && (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               {t('credits.client.held', {
                 amount: money(balance.refundHeldMinor),
                 defaultValue: '{{amount}} on hold, not available to use right now',
               })}
             </p>
           )}
-          <ul className="mt-1 space-y-1">
+          <ul className="mt-fact space-y-fact">
             {balance.refundCredits.map((credit) => (
-              <li key={credit.creditId} className="text-sm text-gray-500">
-                <span className="flex justify-between gap-2">
+              <li key={credit.creditId} className="text-sm text-muted-foreground">
+                <span className="flex justify-between gap-toolbar">
                   <span>{money(credit.remainingMinor)}</span>
                   {credit.held && <Badge variant="secondary">{t('credits.client.onHold', 'On hold')}</Badge>}
                 </span>
@@ -65,17 +65,17 @@ function Balance({
         </div>
       )}
       {balance.ordinaryCredits.length > 0 && (
-        <div className="mt-2">
-          <p className="text-xs font-medium text-gray-700">
+        <div className="mt-tile-head">
+          <p className="text-xs font-medium text-foreground">
             {t('credits.availableCredit', 'Available credit')}
           </p>
           <p className="text-2xl font-semibold">{money(balance.ordinaryAvailableMinor)}</p>
-          <ul className="mt-1 space-y-1">
+          <ul className="mt-fact space-y-fact">
             {balance.ordinaryCredits.map((credit) => (
-              <li key={credit.creditId} className="text-sm text-gray-500">
-                <span className="flex items-center justify-between gap-2">
+              <li key={credit.creditId} className="text-sm text-muted-foreground">
+                <span className="flex items-center justify-between gap-toolbar">
                   <span className="truncate">{credit.description || t('credits.credit', 'Credit')}</span>
-                  <span className="inline-flex shrink-0 items-center gap-2">
+                  <span className="inline-flex shrink-0 items-center gap-toolbar">
                     {money(credit.remainingMinor)}
                     {credit.expirationDate && (
                       <Badge variant="secondary">
@@ -156,32 +156,32 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
   if (unavailable) return null;
 
   return (
-    <Card id="client-credit-card" className="p-6">
+    <Card id="client-credit-card" className="p-card">
       <div className="flex items-start justify-between">
-        <h3 className="text-sm font-medium text-gray-500">
+        <h3 className="text-sm font-medium text-muted-foreground">
           {overview?.hasRefundRecords
             ? t('credits.client.title', 'Credit and refunds')
             : t('credits.credit', 'Credit')}
         </h3>
-        <Wallet className="h-5 w-5 text-gray-400" aria-hidden="true" />
+        <Wallet className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
       </div>
       {!overview ? (
         <>
-          <Skeleton className="mt-2 h-8 w-3/4" />
-          <Skeleton className="mt-1 h-4 w-1/2" />
+          <Skeleton className="mt-card-head h-control w-3/4" />
+          <Skeleton className="mt-fact h-4 w-1/2" />
         </>
       ) : (
-        <div className="mt-2 space-y-3">
-          <p className="text-sm text-gray-500">
+        <div className="mt-card-head space-y-block">
+          <p className="text-sm text-muted-foreground">
             {overview.autoApplyEnabled
               ? t('credits.client.policyAutomatic', 'Credit is used automatically on eligible invoices.')
               : t('credits.client.policyStaff', "Your provider's staff apply your credit to invoices.")}
           </p>
           {overview.repaymentsDue.length > 0 && (
-            <div id="client-credit-repayments-due" className="rounded-md bg-slate-50 p-3">
+            <div id="client-credit-repayments-due" className="rounded-md bg-muted p-tile">
               <p className="text-sm font-medium">{t('credits.client.repaymentDue', 'Repayment due')}</p>
               {overview.repaymentsDue.map((repayment) => (
-                <div key={repayment.invoice.invoiceId} className="flex items-center justify-between gap-2">
+                <div key={repayment.invoice.invoiceId} className="flex items-center justify-between gap-toolbar">
                   <InvoiceRefs label={t('credits.client.fromInvoice', 'From invoice')} refs={[repayment.invoice]} />
                   <span className="text-sm font-semibold">
                     {formatCurrency(repayment.amountDueMinor, repayment.currencyCode)}
@@ -191,7 +191,7 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
             </div>
           )}
           {overview.balances.length === 0 ? (
-            <p className="text-lg text-gray-500">{t('credits.client.none', 'No available credit')}</p>
+            <p className="text-lg text-muted-foreground">{t('credits.client.none', 'No available credit')}</p>
           ) : (
             overview.balances.map((balance) => (
               <Balance
@@ -212,7 +212,7 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
               setIsHistoryOpen(true);
             }}
           >
-            <History className="mr-2 h-4 w-4" aria-hidden="true" />
+            <History className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('credits.history.viewHistory', 'View history')}
           </Button>
         </div>
@@ -227,13 +227,13 @@ export default function ClientCreditCard({ formatCurrency, formatDate }: CreditF
         <DialogContent>
           <div aria-live="polite">
             {historyFailed ? (
-              <p role="alert" className="py-4 text-sm text-gray-500">
+              <p role="alert" className="py-empty text-sm text-muted-foreground">
                 {t('credits.client.historyFailed', 'Credit history could not be loaded.')}
               </p>
             ) : !history ? (
               <Skeleton className="h-24 w-full" />
             ) : history.total === 0 ? (
-              <p className="py-8 text-center text-sm text-gray-500">
+              <p className="py-empty text-center text-sm text-muted-foreground">
                 {t('credits.history.empty', 'No credit activity yet')}
               </p>
             ) : (

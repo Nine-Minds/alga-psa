@@ -54,7 +54,7 @@ function eventLabel(t: TranslateFn, event: ClientCreditEvent): string {
 export function InvoiceRefs({ label, refs }: { label: string; refs: ClientInvoiceRef[] }) {
   if (!refs.length) return null;
   return (
-    <p className="text-xs text-gray-500">
+    <p className="text-xs text-muted-foreground">
       {label}{' '}
       {refs.map((ref, index) => (
         <React.Fragment key={ref.invoiceId}>
@@ -75,19 +75,19 @@ export default function ClientCreditEventList({
   const { t } = useTranslation('features/billing');
 
   return (
-    <ul className="divide-y divide-gray-100">
+    <ul className="divide-y divide-border">
       {events.map((event) => {
         const money = (amount: number) => formatCurrency(amount, event.currencyCode);
         const usedOrRestored = event.kind === 'credit_applied' || event.kind === 'credit_restored';
         return (
-          <li key={event.eventId} className="flex items-start justify-between gap-4 py-3">
+          <li key={event.eventId} className="flex items-start justify-between gap-block py-list-row">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-900">{eventLabel(t, event)}</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm font-medium text-foreground">{eventLabel(t, event)}</p>
+              <p className="text-xs text-muted-foreground">
                 {formatDate(event.occurredAt)}
                 {showProfileNames && event.billingProfileName ? ` · ${event.billingProfileName}` : ''}
               </p>
-              {event.description && <p className="text-xs text-gray-500">{event.description}</p>}
+              {event.description && <p className="text-xs text-muted-foreground">{event.description}</p>}
               <InvoiceRefs
                 label={t('credits.client.fromInvoice', 'From invoice')}
                 refs={event.sourceInvoices}
@@ -103,7 +103,7 @@ export default function ClientCreditEventList({
                 refs={event.creditNote ? [event.creditNote] : []}
               />
               {event.nonExpiringMinor > 0 && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {usedOrRestored
                     ? t('credits.client.includesNeverExpires', {
                         amount: money(event.nonExpiringMinor),
@@ -113,7 +113,7 @@ export default function ClientCreditEventList({
                 </p>
               )}
               {event.remainingMinor != null && (
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {event.held
                     ? t('credits.client.remainingHeld', {
                         amount: money(event.remainingMinor),
@@ -126,14 +126,14 @@ export default function ClientCreditEventList({
                 </p>
               )}
               {event.amountDueMinor != null && (
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-sm font-medium text-foreground">
                   {t('credits.client.amountDue', {
                     amount: money(event.amountDueMinor),
                     defaultValue: 'Amount now due: {{amount}}',
                   })}
                 </p>
               )}
-              {event.clientSafeText && <p className="mt-1 text-sm text-gray-700">{event.clientSafeText}</p>}
+              {event.clientSafeText && <p className="mt-fact text-sm text-foreground">{event.clientSafeText}</p>}
             </div>
             {event.amountMinor != null && (
               <p className="shrink-0 text-sm font-semibold">{money(event.amountMinor)}</p>
