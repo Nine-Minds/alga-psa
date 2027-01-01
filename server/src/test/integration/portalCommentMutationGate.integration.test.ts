@@ -503,4 +503,30 @@ describe('portal comment mutation gate', () => {
     expect((await settle(editAsPortal('not-a-uuid')).result).value).toMatchObject(EDIT_DENIED);
     expect((await settle(deleteAsPortal('not-a-uuid')).result).value).toMatchObject(DELETE_DENIED);
   });
+
+  it('14: a contact who reads a ticket only through a contact group can edit and delete their own comment', async () => {
+    const source = await db('tickets').where({ tenant, ticket_id: ticketId }).first('board_id', 'status_id', 'priority_id', 'entered_by', 'client_id');
+    const { contact_id: otherContactId } = await db('users').where({ tenant, user_id: otherPortalUserId }).first('contact_id');
+    const groupId = uuidv4(), sharedTicketId = uuidv4();
+    const groupTables = ['client_portal_visibility_group_contacts', 'client_portal_visibility_group_boards', 'client_portal_visibility_groups'];
+    await db('client_portal_visibility_groups').insert({ tenant, group_id: groupId, client_id: clientId, name: 'Own tickets', limits_portal_visibility: true, ticket_scope: 'contact' });
+    await db('client_portal_visibility_group_boards').insert({ tenant, group_id: groupId, board_id: source.board_id });
+    await db('client_portal_visibility_group_contacts').insert({ tenant, group_id: groupId, contact_name_id: contactId });
+    cleanups.push(async () => {
+      for (const table of groupTables) await db(table).where({ tenant, group_id: groupId }).delete();
+    });
+    await db('tickets').insert({ ...source, tenant, ticket_id: sharedTicketId, ticket_number: `GATE-G-${Date.now()}`, title: 'Group ticket', contact_name_id: otherContactId });
+    const { commentId } = await requesterThread({ ticket: sharedTicketId });
+
+    // Someone else's ticket, not shared with the group: out of reach.
+    expect(await editAsPortal(commentId)).toMatchObject(TICKET_DENIED);
+    expect(await deleteAsPortal(commentId)).toMatchObject(TICKET_DENIED);
+
+    cleanups.unshift(async () => { await db('tickets').where({ tenant, ticket_id: sharedTicketId }).update({ contact_group_id: null }); });
+    await db('tickets').where({ tenant, ticket_id: sharedTicketId }).update({ contact_group_id: groupId });
+    expect(await editAsPortal(commentId, 'edited through the group')).toBeUndefined();
+    expect(await row(commentId)).toMatchObject({ note: paragraph('edited through the group') });
+    expect(await deleteAsPortal(commentId)).toBeUndefined();
+    expect(await row(commentId)).toBeUndefined();
+  });
 });
