@@ -2337,6 +2337,167 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
+  const attemptState = async (f: Fixture) =>
+    (await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))!.state;
+
+  it.each(['an active payment', 'a close error'] as const)(
+    'T019 a repayment refund waiting on %s stays never sent, then posts once', async cause => {
+      const f = await partlyPaidRepayment();
+      const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+      try {
+        const before = await attemptState(f);
+        expect(before).not.toBe('unknown');
+        if (cause === 'an active payment') {
+          const { attempt } = await startPayment(f, f.requestId, 20000);
+          expect(await dispatchRefund(f)).toMatchObject({ deferred: 1 });
+          expect(await attemptState(f)).toBe(before);
+          await control('algapay/actions/fail-collection-attempt', {
+            connectionId: f.remoteConnectionId, requestId: f.requestId, attemptId: attempt.attempt_id,
+          });
+          await f.engine.pollEvents(f.tenant, f.connectionId);
+        } else {
+          await control('algapay/faults/lost-response/arm', {
+            operation: 'POST /payment-requests/:id/withdraw', mode: 'destroy',
+          });
+          expect(await dispatchRefund(f)).toMatchObject({ retried: 1 });
+          expect(await attemptState(f)).toBe(before);
+        }
+        expect(refundCalls).not.toHaveBeenCalled();
+        expect(await redispatchRefund(f)).toMatchObject({ succeeded: 1 });
+        expect(refundCalls).toHaveBeenCalledTimes(1);
+      } finally {
+        refundCalls.mockRestore();
+      }
+    }, 30_000);
+
+  it('T019 a blocked repayment refund never asks to close the request', async () => {
+    const f = await partlyPaidRepayment();
+    await f.grantRecovery();
+    const failure = failedRefund(f);
+    await refuseRefund(f);
+    // A second refund of the same payment is still queued when the first one succeeds late.
+    const second = await f.submitAdjustment();
+    expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+    const reads = vi.spyOn(AlgaPayClient.prototype, 'getPaymentRequest');
+    const withdrawCalls = vi.spyOn(AlgaPayClient.prototype, 'withdrawPaymentRequest');
+    const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+    try {
+      expect(await dispatchRefund(f)).toMatchObject({ deferred: 1 });
+      expect(await f.cashCommands().where({ command_id: second.attempt.command_id }).first())
+        .toMatchObject({ status: 'pending', last_error_code: 'refund_reconciliation_required' });
+      expect((await f.ledger.attempts().latest(second.attempt.adjustment_id, second.attempt.leg_id))!.state)
+        .not.toBe('unknown');
+      for (const call of [reads, withdrawCalls, refundCalls]) expect(call).not.toHaveBeenCalled();
+    } finally {
+      reads.mockRestore();
+      withdrawCalls.mockRestore();
+      refundCalls.mockRestore();
+    }
+  }, 30_000);
+
+  it('T019 a late success arriving while the request is being closed stops the retry', async () => {
+    const f = await partlyPaidRepayment();
+    await f.grantRecovery();
+    const failure = failedRefund(f);
+    await refuseRefund(f);
+    expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
+    const read = AlgaPayClient.prototype.getPaymentRequest;
+    const reads = vi.spyOn(AlgaPayClient.prototype, 'getPaymentRequest');
+    reads.mockImplementationOnce(async function (this: AlgaPayClient, ...args) {
+      const remote = await read.apply(this, args);
+      expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+      return remote;
+    });
+    const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+    try {
+      await redispatchRefund(f);
+      expect(reads).toHaveBeenCalled();
+      expect(await attemptState(f)).not.toBe('unknown');
+      await redispatchRefund(f);
+      expect(refundCalls).not.toHaveBeenCalled();
+    } finally {
+      reads.mockRestore();
+      refundCalls.mockRestore();
+    }
+  }, 30_000);
+
+  it('T019 replays a lost acknowledgment unchanged and a saved one without any close call', async () => {
+    const f = await partlyPaidRepayment();
+    const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+    const reads = vi.spyOn(AlgaPayClient.prototype, 'getPaymentRequest');
+    const withdrawCalls = vi.spyOn(AlgaPayClient.prototype, 'withdrawPaymentRequest');
+    try {
+      await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+      expect(await dispatchRefund(f)).toMatchObject({ retried: 1 });
+      expect(await redispatchRefund(f)).toMatchObject({ succeeded: 1 });
+      expect(refundCalls.mock.calls).toHaveLength(2);
+      expect(refundCalls.mock.calls[1].slice(0, 2)).toEqual(refundCalls.mock.calls[0].slice(0, 2));
+      expect(withdrawCalls).toHaveBeenCalledTimes(1);
+
+      for (const call of [refundCalls, reads, withdrawCalls]) call.mockClear();
+      await f.commandQuery().update({ status: 'pending', next_attempt_at: host.clock.now() });
+      expect(await dispatchRefund(f)).toMatchObject({ succeeded: 1 });
+      for (const call of [refundCalls, reads, withdrawCalls]) expect(call).not.toHaveBeenCalled();
+    } finally {
+      refundCalls.mockRestore();
+      reads.mockRestore();
+      withdrawCalls.mockRestore();
+    }
+  }, 30_000);
+
+  /** Both ways the payer's balance reaches the late success: still held, or already released. */
+  async function expectLateRepaymentSuccessHeld(f: Fixture) {
+    expect(await paymentAmounts(f)).toEqual([-10000, 30000]);
+    expect(await heldDelegation(f)).toMatchObject({ hosted_url: null, coordination_state: {
+      repayment_hold_adjustment_id: f.adjustment.adjustment_id, repayment_outstanding_minor: 10000,
+      reconciliation_required: true,
+    } });
+    expect(await balanceDue(f)).toBe(30000);
+    expect(await verifyDirectDelegatedCollection(db, f.tenant, f.invoiceId)).toBeNull();
+    expect(await readRepaymentWaits(db, f.tenant, await heldDelegation(f), f.clientId)).toEqual([]);
+    const user = await staffUser(f);
+    expect(await releaseAlgaPayRepayment(db, user, f.tenant, {
+      adjustmentId: f.adjustment.adjustment_id, expectedRevision: (await heldDelegation(f)).revision,
+    })).not.toMatchObject({ status: 'queued' });
+  }
+
+  it('T019 a late success before a release of the unchanged balance holds the repayment', async () => {
+    const f = await partlyPaidRepayment();
+    await f.grantRecovery();
+    // The refund really happens at AlgaPay, which first reports it as failed.
+    const create = AlgaPayClient.prototype.createRefund;
+    let sent: Awaited<ReturnType<typeof create>> | undefined;
+    const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+    refundCalls.mockImplementationOnce(async function (this: AlgaPayClient, ...args) {
+      sent = await create.apply(this, args);
+      return sent;
+    });
+    try {
+      expect(await dispatchRefund(f)).toMatchObject({ succeeded: 1 });
+    } finally {
+      refundCalls.mockRestore();
+    }
+    expect(await f.deliver(sent!, 'failed')).toMatchObject({ status: 'applied' });
+    await f.engine.pollEvents(f.tenant, f.connectionId);
+    await expectLateRepaymentSuccessHeld(f);
+  }, 60_000);
+
+  it('T019 a late success after a release of the unchanged balance holds the repayment', async () => {
+    const f = await partlyPaidRepayment();
+    await f.grantRecovery();
+    const failure = failedRefund(f);
+    await refuseRefund(f);
+    expect(await releaseAlgaPayRepayment(db, await staffUser(f), f.tenant, {
+      adjustmentId: f.adjustment.adjustment_id, expectedRevision: (await heldDelegation(f)).revision,
+    })).toMatchObject({ status: 'queued' });
+    expect(await dispatchOnly(f, 'payment_request.release_repayment')).toMatchObject({ succeeded: 1 });
+    expect((await heldDelegation(f)).coordination_state?.repayment_hold_adjustment_id).toBeFalsy();
+
+    expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+    expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+    await expectLateRepaymentSuccessHeld(f);
+  }, 60_000);
+
   it.each(['queued', 'issued'] as const)('lets a retry win over a release that is %s', async stage => {
     const f = await partlyPaidRepayment();
     await f.grantRecovery();
@@ -6363,10 +6524,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests).toHaveLength(posts);
   }
 
-  async function expectRecordedBesideFailure(f: AdjustmentFixture, amounts: number[], posts = 0) {
+  async function expectRecordedBesideFailure(
+    f: AdjustmentFixture, amounts: number[], posts = 0,
+    quote = 'Classify the unmatched external refund before quoting a new adjustment.',
+  ) {
     expect(await paymentAmounts(f)).toEqual([...amounts.map(amount => -amount), 50000].sort((a, b) => a - b));
     expect(await refundIdentityReviews(f)().where({ status: 'open' })).toEqual([]);
-    await expectQuoteRefused(f, 'Classify the unmatched external refund before quoting a new adjustment.');
+    await expectQuoteRefused(f, quote);
     expect(refundRequests).toHaveLength(posts);
   }
 
@@ -6549,20 +6713,113 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests[1]).toEqual(refundRequests[0]);
   }, 40_000);
 
-  it('T019 failed refund with a deferred success pending does not release an outside refund', async () => {
-    const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
-    expect(await f.deliver({ ...original, request_id: null, external_reference: null } as never))
-      .toEqual({ status: 'ignored' });
-    await repair([failed, outside]);
-    await repair([failed, outside]);
-    expect(await paymentAmounts(f)).toEqual([50000]);
-    await expectQuoteRefused(f, 'Reconcile pending AlgaPay refund success evidence.');
-    // A cut listing the failure without the outside row settles the contradiction; the next one can release.
-    // While the outside row is listed too, the contradiction is never settled.
-    await repair([failed]);
-    await repair([failed, outside]);
-    await expectRecordedBesideFailure(f, [7000]);
+  it.each(['success pending first', 'outside refund held first'] as const)(
+    'T019 failed refund deferred success settles beside a listed outside refund only on a covering cut (%s)', async order => {
+      const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
+      const earlier = { sequence: syntheticSequence, generatedAt: host.clock.now().toISOString() };
+      if (order === 'outside refund held first') await repair([outside]);
+      expect(await f.deliver({ ...original, request_id: null, external_reference: null } as never))
+        .toEqual({ status: 'ignored' });
+      const pending = async () => (await db('algapay_transaction_identities')
+        .where({ tenant: f.tenant, transaction_id: original.transaction_id }).first()).metadata.deferred_refund_success;
+      const expectStillHeld = async () => {
+        expect(await pending()).toBeDefined();
+        expect(await paymentAmounts(f)).toEqual([50000]);
+        await expectQuoteRefused(f, 'Reconcile pending AlgaPay refund success evidence.');
+      };
+      // Neither a stale cut nor one without the failed refund's route settles the contradiction.
+      await repair([failed, outside], earlier);
+      await expectStillHeld();
+      const routeless = await repair([{ ...failed, request_id: null, external_reference: null }, outside]);
+      await expectStillHeld();
+      // Nor does a cut equal to the one that already held the outside refund.
+      await repair([failed, outside], routeless);
+      await expectStillHeld();
+
+      await repair([failed, outside]);
+      expect(await pending()).toBeUndefined();
+      await expectRecordedBesideFailure(f, [7000]);
+      expect(await f.effects()).toEqual([]);
+      expect(await f.credits()).toEqual(f.originalCredit);
+      await repair([failed, outside]);
+      await expectRecordedBesideFailure(f, [7000]);
+    }, 40_000);
+
+  const lateSuccessRow = <Row extends object>(failed: Row) =>
+    ({ ...failed, status: 'succeeded', reversal_id: 'late_reversal' });
+
+  const contradictoryReviews = (f: AdjustmentFixture) => db('algapay_reconciliation_discrepancies')
+    .where({ tenant: f.tenant, dedupe_key: `refund_contradictory_success:${f.attempt.attempt_id}` }).select('status');
+
+  it.each([
+    ['snapshot', 'event'], ['snapshot', 'snapshot'], ['event', 'event'], ['event', 'snapshot'],
+  ] as const)('T019 outside refund held by %s posts after the failed refund succeeds late by %s', async (
+    outsideBy, lateBy,
+  ) => {
+    const { f, original, failed, outside, repair, deliverOutside } = await failedThenOutsideFixture(7000);
+    if (outsideBy === 'event') await deliverOutside();
+    else await repair([outside]);
+    await expectHeldBesideFailure(f);
+    const late = lateSuccessRow(failed);
+    if (lateBy === 'event') expect(await f.deliver(original)).toMatchObject({ status: 'applied' });
+    await repair([late, outside]);
+    const expectBothOnce = async () => {
+      // Both movements are recorded; the late-payment review still blocks new quotes.
+      await expectRecordedBesideFailure(
+        f, [10000, 7000], 0, 'Resolve the outstanding AlgaPay financial discrepancy before quoting.',
+      );
+      // The late success consumes its own correction; the outside refund adds none.
+      expect((await f.effects()).map(effect => [effect.effect_kind, effect.amount_minor]))
+        .toEqual([['consumed_adjustment', '10000']]);
+      expect(await f.credits()).toEqual(f.originalCredit);
+      expect(await contradictoryReviews(f)).toEqual([{ status: 'open' }]);
+    };
+    await expectBothOnce();
+    await repair([late, outside]);
+    await expectBothOnce();
   }, 40_000);
+
+  it('T019 outside refund by event after a late success waits for a snapshot that lists it', async () => {
+    const { f, original, failed, outside, repair, deliverOutside } = await failedThenOutsideFixture(7000);
+    expect(await f.deliver(original)).toMatchObject({ status: 'applied' });
+    expect(await deliverOutside()).toMatchObject({ status: 'quarantined' });
+    expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+    await repair([outside]);
+    expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+    await repair([lateSuccessRow(failed), outside]);
+    await expectRecordedBesideFailure(
+      f, [10000, 7000], 0, 'Resolve the outstanding AlgaPay financial discrepancy before quoting.',
+    );
+  }, 40_000);
+
+  it.each(['reversal', 'transaction', 'allocation'] as const)(
+    'T019 outside refund sharing the late success %s ID stays held', async shared => {
+      const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
+      const late = lateSuccessRow(failed);
+      const field = `${shared}_id` as const;
+      const row = { ...outside, [field]: late[field] };
+      await repair([row]);
+      await f.deliver(original);
+      await repair([late, row]);
+      await repair([late, row]);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+      await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+        .rejects.toThrow(/Reconcile/);
+    }, 40_000);
+
+  it.each(['before', 'after'] as const)(
+    'T019 outside refund reported under the refund ID %s its late success stays held', async when => {
+      const { f, original, failed, outside, repair, deliverOutside } = await failedThenOutsideFixture(7000);
+      if (when === 'before') await deliverOutside(original.refund_id);
+      expect(await f.deliver(original)).toMatchObject({ status: 'applied' });
+      if (when === 'after') await deliverOutside(original.refund_id);
+      const late = lateSuccessRow(failed);
+      await repair([late, outside]);
+      await repair([late, outside]);
+      expect(await paymentAmounts(f)).toEqual([-10000, 50000]);
+      await expectQuoteRefused(f, 'Reconcile the conflicting AlgaPay refund identity before quoting.');
+      expect(refundRequests).toEqual([]);
+    }, 40_000);
 
   it.each(['unknown first', 'unknown last'] as const)(
     'T019 event-first sibling refunds hold while one is unaccounted (%s)', async order => {
