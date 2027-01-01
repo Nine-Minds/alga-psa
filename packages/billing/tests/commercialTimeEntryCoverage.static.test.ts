@@ -27,7 +27,7 @@ const COMMERCIAL_ROOTS = ['packages/billing/src', 'shared/billingClients'];
 const APPROVAL_MODULES = [
   'packages/scheduling/src/actions/timeSheetActions.ts',
   'packages/scheduling/src/actions/timeEntryCrudActions.ts',
-  'server/src/lib/api/services/timeSheetStatus.ts',
+  'packages/scheduling/src/lib/timeSheetApprovalTransition.ts',
   'server/src/lib/api/services/TimeSheetService.ts',
 ];
 

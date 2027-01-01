@@ -130,7 +130,9 @@
           "pending": "Serviceverzoek ingediend: {{name}}",
           "succeeded": "Serviceverzoek afgehandeld: {{name}}",
           "failed": "Serviceverzoek mislukt: {{name}}",
-          "cancelled": "Serviceverzoek geannuleerd: {{name}}"
+          "cancelled": "Serviceverzoek geannuleerd: {{name}}",
+          "awaiting_payment": "Serviceverzoek wacht op betaling: {{name}}",
+          "unpaid": "Serviceverzoek niet betaald: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
