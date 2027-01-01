@@ -69,7 +69,7 @@ import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { UnsavedChangesContext } from '@alga-psa/ui/context/UnsavedChangesContext';
-import { withReturnFilters } from '../lib/returnFilters';
+import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 
 interface AssetFormProps {
   assetId?: string;
@@ -1555,11 +1555,10 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   };
 
   const unsavedChanges = useContext(UnsavedChangesContext);
-  // BackNav would turn this page's own returnFilters into loose list parameters on the asset link.
-  // The asset page wants them as returnFilters, so Back goes there itself. Callers that pass onBack
-  // skip BackNav's unsaved-changes check, so it is repeated here.
-  const goBackToAsset = () => {
-    const go = () => router.push(withReturnFilters(`/msp/assets/${assetId}`, returnFilters));
+  // One click on Back returns to the Assets list as the user left it, not to the asset detail page.
+  // Callers that pass onBack skip BackNav's unsaved-changes check, so the guard is repeated here.
+  const goBackToAssets = () => {
+    const go = () => router.push(assetListHref(returnFilters));
     if (unsavedChanges) unsavedChanges.confirmNavigation(go);
     else go();
   };
@@ -1590,7 +1589,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       {!createMode && !hideActions && (
         <RecordHeading
           id="asset-form-header"
-          back={<BackNav id="asset-form-back" backTo="asset" onBack={goBackToAsset} />}
+          back={<BackNav id="asset-form-back" backTo="assets" onBack={goBackToAssets} />}
           title={asset.name}
           subtitle={t('assetForm.heading', { defaultValue: 'Edit asset' })}
         />

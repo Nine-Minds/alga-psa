@@ -2,8 +2,8 @@
 
 /**
  * `returnFilters` is the list query encoded once (what the page's search params give), and goes on
- * encoded once more. Edit save, Cancel and Back return to the asset detail page with the Assets list's
- * `returnFilters` intact; create mode and the drawer callbacks are unchanged.
+ * encoded once more. Edit save and Cancel return to the asset detail page with the Assets list's
+ * `returnFilters` intact, and Back returns straight to the filtered list; create mode and the drawer callbacks are unchanged.
  */
 
 import React from 'react';
@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import AssetForm from './AssetForm';
+import { assetListHref } from '../lib/returnFilters';
 import { UnsavedChangesContext } from '@alga-psa/ui/context/UnsavedChangesContext';
 
 const mockGetAsset = vi.fn();
@@ -254,21 +255,22 @@ describe('AssetForm returnFilters', () => {
   });
 
   describe('Back control', () => {
-    it('goes to the asset with returnFilters as a param, not as loose list params', async () => {
-      mockSearch = `returnFilters=${encodeURIComponent(FILTERS)}`;
+    it('goes to the filtered Assets list in one click', async () => {
       render(<AssetForm assetId={ASSET_ID} returnFilters={FILTERS} />);
       await screen.findByLabelText('name');
-      fireEvent.click(document.getElementById('asset-form-back')!);
+      const back = document.getElementById('asset-form-back')!;
+      expect(back.getAttribute('aria-label') ?? back.textContent).toMatch(/assets/i);
+      fireEvent.click(back);
       expect(mockRouterPush).toHaveBeenCalledTimes(1);
-      expect(mockRouterPush).toHaveBeenCalledWith(FILTERED_DETAIL);
-      expect(mockRouterPush.mock.calls[0][0]).not.toContain('status=active');
+      expect(mockRouterPush).toHaveBeenCalledWith(assetListHref(FILTERS));
+      expect(mockRouterPush).toHaveBeenCalledWith('/msp/assets?search=50%25%20%26%20a&status=active&page=3');
     });
 
-    it('goes to the plain asset without returnFilters', async () => {
+    it('goes to the plain Assets list without returnFilters', async () => {
       render(<AssetForm assetId={ASSET_ID} />);
       await screen.findByLabelText('name');
       fireEvent.click(document.getElementById('asset-form-back')!);
-      expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets/${ASSET_ID}`);
+      expect(mockRouterPush).toHaveBeenCalledWith('/msp/assets');
     });
 
     it('still asks the unsaved-changes guard before leaving', async () => {
@@ -284,7 +286,7 @@ describe('AssetForm returnFilters', () => {
       expect(confirmNavigation).toHaveBeenCalledTimes(1);
       expect(mockRouterPush).not.toHaveBeenCalled();
       (confirmNavigation.mock.calls[0] as unknown as [() => void])[0]();
-      expect(mockRouterPush).toHaveBeenCalledWith(FILTERED_DETAIL);
+      expect(mockRouterPush).toHaveBeenCalledWith('/msp/assets?search=50%25%20%26%20a&status=active&page=3');
     });
   });
 });
