@@ -181,14 +181,16 @@ export function ContentEditorDialog({
           </div>
           {availablePlatforms.length > 0 && (
             <div className="mt-2 flex items-end gap-toolbar">
-              <CustomSelect
-                id="marketing-content-variant-platform"
-                options={availablePlatforms.map((platform) => ({ value: platform, label: platform }))}
-                value={newPlatform}
-                onValueChange={setNewPlatform}
-                placeholder={t('marketing.content.dialog.addVariant', 'Add platform variant…')}
-                size="sm"
-              />
+              <FormField label={t('marketing.content.dialog.addVariant', 'Add platform variant…')}>
+                <CustomSelect
+                  id="marketing-content-variant-platform"
+                  options={availablePlatforms.map((platform) => ({ value: platform, label: platform }))}
+                  value={newPlatform}
+                  onValueChange={setNewPlatform}
+                  placeholder={t('marketing.content.dialog.addVariant', 'Add platform variant…')}
+                  size="sm"
+                />
+              </FormField>
               <Button
                 id="marketing-content-variant-add"
                 type="button"

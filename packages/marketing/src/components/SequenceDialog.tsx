@@ -226,34 +226,38 @@ export function SequenceDialog({
                     value={textToNumber(step.delayValue)}
                     onChange={(value) => updateStep(index, { delayValue: numberToText(value) })}
                   />
-                  <CustomSelect
-                    id={`marketing-sequence-step-${index}-unit`}
-                    options={(['minutes', 'hours', 'days'] as DelayUnit[]).map((unit) => ({
-                      value: unit,
-                      label: t(`marketing.sequences.dialog.unit.${unit}`, unit),
-                    }))}
-                    value={step.delayUnit}
-                    onValueChange={(value: string) => updateStep(index, { delayUnit: value as DelayUnit })}
-                    size="sm"
-                  />
+                  <FormField label={t('common:form.label.unit', 'Unit')}>
+                    <CustomSelect
+                      id={`marketing-sequence-step-${index}-unit`}
+                      options={(['minutes', 'hours', 'days'] as DelayUnit[]).map((unit) => ({
+                        value: unit,
+                        label: t(`marketing.sequences.dialog.unit.${unit}`, unit),
+                      }))}
+                      value={step.delayUnit}
+                      onValueChange={(value: string) => updateStep(index, { delayUnit: value as DelayUnit })}
+                      size="sm"
+                    />
+                  </FormField>
                   <span className="text-xs text-[rgb(var(--color-text-400))]">
                     {index === 0
                       ? t('marketing.sequences.dialog.delayAfterEnroll', 'after enrollment')
                       : t('marketing.sequences.dialog.delayAfterPrevious', 'after previous step')}
                   </span>
                 </div>
-                <TextArea
-                  id={`marketing-sequence-step-${index}-body`}
-                  placeholder={t(
-                    'marketing.sequences.dialog.bodyPlaceholder',
-                    'Body (markdown, {{merge.fields}} supported)'
-                  )}
-                  value={step.body}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                    updateStep(index, { body: e.target.value })
-                  }
-                  rows={4}
-                />
+                <FormField label={t('common:form.label.body', 'Body')}>
+                  <TextArea
+                    id={`marketing-sequence-step-${index}-body`}
+                    placeholder={t(
+                      'marketing.sequences.dialog.bodyPlaceholder',
+                      'Body (markdown, {{merge.fields}} supported)'
+                    )}
+                    value={step.body}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                      updateStep(index, { body: e.target.value })
+                    }
+                    rows={4}
+                  />
+                </FormField>
               </div>
             ))}
           </div>
