@@ -112,16 +112,25 @@ async function withRmaActionErrors<T>(operation: () => Promise<T>): Promise<T | 
   }
 }
 
+async function lockRma(trx: Knex.Transaction, tenant: string, rmaId: string): Promise<IRmaCase> {
+  // Every caller is a status transition, so the row lock is the transition mutex:
+  // concurrent transitions serialize here and assertStatus() is authoritative (F021).
+  const rma = await trx('rma_cases').where({ tenant, rma_id: rmaId }).forUpdate().first();
+  if (!rma) throw new Error('RMA case not found');
+  return rma;
+}
+
+function assertStockRma(rma: IRmaCase): void {
+  if (!rma.returned_unit_id) throw new Error('RMA case is a warranty claim');
+}
+
 async function loadRma(
   trx: Knex.Transaction,
   tenant: string,
   rmaId: string,
   assetAccess?: { user: AssetAuthUser & Parameters<typeof hasPermission>[0]; action: AssetAuthorizationAction },
 ): Promise<IRmaCase> {
-  // Every caller is a status transition, so the row lock is the transition mutex:
-  // concurrent transitions serialize here and assertStatus() is authoritative (F021).
-  const rma = await trx('rma_cases').where({ tenant, rma_id: rmaId }).forUpdate().first();
-  if (!rma) throw new Error('RMA case not found');
+  const rma = await lockRma(trx, tenant, rmaId);
   if (assetAccess && rma.asset_id) {
     const { user, action } = assetAccess;
     if (!await hasPermission(user, 'asset', action, trx)) {
@@ -134,10 +143,8 @@ async function loadRma(
       throw new Error('RMA case not found');
     }
   }
-  // Every writer in this file moves stock units. A client-asset warranty claim (no returned unit) has its own
-  // actions in rmaWarrantyActions.ts and must never reach these, so the guard sits at the single lock point.
-  if (!rma.returned_unit_id) throw new Error('RMA case is a warranty claim');
-  return rma as IRmaCase;
+  assertStockRma(rma);
+  return rma;
 }
 
 function assertStatus(rma: IRmaCase, allowed: RmaStatus[]): void {
@@ -808,10 +815,11 @@ export const chargeForUnreturned = withAuth(
     await requireInvPerm(user, 'update');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-      const rma = await loadRma(trx, tenant, rmaId);
+      const rma = await lockRma(trx, tenant, rmaId);
       const [visible] = await readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
         query.andWhere({ 'r.rma_id': rmaId }));
       if (!visible) throw new Error('RMA case not found');
+      assertStockRma(rma);
       assertStatus(rma, ['dead_unit_owed']);
       return patchRma(trx, tenant, rmaId, { status: 'charged' });
     });

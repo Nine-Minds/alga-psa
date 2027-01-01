@@ -199,6 +199,33 @@ describe('RMA read authorization', () => {
     }
   });
 
+  it('conceals an out-of-scope warranty case before classifying it for a customer charge', async () => {
+    const rmaId = randomUUID();
+    const assetId = await newAsset(CLIENT_B, 'ASSET-SN-WARRANTY-CHARGE');
+    await knex('rma_cases').insert({
+      tenant: holder.tenant, rma_id: rmaId, rma_number: `RMA-${rmaId.slice(0, 8)}`,
+      asset_id: assetId, client_id: CLIENT_B, status: 'dead_unit_owed',
+    });
+    const loadCase = () => knex('rma_cases').where({ tenant: holder.tenant, rma_id: rmaId }).first();
+    try {
+      const before = await loadCase();
+      as('limitedA');
+      const missing = await chargeForUnreturned(randomUUID());
+      expect(missing).toMatchObject({ messageKey: 'features/inventory:errors.rma.caseNotFound' });
+      expect(await chargeForUnreturned(rmaId)).toEqual(missing);
+      expect(await loadCase()).toEqual(before);
+
+      as('unrestricted');
+      expect(await chargeForUnreturned(rmaId)).toMatchObject({
+        messageKey: 'features/inventory:errors.rma.warrantyClaimUnitAction',
+      });
+      expect(await loadCase()).toEqual(before);
+    } finally {
+      await removeCase(rmaId);
+      await knex('assets').where({ tenant: holder.tenant, asset_id: assetId }).delete();
+    }
+  });
+
   it('1. report: a user limited to client A gets A rows only, and nothing of client B anywhere in the response', async () => {
     as('limitedA');
     const rows = await report();
