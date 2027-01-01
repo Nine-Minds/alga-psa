@@ -4,7 +4,6 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   Dialog,
@@ -203,19 +202,17 @@ export function MicrosoftProfileFormDialog({
     });
   }, []);
 
-  const validateForm = React.useCallback(() => {
-    if (!formState.displayName.trim()) return t('integrations.microsoft.settings.validation.displayNameRequired', { defaultValue: 'Microsoft app display name is required' });
-    if (!formState.clientId.trim()) return t('integrations.microsoft.settings.validation.clientIdRequired', { defaultValue: 'Microsoft OAuth client ID is required' });
-    if (!formState.tenantId.trim()) return t('integrations.microsoft.settings.validation.tenantIdRequired', { defaultValue: 'Microsoft tenant ID is required' });
-    if (mode === 'create' && !formState.clientSecret.trim()) {
-      return t('integrations.microsoft.settings.validation.clientSecretRequired', { defaultValue: 'Microsoft OAuth client secret is required' });
-    }
-
-    return null;
-  }, [formState.clientId, formState.clientSecret, formState.displayName, formState.tenantId, mode, t]);
+  const displayNameError = !formState.displayName.trim()
+    ? t('integrations.microsoft.settings.validation.displayNameRequired', { defaultValue: 'Microsoft app display name is required' }) : null;
+  const clientIdError = !formState.clientId.trim()
+    ? t('integrations.microsoft.settings.validation.clientIdRequired', { defaultValue: 'Microsoft OAuth client ID is required' }) : null;
+  const tenantIdError = !formState.tenantId.trim()
+    ? t('integrations.microsoft.settings.validation.tenantIdRequired', { defaultValue: 'Microsoft tenant ID is required' }) : null;
+  const clientSecretError = mode === 'create' && !formState.clientSecret.trim()
+    ? t('integrations.microsoft.settings.validation.clientSecretRequired', { defaultValue: 'Microsoft OAuth client secret is required' }) : null;
+  const validationError = displayNameError ?? clientIdError ?? tenantIdError ?? clientSecretError;
 
   const handleSave = React.useCallback(async () => {
-    const validationError = validateForm();
     if (validationError) {
       setFormError(validationError);
       return;
@@ -269,10 +266,10 @@ export function MicrosoftProfileFormDialog({
     } finally {
       setSaving(false);
     }
-  }, [formState, mode, onOpenChange, onSaved, profile?.profileId, t, toast, validateForm]);
+  }, [formState, mode, onOpenChange, onSaved, profile?.profileId, t, toast, validationError]);
 
   const dialogTitle = mode === 'create'
-    ? t('integrations.microsoft.settings.dialog.createTitle', { defaultValue: 'Create Microsoft app registration' })
+    ? t('integrations.microsoft.settings.dialog.createTitle', { defaultValue: 'New Microsoft app registration' })
     : t('integrations.microsoft.settings.dialog.editTitle', { defaultValue: 'Edit Microsoft app registration' });
   const currentSecretMasked = profile?.clientSecretMasked;
 
@@ -295,7 +292,7 @@ export function MicrosoftProfileFormDialog({
       }
     >
       <DialogContent className="sm:max-w-2xl">
-        <Form id="microsoft-profile-form-dialog-form" onSubmit={() => { if (saving) return; void handleSave(); }}>
+        <Form error={formError} id="microsoft-profile-form-dialog-form" onSubmit={() => { if (saving) return; void handleSave(); }}>
         <DialogHeader>
           <DialogDescription>
             {mode === 'create'
@@ -316,7 +313,7 @@ export function MicrosoftProfileFormDialog({
         )}
 
         <div className="grid gap-field md:grid-cols-2">
-          <FormField label={t('integrations.microsoft.settings.dialog.displayName', { defaultValue: 'Display name' })}>
+          <FormField required error={displayNameError} label={t('integrations.microsoft.settings.dialog.displayName', { defaultValue: 'Display name' })}>
             <Input
               id="microsoft-profile-display-name"
               value={formState.displayName}
@@ -325,7 +322,7 @@ export function MicrosoftProfileFormDialog({
             />
           </FormField>
 
-          <FormField label={t('integrations.microsoft.settings.dialog.clientId', { defaultValue: 'Client ID' })}>
+          <FormField required error={clientIdError} label={t('integrations.microsoft.settings.dialog.clientId', { defaultValue: 'Client ID' })}>
             <Input
               id="microsoft-profile-client-id"
               name="microsoft-app-client-id"
@@ -338,7 +335,7 @@ export function MicrosoftProfileFormDialog({
             />
           </FormField>
 
-          <FormField label={t('integrations.microsoft.settings.dialog.tenantId', { defaultValue: 'Microsoft tenant ID' })}>
+          <FormField required error={tenantIdError} label={t('integrations.microsoft.settings.dialog.tenantId', { defaultValue: 'Microsoft tenant ID' })}>
             <Input
               id="microsoft-profile-tenant-id"
               name="microsoft-app-tenant-id"
@@ -352,7 +349,7 @@ export function MicrosoftProfileFormDialog({
           </FormField>
 
           <div className="space-y-label md:col-span-2">
-            <FormField label={t('integrations.microsoft.settings.dialog.clientSecret', { defaultValue: 'Client secret' })}>
+            <FormField required={mode === 'create'} error={clientSecretError} label={t('integrations.microsoft.settings.dialog.clientSecret', { defaultValue: 'Client secret' })}>
               <Input
               id="microsoft-profile-client-secret"
               name="microsoft-app-client-secret"
@@ -414,12 +411,6 @@ export function MicrosoftProfileFormDialog({
             </div>
           </div>
         </div>
-
-        {formError && (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        )}
 
         </Form>
       </DialogContent>

@@ -992,7 +992,7 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     });
     await user.click(screen.getByRole('button', { name: 'New app registration' }));
 
-    const createDialog = await screen.findByRole('dialog', { name: 'Create Microsoft app registration' });
+    const createDialog = await screen.findByRole('dialog', { name: 'New Microsoft app registration' });
     expect(
       within(createDialog).getByText(
         'Create a Microsoft app registration, then choose which services can use it.'

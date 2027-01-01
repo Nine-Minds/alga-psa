@@ -2640,7 +2640,7 @@
           "clientSecretPlaceholder": "Client Secret eingeben",
           "clientSecretPlaceholderEdit": "Leer lassen, um das aktuelle Secret beizubehalten",
           "createProfile": "Profil erstellen",
-          "createTitle": "Microsoft-Profil erstellen",
+          "createTitle": "Neue Microsoft-App-Registrierung",
           "descriptionCreate": "Erstellen Sie ein tenant-eigenes Microsoft-Profil und binden Sie es anschließend explizit an die Microsoft-Consumer, die Sie nutzen möchten.",
           "descriptionEdit": "Aktualisieren Sie das ausgewählte Microsoft-Profil. Lassen Sie das Secret leer, um den bestehenden Wert beizubehalten.",
           "displayName": "Anzeigename",

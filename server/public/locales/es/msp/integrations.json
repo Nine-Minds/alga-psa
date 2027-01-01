@@ -2640,7 +2640,7 @@
           "clientSecretPlaceholder": "Introducir client secret",
           "clientSecretPlaceholderEdit": "Déjelo en blanco para mantener el secreto actual",
           "createProfile": "Crear perfil",
-          "createTitle": "Crear perfil de Microsoft",
+          "createTitle": "Nuevo registro de aplicación de Microsoft",
           "descriptionCreate": "Cree un perfil de Microsoft propio del inquilino y luego enlácelo explícitamente a los consumidores de Microsoft que desee utilizar.",
           "descriptionEdit": "Actualice el perfil de Microsoft seleccionado. Deje el secreto en blanco para mantener el valor existente.",
           "displayName": "Nombre visible",

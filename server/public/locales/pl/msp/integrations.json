@@ -2648,7 +2648,7 @@
           "clientSecretPlaceholder": "Wprowadź client secret",
           "clientSecretPlaceholderEdit": "Pozostaw puste, aby zachować bieżący secret",
           "createProfile": "Utwórz profil",
-          "createTitle": "Utwórz profil Microsoft",
+          "createTitle": "Nowa rejestracja aplikacji Microsoft",
           "descriptionCreate": "Utwórz profil Microsoft należący do tenanta, a następnie jawnie powiąż go z konsumentami Microsoft, których chcesz używać.",
           "descriptionEdit": "Zaktualizuj wybrany profil Microsoft. Pozostaw secret pusty, aby zachować istniejącą wartość.",
           "displayName": "Nazwa wyświetlana",

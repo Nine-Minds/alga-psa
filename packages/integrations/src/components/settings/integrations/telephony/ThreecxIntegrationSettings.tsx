@@ -765,13 +765,15 @@ function CompletePendingContactDialog({
           onChange={(event) => setNumber(event.target.value)}
         />
         </FormField>
-        <ClientPicker
-          id="threecx-complete-client"
-          selectedClientId={clientId}
-          onSelect={setClientId}
-          placeholder={t('integrations.telephony.providers.threecx.queue.chooseClient', { defaultValue: 'Choose a client…' })}
-          disabled={busy}
-        />
+        <FormField label={t('common:form.label.client', 'Client')}>
+          <ClientPicker
+            id="threecx-complete-client"
+            selectedClientId={clientId}
+            onSelect={setClientId}
+            placeholder={t('integrations.telephony.providers.threecx.queue.chooseClient', { defaultValue: 'Choose a client…' })}
+            disabled={busy}
+          />
+        </FormField>
       </DialogContent>
       </Form>
     </Dialog>

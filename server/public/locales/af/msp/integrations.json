@@ -2645,7 +2645,7 @@
           "clientSecretPlaceholder": "Voer kliëntgeheim in",
           "clientSecretPlaceholderEdit": "Laat oop om die huidige geheim te behou",
           "createProfile": "Skep toepassingsregistrasie",
-          "createTitle": "Skep Microsoft-toepassingsregistrasie",
+          "createTitle": "Nuwe Microsoft-toepassingregistrasie",
           "descriptionCreate": "Skep ’n Microsoft-toepassingsregistrasie en kies dan watter dienste dit mag gebruik.",
           "descriptionEdit": "Werk hierdie Microsoft-toepassingsregistrasie by. Laat die geheim oop om die bestaande waarde te behou.",
           "displayName": "Vertoonnaam",

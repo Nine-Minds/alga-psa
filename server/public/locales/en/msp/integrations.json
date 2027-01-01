@@ -2645,7 +2645,7 @@
           "clientSecretPlaceholder": "Enter client secret",
           "clientSecretPlaceholderEdit": "Leave blank to keep the current secret",
           "createProfile": "Create app registration",
-          "createTitle": "Create Microsoft app registration",
+          "createTitle": "New Microsoft app registration",
           "descriptionCreate": "Create a Microsoft app registration, then choose which services can use it.",
           "descriptionEdit": "Update this Microsoft app registration. Leave the secret blank to keep the existing value.",
           "displayName": "Display name",

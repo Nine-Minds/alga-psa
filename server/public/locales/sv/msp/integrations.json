@@ -2645,7 +2645,7 @@
           "clientSecretPlaceholder": "Ange klienthemlighet",
           "clientSecretPlaceholderEdit": "Lämna tomt för att behålla den nuvarande hemligheten",
           "createProfile": "Skapa appregistrering",
-          "createTitle": "Skapa Microsoft-appregistrering",
+          "createTitle": "Ny Microsoft-appregistrering",
           "descriptionCreate": "Skapa en Microsoft-appregistrering och välj sedan vilka tjänster som kan använda den.",
           "descriptionEdit": "Uppdatera den här Microsoft-appregistreringen. Lämna hemligheten tom för att behålla det befintliga värdet.",
           "displayName": "Visningsnamn",

@@ -2640,7 +2640,7 @@
           "clientSecretPlaceholder": "Client secret invoeren",
           "clientSecretPlaceholderEdit": "Laat leeg om het huidige secret te behouden",
           "createProfile": "Profiel aanmaken",
-          "createTitle": "Microsoft-profiel aanmaken",
+          "createTitle": "Nieuwe Microsoft-appregistratie",
           "descriptionCreate": "Maak een tenant-eigen Microsoft-profiel aan en koppel het vervolgens expliciet aan de Microsoft-consumers die u wilt gebruiken.",
           "descriptionEdit": "Werk het geselecteerde Microsoft-profiel bij. Laat het secret leeg om de bestaande waarde te behouden.",
           "displayName": "Weergavenaam",
