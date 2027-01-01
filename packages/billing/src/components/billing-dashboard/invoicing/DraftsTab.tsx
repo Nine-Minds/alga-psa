@@ -678,7 +678,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       )}
 
       {reverseError && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{reverseError}</AlertDescription>
         </Alert>
       )}
