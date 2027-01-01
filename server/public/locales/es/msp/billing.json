@@ -1131,6 +1131,7 @@
       "repaymentSection": "Nuevo pago",
       "repaymentWarning": "Este reembolso restablece el importe adeudado. El cargo original se mantiene y no se emite saldo a favor.",
       "repaymentDue": "Una vez completado el reembolso, el cliente deberá {{due}} ({{currency}}).",
+      "resultingBalance": "Una vez completado este ajuste, el importe adeudado será de {{due}}.",
       "requestPermission": "Solicita a un administrador de facturación los permisos necesarios para esta opción.",
       "eligibleAmount": "Esta opción admite un importe de hasta {{amount}}.",
       "amountInvalid": "Introduce un importe positivo que no supere el saldo disponible y respete la precisión de la moneda.",

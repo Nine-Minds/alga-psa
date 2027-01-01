@@ -1131,6 +1131,7 @@
       "repaymentSection": "Nuovo pagamento",
       "repaymentWarning": "Il rimborso ripristina l’importo dovuto. L’addebito originale resta invariato e non viene emesso alcun credito.",
       "repaymentDue": "Al termine del rimborso il cliente dovrà pagare {{due}} ({{currency}}).",
+      "resultingBalance": "Al termine di questa rettifica l’importo dovuto sarà di {{due}}.",
       "requestPermission": "Chiedi a un amministratore della fatturazione le autorizzazioni richieste per questa opzione.",
       "eligibleAmount": "Per questa opzione sono disponibili fino a {{amount}}.",
       "amountInvalid": "Inserisci un importo positivo entro il saldo disponibile, rispettando la precisione della valuta.",

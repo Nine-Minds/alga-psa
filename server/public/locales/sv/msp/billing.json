@@ -1131,6 +1131,7 @@
       "repaymentSection": "Ny betalning",
       "repaymentWarning": "Återbetalningen gör att beloppet förfaller till betalning igen. Den ursprungliga debiteringen kvarstår och inget tillgodohavande utfärdas.",
       "repaymentDue": "När återbetalningen är klar har kunden {{due}} ({{currency}}) kvar att betala.",
+      "resultingBalance": "När justeringen är klar är beloppet att betala {{due}}.",
       "requestPermission": "Be en faktureringsadministratör om behörigheterna som krävs för detta val.",
       "eligibleAmount": "Upp till {{amount}} kan användas för detta val.",
       "amountInvalid": "Ange ett positivt belopp inom det tillgängliga saldot och med rätt antal decimaler för valutan.",

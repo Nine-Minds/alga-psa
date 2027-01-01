@@ -1131,6 +1131,7 @@
       "repaymentSection": "Opnieuw betalen",
       "repaymentWarning": "Door deze terugbetaling komt het bedrag weer open te staan. Het oorspronkelijke factuurbedrag blijft gelijk en er wordt geen tegoed uitgegeven.",
       "repaymentDue": "Na de terugbetaling moet de klant nog {{due}} ({{currency}}) betalen.",
+      "resultingBalance": "Nadat deze correctie is voltooid, bedraagt het openstaande bedrag {{due}}.",
       "requestPermission": "Vraag een factureringsbeheerder om de rechten die voor deze keuze nodig zijn.",
       "eligibleAmount": "Voor deze keuze is maximaal {{amount}} beschikbaar.",
       "amountInvalid": "Voer een positief bedrag binnen het beschikbare saldo in met het juiste aantal decimalen voor de valuta.",

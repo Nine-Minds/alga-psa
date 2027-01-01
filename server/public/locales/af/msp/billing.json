@@ -1131,6 +1131,7 @@
       "repaymentSection": "Nuwe betaling",
       "repaymentWarning": "Hierdie terugbetaling maak die bedrag weer betaalbaar. Die oorspronklike heffing bly van krag en geen rekeningkrediet word uitgereik nie.",
       "repaymentDue": "Ná die terugbetaling sal die kliënt {{due}} ({{currency}}) skuld.",
+      "resultingBalance": "Die verskuldigde bedrag nadat hierdie aanpassing voltooi is, sal {{due}} wees.",
       "requestPermission": "Vra ’n faktureringsadministrateur vir die regte wat vir hierdie keuse nodig is.",
       "eligibleAmount": "Tot {{amount}} is vir hierdie keuse beskikbaar.",
       "amountInvalid": "Voer ’n positiewe bedrag binne die beskikbare saldo in en gebruik die geldeenheid se toegelate desimale plekke.",

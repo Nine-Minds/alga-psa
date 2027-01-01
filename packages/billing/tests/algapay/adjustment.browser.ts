@@ -37,7 +37,7 @@ type BillingLocale = {
     adjustments: Record<
       'amountDue' | 'awaitingReceipt' | 'confirm' | 'customGross' | 'confirmRepayment' | 'eligibleAmount' | 'gross' | 'preview' | 'reason'
       | 'receipt' | 'receiptRefreshFailed' | 'lastKnownOutcome' | 'recoverDraft' | 'recoveryUsesOriginalKey' | 'refreshReceipt' | 'repaymentConfirmation'
-      | 'repaymentDue' | 'repaymentWarning' | 'retryRepayment' | 'retryRequest' | 'staleQuote' | 'title' | 'uncertain',
+      | 'repaymentDue' | 'repaymentWarning' | 'resultingBalance' | 'retryRepayment' | 'retryRequest' | 'staleQuote' | 'title' | 'uncertain',
       string
     > & {
       mode: Record<'credit' | 'refund' | 'repayment' | 'split', string>;
@@ -3021,6 +3021,58 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
   });
 });
 
+describe.each(['invoice', 'collections'] as const)('T031 %s resulting balance', surface => {
+  // The fixture invoices USD 500.00, so the amount paid decides what is still owed after a refund.
+  const ordinary = ([['en', 'en-US'], ['de', 'de-DE'], ['fr', 'fr-FR'], ['pl', 'pl-PL']] as const)
+    .flatMap(([locale, formattingLocale]) => [[50000, 0], [15000, 35000]]
+      .map(([paid, due]) => ({ locale, formattingLocale, mode: 'refund' as const, paid, due })));
+  const repayments = [
+    { locale: 'en' as const, formattingLocale: 'en-US', mode: 'repayment' as const, paid: 50000, due: 7500 },
+    { locale: 'fr' as const, formattingLocale: 'fr-FR', mode: 'repayment' as const, paid: 15000, due: 42500 },
+  ];
+
+  it.each([...ordinary, ...repayments])('shows $due beside the $mode confirmation in $locale', async ({ locale, formattingLocale, mode, paid, due }) => {
+    const messages = localeResources[locale][1].payments.adjustments;
+    const { page } = await mount({ surface, locale, paid });
+    try {
+      const dialog = await open(page, messages.title);
+      await dialog.getByRole('radio', { name: messages.mode[mode], exact: true }).check();
+      if (mode !== 'repayment') await dialog.getByRole('radio', { name: messages.customGross, exact: true }).check();
+      await dialog.getByLabel(messages.gross, { exact: true }).fill('75');
+      await dialog.getByRole('textbox', { name: messages.reason, exact: true }).fill('Approved payment correction');
+      await dialog.getByRole('button', { name: messages.preview, exact: true }).click();
+
+      const confirm = dialog.getByRole('button', {
+        name: mode === 'repayment' ? messages.confirmRepayment : messages.confirm, exact: true,
+      });
+      const line = (mode === 'repayment' ? messages.repaymentDue : messages.resultingBalance)
+        .replace('{{due}}', formatExactCurrencyFromMinorUnits(due, 'USD', formattingLocale)).replace('{{currency}}', 'USD');
+      const balance = confirm.locator('xpath=preceding-sibling::*[1]');
+      await browserExpect(balance).toBeVisible();
+      await browserExpect(balance).toHaveText(line);
+      const confirmation = await dialog.locator('[id^="adjustment-confirmation-"]').innerText();
+      await browserExpect(confirm).toHaveAccessibleDescription(`${confirmation} ${line}`);
+      if (mode === 'repayment') {
+        await browserExpect(dialog.getByText(messages.repaymentWarning, { exact: true })).toBeVisible();
+      }
+      await capture(page, surface, `balance-${mode}-${due}-${locale}`);
+    } finally { await page.close(); }
+  });
+
+  it.each(['credit', 'split'] as const)('shows the balance for %s without promising a refund only', async mode => {
+    const { page } = await mount({ surface, paid: 15000 });
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, mode, 75, ...(mode === 'split' ? [25, 50] : []));
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      const due = await dialog.getByText('Resulting amount due', { exact: true }).locator('..').locator('dd').innerText();
+      await browserExpect(confirm.locator('xpath=preceding-sibling::*[1]'))
+        .toHaveText(`The balance due after this adjustment completes will be ${due}.`);
+    } finally { await page.close(); }
+  });
+});
+
 describe.each(['invoice', 'collections'] as const)('T031 %s translations', surface => {
   it.each(translatedLocales)('renders the repayment and recovery workflow in %s', async (locale, formattingLocale) => {
     const messages = localeResources[locale][1].payments.adjustments;
@@ -3040,9 +3092,8 @@ describe.each(['invoice', 'collections'] as const)('T031 %s translations', surfa
       const money = amount(7500);
       await browserExpect(dialog.getByText(messages.amountDue, { exact: true }).locator('..').locator('dd')).toHaveText(money);
       await browserExpect(dialog.getByText(substitute(messages.repaymentDue, { due: money, currency: 'USD' }), { exact: true })).toBeVisible();
-      await browserExpect(confirm).toHaveAccessibleDescription(substitute(messages.repaymentConfirmation, {
-        cash: money, due: money, currency: 'USD',
-      }));
+      await browserExpect(confirm).toHaveAccessibleDescription([messages.repaymentConfirmation, messages.repaymentDue]
+        .map(template => substitute(template, { cash: money, due: money, currency: 'USD' })).join(' '));
       await capture(page, surface, `${locale}-repayment-confirmation`);
       await confirm.click();
       await browserExpect(dialog.getByRole('alert')).toContainText(messages.staleQuote);

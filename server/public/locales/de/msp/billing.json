@@ -1131,6 +1131,7 @@
       "repaymentSection": "Erneute Zahlung",
       "repaymentWarning": "Durch diese Rückerstattung wird der Betrag wieder fällig. Die ursprüngliche Forderung bleibt bestehen und es entsteht kein Kontoguthaben.",
       "repaymentDue": "Nach Abschluss der Rückerstattung schuldet der Kunde {{due}} ({{currency}}).",
+      "resultingBalance": "Nach Abschluss dieser Korrektur beträgt der fällige Betrag {{due}}.",
       "requestPermission": "Bitten Sie die Abrechnungsadministration um die erforderlichen Berechtigungen.",
       "eligibleAmount": "Für diese Option sind bis zu {{amount}} verfügbar.",
       "amountInvalid": "Geben Sie einen positiven Betrag innerhalb des verfügbaren Saldos mit den für die Währung zulässigen Nachkommastellen ein.",

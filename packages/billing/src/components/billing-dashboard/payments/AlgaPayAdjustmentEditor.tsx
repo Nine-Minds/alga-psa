@@ -399,16 +399,17 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
         <section className="space-y-block rounded border p-tile">
           <h3 tabIndex={-1} ref={heading} className="font-semibold">{label('projected')}</h3>
           <AdjustmentPreview quote={review.quote} settlement={settlement} locale={locale} />
-          {mode === 'repayment' && (
-            <p className="font-medium" role="status">
-              {t(`${namespace}.repaymentDue`, { due: money(review.quote.projected.amountDue), currency })}
-            </p>
-          )}
           <p id={`adjustment-confirmation-${id}`}>{t(`${namespace}.${mode === 'repayment' ? 'repaymentConfirmation' : 'confirmation'}`, {
             currency, cash: money(review.quote.amounts.cash), credit: money(review.quote.amounts.futureCredit),
             offset: money(review.quote.amounts.immediateCorrection), due: money(review.quote.projected.amountDue),
           })}</p>
-          <Button id={`adjustment-confirm-${id}`} type="button" aria-describedby={`adjustment-confirmation-${id}`}
+          <p id={`adjustment-balance-${id}`} className="font-medium" role={mode === 'repayment' ? 'status' : undefined}>
+            {t(`${namespace}.${mode === 'repayment' ? 'repaymentDue' : 'resultingBalance'}`, {
+              due: money(review.quote.projected.amountDue), currency,
+            })}
+          </p>
+          <Button id={`adjustment-confirm-${id}`} type="button"
+            aria-describedby={`adjustment-confirmation-${id} adjustment-balance-${id}`}
             onClick={() => onConfirm(review.reviewed, review.quote.projected.amountDue)}>
             {label(mode === 'repayment' ? 'confirmRepayment' : 'confirm')}
           </Button>

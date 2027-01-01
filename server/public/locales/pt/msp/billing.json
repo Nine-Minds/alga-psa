@@ -1131,6 +1131,7 @@
       "repaymentSection": "Novo pagamento",
       "repaymentWarning": "Este reembolso repõe o valor em dívida. A cobrança original mantém-se e não é emitido crédito em conta.",
       "repaymentDue": "Após a conclusão do reembolso, o cliente terá que pagar {{due}} ({{currency}}).",
+      "resultingBalance": "Após a conclusão deste ajuste, o montante em dívida será de {{due}}.",
       "requestPermission": "Peça a um administrador de faturamento as permissões necessárias para esta opção.",
       "eligibleAmount": "Esta opção admite até {{amount}}.",
       "amountInvalid": "Digite um valor positivo dentro do saldo elegível, respeitando as casas decimais da moeda.",

@@ -1131,6 +1131,7 @@
       "repaymentSection": "Repayment",
       "repaymentWarning": "This refund restores the amount owed. It does not reduce the original charge or issue an account credit.",
       "repaymentDue": "The customer will owe {{due}} ({{currency}}) after the refund completes.",
+      "resultingBalance": "The balance due after this adjustment completes will be {{due}}.",
       "requestPermission": "Ask a billing administrator for the permissions needed for this choice.",
       "eligibleAmount": "Up to {{amount}} eligible for this choice.",
       "amountInvalid": "Enter a positive amount within the eligible balance, using the currency’s precision.",

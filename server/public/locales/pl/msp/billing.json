@@ -1131,6 +1131,7 @@
       "repaymentSection": "Ponowna płatność",
       "repaymentWarning": "Zwrot przywraca kwotę do zapłaty. Pierwotna należność pozostaje bez zmian, a na koncie nie zostaną przyznane środki.",
       "repaymentDue": "Po zakończeniu zwrotu klient będzie miał do zapłaty {{due}} ({{currency}}).",
+      "resultingBalance": "Po zakończeniu tej korekty kwota do zapłaty wyniesie {{due}}.",
       "requestPermission": "Poproś administratora rozliczeń o uprawnienia wymagane dla tej opcji.",
       "eligibleAmount": "Dla tej opcji dostępna jest kwota do {{amount}}.",
       "amountInvalid": "Wpisz dodatnią kwotę mieszczącą się w dostępnym saldzie. Zastosuj liczbę miejsc po przecinku właściwą dla waluty.",

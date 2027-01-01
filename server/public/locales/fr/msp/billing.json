@@ -1131,6 +1131,7 @@
       "repaymentSection": "Nouveau paiement",
       "repaymentWarning": "Ce remboursement rétablit le montant dû. Il ne réduit pas le montant facturé et ne crée pas d’avoir.",
       "repaymentDue": "Le client devra {{due}} ({{currency}}) après le remboursement.",
+      "resultingBalance": "Le montant dû une fois cet ajustement terminé sera de {{due}}.",
       "requestPermission": "Demandez à un administrateur de la facturation les autorisations requises pour cette option.",
       "eligibleAmount": "Montant admissible pour cette option : {{amount}}.",
       "amountInvalid": "Saisissez un montant positif dans la limite du solde admissible et respectez la précision de la devise.",
