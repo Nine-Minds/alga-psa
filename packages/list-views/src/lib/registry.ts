@@ -8,7 +8,8 @@ import {
   migrateTicketFilters,
   type TicketFilterMigrationContext,
 } from './ticketFilterMigration';
-import { projectListViewFiltersSchema } from './definitions/projects';
+import { PROJECT_FILTERS_SCHEMA_VERSION, projectListViewFiltersSchema } from './definitions/projects';
+import type { DroppedReferenceCollector } from './adapterHelpers';
 import { clientListViewFiltersSchema } from './definitions/clients';
 import { contactListViewFiltersSchema } from './definitions/contacts';
 import { assetListViewFiltersSchema } from './definitions/assets';
@@ -33,7 +34,7 @@ export interface ListViewDefinition {
    * Upgrades a document stored under an older `schema_version`. Pure and synchronous; anything that
    * needs the database arrives through `context`, which `prepareMigration` fills.
    */
-  migrate?: (settings: ListViewSettings, fromVersion: number, context?: ListViewMigrationContext) => ListViewSettings;
+  migrate?: (settings: ListViewSettings, fromVersion: number, context?: ListViewMigrationContext, dropped?: DroppedReferenceCollector) => ListViewSettings;
   /** Resolves, once per read, whatever lookups `migrate` needs for the given stored documents. */
   prepareMigration?: (
     documents: ListViewSettings[],
@@ -41,12 +42,15 @@ export interface ListViewDefinition {
   ) => Promise<ListViewMigrationContext>;
 }
 
-export type ListViewMigrationContext = TicketFilterMigrationContext;
+export interface ListViewMigrationContext extends TicketFilterMigrationContext {
+  projectTagIdsByText?: ReadonlyMap<string, string>;
+}
 
 /** Tenant-scoped lookups the action layer offers to `prepareMigration`. */
 export interface ListViewMigrationLookups {
   /** Ticket tag definition ids by tag text. */
   ticketTagIdsByText(texts: string[]): Promise<Map<string, string>>;
+  projectTagIdsByText(texts: string[]): Promise<Map<string, string>>;
 }
 
 export interface ListViewDefinitionOptions {
@@ -83,7 +87,23 @@ const LIST_VIEW_DEFINITIONS: Record<ListViewKey, ListViewDefinition> = {
       return { tagIdsByText: texts.length > 0 ? await lookups.ticketTagIdsByText(texts) : new Map() };
     },
   }),
-  projects: define('projects', { resource: 'project', action: 'read' }, projectListViewFiltersSchema),
+  projects: define('projects', { resource: 'project', action: 'read' }, projectListViewFiltersSchema, {
+    schemaVersion: PROJECT_FILTERS_SCHEMA_VERSION,
+    prepareMigration: async (documents, lookups) => {
+      const texts = Array.from(new Set(documents.flatMap((doc) => legacyTagTexts(doc.filters))));
+      return { projectTagIdsByText: texts.length > 0 ? await lookups.projectTagIdsByText(texts) : new Map() };
+    },
+    migrate: (settings, _fromVersion, context, dropped) => {
+      const tagIdsByText = context?.projectTagIdsByText;
+      if (!settings.filters || !tagIdsByText) return settings;
+      const { tags, ...filters } = settings.filters;
+      if (tags === undefined) return settings;
+      const texts = legacyTagTexts({ tags });
+      const resolved = texts.map((text) => tagIdsByText.get(text)).filter((id): id is string => id !== undefined);
+      dropped?.recordDropped('tags', texts.length - resolved.length);
+      return { ...settings, filters: { ...filters, ...(resolved.length > 0 ? { tagIds: [...new Set(resolved)] } : {}) } };
+    },
+  }),
   clients: define('clients', { resource: 'client', action: 'read' }, clientListViewFiltersSchema),
   contacts: define('contacts', { resource: 'contact', action: 'read' }, contactListViewFiltersSchema),
   assets: define('assets', { resource: 'asset', action: 'read' }, assetListViewFiltersSchema),
@@ -106,11 +126,12 @@ export function migrateListViewSettings(
   settings: ListViewSettings,
   storedVersion: number,
   context?: ListViewMigrationContext,
+  dropped?: DroppedReferenceCollector,
 ): ListViewSettings {
   if (storedVersion >= definition.schemaVersion || !definition.migrate) {
     return settings;
   }
-  return definition.migrate(settings, storedVersion, context);
+  return definition.migrate(settings, storedVersion, context, dropped);
 }
 
 /** `user_preferences.setting_name` holding a user's default view for a list. */

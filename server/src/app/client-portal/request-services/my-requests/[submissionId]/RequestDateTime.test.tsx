@@ -33,7 +33,7 @@ const labels = {
   request: 'Request', unnamedRequest: 'Unnamed request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
   noTicket: 'No ticket', details: 'Details', view: 'View', viewTicket: 'View ticket', unknownDate: 'Unknown date',
   lastUpdated: 'Last updated', unknownTicketStatus: 'Status unavailable',
-  statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled' },
+  statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled', awaiting_payment: 'Waiting for payment', unpaid: 'Not paid' },
 };
 const row = {
   submission_id: 'submission-1',

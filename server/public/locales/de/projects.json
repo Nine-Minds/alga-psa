@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Das ausgewählte Projekt, der Kunde, das Produkt oder die Lagereinheit ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "missingField": "Erforderliches Materialfeld fehlt.",
-      "missingFieldNamed": "Erforderliches Materialfeld fehlt: {{field}}."
+      "missingFieldNamed": "Erforderliches Materialfeld fehlt: {{field}}.",
+      "serialUnitNeedsInventory": "Dieses Produkt wird nach Seriennummer verfolgt. Zum Hinzufügen benötigen Sie die Leseberechtigung für den Bestand, um eine Einheit auswählen zu können."
     },
     "statusUpdate": {
       "noRecipient": "Für den Kundenkontakt dieses Projekts ist keine E-Mail-Adresse hinterlegt.",

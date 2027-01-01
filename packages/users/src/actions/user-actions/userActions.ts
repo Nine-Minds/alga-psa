@@ -13,7 +13,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { assertClientPortalContactAvailable, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
-import { withAdminTransaction, withTransaction } from '@alga-psa/db';
+import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -1774,41 +1774,6 @@ export const updateUserRoles = withAuth(async (
     throw error;
   }
 });
-
-export async function verifyContactEmail(email: string): Promise<{ exists: boolean; isActive: boolean; clientId?: string; tenant?: string }> {
-  try {
-    // Email suffix functionality removed for security - only check contacts
-    const contact = await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const discoveryDb = tenantDb(trx, USER_TENANT_DISCOVERY);
-      const contactQuery = discoveryDb.unscoped('contacts', 'tenant discovery for client portal registration contact lookup');
-      discoveryDb.tenantJoin(contactQuery, 'clients', 'clients.client_id', 'contacts.client_id');
-
-      return await contactQuery
-        .where({ 'contacts.email': email.toLowerCase() })
-        .select({
-          contact_name_id: 'contacts.contact_name_id',
-          client_id: 'contacts.client_id',
-          is_inactive: 'contacts.is_inactive',
-          tenant: 'contacts.tenant',
-        })
-        .first();
-    });
-
-    if (!contact) {
-      return { exists: false, isActive: false };
-    }
-
-    return {
-      exists: true,
-      isActive: !contact.is_inactive,
-      clientId: contact.client_id,
-      tenant: contact.tenant
-    };
-  } catch (error) {
-    logger.error('Failed to verify contact email:', error);
-    throw error;
-  }
-}
 
 export const checkPasswordResetStatus = withOptionalAuth(async (
   currentUser,

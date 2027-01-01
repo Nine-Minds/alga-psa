@@ -578,6 +578,42 @@
       "transferred": "Overgedragen",
       "transaction": "Kredietactiviteit",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Tegoed en terugbetalingen",
+      "policyAutomatic": "Tegoed wordt automatisch gebruikt op facturen die daarvoor in aanmerking komen.",
+      "policyStaff": "Medewerkers van uw leverancier verrekenen uw tegoed met facturen.",
+      "refundCredit": "Terugbetalingstegoed (verloopt nooit)",
+      "neverExpires": "Verloopt nooit",
+      "includesNeverExpires": "Inclusief {{amount}} tegoed dat nooit verloopt",
+      "held": "{{amount}} vastgehouden, nu niet te gebruiken",
+      "onHold": "Vastgehouden",
+      "none": "Geen beschikbaar tegoed",
+      "repaymentDue": "Nieuwe betaling verschuldigd",
+      "amountDue": "Nu verschuldigd bedrag: {{amount}}",
+      "remaining": "{{amount}} resterend",
+      "remainingHeld": "{{amount}} resterend, vastgehouden",
+      "fromInvoice": "Van factuur",
+      "usedOnInvoice": "Gebruikt op factuur",
+      "restoredFromInvoice": "Teruggezet van factuur",
+      "creditNote": "Creditnota",
+      "invoiceHistory": "Terugbetalingen en tegoed voor deze factuur",
+      "historyFailed": "De tegoedgeschiedenis kan niet worden geladen.",
+      "method": {
+        "card": "oorspronkelijke kaart",
+        "bankAccount": "oorspronkelijke bankrekening",
+        "original": "oorspronkelijke betaalmethode"
+      },
+      "event": {
+        "cashReturned": "Teruggestort: {{method}}",
+        "repayment": "Opnieuw betalen: teruggestort naar {{method}}",
+        "cashInProgress": "Terugbetaling loopt: {{method}}",
+        "cashNotCompleted": "Terugbetaling niet voltooid: {{method}}",
+        "refundCreditIssued": "Terugbetalingstegoed toegekend",
+        "creditIssued": "Tegoed toegekend",
+        "creditApplied": "Tegoed gebruikt",
+        "creditRestored": "Tegoed teruggezet"
+      }
     }
   },
   "dashboard": {

@@ -39,6 +39,7 @@ import {
   isReportActionError,
   LoadingReport,
   MetricCard,
+  ReportTicketLink,
   PrintHeader,
   PrintReportRoot,
   PrintSummary,
@@ -248,9 +249,9 @@ function SummaryBody({
       <div className="space-y-block">
         {report.includedSections.includes('tickets') && report.tickets ? (
           <div className="grid gap-block md:grid-cols-3">
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpened', { defaultValue: 'Tickets opened' })} value={report.tickets.openedInPeriod} />
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsClosed', { defaultValue: 'Tickets closed' })} value={report.tickets.closedInPeriod} />
-            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpenAtEnd', { defaultValue: 'Open at period end' })} value={report.tickets.openAtPeriodEnd} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpened', { defaultValue: 'Tickets opened' })} value={report.tickets.openedInPeriod} href={report.tickets.links?.opened} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsClosed', { defaultValue: 'Tickets closed' })} value={report.tickets.closedInPeriod} href={report.tickets.links?.closed} />
+            <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpenAtEnd', { defaultValue: 'Open at period end' })} value={report.tickets.openAtPeriodEnd} href={report.tickets.links?.openAtEnd} />
           </div>
         ) : null}
 
@@ -260,18 +261,32 @@ function SummaryBody({
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
                 value={formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate)}
+                href={report.sla.links?.response}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' })}
                 value={formatCompliance(report.sla.resolutionMet, report.sla.resolutionMissed, report.sla.resolutionRate)}
+                href={report.sla.links?.resolution}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}
-                value={`${formatMinutes(report.sla.avgResponseMinutes, dash, t)} / ${formatMinutes(report.sla.targetResponseMinutes, dash, t)}`}
+                value={(
+                  <>
+                    <ReportTicketLink href={report.sla.links?.avgResponse}>{formatMinutes(report.sla.avgResponseMinutes, dash, t)}</ReportTicketLink>
+                    {' / '}
+                    <ReportTicketLink href={report.sla.links?.targetResponse}>{formatMinutes(report.sla.targetResponseMinutes, dash, t)}</ReportTicketLink>
+                  </>
+                )}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResolution', { defaultValue: 'Avg resolution' })}
-                value={`${formatMinutes(report.sla.avgResolutionMinutes, dash, t)} / ${formatMinutes(report.sla.targetResolutionMinutes, dash, t)}`}
+                value={(
+                  <>
+                    <ReportTicketLink href={report.sla.links?.avgResolution}>{formatMinutes(report.sla.avgResolutionMinutes, dash, t)}</ReportTicketLink>
+                    {' / '}
+                    <ReportTicketLink href={report.sla.links?.targetResolution}>{formatMinutes(report.sla.targetResolutionMinutes, dash, t)}</ReportTicketLink>
+                  </>
+                )}
               />
             </div>
           </SectionCard>
