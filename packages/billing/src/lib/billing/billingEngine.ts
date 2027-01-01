@@ -4078,10 +4078,15 @@ export class BillingEngine {
     // First service day of each line's due arrears period in this window.
     const dueArrearsStarts = new Map<string, string>();
     if (options.includeEndedWithDueArrears) {
+      // Only lines on this client's contracts: a billing run does this per client.
+      const clientLineIds = db.table("client_contracts as cc");
+      db.tenantJoin(clientLineIds, "contract_lines as cl", "cl.contract_id", "cc.contract_id");
+      clientLineIds.where("cc.client_id", clientId).select("cl.contract_line_id");
       const rows = await this.whereDuePeriods(
         db.table("recurring_service_periods"),
         options.heldPeriods === true,
       )
+        .whereIn("obligation_id", clientLineIds)
         .where({ due_position: "arrears" })
         .where("invoice_window_start", billingPeriod.startDate)
         .where("invoice_window_end", billingPeriod.endDate)

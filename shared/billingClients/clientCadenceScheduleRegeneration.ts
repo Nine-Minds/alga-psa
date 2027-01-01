@@ -31,6 +31,7 @@ import {
   ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
   NOT_AN_ENDED_CONTRACT_HOLD_SQL,
 } from './endedContractHoldReasons';
+import { holdPastEndedContractRecords } from './endedContractHold';
 import { isBillingPeriodOf, loadLineCycleOverrides } from './billingProfileCadence';
 import { lockTenantBilling } from './billingMutationLock';
 import {
@@ -554,6 +555,7 @@ async function persistRecurringServicePeriodRegeneration(
     await db.table('recurring_service_periods').insert(
       params.recordsToInsert.map(serializeRecurringServicePeriodRecord),
     );
+    await holdPastEndedContractRecords(trx, params.tenant, params.recordsToInsert);
   }
 }
 

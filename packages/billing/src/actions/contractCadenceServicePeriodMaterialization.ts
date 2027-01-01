@@ -22,6 +22,7 @@ import {
   ENDED_CONTRACT_PERIOD_RELEASED,
   NOT_AN_ENDED_CONTRACT_HOLD_SQL,
 } from '@alga-psa/shared/billingClients/endedContractHoldReasons';
+import { holdPastEndedContractRecords } from '@alga-psa/shared/billingClients/endedContractHold';
 import { clipRecurringCandidatesToObligationBounds } from '@shared/billingClients/clipRecurringCandidatesToObligationBounds';
 import {
   buildRecurringServicePeriodCoverageIndex,
@@ -320,7 +321,7 @@ async function persistRecurringServicePeriodRegeneration(
           .where('lifecycle_state', 'generated')
           .whereNotIn('provenance_kind', ['user_edited', 'repair']))
         .orWhere((hold) => hold
-          .whereIn('lifecycle_state', ['generated', 'skipped'])
+          .whereIn('lifecycle_state', ['generated', 'edited', 'skipped'])
           .whereIn('reason_code', [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_RELEASED])))
       .whereNull('invoice_id')
       .whereNull('invoice_charge_id')
@@ -339,6 +340,7 @@ async function persistRecurringServicePeriodRegeneration(
     await db.table('recurring_service_periods').insert(
       params.recordsToInsert.map(serializeRecurringServicePeriodRecord),
     );
+    await holdPastEndedContractRecords(trx, params.tenant, params.recordsToInsert);
   }
 }
 

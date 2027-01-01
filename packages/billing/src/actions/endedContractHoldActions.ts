@@ -8,10 +8,10 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import {
   leaveHeldEndedContractPeriodUnbilled,
   listHeldEndedContractPeriods,
-  releaseHeldEndedContractPeriod,
   type HeldEndedContractPeriod,
 } from '@alga-psa/shared/billingClients/endedContractHold';
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
+import { restoreSkippedServicePeriod } from '../lib/billing/restoreSkippedServicePeriod';
 
 const RESOURCE = 'billing.recurring_service_periods';
 
@@ -72,15 +72,18 @@ export const releaseHeldEndedContractPeriodAction = withAuth(async (
     return permissionError('Permission denied: Cannot release held service periods');
   }
   const { knex } = await createTenantKnex();
-  const result = await withTransaction(knex, (trx: any) =>
-    releaseHeldEndedContractPeriod(trx, tenant, recordId));
-  if (result === 'not_held') {
+  const { status } = await withTransaction(knex, (trx: any) =>
+    restoreSkippedServicePeriod(trx, tenant, recordId, {
+      may: { ordinary: false, endedContract: true },
+      onlyHeld: true,
+    }));
+  if (status !== 'restored' && status !== 'inactive') {
     return actionError(
       'This period is no longer on hold. Refresh the list.',
       'msp/invoicing:automaticInvoices.endedContractHold.errors.notHeld',
     );
   }
-  if (result === 'inactive') {
+  if (status === 'inactive') {
     return actionError(
       'This contract or contract line is switched off, so the period cannot be invoiced. Activate it first.',
       'msp/invoicing:automaticInvoices.endedContractHold.errors.inactive',

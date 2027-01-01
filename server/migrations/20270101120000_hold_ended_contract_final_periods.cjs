@@ -8,12 +8,20 @@
  * that change, so they are marked `skipped` (not a due state, and preserved by
  * every schedule rebuild) for a person to release or leave unbilled.
  *
- * Held: arrears periods, not invoiced, whose invoice window has started, and
- * whose contract assignment ended before that window with no other assignment
- * of the contract to the client reaching it. Contracts switched off by hand are
- * held too, so that switching one on again does not invoice them.
+ * The install cutoff is recorded, not hard-coded, because installs upgrade at
+ * different times: `client_contracts.arrears_hold_through` is set to today on
+ * every assignment that has already ended, and on no other. A repair, sync or
+ * reactivation that creates or revives a row later applies the same rule
+ * (shared/billingClients/endedContractHold). A contract that ends after install,
+ * even with a backdated end date, has no cutoff and bills normally.
  *
- * Idempotent: a held row no longer matches, and a released one is excluded.
+ * Held: arrears periods, not invoiced, whose invoice window had started by the
+ * cutoff, and whose contract assignment ended before that window with no other
+ * assignment of the contract to the client reaching it. Contracts switched off by
+ * hand are held too, so that switching one on again does not invoice them.
+ *
+ * Idempotent: the cutoff is recorded only when the column is added (atomically
+ * with it), a held row no longer matches, and a released one is excluded.
  * Citus: tenants are enumerated first; each is updated in its own transaction
  * with `tenant` on every relation, under the tenant's billing lock.
  */
@@ -23,13 +31,12 @@ const RELEASED = 'ended_contract_period_released';
 
 exports.config = { transaction: false };
 
-const holdable = (today, tenantParam) => ({
+const holdable = (tenantParam) => ({
   sql: `
     rsp.due_position = 'arrears'
     and rsp.lifecycle_state in ('generated', 'edited', 'locked')
     and rsp.invoice_id is null
     and rsp.invoice_charge_detail_id is null
-    and rsp.invoice_window_start <= ?
     and rsp.reason_code is distinct from ?
     and exists (
       select 1
@@ -38,6 +45,7 @@ const holdable = (today, tenantParam) => ({
       where cl.tenant = ${tenantParam ? '?' : 'rsp.tenant'}
         and cl.tenant = rsp.tenant
         and cl.contract_line_id = rsp.obligation_id
+        and cc.arrears_hold_through >= rsp.invoice_window_start
         and cc.end_date < rsp.invoice_window_start
         and rsp.service_period_start <= cc.end_date
         and (cl.end_date is null or rsp.service_period_start < cl.end_date)
@@ -52,12 +60,20 @@ const holdable = (today, tenantParam) => ({
             and (current_cc.end_date is null or current_cc.end_date >= rsp.invoice_window_start)
         )
     )`,
-  bindings: [today, RELEASED, ...(tenantParam ? [tenantParam] : [])],
+  bindings: [RELEASED, ...(tenantParam ? [tenantParam] : [])],
 });
 
-async function holdEndedContractFinalPeriods(knex, now = new Date()) {
+/** Marks the assignments that have ended by `now`; see the header. */
+async function recordEndedAssignments(conn, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
-  const candidates = holdable(today);
+  await conn.raw(
+    'update client_contracts set arrears_hold_through = ? where end_date < ? and arrears_hold_through is null',
+    [today, today],
+  );
+}
+
+async function holdEndedContractFinalPeriods(knex) {
+  const candidates = holdable();
   const { rows: tenants } = await knex.raw(
     `select distinct rsp.tenant from recurring_service_periods rsp where ${candidates.sql}`,
     candidates.bindings,
@@ -72,12 +88,12 @@ async function holdEndedContractFinalPeriods(knex, now = new Date()) {
         'insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant',
         [tenant],
       );
-      const rows = holdable(today, tenant);
+      const rows = holdable(tenant);
       const result = await trx.raw(
         `update recurring_service_periods as rsp
          set lifecycle_state = 'skipped', provenance_kind = 'repair', reason_code = ?, updated_at = ?
          where rsp.tenant = ? and ${rows.sql}`,
-        [HELD, now.toISOString(), tenant, ...rows.bindings],
+        [HELD, new Date().toISOString(), tenant, ...rows.bindings],
       );
       return result.rowCount;
     });
@@ -89,9 +105,18 @@ async function holdEndedContractFinalPeriods(knex, now = new Date()) {
   return { heldByTenant, total };
 }
 
+exports.recordEndedAssignments = recordEndedAssignments;
 exports.holdEndedContractFinalPeriods = holdEndedContractFinalPeriods;
 
 exports.up = async function up(knex) {
+  if (!(await knex.schema.hasColumn('client_contracts', 'arrears_hold_through'))) {
+    await knex.transaction(async (trx) => {
+      // Lets Citus run the DDL and the multi-shard update in one transaction.
+      await trx.raw("set local citus.multi_shard_modify_mode = 'sequential'");
+      await trx.raw('alter table client_contracts add column arrears_hold_through date');
+      await recordEndedAssignments(trx);
+    });
+  }
   await holdEndedContractFinalPeriods(knex);
 };
 

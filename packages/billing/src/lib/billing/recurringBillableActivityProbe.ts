@@ -5,6 +5,10 @@ import {
   ticketProjectAttributionJoin,
   ticketProjectIdExpression,
 } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+} from '@alga-psa/shared/billingClients/endedContractHoldReasons';
 import { lookbackCutoff, type ClaimedServiceWindow } from './lateHourlyTime';
 import {
   activeTimeEntryWorkContributors,
@@ -1035,6 +1039,8 @@ export async function probeRecurringBillableActivity(
       WHERE t.probe_hourly
         AND rsp.lifecycle_state NOT IN ('superseded', 'archived')
         AND (rsp.lifecycle_state = 'skipped' OR i.invoice_id IS NOT NULL)
+        AND NOT (rsp.lifecycle_state = 'skipped' AND COALESCE(rsp.reason_code, '') IN
+          ('${ENDED_CONTRACT_PERIOD_HELD}', '${ENDED_CONTRACT_PERIOD_LEFT_UNBILLED}'))
         AND GREATEST(COALESCE(rsp.activity_window_start, rsp.service_period_start)::date, t.lookback_cutoff)
           < LEAST(COALESCE(rsp.activity_window_end, rsp.service_period_end)::date, t.period_start)
     ),

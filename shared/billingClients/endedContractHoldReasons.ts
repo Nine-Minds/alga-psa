@@ -1,8 +1,9 @@
 /**
  * Reason codes of the final arrears periods of contracts that had ended before
  * they could be invoiced. Migration
- * `20270101120000_hold_ended_contract_final_periods` holds them as `skipped`;
- * only a person releases one or writes it off. Provenance is always `repair`.
+ * `20270101120000_hold_ended_contract_final_periods` holds them as `skipped`, as
+ * does `holdPastEndedContractPeriods` for rows created later; only a person
+ * releases one or writes it off. Provenance is always `repair`.
  */
 import type { RepairRecurringServicePeriodReasonCode } from '@alga-psa/types';
 

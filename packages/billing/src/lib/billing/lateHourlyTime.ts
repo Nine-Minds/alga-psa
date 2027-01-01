@@ -1,3 +1,7 @@
+import {
+  ENDED_CONTRACT_PERIOD_HELD,
+  ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
+} from '@alga-psa/shared/billingClients/endedContractHoldReasons';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { toISODate, toPlainDate } from '@alga-psa/core';
@@ -67,6 +71,8 @@ export function lookbackCutoff(periodEndExclusive: ISO8601String): ISO8601String
   return toISODate(toPlainDate(periodEndExclusive).subtract({ days: LATE_TIME_LOOKBACK_DAYS }));
 }
 
+const NEVER_CARRIED_REASONS: readonly unknown[] = [ENDED_CONTRACT_PERIOD_HELD, ENDED_CONTRACT_PERIOD_LEFT_UNBILLED];
+
 /**
  * Windows claimed by an invoice or closed via an explicit skip, keyed by
  * contract-line obligation id. One window per live recurring service period:
@@ -91,6 +97,7 @@ export async function loadInvoiceClaimedWindows(
     .select(
       'rsp.obligation_id',
       'rsp.lifecycle_state',
+      'rsp.reason_code',
       'rsp.service_period_start',
       'rsp.service_period_end',
       'rsp.activity_window_start',
@@ -102,6 +109,9 @@ export async function loadInvoiceClaimedWindows(
   for (const row of rows as any[]) {
     if (row.lifecycle_state === 'superseded' || row.lifecycle_state === 'archived') continue;
     const isSkipped = row.lifecycle_state === 'skipped';
+    // A held or left-unbilled final period is not closed: nothing in it may ride
+    // another invoice without a person releasing it.
+    if (isSkipped && NEVER_CARRIED_REASONS.includes(row.reason_code)) continue;
     if (!isSkipped && !row.invoice_id) continue;
     const start = day(row.activity_window_start ?? row.service_period_start);
     const endExclusive = day(row.activity_window_end ?? row.service_period_end);

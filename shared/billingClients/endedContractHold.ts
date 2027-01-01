@@ -11,7 +11,6 @@ import {
   ENDED_CONTRACT_PERIOD_LEFT_UNBILLED,
   ENDED_CONTRACT_PERIOD_RELEASED,
 } from './endedContractHoldReasons';
-import { whereLiveRecurringContractLine } from './liveClientCadenceRecurringLine';
 
 export interface HeldEndedContractPeriod {
   recordId: string;
@@ -102,38 +101,6 @@ export async function listHeldEndedContractPeriods(
   return [...byRecord.values()];
 }
 
-export type ReleaseHeldPeriodResult = 'released' | 'not_held' | 'inactive';
-
-/**
- * Makes a held period due again, so that normal invoice generation bills it
- * once. Creates no invoice.
- */
-export async function releaseHeldEndedContractPeriod(
-  trx: Knex.Transaction,
-  tenant: string,
-  recordId: string,
-): Promise<ReleaseHeldPeriodResult> {
-  await lockTenantBilling(trx, tenant);
-  const row = await held(trx, tenant).where('rsp.record_id', recordId).first('rsp.obligation_id');
-  if (!row) return 'not_held';
-
-  const db = tenantDb(trx, tenant);
-  const live = db.table('contract_lines as cl');
-  db.tenantJoin(live, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
-  db.tenantJoin(live, 'client_contracts as cc', 'cc.contract_id', 'ct.contract_id');
-  whereLiveRecurringContractLine(live, { excludeSystemManagedDefault: false });
-  if (!(await live.where('cl.contract_line_id', row.obligation_id).first('cl.contract_line_id'))) {
-    return 'inactive';
-  }
-
-  await db.table('recurring_service_periods').where({ record_id: recordId }).update({
-    lifecycle_state: 'generated',
-    reason_code: ENDED_CONTRACT_PERIOD_RELEASED,
-    updated_at: new Date().toISOString(),
-  });
-  return 'released';
-}
-
 /** Records that a held period will not be invoiced. */
 export async function leaveHeldEndedContractPeriodUnbilled(
   trx: Knex.Transaction,
@@ -145,4 +112,66 @@ export async function leaveHeldEndedContractPeriodUnbilled(
     .where({ record_id: recordId, lifecycle_state: 'skipped', reason_code: ENDED_CONTRACT_PERIOD_HELD })
     .update({ reason_code: ENDED_CONTRACT_PERIOD_LEFT_UNBILLED, updated_at: new Date().toISOString() });
   return updated ? 'left_unbilled' : 'not_held';
+}
+
+/**
+ * Holds those of the given period rows that were already owed when the hold was
+ * installed. Call it, in the same transaction, wherever the system creates or
+ * revives rows (repair, sync, backfill, reactivation). The rule is the
+ * migration's: `client_contracts.arrears_hold_through` marks the assignments
+ * that had ended at install, and only their windows up to that day are held.
+ */
+export async function holdPastEndedContractPeriods(
+  trx: Knex.Transaction,
+  tenant: string,
+  recordIds: readonly string[],
+): Promise<number> {
+  if (recordIds.length === 0) return 0;
+  const result = await trx.raw(
+    `update recurring_service_periods as rsp
+     set lifecycle_state = 'skipped', provenance_kind = 'repair', reason_code = ?, updated_at = ?
+     where rsp.tenant = ? and rsp.record_id in (${recordIds.map(() => '?').join(', ')})
+       and rsp.due_position = 'arrears'
+       and rsp.lifecycle_state in ('generated', 'edited', 'locked')
+       and rsp.invoice_id is null
+       and rsp.invoice_charge_detail_id is null
+       and rsp.reason_code is distinct from ?
+       and exists (
+         select 1
+         from contract_lines cl
+         join client_contracts cc on cc.tenant = cl.tenant and cc.contract_id = cl.contract_id
+         where cl.tenant = ? and cl.tenant = rsp.tenant
+           and cl.contract_line_id = rsp.obligation_id
+           and cc.arrears_hold_through >= rsp.invoice_window_start
+           and cc.end_date < rsp.invoice_window_start
+           and rsp.service_period_start <= cc.end_date
+           and (cl.end_date is null or rsp.service_period_start < cl.end_date)
+           and not exists (
+             select 1 from client_contracts current_cc
+             where current_cc.tenant = cc.tenant
+               and current_cc.contract_id = cc.contract_id
+               and current_cc.client_id = cc.client_id
+               and current_cc.is_active = true
+               and current_cc.start_date < rsp.invoice_window_end
+               and (current_cc.end_date is null or current_cc.end_date >= rsp.invoice_window_start)
+           )
+       )`,
+    [ENDED_CONTRACT_PERIOD_HELD, new Date().toISOString(), tenant, ...recordIds,
+      ENDED_CONTRACT_PERIOD_RELEASED, tenant],
+  );
+  return result.rowCount ?? 0;
+}
+
+/** {@link holdPastEndedContractPeriods} for freshly written records; most writes need no query. */
+export async function holdPastEndedContractRecords(
+  trx: Knex.Transaction,
+  tenant: string,
+  records: ReadonlyArray<{ recordId: string; duePosition: string; lifecycleState: string; provenance: { kind: string } }>,
+): Promise<void> {
+  await holdPastEndedContractPeriods(trx, tenant, records
+    .filter((record) => record.duePosition === 'arrears'
+      && ['generated', 'edited', 'locked'].includes(record.lifecycleState)
+      // A person's own edit is a decision already.
+      && record.provenance.kind !== 'user_edited')
+    .map((record) => record.recordId));
 }

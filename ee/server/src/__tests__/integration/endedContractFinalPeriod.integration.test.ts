@@ -21,6 +21,10 @@ import {
   leaveHeldEndedContractPeriodUnbilledAction,
   releaseHeldEndedContractPeriodAction,
 } from "@alga-psa/billing/actions/endedContractHoldActions";
+import { restoreRecurringServicePeriod } from "@alga-psa/billing/actions/recurringServicePeriodActions";
+import { loadInvoiceClaimedWindows } from "@alga-psa/billing/lib/billing/lateHourlyTime";
+import { hasPermission } from "@alga-psa/auth/rbac";
+import { retireContractLineServicePeriods } from "@alga-psa/shared/billingClients/contractLineBillingRetirement";
 import { syncRecurringServicePeriodsForContract } from "../../../../../packages/billing/src/actions/recurringServicePeriodSync";
 import { materializeContractCadenceServicePeriodsForContract } from "@alga-psa/billing/actions/contractCadenceServicePeriodMaterialization";
 import { applyClientCadenceChange } from "@alga-psa/shared/billingClients/applyClientCadenceChange";
@@ -30,7 +34,7 @@ import {
   buildContractCadenceDueSelectionInput,
 } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 
-const { holdEndedContractFinalPeriods } = createRequire(import.meta.url)(
+const migration = createRequire(import.meta.url)(
   "../../../../../server/migrations/20270101120000_hold_ended_contract_final_periods.cjs",
 );
 
@@ -203,7 +207,30 @@ describe("Final arrears period of an ended contract", () => {
     };
   }
 
-  const hold = (now = new Date()) => holdEndedContractFinalPeriods(context.db, now);
+  /** What the migration does on the day `now`: record who had ended, then hold what they owed. */
+  const hold = async (now = new Date()) => {
+    await migration.recordEndedAssignments(context.db, now);
+    return migration.holdEndedContractFinalPeriods(context.db);
+  };
+
+  /** The system paths that create rows: client repair and contract sync. */
+  const repairAndSync = async (contract: Contract, sourceRunPrefix = "repair") => {
+    const tenant = context.tenantId;
+    await context.db.transaction((trx) => repairAllClientCadenceServicePeriodsForTenant(trx, { tenant }));
+    await context.db.transaction((trx) =>
+      syncRecurringServicePeriodsForContract(trx, { tenant, contractId: contract.contractId, sourceRunPrefix }));
+  };
+
+  const setEndDate = (contract: Contract, end: string) =>
+    context.db("client_contracts")
+      .where({ tenant: context.tenantId, client_contract_id: contract.clientContractId })
+      .update({ end_date: end });
+
+  const claimedWindows = async (contract: Contract) =>
+    (await loadInvoiceClaimedWindows(context.db, context.tenantId, [contract.lineId])).get(contract.lineId) ?? [];
+
+  const deny = (action: string) =>
+    vi.mocked(hasPermission).mockImplementation(async (_user, _resource, asked) => asked !== action);
 
   describe.each(["client", "contract"] as const)("generation, %s cadence", (cadence) => {
     it("bills the final part-period once, and again only after its draft is deleted", async () => {
@@ -302,12 +329,86 @@ describe("Final arrears period of an ended contract", () => {
       expect(await snapshot()).toEqual(after);
     }, 180_000);
 
-    it("does not hold a period whose invoice window has not started", async () => {
-      const contract = await seed();
+    it("holds by the day of install: a window not yet started stays due, also on a later rerun", async () => {
+      const notStarted = await seed();
       expect((await hold(new Date("2026-01-31T12:00:00Z"))).total).toBe(0);
-      expect((await periodIn(contract)).lifecycle_state).toBe("generated");
+      expect((await hold(new Date("2026-02-01T12:00:00Z"))).total).toBe(0);
+      expect((await periodIn(notStarted)).lifecycle_state).toBe("generated");
+
+      const started = await seed();
       expect((await hold(new Date("2026-02-01T12:00:00Z"))).total).toBe(1);
+      expect((await periodIn(started)).lifecycle_state).toBe("skipped");
     }, 180_000);
+
+    it("the migration holds matching rows once; running it again changes nothing", async () => {
+      const ended = await seed();
+      const running = await seed({ end: null });
+      await context.db.raw("alter table client_contracts drop column arrears_hold_through");
+      const snapshot = async () => ({
+        periods: await context.db("recurring_service_periods").where({ tenant: context.tenantId })
+          .orderBy("record_id").select("record_id", "lifecycle_state", "reason_code", "updated_at"),
+        cutoffs: await context.db("client_contracts").where({ tenant: context.tenantId })
+          .orderBy("client_contract_id").select("client_contract_id", "arrears_hold_through"),
+      });
+
+      await migration.up(context.db);
+      expect((await periodIn(ended)).reason_code).toBe("ended_contract_period_held");
+      expect((await periodIn(running)).lifecycle_state).toBe("generated");
+      const first = await snapshot();
+      expect(first.cutoffs.filter((row) => row.arrears_hold_through)).toHaveLength(1);
+
+      await migration.up(context.db);
+      expect(await snapshot()).toEqual(first);
+    }, 180_000);
+
+    it("bills a contract that ends after install, even with a backdated end date and rows rebuilt later", async () => {
+      const contract = await seed({ end: null });
+      await hold();
+      await setEndDate(contract, "2026-01-15");
+      await context.db("recurring_service_periods")
+        .where({ tenant: context.tenantId, record_id: (await periodIn(contract)).record_id }).del();
+      await repairAndSync(contract);
+
+      expect((await periodIn(contract)).lifecycle_state).toBe("generated");
+      await generate([await selector(contract)]);
+      expect(await netsByLine()).toEqual({ [contract.lineId]: 4_839 });
+    }, 180_000);
+
+    describe.each(["client", "contract"] as const)("rows that appear after install, %s cadence", (cadence) => {
+      it("holds a past final period that repair or sync creates", async () => {
+        const contract = await seed({ cadence });
+        await context.db("recurring_service_periods")
+          .where({ tenant: context.tenantId, record_id: (await periodIn(contract)).record_id }).del();
+        await hold();
+        expect(await periodIn(contract)).toBeUndefined();
+
+        await repairAndSync(contract);
+        expect(await periodIn(contract)).toMatchObject({
+          lifecycle_state: "skipped", reason_code: "ended_contract_period_held",
+        });
+        await expectRefused(contract);
+        expect(await getHeldEndedContractPeriods()).toMatchObject({ rows: [{ estimateCents: 4_839 }] });
+      }, 180_000);
+
+      it("holds a past final period that reactivating the line brings back", async () => {
+        const contract = await seed({ cadence });
+        const tenant = context.tenantId;
+        const line = () => context.db("contract_lines").where({ tenant, contract_line_id: contract.lineId });
+        await line().update({ is_active: false });
+        await context.db.transaction((trx) =>
+          retireContractLineServicePeriods(trx, tenant, contract.lineId, "2026-01-20"));
+        expect(await periodIn(contract)).toBeUndefined();
+        await hold();
+
+        await line().update({ is_active: true });
+        await context.db.transaction((trx) =>
+          syncRecurringServicePeriodsForContract(trx, { tenant, contractId: contract.contractId, sourceRunPrefix: "on" }));
+        expect(await periodIn(contract)).toMatchObject({
+          lifecycle_state: "skipped", reason_code: "ended_contract_period_held",
+        });
+        await expectRefused(contract);
+      }, 180_000);
+    });
 
     describe.each(["client", "contract"] as const)("%s cadence", (cadence) => {
       it("stays held through schedule rebuilds, then bills once after release", async () => {
@@ -363,7 +464,78 @@ describe("Final arrears period of an ended contract", () => {
         await generate([await selector(contract)]);
         expect(await netsByLine()).toEqual({ [contract.lineId]: 10_000 });
       }, 180_000);
+
+      it.each(["review list", "service periods tab"])("rebuilds a part-period released from the %s", async (route) => {
+        const contract = await seed({ cadence });
+        await hold();
+        const held = await periodIn(contract);
+        if (route === "review list") {
+          expect(await releaseHeldEndedContractPeriodAction(held.record_id)).toEqual({ released: true });
+        } else {
+          expect(await restoreRecurringServicePeriod(held.record_id)).toHaveProperty("restoredRecord");
+        }
+        const released = await periodIn(contract);
+        expect(released).toMatchObject({ lifecycle_state: "edited", reason_code: "ended_contract_period_released" });
+        expect(await invoices()).toHaveLength(0);
+
+        await setEndDate(contract, "2026-06-30");
+        await context.db.transaction((trx) =>
+          syncRecurringServicePeriodsForContract(trx, { tenant: context.tenantId, contractId: contract.contractId, sourceRunPrefix: "extend" }));
+        const rebuilt = await periodIn(contract);
+        expect(rebuilt.record_id).not.toBe(released.record_id);
+        expect(rebuilt).toMatchObject({ lifecycle_state: "generated", activity_window_end: null });
+        await generate([await selector(contract)]);
+        expect(await netsByLine()).toEqual({ [contract.lineId]: 10_000 });
+      }, 180_000);
+
+      it("holds the rebuilt period again if the extension still ended before its window", async () => {
+        const contract = await seed({ cadence });
+        await hold();
+        await setEndDate(contract, "2026-01-20");
+        await context.db.transaction((trx) =>
+          syncRecurringServicePeriodsForContract(trx, { tenant: context.tenantId, contractId: contract.contractId, sourceRunPrefix: "nudge" }));
+        expect(await periodIn(contract)).toMatchObject({
+          lifecycle_state: "skipped", reason_code: "ended_contract_period_held",
+        });
+        expect((await getHeldEndedContractPeriods() as any).rows).toMatchObject([{ periodEnd: "2026-01-21" }]);
+      }, 180_000);
     });
+
+    it("applies the same permission and switched-off rules to a held row on the service periods tab", async () => {
+      const contract = await seed();
+      await hold();
+      const held = await periodIn(contract);
+      try {
+        deny("correct_history");
+        expect(await restoreRecurringServicePeriod(held.record_id)).toHaveProperty("permissionError");
+        expect(await releaseHeldEndedContractPeriodAction(held.record_id)).toHaveProperty("permissionError");
+        // manage_future is not what decides a held row.
+        deny("manage_future");
+        await context.db("client_contracts")
+          .where({ tenant: context.tenantId, client_contract_id: contract.clientContractId })
+          .update({ is_active: false });
+        expect(await restoreRecurringServicePeriod(held.record_id)).toHaveProperty("actionError");
+        expect((await periodIn(contract)).lifecycle_state).toBe("skipped");
+      } finally {
+        vi.mocked(hasPermission).mockResolvedValue(true);
+      }
+    }, 180_000);
+
+    it("treats a left-unbilled row the same way on the tab, and never carries its time to another invoice", async () => {
+      const contract = await seed();
+      await hold();
+      const held = await periodIn(contract);
+      expect(await claimedWindows(contract)).toEqual([]);
+      await leaveHeldEndedContractPeriodUnbilledAction(held.record_id);
+      expect(await claimedWindows(contract)).toEqual([]);
+      try {
+        deny("correct_history");
+        expect(await restoreRecurringServicePeriod(held.record_id)).toHaveProperty("permissionError");
+      } finally {
+        vi.mocked(hasPermission).mockResolvedValue(true);
+      }
+      expect((await periodIn(contract)).reason_code).toBe("ended_contract_period_left_unbilled");
+    }, 180_000);
 
     it("never bills a period that was left unbilled", async () => {
       const contract = await seed();

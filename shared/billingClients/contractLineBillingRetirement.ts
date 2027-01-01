@@ -9,6 +9,7 @@
  * respects. Hourly and usage periods have no fee and all come back.
  */
 import type { Knex } from 'knex';
+import { holdPastEndedContractPeriods } from './endedContractHold';
 import { tenantDb } from '@alga-psa/db';
 import type { RepairRecurringServicePeriodReasonCode } from '@alga-psa/types';
 import { lockTenantBilling } from './billingMutationLock';
@@ -132,15 +133,18 @@ export async function restoreContractLineServicePeriods(
   });
   const offSince = rows.map((row) => row.offSince).sort()[0];
 
+  const revived: string[] = [];
   for (const row of rows) {
     const owed = row.start < offSince || row.end > today() || FEELESS_CHARGE_FAMILIES.includes(row.charge_family);
     const replaced = current.some((period: any) => period.schedule_key === row.schedule_key
       && toDateOnly(period.service_period_start) < row.end && toDateOnly(period.service_period_end) > row.start);
+    if (owed && !replaced) revived.push(row.record_id);
     await periods().where({ record_id: row.record_id }).update({
       source_run_key: row.runKey,
       ...(owed && !replaced ? { lifecycle_state: row.state, updated_at: new Date().toISOString() } : {}),
     });
   }
+  await holdPastEndedContractPeriods(trx, tenant, revived);
   return offSince;
 }
 

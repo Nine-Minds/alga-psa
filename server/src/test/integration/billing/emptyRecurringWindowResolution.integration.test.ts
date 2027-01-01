@@ -1440,7 +1440,84 @@ describe('Resolve empty recurring invoice windows (T001–T005)', () => {
     expect(allLinks).toHaveLength(1);
     expect((allLinks[0] as any).invoice_id).toBe(invoice.invoice_id);
   }, HOOK_TIMEOUT);
+
+  it('ended contract: the final hourly period is empty only when no approved time falls in its covered days', async () => {
+    const worked = await seedClient('hourly');
+    const idle = await seedClient('hourly');
+    const afterEnd = await seedClient('hourly');
+    for (const fixture of [worked, idle, afterEnd]) {
+      await endContracts(fixture.clientId, fixture.contractLineId, '2025-01-15');
+    }
+    await logApprovedHours(worked, '2025-01-10T10:00:00Z', 60);
+    await logApprovedHours(afterEnd, '2025-01-20T10:00:00Z', 60);
+
+    const finalWorked = await findDueCandidateForPeriod(worked.clientName, '2025-01-01');
+    expect(finalWorked).toBeDefined();
+    expect(finalWorked.canGenerate).toBe(true);
+    expect(finalWorked.noBillableActivity).not.toBe(true);
+    const refusedSkip = (await skipRecurringServicePeriod(finalWorked.members[0].recordId)) as any;
+    expect(refusedSkip.actionError).toMatch(/approved billable activity/i);
+    const billed = (await generateInvoiceForSelectionInputs([finalWorked.members[0].selectorInput])) as any;
+    expect(billed?.actionError).toBeUndefined();
+    const charges = await tenantTable(db, tenantId, 'invoices').where({ client_id: worked.clientId });
+    expect(charges).toHaveLength(1);
+    expect(Number((charges[0] as any).subtotal)).toBe(HOURLY_RATE_CENTS);
+
+    const finalIdle = await findDueCandidateForPeriod(idle.clientName, '2025-01-01');
+    expect(finalIdle.noBillableActivity).toBe(true);
+    const idlePreview = await previewInvoiceForSelectionInput(finalIdle.members[0].selectorInput);
+    expect(idlePreview).toMatchObject({ success: false, code: 'NO_BILLABLE_ACTIVITY' });
+
+    // Work logged after the contract ended is not the ended contract's to bill.
+    const finalAfterEnd = await findDueCandidateForPeriod(afterEnd.clientName, '2025-01-01');
+    const afterEndPreview = await previewInvoiceForSelectionInput(finalAfterEnd.members[0].selectorInput);
+    expect(afterEndPreview).toMatchObject({ success: false, code: 'NO_BILLABLE_ACTIVITY' });
+    expect(finalAfterEnd.noBillableActivity).toBe(true);
+    const skipped = (await skipRecurringServicePeriod(finalAfterEnd.members[0].recordId)) as any;
+    expect(skipped.actionError).toBeUndefined();
+  }, HOOK_TIMEOUT);
+
+  it('ended contract: the final usage period shows its recorded usage, and missing usage is not empty', async () => {
+    const used = await seedUsageClient({ measurementMode: 'additive' });
+    const missing = await seedUsageClient({ measurementMode: 'additive' });
+    for (const fixture of [used, missing]) {
+      await endContracts(fixture.clientId, fixture.usageLineId, '2025-01-15');
+    }
+    await tenantTable(db, tenantId, 'usage_tracking').insert({
+      tenant: tenantId,
+      usage_id: uuidv4(),
+      client_id: used.clientId,
+      service_id: used.usageServiceId,
+      contract_line_id: used.usageLineId,
+      usage_date: '2025-01-10T00:00:00Z',
+      quantity: 3,
+      invoiced: false,
+    });
+
+    const finalUsed = await findDueCandidateForPeriod(used.clientName, '2025-01-01');
+    expect(finalUsed.canGenerate).toBe(true);
+    expect(finalUsed.noBillableActivity).not.toBe(true);
+    const billed = (await generateInvoiceForSelectionInputs([finalUsed.members[0].selectorInput])) as any;
+    expect(billed?.actionError).toBeUndefined();
+    const invoices = await tenantTable(db, tenantId, 'invoices').where({ client_id: used.clientId });
+    expect(Number((invoices[0] as any).subtotal)).toBe(3 * USAGE_RATE_CENTS);
+
+    const finalMissing = await findDueCandidateForPeriod(missing.clientName, '2025-01-01');
+    expect(finalMissing.noBillableActivity).not.toBe(true);
+  }, HOOK_TIMEOUT);
+
 });
+
+/** Ends the client's assignments, as an operator setting an end date would, and rebuilds the schedule. */
+async function endContracts(clientId: string, contractLineId: string, endDate: string) {
+  await tenantTable(db, tenantId, 'client_contracts').where({ client_id: clientId }).update({ end_date: endDate });
+  await db.transaction((trx) =>
+    syncRecurringServicePeriodsForContractLine(trx, {
+      tenant: tenantId,
+      contractLineId,
+      sourceRunPrefix: 'empty-window-ended',
+    }));
+}
 
 async function ensureTenant(connection: Knex): Promise<string> {
   const existing = await tenantRows(connection).first<{ tenant: string }>('tenant');
