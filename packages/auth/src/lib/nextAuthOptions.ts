@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import "@alga-psa/auth/types/next-auth";
+import { customFetch } from "@auth/core";
 
 type NextAuthConfig = any;
 // AnalyticsEvents imported dynamically when needed to avoid circular dependency
@@ -77,10 +78,15 @@ import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfil
  * the offline `license_state` row (essentials/pro) when present, or
  * undefined in SaaS mode so the session falls back to the Stripe plan. Non-fatal
  * on any error (e.g. an un-migrated `license_state`) — returns undefined.
+ *
+ * The tenant only settles an `essentials` result: an expired license issued to
+ * another tenant must not hide Pro while this install's trial is running.
  */
-async function resolveSelfHostEffectiveTier(): Promise<string | undefined> {
+async function resolveSelfHostEffectiveTier(tenant: string): Promise<string | undefined> {
     try {
-        const selfHost = resolveSelfHostTier(await getLicenseStateRow());
+        const row = await getLicenseStateRow();
+        const selfHost = resolveSelfHostTier(row);
+        if (selfHost?.tier === 'essentials') return resolveSelfHostTier(row, tenant)?.tier;
         if (selfHost !== null) return selfHost.tier;
     } catch {
         // Non-fatal — fall through to plan-based resolution.
@@ -103,6 +109,11 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     url.port = portCandidate;
 }
 
+/** Sign-in destinations are web pages; the login form navigates to whatever this module returns. */
+function isWebUrl(url: URL): boolean {
+    return url.protocol === 'https:' || url.protocol === 'http:';
+}
+
 export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
@@ -113,7 +124,7 @@ export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: s
         return false;
     }
 
-    if (!target.pathname.startsWith('/auth/client-portal/handoff')) {
+    if (!isWebUrl(target) || !target.pathname.startsWith('/auth/client-portal/handoff')) {
         return false;
     }
 
@@ -545,6 +556,9 @@ async function computeVanityRedirect({
 
     const base = new URL(baseUrl);
     const target = new URL(url, baseUrl);
+    if (!isWebUrl(target)) {
+        return null;
+    }
 
     const userIdCandidate = token.id ?? token.sub;
     if (typeof userIdCandidate !== 'string' || userIdCandidate.length === 0) {
@@ -679,7 +693,7 @@ async function resolveSafeAuthRedirect({
 
         const base = new URL(baseUrl);
         const target = new URL(url, baseUrl);
-        if (target.origin === base.origin) {
+        if (isWebUrl(target) && target.origin === base.origin) {
             return target.toString();
         }
 
@@ -784,17 +798,29 @@ async function mapKeycloakProfile(
     });
 }
 
+// Tenant settings are untrusted: their discovery and token requests go through
+// the SSRF guard. Loaded on use so `undici` stays out of bundles that import
+// these options.
+const tenantKeycloakFetch: typeof fetch = async (input, init) => {
+    const { createOidcFetch } = await import("@alga-psa/shared/lib/net/oidcFetch");
+    return createOidcFetch()(input, init);
+};
+
 function buildKeycloakProvider(config: {
     clientId: string;
     clientSecret: string;
     url: string;
     realm: string;
+    fromTenantSettings: boolean;
 }, context?: { teamsTenantId?: string }) {
     return KeycloakProvider({
         clientId: config.clientId,
         clientSecret: config.clientSecret,
         issuer: buildKeycloakIssuer(config.url, config.realm),
         profile: (profile: Record<string, any>) => mapKeycloakProfile(profile, context),
+        // Deployment-level KEYCLOAK_* settings are operator-owned and may point
+        // to an in-cluster HTTP address, so they keep the default fetch.
+        ...(config.fromTenantSettings ? { [customFetch]: tenantKeycloakFetch } : {}),
     });
 }
 
@@ -1756,6 +1782,7 @@ async function getOAuthSecrets(context?: BuildAuthOptionsContext) {
         keycloakClientSecret: keycloakClientSecret || process.env.KEYCLOAK_CLIENT_SECRET || '',
         keycloakUrl: keycloakUrl || process.env.KEYCLOAK_URL || '',
         keycloakRealm: keycloakRealm || process.env.KEYCLOAK_REALM || '',
+        keycloakFromTenantSettings: false,
         microsoftClientId: microsoftClientId || process.env.MICROSOFT_OAUTH_CLIENT_ID || '',
         microsoftClientSecret: microsoftClientSecret || process.env.MICROSOFT_OAUTH_CLIENT_SECRET || '',
         microsoftTenantId: microsoftTenantId || process.env.MICROSOFT_OAUTH_TENANT_ID || '',
@@ -1842,6 +1869,7 @@ async function getOAuthSecrets(context?: BuildAuthOptionsContext) {
                 resolved.keycloakRealm = tenantKeycloak.realm;
                 resolved.keycloakClientId = tenantKeycloak.clientId;
                 resolved.keycloakClientSecret = tenantKeycloak.clientSecret;
+                resolved.keycloakFromTenantSettings = true;
             }
         }
     } catch (error) {
@@ -2149,6 +2177,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                     clientSecret: secrets.keycloakClientSecret,
                     url: secrets.keycloakUrl,
                     realm: secrets.keycloakRealm,
+                    fromTenantSettings: secrets.keycloakFromTenantSettings,
                 }, context),
             ]
             : []),
@@ -2435,7 +2464,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(extendedUser.tenant);
                         token.last_plan_check = Date.now();
                     } catch (error) {
                         console.error('[auth] Failed to fetch tenant subscription info:', error);
@@ -2598,7 +2627,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(token.tenant as string);
                         token.last_plan_check = now;
                     } catch (error) {
                         console.error('[auth] Failed to refresh tenant subscription info:', error);

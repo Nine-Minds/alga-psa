@@ -1,7 +1,7 @@
 // server/src/config/menuConfig.ts
 
 import type { ElementType } from 'react';
-import { TIER_FEATURES } from '@alga-psa/types';
+import { TIER_FEATURES, type PublicUserWithRoles } from '@alga-psa/types';
 import { MSP_SUBMIT_PERMISSION_KEYS } from '../lib/service-requests/mspSubmitPermissions';
 import {
   Activity,
@@ -51,6 +51,7 @@ import {
   Receipt,
   ReceiptText,
   Rocket,
+  Server,
   Settings,
   Share2,
   Shield,
@@ -77,6 +78,11 @@ export type MenuEdition = 'community' | 'enterprise';
 
 const ENTERPRISE_ONLY_EDITIONS: readonly MenuEdition[] = ['enterprise'];
 
+// Mirrors the session check for MCP provisioning. The API enforces access on every request.
+export function isInternalAdmin(user: PublicUserWithRoles | null): boolean {
+  return user?.user_type === 'internal' && user.roles?.some((role) => role.role_name?.toLowerCase() === 'admin') === true;
+}
+
 export interface MenuItem {
   name: string;
   icon: ElementType;
@@ -95,6 +101,7 @@ export interface MenuItem {
   availableEditions?: readonly MenuEdition[];
   underConstruction?: boolean;
   requiresSelfHost?: boolean;
+  requiresAdmin?: boolean;
   /** One `resource:action`, or several that must all be held. */
   requiredPermission?: string | readonly string[];
   /** Several `resource:action` keys where holding any one grants visibility. */
@@ -352,7 +359,7 @@ export const bottomMenuItems: MenuItem[] = [
 
 // Settings navigation sections - used when sidebar is in 'settings' mode
 // These correspond to the settings tabs in SettingsPage
-// LEVERAGE: pattern settings-tabs-twice — the settings tab set is defined twice (here, and in SettingsPage.tsx's allTabs builder); the two lists drift. The EE-gated 'mcp-server' tab exists there but is missing here, so it never appears in the side menu. This nav config also has no EE gating primitive (only product + tier), so a gated tab can't be expressed as data. Both lists should derive from one gated registry (cf. providerRegistry.ts requiresEnterprise).
+// LEVERAGE: pattern settings-tabs-twice — the settings tab set is defined twice (here, and in SettingsPage.tsx's allTabs builder); the two lists drift. Both lists should derive from one gated registry (cf. providerRegistry.ts requiresEnterprise).
 export const settingsNavigationSections: NavigationSection[] = [
   {
     title: 'Organization & access',
@@ -409,6 +416,14 @@ export const settingsNavigationSections: NavigationSection[] = [
       { name: 'Secrets', translationKey: 'settings.tabs.secrets', icon: KeyRound, href: '/msp/settings/secrets' },
       { name: 'Imports & exports', translationKey: 'settings.tabs.importExport', icon: Download, href: '/msp/settings/import-export' },
       { name: 'Integrations', translationKey: 'settings.tabs.integrations', icon: Plug, href: '/msp/settings/integrations' },
+      {
+        name: 'MCP server',
+        translationKey: 'settings.tabs.mcpServer',
+        icon: Server,
+        href: '/msp/settings/mcp-server',
+        requiresAdmin: true,
+        availableEditions: ENTERPRISE_ONLY_EDITIONS,
+      },
       {
         name: 'Extensions',
         translationKey: 'settings.tabs.extensions',

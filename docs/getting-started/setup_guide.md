@@ -140,7 +140,65 @@ cp .env.example server/.env
 
 Note: The system performs validation of these environment variables at startup. Missing or invalid values will prevent the system from starting.
 
+## Build a local Enterprise Edition image
 
+Run both commands from the repository root using Docker with Buildx. Use a clean checkout or a disposable copy if you need to keep existing build output. The export script replaces `server/.next` and writes package `dist` directories into the checkout.
+
+```bash
+export NEXT_PUBLIC_BASE_URL=https://psa.example.test
+export NEXT_PUBLIC_HOCUSPOCUS_URL=wss://collab.example.test
+export NEXT_PUBLIC_FORCE_FEATURE_FLAGS=example-flag:true
+
+# Compile EE and export Next.js and workspace package artifacts.
+./scripts/export-production-artifacts.sh enterprise
+
+# Package those artifacts into the runnable image and load it locally.
+docker buildx build --platform "${ALGA_IMAGE_PLATFORM:-linux/amd64}" \
+  --load -f ee/server/Dockerfile -t alga-psa-ee:local .
+```
+
+Replace the sample values with public settings for your deployment. The export script forwards only these three public variables from the shell. An exported value takes precedence over the build defaults, including when you explicitly set it to an empty string. The Docker build context excludes local `server/.env` and root `.env` files.
+
+| Setting | Default when unset |
+| --- | --- |
+| `NEXT_PUBLIC_BASE_URL` | `http://localhost:3000` from `.env.example` |
+| `NEXT_PUBLIC_HOCUSPOCUS_URL` | The browser uses the same-origin `/hocuspocus` endpoint in production. Route that path to Hocuspocus in your reverse proxy. |
+| `NEXT_PUBLIC_FORCE_FEATURE_FLAGS` | No forced flags. Use comma-separated `flag:value` pairs to set overrides. |
+
+Next.js inlines direct references to these settings during compilation. Run both stages again when changing the compiled values. Supply server settings such as `NEXTAUTH_URL` and database connection configuration at container startup. Set runtime URLs for server consumers that read them, even when you also set a public build value. Recreate the container to apply runtime configuration changes.
+
+Generate or provision secrets on the deployment host as described above. The EE Compose configuration mounts secret files under `/run/secrets`. For other deployments, use the same mount paths or configure the supported runtime secret providers. Make files readable by the container user (UID `1000`). Reserve build arguments for public settings and keep credentials out of the build context. The two `.env` files in the image come from the tracked `.env.example` template.
+
+Inspect the image without starting the application or mounting secrets:
+
+```bash
+bash scripts/tests/ee-image-secrets.test.sh alga-psa-ee:local
+docker image inspect --format 'user={{.Config.User}} layers={{len .RootFS.Layers}}' alga-psa-ee:local
+docker run --rm --network none --read-only --entrypoint /bin/sh alga-psa-ee:local \
+  -c 'find /app -name ".env*" -print'
+```
+
+The guard checks that `/app/secrets` is absent. The other commands show the runtime user, layer count and environment file paths without printing configuration values. Expect the two template copies at `/app/.env` and `/app/server/.env`. Examine any additional paths before distributing the image. Keep raw image configuration, history and layer exports restricted when investigating a suspect image because they may contain values from earlier builds.
+
+### Investigate older BuildKit caches
+
+`docker buildx build --no-cache` bypasses cached build steps for that invocation. A clean rebuild requires bypassing the cache during artifact compilation as well as packaging. Running the packaging stage with `--no-cache` still uses the `.next` and `dist` files already present in the checkout. A rebuild does not erase retained build records, layers or cache exports. You can also run both commands with `BUILDX_BUILDER` set to a fresh dedicated builder to avoid reusing historical local cache records.
+
+Identify the builder used for the suspect build and inspect its cache before deciding what to remove:
+
+```bash
+docker buildx ls
+docker buildx du --builder "$builder" --verbose
+```
+
+Set `builder` to the builder name from the list. On a builder you administer, preview and prune a specific reclaimable record by its cache ID:
+
+```bash
+docker buildx du --builder "$builder" --filter "id=$cache_id"
+docker buildx prune --builder "$builder" --filter "id=$cache_id"
+```
+
+Set `cache_id` from the inspection output. Related records can retain the same data. If you need to retire a disposable builder's entire cache, coordinate removal with its owner. Pruning a shared builder can evict other projects' layers and slow or disrupt their builds. Check separately for exported caches, published images, local archives and build logs. Builder pruning does not remove those copies. If a real credential may have reached any of them, rotate or revoke it and follow your incident retention and cleanup procedures.
 
 ## Docker Compose Configuration
 

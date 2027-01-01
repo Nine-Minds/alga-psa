@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BentoBoardSlotContext } from './BentoTile';
 import ViewSwitcher from '../ViewSwitcher';
+import { cn } from '../../lib/utils';
 
 /**
  * One side tile on a bento board. Tiles declare *what* they are (which side
@@ -40,9 +41,11 @@ interface BentoBoardProps {
   narrowTabs?: { main: string; side: string };
   /** Heading over the shelf of sections that currently have nothing in them. */
   emptyShelfLabel?: string;
-  /** Board widths (px) at which the medium and wide tiers start. */
-  breakpoints?: { medium: number; wide: number };
 }
+
+/** Board widths (px) at which the medium and wide tiers start; one rule for every record page. */
+const MEDIUM_WIDTH = 760;
+const WIDE_WIDTH = 1440;
 
 /**
  * Last measured tier per board id. The first render can't measure, and a tier
@@ -51,16 +54,37 @@ interface BentoBoardProps {
  */
 const lastTierByBoard = new Map<string, BentoBoardTier>();
 
-function tierFor(width: number, bp: { medium: number; wide: number }): BentoBoardTier {
-  if (width >= bp.wide) return 'wide';
-  if (width >= bp.medium) return 'medium';
+function tierFor(width: number, hasBothSides: boolean): BentoBoardTier {
+  if (width >= WIDE_WIDTH && hasBothSides) return 'wide';
+  if (width >= MEDIUM_WIDTH) return 'medium';
   return 'narrow';
+}
+
+// A side column stays in view while the page scrolls and is never taller than the page's scroll area
+// (`--bento-side-max`, set by the board): what does not fit scrolls inside it. A column of one tile
+// hands its height to that tile, so the tile keeps its heading and only its list scrolls.
+const SIDE_COLUMN =
+  'sticky top-page-top max-h-[var(--bento-side-max,none)] overflow-y-auto overflow-x-hidden [scrollbar-width:thin] print:static print:max-h-none print:overflow-visible';
+const SIDE_COLUMN_OF_ONE_TILE =
+  'sticky top-page-top max-h-[var(--bento-side-max,none)] !flex-col !flex-nowrap [&>div]:flex [&>div]:min-h-0 [&>div]:flex-col [&>div>*]:flex [&>div>*]:min-h-0 [&>div>*]:flex-col [&>div>*>section]:min-h-0 [&>div>*>section]:overflow-y-auto print:static print:max-h-none';
+
+function scrollAreaOf(element: HTMLElement): HTMLElement | null {
+  let parent = element.parentElement;
+  while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+  return parent;
 }
 
 /** Id of the wrapper the board scrolls to and focuses when a section is opened. */
 function slotElementId(boardId: string, tileKey: string) {
   return `${boardId}-slot-${tileKey}`;
 }
+
+// The column's row gap is one block. A label belongs to the card under it and rows of chips to each
+// other, so both take back the part of the gap they do not need: label to card `group-label`, row of
+// chips to row of chips 6px.
+const EYEBROW_TO_CARD = 'mb-[calc(var(--ui-space-group-label)-var(--ui-space-block))]';
+const EYEBROW_TO_CHIPS = 'mb-[calc(var(--ui-space-group-label)-6px)]';
+const CHIP_ROW = 'mt-[calc(6px-var(--ui-space-block))]';
 
 function Column({
   boardId,
@@ -70,6 +94,7 @@ function Column({
   onSlotEmpty,
   onSlotOpen,
   emptyLabel,
+  side,
 }: {
   boardId: string;
   tiles: BentoBoardTile[];
@@ -78,6 +103,8 @@ function Column({
   onSlotEmpty: (key: string, isEmpty: boolean) => void;
   onSlotOpen: (key: string) => void;
   emptyLabel?: string;
+  /** Beside the main column, not above or below it. */
+  side?: boolean;
 }) {
   // One flex parent with CSS `order`, so moving a tile between the live list
   // and the empty shelf never remounts it (which would refetch and flicker).
@@ -97,20 +124,22 @@ function Column({
   }
   return (
     // Wrapping flex: live tiles and headings take the full row; shelved
-    // sections flow as a row of chips.
-    <div className="min-w-0 flex flex-wrap gap-x-2 gap-y-4 [&>*]:min-w-0">
-      {eyebrows.map((eyebrow, index) => (
+    // sections flow as a row of chips. A column whose slots are all empty takes no room.
+    <div className={cn(
+      'min-w-0 flex flex-wrap gap-x-1.5 gap-y-block [&>*]:min-w-0 [&:not(:has(>div:not(:empty)))]:hidden',
+      side && (tiles.length === 1 && eyebrows.length === 0 ? SIDE_COLUMN_OF_ONE_TILE : SIDE_COLUMN),
+    )}>
+      {eyebrows.map((eyebrow) => (
         <h3
           key={eyebrow.key}
           style={{ order: eyebrow.order }}
-          // Pulled toward the section it labels (closer to its cards than cards are to each other).
-          className={`basis-full -mb-2 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1 ${index > 0 ? 'pt-3' : ''}`}
+          className={`basis-full ${EYEBROW_TO_CARD} text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1`}
         >
           {eyebrow.label}
         </h3>
       ))}
       {shelfIndex > 0 && emptyLabel ? (
-        <h3 style={{ order: 9999 }} className="basis-full -mb-2 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1 pt-2">
+        <h3 style={{ order: 9999 }} className={`basis-full ${EYEBROW_TO_CHIPS} text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] px-1`}>
           {emptyLabel}
         </h3>
       ) : null}
@@ -121,7 +150,7 @@ function Column({
           // Programmatic focus target when the board opens this section; never in the tab order.
           tabIndex={-1}
           style={{ order: order.get(tile.key) }}
-          className={empty.has(tile.key) ? '-mt-2' : 'basis-full'}
+          className={empty.has(tile.key) ? CHIP_ROW : 'basis-full empty:hidden'}
         >
           <BentoBoardSlot tileKey={tile.key} shelved={empty.has(tile.key)} onSlotEmpty={onSlotEmpty} onSlotOpen={onSlotOpen}>
             {tile.node}
@@ -155,20 +184,21 @@ function BentoBoardSlot({
  * Responsive main-plus-rails layout, measured against the board's own width
  * (not the viewport), so app chrome and drawers never squeeze three columns.
  *
- * - wide: start rail | main | end rail
+ * - wide: start rail | main | end rail; a board with tiles on one side only stays medium
  * - medium: main | one rail holding every tile in rank order
  * - narrow: pinned tiles, then main, then the rest, in rank order
  */
-export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narrowTabs, breakpoints = { medium: 760, wide: 1180 } }: BentoBoardProps) {
+export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narrowTabs }: BentoBoardProps) {
   const [narrowPane, setNarrowPane] = useState<'main' | 'side'>('main');
   const ref = useRef<HTMLDivElement>(null);
-  const [tier, setTier] = useState<BentoBoardTier>(() => lastTierByBoard.get(id) ?? 'wide');
+  const hasBothSides = tiles.some((tile) => tile.zone === 'start') && tiles.some((tile) => tile.zone === 'end');
+  const [tier, setTier] = useState<BentoBoardTier>(() => lastTierByBoard.get(id) ?? (hasBothSides ? 'wide' : 'medium'));
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const update = () => {
-      const next = tierFor(el.getBoundingClientRect().width, breakpoints);
+      const next = tierFor(el.getBoundingClientRect().width, hasBothSides);
       lastTierByBoard.set(id, next);
       setTier(next);
     };
@@ -178,7 +208,18 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [id, breakpoints.medium, breakpoints.wide]);
+  }, [id, hasBothSides]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const scrollArea = el && scrollAreaOf(el);
+    if (!scrollArea || typeof ResizeObserver === 'undefined') return;
+    const update = () => el.style.setProperty('--bento-side-max', `calc(${scrollArea.clientHeight}px - var(--ui-space-page-top) - var(--ui-space-page-edge))`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(scrollArea);
+    return () => observer.disconnect();
+  }, []);
 
   const [empty, setEmpty] = useState<Set<string>>(() => new Set());
   const onSlotEmpty = useCallback((key: string, isEmpty: boolean) => {
@@ -221,22 +262,22 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
   let body: React.ReactNode;
   if (tier === 'wide') {
     body = (
-      <div className="grid gap-4 items-start grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(260px,1fr)]">
-        <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'start')} />
+      <div className="grid gap-block items-start grid-cols-[minmax(260px,1fr)_minmax(0,2fr)_minmax(260px,1fr)]">
+        <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'start')} side />
         <div className="min-w-0">{main}</div>
-        <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'end')} />
+        <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => tile.zone === 'end')} side />
       </div>
     );
   } else if (tier === 'medium') {
     body = (
-      <div className="grid gap-4 items-start grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+      <div className="grid gap-block items-start grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <div className="min-w-0">{main}</div>
-        <Column {...columnProps} labels={labels} tiles={ranked} />
+        <Column {...columnProps} labels={labels} tiles={ranked} side />
       </div>
     );
   } else if (narrowTabs) {
     body = (
-      <div className="space-y-3">
+      <div className="flex flex-col gap-head">
         <Column {...columnProps} emptyLabel={undefined} tiles={byRank.filter((tile) => tile.pinned)} />
         <ViewSwitcher<'main' | 'side'>
           currentView={narrowPane}
@@ -256,7 +297,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     );
   } else {
     body = (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-block">
         <Column {...columnProps} emptyLabel={undefined} tiles={byRank.filter((tile) => tile.pinned)} />
         <div className="min-w-0">{main}</div>
         <Column {...columnProps} labels={labels} tiles={ranked.filter((tile) => !tile.pinned)} />

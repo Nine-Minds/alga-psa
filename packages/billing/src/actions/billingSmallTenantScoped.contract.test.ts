@@ -90,8 +90,9 @@ describe('low-risk billing tenant-scoped query contract', () => {
     const quoteDocumentTemplates = readSource('packages/billing/src/actions/quoteDocumentTemplates.ts');
     expect(quoteDocumentTemplates).toContain("tenantScopedTable(trx, tenant, 'quote_document_templates')");
 
-    const serviceActions = readSource('packages/billing/src/actions/serviceActions.ts');
-    expect(serviceActions).toContain("tenantDb(trx, tenant).table('service_rate_tiers')");
+    const catalogDelete = readSource('shared/billingClients/services.ts');
+    expect(catalogDelete).toContain('const db = tenantDb(trx, tenant);');
+    expect(catalogDelete).toContain("db.table('service_catalog').where({ service_id: canonicalId }).del()");
 
     expect(contractPricingSchedules).toContain("tenantDb(knex, tenant).table('contracts')");
     expect(contractPricingSchedules).toContain("db.table<IContractPricingSchedule>('contract_pricing_schedules')");

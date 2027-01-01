@@ -23,6 +23,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import {
   applyTestEnvDefaults,
   createTenantAndLogin,
@@ -64,9 +65,9 @@ async function seedPortalUser(
     full_name: `${name} Portal`,
     email,
     is_inactive: false,
-    ...(extra.groupId ? { portal_visibility_group_id: extra.groupId } : {}),
     ...(extra.managerContactId ? { manager_contact_id: extra.managerContactId } : {}),
   });
+  if (extra.groupId) await setContactGroups(db, tenantId, contactId, extra.groupId);
   await table(db, tenantId, 'users').insert({
     tenant: tenantId,
     user_id: userId,

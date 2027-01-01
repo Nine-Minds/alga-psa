@@ -168,8 +168,12 @@ describe('classifyCippTokenFailure', () => {
   });
 
   it('classifies an unrecognised failure generically', () => {
-    const error = classifyCippTokenFailure({ httpStatus: 500, body: null });
+    const error = classifyCippTokenFailure({
+      httpStatus: 500,
+      body: { error: 'provider-secret', error_codes: ['another-secret'] },
+    });
     expect(error.code).toBe('token-mint-failed');
     expect(error.category).toBe('other');
+    expect(error.message).not.toMatch(/provider-secret|another-secret/);
   });
 });

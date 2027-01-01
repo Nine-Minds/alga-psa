@@ -188,6 +188,7 @@ async function ticketScope(query: Knex.QueryBuilder, conn: Knex.Transaction, ten
     applyTicketVisibilityFilter(query, visibility, {
       boardColumn: `${alias}.board_id`,
       contactColumn: `${alias}.contact_name_id`,
+      contactGroupColumn: `${alias}.contact_group_id`,
     });
   } catch {
     // Visibility metadata failures must narrow search to no tickets.

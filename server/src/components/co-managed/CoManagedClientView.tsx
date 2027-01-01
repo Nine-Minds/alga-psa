@@ -49,10 +49,10 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
   const needsRecovery = Boolean(selected && !selected.ended &&
     (selected.canRetry || selected.canCancel || ['queued', 'provisioning', 'failed', 'cleanup_requested', 'pending_acceptance'].includes(selected.state)));
   return (
-    <div id={`${idPrefix}-view`} className="space-y-4">
+    <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="space-y-3 pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="space-y-field pt-card-y">
+        <div className="flex flex-wrap items-center justify-between gap-field">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">
@@ -73,7 +73,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               </p>
             )}
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             {(hasLiveRelationship || hasRetainedRelationship) && (view.selectionRequired ? view.relationships.length > 0 : view.relationships.length > 1) && (
               <div className="min-w-64">
                 <CustomSelect
@@ -96,7 +96,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
           </div>
         </div>
         {selected && (
-          <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+          <dl className="grid gap-field sm:grid-cols-2 text-sm">
             <div>
               <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</dt>
               <dd className="font-medium">
@@ -144,7 +144,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
       {selected && needsRecovery && (
         <Card aria-labelledby={`${idPrefix}-recovery-title`}>
           <CardHeader><CardTitle id={`${idPrefix}-recovery-title`}>{t('coManaged.client.progress', { defaultValue: 'Setup progress' })}</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-block">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {selected.state === 'pending_acceptance'
                 ? t('coManaged.client.awaitingAcceptance', { defaultValue: 'The customer administrator must accept before access is granted.' })

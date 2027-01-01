@@ -105,6 +105,8 @@ export async function createApplianceLicenseCheckout(
   const isSubscription = transport !== 'airgap-annual';
   const baseUrl = getAppBaseUrl();
 
+  // One session per submission: a repeated attempt gets the first session back (Stripe keeps
+  // idempotency keys for about 24 hours).
   const checkoutSession = await stripe.checkout.sessions.create({
     mode: isSubscription ? 'subscription' : 'payment',
     line_items: [{ price: priceId, quantity: seats }],
@@ -121,7 +123,7 @@ export async function createApplianceLicenseCheckout(
       seats: String(seats),
       transport,
     },
-  });
+  }, { idempotencyKey: `service-request:${submissionId}` });
 
   if (!checkoutSession.url) {
     throw new Error('Stripe did not return a checkout URL');

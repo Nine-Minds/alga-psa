@@ -103,7 +103,7 @@ vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
         clientId: 'client-1',
         clientName: 'Acme',
         authoredFrequency: 'semi-annually',
-        clientBillingCycle: 'bi-weekly',
+        billingCycle: 'bi-weekly',
         currencyCode: 'EUR',
         periodCents: 90000,
         billedMonthlyCents: 195000,
@@ -197,8 +197,8 @@ describe('client-cadence frequency copy in German', () => {
     );
     const text = container.textContent ?? '';
     // The shared English sentence must not reach the screen.
-    expect(text).not.toContain('This line invoices on the client billing schedule');
-    expect(text).toContain('Diese Position wird nach dem Kundenabrechnungsplan');
+    expect(text).not.toContain("This line's billing cycle is");
+    expect(text).toContain('Der Abrechnungszyklus dieser Position ist monatlich');
     expect(text).toContain('vierteljährlich');
     expectNoEnglishCadenceName(text);
   });
@@ -224,7 +224,7 @@ describe('client-cadence frequency copy in German', () => {
   it('names the cycle in German in the wizard recurring preview', () => {
     render(<RecurringPreviewProbe cycle="monthly" />);
     const text = screen.getByTestId('preview-summary').textContent ?? '';
-    expect(text).toContain('folgen dem Kundenabrechnungsplan (monatlich)');
+    expect(text).toContain('folgen dem Abrechnungszyklus der Position (monatlich)');
     expect(text).toContain('einmal pro monatlich Zeitraum');
     expectNoEnglishCadenceName(text);
   });

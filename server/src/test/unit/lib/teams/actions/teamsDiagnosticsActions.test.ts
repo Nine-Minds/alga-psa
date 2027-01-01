@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => {
     conversationReferences: [] as Array<Record<string, unknown>>,
     accountLinks: [] as Array<{ provider: string; provider_account_id: string | null }>,
     deliveries: [] as Array<Record<string, unknown>>,
+    onlineMeetings: [] as Array<Record<string, unknown>>,
     isBotConfigured: true,
     botCredentialSource: 'env' as 'env' | 'profile',
     botCredentials: { appId: 'client-1', tenantId: 'bot-tenant-1', password: 'bot-secret' },
@@ -123,7 +124,30 @@ const hoisted = vi.hoisted(() => {
     return chain;
   }
 
+  function buildOnlineMeetingQuery() {
+    const predicates: Array<(row: Record<string, unknown>) => boolean> = [];
+    const chain: any = {
+      where: (criteria: Record<string, unknown>) => {
+        predicates.push((row) => Object.entries(criteria).every(([key, value]) => row[key] === value));
+        return chain;
+      },
+      whereIn: (column: string, values: unknown[]) => {
+        predicates.push((row) => values.includes(row[column]));
+        return chain;
+      },
+      andWhere: (column: string, _operator: '>=', value: Date) => {
+        predicates.push((row) => Boolean(row[column]) && new Date(String(row[column])) >= value);
+        return chain;
+      },
+      orderBy: () => chain,
+      limit: () => chain,
+      select: async () => state.onlineMeetings.filter((row) => predicates.every((matches) => matches(row))),
+    };
+    return chain;
+  }
+
   const knex: any = (table: string) => {
+    if (table === 'online_meetings') return buildOnlineMeetingQuery();
     if (table === 'teams_integrations') return buildIntegrationQuery();
     if (table === 'microsoft_profiles') return buildProfileQuery();
     if (table === 'teams_conversation_references') return buildConversationReferenceQuery();
@@ -328,6 +352,7 @@ function resetTeamsState() {
     hoisted.state.profiles.length = 0;
     hoisted.state.conversationReferences.length = 0;
     hoisted.state.accountLinks.length = 0;
+    hoisted.state.onlineMeetings.length = 0;
     hoisted.state.deliveries.length = 0;
     hoisted.state.isBotConfigured = true;
     hoisted.state.botCredentialSource = 'env';
@@ -636,6 +661,68 @@ describe('Teams diagnostics report action', () => {
         ],
         exchangeMailboxScopingRequired: true,
       },
+    });
+  });
+
+  describe('recent recording and transcript refusals', () => {
+    const fetchedMeeting = (error_code: string | null, hoursAgo: number, overrides: Record<string, unknown> = {}) => {
+      hoisted.state.onlineMeetings.push({
+        tenant: TENANT,
+        provider: 'teams',
+        status: 'recording_pending',
+        error_code,
+        last_fetch_at: new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString(),
+        ...overrides,
+      });
+    };
+    const recordingStep = async () => {
+      const report = await diagnose();
+      return { report, step: report.steps.find((step) => step.id === 'recording_permissions')! };
+    };
+
+    beforeEach(() => {
+      activeIntegration();
+      readyProfile();
+    });
+
+    it('names the Microsoft setting that is off and where to change it', async () => {
+      fetchedMeeting('transcript_access_disabled', 3);
+      fetchedMeeting('transcript_access_disabled', 1);
+
+      const { report, step } = await recordingStep();
+
+      expect(step.status).toBe('warn');
+      expect(step.detail).toContain('"Microsoft Graph access" is turned off in the Teams admin center');
+      expect(step.data).toMatchObject({ reason: 'transcript_access_disabled', affectedMeetings: 2 });
+      expect(report.recommendations).toContain(
+        'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".',
+      );
+      // Never Microsoft's raw answer.
+      expect(JSON.stringify(report)).not.toContain('GraphAccessToTranscriptsDisabled');
+    });
+
+    it('names the speaker attribution setting when transcripts arrive without names', async () => {
+      fetchedMeeting('transcript_without_speaker_names', 1, { status: 'recording_ready' });
+
+      const { report, step } = await recordingStep();
+
+      expect(step.data).toMatchObject({ reason: 'speaker_attribution_disabled', affectedMeetings: 1 });
+      expect(report.recommendations.some((text) => text.includes('"Include speaker attribution"'))).toBe(true);
+    });
+
+    it('passes again after a later meeting was fetched without a refusal', async () => {
+      fetchedMeeting('transcript_access_disabled', 5);
+      fetchedMeeting(null, 1, { status: 'recording_ready' });
+
+      expect((await recordingStep()).step.status).toBe('pass');
+    });
+
+    it('ignores old refusals, other tenants and cancelled meetings', async () => {
+      fetchedMeeting('transcript_access_disabled', 8 * 24);
+      fetchedMeeting('transcript_access_disabled', 1, { tenant: 'other-tenant' });
+      fetchedMeeting('transcript_access_disabled', 1, { status: 'cancelled' });
+
+      expect((await recordingStep()).step.status).toBe('pass');
     });
   });
 

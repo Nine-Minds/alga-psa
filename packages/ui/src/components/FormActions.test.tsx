@@ -32,6 +32,15 @@ describe('FormActions', () => {
     expect(names()).toEqual(['Save changes']);
   });
 
+  it('puts other ways to finish at the far left, away from Cancel', () => {
+    render(
+      <FormActions id="client" mode="create" onCancel={vi.fn()} onSave={vi.fn()} extra={<button>Save and open</button>} />,
+    );
+    expect(names()).toEqual(['Save and open', 'Cancel', 'Save']);
+    expect(button('Save and open').parentElement?.className).toContain('mr-auto');
+    expect(button('Cancel').parentElement?.className).toContain('flex-wrap');
+  });
+
   it('puts extra buttons first, then Cancel, then the primary button', () => {
     render(
       <FormActions id="client" mode="edit" onCancel={vi.fn()} onSave={vi.fn()}>

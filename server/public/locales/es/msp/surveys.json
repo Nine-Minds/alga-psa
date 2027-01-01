@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Encuestas de satisfacción del cliente",
-    "description": "Supervise la calidad de las respuestas, analice las tendencias de satisfacción y haga seguimiento de los comentarios.",
-    "badge": "Información de satisfacción",
     "nav": {
       "dashboard": "Panel",
       "responses": "Respuestas",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Todas las plantillas",
-        "allTechnicians": "Todos los técnicos",
-        "allClients": "Todos los clientes"
+        "allTechnicians": "Todos los técnicos"
       },
       "actions": {
-        "apply": "Aplicar",
         "reset": "Restablecer"
       }
     },
     "page": {
-      "filterTitle": "Filtrar respuestas",
       "loading": "Actualizando respuestas...",
       "error": "No se pudieron cargar las respuestas de la encuesta. Inténtelo de nuevo.",
       "pageSizeOptions": {

@@ -120,6 +120,18 @@ export async function readRmmIntegrationStatuses(
 }
 
 /**
+ * Providers whose authorization has expired or was rejected, so that sync is skipped until someone
+ * reconnects. The same condition as the health banner (integrationHealthActions). Apart from
+ * RmmIntegrationStatus, because the v1 API returns that shape as it is.
+ */
+export async function readRmmReconnectRequired(knex: Knex, tenant: string): Promise<string[]> {
+  return tenantDb(knex, tenant)
+    .table('rmm_integrations')
+    .whereRaw(`settings->'tokenLifecycle'->>'status' = 'reconnect_required'`)
+    .pluck('provider');
+}
+
+/**
  * Turn the recurring device sync on or off for one integration, and set its
  * cadence.
  *

@@ -37,12 +37,6 @@ vi.mock('../models/projectTask', () => ({ default: {
     return { ...state.task };
   },
   getChecklistItems: async () => state.checklist.map((item) => ({ ...item })),
-  deleteChecklistItems: async () => { state.writes.push('checklist-delete'); state.checklist = []; },
-  addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
-    state.writes.push('checklist-add');
-    state.persistedChecklistTaskIds.push(taskId);
-    state.checklist.push({ ...input } as typeof state.checklist[number]);
-  },
 } }));
 vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
   createProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, input: { phaseId: string; data: Record<string, unknown> }, options: { beforeInsert: (row: Record<string, unknown>) => Promise<void> }) => {
@@ -66,6 +60,16 @@ vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
     return { ...state.task };
   },
   deleteProjectTasks: async () => { state.writes.push('task-delete'); },
+  saveProjectTaskChecklist: async (_trx: unknown, _tenant: string, _actor: unknown, { taskId, items }: { taskId: string; items: typeof state.checklist }) => {
+    state.writes.push('checklist-save');
+    state.persistedChecklistTaskIds.push(taskId);
+    state.checklist = items.map((item) => ({ ...item }));
+  },
+  addProjectTaskChecklistItems: async (_trx: unknown, _tenant: string, _actor: unknown, { taskId, items }: { taskId: string; items: typeof state.checklist }) => {
+    state.writes.push('checklist-add');
+    state.persistedChecklistTaskIds.push(taskId);
+    state.checklist.push(...items);
+  },
 }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
@@ -154,7 +158,12 @@ describe('task mutations enforce effective project update authorization before p
     await updateTaskWithChecklist('task1', { task_name: 'after', checklist_items: [] } as any);
     expect(state.task.task_name).toBe('after');
     expect(state.checklist).toEqual([]);
-    expect(state.writes).toContain('checklist-delete');
+    expect(state.writes).toContain('checklist-save');
+  });
+
+  it('updateTaskWithChecklist passes the stored item ids on, so the items can keep them', async () => {
+    await updateTaskWithChecklist('task1', { checklist_items: [{ ...item('kept'), checklist_item_id: 'item1' }, item('new')] } as any);
+    expect(state.checklist).toEqual([{ ...item('kept'), checklist_item_id: 'item1' }, item('new')]);
   });
 
   it('updateTaskWithChecklist leaves checklist rows untouched when checklist_items is omitted', async () => {
