@@ -1853,7 +1853,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
                 documents,
-                gridColumns: 3,
                 userId: currentUser.user_id,
                 entityId: client.client_id,
                 entityType: 'client',

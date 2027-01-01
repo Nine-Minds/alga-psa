@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, LayoutGrid, List } from 'lucide-react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IOpportunityDashboardSnapshot, IWorkQueue } from '@alga-psa/types';
@@ -142,7 +143,7 @@ export function WorkQueue({
               id="opportunities-queue-do-today"
               label={t('opportunities.queue.doToday', 'Do today')}
             >
-              <div className="grid grid-cols-1 gap-block md:grid-cols-2 xl:grid-cols-3">
+              <CardColumns>
                 {queue.do_today.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -153,7 +154,7 @@ export function WorkQueue({
                     primaryOverride={draftOverride(item.opportunity_id, item.days_overdue)}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
 
@@ -162,7 +163,7 @@ export function WorkQueue({
               id="opportunities-queue-going-quiet"
               label={t('opportunities.queue.goingQuiet', 'Going quiet')}
             >
-              <div className="grid grid-cols-1 gap-block md:grid-cols-2 xl:grid-cols-3">
+              <CardColumns>
                 {queue.going_quiet.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -173,7 +174,7 @@ export function WorkQueue({
                     onMarkLost={onMarkLost}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
 
@@ -183,7 +184,7 @@ export function WorkQueue({
               label={t('opportunities.queue.moneyFound', 'Money found')}
               subtitle={t('opportunities.queue.moneyFoundSource', 'from billing, contracts, and assets')}
             >
-              <div className="grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-3">
+              <CardColumns>
                 {queue.money_found.map((item) => (
                   <MoneyFoundCard
                     key={item.suggestion_id}
@@ -194,7 +195,7 @@ export function WorkQueue({
                     onViewEvidence={onViewSuggestionEvidence}
                   />
                 ))}
-              </div>
+              </CardColumns>
             </QueueSection>
           ) : null}
         </>

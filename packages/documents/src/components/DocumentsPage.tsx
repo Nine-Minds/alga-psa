@@ -293,7 +293,6 @@ export default function DocumentsPage() {
             <Documents
               id='documents'
               documents={[]}
-              gridColumns={3}
               userId={currentUserId}
               searchTermFromParent={filterInputs.searchTerm}
               filters={filterInputs}

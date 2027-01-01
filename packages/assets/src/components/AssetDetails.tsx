@@ -721,7 +721,6 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           {renderDocuments({
             id: 'documents',
             documents: [],
-            gridColumns: 3,
             userId: asset.tenant,
             entityId: asset.asset_id,
             entityType: 'asset',

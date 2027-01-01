@@ -15,6 +15,7 @@ import {
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { DEFAULT_CARD_PAGE_SIZE, toCardPageSize } from '@alga-psa/ui/lib/cardPageSizes';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -87,9 +88,7 @@ import {
   COMPANY_VIEW_MODE_SETTING,
   CLIENTS_GRID_PAGE_SIZE_SETTING,
   CLIENTS_LIST_PAGE_SIZE_SETTING,
-  DEFAULT_CLIENTS_GRID_PAGE_SIZE,
   DEFAULT_CLIENTS_LIST_PAGE_SIZE,
-  toClientsGridPageSize,
 } from '../../lib/clientListPreferences';
 
 type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
@@ -444,7 +443,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   } = useUserPreference<number>(
     CLIENTS_GRID_PAGE_SIZE_SETTING,
     {
-      defaultValue: DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+      defaultValue: DEFAULT_CARD_PAGE_SIZE,
       userId: initial?.userId,
       initialServerValue: initial?.gridPageSize,
       localStorageKey: CLIENTS_GRID_PAGE_SIZE_SETTING,
@@ -468,7 +467,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   );
 
   // Current page size based on view mode
-  const pageSize = viewMode === 'grid' ? toClientsGridPageSize(storedGridPageSize) : listPageSize;
+  const pageSize = viewMode === 'grid' ? toCardPageSize(storedGridPageSize) : listPageSize;
   const areClientPreferencesLoading = isViewModeLoading || isGridPageSizeLoading || isListPageSizeLoading;
 
   const [selectedClients, setSelectedClients] = useState<string[]>([]);

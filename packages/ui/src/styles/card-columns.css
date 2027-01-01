@@ -4,8 +4,8 @@
 
 .card-columns { --card-columns: 1; }
 @media (min-width: 768px) { .card-columns { --card-columns: 2; } }
-@media (min-width: 1024px) { .card-columns { --card-columns: 3; } }
-@media (min-width: 1280px) { .card-columns { --card-columns: 4; } }
+@media (min-width: 1024px) { .card-columns:not(.card-columns-wide) { --card-columns: 3; } }
+@media (min-width: 1280px) { .card-columns:not(.card-columns-wide) { --card-columns: 4; } }
 
 /* Browsers with neither feature below (Firefox): the same columns and order, but every
    row is as tall as its tallest card. */
@@ -52,17 +52,22 @@
     .card-columns > div > :nth-child(2) { break-before: column; }
     .card-columns > div > :nth-child(n + 3) { margin-top: var(--ui-space-block); }
   }
+  @media (min-width: 1024px) {
+    .card-columns-wide > div > :nth-child(2n) { order: 1; }
+    .card-columns-wide > div > :nth-child(2) { break-before: column; }
+    .card-columns-wide > div > :nth-child(n + 3) { margin-top: var(--ui-space-block); }
+  }
   @media (min-width: 1024px) and (max-width: 1279.98px) {
-    .card-columns > div > :nth-child(3n + 2) { order: 1; }
-    .card-columns > div > :nth-child(3n) { order: 2; }
-    .card-columns > div > :nth-child(-n + 3):nth-child(n + 2) { break-before: column; }
-    .card-columns > div > :nth-child(n + 4) { margin-top: var(--ui-space-block); }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(3n + 2) { order: 1; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(3n) { order: 2; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(-n + 3):nth-child(n + 2) { break-before: column; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(n + 4) { margin-top: var(--ui-space-block); }
   }
   @media (min-width: 1280px) {
-    .card-columns > div > :nth-child(4n + 2) { order: 1; }
-    .card-columns > div > :nth-child(4n + 3) { order: 2; }
-    .card-columns > div > :nth-child(4n) { order: 3; }
-    .card-columns > div > :nth-child(-n + 4):nth-child(n + 2) { break-before: column; }
-    .card-columns > div > :nth-child(n + 5) { margin-top: var(--ui-space-block); }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(4n + 2) { order: 1; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(4n + 3) { order: 2; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(4n) { order: 3; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(-n + 4):nth-child(n + 2) { break-before: column; }
+    .card-columns:not(.card-columns-wide) > div > :nth-child(n + 5) { margin-top: var(--ui-space-block); }
   }
 }

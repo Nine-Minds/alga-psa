@@ -1,6 +1,7 @@
 'use client';
 
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -63,24 +64,18 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
  * DocumentsGridSkeleton - A skeleton loading component for the documents grid
  */
 export function DocumentsGridSkeleton({
-  count = 6,
-  gridColumns = 3
+  count = 6
 }: {
-  count?: number,
-  gridColumns?: 3 | 4
+  count?: number
 }): React.JSX.Element {
-  const gridColumnsClass = gridColumns === 4
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
-
   return (
-    <div className={`grid ${gridColumnsClass} gap-block`}>
+    <CardColumns>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={`skeleton-${index}`} className="h-full">
+        <div key={`skeleton-${index}`}>
           <DocumentSkeletonCard id={`document-skeleton-${index}`} />
         </div>
       ))}
-    </div>
+    </CardColumns>
   );
 }
 

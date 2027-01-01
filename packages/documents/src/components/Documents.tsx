@@ -13,6 +13,8 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
+import { CARD_PAGE_SIZES, DEFAULT_CARD_PAGE_SIZE, toCardPageSize } from '@alga-psa/ui/lib/cardPageSizes';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -113,7 +115,6 @@ interface DocumentsProps {
   onDocumentClosed?: () => void;
   id?: string;
   documents: IDocument[];
-  gridColumns?: 3 | 4;
   userId: string;
   searchTermFromParent?: string;
   entityId?: string;
@@ -144,7 +145,6 @@ const Documents = ({
   onDocumentClosed,
   id = 'documents',
   documents: initialDocuments,
-  gridColumns,
   userId,
   entityId,
   entityType,
@@ -251,7 +251,7 @@ const Documents = ({
   } = useUserPreference<number>(
     DOCUMENT_GRID_PAGE_SIZE_SETTING,
     {
-      defaultValue: 9,
+      defaultValue: DEFAULT_CARD_PAGE_SIZE,
       localStorageKey: DOCUMENT_GRID_PAGE_SIZE_SETTING,
       debounceMs: 300,
       userId,
@@ -276,7 +276,7 @@ const Documents = ({
   // In folder mode, use preferences; in entity mode, use defaults
   const viewMode = inFolderMode ? folderViewMode : 'grid';
   const setViewMode = setFolderViewMode;
-  const gridPageSize = inFolderMode ? folderGridPageSize : 9;
+  const gridPageSize = inFolderMode ? toCardPageSize(folderGridPageSize) : DEFAULT_CARD_PAGE_SIZE;
   const setGridPageSize = setFolderGridPageSize;
   const listPageSize = inFolderMode ? folderListPageSize : 10;
   const setListPageSize = setFolderListPageSize;
@@ -639,13 +639,11 @@ const Documents = ({
 
   // Page size options for grid view (list view uses DataTable defaults)
   const gridPageSizeOptions = useMemo(
-    () => [
-      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '{{count}} per page' }) },
-      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '{{count}} per page' }) },
-      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '{{count}} per page' }) },
-      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '{{count}} per page' }) }
-    ],
-    [t]
+    () => CARD_PAGE_SIZES.map((count) => ({
+      value: String(count),
+      label: tDoc('pagination.perPage', { count, defaultValue: '{{count}} per page' }),
+    })),
+    [tDoc]
   );
 
   // Folder-specific handlers
@@ -1241,9 +1239,6 @@ const Documents = ({
   }, [selectedDocument]);
 
 
-  const gridColumnsClass = gridColumns === 4
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
   const showVisibilityControls = !isClientUserContext && !isProduct;
 
   // Use refs to store click handlers to avoid recreating them
@@ -1442,7 +1437,7 @@ const Documents = ({
       const isEditableContentDoc = (!document.file_id && (document.type_name === 'text/plain' || document.type_name === 'text/markdown' || !document.type_name));
 
       return (
-        <div key={document.document_id} className="h-full">
+        <div key={document.document_id}>
           <DocumentStorageCard
             id={`${id}-document-${document.document_id}`}
             document={document}
@@ -1879,7 +1874,7 @@ const Documents = ({
             {/* Document Display */}
             <div className="flex-1 overflow-y-auto p-card">
               {isLoading ? (
-                <DocumentsGridSkeleton gridColumns={3} />
+                <DocumentsGridSkeleton />
               ) : error ? (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -1931,9 +1926,9 @@ const Documents = ({
                     />
                   ) : (
                     documentsToDisplay.length > 0 ? (
-                      <div className={`grid ${gridColumnsClass} gap-block`}>
+                      <CardColumns>
                         {renderDocumentCards()}
-                      </div>
+                      </CardColumns>
                     ) : (
                       <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                         {tDoc('empty.folder', 'No documents found in this folder')}
@@ -2151,11 +2146,11 @@ const Documents = ({
             )}
 
             {isLoading ? (
-              <DocumentsGridSkeleton gridColumns={gridColumns} />
+              <DocumentsGridSkeleton />
             ) : documentsToDisplay.length > 0 ? (
-              <div className={`grid ${gridColumnsClass} gap-block`}>
+              <CardColumns>
                 {renderDocumentCards()}
-              </div>
+              </CardColumns>
             ) : (
               <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                 {tDoc('empty.default', 'No documents found')}

@@ -7,6 +7,7 @@ import { UsagePeriodTotalQuickEntry } from './UsagePeriodTotalQuickEntry';
 import type { IUsagePeriodTotal } from '@alga-psa/types';
 import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
@@ -663,11 +664,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             </CardHeader>
             <CardContent>
               {loadingBuckets ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                <CardColumns wide>
                   {[1, 2, 3].map(i => (
                     <Skeleton key={i} className="h-40 w-full" />
                   ))}
-                </div>
+                </CardColumns>
               ) : bucketLoadFailed ? (
                 <Alert variant="destructive" role="alert">
                   <AlertDescription>
@@ -679,14 +680,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   </Button>
                 </Alert>
               ) : bucketData.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                <CardColumns wide>
                   {bucketData.map((bucket) => (
                     <BucketUsageChart
                       key={`${bucket.plan_id}-${bucket.service_id}`}
                       bucketData={bucket}
                     />
                   ))}
-                </div>
+                </CardColumns>
               ) : (
                 <p className="text-sm text-muted-foreground">{t('usage.states.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</p>
               )}

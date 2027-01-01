@@ -39,10 +39,13 @@ describe('CardColumns', () => {
     expect(renderToStaticMarkup(<CardColumns>{cards(6)}</CardColumns>)).toBe(container.innerHTML);
   });
 
-  it.each([[390, 1], [767, 1], [768, 2], [1023, 2], [1024, 3], [1279, 3], [1280, 4], [1440, 4]])(
-    'at %i px puts card i in column i mod %i, right under the card above it',
-    (width, columns) => {
-      const { container } = render(<CardColumns>{cards(11)}</CardColumns>);
+  it.each([
+    [390, 1, false], [767, 1, false], [768, 2, false], [1023, 2, false], [1024, 3, false], [1279, 3, false], [1280, 4, false], [1440, 4, false],
+    [390, 1, true], [768, 2, true], [1024, 2, true], [1440, 2, true],
+  ])(
+    'at %i px puts card i in column i mod %i, right under the card above it (wide: %s)',
+    (width, columns, wide) => {
+      const { container } = render(<CardColumns wide={wide}>{cards(11)}</CardColumns>);
       expect(chromiumStyle(container.firstElementChild!, width)).toMatchObject({
         '--card-columns': String(columns),
         'column-count': 'var(--card-columns)',

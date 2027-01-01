@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useMemo, useState } from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -291,13 +292,13 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}</h3>
           </div>
           {isBucketHistoryLoading ? (
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {[...Array(2)].map((_, i) => (
                 <Skeleton key={i} className="h-64 w-full" />
               ))}
-            </div>
+            </CardColumns>
           ) : (
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {bucketUsageHistory.map((service) => (
                 <BucketUsageHistoryChart
                   key={service.service_id}
@@ -305,7 +306,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
                   historyData={service.history}
                 />
               ))}
-            </div>
+            </CardColumns>
           )}
         </div>
       )}

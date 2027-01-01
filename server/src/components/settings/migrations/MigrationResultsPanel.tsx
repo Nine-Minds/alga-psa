@@ -4,6 +4,7 @@ import { translateMigrationMessage } from './migrationMessages';
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -288,7 +289,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           {t('importExport.migration.results.noRecordsWritten', { defaultValue: 'No outcome records were written for this job.' })}
         </p>
       ) : (
-        <div className="grid gap-field sm:grid-cols-2 lg:grid-cols-3">
+        <CardColumns>
           {summary.map((row) => (
             <div key={row.entityType} className="rounded-md border border-border bg-card p-tile">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -307,7 +308,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
               </div>
             </div>
           ))}
-        </div>
+        </CardColumns>
       )}
 
       <MigrationCarriedSummary carried={carried} retained />

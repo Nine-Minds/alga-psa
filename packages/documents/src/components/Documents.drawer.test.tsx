@@ -231,7 +231,7 @@ describe('Documents drawer', () => {
       tenant: 'tenant-1', type_id: null, user_id: 'user-1', created_by: 'user-1',
       order_number: 0, is_client_visible: true, comment_attachment_is_public: false,
     };
-    const props = { id: 'documents', gridColumns: 3, userId: 'user-1', entityId: 'ticket-1', entityType: 'ticket' as const };
+    const props = { id: 'documents', userId: 'user-1', entityId: 'ticket-1', entityType: 'ticket' as const };
     const { rerender } = render(<Documents {...props} documents={[document]} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Hidden from clients' })).toBeDisabled());
     expect(screen.getByText('Internal')).toBeInTheDocument();
@@ -271,7 +271,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -342,7 +341,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -373,7 +371,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -410,7 +407,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -455,7 +451,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -499,7 +494,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -552,7 +546,7 @@ describe('Documents drawer', () => {
           document_id: 'doc-1', document_name: 'Runbook', type_id: null, user_id: 'user-1',
           order_number: 0, created_by: 'user-1', type_name: 'text/plain', tenant: 'tenant-1',
         }]}
-        gridColumns={3} userId="user-1" entityId="entity-1" entityType="asset" isLoading={false}
+        userId="user-1" entityId="entity-1" entityType="asset" isLoading={false}
       />
     );
 
@@ -590,7 +584,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -616,7 +609,6 @@ describe('Documents drawer', () => {
       <Documents
         id="documents"
         documents={[]}
-        gridColumns={3}
         userId="user-1"
         isLoading={false}
       />
@@ -638,7 +630,7 @@ describe('Documents drawer', () => {
 
     try {
       render(
-        <Documents id="documents" documents={[]} gridColumns={3} userId="user-1" isLoading={false} />
+        <Documents id="documents" documents={[]} userId="user-1" isLoading={false} />
       );
       fireEvent.click(screen.getByRole('button', { name: 'Add document' }));
 
@@ -663,7 +655,6 @@ describe('Documents drawer', () => {
       <Documents
         id="documents"
         documents={[]}
-        gridColumns={3}
         userId="user-1"
         entityId="client-1"
         entityType="client"
@@ -696,7 +687,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -727,7 +717,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"
@@ -763,7 +752,6 @@ describe('Documents drawer', () => {
             tenant: 'tenant-1',
           },
         ]}
-        gridColumns={3}
         userId="user-1"
         entityId="entity-1"
         entityType="asset"

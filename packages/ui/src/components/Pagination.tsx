@@ -1,5 +1,6 @@
 'use client';
 
+import { CARD_PAGE_SIZES } from '../lib/cardPageSizes';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { usePagination } from '../hooks/usePagination';
@@ -61,24 +62,10 @@ const Pagination = ({
         (itemsPerPageOptions && itemsPerPageOptions.length > 0)
             ? itemsPerPageOptions
             :
-        [
-            {
-                value: '9',
-                label: t('pagination.itemsPerPageOption', { count: 9, defaultValue: '{{count}} items/page' }),
-            },
-            {
-                value: '18',
-                label: t('pagination.itemsPerPageOption', { count: 18, defaultValue: '{{count}} items/page' }),
-            },
-            {
-                value: '27',
-                label: t('pagination.itemsPerPageOption', { count: 27, defaultValue: '{{count}} items/page' }),
-            },
-            {
-                value: '36',
-                label: t('pagination.itemsPerPageOption', { count: 36, defaultValue: '{{count}} items/page' }),
-            },
-        ];
+        CARD_PAGE_SIZES.map((count) => ({
+            value: String(count),
+            label: t('pagination.itemsPerPageOption', { count, defaultValue: '{{count}} items/page' }),
+        }));
 
     // Use the pagination hook for logic
     const {

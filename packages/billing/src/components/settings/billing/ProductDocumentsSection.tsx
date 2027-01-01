@@ -46,7 +46,6 @@ export function ProductDocumentsSection({ productId }: { productId: string }): R
         userId,
         entityId: productId,
         entityType: 'product',
-        gridColumns: 3,
         // Files go to the product's own folder, so there is no folder to choose.
         forceUploadToRoot: true,
         allowBlockDocuments: false,

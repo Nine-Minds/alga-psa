@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
@@ -263,7 +264,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           <h3 className="text-lg font-semibold mb-head">{t('bucket.usage')}</h3>
           {isBucketUsageLoading || isLoading ? (
             // Client-side loading state with skeleton
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {[...Array(2)].map((_, i) => (
                 <div key={i} className="animate-pulse">
                   <Skeleton className="h-6 w-1/2 mb-head" />
@@ -276,7 +277,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
                   </div>
                 </div>
               ))}
-            </div>
+            </CardColumns>
           ) : bucketUsage.length === 0 ? (
             // Empty state
             <div className="flex items-center justify-center py-empty">
@@ -290,11 +291,11 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             </div>
           ) : (
             // Bucket usage charts - only rendered client-side
-            <div className="grid gap-block md:grid-cols-2">
+            <CardColumns wide>
               {bucketUsage.map((bucket, index) => (
                 <BucketUsageChart key={`${bucket.contract_line_id}-${bucket.service_id}-${index}`} bucketData={bucket} />
               ))}
-            </div>
+            </CardColumns>
           )}
         </Card>
         )}

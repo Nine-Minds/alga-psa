@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -218,7 +219,7 @@ export function AlgaPayCollectionsPanel({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
+            <CardColumns wide>
               {feeSummary.map((summary) => (
                 <div
                   key={summary.currencyCode}
@@ -249,7 +250,7 @@ export function AlgaPayCollectionsPanel({
                   </div>
                 </div>
               ))}
-            </div>
+            </CardColumns>
           </CardContent>
         </Card>
       ) : null}

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -119,6 +120,9 @@ const formatDurationMs = (value: number | null | undefined) => {
   const rem = Math.round((seconds % 60) * 10) / 10;
   return `${minutes}m ${rem}s`;
 };
+
+const EventCards: React.FC<{ viewMode: ViewMode; children: React.ReactNode }> = ({ viewMode, children }) =>
+  viewMode === 'grid' ? <CardColumns>{children}</CardColumns> : <div className="space-y-block">{children}</div>;
 
 const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
   if (viewMode === 'list') {
@@ -937,7 +941,7 @@ const EventCard: React.FC<{
         <MiniMetric label={t('automation.eventsCatalog.card.metrics.avgLatency', { defaultValue: 'Avg latency' })} value={formatDurationMs(entry.metrics_7d.avgLatencyMs)} />
       </div>
 
-      <div className="mt-block flex items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-block flex flex-wrap items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
         <Button id={`workflow-event-card-${entry.event_id}-simulate`} variant="outline" size="sm" onClick={onSimulate} disabled={!canManage}>
           <Bell className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.simulate', { defaultValue: 'Simulate' })}
@@ -1259,11 +1263,11 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       </Card>
 
       {isLoading && (
-        <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-block' : 'space-y-block'}>
+        <EventCards viewMode={viewMode}>
           {Array.from({ length: viewMode === 'grid' ? 9 : 10 }).map((_, idx) => (
             <EventCardSkeleton key={idx} viewMode={viewMode} />
           ))}
-        </div>
+        </EventCards>
       )}
 
       {!isLoading && events.length === 0 && (
@@ -1275,7 +1279,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       )}
 
       {!isLoading && events.length > 0 && (
-        <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-block' : 'space-y-block'}>
+        <EventCards viewMode={viewMode}>
           {events.map((entry) => (
             <EventCard
               key={entry.event_id}
@@ -1287,7 +1291,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
               canManage={permissions.canManage}
             />
           ))}
-        </div>
+        </EventCards>
       )}
 
       <div className="flex items-center justify-between text-sm text-gray-500">

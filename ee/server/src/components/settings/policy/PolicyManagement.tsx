@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -1749,7 +1750,7 @@ export default function PolicyManagement() {
                       {t('policyManagement.assignments.empty')}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 gap-field lg:grid-cols-2">
+                    <CardColumns wide>
                       {ASSIGNMENT_TARGET_TYPES.map((targetType) => {
                         const rows = groupedAssignments.get(targetType) ?? [];
                         const targetLabel = t(TARGET_TYPE_LABEL_KEYS[targetType]);
@@ -1800,7 +1801,7 @@ export default function PolicyManagement() {
                           </div>
                         );
                       })}
-                    </div>
+                    </CardColumns>
                   )}
                 </>
               )}

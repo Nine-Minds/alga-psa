@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { SectionLoadError } from './SectionLoadError';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
@@ -463,16 +464,16 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        <CardContent>
          {loadingBuckets ? (
            // Skeleton for grid layout
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+           <CardColumns wide>
              {[1, 2].map(i => (
                <Skeleton key={i} className="h-40 w-full" />
              ))}
-           </div>
+           </CardColumns>
          ) : bucketsError ? (
            <SectionLoadError id="client-dashboard-buckets-retry" message={bucketsErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchBuckets} />
          ) : bucketData.length > 0 ? (
            // Render enhanced bucket usage charts in a grid
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+           <CardColumns wide>
             {bucketData.map((bucket) => (
               <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-tile border rounded-lg">
                 <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-control-lg flex items-center justify-center">
@@ -524,7 +525,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                  </span>
                </div>
              ))}
-           </div>
+           </CardColumns>
          ) : (
            <span>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</span>
          )}
