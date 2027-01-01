@@ -27,7 +27,6 @@ import {
   type IssuedServicePrincipalKey,
   type ServicePrincipalKeyListItem,
   type ServicePrincipalListItem,
-  ServicePrincipalError,
   type ServicePrincipalRecord,
   type UpdateServicePrincipalInput,
 } from '../service-principals/service';
@@ -79,7 +78,7 @@ export const createServicePrincipalAction = withAuth(
 export const updateServicePrincipalAction = withAuth(
   async (user, ctx, userId: string, input: UpdateServicePrincipalInput): Promise<ServicePrincipalRecord> => {
     const knex = await authorize(user, ctx, 'update');
-    return updateServicePrincipal(knex, ctx.tenant, userId, input);
+    return updateServicePrincipal(knex, ctx.tenant, userId, input, user.user_id);
   },
 );
 
@@ -238,22 +237,6 @@ export const getServicePrincipalFormOptionsAction = withAuth(
 export const setServicePrincipalRolesAction = withAuth(
   async (user, ctx, userId: string, roleIds: string[]): Promise<void> => {
     const knex = await authorize(user, ctx, 'update');
-    // Throws SERVICE_PRINCIPAL_NOT_FOUND for an unknown or archived principal.
-    const principal = await getServicePrincipal(knex, ctx.tenant, userId);
-    if (principal.archived_at) {
-      throw new ServicePrincipalError('SERVICE_PRINCIPAL_NOT_FOUND', 'Service principal not found', 404);
-    }
-    const wanted = Array.from(new Set(roleIds.filter(Boolean)));
-    await knex.transaction(async (trx) => {
-      const db = tenantDb(trx, ctx.tenant);
-      const valid = (await db.table('roles').whereIn('role_id', wanted).where({ msp: true }).pluck('role_id')) as string[];
-      if (wanted.some((id) => !valid.includes(id))) {
-        throw new ServicePrincipalError('SERVICE_PRINCIPAL_ROLE_INVALID', 'Only MSP roles can be assigned', 422);
-      }
-      await db.table('user_roles').where({ user_id: userId }).delete();
-      for (const roleId of wanted) {
-        await db.table('user_roles').insert({ tenant: ctx.tenant, user_id: userId, role_id: roleId });
-      }
-    });
+    await updateServicePrincipal(knex, ctx.tenant, userId, { roleIds }, user.user_id);
   },
 );
