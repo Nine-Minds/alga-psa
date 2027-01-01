@@ -2815,6 +2815,158 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }, 30_000,
   );
 
+  it.each([
+    ['retry', 'in order'], ['conversion', 'in order'], ['release', 'in order'],
+    ['retry', 'out of order'], ['conversion', 'out of order'], ['release', 'out of order'],
+  ] as const)('T019 keeps %s held on a correction older than the latest equivalent success (%s)', async (operation, order) => {
+    const recover = { retry, conversion: convert, release }[operation];
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const failure = await failCash(f);
+    const { snapshot, apply } = failedRefundSnapshot(f, failure);
+    // The provider clock leads ours, so every cut is newer than our local rows.
+    const base = Date.parse(snapshot.generated_at) + 60_000;
+    const cut = (offset: number) => new Date(base + offset).toISOString();
+    const sequence = ++syntheticSequence;
+    const failed = snapshot.reversals[0];
+    const success = { ...failed, status: 'succeeded', request_id: null, external_reference: null };
+    const deliver = (offset: number, row: typeof failed | typeof success) => apply({
+      ...snapshot, snapshot_id: randomUUID(), generated_at: cut(offset), high_water_sequence: sequence, reversals: [row],
+    }, () => undefined);
+    const held = () => db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
+    }).first();
+    const reviews = refundIdentityReviews(f);
+    const [first, second] = order === 'in order' ? [1000, 3000] : [3000, 1000];
+
+    await deliver(first, success);
+    await deliver(second, success);
+    const stored = (await held()).metadata.deferred_refund_success;
+    expect(stored.snapshotPosition).toEqual({
+      generatedAt: cut(first), highWaterSequence: sequence,
+      ...(order === 'in order' && { latestGeneratedAt: cut(3000) }),
+    });
+    expect(stored).not.toHaveProperty('earlierObservations');
+    const open = await reviews();
+    expect(open).toMatchObject([{ status: 'open', history: [{ action: 'detected' }] }]);
+    await deliver(3000, success);
+    expect(await reviews()).toEqual(open);
+
+    await deliver(2000, failed);
+    expect(await reviews()).toEqual(open);
+    expect((await held()).metadata.deferred_refund_success).toEqual(stored);
+    await expectRefundRecoveryHeld(f);
+    expect(refundRequests).toEqual([]);
+
+    await deliver(4000, failed);
+    expect(await reviews()).toMatchObject([{ status: 'resolved' }]);
+    expect((await held()).metadata).not.toHaveProperty('deferred_refund_success');
+    const accepted = await recover(f);
+    expect(accepted).toMatchObject({ kind: `${operation}_accepted` });
+    expect(await recover(f)).toEqual(accepted);
+    expect(await f.payments()).toEqual([f.source]);
+  }, 30_000);
+
+  it.each(['journaled reissue', 'historical duplicates', 'unjournaled duplicate'] as const)(
+    'T019 keeps a dual-ID correction older than the latest equivalent success held (%s)', async scenario => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      const refund = await beginRefundRecovery(f, true);
+      const { snapshot, apply } = failedRefundSnapshot(f, refund);
+      const corrected = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'reissued_reversal' };
+      const incomplete = {
+        ...corrected, transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation',
+        request_id: null, external_reference: null,
+      };
+      const base = Date.parse(snapshot.generated_at) + 60_000;
+      const cut = (offset: number) => new Date(base + offset).toISOString();
+      const sequence = ++syntheticSequence;
+      const deliver = (offset: number, row: typeof incomplete | typeof corrected) => apply({
+        ...snapshot, snapshot_id: randomUUID(), generated_at: cut(offset), high_water_sequence: sequence, reversals: [row],
+      }, () => undefined);
+      const observation = () => db('algapay_transaction_identities').where({
+        tenant: f.tenant, connection_id: f.connectionId, transaction_id: incomplete.transaction_id,
+      });
+      const reviews = refundIdentityReviews(f);
+      // The shape stored before reissued cuts were deduplicated.
+      const storeDuplicate = async () => {
+        const { metadata } = await observation().first();
+        const { evidence, eventId, occurredAt, snapshotPosition } = metadata.deferred_refund;
+        const first = { evidence, eventId, occurredAt, snapshotPosition };
+        await observation().update({ metadata: { ...metadata, deferred_refund: {
+          ...first, primaryObservations: [{ ...first, snapshotPosition: { ...snapshotPosition, generatedAt: cut(2000) } }],
+        } } });
+      };
+
+      await deliver(0, incomplete);
+      if (scenario === 'journaled reissue') await deliver(2000, incomplete);
+      if (scenario === 'historical duplicates') await storeDuplicate();
+      await replayRefundAcknowledgment(f);
+      if (scenario === 'unjournaled duplicate') await storeDuplicate();
+      const [open] = await reviews();
+      expect(open).toMatchObject({ status: 'open', history: [{ action: 'detected' }] });
+      expect(open.history).toHaveLength(1);
+      expect(open.history[0].metadata.snapshot_generated_at).toBe(cut(0));
+      expect(open.history[0].metadata.snapshot_latest_generated_at)
+        .toBe(scenario === 'unjournaled duplicate' ? undefined : cut(2000));
+
+      await deliver(1000, corrected);
+      expect((await reviews())[0]).toMatchObject({ status: 'open' });
+      const stillHeld = (await observation().first()).metadata;
+      const { primaryObservations, ...primary } = stillHeld.deferred_refund;
+      expect(Math.max(...[primary, ...(primaryObservations ?? [])].map(item =>
+        Date.parse(item.snapshotPosition.latestGeneratedAt ?? item.snapshotPosition.generatedAt)))).toBe(base + 2000);
+      expect(stillHeld).not.toHaveProperty('archived_deferred_refunds');
+      await expectRefundRecoveryHeld(f);
+      await expectBalances(f, 40000, 10000, 0);
+      expect(await f.payments()).toHaveLength(2);
+
+      await deliver(3000, corrected);
+      expect(await reviews()).toMatchObject([{ discrepancy_id: open.discrepancy_id, status: 'resolved' }]);
+      expect((await observation().first()).metadata).not.toHaveProperty('deferred_refund');
+      await expectReconciledOrdinaryRefund(f, 3);
+    }, 30_000,
+  );
+
+  it('T019 advances freshness for repeated primary and opposite deferred observations only forward', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    const { snapshot, apply } = failedRefundSnapshot(f, refund);
+    const success = {
+      ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'two_sided_reversal',
+      request_id: null, external_reference: null,
+    };
+    const failed = { ...success, status: 'failed' };
+    const base = Date.parse(snapshot.generated_at) + 60_000;
+    const cut = (offset: number) => new Date(base + offset).toISOString();
+    const sequence = ++syntheticSequence;
+    const deliver = (offset: number, row: typeof success) => apply({
+      ...snapshot, snapshot_id: randomUUID(), generated_at: cut(offset), high_water_sequence: sequence, reversals: [row],
+    }, () => undefined);
+    const stored = async () => (await db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: success.transaction_id,
+    }).first()).metadata.deferred_refund;
+    const reviews = refundIdentityReviews(f);
+    const position = (latest: number) => ({
+      generatedAt: cut(0), highWaterSequence: sequence, latestGeneratedAt: cut(latest),
+    });
+
+    await deliver(0, success);
+    await deliver(0, failed);
+    await deliver(2000, success);
+    await deliver(3000, failed);
+    const advanced = await stored();
+    expect(advanced.snapshotPosition).toEqual(position(2000));
+    expect(advanced.oppositeObservations).toMatchObject([{ snapshotPosition: position(3000) }]);
+    const journaled = await reviews();
+    expect(journaled.flatMap(review => review.history).map(entry => [
+      entry.metadata.observed_status, entry.metadata.snapshot_generated_at, entry.metadata.snapshot_latest_generated_at,
+    ])).toEqual([['succeeded', cut(0), cut(2000)], ['failed', cut(0), cut(3000)]]);
+
+    await deliver(1000, success);
+    await deliver(3000, failed);
+    expect(await stored()).toEqual(advanced);
+    expect(await reviews()).toEqual(journaled);
+  }, 30_000);
+
   it.each(['A', 'B', 'C'] as const)('T019 stable reversal repair case %s', async scenario => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const queued = scenario === 'C' ? await f.submitAdjustment() : undefined;
