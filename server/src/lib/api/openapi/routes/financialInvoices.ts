@@ -1,4 +1,5 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import type { ApiResponseSpec } from '../types';
 import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import type { InvoiceUpdateField } from '../../schemas/invoiceUpdateFields';
 import {
@@ -1291,10 +1292,13 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
   const invoiceByIdBaseRoutes: Array<[string, string, string, string, any?, number?]> = [
     ['get', '/api/v1/invoices/{id}', 'Get invoice by id', 'Returns one invoice with optional include flags.', undefined, 200],
     ['put', '/api/v1/invoices/{id}', 'Update invoice', 'Updates editable billing terms only (payment_term_id, due_date_overridden, payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.', InvoiceUpdateBody, 200],
-    ['delete', '/api/v1/invoices/{id}', 'Delete invoice', 'Deletes one invoice using ApiBaseController.delete().', undefined, 204],
+    ['delete', '/api/v1/invoices/{id}', 'Delete invoice', 'Deletes an unfinalized draft invoice without recorded payments. Void an exported invoice. If an export is being prepared, wait for it to finish before retrying.', undefined, 204],
   ];
 
   for (const [method, path, summary, description, bodySchema, successStatus] of invoiceByIdBaseRoutes) {
+    const additionalResponses: Record<number, ApiResponseSpec> = method === 'delete' ? {
+      409: { description: 'Deletion blocked because the invoice is exported, an export is in progress, or another invoice rule prevents deletion. The response includes the refusal message.', schema: ApiError },
+    } : {};
     registry.registerRoute({
       method: method as 'get' | 'put' | 'delete',
       path,
@@ -1313,6 +1317,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
         401: { description: 'API key missing/invalid.', schema: ApiError },
         403: { description: `invoice:${method === 'get' ? 'read' : method === 'put' ? 'update' : 'delete'} permission denied.`, schema: ApiError },
         404: { description: 'Invoice not found.', schema: ApiError },
+        ...additionalResponses,
         500: { description: 'Unexpected invoice operation failure.', schema: ApiError },
       },
       extensions: {

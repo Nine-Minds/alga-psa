@@ -2,10 +2,12 @@ import axios, { AxiosInstance } from 'axios';
 import { microsoftIssuerKindFromSource, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
 import { getMicrosoftGraphBaseUrl, getMicrosoftTokenUrl } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import {
-  MICROSOFT_OAUTH_FAILURE_ERROR_CODES,
-  classifySafeMicrosoftOAuthFailure,
-  formatMicrosoftOAuthFailureForMailboxFlow,
-  toSafeMicrosoftOAuthFailure,
+  MicrosoftCalendarRefreshError,
+  MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING,
+  getMicrosoftCalendarCategoryConsentWarning,
+  getMicrosoftTokenExpiry,
+  normalizeMicrosoftOAuthFailure,
+  normalizeMicrosoftTokenRequestFailure,
 } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { BaseCalendarAdapter, type CalendarEventChange } from './base/BaseCalendarAdapter';
 import type { CalendarProviderConfig, ExternalCalendarEvent, ScheduleOccurrenceException } from '@alga-psa/types';
@@ -116,7 +118,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
 
   constructor(config: CalendarProviderConfig, private readonly signal?: AbortSignal) {
     super(config);
-    if (config.error_message?.startsWith('Outlook calendar categories are unavailable.')) this.categoryConsentWarning = config.error_message;
+    this.categoryConsentWarning = getMicrosoftCalendarCategoryConsentWarning(config.error_message);
 
     // Get calendar ID from config
     this.calendarId = config.calendar_id || 'calendar';
@@ -247,17 +249,29 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         grant_type: 'refresh_token'
       });
 
-      const response = await axios.post(tokenUrl, params.toString(), {
-        signal: this.signal,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        }
-      });
+      let response;
+      try {
+        response = await axios.post(tokenUrl, params.toString(), {
+          signal: this.signal,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+          }
+        });
+      } catch (error) {
+        throw new MicrosoftCalendarRefreshError(
+          normalizeMicrosoftTokenRequestFailure('refresh', error),
+          Boolean(this.categoryConsentWarning)
+        );
+      }
 
-      const { access_token, refresh_token, expires_in } = response.data;
-
-      if (!access_token) {
-        throw new Error('Failed to obtain new access token');
+      const { access_token, refresh_token, expires_in } = response.data ?? {};
+      const expiresAt = getMicrosoftTokenExpiry(expires_in, Date.now(), 300);
+      if (typeof access_token !== 'string' || !access_token || !expiresAt ||
+          (refresh_token != null && typeof refresh_token !== 'string')) {
+        throw new MicrosoftCalendarRefreshError(
+          normalizeMicrosoftOAuthFailure('refresh', response.data, { status: response.status }),
+          Boolean(this.categoryConsentWarning)
+        );
       }
 
       this.accessToken = access_token;
@@ -265,30 +279,16 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         this.refreshToken = refresh_token;
       }
 
-      // Calculate expiry with 5-minute buffer
-      const expiryTime = new Date(Date.now() + (expires_in - 300) * 1000);
-      this.tokenExpiresAt = expiryTime;
+      this.tokenExpiresAt = expiresAt;
 
       // Update stored credentials
       await this.updateStoredCredentials();
 
       this.log('info', 'Access token refreshed successfully');
     } catch (error) {
-      // Classify Microsoft's OAuth error body (AADSTS) before the generic
-      // wrapper, which only reads Graph-style error.code/message. Only safe
-      // fields are carried; never the axios config/body.
-      const safeFailure = toSafeMicrosoftOAuthFailure(error);
-      const failureKind = classifySafeMicrosoftOAuthFailure(safeFailure);
-      if (failureKind) {
-        this.log('error', 'Microsoft Calendar token refresh rejected', safeFailure);
-        const wrapped = new Error(formatMicrosoftOAuthFailureForMailboxFlow(failureKind));
-        Object.assign(wrapped, {
-          status: safeFailure.status,
-          code: MICROSOFT_OAUTH_FAILURE_ERROR_CODES[failureKind],
-          microsoftOAuthFailureKind: failureKind,
-          microsoftOAuthFailure: safeFailure,
-        });
-        throw wrapped;
+      if (error instanceof MicrosoftCalendarRefreshError) {
+        this.log('error', 'Microsoft Calendar token refresh rejected', error.microsoftOAuthFailure);
+        throw error;
       }
       throw this.handleError(error, 'refreshAccessToken');
     }
@@ -315,8 +315,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
           tokenExpiresAt: this.tokenExpiresAt?.toISOString() || null
         }
       });
-    } catch (error) {
-      this.log('warn', 'Failed to update stored credentials', error);
+    } catch {
+      this.log('warn', 'Failed to update stored credentials');
     }
   }
 
@@ -985,7 +985,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         const status = error?.response?.status;
         const code = error?.response?.data?.error?.code;
         if (status === 403 && ['ErrorAccessDenied', 'Authorization_RequestDenied'].includes(code)) {
-          const warning = `Outlook calendar categories are unavailable. Reconnect this Microsoft calendar and grant MailboxSettings.ReadWrite permission to show the owning Alga calendar as a category. Event notes will still show the calendar name.`;
+          const warning = MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
           this.categoryConsentWarning = warning;
           this.config.error_message = warning;
           console.warn(`[MicrosoftCalendarAdapter] ${warning}`);

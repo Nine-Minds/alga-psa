@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Zignorowano",
           "mapped": "Zmapowane",
+          "connectionLost": "Połączenie zostało przerwane lub przekroczyło limit czasu, zanim ten wiersz został potwierdzony. Poczekaj minutę i zapisz ponownie. Zapisane już wiersze będą widoczne jako zmapowane.",
           "noResult": "Nie zwrócono wyniku dla tego wiersza.",
           "pending": "Oczekuje",
           "saved": "Zapisano",
@@ -758,6 +759,8 @@
           "reviewQueue": "{{count}} tożsamości czeka na decyzję.",
           "reviewQueueAtLeast": "Co najmniej {{count}} tożsamości czeka na decyzję.",
           "reviewQueueDetail": "Dwa lub więcej kontaktów ma ten sam e-mail Microsoft, więc nic się z nimi nie dzieje, dopóki nie wybierzesz.",
+          "reviewQueueDetailConflict": "Ich e-mail należy już do kontaktu u innego klienta, więc zostali pominięci i nic nie powiązano ani nie utworzono. Sprawdź każdą pozycję, a potem ją odrzuć.",
+          "reviewQueueDetailMixed": "Niektóre mają ten sam adres e-mail Microsoft co kilka kontaktów. Inne używają adresu, który należy już do kontaktu w innej firmie. Nic się z nimi nie stanie, dopóki nie wybierzesz.",
           "reviewQueueOne": "{{count}} tożsamość czeka na decyzję.",
           "scheduleNotApplied": "Synchronizacja automatyczna jest włączona, ale harmonogram nigdy nie został zastosowany.",
           "scheduleNotAppliedDetail": "Do tego czasu nic nie uruchomi się samo. Zapisz harmonogram ponownie, aby spróbować jeszcze raz.",
@@ -994,6 +997,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "Ten adres e-mail należy już do kontaktu u innego klienta (lub bez klienta), więc synchronizacja go nie połączy. Trafiają do kolejki przeglądu.",
+            "label": "E-mail należy do innego klienta"
+          },
+          "dismissed": {
+            "description": "Adres e-mail należy do kontaktu innego klienta, a element do przeglądu został już odrzucony. Synchronizacja je pomija i niczego nie dodaje do kolejki.",
+            "label": "Wcześniej odrzucone"
+          },
           "create": {
             "description": "Żaden kontakt tego klienta nie pasuje do adresu e-mail, więc zostałby utworzony nowy.",
             "label": "Nowe kontakty"
@@ -1068,6 +1079,7 @@
           "legacySeatReviewMany": "{{count}} niepowiązanych starszych stanowisk współzarządzanych oznaczonych do ręcznej weryfikacji (pozostawione bez zmian)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail u innego klienta",
           "joins": {
             "label": "Dołączenia i powroty",
             "description": "Nowe kontakty zostaną utworzone, istniejące powiązane lub nieaktywne ponownie włączone u tego klienta.",
@@ -1101,6 +1113,10 @@
           "unchanged": {
             "label": "Bez zmian",
             "description": "Już powiązane z tym klientem bez zmian do synchronizacji."
+          },
+          "dismissed": {
+            "label": "Wcześniej odrzucone",
+            "description": "Adres e-mail należy do kontaktu innego klienta, a operator już odrzucił element do przeglądu. Synchronizacja je pomija i niczego nie dodaje do kolejki."
           },
           "ambiguous": {
             "label": "Wymaga decyzji",
@@ -1175,7 +1191,18 @@
         },
         "loading": "Ładowanie kolejki…",
         "noEmailIdentity": "Brak tożsamości e-mail",
+        "owner": {
+          "additionalNote": "Adres jest dodatkowym adresem e-mail tego kontaktu.",
+          "at": "Należy do {{name}} w firmie {{client}}",
+          "hidden": "Należy do kontaktu innego klienta, którego nie możesz wyświetlić.",
+          "inactiveNote": "Ten kontakt jest nieaktywny.",
+          "noClient": "Należy do {{name}} (bez klienta)"
+        },
         "queuedAt": "{{identity}} · w kolejce {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail należy do innego klienta",
+          "multipleEmailMatches": "Pasuje wiele kontaktów"
+        },
         "scopedToMappedClient": "Opcje istniejących kontaktów są ograniczone do tego zmapowanego klienta.",
         "success": {
           "dismissed": "Odrzucono {{identity}}. Nie wróci przy następnej synchronizacji.",
@@ -1193,10 +1220,15 @@
           "all": "Wszystkie ({{count}})",
           "conflicts": "Konflikty własności ({{count}})",
           "access": "Nierozwiązany dostęp ({{count}})",
+          "emailOwned": "E-mail u innego klienta ({{count}})",
           "incomplete": "Nieukończone uzgodnienia ({{count}})",
           "matches": "Dopasowania kontaktów ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Synchronizacja pominęła tych użytkowników, ponieważ ich e-mail należy już do kontaktu u innego klienta lub bez klienta. Nic nie utworzono ani nie powiązano. Odrzuć pozycję po jej rozpatrzeniu; odrzucona pozycja nie wraca.",
+            "title": "E-mail należy do innego klienta ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Konflikty własności ({{count}})",
             "description": "Ci użytkownicy pasowali do reguł więcej niż jednego klienta. Istniejąca własność pozostaje bez zmian do czasu aktualizacji reguł lub grup."
@@ -1655,6 +1687,8 @@
             "match": "dopasowanie"
           },
           "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}, pominięte {{skipped}}",
+          "summaryConflict": "Pominięto, e-mail należy do innego klienta: {{count}}",
+          "summaryDismissed": "Pominięte, już odrzucone w kolejce przeglądu: {{count}}",
           "summaryFailed": "Kontakty z błędami: {{count}}",
           "summarySkipped": "Pominięte wyniki inicjowania obsługi: {{count}}",
           "tenantHeader": "Organizacja {{tenant}} · {{status}}",
@@ -3366,7 +3400,8 @@
           "organizations": "Organizacje: {{count}}",
           "devices": "Urządzenia: {{count}}",
           "activeAlerts": "Aktywne alerty: {{count}}",
-          "lastSynced": "Ostatnia synchronizacja: {{time}}"
+          "lastSynced": "Ostatnia synchronizacja: {{time}}",
+          "webhookSetupRequired": "Konfiguracja webhooka jest niekompletna, więc aktualizacje z NinjaOne w czasie rzeczywistym nie są odbierane. Połącz ponownie, aby to naprawić. Zapisane poświadczenia API i mapowania organizacji zostaną zachowane."
         },
         "setup": {
           "title": "Instrukcje konfiguracji",
@@ -3410,7 +3445,8 @@
           "syncDevices": "Synchronizuj urządzenia",
           "disconnecting": "Odłączanie...",
           "disconnect": "Odłącz",
-          "connect": "Połącz z NinjaOne"
+          "connect": "Połącz z NinjaOne",
+          "reconnect": "Połącz ponownie"
         },
         "disconnectModal": {
           "title": "Odłącz NinjaOne",
@@ -3434,7 +3470,10 @@
           "disconnect": "Nie udało się odłączyć NinjaOne.",
           "disconnectUnexpected": "Podczas odłączania wystąpił nieoczekiwany błąd.",
           "orgSyncFailed": "Synchronizacja organizacji nie powiodła się.",
-          "deviceSyncFailed": "Synchronizacja urządzeń nie powiodła się."
+          "deviceSyncFailed": "Synchronizacja urządzeń nie powiodła się.",
+          "reconnectUnknownRegion": "Zapisany adres URL instancji NinjaOne nie pasuje do żadnego znanego regionu, więc nie można rozpocząć ponownego łączenia. Rozłącz, a następnie połącz ponownie.",
+          "webhookNotSystemAdministrator": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się, ponieważ tylko administrator systemu NinjaOne może konfigurować webhooki. Administrator systemu NinjaOne musi połączyć ponownie.",
+          "webhookRegistration": "NinjaOne jest połączone, ale konfiguracja webhooka nie powiodła się. Połącz ponownie, aby spróbować jeszcze raz."
         },
         "compliance": {
           "actions": {
