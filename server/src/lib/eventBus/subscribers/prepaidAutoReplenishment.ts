@@ -83,7 +83,7 @@ async function getAlertContract(
     .where((builder) => builder.whereNull('cc.start_date').orWhere('cc.start_date', '<=', today))
     .where((builder) => builder.whereNull('cc.end_date').orWhere('cc.end_date', '>=', today));
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_id', 'cc.contract_id');
-  query.where('cl.contract_line_id', alert.contract_line_id);
+  query.where({ 'cl.contract_line_id': alert.contract_line_id, 'cl.is_active': true });
   db.tenantJoin(query, 'contracts as c', 'c.contract_id', 'cc.contract_id');
   query.where({ 'c.is_active': true, 'c.status': 'active' });
   const rows = await query as ContractPolicyRow[];

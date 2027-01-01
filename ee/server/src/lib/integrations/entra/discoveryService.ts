@@ -1,3 +1,4 @@
+import { EntraOperatorError } from './entraOperatorError';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
 import { getActiveEntraPartnerConnection } from './connectionRepository';
@@ -24,7 +25,7 @@ export async function discoverManagedTenantsForTenant(
 ): Promise<EntraDiscoveryServiceResult> {
   const activeConnection = await getActiveEntraPartnerConnection(tenant);
   if (!activeConnection) {
-    throw new Error('No active Entra connection exists for this tenant.');
+    throw new EntraOperatorError('connection-missing', 'No active Entra connection exists for this tenant.');
   }
 
   const provider = getEntraProviderAdapter(activeConnection.connection_type);

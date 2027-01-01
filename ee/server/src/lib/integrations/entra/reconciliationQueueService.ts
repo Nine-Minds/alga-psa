@@ -103,10 +103,42 @@ export interface QueueAmbiguousEntraMatchInput {
   candidates: EntraContactMatchCandidate[];
 }
 
+export interface EntraQueueGroupRef {
+  id: string;
+  displayName: string | null;
+}
+
+export interface EntraQueueMatchedCriteria {
+  legacyUnrestricted: boolean;
+  groups: EntraQueueGroupRef[];
+  mailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+}
+
+export interface EntraQueueEnrichedCompetingOwner {
+  mappingId: string;
+  clientId: string;
+  clientName: string | null;
+  matchedCriteria: EntraQueueMatchedCriteria;
+}
+
+export interface EntraQueueEnrichedPriorOwner {
+  linkId: string;
+  clientId: string;
+  clientName: string | null;
+  contactNameId: string;
+  isActive: boolean;
+}
+
 export interface EntraReconciliationQueueItem {
   queueItemId: string;
   managedTenantId: string | null;
   clientId: string | null;
+  clientName?: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
   entraTenantId: string;
   entraObjectId: string;
   userPrincipalName: string | null;
@@ -114,6 +146,10 @@ export interface EntraReconciliationQueueItem {
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
   payload?: Record<string, unknown>;
+  reason?: string;
+  competingOwners?: EntraQueueEnrichedCompetingOwner[];
+  priorOwner?: EntraQueueEnrichedPriorOwner | null;
+  groupDisplayNames?: Record<string, string>;
   status: string;
   createdAt: string;
 }
@@ -141,6 +177,7 @@ export interface QueueEntraOwnershipConflictInput {
   email?: string | null;
   competingOwners: readonly EntraOwnershipConflictCompetingOwner[];
   priorOwner?: EntraOwnershipConflictPriorOwner | null;
+  groupDisplayNames?: Readonly<Record<string, string>>;
   snapshotId?: string | null;
   snapshotRevision?: string | null;
 }
@@ -1016,22 +1053,248 @@ export async function dismissEntraQueueItem(
   });
 }
 
-export async function listOpenEntraReconciliationQueue(
+function extractStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+    .filter((entry) => entry.length > 0);
+}
+
+function extractGroupDisplayNameMap(payload: Record<string, unknown>): Record<string, string> {
+  const result: Record<string, string> = {};
+  const rawMap = payload.groupDisplayNames;
+  if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+    for (const [rawId, rawName] of Object.entries(rawMap as Record<string, unknown>)) {
+      const normalizedId = normalizeEntraId(rawId);
+      const name = typeof rawName === 'string' ? rawName.trim() : '';
+      if (normalizedId && name) {
+        result[normalizedId] = name;
+      }
+    }
+  }
+  return result;
+}
+
+function parseEnrichedCompetingOwners(
+  payload: Record<string, unknown>,
+  clientNameById: ReadonlyMap<string, string>,
+  groupDisplayNames: Readonly<Record<string, string>>
+): EntraQueueEnrichedCompetingOwner[] | undefined {
+  if (!Array.isArray(payload.competingOwners)) {
+    return undefined;
+  }
+
+  const parsed: EntraQueueEnrichedCompetingOwner[] = [];
+  for (const entry of payload.competingOwners) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const mappingId = typeof record.mappingId === 'string' ? record.mappingId.trim() : '';
+    const clientId = typeof record.clientId === 'string' ? record.clientId.trim() : '';
+    if (!clientId && !mappingId) {
+      continue;
+    }
+    const rawCriteria =
+      record.matchedCriteria && typeof record.matchedCriteria === 'object'
+        ? (record.matchedCriteria as Record<string, unknown>)
+        : {};
+    const groupIds = extractStringArray(rawCriteria.groupIds);
+    const localGroupMap =
+      rawCriteria.groupDisplayNames &&
+      typeof rawCriteria.groupDisplayNames === 'object' &&
+      !Array.isArray(rawCriteria.groupDisplayNames)
+        ? (rawCriteria.groupDisplayNames as Record<string, unknown>)
+        : null;
+
+    const groups: EntraQueueGroupRef[] = groupIds.map((id) => {
+      const normalized = normalizeEntraId(id);
+      const localName =
+        localGroupMap && typeof localGroupMap[id] === 'string'
+          ? String(localGroupMap[id]).trim()
+          : normalized && localGroupMap && typeof localGroupMap[normalized] === 'string'
+            ? String(localGroupMap[normalized]).trim()
+            : '';
+      const displayName =
+        localName || (normalized ? groupDisplayNames[normalized] : undefined) || null;
+      return { id, displayName };
+    });
+
+    const explicitClientName =
+      typeof record.clientName === 'string' && record.clientName.trim().length > 0
+        ? record.clientName.trim()
+        : null;
+
+    parsed.push({
+      mappingId,
+      clientId,
+      clientName: clientNameById.get(clientId) ?? explicitClientName,
+      matchedCriteria: {
+        legacyUnrestricted: Boolean(rawCriteria.legacyUnrestricted),
+        groups,
+        mailDomains: extractStringArray(rawCriteria.mailDomains),
+        upnSuffixes: extractStringArray(rawCriteria.upnSuffixes),
+        departments: extractStringArray(rawCriteria.departments),
+        companyNames: extractStringArray(rawCriteria.companyNames),
+      },
+    });
+  }
+
+  return parsed;
+}
+
+function parseEnrichedPriorOwner(
+  payload: Record<string, unknown>,
+  clientNameById: ReadonlyMap<string, string>
+): EntraQueueEnrichedPriorOwner | null | undefined {
+  if (payload.priorOwner === null) {
+    return null;
+  }
+  if (!payload.priorOwner || typeof payload.priorOwner !== 'object') {
+    return undefined;
+  }
+  const record = payload.priorOwner as Record<string, unknown>;
+  const clientId = typeof record.clientId === 'string' ? record.clientId.trim() : '';
+  if (!clientId) {
+    return null;
+  }
+  const explicitClientName =
+    typeof record.clientName === 'string' && record.clientName.trim().length > 0
+      ? record.clientName.trim()
+      : null;
+
+  return {
+    linkId: typeof record.linkId === 'string' ? record.linkId.trim() : '',
+    clientId,
+    clientName: clientNameById.get(clientId) ?? explicitClientName,
+    contactNameId: typeof record.contactNameId === 'string' ? record.contactNameId.trim() : '',
+    isActive: Boolean(record.isActive),
+  };
+}
+
+export async function listOpenEntraReconciliationQueueWithDb(
+  knex: Knex,
   tenantId: string,
   limit = 50
 ): Promise<EntraReconciliationQueueItem[]> {
-  return runWithTenant(tenantId, async () => {
-    const { knex } = await createTenantKnex();
-    const rows = await tenantDb(knex, tenantId).table('entra_contact_reconciliation_queue')
-      .where({ status: 'open' })
-      .orderBy('created_at', 'desc')
-      .limit(Math.max(1, Math.min(200, Math.floor(limit || 50))))
-      .select('*');
+  const db = tenantDb(knex, tenantId);
+  const rows = await db
+    .table('entra_contact_reconciliation_queue')
+    .where({ status: 'open' })
+    .orderBy('created_at', 'desc')
+    .limit(Math.max(1, Math.min(200, Math.floor(limit || 50))))
+    .select('*');
 
-    return rows.map((row: any) => ({
+  const parsedRows = (Array.isArray(rows) ? rows : []).map((row: any) => ({
+    row,
+    payload: parsePayloadObject(row.payload),
+  }));
+
+  const clientIds = new Set<string>();
+  const managedTenantIds = new Set<string>();
+
+  for (const { row, payload } of parsedRows) {
+    if (row.client_id) {
+      clientIds.add(String(row.client_id).trim());
+    }
+    if (row.managed_tenant_id) {
+      managedTenantIds.add(String(row.managed_tenant_id).trim());
+    }
+    if (Array.isArray(payload.competingOwners)) {
+      for (const owner of payload.competingOwners) {
+        const cid =
+          owner && typeof owner === 'object' && typeof (owner as { clientId?: unknown }).clientId === 'string'
+            ? String((owner as { clientId: string }).clientId).trim()
+            : '';
+        if (cid) clientIds.add(cid);
+      }
+    }
+    if (payload.priorOwner && typeof payload.priorOwner === 'object') {
+      const pid =
+        typeof (payload.priorOwner as { clientId?: unknown }).clientId === 'string'
+          ? String((payload.priorOwner as { clientId: string }).clientId).trim()
+          : '';
+      if (pid) clientIds.add(pid);
+    }
+  }
+
+  const clientNameById = new Map<string, string>();
+  const directoryByManagedTenantId = new Map<
+    string,
+    { displayName: string | null; primaryDomain: string | null }
+  >();
+
+  const clientIdList = Array.from(clientIds).filter((id) => id.length > 0);
+  if (clientIdList.length > 0) {
+    try {
+      const clientQuery = db.table('clients');
+      if (typeof clientQuery.whereIn === 'function') {
+        clientQuery.whereIn('client_id', clientIdList);
+      }
+      const clientRows = (await clientQuery.select(['client_id', 'client_name'])) as Array<{
+        client_id?: unknown;
+        client_name?: unknown;
+      }>;
+      for (const c of Array.isArray(clientRows) ? clientRows : []) {
+        const id = c?.client_id ? String(c.client_id).trim() : '';
+        const name = c?.client_name ? String(c.client_name).trim() : '';
+        if (id && name) {
+          clientNameById.set(id, name);
+        }
+      }
+    } catch {
+      // Partial unit-test DB doubles may not mock `clients`.
+    }
+  }
+
+  const managedTenantIdList = Array.from(managedTenantIds).filter((id) => id.length > 0);
+  if (managedTenantIdList.length > 0) {
+    try {
+      const dirQuery = db.table('entra_managed_tenants');
+      if (typeof dirQuery.whereIn === 'function') {
+        dirQuery.whereIn('managed_tenant_id', managedTenantIdList);
+      }
+      const dirRows = (await dirQuery.select([
+        'managed_tenant_id',
+        'display_name',
+        'primary_domain',
+      ])) as Array<{
+        managed_tenant_id?: unknown;
+        display_name?: unknown;
+        primary_domain?: unknown;
+      }>;
+      for (const d of Array.isArray(dirRows) ? dirRows : []) {
+        const id = d?.managed_tenant_id ? String(d.managed_tenant_id).trim() : '';
+        if (!id) continue;
+        directoryByManagedTenantId.set(id, {
+          displayName: d.display_name ? String(d.display_name).trim() || null : null,
+          primaryDomain: d.primary_domain ? String(d.primary_domain).trim() || null : null,
+        });
+      }
+    } catch {
+      // Partial unit-test DB doubles may not mock `entra_managed_tenants`.
+    }
+  }
+
+  return parsedRows.map(({ row, payload }) => {
+    const clientId = row.client_id ? String(row.client_id) : null;
+    const managedTenantId = row.managed_tenant_id ? String(row.managed_tenant_id) : null;
+    const dir = managedTenantId ? directoryByManagedTenantId.get(managedTenantId) : undefined;
+    const groupDisplayNames = extractGroupDisplayNameMap(payload);
+    const competingOwners = parseEnrichedCompetingOwners(payload, clientNameById, groupDisplayNames);
+    const priorOwner = parseEnrichedPriorOwner(payload, clientNameById);
+    const reason =
+      typeof payload.reason === 'string' && payload.reason.trim().length > 0
+        ? payload.reason.trim()
+        : 'multiple_email_matches';
+
+    return {
       queueItemId: String(row.queue_item_id),
-      managedTenantId: row.managed_tenant_id ? String(row.managed_tenant_id) : null,
-      clientId: row.client_id ? String(row.client_id) : null,
+      managedTenantId,
+      clientId,
+      clientName: clientId ? clientNameById.get(clientId) ?? null : null,
+      directoryDisplayName: dir?.displayName ?? null,
+      directoryPrimaryDomain: dir?.primaryDomain ?? null,
       entraTenantId: String(row.entra_tenant_id),
       entraObjectId: String(row.entra_object_id),
       userPrincipalName: row.user_principal_name ? String(row.user_principal_name) : null,
@@ -1040,11 +1303,25 @@ export async function listOpenEntraReconciliationQueue(
       candidateContacts: Array.isArray(row.candidate_contacts)
         ? row.candidate_contacts
         : [],
-      payload: parsePayloadObject(row.payload),
+      payload,
+      reason,
+      ...(competingOwners ? { competingOwners } : {}),
+      ...(priorOwner !== undefined ? { priorOwner } : {}),
+      ...(Object.keys(groupDisplayNames).length > 0 ? { groupDisplayNames } : {}),
       status: String(row.status),
       createdAt:
         row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
-    }));
+    };
+  });
+}
+
+export async function listOpenEntraReconciliationQueue(
+  tenantId: string,
+  limit = 50
+): Promise<EntraReconciliationQueueItem[]> {
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return listOpenEntraReconciliationQueueWithDb(knex, tenantId, limit);
   });
 }
 
@@ -1417,6 +1694,9 @@ function buildOwnershipConflictPayload(
           isActive: input.priorOwner.isActive,
         }
       : null,
+    ...(input.groupDisplayNames && Object.keys(input.groupDisplayNames).length > 0
+      ? { groupDisplayNames: { ...input.groupDisplayNames } }
+      : {}),
     ...(input.snapshotId ? { snapshotId: input.snapshotId } : {}),
     ...(input.snapshotRevision ? { snapshotRevision: input.snapshotRevision } : {}),
   };

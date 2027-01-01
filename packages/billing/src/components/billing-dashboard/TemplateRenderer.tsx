@@ -123,7 +123,7 @@ export function TemplateRenderer({
 
       } catch (err) {
         console.error("Error rendering invoice template:", err);
-        setError('Failed to render template using Wasm.');
+        setError(t('templateRenderer.renderFailed', { defaultValue: 'Failed to render template using Wasm.' }));
         setRenderedHtml(null); // Clear on error
         setRenderedCss(null);
       } finally {
@@ -140,7 +140,7 @@ export function TemplateRenderer({
 
   if (error) {
     return (
-      <Alert variant="destructive" className="p-4 rounded">
+      <Alert variant="destructive" className="p-tile rounded">
         <AlertDescription>
           {t('templateRenderer.errorPrefix', { defaultValue: 'Error:' })} {error}
         </AlertDescription>
@@ -160,7 +160,7 @@ export function TemplateRenderer({
   // Initial state or missing data message
   if (!template || !invoiceData) {
       return (
-        <div className="text-muted-foreground p-4 border border-[rgb(var(--color-border-300))] bg-muted rounded">
+        <div className="text-muted-foreground p-tile border border-[rgb(var(--color-border-300))] bg-muted rounded">
           {t('templateRenderer.empty', { defaultValue: 'Please select an invoice and a template to preview.' })}
         </div>
       );

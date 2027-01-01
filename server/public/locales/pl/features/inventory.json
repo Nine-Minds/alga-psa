@@ -25,7 +25,6 @@
     "runReport": "Uruchom raport",
     "running": "Uruchamianie…",
     "saveFailed": "Zapisywanie nie powiodło się",
-    "search": "Szukaj",
     "status": "Status",
     "to": "Do",
     "today": "Dzisiaj",
@@ -911,7 +910,8 @@
       "component": "Komponent",
       "componentPlaceholder": "Wybierz produkt…",
       "sku": "SKU",
-      "unit": "Jednostka"
+      "unit": "Jednostka",
+      "defaultUnit": "Zestaw"
     },
     "loadComponentsFailed": "Nie udało się wczytać komponentów",
     "loadKitsFailed": "Nie udało się wczytać zestawów",
@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "Dodaj komponent",
       "createKit": "Utwórz zestaw",
-      "createSalesOrder": "Utwórz zamówienie sprzedaży",
+      "newKit": "Nowy zestaw",
+      "createSalesOrder": "Nowe zamówienie sprzedaży",
       "productSettings": "Otwórz ustawienia produktu",
       "updateQuantity": "Zaktualizuj ilość",
       "viewSalesOrders": "Wyświetl zamówienia sprzedaży"
@@ -1091,8 +1092,6 @@
       "overdueSuffix": " · {{n}} po terminie"
     },
     "filter": {
-      "label": "Pokaż",
-      "all": "Wszystkie wypożyczenia",
       "overdue": "Tylko po terminie"
     },
     "empty": {
@@ -1121,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
+    "newLocation": "Nowa lokalizacja",
     "addressLabel": "Adres (opcjonalnie)",
     "assignedPlaceholder": "Czyja to lokalizacja?",
     "cityPlaceholder": "Miasto",
@@ -1270,6 +1270,7 @@
       "submit": "Prześlij"
     },
     "addPurchaseOrder": "Dodaj zamówienie zakupu",
+    "newPurchaseOrder": "Nowe zamówienie zakupu",
     "allVendors": "Wszyscy dostawcy",
     "amountOnOrder": "{{amount}} zamówione",
     "mixedCurrencyOnOrder": "{{count}} zamówień zakupu w toku w wielu walutach",
@@ -1418,9 +1419,6 @@
       "repaired": "Naprawione"
     },
     "ageAtVendor": "u dostawcy od {{days}} dni",
-    "filters": {
-      "statusActive": "Wyświetlanie spraw RMA ze statusem {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Numer referencyjny RMA",
@@ -1559,7 +1557,7 @@
       "confirmShipment": "Potwierdź wysyłkę",
       "confirming": "Potwierdzanie…",
       "createBackorderPo": "Utwórz szkic PO dla zamówienia zaległego",
-      "createDropShipPo": "Utwórz PO drop-ship",
+      "createDropShipPo": "Dodaj PO drop-ship",
       "createPo": "Utwórz PO",
       "creating": "Tworzenie…",
       "document": "Dokument",
@@ -1577,6 +1575,7 @@
       "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
+    "newSalesOrder": "Nowe zamówienie sprzedaży",
     "allocationMode": {
       "hard": "Twarda",
       "soft": "Miękka"
@@ -1675,8 +1674,8 @@
       "unitPriceIn": "Cena jednostkowa ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Wyświetlanie zamówień sprzedaży używających zestawu {{kit}}.",
-      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami."
+      "invoiceable": "Zrealizowane, niezafakturowane",
+      "kit": "Zestaw: {{kit}}"
     },
     "fromQuote": "Z oferty",
     "fulfillDialog": {
@@ -2046,7 +2045,7 @@
       "open": "Otwórz",
       "void": "Unieważnij"
     },
-    "addBill": "Dodaj rachunek",
+    "addBill": "Nowy rachunek",
     "allStatuses": "Wszystkie statusy",
     "billCreated": "Rachunek utworzony (szkic).",
     "billLoadError": "Nie udało się wczytać rachunku.",
@@ -2144,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Dodaj dostawcę",
+    "newVendor": "Nowy dostawca",
     "columns": {
       "contact": "Kontakt",
       "email": "E-mail",

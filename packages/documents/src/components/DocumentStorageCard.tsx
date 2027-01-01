@@ -10,7 +10,8 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
     Trash2,
@@ -25,7 +26,6 @@ import {
     EyeOff,
     Video,
     Eye,
-    X,
     Play,
     FolderInput,
     Share2
@@ -89,14 +89,14 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                 className="max-w-full h-48 rounded-md border border-[rgb(var(--color-border-200))] cursor-pointer transition-all hover:border-[rgb(var(--color-border-300))] bg-gray-50 dark:bg-[rgb(var(--color-border-50))] flex flex-col items-center justify-center group"
                 onClick={onClick}
             >
-                <Video className="w-12 h-12 text-gray-400 dark:text-[rgb(var(--color-text-400))] mb-2" />
-                <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))] text-center px-4">
+                <Video className="w-12 h-12 text-gray-400 dark:text-[rgb(var(--color-text-400))] mb-head" />
+                <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))] text-center px-tile-x">
                     {fileName}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] mt-1">
+                <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] mt-fact">
                     {mimeType}
                 </p>
-                <div className="mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="mt-head opacity-0 group-hover:opacity-100 transition-opacity">
                     <div className="bg-black bg-opacity-50 text-white p-2 rounded-full">
                         <Play className="w-4 h-4" />
                     </div>
@@ -166,15 +166,15 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
     // Only show download fallback if video actually fails to load
     if (videoError) {
         return (
-            <div className="text-center p-8">
-                <Video className="w-16 h-16 text-gray-400 dark:text-[rgb(var(--color-text-400))] mx-auto mb-4" />
-                <p className="text-[rgb(var(--color-text-700))] mb-2 font-medium">
+            <div className="text-center p-empty">
+                <Video className="w-16 h-16 text-gray-400 dark:text-[rgb(var(--color-text-400))] mx-auto mb-head" />
+                <p className="text-[rgb(var(--color-text-700))] mb-fact font-medium">
                     {fileName}
                 </p>
-                <p className="text-[rgb(var(--color-text-500))] mb-4 text-sm">
+                <p className="text-[rgb(var(--color-text-500))] mb-block text-sm">
                     {t('documents.videoPlaybackFailed', 'Unable to play this video in the browser')}
                 </p>
-                <p className="text-xs text-[rgb(var(--color-text-500))] mb-4">
+                <p className="text-xs text-[rgb(var(--color-text-500))] mb-block">
                     {t(
                         'documents.videoCodecWarning',
                         'Chrome may not support this video codec. Try downloading or use Safari/Edge.'
@@ -191,12 +191,12 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                             console.error('Download failed:', error);
                         }
                     }}
-                    className="mb-2"
+                    className="mb-head"
                 >
-                    <Download className="w-4 h-4 mr-2" />
+                    <Download className="w-4 h-4 mr-toolbar" />
                     {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
-                <div className="text-xs text-[rgb(var(--color-text-400))] mt-2">
+                <div className="text-xs text-[rgb(var(--color-text-400))] mt-help">
                     {t('documents.videoDownloadInfo', "The video will be downloaded and can be played with your system's default video player")}
                 </div>
             </div>
@@ -221,8 +221,8 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                 />
                 {t('documents.videoTagUnsupported', 'Your browser does not support the video tag.')}
             </video>
-            <div className="text-center mt-4">
-                <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-500))] mb-2">
+            <div className="text-center mt-block">
+                <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-500))] mb-head">
                     {t('documents.videoPlaybackIssue', 'Having trouble playing the video?')}
                 </p>
                 <Button
@@ -239,7 +239,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     variant="outline"
                     size="sm"
                 >
-                    <Download className="w-4 h-4 mr-2" />
+                    <Download className="w-4 h-4 mr-toolbar" />
                     {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
@@ -331,6 +331,7 @@ function DocumentStorageCardComponent({
     forceRefresh
 }: DocumentStorageCardProps): React.JSX.Element {
     const { t } = useTranslation('common');
+    const { formatDate, formatNumber } = useFormatters();
     const [previewContent, setPreviewContent] = useState<{
         content?: string;
         previewImage?: string;
@@ -517,7 +518,9 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to validate deletion. Please try again.',
+                message: t('documents.messages.deleteValidationFailed', {
+                  defaultValue: 'Failed to validate deletion. Please try again.',
+                }),
                 dependencies: [],
                 alternatives: []
             });
@@ -549,7 +552,7 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to delete document.',
+                message: t('documents.messages.deleteFailed', { defaultValue: 'Failed to delete document' }),
                 dependencies: [],
                 alternatives: []
             });
@@ -634,7 +637,7 @@ function DocumentStorageCardComponent({
         <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
-                className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
+                className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
                 }`}
                 onClick={(isContentDocument || !document.file_id) && onClick ? (e) => {
                     // Prevent click event if it's coming from the delete button
@@ -649,30 +652,38 @@ function DocumentStorageCardComponent({
                 tabIndex={(isContentDocument || !document.file_id) ? 0 : undefined}
             >
                 <div className="flex-1">
-                    <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start justify-between mb-head">
                         <div className="flex-1 min-w-0 mr-2">
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-toolbar">
                                 {getFileIcon()}
                                 <h3 className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
                                     {document.document_name}
                                 </h3>
                             </div>
                             <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                {document.created_by_full_name || (document.created_by ? `User ${document.created_by.substring(0, 8)}...` : "Unknown User")}
+                                {document.created_by_full_name || (document.created_by
+                                    ? t('documents.card.userWithId', {
+                                      id: document.created_by.substring(0, 8),
+                                      defaultValue: 'User {{id}}...',
+                                    })
+                                    : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.entered_at).toLocaleDateString()}
+                                        • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.updated_at).toLocaleDateString()}
+                                        • {formatDate(document.updated_at)}
                                     </span>
                                 )}
                             </p>
                             {document.type_name && (
-                                <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                    Type: {document.type_name}
+                                <p className="mt-fact text-xs text-[rgb(var(--color-text-500))] truncate">
+                                    {t('documents.card.type', {
+                                      type: document.type_name,
+                                      defaultValue: 'Type: {{type}}',
+                                    })}
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
@@ -681,7 +692,7 @@ function DocumentStorageCardComponent({
                                 </Badge>
                             )}
                             {showVisibilityControls && (
-                                <div className="mt-2 flex items-center gap-2">
+                                <div className="mt-2 flex items-center gap-toolbar">
                                     <span
                                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                                             document.is_client_visible && document.comment_attachment_is_public !== false
@@ -710,7 +721,7 @@ function DocumentStorageCardComponent({
                         </div>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                         {document.mime_type && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
                                 {document.mime_type}
@@ -719,34 +730,39 @@ function DocumentStorageCardComponent({
 
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
-                                Size: {(document.file_size / 1024).toFixed(1)} KB
+                                {t('documents.card.size', {
+                                  size: formatNumber(document.file_size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                                  defaultValue: 'Size: {{size}} KB',
+                                })}
                             </p>
                         )}
                     </div>
 
                     {/* Preview Content */}
                     {!isInView ? (
-                        <div className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
-                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">Loading...</span>
+                        <div className="mt-block flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
+                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">{t('status.loading', {
+                              defaultValue: 'Loading...',
+                            })}</span>
                         </div>
                     ) : isLoading ? (
-                        <div className="mt-4 flex justify-center">
+                        <div className="mt-block flex justify-center">
                             <Spinner size="sm" />
                         </div>
                     ) : awaitingPreview && !previewContent.previewImage ? (
                         <div
-                            className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded"
+                            className="mt-block flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded"
                             data-testid="document-preview-placeholder"
                         >
                             <Image className="w-8 h-8 text-gray-400 dark:text-[rgb(var(--color-text-400))]" />
                         </div>
                     ) : previewContent.error ? (
-                        <div className="mt-4 flex items-center space-x-2 text-[rgb(var(--color-text-500))]">
+                        <div className="mt-block flex items-center space-x-toolbar text-[rgb(var(--color-text-500))]">
                             <EyeOff className="w-4 h-4" />
                             <p className="text-sm">{t('documents.previewUnavailable', 'Preview unavailable')}</p>
                         </div>
                     ) : (
-                        <div className="mt-4 preview-container">
+                        <div className="mt-block preview-container">
                             {/* For videos, show FFmpeg thumbnail if available, otherwise show video preview */}
                             {document.mime_type?.startsWith('video/') && !previewContent.previewImage ? (
                                 <VideoPreviewComponent
@@ -790,7 +806,7 @@ function DocumentStorageCardComponent({
                                 })()
                             ) : previewContent.content ? (
                                 <div
-                                    className="text-sm text-[rgb(var(--color-text-700))] max-h-[200px] overflow-hidden p-3 rounded-md bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))]"
+                                    className="text-sm text-[rgb(var(--color-text-700))] max-h-[200px] overflow-hidden p-tile rounded-md bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))]"
                                     style={{
                                         display: '-webkit-box',
                                         WebkitLineClamp: '8',
@@ -811,7 +827,7 @@ function DocumentStorageCardComponent({
                     const isPdfTarget = isTextDocument;
 
                     return (
-                    <div className="mt-4 pt-3 flex flex-row flex-wrap gap-1 justify-end border-t border-[rgb(var(--color-border-100))]">
+                    <div className="mt-block pt-block flex flex-row flex-wrap gap-1 justify-end border-t border-[rgb(var(--color-border-100))]">
                         <Tooltip content={isPdfTarget ? t('documents.downloadAsPdf', 'Download as PDF') : t('documents.download', 'Download')}>
                             <Button
                                 id={`download-document-${document.document_id}-button`}
@@ -991,75 +1007,60 @@ function DocumentStorageCardComponent({
             )
         }
 
-        {/* Full Size View Modal */}
+        {/* Full-size view. It fills the window also when the card stands in a drawer. */}
         {showFullSizeModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75" onClick={() => setShowFullSizeModal(false)}>
-                <div className={`relative bg-white dark:bg-[rgb(var(--color-card))] rounded-lg shadow-xl overflow-hidden ${
-                    document.mime_type === 'application/pdf' 
-                        ? 'w-[95vw] max-w-6xl h-[90vh]' 
-                        : 'max-w-[90vw] max-h-[90vh]'
-                }`}>
-                    <div className="absolute top-4 right-4 z-10">
-                        <Button
-                            id={`${id}-close-modal-button`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setShowFullSizeModal(false)}
-                            className="bg-black bg-opacity-50 text-white hover:bg-opacity-75 rounded-full p-2"
-                        >
-                            <X className="w-4 h-4" />
-                        </Button>
-                    </div>
-                    <div className="p-4">
-                        <h3 className="text-lg font-semibold mb-4 text-[rgb(var(--color-text-900))]">
-                            {document.document_name}
-                        </h3>
-                        <div className="flex justify-center items-center" onClick={(e) => e.stopPropagation()}>
-                            {document.mime_type?.startsWith('image/') ? (
-                                <img
-                                    src={`/api/documents/view/${document.document_id}`}
-                                    alt={document.document_name}
-                                    className="max-w-full max-h-[70vh] object-contain"
-                                />
-                            ) : document.mime_type?.startsWith('video/') ? (
-                                <VideoModalComponent 
-                                    fileId={document.file_id || ''}
-                                    documentId={document.document_id}
-                                    mimeType={document.mime_type || ''}
-                                    fileName={document.document_name}
-                                />
-                            ) : document.mime_type === 'application/pdf' ? (
-                                <iframe
-                                    src={`/api/documents/view/${document.document_id}`}
-                                    className="w-full border-0"
-                                    style={{ height: 'calc(90vh - 120px)', width: '100%' }}
-                                    title={document.document_name}
-                                />
-                            ) : (
-                                <div className="text-center p-8">
-                                    <p className="text-[rgb(var(--color-text-500))]">{t('documents.previewUnavailable', 'Preview unavailable')}</p>
-                                    <Button
-                                        id={`${id}-download-modal-button`}
-                                        onClick={async () => {
-                                            const downloadUrl = getDocumentDownloadUrl(document.document_id);
-                                            const filename = document.document_name || 'download';
-                                            try {
-                                                await downloadDocument(downloadUrl, filename, true);
-                                            } catch (error) {
-                                                console.error('Download failed:', error);
-                                            }
-                                        }}
-                                        className="mt-4"
-                                    >
-                                        <Download className="w-4 h-4 mr-2" />
-                                        {t('documents.downloadFile', 'Download file')}
-                                    </Button>
-                                </div>
-                            )}
+            <Dialog
+                id={`${id}-full-size`}
+                isOpen
+                onClose={() => setShowFullSizeModal(false)}
+                title={document.document_name}
+                className="max-w-6xl"
+                forceModal
+            >
+                <div className="flex justify-center items-center">
+                    {document.mime_type?.startsWith('image/') ? (
+                        <img
+                            src={`/api/documents/view/${document.document_id}`}
+                            alt={document.document_name}
+                            className="max-w-full max-h-[70vh] object-contain"
+                        />
+                    ) : document.mime_type?.startsWith('video/') ? (
+                        <VideoModalComponent 
+                            fileId={document.file_id || ''}
+                            documentId={document.document_id}
+                            mimeType={document.mime_type || ''}
+                            fileName={document.document_name}
+                        />
+                    ) : document.mime_type === 'application/pdf' ? (
+                        <iframe
+                            src={`/api/documents/view/${document.document_id}`}
+                            className="w-full border-0"
+                            style={{ height: 'calc(90vh - 120px)', width: '100%' }}
+                            title={document.document_name}
+                        />
+                    ) : (
+                        <div className="text-center p-empty">
+                            <p className="text-[rgb(var(--color-text-500))]">{t('documents.previewUnavailable', 'Preview unavailable')}</p>
+                            <Button
+                                id={`${id}-download-modal-button`}
+                                onClick={async () => {
+                                    const downloadUrl = getDocumentDownloadUrl(document.document_id);
+                                    const filename = document.document_name || 'download';
+                                    try {
+                                        await downloadDocument(downloadUrl, filename, true);
+                                    } catch (error) {
+                                        console.error('Download failed:', error);
+                                    }
+                                }}
+                                className="mt-block"
+                            >
+                                <Download className="w-4 h-4 mr-toolbar" />
+                                {t('documents.downloadFile', 'Download file')}
+                            </Button>
                         </div>
-                    </div>
+                    )}
                 </div>
-            </div>
+            </Dialog>
         )}
         </>
     );

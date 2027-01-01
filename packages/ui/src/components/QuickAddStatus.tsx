@@ -128,7 +128,7 @@ export function QuickAddStatus({
     >
       <DialogContent>
         <div id="quick-add-status-form">
-          <div className="space-y-4">
+          <div className="space-y-field">
             {/* Status Name */}
             <div>
               <Label htmlFor="quick-add-status-name" className="block text-sm font-medium text-gray-700 mb-1">
@@ -175,7 +175,7 @@ export function QuickAddStatus({
                     <button
                       type="button"
                       className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50"
-                      title="Click to change color"
+                      title={t('quickAddStatus.clickToChangeColor', 'Click to change color')}
                     >
                       <Circle
                         className="w-5 h-5"
@@ -210,7 +210,7 @@ export function QuickAddStatus({
             </div>
           </div>
 
-          <DialogFooter className="mt-6">
+          <DialogFooter >
             <Button
               id="quick-add-status-cancel"
               type="button"

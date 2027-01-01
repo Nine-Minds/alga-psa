@@ -22,6 +22,10 @@
       "status": "⟦Şŧȧŧŭş⟧",
       "priority": "⟦Ƥřīȯřīŧẏ⟧",
       "dueDate": "⟦Ḓŭḗ ḓȧŧḗ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "assignee": "⟦Ȧşşīɠƞḗḗ⟧",
+      "boardOrProject": "⟦Ɓȯȧřḓ / ƥřȯĵḗƈŧ⟧",
+      "created": "⟦Ƈřḗȧŧḗḓ⟧",
       "actions": "⟦Ȧƈŧīȯƞş⟧"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧",
-      "print": "⟦Ƥřīƞŧ⟧"
+      "print": "⟦Ƥřīƞŧ⟧",
+      "loadingMore": "⟦Ŀȯȧḓīƞɠ…⟧",
+      "loadMoreSchedule": "⟦Ŀȯȧḓ ḿȯřḗ şƈħḗḓŭŀḗ ȧƈŧīṽīŧīḗş⟧"
     },
     "viewSwitcher": {
       "flat": "⟦Ƒŀȧŧ⟧",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "⟦Ȧḓḓ ȧƈŧīṽīŧẏ⟧",
-      "addButton": "⟦Ȧḓḓ⟧",
+      "addButton": "⟦Ȧḓḓ ȧƈŧīṽīŧẏ⟧",
       "markDone": "⟦Ḿȧřķ ȧş ḓȯƞḗ⟧",
       "markNotDone": "⟦Ḿȧřķ ȧş ƞȯŧ ḓȯƞḗ⟧",
       "convertToTicket": "⟦Ƈȯƞṽḗřŧ ŧȯ ŧīƈķḗŧ⟧",
@@ -154,7 +160,8 @@
     "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
     "linkedQuotes": "⟦Ŀīƞķḗḓ ʠŭȯŧḗş⟧",
     "openOpportunity": "⟦Ȯƥḗƞ ȯƥƥȯřŧŭƞīŧẏ⟧",
-    "opportunityNotFound": "⟦Ȯƥƥȯřŧŭƞīŧẏ ƞȯŧ ƒȯŭƞḓ.⟧"
+    "opportunityNotFound": "⟦Ȯƥƥȯřŧŭƞīŧẏ ƞȯŧ ƒȯŭƞḓ.⟧",
+    "scheduleEntrySearchTruncated": "⟦Şƈħḗḓŭŀḗ řḗşŭŀŧş ȧřḗ īƞƈȯḿƥŀḗŧḗ. Ȯƥḗƞ ŧħḗ şƈħḗḓŭŀḗ ŧȯ ƒīƞḓ ŧħīş ḗƞŧřẏ.⟧"
   },
   "groupedView": {
     "addGroup": "⟦Ȧḓḓ ɠřȯŭƥ⟧",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "⟦Şḗȧřƈħ ŧȧşķş...⟧",
-        "filters": "⟦Ƒīŀŧḗřş⟧",
         "refresh": "⟦Řḗƒřḗşħ⟧",
         "sortBy": "⟦Şȯřŧ ƀẏ:⟧",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "⟦Ƞȯŧīƒīƈȧŧīȯƞş⟧",
       "actions": {
         "refresh": "⟦Řḗƒřḗşħ⟧",
-        "reset": "⟦Řḗşḗŧ⟧",
         "viewAll": "⟦Ṽīḗẇ ȧŀŀ⟧"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "⟦Ƈȧŧḗɠȯřẏ⟧",
-          "categoryPlaceholder": "⟦Şḗŀḗƈŧ ƈȧŧḗɠȯřẏ...⟧",
           "allCategories": "⟦Ȧŀŀ ƈȧŧḗɠȯřīḗş⟧",
           "categories": {
             "tickets": "⟦Ŧīƈķḗŧş⟧",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "⟦Ŧẏƥḗş:⟧",
       "tickets": "⟦Ŧīƈķḗŧş:⟧",
       "tasks": "⟦Ŧȧşķş:⟧",
       "priority": "⟦Ƥřīȯřīŧẏ⟧",
@@ -352,12 +355,8 @@
       "dueDate": "⟦Ḓŭḗ ḓȧŧḗ⟧",
       "showClosed": "⟦Şħȯẇ ƈŀȯşḗḓ⟧",
       "client": "⟦Ƈŀīḗƞŧ⟧",
-      "dueDateShort": "⟦Ḓŭḗ⟧",
       "createdShort": "⟦Ƈřḗȧŧḗḓ⟧",
       "tags": "⟦Ŧȧɠş⟧",
-      "tagsSelected": "⟦{{count}} ŧȧɠş⟧",
-      "tasksCompact": "⟦Ŧȧşķş⟧",
-      "ticketsCompact": "⟦Ŧīƈķḗŧş⟧",
       "opportunityScope": "⟦Ḓḗȧŀ ẇȯřķ⟧"
     },
     "activityTypeOptions": {
@@ -376,18 +375,7 @@
       "search": "⟦Şḗȧřƈħ ȧƈŧīṽīŧīḗş...⟧",
       "searchBoards": "⟦Şḗȧřƈħ ƀȯȧřḓş...⟧",
       "searchStatuses": "⟦Şḗȧřƈħ şŧȧŧŭşḗş...⟧",
-      "searchProjects": "⟦Şḗȧřƈħ ƥřȯĵḗƈŧş...⟧",
-      "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
-      "fromDateShort": "⟦Ƒřȯḿ⟧",
-      "projectTaskTags": "⟦Ƒīŀŧḗř ŧȧşķ ŧȧɠş...⟧",
-      "ticketTags": "⟦Ƒīŀŧḗř ŧīƈķḗŧ ŧȧɠş...⟧",
-      "toDateShort": "⟦Ŧȯ⟧"
-    },
-    "actions": {
-      "reset": "⟦Řḗşḗŧ⟧",
-      "clearClient": "⟦Ƈŀḗȧř ƈŀīḗƞŧ ƒīŀŧḗř⟧",
-      "clearDueDate": "⟦Ƈŀḗȧř ḓŭḗ ḓȧŧḗ ƒīŀŧḗř⟧",
-      "clearCreatedDate": "⟦Ƈŀḗȧř ƈřḗȧŧḗḓ ḓȧŧḗ ƒīŀŧḗř⟧"
+      "searchProjects": "⟦Şḗȧřƈħ ƥřȯĵḗƈŧş...⟧"
     },
     "statusClosedSuffix": "⟦ (ƈŀȯşḗḓ)⟧",
     "summary": {
@@ -412,6 +400,15 @@
       "assigned": "⟦Ḓḗȧŀ şŧḗƥş ȧşşīɠƞḗḓ⟧",
       "owned": "⟦Ḓḗȧŀ şŧḗƥş ȯƞ ȯẇƞḗḓ ḓḗȧŀş⟧",
       "all": "⟦Ḓḗȧŀ şŧḗƥş ȧşşīɠƞḗḓ ȯř ȯẇƞḗḓ⟧"
+    },
+    "names": {
+      "types": "⟦Ŧẏƥḗş⟧",
+      "ticketStatus": "⟦Ŧīƈķḗŧ şŧȧŧŭş⟧",
+      "ticketTags": "⟦Ŧīƈķḗŧ ŧȧɠş⟧",
+      "taskTags": "⟦Ŧȧşķ ŧȧɠş⟧",
+      "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
+      "board": "⟦Ɓȯȧřḓ⟧",
+      "project": "⟦Ƥřȯĵḗƈŧ⟧"
     }
   },
   "actions": {

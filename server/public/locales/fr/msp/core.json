@@ -137,7 +137,9 @@
     "collapseSection": "Réduire {{section}}",
     "expandSection": "Développer {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Propulsé par"
+    "poweredBy": "Propulsé par",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Propulsé par AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -169,6 +171,7 @@
       "importExport": "Importation/exportation",
       "email": "E-mail",
       "integrations": "Intégrations",
+      "mcpServer": "Serveur MCP",
       "extensions": "Extensions",
       "experimentalFeatures": "Fonctionnalités expérimentales",
       "profile": "Profil",
@@ -292,7 +295,7 @@
     "quickAsk": {
       "ariaLabel": "Demander à l’IA au sujet de ce workflow",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick ask pour l’aide sur le workflow"
+      "shortcutHint": "Ouvrir « Question rapide » pour l’aide sur le workflow"
     },
     "stopwatch": {
       "untitled": "Sans titre",
@@ -382,7 +385,8 @@
       "opportunity": "Nouvelle opportunité",
       "project": "Ajouter un projet",
       "service": "Ajouter un service"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Discussion",
@@ -411,6 +415,7 @@
     "emptyBroadenQuery": "Essayez une recherche plus générale.",
     "emptyRemoveFilter": "Essayez de retirer le filtre de type.",
     "error": "Échec de la recherche. Réessayez.",
+    "unnamedRequest": "Demande sans nom",
     "filters": {
       "all": "Tous",
       "client": "Clients",
@@ -909,7 +914,7 @@
       "openContact": "Ouvrir le contact",
       "openClient": "Ouvrir le client",
       "newTicket": "Nouveau ticket",
-      "createContact": "Créer un contact",
+      "createContact": "Nouveau contact",
       "dismiss": "Ignorer",
       "answer": "Répondre",
       "answerFailed": "Le PBX n'a pas pu répondre à l'appel",

@@ -60,9 +60,9 @@ export function TagFilter({
         if (open) onOpen?.();
       }} modal={modal}>
       <Popover.Trigger asChild>
-        <Button id={`${id}-trigger`} variant="outline" disabled={disabled} className={`h-9 gap-2 whitespace-nowrap ${triggerClassName}`}>
-          <TagIcon className="h-4 w-4" />
-          <span>
+        <Button id={`${id}-trigger`} variant="outline" disabled={disabled} className={`gap-2 whitespace-nowrap ${triggerClassName}`}>
+          <TagIcon className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 truncate">
             {selectedTags.length > 0
               ? selectedLabel ?? t('tagFilter.selectedCount', { count: selectedTags.length, defaultValue: '{{count}} selected' })
               : triggerLabel ?? t('tagFilter.filter', { defaultValue: 'Filter' })}
@@ -71,11 +71,11 @@ export function TagFilter({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={`w-[300px] p-4 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
+          className={`w-[300px] p-card bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
           sideOffset={5}
           align={align}
         >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Input
               placeholder={resolvedPlaceholder}
               value={searchQuery}

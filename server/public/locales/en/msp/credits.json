@@ -38,6 +38,7 @@
     "edit": "Edit",
     "expire": "Expire",
     "addCredit": "Add credit",
+    "newCredit": "New credit",
     "cancel": "Cancel",
     "viewAllCredits": "View all credits",
     "running": "Running...",
@@ -76,7 +77,6 @@
       "expirationDate": "Expiration date (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "description": "Reason for the credit",
       "expirationDate": "Select expiration date"
     },
@@ -93,7 +93,6 @@
     }
   },
   "application": {
-    "title": "Apply credit",
     "applyToInvoice": "Apply available credits to this invoice",
     "applyToBalance": "Apply credits to reduce customer balance",
     "totalAvailableCredit": "Total available credit:",

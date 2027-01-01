@@ -25,7 +25,6 @@
     "runReport": "Rapport uitvoeren",
     "running": "Uitvoeren…",
     "saveFailed": "Opslaan mislukt",
-    "search": "Zoeken",
     "status": "Status",
     "to": "Naar",
     "today": "Vandaag",
@@ -911,7 +910,8 @@
       "component": "Component",
       "componentPlaceholder": "Selecteer een product…",
       "sku": "SKU",
-      "unit": "Eenheid"
+      "unit": "Eenheid",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Componenten laden mislukt",
     "loadKitsFailed": "Kits laden mislukt",
@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "Component toevoegen",
       "createKit": "Kit maken",
-      "createSalesOrder": "Verkooporder maken",
+      "newKit": "Nieuwe kit",
+      "createSalesOrder": "Nieuwe verkooporder",
       "productSettings": "Productinstellingen openen",
       "updateQuantity": "Aantal bijwerken",
       "viewSalesOrders": "Verkooporders bekijken"
@@ -1091,8 +1092,6 @@
       "overdueSuffix": " · {{n}} achterstallig"
     },
     "filter": {
-      "label": "Weergeven",
-      "all": "Alle leeneenheden",
       "overdue": "Alleen achterstallig"
     },
     "empty": {
@@ -1121,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Locatie toevoegen",
+    "newLocation": "Nieuwe locatie",
     "addressLabel": "Adres (optioneel)",
     "assignedPlaceholder": "Van wie is deze locatie?",
     "cityPlaceholder": "Plaats",
@@ -1270,6 +1270,7 @@
       "submit": "Indienen"
     },
     "addPurchaseOrder": "Inkooporder toevoegen",
+    "newPurchaseOrder": "Nieuwe inkooporder",
     "allVendors": "Alle leveranciers",
     "amountOnOrder": "{{amount}} besteld",
     "mixedCurrencyOnOrder": "{{count}} inkooporders in bestelling in meerdere valuta",
@@ -1418,9 +1419,6 @@
       "repaired": "Gerepareerd"
     },
     "ageAtVendor": "{{days}} d bij leverancier",
-    "filters": {
-      "statusActive": "RMA-zaken met status {{status}} worden weergegeven."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-referentie",
@@ -1559,7 +1557,7 @@
       "confirmShipment": "Verzending bevestigen",
       "confirming": "Bevestigen…",
       "createBackorderPo": "Concept-inkooporder aanmaken voor backorder",
-      "createDropShipPo": "Dropship-inkooporder aanmaken",
+      "createDropShipPo": "Dropship-inkooporder toevoegen",
       "createPo": "Inkooporder aanmaken",
       "creating": "Aanmaken…",
       "document": "Document",
@@ -1577,6 +1575,7 @@
       "printLabel": "Label afdrukken"
     },
     "addSalesOrder": "Verkooporder toevoegen",
+    "newSalesOrder": "Nieuwe verkooporder",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Zacht"
@@ -1675,8 +1674,8 @@
       "unitPriceIn": "Eenheidsprijs ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Verkooporders met {{kit}} worden weergegeven.",
-      "invoiceableActive": "Verkooporders met afgehandelde, niet-gefactureerde artikelen worden weergegeven."
+      "invoiceable": "Uitgevoerd, niet gefactureerd",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Uit offerte",
     "fulfillDialog": {
@@ -2046,7 +2045,7 @@
       "open": "Openen",
       "void": "Storneren"
     },
-    "addBill": "Factuur toevoegen",
+    "addBill": "Nieuwe factuur",
     "allStatuses": "Alle statussen",
     "billCreated": "Factuur aangemaakt (concept).",
     "billLoadError": "Kon de factuur niet laden.",
@@ -2144,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Leverancier toevoegen",
+    "newVendor": "Nieuwe leverancier",
     "columns": {
       "contact": "Contactpersoon",
       "email": "E-mail",

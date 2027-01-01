@@ -54,10 +54,14 @@ export interface IShareLinkWithDocument extends IDocumentShareLink {
   file_id?: string;
 }
 
+export type ShareLinkErrorCode = 'invalid' | 'revoked' | 'expired' | 'download_limit_reached';
+
 export interface IValidateShareTokenResult {
   valid: boolean;
   share?: IShareLinkWithDocument;
   error?: string;
+  /** Why validation failed, for callers that show their own translated text. */
+  code?: ShareLinkErrorCode;
 }
 
 async function publishDocumentUpdatedSearchEvent(

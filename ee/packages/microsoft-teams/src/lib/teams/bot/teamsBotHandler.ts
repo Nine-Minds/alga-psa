@@ -66,6 +66,7 @@ import {
 } from '../teamsPsaData';
 import { resolveTeamsLinkedUser } from '../resolveTeamsLinkedUser';
 import { resolveTeamsTenantContext } from '../resolveTeamsTenantContext';
+import { getTeamsBrandNameForTenant } from '../resolveTeamsBrandName';
 import {
   buildDefaultTeamsNlGateDeps,
   buildTeamsNlConfirmationCard,
@@ -540,6 +541,7 @@ async function buildHelpResponse(
   tenantId: string,
   user: BotUser,
   metadata: TeamsBotResponseActivity['metadata'],
+  brandName: string,
   preamble?: string
 ): Promise<TeamsBotResponseActivity> {
   // RBAC-aware help: only list commands whose registry action is available
@@ -572,7 +574,7 @@ async function buildHelpResponse(
   const lines = buttons.map((button) => `• ${button.value}`);
 
   return buildMessageResponse(
-    preamble || 'AlgaPSA is ready in Teams. Try one of these commands:',
+    preamble || `${brandName} is ready in Teams. Try one of these commands:`,
     {
       attachments: [
         buildCard('Teams bot commands', lines.join('\n'), []),
@@ -612,6 +614,7 @@ async function buildSignInResponse(params: {
   microsoftTenantId?: string | null;
   message: string;
   metadata: TeamsBotResponseActivity['metadata'];
+  brandName: string;
 }): Promise<TeamsBotResponseActivity> {
   const baseUrl = await resolveTeamsBotBaseUrl(params.tenantId);
   const query = new URLSearchParams({ tenantId: params.tenantId });
@@ -630,7 +633,7 @@ async function buildSignInResponse(params: {
       buildCard(
         'Teams sign-in required',
         `${params.message}\nSign in with your Microsoft work account to link it to your PSA user. The bot will confirm here once you are linked.`,
-        [buildOpenUrlButton('Sign in to AlgaPSA', signInUrl)]
+        [buildOpenUrlButton(`Sign in to ${params.brandName}`, signInUrl)]
       ),
     ],
     metadata: {
@@ -1860,6 +1863,7 @@ async function maybeHandleGuestConversation(params: {
   /** Verified JWT tid only — recorded with cross-tenant guest submissions. */
   verifiedMicrosoftTenantId: string | null;
   metadata: TeamsBotResponseActivity['metadata'];
+  brandName: string;
 }): Promise<TeamsBotResponseActivity | null> {
   const { tenantContext, activity, conversationType, microsoftAccountId } = params;
   if (!tenantContext.enabledCapabilities.includes('guest_ticket_submission')) {
@@ -1929,7 +1933,7 @@ async function maybeHandleGuestConversation(params: {
   if (activity.type === 'conversationUpdate') {
     const greeting = `Hi${sender.contactName ? ` ${sender.contactName}` : ''}! Describe your issue in a message and I will submit a support ticket for ${clientLabel}.`;
     return buildMessageResponse(greeting, {
-      attachments: [buildCard('Welcome to AlgaPSA support', greeting)],
+      attachments: [buildCard(`Welcome to ${params.brandName} support`, greeting)],
       metadata,
     });
   }
@@ -2034,6 +2038,7 @@ function formatCommentActivityExcerpt(text: string): string {
 
 async function buildRefreshedProactiveCardResponse(params: {
   tenantId: string;
+  brandName: string;
   user: BotUser;
   metadata: TeamsBotResponseActivity['metadata'];
   conversationType: string;
@@ -2168,10 +2173,11 @@ async function buildRefreshedProactiveCardResponse(params: {
     openUrl,
     idempotencyKey: freshIdempotencyKey,
     latestActivity: copy.latestActivity,
+    brandName: params.brandName,
   });
 
   const heroButtons = openUrl
-    ? [buildOpenUrlButton('Open in AlgaPSA', openUrl)]
+    ? [buildOpenUrlButton(`Open in ${params.brandName}`, openUrl)]
     : mapLinksToButtons(params.result.links);
 
   const response = buildMessageResponse(copy.summaryText, {
@@ -2200,6 +2206,7 @@ async function buildRefreshedProactiveCardResponse(params: {
 
 async function handleBotCardAction(params: {
   tenantId: string;
+  brandName: string;
   user: BotUser;
   metadata: TeamsBotResponseActivity['metadata'];
   microsoftUserId?: string | null;
@@ -2291,6 +2298,7 @@ async function handleBotCardAction(params: {
       const actorLabel = formatBotUserLabel(params.user);
       return buildRefreshedProactiveCardResponse({
         tenantId: params.tenantId,
+        brandName: params.brandName,
         user: params.user,
         metadata: params.metadata,
         conversationType,
@@ -2410,6 +2418,7 @@ async function handleBotCardAction(params: {
     const actorLabel = formatBotUserLabel(params.user);
     return buildRefreshedProactiveCardResponse({
       tenantId: params.tenantId,
+      brandName: params.brandName,
       user: params.user,
       metadata: params.metadata,
       conversationType,
@@ -2528,6 +2537,7 @@ async function handleBotCardAction(params: {
     const excerpt = formatCommentActivityExcerpt(commentText);
     return buildRefreshedProactiveCardResponse({
       tenantId: params.tenantId,
+      brandName: params.brandName,
       user: params.user,
       metadata: params.metadata,
       conversationType,
@@ -2560,6 +2570,7 @@ async function handleBotCardAction(params: {
     params.tenantId,
     params.user,
     params.metadata,
+    params.brandName,
     'That card action is no longer supported. Try one of these commands:'
   );
 }
@@ -2929,12 +2940,14 @@ export async function handleTeamsBotActivity(
     activity,
   });
 
+  const brandName = await getTeamsBrandNameForTenant(tenantContext.tenantId);
+
   if (conversationType !== 'personal' && conversationType !== 'groupChat' && conversationType !== 'channel') {
-    return buildMessageResponse('The AlgaPSA Teams bot supports personal chats, group chats, and team channels.', {
+    return buildMessageResponse(`The ${brandName} Teams bot supports personal chats, group chats, and team channels.`, {
       attachments: [
         buildCard(
           'Unsupported conversation type',
-          'The AlgaPSA Teams bot works in personal chats, group chats, and team channels. Open the bot in one of those scopes and try again.',
+          `The ${brandName} Teams bot works in personal chats, group chats, and team channels. Open the bot in one of those scopes and try again.`,
           [buildOpenUrlButton('View supported scopes', TEAMS_SCOPE_DOCS_URL)]
         ),
       ],
@@ -2947,11 +2960,11 @@ export async function handleTeamsBotActivity(
   // admins knowingly opt in before the bot echoes ticket data into a shared
   // conversation.
   if (conversationType === 'groupChat' && !tenantContext.enabledCapabilities.includes('group_chat_bot')) {
-    return buildMessageResponse('The AlgaPSA Teams bot is not enabled for group chats in this tenant. Ask an administrator to enable the group chat capability in Teams integration settings.', {
+    return buildMessageResponse(`The ${brandName} Teams bot is not enabled for group chats in this tenant. Ask an administrator to enable the group chat capability in Teams integration settings.`, {
       attachments: [
         buildCard(
           'Group chat not enabled',
-          'Group chat is not enabled for AlgaPSA in this tenant. Administrators can enable it under Settings → Integrations → Teams → Capabilities.'
+          `Group chat is not enabled for ${brandName} in this tenant. Administrators can enable it under Settings → Integrations → Teams → Capabilities.`
         ),
       ],
       metadata: baseMetadata,
@@ -2959,11 +2972,11 @@ export async function handleTeamsBotActivity(
   }
 
   if (conversationType === 'channel' && !tenantContext.enabledCapabilities.includes('channel_bot')) {
-    return buildMessageResponse('The AlgaPSA Teams bot is not enabled for team channels in this tenant. Ask an administrator to enable the channel capability in Teams integration settings.', {
+    return buildMessageResponse(`The ${brandName} Teams bot is not enabled for team channels in this tenant. Ask an administrator to enable the channel capability in Teams integration settings.`, {
       attachments: [
         buildCard(
           'Channels not enabled',
-          'Channel conversations are not enabled for AlgaPSA in this tenant. Administrators can enable them under Settings → Integrations → Teams → Capabilities.'
+          `Channel conversations are not enabled for ${brandName} in this tenant. Administrators can enable them under Settings → Integrations → Teams → Capabilities.`
         ),
       ],
       metadata: baseMetadata,
@@ -2989,6 +3002,7 @@ export async function handleTeamsBotActivity(
         microsoftAccountId: getMicrosoftAccountId(activity),
         verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
         metadata: baseMetadata,
+        brandName,
       });
       if (guestResponse) {
         return guestResponse;
@@ -3003,6 +3017,7 @@ export async function handleTeamsBotActivity(
       microsoftTenantId: tenantContext.microsoftTenantId,
       message: linkedUser.message,
       metadata: baseMetadata,
+      brandName,
     });
   }
 
@@ -3019,6 +3034,7 @@ export async function handleTeamsBotActivity(
         microsoftAccountId: getMicrosoftAccountId(activity),
         verifiedMicrosoftTenantId: options.verifiedIdentity?.microsoftTenantId || null,
         metadata: baseMetadata,
+        brandName,
       });
       if (guestResponse) {
         return guestResponse;
@@ -3039,7 +3055,7 @@ export async function handleTeamsBotActivity(
   const microsoftUserId = getMicrosoftAccountId(activity);
 
   if (activity.type === 'conversationUpdate') {
-    return buildHelpResponse(tenantContext.tenantId, user, metadata, 'AlgaPSA is ready in your personal Teams bot.');
+    return buildHelpResponse(tenantContext.tenantId, user, metadata, brandName, `${brandName} is ready in your personal Teams bot.`);
   }
 
   // Inline Adaptive Card actions (Claim & Acknowledge / Assign / Assign to me /
@@ -3048,6 +3064,7 @@ export async function handleTeamsBotActivity(
   if (cardActionValue) {
     return handleBotCardAction({
       tenantId: tenantContext.tenantId,
+      brandName,
       user,
       metadata,
       microsoftUserId,
@@ -3094,6 +3111,7 @@ export async function handleTeamsBotActivity(
   const deterministic = await dispatchParsedTeamsCommand({
     parsed,
     tenantId: tenantContext.tenantId,
+    brandName,
     user,
     metadata,
     conversationId,
@@ -3109,16 +3127,17 @@ export async function handleTeamsBotActivity(
 async function dispatchParsedTeamsCommand(params: {
   parsed: ParsedCommand;
   tenantId: string;
+  brandName: string;
   user: BotUser;
   metadata: TeamsBotResponseActivity['metadata'];
   conversationId: string | null;
   microsoftUserId: string | null;
 }): Promise<TeamsBotResponseActivity> {
-  const { parsed, tenantId, user, metadata, conversationId, microsoftUserId } = params;
+  const { parsed, tenantId, brandName, user, metadata, conversationId, microsoftUserId } = params;
 
   switch (parsed.kind) {
     case 'help':
-      return buildHelpResponse(tenantId, user, metadata);
+      return buildHelpResponse(tenantId, user, metadata, brandName);
     case 'unsupported': {
       const suggestion = suggestTeamsBotCommand(parsed.text);
       if (suggestion) {
@@ -3126,6 +3145,7 @@ async function dispatchParsedTeamsCommand(params: {
           tenantId,
           user,
           metadata,
+          brandName,
           `Did you mean “${suggestion.example}”?`
         );
       }
@@ -3133,7 +3153,8 @@ async function dispatchParsedTeamsCommand(params: {
         tenantId,
         user,
         metadata,
-        `The command “${parsed.text}” is not supported by the AlgaPSA Teams bot yet.`
+        brandName,
+        `The command “${parsed.text}” is not supported by the ${brandName} Teams bot yet.`
       );
     }
     case 'my_tickets': {

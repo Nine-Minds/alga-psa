@@ -41,6 +41,11 @@ vi.mock('@alga-psa/db', () => ({
     return builder;
   } }),
 }));
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  assignProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, assignment: Record<string, unknown>) => {
+    state.writes.push({ table: 'project_tasks', data: assignment });
+  },
+}));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: async (_trx: unknown, _tenant: string, project_id: string) => ({ project_id, client_id: 'c1', assigned_to: 'u1' }),
 } }));

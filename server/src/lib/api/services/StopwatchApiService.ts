@@ -4,7 +4,7 @@
  * transaction and delegates to stopwatchCore; the controller owns authentication and RBAC.
  */
 
-import { BaseService, type ServiceContext } from '@alga-psa/db';
+import { BaseService, withTransaction, type ServiceContext } from '@alga-psa/db';
 import type { IUser } from '@alga-psa/types';
 import {
   StopwatchConflictError,
@@ -223,7 +223,7 @@ export class StopwatchApiService extends BaseService<never> {
     const db = await this.getDbForContext(context);
     let result;
     try {
-      result = await db.transaction((trx) =>
+      result = await withTransaction(db, (trx) =>
         logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
           ...data,
           // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.

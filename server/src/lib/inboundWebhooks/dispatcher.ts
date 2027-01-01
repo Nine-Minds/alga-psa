@@ -12,6 +12,7 @@ import { buildWorkflowWebhookEnvelope } from './workflowEnvelope';
 import { assertInboundWebhookWorkflowHandlersAvailable } from './editionGate';
 import { launchPublishedWorkflowRun } from '@alga-psa/workflows/lib/workflowRunLauncher';
 import { createTenantKnex } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 
 export class InboundWebhookMappingError extends Error {
   public readonly statusCode = 400;
@@ -56,7 +57,7 @@ export class InboundWebhookActionError extends Error {
 }
 
 export interface DispatchInboundWebhookHandlerInput {
-  webhook: Pick<InboundWebhookConfigLookupRow, 'tenant' | 'slug' | 'handler_type' | 'handler_config'>;
+  webhook: Pick<InboundWebhookConfigLookupRow, 'tenant' | 'inbound_webhook_id' | 'slug' | 'handler_type' | 'handler_config'>;
   deliveryId: string;
   idempotencyKey: string | null;
   body: unknown;
@@ -71,7 +72,11 @@ export async function dispatchInboundWebhookHandler(
   await bootstrapInboundWebhookActions();
 
   if (input.webhook.handler_type === 'direct_action') {
-    return dispatchDirectAction(input);
+    // Also for a replay or a test started from the app: the change is still the webhook's.
+    return runWithWriteOrigin(
+      { kind: 'inbound_webhook', id: input.webhook.inbound_webhook_id },
+      () => dispatchDirectAction(input),
+    );
   }
 
   if (input.webhook.handler_type === 'workflow') {

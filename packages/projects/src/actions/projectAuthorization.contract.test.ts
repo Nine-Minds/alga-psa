@@ -160,13 +160,14 @@ describe('project authorization kernel contracts', () => {
     expect(importActionsSource).toContain('export const getImportReferenceData = withAuth(async (');
     expect(importActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
 
-    expect(exportActionsSource).toContain("import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';");
+    expect(exportActionsSource).toContain("import { readProjectRecord } from '../lib/projectReadAuthorization';");
     expect(exportActionsSource).toContain('export const exportProjectTasksToCSV = withAuth(async (');
-    expect(exportActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, _user as IUserWithRoles, projectId);');
+    expect(exportActionsSource).toContain('await readProjectRecord(trx, tenant, _user as IUserWithRoles, projectId);');
     const stagingActionsSource = readSource('stagingActions.ts');
     expect(stagingActionsSource).toContain("if (action === 'update') {");
     expect(stagingActionsSource).toContain("await assertProjectMutationAllowed(db, tenant, user, projectId, 'update');");
-    expect(stagingActionsSource).toContain('await assertProjectReadAllowed(db, tenant, user, projectId);');
+    expect(stagingActionsSource).toContain('const { decision } = await readProjectRecord(db, tenant, user, projectId);');
+    expect(stagingActionsSource).toContain('redactedFields: decision.redactedFields');
   });
 
   it('F033: linked ticket payloads in project structural surfaces apply assignee-set restriction semantics', () => {
@@ -180,9 +181,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('await assertTicketReadAllowedById(trx, tenant, user as IUserWithRoles, ticketId);');
     expect(projectTaskActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectTaskActionsSource).toContain('applyTicketLinkRestriction(link, allowedTicketIds)');
-    expect(projectActionsSource).toContain('const allowedTicketIds = await withTransaction(knex, async (trx: Knex.Transaction) =>');
-    expect(projectActionsSource).toContain('ticketLinks.map((link) => link.ticket_id)');
-    expect(projectActionsSource).toContain('const authorizedTicketLinks = ticketLinks.map((link) => applyTicketLinkRestriction(link, allowedTicketIds));');
-    expect(projectActionsSource).toContain('ticketLinks: authorizedTicketLinks,');
+    expect(projectActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
+    expect(projectActionsSource).toContain('ticketLinks.map(link => link.ticket_id)');
+    expect(projectActionsSource).toContain('ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
   });
 });

@@ -35,7 +35,7 @@ describe('calendarMilestoneAt', () => {
 
     const at = calendarMilestoneAt('2025-05-23T00:00:00.000Z')!;
     expect(new Date(at).toLocaleDateString('en-US')).toBe('5/23/2025');
-    expect(formatEventAge(at, Date.parse('2026-01-01T00:00:00.000Z'), 'en-US')).toBe('5/23/2025');
+    expect(formatEventAge(at, Date.parse('2026-01-01T00:00:00.000Z'), (key) => key, 'en-US')).toBe('5/23/2025');
   });
 
   it('keeps the stored calendar day east of UTC', () => {

@@ -15,7 +15,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('@shared/workflow/runtime/actions/businessOperations/shared', async original => ({
   ...await original<any>(),
-  withTenantTransaction: async (_ctx: unknown, fn: any) => withTransaction(auth.db, trx => fn({ tenantId: auth.tenant, actorUserId: auth.user.user_id, trx })),
+  withTenantTransaction: async (_ctx: unknown, fn: any) => withTransaction(auth.db, trx => fn({ tenantId: auth.tenant, actorUserId: auth.user.user_id, workflowId: randomUUID(), lineage: [], trx })),
   requirePermission: async () => {}, writeRunAudit: async () => {},
   rethrowAsStandardError: (_ctx: unknown, error: unknown) => { throw error; },
 }));
@@ -66,31 +66,31 @@ vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: { deleteFil
 vi.mock('@alga-psa/documents/actions/documentActions', () => ({ uploadDocument: vi.fn() }));
 vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTenantKnex: async () => ({ knex: auth.db }), getConnection: async () => auth.db }));
 
+// The same minimal write for the shared task core: its statuses, numbering and events have their own suites.
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', async original => ({
+  ...await original<any>(),
+  createProjectTask: async (trx: any, tenant: string, _actor: unknown, { phaseId, data }: any, options: any = {}) => {
+    const row = { ...data, tenant, task_id: randomUUID(), phase_id: phaseId, assigned_to: data.assigned_to || null,
+      service_id: data.service_id || null, task_type_key: data.task_type_key || 'task', actual_hours: 0, created_at: new Date(), updated_at: new Date() };
+    await options.beforeInsert?.(row);
+    return (await trx('project_tasks').insert(row).returning('*'))[0];
+  },
+  updateProjectTask: async (trx: any, tenant: string, _actor: unknown, { taskId, patch }: any) => {
+    const before = await trx('project_tasks').where({ tenant, task_id: taskId }).first();
+    const [task] = await trx('project_tasks').where({ tenant, task_id: taskId }).update(patch).returning('*');
+    return { before, task };
+  },
+  addProjectTaskChecklistItems: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); return []; },
+  saveProjectTaskChecklist: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
+}));
 // Exercise the real action transaction boundaries with a minimal task model:
 // its SQL uses the action's transaction, without unrelated scheduling fixtures.
 vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
   addTask: async (trx: any, tenant: string, phaseId: string, data: any) => (await trx('project_tasks').insert({
     tenant, task_id: randomUUID(), phase_id: phaseId, ...data,
   }).returning('*'))[0],
-  prepareTaskInsert: async (_trx: any, tenant: string, phaseId: string, data: any) => ({
-    ...data,
-    tenant,
-    task_id: randomUUID(),
-    phase_id: phaseId,
-    assigned_to: data.assigned_to === '' || data.assigned_to == null ? undefined : data.assigned_to,
-    service_id: data.service_id === '' ? null : (data.service_id ?? null),
-    task_type_key: data.task_type_key || 'task',
-    actual_hours: 0,
-    created_at: new Date(),
-    updated_at: new Date(),
-  }),
-  insertPreparedTask: async (trx: any, tenant: string, data: any) => (await trx('project_tasks').insert({
-    ...data, tenant,
-  }).returning('*'))[0],
   updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
   getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
-  deleteChecklistItems: async () => undefined,
-  addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 } }));
 vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
@@ -172,7 +172,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
     // Workflow authorization looks up the actor’s direct reports on migrated databases.
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.uuid('contact_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -241,7 +241,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.text('state'); t.timestamp('expires_at');
     });
     await db.schema.createTable('comment_threads', t => {
-      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
+      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by', 'conversation_id']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });
@@ -728,8 +728,10 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   it('rolls back comment ownership on failure and permits retry', async () => {
     await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Source' });
     await upload();
-    vi.mocked(publishWorkflowEvent).mockRejectedValueOnce(new Error('comment save failed'));
-    await expect(createImageComment()).rejects.toThrow('comment save failed');
+    await expect(withTransaction(db, async trx => {
+      await createTaskCommentWithDb(trx, auth.tenant, auth.user as any, { taskId, note: JSON.stringify(blocks) });
+      throw new Error('comment save failed');
+    })).rejects.toThrow('comment save failed');
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
     expect(await db('document_associations')).toHaveLength(0);
     expect(await db('comment_attachment_drafts')).toHaveLength(0);

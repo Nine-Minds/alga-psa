@@ -5,6 +5,7 @@ import Priority from '../models/priority';
 import { loadPriorities } from '../lib/referenceListQueries';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import { listPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -184,11 +185,22 @@ export const validatePriorityDeletion = withAuth(async (
 });
 
 export const deletePriority = withAuth(async (
-  _user,
+  user,
   { tenant },
   priorityId: string
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean }> => {
   try {
+    if (!await hasPermission(user, 'ticket_settings', 'delete')) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: "You don't have permission to delete priority records.",
+        dependencies: [],
+        alternatives: []
+      };
+    }
+
     const { knex: db } = await createTenantKnex();
     const { priority, itilBoardExists } = await withTransaction(db, async (trx: Knex.Transaction) => ({
       priority: await Priority.get(trx, tenant, priorityId),

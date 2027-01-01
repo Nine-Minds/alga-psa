@@ -88,8 +88,8 @@
     "serviceDisplayLabel": "Usługa"
   },
   "projectList": {
-    "addProject": "Dodaj projekt",
-    "createFromTemplate": "Utwórz z szablonu",
+    "addProject": "Nowy projekt",
+    "createFromTemplate": "Nowy z szablonu",
     "openMenu": "Otwórz menu",
     "searchPlaceholder": "Wyszukaj projekty, zadania i komentarze",
     "statusPlaceholder": "Wybierz status",
@@ -145,7 +145,6 @@
     "projectManagerLabel": "Kierownik projektu",
     "projectManagerPlaceholder": "Wybierz osobę przypisaną",
     "budgetedHoursLabel": "Budżetowe godziny",
-    "budgetedHoursPlaceholder": "Wprowadź godziny budżetowe",
     "serviceLabel": "Domyślna usługa (dla wpisów czasu)",
     "noService": "Brak usługi",
     "servicePlaceholder": "Wybierz domyślną usługę",
@@ -175,7 +174,6 @@
     "contactLabel": "Kontakt",
     "contactPlaceholder": "Wybierz kontakt",
     "budgetedHoursLabel": "Budżetowe godziny",
-    "budgetedHoursPlaceholder": "Wprowadź godziny budżetowe",
     "tagsLabel": "Tagi",
     "startDatePlaceholder": "Wybierz datę rozpoczęcia",
     "endDatePlaceholder": "Wybierz datę zakończenia",
@@ -196,25 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
-    "allAgents": "Wszyscy agenci",
-    "primaryAssigneeOnly": "Wyświetlaj tylko zadania, w przypadku których wybrany agent jest głównym przypisanym",
     "taskType": "Typ zadania",
     "priority": "Priorytet",
     "searchTasksPlaceholder": "Wyszukaj zadania...",
     "caseSensitive": "Wielkość liter ma znaczenie",
     "wholeWord": "Całe słowo",
-    "wholeWordShort": "Wyraz",
-    "clearSearch": "Wyczyść wyszukiwanie",
-    "spacing": {
-      "compact": "Kompaktowo",
-      "spacious": "Przestronnie",
-      "decrease": "Zmniejsz odstępy na liście",
-      "increase": "Zwiększ odstępy na liście",
-      "reset": "Resetuj odstępy na liście"
-    },
-    "taskList": "Lista zadań",
-    "kanbanBoard": "Tablica Kanbana",
-    "kanbanBoardWithPhase": "Tablica Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Wybierz lub utwórz fazę, aby wyświetlić tablicę Kanban.",
     "selectPhaseToAddCard": "Przed dodaniem karty wybierz fazę.",
     "selectPhaseToAddTask": "Przed dodaniem zadania wybierz etap.",
@@ -247,7 +231,6 @@
     "taskNotFound": "Nie znaleziono zadania",
     "taskPhaseNotFound": "Nie znaleziono fazy zadania",
     "allTypes": "Wszystkie typy",
-    "primaryShort": "Główny",
     "deletePhaseTitle": "Usuń fazę",
     "deletePhaseMessage": "Na pewno usunąć fazę „{{phaseName}}\"? Spowoduje to również usunięcie wszystkich zadań i ich list kontrolnych w tej fazie.",
     "deleteTaskTitle": "Usuń zadanie",
@@ -260,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} gotowe",
     "selectedPhaseCompletionHelp": "Pokazuje procent ukończonych zadań tylko dla wybranej fazy „{{phaseName}}\"",
     "showStickyStatusNames": "Pokaż trwałe nazwy statusów",
-    "hideStickyStatusNames": "Ukryj trwałe nazwy statusów",
     "pinHeader": "Przypnij nagłówek do góry",
-    "unpinHeader": "Odepnij nagłówek",
-    "showHideColumns": "Pokaż/ukryj kolumny",
-    "columns": "Kolumny",
-    "showAll": "Pokaż wszystko",
-    "noColumns": "Brak dostępnych kolumn",
     "allColumnsHidden": "Wszystkie kolumny są ukryte",
     "allColumnsHiddenHint": "Pokaż jedną lub więcej kolumn, aby zobaczyć swoje zadania.",
     "showAllColumns": "Pokaż wszystkie kolumny",
@@ -311,9 +288,30 @@
     "bulkTagsFailure": "Nie udało się dodać tagów do wybranych zadań",
     "bulkTagsSuccess_few": "Dodano tagi do {{count}} zadań",
     "bulkTagsSuccess_many": "Dodano tagi do {{count}} zadań",
+    "tasksLoadFailed": "Nie udało się załadować zadań projektu",
+    "checklistLabel": "Lista kontrolna:",
+    "phasesLoadFailed": "Nie udało się załadować faz projektu",
+    "taskMoveFailed": "Nie udało się przenieść zadania",
+    "initialDataLoadFailed": "Nie udało się załadować danych początkowych",
+    "phaseTasksLoadFailed": "Nie udało się załadować zadań wybranej fazy",
+    "taskLoadFailed": "Nie udało się załadować zadania",
+    "tasksMoveFailed": "Nie udało się przenieść zadań",
+    "phaseReorderFailed": "Nie udało się zmienić kolejności fazy",
+    "taskAddFailed": "Nie udało się dodać nowego zadania. Spróbuj ponownie.",
+    "taskUpdateFailed": "Nie udało się zaktualizować zadania",
+    "taskAssigneeUpdateFailed": "Nie udało się zaktualizować osoby przypisanej do zadania. Spróbuj ponownie.",
+    "taskUpdateFailedRetry": "Nie udało się zaktualizować zadania. Spróbuj ponownie.",
+    "dependencyAddFailed": "Nie udało się dodać zależności. Spróbuj ponownie.",
+    "dependencyRemoveFailed": "Nie udało się usunąć zależności. Spróbuj ponownie.",
+    "phaseUpdateFailed": "Nie udało się zaktualizować fazy. Spróbuj ponownie.",
+    "phaseDeleteFailed": "Nie udało się usunąć fazy. Spróbuj ponownie.",
+    "tasksReorderFailed": "Nie udało się zmienić kolejności zadań",
+    "taskDuplicateLoadFailed": "Nie udało się załadować szczegółów zadania do zduplikowania.",
+    "taskDuplicateFailed": "Nie udało się zduplikować zadania.",
+    "taskDeleteFailed": "Nie udało się usunąć zadania.",
     "taskTypeFallback": "Zadanie",
-    "timeline": "Harmonogram",
-    "loadingTimeline": "Ładowanie harmonogramu..."
+    "loadingTimeline": "Ładowanie harmonogramu...",
+    "primaryAssigneeFilter": "Tylko główny przypisany"
   },
   "taskForm": {
     "addTitle": "Dodaj nowe zadanie",
@@ -405,6 +403,7 @@
     "checklistItemPlaceholder": "Element listy kontrolnej",
     "reorderChecklistItem": "Przeciągnij, aby zmienić kolejność",
     "insertChecklistItem": "Wstaw element tutaj",
+    "addChecklistItem": "Dodaj element listy",
     "editChecklistItem": "Edytuj element listy",
     "removeChecklistItem": "Usuń element listy",
     "tagsTitle": "Tagi",
@@ -441,6 +440,7 @@
   },
   "taskDependencies": {
     "title": "Zależności",
+    "add": "Dodaj zależność",
     "dependsOn": "Zależy od:",
     "blocks": "Bloki",
     "blockedBy": "Zablokowany przez",
@@ -458,9 +458,8 @@
   },
   "taskDocuments": {
     "attachmentsTitle": "Załączniki",
-    "createNew": "Utwórz nowy dokument",
+    "createNew": "Dodaj dokument",
     "linkExisting": "Połącz istniejący dokument",
-    "newButton": "Nowy",
     "uploadButton": "Wyślij",
     "linkButton": "Połącz",
     "remove": "Usuń",
@@ -470,32 +469,21 @@
     "continueEditing": "Kontynuuj edycję",
     "uploadFile": "Prześlij plik",
     "documentNamePlaceholder": "Nazwa dokumentu",
-    "fileAttachment": "To jest załącznik pliku",
     "noDocumentsAttached": "Brak dołączonych dokumentów",
     "loginToCreateError": "Aby utworzyć dokumenty, zaloguj się",
     "documentNameRequired": "Nazwa dokumentu jest wymagana",
     "loginToSaveError": "Proszę zalogować się aby zapisać dokumenty",
     "createdSuccess": "Dokument został utworzony pomyślnie",
-    "updatedSuccess": "Dokument został pomyślnie zaktualizowany",
     "loginToUploadError": "Zaloguj się, aby przesłać dokumenty",
     "uploadedSuccess": "Dokument został przesłany pomyślnie",
     "removedSuccess": "Dokument usunięty",
     "removedFromTaskSuccess": "Dokument został usunięty z zadania",
     "loadFailed": "Nie udało się załadować dokumentów",
-    "loadContentFailed": "Nie udało się załadować zawartości dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
-    "saveFailed": "Nie udało się zapisać dokumentu",
     "removeFailed": "Nie udało się usunąć dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
-    "downloadFailedGeneric": "Pobieranie nie powiodło się",
-    "exportPdfFailed": "Nie udało się wyeksportować PDF",
-    "documentFallbackName": "dokument",
     "downloadFallbackName": "pobierz",
     "newDocumentTitle": "Nowy dokument",
-    "editDocumentTitle": "Edytuj dokument",
-    "viewDocumentTitle": "Zobacz dokument",
-    "pdfLabel": "PDF",
-    "downloadFile": "Pobierz plik",
     "selectFolderTitle": "Wybierz folder dla nowego dokumentu",
     "selectFolderDescription": "Wybierz, gdzie zapisać ten nowy dokument"
   },
@@ -503,7 +491,7 @@
     "restrictedTooltip": "Ograniczone szczegóły — nie jesteś przypisany do tego zgłoszenia",
     "title": "Powiązane zgłoszenia",
     "linkExistingTitle": "Połącz istniejące zgłoszenie",
-    "createTicket": "Utwórz zgłoszenie",
+    "createTicket": "Dodaj zgłoszenie",
     "linkTicket": "Połącz zgłoszenie",
     "selectTicket": "Wybierz zgłoszenie",
     "selectTicketPlaceholder": "Wybierz zgłoszenie",
@@ -715,6 +703,7 @@
     "taskCountLabel_one": "({{count}} zadanie)",
     "taskCountLabel_few": "({{count}} zadania)",
     "taskCountLabel_many": "({{count}} zadań)",
+    "unnamedStatus": "Bez nazwy",
     "taskCountLabel_other": "({{count}} zadania)",
     "tasksList": "Zadania: {{tasks}}",
     "andMore": " i {{count}} więcej…",
@@ -836,7 +825,7 @@
     },
     "createTaskFromTicket": {
       "title": "Utwórz zadanie ze zgłoszenia",
-      "button": "Utwórz zadanie",
+      "button": "Dodaj zadanie",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Wybierz projekt",
       "phaseLabel": "Faza",
@@ -903,9 +892,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtruj według terminu",
       "filterTypeLabel": "Typ filtra",
-      "selectFilterType": "Wybierz typ filtra",
       "before": "Przed",
       "after": "Po",
       "on": "W dniu",
@@ -914,7 +901,6 @@
       "startDate": "Data rozpoczęcia",
       "endDate": "Data zakończenia",
       "clear": "Wyczyść",
-      "apply": "Zastosuj filtr",
       "beforeDate": "Przed {{date}}",
       "afterDate": "Po {{date}}",
       "onDate": "W dniu {{date}}",
@@ -924,7 +910,6 @@
   },
   "settings": {
     "page": {
-      "title": "Ustawienia projektu",
       "tabs": {
         "projectNumbering": "Numerowanie projektu",
         "projectStatuses": "Statusy projektu",
@@ -966,7 +951,7 @@
       "move_down": "W dół",
       "remove": "Usuń status",
       "add_existing": "Dodaj istniejące",
-      "create_new": "Utwórz nowy",
+      "create_new": "Nowy status",
       "task_statuses_label": "Statusy zadań",
       "phase_task_statuses_label": "Statusy zadań fazy",
       "customize": "Dostosuj",
@@ -979,8 +964,7 @@
       "reorder_failed": "Nie udało się zmienić kolejności statusów",
       "arrange_hint": "Ułóż statusy w kolejności, w jakiej zadania będą przez nie przechodzić.",
       "none_selected": "Nie wybrano żadnych statusów",
-      "none_selected_hint": "Kliknij „Dodaj status”, aby dodać statusy do swojego projektu.",
-      "selector_none_selected_hint": "Kliknij „Dodaj istniejący”, aby wybrać jeden z dostępnych statusów, lub „Utwórz nowy”, aby dodać nowy status.",
+      "selector_none_selected_hint": "Kliknij „Dodaj istniejący”, aby wybrać jeden z dostępnych statusów, lub „Nowy status”, aby dodać nowy status.",
       "add_from_library_title": "Dodaj status z biblioteki",
       "add_phase_from_library_title": "Dodaj stan fazy z biblioteki",
       "choose_status": "Wybierz status",
@@ -1025,12 +1009,11 @@
       "this_status": "ten status",
       "last_closed_error": "Przynajmniej jeden status musi pozostać oznaczony jako zamknięty",
       "last_closed_delete_error": "Nie można usunąć ostatniego statusu zamkniętego dla tego typu.",
-      "addStatus": "Dodaj nowy status",
       "add_from_library": "Dodaj status",
       "closed_badge": "(Zamknięty)",
       "drag_to_reorder": "Przeciągnij, aby zmienić kolejność",
       "refresh_library": "Odśwież bibliotekę statusów",
-      "all_library_statuses_used": "Każdy status z biblioteki jest już tutaj kolumną. Użyj „Utwórz nowy”, aby dodać kolejny.",
+      "all_library_statuses_used": "Każdy status z biblioteki jest już tutaj kolumną. Użyj „Nowy status”, aby dodać kolejny.",
       "delete_no_move_target": "Nie ma innej kolumny statusu, do której można przenieść te zadania. Najpierw dodaj kolejną kolumnę.",
       "delete_scope_help": "To usuwa kolumnę tylko w tym zakresie. Status pozostaje w Bibliotece statusów zadań.",
       "fork_title": "Użyć niestandardowych kolumn statusów dla tej fazy?",
@@ -1047,7 +1030,17 @@
       "rename_impact_following": "Od razu przejmuje tę zmianę nazwy: {{columns}} kolumn(y) w {{projects}}.",
       "rename_impact_keeping": "Zachowuje nazwę „{{name}}”: {{columns}} kolumn(y) w {{projects}}. Te kolumny nie są powiązane z tym statusem z Biblioteki statusów zadań, więc te projekty będą nadal raportować dawną nazwę, dopóki nie zmienisz tam nazwy kolumny.",
       "rename_impact_more": "i {{remaining}} więcej",
-      "rename_impact_none": "Ten status nie jest jeszcze używany jako kolumna w żadnym projekcie."
+      "rename_impact_none": "Ten status nie jest jeszcze używany jako kolumna w żadnym projekcie.",
+      "unnamed": "Status bez nazwy",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Postęp",
+        "Tasks": "Zadania",
+        "Time": "Czas",
+        "Markers": "Znaczniki",
+        "Alerts": "Alerty",
+        "Actions": "Akcje"
+      }
     }
   },
   "templates": {
@@ -1068,7 +1061,7 @@
       "add_title": "Dodaj kolumnę statusu",
       "select_placeholder": "Wybierz status...",
       "all_in_use": "Wszystkie dostępne statusy są w użyciu",
-      "create_new": "Utwórz nowy",
+      "create_new": "Nowy status",
       "status_no_longer_exists": "Status już nie istnieje",
       "missing_status": "Brakujący status",
       "ambiguous_status": "Niejednoznaczny status historyczny",
@@ -1079,12 +1072,16 @@
       "replace_failed": "Nie udało się zastąpić kolumny statusu",
       "repair_status_columns": "Napraw kolumny statusu",
       "unresolved_apply_guard": "Kolumny statusu wymagają naprawy ({{count}})",
-      "pending_row_hint": "Wypełnij pustą kolumnę statusu, zanim dodasz kolejną."
+      "pending_row_hint": "Wypełnij pustą kolumnę statusu, zanim dodasz kolejną.",
+      "add_failed": "Nie udało się dodać kolumny statusu",
+      "remove_failed": "Nie udało się usunąć kolumny statusu",
+      "reorder_failed": "Nie udało się zmienić kolejności kolumn statusów",
+      "copy_failed": "Nie udało się skopiować ustawień domyślnych szablonu",
+      "revert_failed": "Nie udało się przywrócić statusów fazy"
     },
     "list": {
       "title": "Szablony projektów",
       "searchPlaceholder": "Wyszukaj szablony...",
-      "categoryPlaceholder": "Filtruj według kategorii",
       "loading": "Ładowanie...",
       "loadFailed": "Nie udało się załadować szablonów",
       "deletedSuccess": "Szablon został pomyślnie usunięty",
@@ -1102,8 +1099,8 @@
       "neverUsed": "Nigdy",
       "edit": "Edytuj",
       "applyTemplate": "Zastosuj szablon",
-      "addTemplate": "Dodaj szablon",
-      "createFromProject": "Utwórz z projektu",
+      "addTemplate": "Nowy szablon",
+      "createFromProject": "Nowy z projektu",
       "allCategories": "Wszystkie kategorie"
     },
     "create": {
@@ -1167,7 +1164,6 @@
         "all": "Skopiuj wszystkie zadania"
       },
       "fixErrors": "Popraw następujące błędy:",
-      "addStatus": "Dodaj nowy status",
       "unresolved_guard": "Ten szablon ma kolumny statusu, które wymagają naprawy przed zastosowaniem."
     },
     "detail": {
@@ -1216,13 +1212,11 @@
       "done": "Gotowe",
       "projectPhases": "Fazy ​​projektu",
       "noPhasesYet": "Brak faz.",
-      "addFirstPhase": "Dodaj pierwszą fazę",
       "phaseName": "Nazwa fazy",
       "phaseNamePlaceholder": "Nazwa fazy",
       "phaseDescription": "Opis fazy",
       "phaseDescriptionPlaceholder": "Opis (opcjonalnie)",
       "duration": "Czas trwania",
-      "daysPlaceholder": "Dni",
       "startOffset": "Przesunięcie początkowe",
       "statusColumnsTooltip": "Kolumny statusów: {{value}}",
       "customStatusesCount": "Niestandardowy ({{count}} statusów)",
@@ -1306,7 +1300,8 @@
       "additionalAgentsLabel": "Dodatkowi agenci",
       "additionalAgentsHelp": "Dodatkowi członkowie zespołu do przypisania do tego zadania",
       "assignedWhenApplied": "Ten użytkownik zostanie przypisany po zastosowaniu szablonu",
-      "dependenciesLabel": "Zależności"
+      "dependenciesLabel": "Zależności",
+      "newDependency": "Nowa"
     },
     "wizard": {
       "next": "Dalej",
@@ -1330,7 +1325,6 @@
         "title": "Fazy ​​projektu",
         "intro": "Podziel projekt na fazy. Każda faza może mieć własne zadania i harmonogram.",
         "empty": "Nie dodano jeszcze żadnych faz",
-        "addFirstPhase": "Dodaj pierwszą fazę",
         "phaseName": "Nazwa fazy *",
         "phaseNamePlaceholder": "np. planowanie, rozwój, testowanie",
         "phaseNameRequired": "Nazwa fazy jest wymagana",
@@ -1338,7 +1332,6 @@
         "description": "Opis",
         "descriptionPlaceholder": "Opisz, co dzieje się w tej fazie...",
         "duration": "Czas trwania (dni)",
-        "optionalPlaceholder": "Opcjonalnie",
         "startOffset": "Przesunięcie początkowe (dni)",
         "daysAfterProjectStart": "Dni po rozpoczęciu projektu",
         "durationSummary": "Czas trwania: {{days}} dni",
@@ -1384,7 +1377,6 @@
         "tipTitle": "Wskazówka",
         "tipDescription": "Dodaj elementy listy kontrolnej, aby podzielić złożone zadania na mniejsze kroki. Pomoże to członkom zespołu śledzić postęp każdego zadania.",
         "emptyDescription": "Dodaj co najmniej jedną fazę w poprzednim kroku przed dodaniem zadań.",
-        "addFirstTask": "Dodaj pierwsze zadanie",
         "serviceHint": "Automatycznie uzupełnia usługę podczas tworzenia wpisów czasu z zadań.",
         "done": "Gotowe",
         "addTaskToPhase": "Dodaj zadanie do {{phaseName}}"
@@ -1403,7 +1395,11 @@
         "estimatedHours": "Szac. Godziny",
         "taskDetailsByPhase": "Szczegóły zadania według etapów",
         "readyToCreate": "Gotowy do tworzenia",
-        "readyDescription": "Po utworzeniu tego szablonu będziesz mógł go użyć, aby szybko rozpoczynać nowe projekty o tej strukturze. Kliknij „{{action}}\", aby zakończyć."
+        "readyDescription": "Po utworzeniu tego szablonu będziesz mógł go użyć, aby szybko rozpoczynać nowe projekty o tej strukturze. Kliknij „{{action}}\", aby zakończyć.",
+        "itemCount_one": "{{count}} element",
+        "itemCount_other": "{{count}} elementów",
+        "itemCount_many": "{{count}} elementów",
+        "itemCount_few": "{{count}} elementy"
       },
       "clientPortal": {
         "title": "Widoczność portalu klienta",
@@ -1472,7 +1468,8 @@
     "onHold": "Wstrzymany",
     "cancelled": "Anulowany",
     "active": "Aktywny",
-    "inactive": "Nieaktywny"
+    "inactive": "Nieaktywny",
+    "planning": "Planowanie"
   },
   "messages": {
     "noProjects": "Brak projektów",
@@ -1519,7 +1516,6 @@
     "noService": "Brak usługi",
     "servicePlaceholder": "Wybierz domyślną usługę",
     "serviceHelp": "Używana we wpisach czasu dla zadań tej fazy, gdy samo zadanie nie ustawia usługi.",
-    "adding": "Dodawanie…",
     "addError": "Nie udało się dodać fazy. Spróbuj ponownie.",
     "title": "Fazy projektu",
     "import": "Importuj"
@@ -1548,7 +1544,13 @@
     "loading": "Ładowanie...",
     "empty": "Brak komentarzy. Bądź pierwszym, który skomentuje!",
     "loadError": "Nie udało się wczytać komentarzy.",
-    "retry": "Spróbuj ponownie"
+    "retry": "Spróbuj ponownie",
+    "audiences": {
+      "requester": "Zgłaszający i IT",
+      "shared_it": "Udostępnione zespołom IT",
+      "organization_private": "Tylko nasza organizacja"
+    },
+    "deletedPlaceholder": "[usunięto]"
   },
   "clientPortal": {
     "clientsWillSee": "Klienci zobaczą:",
@@ -1616,7 +1618,8 @@
     "nameRequired": "Nazwa statusu jest wymagana",
     "duplicateName": "Status o tej nazwie już istnieje",
     "createdSuccess": "Status \"{{name}}\" utworzono pomyślnie",
-    "createFailed": "Nie udało się utworzyć statusu"
+    "createFailed": "Nie udało się utworzyć statusu",
+    "clickToChangeColor": "Kliknij, aby zmienić kolor"
   },
   "dependencies": {
     "dependsOn": "Zależy od",
@@ -1985,7 +1988,6 @@
     "zoomMonth": "Miesiąc",
     "today": "Dzisiaj",
     "dragHint": "Przeciągnij pasek, aby zmienić termin, lub jego krawędzie, aby zmienić czas trwania.",
-    "displayOptions": "Opcje wyświetlania",
     "showBlocking": "Powiązania blokujące",
     "showBlockingHint": "Strzałki między zadaniami, które muszą zakończyć się po kolei",
     "showRelated": "Powiązania pokrewne",
@@ -2016,7 +2018,6 @@
     "emptyAllClosed": "Wszystkie zadania są ukończone. Wyłącz „Ukryj ukończone zadania”, aby je zobaczyć.",
     "addPhase": "Dodaj fazę",
     "addTask": "Dodaj zadanie",
-    "addTaskToPhase": "Dodaj zadanie do tej fazy",
     "expandAll": "Rozwiń wszystkie fazy",
     "collapseAll": "Zwiń wszystkie fazy",
     "phaseProgress": "Ukończono {{closed}} z {{total}} zadań",
@@ -2071,7 +2072,10 @@
     "notConfigured": "Inteligentne wyszukiwanie nie jest skonfigurowane na tym serwerze",
     "failedCount": "Nie udało się ocenić {{count}} projektów",
     "unscored": "Nieocenione",
-    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI"
+    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI",
+    "failed": "Inteligentne wyszukiwanie nie powiodło się",
+    "endedEarly": "Wyszukiwanie zakończyło się, zanim wszystko zostało ocenione",
+    "interrupted": "Połączenie zostało zamknięte przed zakończeniem wyszukiwania"
   },
   "dependencyGuard": {
     "blockedTitle": "To zadanie jest zablokowane",
@@ -2085,6 +2089,7 @@
     "cancel": "Anuluj"
   },
   "kanbanZoom": {
+    "label": "Szerokość kolumn",
     "compact": {
       "label": "Kompaktowy"
     },
@@ -2122,7 +2127,7 @@
     "intro": "Zarezerwuj i przygotuj sprzęt przed instalacją, zapakuj go do oznaczonych kartonów, a następnie zainstaluj. Zapas jest zużywany i staje się rozliczany tylko wtedy, gdy element zostanie zainstalowany.",
     "reserveStock": "Zarezerwuj zapas",
     "addClientItem": "Dodaj element klienta",
-    "newBox": "Nowy karton",
+    "newBox": "Dodaj karton",
     "printLabels": "Drukuj etykiety",
     "summary": {
       "reserved": "{{count}} zarezerwowanych",
@@ -2279,5 +2284,12 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  }
+  },
+  "allOpenProjects": "Wszystkie otwarte projekty",
+  "allClosedProjects": "Wszystkie zamknięte projekty",
+  "taskList": {
+    "hiddenName": "Nazwa zadania jest ukryta",
+    "clickToEdit": "Kliknij, aby edytować"
+  },
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
 }

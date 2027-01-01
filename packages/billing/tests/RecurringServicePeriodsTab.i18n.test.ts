@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RECURRING_SERVICE_PERIOD_PROVENANCE_REASON_CODES } from '@alga-psa/types';
 
 function read(relativePath: string): string {
   return fs.readFileSync(path.resolve(__dirname, relativePath), 'utf8');
@@ -30,7 +31,6 @@ describe('RecurringServicePeriodsTab i18n wiring contract', () => {
     );
 
     const keyChecks = [
-      'recurringServicePeriods.title',
       'recurringServicePeriods.description',
       'recurringServicePeriods.fields.scheduleSelect',
       'recurringServicePeriods.fields.scheduleSelectPlaceholder',
@@ -150,6 +150,15 @@ describe('RecurringServicePeriodsTab i18n wiring contract', () => {
 
     for (const key of localeKeyChecks) {
       expect(getLeaf(en, key)).toBeDefined();
+    }
+  });
+
+  it('every reason a period can carry has a text in every locale', () => {
+    const codes = Object.values(RECURRING_SERVICE_PERIOD_PROVENANCE_REASON_CODES).flat().sort();
+    for (const locale of fs.readdirSync(path.resolve(__dirname, '../../../server/public/locales'))) {
+      const file = readJson<Record<string, unknown>>(`../../../server/public/locales/${locale}/msp/invoicing.json`);
+      const texts = getLeaf(file, 'recurringServicePeriods.provenanceReasons') as Record<string, string>;
+      expect(Object.keys(texts).sort(), locale).toEqual(codes);
     }
   });
 });

@@ -410,6 +410,41 @@ describe('WorkflowRuntimeV2EventStreamWorker', () => {
     expect(signalWorkflowRuntimeV2EventMock).not.toHaveBeenCalled();
   });
 
+  it('launches once when conversation publication recovery resends a stable event ID', async () => {
+    const eventName = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+    const id = '11111111-1111-4111-8111-111111111111';
+    catalogSchemaRef = 'payload.TicketConversationMessageAdded.v1';
+    const trigger = { type: 'event', eventName };
+    workflowDefinitionListMock.mockResolvedValue([{ workflow_id: 'workflow-1', status: 'published', trigger }]);
+    workflowDefinitionVersionListByWorkflowMock.mockResolvedValue([{
+      version: 7,
+      definition_json: { id: 'workflow-1', version: 7, payloadSchemaRef: catalogSchemaRef, trigger, steps: [] },
+    }]);
+    workflowRunWaitListEventWaitCandidatesMock.mockResolvedValue([]);
+    schemaRegistryGetMock.mockImplementation((ref: string) => workflowEventPayloadSchemas[ref]);
+    workflowRuntimeEventCreateMock.mockImplementation(async () => {
+      workflowRuntimeEventGetByIdMock.mockResolvedValue({ event_id: id });
+      return { event_id: id };
+    });
+
+    const worker = new WorkflowRuntimeV2EventStreamWorker('worker-1');
+    await worker.start();
+    const event = {
+      event_id: id, event_type: eventName, tenant: id,
+      payload: {
+        tenantId: id, occurredAt: '2026-12-27T12:00:00.000Z',
+        ticketId: id, conversationId: id, messageId: id, threadId: id,
+        kind: 'internal', direction: 'internal', audience: 'organization_private', authorType: 'internal',
+      },
+    };
+    await registeredConsumer?.(event);
+    await registeredConsumer?.(event);
+
+    expect(workflowRuntimeEventCreateMock).toHaveBeenCalledTimes(1);
+    expect(launchPublishedWorkflowRunMock).toHaveBeenCalledTimes(1);
+    await worker.stop();
+  });
+
   describe('workflow self-trigger guard', () => {
     const baseEvent = {
       event_id: 'event-1',

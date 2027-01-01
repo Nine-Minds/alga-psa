@@ -27,8 +27,9 @@ import CreditApplicationUI from '../CreditApplicationUI';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import {
@@ -53,6 +54,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   queueInvoiceSync,
   runAccountingSyncNow,
@@ -127,6 +129,8 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [resolvedTemplateId, setResolvedTemplateId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The open invoice names the page in the top bar; in a drawer the page under it keeps its name.
+  useRecordCrumb(detailedInvoiceData?.invoiceNumber);
   const [previewAuthenticationExpired, setPreviewAuthenticationExpired] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number>(0);
@@ -367,7 +371,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         if (isAuthenticationFailure(templateId)) throw Object.assign(new Error('AuthenticationError'), { name: 'AuthenticationError' });
         if (isReturnedActionError(templateId)) throw new Error(getErrorMessage(templateId));
         if (!viewModel) {
-          throw new Error(`Invoice data for ID ${invoiceId} not found.`);
+          throw new Error(t('invoicePreview.errors.notFound', { defaultValue: 'Invoice not found.' }));
         }
 
         // Extract tax source from the enriched view model (mapped as taxSource).
@@ -385,7 +389,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           return;
         }
         console.error(`Error fetching detailed data for invoice ${invoiceId}:`, err);
-        const message = err instanceof Error ? err.message : 'An unknown error occurred.';
+        const message = err instanceof Error ? err.message : t('invoicePreview.errors.unknown', {
+          defaultValue: 'An unknown error occurred.',
+        });
         setError(t('invoicePreview.errors.loadFailed', {
           message,
           defaultValue: 'Failed to load preview: {{message}}',
@@ -569,7 +575,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
       setPreviewRefreshCounter((c) => c + 1);
       await onInvoiceVoided?.();
     } catch (err) {
-      setVoidError(err instanceof Error ? err.message : 'Failed to void invoice.');
+      setVoidError(err instanceof Error ? err.message : t('invoicePreview.errors.voidFailed', {
+        defaultValue: 'Failed to void invoice.',
+      }));
     } finally {
       setVoidLoading(false);
     }
@@ -584,9 +592,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   if (!invoiceId) {
     return (
       <Card className="h-full">
-        <div className="p-6 flex items-center justify-center h-64 text-muted-foreground">
+        <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
-            <FileText className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
             <p>
               {t('invoicePreview.empty', {
                 defaultValue: 'Select an invoice to preview',
@@ -600,12 +608,12 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
 
   return (
     <Card className="h-full">
-      <div className="p-6" ref={containerRef}>
+      <div className="p-card" ref={containerRef}>
         {previewAuthenticationExpired ? (
-          <Alert variant="warning" className="mb-4">
+          <Alert variant="warning" className="mb-block">
             <AlertDescription>
               {t('invoicePreview.sessionExpired', { defaultValue: 'Your session expired while loading this invoice. Sign in again, then retry the preview.' })}
-              <span className="ml-3 inline-flex gap-3">
+              <span className="ml-toolbar inline-flex gap-toolbar">
                 <a id="invoice-preview-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                 <Button id="invoice-preview-retry" type="button" variant="secondary" onClick={() => setPreviewRefreshCounter((count) => count + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
               </span>
@@ -649,12 +657,12 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           />
         ) : null}
 
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-2">
+        <div className="mb-block">
+          <div className="flex items-center justify-between mb-head">
             <h3 className="text-lg font-semibold">
               {t('invoicePreview.title', { defaultValue: 'Invoice preview' })}
             </h3>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <InvoiceTaxSourceBadge taxSource={taxSource} />
               {!syncHidden && syncStatus && (
                 <InvoiceSyncBadge status={syncStatus} environment={syncStatus.environment} />
@@ -664,7 +672,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           {/* A finalized invoice states the profile it bills; the draft card
               above already lets a draft's pick be corrected (D6). */}
           {isFinalized && invoiceSummary?.client_has_multiple_billing_profiles ? (
-            <p id="invoice-preview-billing-profile" className="mb-2 text-sm text-[rgb(var(--color-text-600))]">
+            <p id="invoice-preview-billing-profile" className="mb-head text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.labels.billingProfile', {
                 defaultValue: 'Billing profile: {{name}}',
                 name: invoiceSummary.billing_profile_name
@@ -678,7 +686,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             options={templates.map((template) => ({
               value: template.template_id,
               label: (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {template.isStandard ? (
                     <>
                       <FileText className="w-4 h-4" /> {template.name}
@@ -699,19 +707,19 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         </div>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription className="text-sm">{error}</AlertDescription>
           </Alert>
         )}
 
         {syncActionFeedback && (
-          <Alert variant={syncActionFeedback.type === 'success' ? 'success' : syncActionFeedback.type === 'warning' ? 'warning' : 'destructive'} className="mb-4">
+          <Alert variant={syncActionFeedback.type === 'success' ? 'success' : syncActionFeedback.type === 'warning' ? 'warning' : 'destructive'} className="mb-block">
             <AlertDescription className="text-sm">{syncActionFeedback.message}</AlertDescription>
           </Alert>
         )}
 
         {!syncHidden && syncStatus?.state === 'error' && syncStatus.error && (
-          <Alert id="invoice-sync-failed-alert" variant="destructive" className="mb-4">
+          <Alert id="invoice-sync-failed-alert" variant="destructive" className="mb-block">
             <AlertDescription className="text-sm">
               {t('invoicePreview.syncFeedback.failed', { provider: syncProviderLabel, reason: syncStatus.error, defaultValue: '{{provider}} sync failed: {{reason}}' })}
             </AlertDescription>
@@ -719,7 +727,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         )}
 
         {!syncHidden && invoiceId && syncStatus && !isInvoiceSyncBlockedStatus(invoiceStatus) && (
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="flex flex-wrap gap-toolbar mb-block">
             <Button
               id="invoice-sync-now-button"
               variant="outline"
@@ -839,7 +847,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       await resolveAccountingDriftReExport(invoiceId);
                       setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftReexportQueued', { provider: syncProviderLabel, defaultValue: 'Re-export to {{provider}} queued.' }) });
                     } catch (err) {
-                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Re-export failed.' });
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : t('invoicePreview.syncFeedback.driftReexportFailed', {
+                        defaultValue: 'Re-export failed.',
+                      }) });
                     } finally {
                       setSyncActionLoading(false);
                     }
@@ -873,7 +883,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       await resolveAccountingDriftAccept(invoiceId);
                       setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftAccepted', { provider: syncProviderLabel, defaultValue: '{{provider}} version accepted.' }) });
                     } catch (err) {
-                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Accept failed.' });
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : t('invoicePreview.syncFeedback.driftAcceptFailed', {
+                        defaultValue: 'Accept failed.',
+                      }) });
                     } finally {
                       setSyncActionLoading(false);
                     }
@@ -958,7 +970,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         )}
 
         {sourceQuote ? (
-          <div className="mb-4">
+          <div className="mb-block">
             <Button
               id="invoice-preview-open-source-quote"
               variant="outline"
@@ -1009,8 +1021,8 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             ) : null}
 
             {paymentLinkRefusal ? (
-              <Alert variant="info" className="mb-4" id="invoice-payment-link-refusal">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <Alert variant="info" className="mb-block" id="invoice-payment-link-refusal">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span>
                     {paymentLinkRefusal.reason
                       ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
@@ -1033,7 +1045,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             ) : null}
 
             {paymentLinkToCopy ? (
-              <Alert variant="info" className="mb-4" id="invoice-payment-link-manual-copy">
+              <Alert variant="info" className="mb-block" id="invoice-payment-link-manual-copy">
                 <AlertDescription>
                   <Input
                     id="invoice-payment-link-url"
@@ -1048,7 +1060,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-toolbar mb-block">
               {!isFinalized && onFinalize && (
                 <Button
                   id="invoice-finalize"
@@ -1227,7 +1239,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setDelegateTaxDialogOpen(false)}
               title={t('invoicePreview.delegateTaxDialog.title', { defaultValue: 'Use accounting system tax' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-block">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.delegateTaxDialog.description', {
                     defaultValue:
@@ -1239,7 +1251,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{delegateTaxError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <DialogFooter>
                   <Button
                     id="delegate-tax-cancel-button"
                     variant="outline"
@@ -1258,7 +1270,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.delegateTaxDialog.switching', { defaultValue: 'Switching...' })
                       : t('invoicePreview.delegateTaxDialog.confirm', { defaultValue: 'Switch to accounting system tax' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 
@@ -1268,7 +1280,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setVoidDialogOpen(false)}
               title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void invoice' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-field">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.voidDialog.description', {
                     defaultValue: 'Voiding this invoice is permanent. Please provide a reason.',
@@ -1289,12 +1301,11 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     must not — so unlinking is offered explicitly, to the same
                     admin-level capability that may change remote records. */}
                 {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
-                  <div className="space-y-2 rounded border border-border p-3">
-                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-2 text-sm">
-                      <input
+                  <div className="space-y-help rounded border border-border p-tile">
+                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
+                      <Checkbox
                         id="void-invoice-alga-only"
-                        type="checkbox"
-                        className="mt-1"
+                        className="mt-0.5"
                         checked={voidAlgaOnly}
                         onChange={(e) => setVoidAlgaOnly(e.target.checked)}
                         disabled={voidLoading}
@@ -1321,7 +1332,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{voidError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <DialogFooter>
                   <Button
                     id="void-invoice-cancel-button"
                     variant="outline"
@@ -1340,12 +1351,12 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.voidDialog.voiding', { defaultValue: 'Voiding...' })
                       : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void invoice' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 
-            <div className="mb-4 max-h-[80vh] overflow-y-auto overflow-x-auto">
-              <div className="space-y-1">
+            <div className="mb-block max-h-[80vh] overflow-y-auto overflow-x-auto">
+              <div className="space-y-fact">
                 {detailedInvoiceData.items.map((item) => {
                   const anchorId = `item-${item.id}`;
                   const isHighlighted = highlightedAnchor === anchorId;
@@ -1355,7 +1366,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       id={anchorId}
                       className={`scroll-mt-24 rounded px-2 py-1 text-xs ${
                         isHighlighted
-                          ? 'search-highlight mb-2 border border-yellow-400 bg-yellow-50 text-yellow-900'
+                          ? 'search-highlight mb-head border border-yellow-400 bg-yellow-50 text-yellow-900'
                           : 'sr-only'
                       }`}
                     >
@@ -1372,7 +1383,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       id={anchorId}
                       className={`scroll-mt-24 rounded px-2 py-1 text-xs ${
                         isHighlighted
-                          ? 'search-highlight mb-2 border border-yellow-400 bg-yellow-50 text-yellow-900'
+                          ? 'search-highlight mb-head border border-yellow-400 bg-yellow-50 text-yellow-900'
                           : 'sr-only'
                       }`}
                     >
@@ -1406,7 +1417,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             </div>
 
             {creditApplied > 0 && (
-              <div className="mb-4">
+              <div className="mb-block">
                 <CreditExpirationInfo
                   creditApplied={creditApplied}
                   invoiceId={invoiceId}

@@ -3,9 +3,12 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntraSetupWizard } from '@ee/components/settings/integrations/entra/EntraSetupWizard';
+import EntraIntegrationPage from '@ee/components/settings/integrations/entra/EntraIntegrationPage';
 import type { EntraStatusResponse } from '@alga-psa/integrations/actions';
 
 const {
+  runConnectionDiagnosticsMock,
+  getEntraIntegrationStatusMock,
   disconnectEntraIntegrationMock,
   discoverEntraManagedTenantsMock,
   getEntraConfirmedMappingsMock,
@@ -18,6 +21,8 @@ const {
   setMicrosoftConsumerBindingMock,
   getMicrosoftIntegrationStatusMock,
 } = vi.hoisted(() => ({
+  runConnectionDiagnosticsMock: vi.fn(),
+  getEntraIntegrationStatusMock: vi.fn(),
   disconnectEntraIntegrationMock: vi.fn(),
   discoverEntraManagedTenantsMock: vi.fn(),
   getEntraConfirmedMappingsMock: vi.fn(),
@@ -33,13 +38,22 @@ const {
 
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { createLocaleTranslationMock } = await import('../utils/localeTranslationMock');
-  return createLocaleTranslationMock('msp/integrations');
+  const integrations = createLocaleTranslationMock('msp/integrations');
+  const admin = createLocaleTranslationMock('msp/admin');
+  return {
+    ...integrations,
+    useTranslation: (namespace: string) =>
+      (namespace === 'msp/admin' ? admin : integrations).useTranslation(),
+  };
 });
 
 vi.mock('@alga-psa/integrations/actions', () => ({
+  runEntraConnectionDiagnostics: runConnectionDiagnosticsMock,
+  getEntraIntegrationStatus: getEntraIntegrationStatusMock,
   disconnectEntraIntegration: disconnectEntraIntegrationMock,
   discoverEntraManagedTenants: discoverEntraManagedTenantsMock,
   getEntraConfirmedMappings: getEntraConfirmedMappingsMock,
+  getEntraUserFilterDefaults: vi.fn(async () => ({ success: true })),
   initiateEntraDirectOAuth: initiateEntraDirectOAuthMock,
   runEntraPreflight: runEntraPreflightMock,
   startEntraSync: startEntraSyncMock,
@@ -67,8 +81,8 @@ vi.mock('@ee/components/settings/integrations/EntraTenantMappingTable', () => ({
   },
 }));
 
-vi.mock('@ee/components/settings/integrations/entra/PilotSyncControl', () => ({
-  PilotSyncControl: () => <div id="entra-pilot-control-stub" />,
+vi.mock('@ee/components/settings/integrations/entra/EntraConsole', () => ({
+  EntraConsole: () => <div id="entra-console-stub" />,
 }));
 
 vi.mock('@ee/components/settings/integrations/EntraCippConnectDialog', () => ({
@@ -216,6 +230,96 @@ describe('EntraSetupWizard', () => {
     discoverEntraManagedTenantsMock.mockReset();
     initiateEntraDirectOAuthMock.mockReset();
     startEntraSyncMock.mockReset();
+    getEntraConfirmedMappingsMock.mockResolvedValue({ success: true, data: { mappings: [] } });
+    runEntraPreflightMock.mockReset();
+    runConnectionDiagnosticsMock.mockReset();
+    runConnectionDiagnosticsMock.mockResolvedValue({
+      success: true,
+      data: {
+        createdAt: '2026-12-22T00:00:00.000Z',
+        scope: 'connection',
+        summary: { connectionType: 'direct', connectionStatus: 'connected', overallStatus: 'warn' },
+        steps: [],
+        clients: [],
+        recommendations: [
+          { code: 'connection', severity: 'warn', text: 'Check the connection.', action: { kind: 'navigate', payload: 'connection' } },
+          { code: 'clients', severity: 'warn', text: 'Check client mappings.', action: { kind: 'navigate', payload: 'clients' } },
+          { code: 'history', severity: 'warn', text: 'Review recent sync history.', action: { kind: 'navigate', payload: 'history' } },
+        ],
+      },
+    });
+  });
+
+  const pilotStatus = statusOf({
+    status: 'connected',
+    connectionType: 'direct',
+    lastDiscoveryAt: '2026-12-22T00:00:00.000Z',
+    mappedTenantCount: 1,
+  });
+
+  it('T001 opens diagnostics from Preview & pilot before a preview is run', async () => {
+    renderWizard(pilotStatus);
+    fireEvent.click(screen.getByRole('button', { name: 'Run diagnostics' }));
+    await screen.findByText('Check client mappings.');
+    expect(document.getElementById('entra-diagnostics-dialog')).toBeTruthy();
+    expect(runConnectionDiagnosticsMock).toHaveBeenCalledTimes(1);
+    expect(runEntraPreflightMock).not.toHaveBeenCalled();
+  });
+
+  it('T001 hides diagnostics when disconnected and offers it from connected Connect', async () => {
+    const disconnected = renderWizard(statusOf());
+    expect(screen.queryByRole('button', { name: 'Run diagnostics' })).toBeNull();
+    disconnected.unmount();
+
+    renderWizard(statusOf({ status: 'connected', connectionType: 'direct' }));
+    expect(document.getElementById('entra-setup-run-diagnostics-discover')).toBeTruthy();
+    fireEvent.click(document.getElementById('entra-setup-ladder-revisit-1')!);
+    fireEvent.click(document.getElementById('entra-setup-run-diagnostics-connect')!);
+    await screen.findByText('Check the connection.');
+    expect(document.getElementById('entra-diag-rec-clients')).toBeNull();
+  });
+
+  it('hides diagnostics when the status read is forbidden', async () => {
+    getEntraIntegrationStatusMock.mockResolvedValue({
+      success: false,
+      error: 'Forbidden: insufficient permissions to view Entra integration',
+    });
+    render(<EntraIntegrationPage />);
+    await screen.findByText('Forbidden: insufficient permissions to view Entra integration');
+    expect(screen.queryByRole('button', { name: 'Run diagnostics' })).toBeNull();
+    expect(runConnectionDiagnosticsMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Entra preflight failed.', 'The preview could not be completed. Run diagnostics to check your Entra connection.'],
+    ['Microsoft Graph denied access.', 'Microsoft Graph denied access.'],
+  ])('T002 shows the preview error and opens diagnostics inline for %s', async (error, expected) => {
+    getEntraConfirmedMappingsMock.mockResolvedValue({
+      success: true,
+      data: { mappings: [{ mappingId: 'mapping', managedTenantId: 'managed', clientId: 'client', clientName: 'Contoso' }] },
+    });
+    runEntraPreflightMock.mockResolvedValue({ success: false, error });
+    renderWizard(pilotStatus);
+    await screen.findByRole('button', { name: /^Preview changes$/ });
+    fireEvent.click(document.getElementById('entra-pilot-preflight')!);
+    await screen.findByText(expected);
+    fireEvent.click(document.getElementById('entra-pilot-preflight-run-diagnostics')!);
+    await screen.findByText('Check client mappings.');
+    expect(runConnectionDiagnosticsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['connection', 'connect', 1],
+    ['clients', 'map', 3],
+  ])('T003 navigates %s to the %s step and leaves unsupported remedies as text', async (tab, step, index) => {
+    renderWizard(pilotStatus);
+    fireEvent.click(document.getElementById('entra-setup-run-diagnostics-sync')!);
+    await screen.findByText('Review recent sync history.');
+    expect(document.getElementById('entra-diag-rec-history')).toBeNull();
+    fireEvent.click(document.getElementById(`entra-diag-rec-${tab}`)!);
+    expect(document.getElementById('entra-diagnostics-dialog')).toBeNull();
+    expect(document.getElementById(`entra-setup-step-${index}`)).toBeTruthy();
+    expect(document.getElementById(`entra-setup-run-diagnostics-${step}`)).toBeTruthy();
   });
 
   it('renders the action inside the current step and nowhere else', () => {
@@ -232,7 +336,7 @@ describe('EntraSetupWizard', () => {
     // and nothing on screen offers work that cannot be started yet.
     expect(document.getElementById('entra-setup-step-2')).toBeNull();
     expect(document.getElementById('entra-setup-run-discovery')).toBeNull();
-    expect(document.getElementById('entra-pilot-control-stub')).toBeNull();
+    expect(document.getElementById('entra-pilot-loading')).toBeNull();
   });
 
   it('shows all four steps in the ladder with the current one marked', () => {
@@ -441,7 +545,7 @@ describe('EntraSetupWizard', () => {
     expect(document.getElementById('entra-setup-step-3')?.getAttribute('data-step-state'))
       .toBe('current');
     expect(document.getElementById('entra-setup-step-4')).toBeNull();
-    expect(document.getElementById('entra-pilot-control-stub')).toBeNull();
+    expect(document.getElementById('entra-pilot-loading')).toBeNull();
   });
 
   it('lets a completed step be revisited, so the rest of the tenants can be mapped', () => {
@@ -465,7 +569,7 @@ describe('EntraSetupWizard', () => {
       .not.toBeNull();
 
     fireEvent.click(document.getElementById('entra-setup-resume') as HTMLButtonElement);
-    expect(document.getElementById('entra-setup-step-4')?.querySelector('#entra-pilot-control-stub'))
+    expect(document.getElementById('entra-setup-step-4')?.querySelector('#entra-pilot-loading'))
       .not.toBeNull();
   });
 
@@ -482,7 +586,7 @@ describe('EntraSetupWizard', () => {
     // The first sync is a pilot on one client, not a big-bang across all of them.
     const stepFour = document.getElementById('entra-setup-step-4');
     expect(stepFour?.getAttribute('data-step-state')).toBe('current');
-    expect(stepFour?.querySelector('#entra-pilot-control-stub')).not.toBeNull();
+    expect(stepFour?.querySelector('#entra-pilot-loading')).not.toBeNull();
   });
 
   it('T146: advances to explicit sync when only create-new decisions are confirmed', () => {
@@ -498,6 +602,6 @@ describe('EntraSetupWizard', () => {
 
     const stepFour = document.getElementById('entra-setup-step-4');
     expect(stepFour?.getAttribute('data-step-state')).toBe('current');
-    expect(stepFour?.querySelector('#entra-pilot-control-stub')).not.toBeNull();
+    expect(stepFour?.querySelector('#entra-pilot-loading')).not.toBeNull();
   });
 });

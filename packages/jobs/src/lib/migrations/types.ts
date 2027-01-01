@@ -373,7 +373,7 @@ export interface TenantImportScope extends TransferScope {
   admission: 'tenant_admin';
   /** Everything the admin accepted doing without, who accepted it and when. */
   gaps: TransferGap[];
-  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor or stock location. */
+  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor, stock location or supplier offer. */
   replaces?: TenantImportReplacements;
   admittedBy: string;
   admittedAt: string;
@@ -460,11 +460,14 @@ export interface ReviewedRole {
   side: 'staff' | 'client_portal';
 }
 
-/** Products, vendors and stock locations of this tenant that the import would change, by both names. */
+/** Products, vendors, stock locations and marketplace supplier offers of this tenant that the import would change, by both names. */
 export interface TenantImportReplacements {
-  /** Each becomes the packaged record: all its fields, and what was set up for a product. `code` is what two products share. */
-  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations'; id: string; name: string; packageRecordId: string; incoming: string;
-    code?: 'sku' | 'barcode'; value?: string }>;
+  /**
+   * Each becomes the packaged record: all its fields, what was set up for a product, and the costs of an offer. `code` is what
+   * two products share. `pricing` marks a product whose own marketplace rules are switched off or whose own offers are unlinked.
+   */
+  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations' | 'marketplace_supplier_offers'; id: string; name: string; packageRecordId: string; incoming: string;
+    code?: 'sku' | 'barcode'; value?: string; pricing?: true }>;
   /** Products that stay as they are but give this code up to the packaged product. */
   codes: Array<{ id: string; name: string; code: 'sku' | 'barcode'; value: string; incoming: string }>;
 }
@@ -492,6 +495,8 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
+  /** Active workflows of this tenant that start from a date a record carries. Absent when there are none. */
+  reminders?: string[];
   /** Absent when nothing here is written over. */
   replaces?: TenantImportReplacements;
   /** The list grew after the admin had agreed to it, so the start was withdrawn. */
@@ -515,6 +520,55 @@ export interface CommerceTotals {
   }>;
 }
 
+/** Bucket and prepaid hours, usage totals and discounts, as restored; the source has the same. Hours are in minutes. */
+export interface ContractUsageTotals {
+  buckets: {
+    used: string; overage: string; rolledOver: string;
+    /** Periods whose minutes differ from their own time entries. They are copied, not recalculated. */
+    periodsOffHistory: number;
+  };
+  prepaid: {
+    /** Without voided blocks. */
+    purchased: string;
+    /** On blocks that can still be used. */
+    remaining: string;
+    /** Blocks that fall due after the import. */
+    scheduled: number;
+  };
+  usage: { recorded: string; billed: string };
+  discounts: number;
+}
+
+/** Templates and presets, as restored. What is incomplete here is so at the source as well. */
+export interface ContractTemplateTotals {
+  /** By state: published, draft or archived. */
+  templates: Record<string, number>;
+  presets: number;
+  /** Client contracts that still name their template. */
+  contracts: number;
+  /** Further currencies that lack an amount a contract in them needs. */
+  incompleteCurrencies: number;
+  /** Default discounts for a line or service that was deleted. */
+  brokenDiscounts: number;
+}
+
+/** Marketplace pricing rules, as restored. */
+export interface MarketplacePricingTotals {
+  /** By state: active or archived. */
+  policies: Record<string, number>;
+  /** `held` wait for a provider that is not connected here; `on` work. The rest was off at the source. */
+  assignments: { on: number; held: number };
+  quantityLinks: { on: number; held: number };
+  /** The offers and subscriptions the held ones name, with their provider. */
+  waitsFor: { count: number; names: string[] };
+  calculations: number;
+  publications: number;
+  /** Finalized invoices with the costs and margins they were billed with. */
+  invoices: number;
+  /** Records that contradicted each other at the source. They are copied, not repaired. */
+  disagreements: number;
+}
+
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
 export interface TenantImportReport {
   sha256: string;
@@ -523,6 +577,12 @@ export interface TenantImportReport {
   currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
   /** Absent when the package has none of these records. */
   commerce?: CommerceTotals;
+  /** Absent when the package has none of these records. */
+  contractUsage?: ContractUsageTotals;
+  /** Absent when the package has neither templates nor presets. */
+  contractTemplates?: ContractTemplateTotals;
+  /** Absent when the package has none of these records, or this installation has no marketplace. */
+  marketplacePricing?: MarketplacePricingTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];
@@ -851,12 +911,16 @@ export const CATALOG_PRICE_OUTCOMES: readonly CatalogPriceOutcome[] = [
 /** One row of the price preview. Item ids never appear here; the UI shows names. */
 export interface CatalogPricePlanRow {
   packageRecordId: string;
-  /** 1-based data row of the upload. */
+  /** Row of the uploaded file, as a spreadsheet counts it: the header row is 1. */
   sourceRow: number;
   outcome: CatalogPriceOutcome;
   /** Block code when the row will not be imported (`CATALOG_PRICE_DUPLICATE_ROW`, ...). */
   code: string | null;
   message: string | null;
+  /** The price as typed when it can mean two amounts, so that the browser can say so in the user's language. */
+  ambiguousPrice?: string;
+  /** The cost as typed when it cannot be used: a new item is then created without a cost. */
+  refusedCost?: { text: string; reason: string };
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   currency: string | null;
@@ -1014,6 +1078,8 @@ function orderedEntities(): AmpEntityType[] {
   while (pending.size) {
     let progressed = false;
     for (const entity of pending) {
+      // An audit entry can be about a record of any type, so every other record is there before it.
+      if (entity === 'audit_entries' && pending.size > 1) continue;
       const link = AMP_POLYMORPHIC_REFERENCES[entity];
       if (link && !link.optional && link.targetTables.some(target => pending.has(target))) continue;
       if (AMP_ENTITY_REFERENCES[entity].some(edge => !edge.deferred && edge.targetTable !== entity && pending.has(edge.targetTable))) continue;
@@ -1090,10 +1156,30 @@ export const FULL_TRANSFER_MINIMUM_MINOR = 7;
  */
 export const WORKSPACE_EXPORT_ROWS_PER_ENTITY = 500_000;
 
+/** Record types an export writes to disk page by page. They answer to the limit of the format, not to the one above, and take no memory. */
+export const STREAMED_EXPORT_ENTITIES: ReadonlySet<string> = new Set<AmpEntityType>(['audit_entries']);
+
 /** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
 export const TENANT_EXPORT_RETENTION_DAYS = 7;
 
 export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
+/**
+ * The Enterprise worker runs exports and has no browser, so it asks the application server for the invoice PDFs
+ * an export lacks. The server leaves them in storage under this artifact kind; the worker takes and deletes them.
+ */
+export const TENANT_EXPORT_INVOICE_PDFS_JOB = 'tenant-export-invoice-pdfs';
+export const TENANT_EXPORT_INVOICE_PDF_ARTIFACT = 'invoice-pdf';
+export interface TenantExportInvoicePdfsJobData {
+  tenantId: string;
+  userId: string;
+  exportJobId: string;
+  attempt: number;
+  invoiceIds: string[];
+  /** The event-bus request the server completes once the batch is done. */
+  replyTo: string;
+  /** No render starts after this moment; nobody waits for it any more. */
+  deadlineAt: string;
+}
 
 export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
 export type TenantExportFormat = 'amp' | 'csv';
@@ -1115,6 +1201,8 @@ export interface TenantExportProgress {
   entitiesTotal: number;
   rows: number;
   files: number;
+  /** Invoice PDFs made for this export so far; absent until that starts. */
+  pdfs?: { done: number; total: number };
 }
 
 /**
@@ -1134,6 +1222,8 @@ export interface TenantExportExclusion {
   fields?: string;
   /** How many exclusion rows in the package say exactly the same thing. */
   occurrences?: number;
+  /** What those records are called, every one of them. The list of exports leaves this out. */
+  names?: string[];
 }
 
 /**
@@ -1223,6 +1313,8 @@ export interface TenantExportEstimate {
   totalRows: number;
   fileCount: number;
   fileBytes: number;
+  /** Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: an export with files makes one for each. */
+  invoicePdfsToRender: number;
   /** Limits that would stop the export from being written as asked. */
   exceeded: TenantExportLimitOverage[];
   /**
@@ -1263,6 +1355,8 @@ export function summarizeTenantExportLimits(input: {
    * top of its files, so the ZIP-entry budget is not the file count alone. */
   entityCount?: number;
   largestEntity?: { entity: string; count: number };
+  /** The largest of `STREAMED_EXPORT_ENTITIES`; `largestEntity` is the largest of the others. */
+  largestStreamedEntity?: { entity: string; count: number };
 }): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
   const exceeded: TenantExportLimitOverage[] = [];
   if (input.fileBytes > input.packageBytes) {
@@ -1280,6 +1374,14 @@ export function summarizeTenantExportLimits(input: {
       value: WORKSPACE_EXPORT_ROWS_PER_ENTITY,
       actual: input.largestEntity.count,
       entity: input.largestEntity.entity,
+    });
+  }
+  if (input.largestStreamedEntity && input.largestStreamedEntity.count > AMP_LIMITS.rowsPerEntity) {
+    exceeded.push({
+      limit: 'rowsPerEntity',
+      value: AMP_LIMITS.rowsPerEntity,
+      actual: input.largestStreamedEntity.count,
+      entity: input.largestStreamedEntity.entity,
     });
   }
   if (input.totalRows > AMP_LIMITS.rowsPerPackage) {

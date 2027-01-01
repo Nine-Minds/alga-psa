@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Bezet",
       "close": "Sluiten",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Meer afspraken laden"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering aangemaakt"
     },
     "filters": {
-      "statusLabel": "Filter op status",
       "statusOptions": {
         "all": "Alle",
         "pending": "In behandeling",
         "approved": "Goedgekeurd",
         "declined": "Afgewezen",
         "cancelled": "Geannuleerd"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tijd"
@@ -369,8 +372,7 @@
           "placeholder": "Laat leeg om de servicestandaard te gebruiken"
         },
         "bufferAfter": {
-          "label": "Buffertijd tussen afspraken (minuten)",
-          "placeholder": "15"
+          "label": "Buffertijd tussen afspraken (minuten)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",
@@ -418,7 +420,8 @@
         "saveSuccess": "Gebruikersuren opgeslagen",
         "saveError": "Kan gebruikersuren niet opslaan",
         "deleteSuccess": "Beschikbaarheid van gebruiker verwijderd",
-        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen"
+        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen",
+        "loadError": "Kan gebruikersuren niet laden"
       },
       "deleteDialog": {
         "title": "Beschikbaarheid van gebruiker verwijderen",

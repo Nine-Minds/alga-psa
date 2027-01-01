@@ -70,9 +70,9 @@ export default function WorkflowLaunchSkipBanner({ workflowId, isPublished }: Pr
 
   return (
     <>
-      <Alert id="workflow-launch-skip-banner" variant="warning" className="mt-3">
+      <Alert id="workflow-launch-skip-banner" variant="warning" className="mt-block">
         <AlertDescription>
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-block">
             <div>
               <div className="font-medium">
                 {t('designer.launchSkips.banner.summary', {

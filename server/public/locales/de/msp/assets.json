@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Asset erstellen",
+        "label": "Neues Asset",
         "description": "Öffnen Sie „Schnell hinzufügen“, um ein neues Asset zu registrieren"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Asset-Arbeitsbereich",
-    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Aktionen für Asset {{name}} öffnen",
       "viewDetails": "Details anzeigen",
       "editAsset": "Asset bearbeiten",
-      "createTicket": "Ticket erstellen",
+      "createTicket": "Ticket hinzufügen",
       "refreshData": "Daten aktualisieren",
       "fullAdd": "Vollständig hinzufügen"
     },
@@ -155,6 +154,7 @@
       "details": "Details",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agentenstatus",
       "client": "Kunde",
       "location": "Standort",
       "actions": "Aktionen",
@@ -202,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
-      "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
-      "columns": "Spalten",
       "client": {
         "loading": "Kunden werden geladen…",
-        "placeholder": "Kunde",
-        "clear": "Kundenfilter löschen"
+        "placeholder": "Kunde"
       },
       "rmmManaged": {
         "managed": "RMM Verwaltet",
@@ -235,46 +232,15 @@
         "stale": "Seit 90 Tagen keine Inventur"
       },
       "sourceIdPlaceholder": "Quell-ID",
-      "sourceIdLabel": "Nach Quell-ID filtern",
       "holderKind": {
         "any": "Beliebiger Halter"
       },
       "overdue": {
-        "any": "Beliebiges Fälligkeitsdatum",
         "overdue": "Überfällig"
       },
       "acceptance": {
         "any": "Beliebige Annahme"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Typ: {{value}}",
-      "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Quell-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
-    },
-    "columns": {
-      "select": "wählen",
-      "name": "Name",
-      "asset_tag": "Asset-Tag",
-      "asset_type": "Vermögenswerttyp",
-      "details": "Details",
-      "status": "Status",
-      "agent_status": "Agentenstatus",
-      "client_name": "Kundenname",
-      "location": "Standort",
-      "actions": "Aktionen",
-      "import_source": "Importquelle",
-      "held_by": "Gehalten von",
-      "due": "Fällig"
     },
     "print": {
       "title": "Assets",
@@ -516,8 +482,7 @@
     "description": "Header-Chrom für die Asset-Detailerfahrung, einschließlich Identität, Abzeichen und Aktualisierungsaktionen",
     "assetTag": "Asset-Tag: {{tag}}",
     "actions": {
-      "createTicket": "Ticket erstellen",
-      "menu": "Aktionen",
+      "createTicket": "Ticket hinzufügen",
       "refreshing": "Wird aktualisiert...",
       "refreshData": "Daten aktualisieren",
       "rebootDevice": "Gerät neu starten",
@@ -690,7 +655,7 @@
     "actions": {
       "viewClient": "Kunden ansehen",
       "manageClientLocations": "Kundenstandorte verwalten",
-      "createVendor": "Lieferant anlegen",
+      "createVendor": "Neuer Lieferant",
       "clearHolder": "Halter entfernen"
     },
     "alerts": {
@@ -764,7 +729,6 @@
       "selectContact": "Kontakt auswählen",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundenstandard",
       "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
@@ -1032,13 +996,6 @@
       "type": "Typ",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
-    },
     "relationshipTypes": {
       "affected": "Betroffen",
       "related": "Verwandt"
@@ -1053,7 +1010,7 @@
     },
     "defaultTitle": "Problem mit {{name}}",
     "actions": {
-      "open": "Ticket erstellen",
+      "open": "Ticket hinzufügen",
       "create": "Ticket erstellen",
       "creating": "Wird erstellt..."
     },
@@ -1105,7 +1062,7 @@
     "title": "Asset schnell hinzufügen",
     "description": "Erstellen Sie schnell einen Asset-Flow mit wichtigen Feldern zum Hinzufügen eines neuen Asset-Datensatzes",
     "actions": {
-      "addAsset": "Asset hinzufügen",
+      "addAsset": "Neues Asset",
       "creating": "Wird erstellt...",
       "createAsset": "Asset erstellen"
     },
@@ -1170,7 +1127,6 @@
       "modelName": "z. B. ThinkPad T14",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "orderNumber": "Bestellnummer eingeben"
     },
     "sections": {
@@ -1293,7 +1249,8 @@
       "taniumCriticality": "Tanium-Kritikalität"
     },
     "values": {
-      "never": "Nie"
+      "never": "Nie",
+      "unknown": "Unbekannt"
     },
     "empty": {
       "title": "RMM Vitalwerte",
@@ -1388,7 +1345,6 @@
       "description": "Optionale Beschreibung...",
       "maintenanceType": "Wählen Sie den Wartungstyp aus",
       "frequency": "Frequenz auswählen",
-      "interval": "1",
       "nextMaintenanceDate": "Datum auswählen"
     },
     "frequencyOptions": {
@@ -1429,10 +1385,14 @@
       "noneScheduled": "Keine geplant"
     },
     "actions": {
-      "scheduleMaintenance": "Wartung planen"
+      "scheduleMaintenance": "Wartung planen",
+      "pause": "Wartungsplan pausieren",
+      "reactivate": "Wartungsplan reaktivieren"
     },
     "errors": {
-      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden"
+      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden",
+      "noOpenOccurrence": "Für diesen Plan wurde kein offener Wartungstermin gefunden",
+      "completeFailed": "Wartung konnte nicht abgeschlossen werden"
     },
     "table": {
       "scheduleName": "Zeitplanname",
@@ -1531,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Wartungsleitstelle",
-    "description": "Der nächste Fälligkeitstermin richtet sich nach dem tatsächlichen Abschlussdatum.",
     "assetsLink": "Assets",
     "notRecorded": "Nicht erfasst",
     "system": "System",
@@ -1568,6 +1527,11 @@
       "dueToday": "heute fällig",
       "inDays": "in {{count}} T."
     },
+    "statuses": {
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "cancelled": "Abgebrochen"
+    },
     "actions": {
       "cancel": "Abbrechen",
       "refresh": "Aktualisieren",
@@ -1575,7 +1539,7 @@
       "skip": "Überspringen",
       "skipTooltip": "Mit Pflichtangabe eines Grundes überspringen — der Plan rückt zum nächsten Wartungstermin vor",
       "complete": "Wartung abschließen",
-      "createTicket": "Ticket erstellen",
+      "createTicket": "Ticket hinzufügen",
       "openTicket": "Ticket öffnen ↗",
       "pausePlan": "Plan pausieren"
     },
@@ -1610,14 +1574,13 @@
       "allStatuses": "Alle Status",
       "completed": "Abgeschlossen",
       "skipped": "Übersprungen",
-      "button": "Filter",
-      "allClients": "Alle Kunden",
       "allAssetTypes": "Alle Asset-Typen",
       "allPlanTypes": "Alle Plantypen",
       "due": "Fällig",
-      "clearAll": "Alle zurücksetzen",
-      "done": "Fertig",
-      "clientChip": "Kunde"
+      "clientChip": "Kunde",
+      "status": "Status",
+      "assetType": "Asset-Typ",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Liste",
@@ -1713,7 +1676,13 @@
     "errors": {
       "performedDateRequired": "Ein Durchführungsdatum ist erforderlich.",
       "completeFailed": "Die Wartung konnte nicht abgeschlossen werden."
-    }
+    },
+    "nextDue": "Die nächste Fälligkeit verschiebt sich ab diesem Abschlussdatum auf den {{date}}.",
+    "nextDueUnavailable": "Die nächste Fälligkeit kann ab diesem Abschlussdatum nicht ermittelt werden.",
+    "complete": "Abschließen",
+    "performedDate": "Durchführungsdatum",
+    "checklist": "Checkliste",
+    "notes": "Notizen"
   },
   "relatedAssetsTab": {
     "title": "Zugehörige Assets ({{count}})",
@@ -1773,7 +1742,7 @@
     "title": "Serviceverlauf",
     "description": "Registerkarte „Serviceverlauf“, die die Wartungs- und Ticketaktivitäten für das Asset zusammenfasst",
     "actions": {
-      "createTicket": "Ticket erstellen"
+      "createTicket": "Ticket hinzufügen"
     },
     "table": {
       "ticketId": "Ticket-ID",
@@ -1865,7 +1834,30 @@
     },
     "activeAlerts": "Aktive Warnungen",
     "acknowledge": "Bestätigen",
-    "createTicket": "Ticket erstellen"
+    "createTicket": "Ticket erstellen",
+    "loading": "Alarme werden geladen...",
+    "empty": "Keine aktiven Alarme",
+    "acknowledged": "Bestätigt",
+    "ticketCreated": "Ticket erstellt",
+    "severities": {
+      "critical": "Kritisch",
+      "major": "Schwerwiegend",
+      "moderate": "Mittel",
+      "minor": "Gering",
+      "none": "Keiner"
+    },
+    "activityTypes": {
+      "condition": "Zustandswarnung",
+      "deviceOffline": "Gerät offline",
+      "monitor": "Überwachungswarnung",
+      "dattoAlert": "Datto-Warnung",
+      "tacticalRmmAlert": "Tactical-RMM-Warnung",
+      "levelAlert": "Warnung von Level.io",
+      "endpointOffline": "Endpunkt offline",
+      "rebootRequired": "Neustart erforderlich",
+      "missingCriticalUpdates": "Fehlende kritische Updates",
+      "criticalVulnerabilities": "Kritische Schwachstellen"
+    }
   },
   "actions": {
     "print": "Drucken",
@@ -1965,7 +1957,8 @@
     "owner": "Eigentümer",
     "ownerMsp": "MSP",
     "physicalLocation": "Physischer Standort",
-    "inCustody": "In Verwahrung"
+    "inCustody": "In Verwahrung",
+    "diskFree": "{{free}} GB von {{total}} GB frei"
   },
   "assetTimeline": {
     "title": "Verlauf",
@@ -2211,7 +2204,7 @@
       "kind": "Lebenszyklus"
     },
     "actions": {
-      "add": "Status hinzufügen",
+      "add": "Neuer Status",
       "rename": "Umbenennen",
       "archive": "Archivieren",
       "openMenu": "Menü öffnen",
@@ -2419,7 +2412,8 @@
         "allLocations": "Alle Standorte",
         "holder": "Verwalter",
         "allPurposes": "Alle Zwecke",
-        "mine": "Meine"
+        "mine": "Meine",
+        "anyHolder": "Alle Verwalter"
       },
       "empty": "In dieser Ansicht befindet sich kein Equipment in Verwahrung."
     },
@@ -2574,7 +2568,7 @@
       "empty": "Keine Assets in dieser Ansicht.",
       "markPresent": "Als vorhanden markieren",
       "undoMark": "Rückgängig",
-      "createTicket": "Ticket erstellen",
+      "createTicket": "Ticket hinzufügen",
       "ticketTitle": "Bei Standortinventur fehlend: {{asset}}",
       "ticketDescription": "Bei der am {{date}} gestarteten Standortinventur nicht gefunden."
     },
@@ -2887,7 +2881,7 @@
       "expiringSoon": "Läuft bald ab"
     },
     "actions": {
-      "create": "Lizenz erstellen",
+      "create": "Neue Lizenz",
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "cancel": "Abbrechen",
@@ -3095,7 +3089,6 @@
   },
   "checkoutLedger": {
     "title": "Ausgaben",
-    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
     "filters": {
       "itemKind": "Artikelart",
       "holderKind": "Empfängerart",
@@ -3104,10 +3097,8 @@
       "acceptance": "Annahme",
       "from": "Ausgegeben ab",
       "to": "Ausgegeben bis",
-      "clear": "Filter zurücksetzen",
       "allItemKinds": "Alle Artikelarten",
       "allHolderKinds": "Alle Empfängerarten",
-      "allClients": "Alle Kunden",
       "allStatuses": "Alle Status",
       "allAcceptance": "Alle Annahmestatus"
     },

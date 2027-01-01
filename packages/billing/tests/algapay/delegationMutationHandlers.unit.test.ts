@@ -15,7 +15,7 @@ import {
   ALGAPAY_OPERATION_PAYMENT_REQUEST_RENEW,
   ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
 } from '../../src/services/algapay/delegationMutationGuard';
-import { registerAlgaPayDelegationMutationHandlers } from '../../src/services/algapay/delegationMutationHandlers';
+import { createAlgaPayPaymentRequestAmendHandler, registerAlgaPayDelegationMutationHandlers } from '../../src/services/algapay/delegationMutationHandlers';
 import {
   createAlgaPaySyncHandlerRegistry,
   getAlgaPaySyncHandlerRegistry,
@@ -170,6 +170,9 @@ function makeCtx(opts: {
     findDelegationById: vi.fn(async () => delegation),
     listActiveAttemptReservationsByTenant: vi.fn(async () => opts.activeReservations ?? []),
     listCommandsByConnection: vi.fn(async () => opts.openCommands ?? [command]),
+    listActiveAttemptReservationsByDelegation: vi.fn(async () => opts.activeReservations ?? []),
+    getLiveInvoiceState: vi.fn(async () => ({ balance_due: 0, status: 'cancelled' })),
+    connectionTransaction: async (_tenant: string, _connection: string, fn: (tx: unknown) => unknown) => fn(store),
   };
 
   const ctx = {
@@ -230,6 +233,74 @@ describe('AlgaPay S9 delegation mutation command handlers', () => {
       effective_amount_minor: 7500,
       pending_amount_minor: null,
     });
+  });
+
+  it('parks an amendment when the provider reports a payment outside its pinned ledger balance', async () => {
+    const handler = createAlgaPayPaymentRequestAmendHandler();
+    const remote = makeRemoteRequest({
+      state: 'partially_paid', revision: 5, amount: 15_000, amount_paid: 6_000, amount_remaining: 9_000,
+    });
+    const { ctx, patchPaymentRequest } = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: { version: 1, invoice_id: INV_ID, amount: 7_500, expected_amount_paid: 5_000, if_match_revision: 3 },
+      remoteResponse: remote,
+    });
+    const parked = {
+      outcome: 'park',
+      errorCode: 'amend_paid_amount_mismatch',
+      delegationPatch: expect.objectContaining({
+        coordination_state: expect.objectContaining({ reconciliation_required: true }),
+      }),
+    };
+    expect(await handler.execute(ctx)).toMatchObject(parked);
+    expect(patchPaymentRequest).not.toHaveBeenCalled();
+    expect(await handler.onConflict!(
+      ctx,
+      new AlgaPayConflictError({ status: 409, code: 'revision_conflict', message: 'Stale revision' }),
+      remote,
+    )).toMatchObject(parked);
+  });
+
+  it('T023: payment_request.amend cancels a stale local version or outdated pending amount server-side without calling AlgaPay', async () => {
+    const registry = registerAlgaPayDelegationMutationHandlers(createAlgaPaySyncHandlerRegistry());
+    const handler = registry.getCommandHandler(ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND)!;
+
+    const staleVersion = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: {
+        version: 1,
+        invoice_id: INV_ID,
+        amount: 7500,
+        if_match_revision: 3,
+        local_change_version: 1,
+      },
+      delegation: makeDelegation({
+        pending_amount_minor: 7500,
+        coordination_state: {
+          pending_action: 'amend_pending',
+          pending_local_change_version: 2,
+        },
+      }),
+    });
+    expect(await handler.execute(staleVersion.ctx)).toMatchObject({
+      outcome: 'cancelled',
+      errorCode: 'superseded_by_newer_mutation',
+    });
+    expect(staleVersion.patchPaymentRequest).not.toHaveBeenCalled();
+
+    const staleAmount = makeCtx({
+      operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND,
+      payload: { version: 1, invoice_id: INV_ID, amount: 7500, if_match_revision: 3 },
+      delegation: makeDelegation({
+        pending_amount_minor: 5000,
+        coordination_state: { pending_action: 'amend_pending' },
+      }),
+    });
+    expect(await handler.execute(staleAmount.ctx)).toMatchObject({
+      outcome: 'cancelled',
+      errorCode: 'superseded_by_newer_mutation',
+    });
+    expect(staleAmount.patchPaymentRequest).not.toHaveBeenCalled();
   });
 
   it('payment_request.amend defers when remote_request_id is null or active reservation exists, and is blocked at authority expiry by dispatch gate', async () => {

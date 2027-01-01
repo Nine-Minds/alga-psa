@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -34,44 +35,58 @@ function isActionError(value: unknown): boolean {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function formatDelegationStateLabel(state: string): string {
+function formatDelegationStateLabel(state: string, t: TFunction): string {
   switch (state.toLowerCase()) {
     case 'pending':
-      return 'Provisioning';
+      return t('invoicePreview.algapay.states.provisioning', { defaultValue: 'Provisioning' });
     case 'open':
-      return 'Active';
+      return t('invoicePreview.algapay.states.active', { defaultValue: 'Active' });
     case 'partially_paid':
-      return 'Partially paid';
+      return t('invoicePreview.algapay.states.partiallyPaid', { defaultValue: 'Partially paid' });
     case 'collection_pending':
-      return 'Collection in progress';
+      return t('invoicePreview.algapay.states.collectionInProgress', { defaultValue: 'Collection in progress' });
     case 'paid':
-      return 'Paid';
+      return t('invoicePreview.algapay.states.paid', { defaultValue: 'Paid' });
     case 'expired':
-      return 'Authority expired';
+      return t('invoicePreview.algapay.states.authorityExpired', { defaultValue: 'Authority expired' });
     case 'withdrawn':
-      return 'Withdrawn';
+      return t('invoicePreview.algapay.states.withdrawn', { defaultValue: 'Withdrawn' });
     default:
       return state;
   }
 }
 
-function formatMismatchReasonLabel(code: string): string {
+function formatMismatchReasonLabel(code: string, t: TFunction): string {
   switch (code) {
     case 'outside_payment_active_reservation':
-      return 'Outside payment recorded while an AlgaPay collection attempt was active';
+      return t('invoicePreview.algapay.mismatchReasons.activeReservation', {
+        defaultValue: 'Outside payment recorded while an AlgaPay collection attempt was active',
+      });
     case 'outside_payment_overpayment':
-      return 'Outside payment exceeded the remaining invoice balance';
+      return t('invoicePreview.algapay.mismatchReasons.overpayment', {
+        defaultValue: 'Outside payment exceeded the remaining invoice balance',
+      });
     case 'outside_payment_authority_expired':
-      return 'Outside payment recorded after AlgaPay collection authority expired';
+      return t('invoicePreview.algapay.mismatchReasons.authorityExpired', {
+        defaultValue: 'Outside payment recorded after AlgaPay collection authority expired',
+      });
     case 'outside_payment_connection_unavailable':
-      return 'Outside payment recorded while AlgaPay connection was unavailable';
+      return t('invoicePreview.algapay.mismatchReasons.connectionUnavailable', {
+        defaultValue: 'Outside payment recorded while AlgaPay connection was unavailable',
+      });
     case 'outside_payment_remote_already_settled':
     case 'remote_already_settled':
-      return 'Invoice was already settled or collecting in AlgaPay';
+      return t('invoicePreview.algapay.mismatchReasons.alreadySettled', {
+        defaultValue: 'Invoice was already settled or collecting in AlgaPay',
+      });
     case 'amend_below_paid':
-      return 'Local balance dropped below the amount already collected by AlgaPay';
+      return t('invoicePreview.algapay.mismatchReasons.amendBelowPaid', {
+        defaultValue: 'Local balance dropped below the amount already collected by AlgaPay',
+      });
     default:
-      return 'Local and AlgaPay balances require manual reconciliation';
+      return t('invoicePreview.algapay.mismatchReasons.other', {
+        defaultValue: 'Local and AlgaPay balances require manual reconciliation',
+      });
   }
 }
 
@@ -270,10 +285,10 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
     <div
       id="algapay-delegation-status-banner"
       data-testid="algapay-delegation-status-banner"
-      className="mb-4 space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
+      className="mb-block space-y-head rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('invoicePreview.algapay.title', { defaultValue: 'AlgaPay collection' })}
           </span>
@@ -281,11 +296,11 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             id="algapay-delegation-state-badge"
             className="inline-flex items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-700))]"
           >
-            {formatDelegationStateLabel(summary.state)}
+            {formatDelegationStateLabel(summary.state, t)}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-[rgb(var(--color-text-600))]">
+        <div className="flex flex-wrap items-center gap-block text-xs text-[rgb(var(--color-text-600))]">
           <span id="algapay-delegation-effective-balance">
             {t('invoicePreview.algapay.effectiveBalance', {
               defaultValue: 'Effective balance (AlgaPay):',
@@ -325,7 +340,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
 
       {summary.reconciliationRequired ? (
         <Alert variant={alertVariant} id="algapay-delegation-reconciliation-alert">
-          <AlertDescription className="space-y-1 text-xs">
+          <AlertDescription className="space-y-fact text-xs">
             <p className="font-medium">
               {t('invoicePreview.algapay.reconciliationRequired', {
                 defaultValue:
@@ -335,7 +350,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             {summary.unresolvedMismatchReasons.length > 0 ? (
               <ul className="list-disc pl-4">
                 {summary.unresolvedMismatchReasons.map((code) => (
-                  <li key={code}>{formatMismatchReasonLabel(code)}</li>
+                  <li key={code}>{formatMismatchReasonLabel(code, t)}</li>
                 ))}
               </ul>
             ) : null}
@@ -397,7 +412,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       ) : null}
 
       {!readOnly ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-toolbar pt-1">
           <Button
             id="algapay-delegation-refresh-button"
             type="button"
@@ -477,7 +492,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-delegation-withdraw-cancel"
               type="button"
@@ -502,7 +517,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.withdrawDialogBody', {
                 defaultValue:
@@ -534,7 +549,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-delegation-reconcile-cancel"
               type="button"
@@ -558,7 +573,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.reconcileDialogBody', {
                 defaultValue:

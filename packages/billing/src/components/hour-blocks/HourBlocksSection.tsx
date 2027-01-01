@@ -27,6 +27,7 @@ import VoidHourBlockDialog from './VoidHourBlockDialog';
 import ManuallyExpireHourBlockDialog from './ManuallyExpireHourBlockDialog';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
 import HourBlockDetailDrawer from './HourBlockDetailDrawer';
+import { HOURS_FORMAT } from './hoursFormat';
 
 const EXPIRING_SOON_DAYS = 7;
 
@@ -67,7 +68,7 @@ function getStatusBadge(t: TranslateFn, block: IHourBlock) {
 
 export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: HourBlocksSectionProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
 
   const [blocks, setBlocks] = useState<IHourBlock[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.block', { defaultValue: 'Block' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (value: string | undefined, record) => (
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -122,6 +124,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_minutes',
+      kind: 'number',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -131,7 +135,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         return (
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {(remaining / 60).toFixed(1)} / {(total / 60).toFixed(1)} hrs
+              {t('columns.remainingOfTotal', { remaining: formatNumber(remaining / 60, HOURS_FORMAT), total: formatNumber(total / 60, HOURS_FORMAT), defaultValue: '{{remaining}} / {{total}} hrs' })}
             </span>
             <div className="h-1.5 w-24 rounded-full bg-[rgb(var(--color-border-100))]">
               <div
@@ -146,6 +150,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.value', { defaultValue: 'Value' }),
       dataIndex: 'remaining_value',
+      kind: 'number',
+      keep: 3,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => (
@@ -157,6 +163,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (_value: string, record) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {getStatusBadge(t, record)}
@@ -174,6 +182,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
+      keep: 4,
       render: (value: string | null | undefined, record) => (
         <div className="min-w-0">
           {value ? (
@@ -192,6 +202,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source_invoice_id',
+      kind: 'text',
+      keep: 5,
       render: (value: string | null | undefined, record) => {
         if (isContractBlock(record)) {
           return (
@@ -234,7 +246,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'block_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record) => {
         const actionable = record.status === 'active' || record.status === 'pending';
         return (
@@ -244,7 +257,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                 <Button
                   id={`hb-row-actions-${value}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   aria-label={t('actions.openMenu', { defaultValue: 'Open menu' })}
                 >
                   <MoreVertical className="h-4 w-4" />
@@ -253,7 +266,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   id={`hb-view-${value}`}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   onClick={() => setDetailBlock(record)}
                 >
                   <Eye className="h-4 w-4" />
@@ -263,7 +276,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                   <>
                     <DropdownMenuItem
                       id={`hb-adjust-${value}`}
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-toolbar"
                       onClick={() => setAdjustBlock(record)}
                     >
                       <SlidersHorizontal className="h-4 w-4" />
@@ -271,7 +284,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       id={`hb-expiration-${value}`}
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-toolbar"
                       onClick={() => setExpirationBlock(record)}
                     >
                       <CalendarClock className="h-4 w-4" />
@@ -280,7 +293,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                     {record.status === 'active' && (
                       <DropdownMenuItem
                         id={`hb-expire-${value}`}
-                        className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                        className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
                         onClick={() => setExpireBlock(record)}
                       >
                         <TimerOff className="h-4 w-4" />
@@ -290,7 +303,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                     {!record.has_allocations && !isContractBlock(record) && (
                       <DropdownMenuItem
                         id={`hb-void-${value}`}
-                        className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                        className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
                         onClick={() => setVoidBlock(record)}
                       >
                         <Ban className="h-4 w-4" />
@@ -310,14 +323,14 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
   return (
     <Card id="hour-blocks-section" className="bg-[rgb(var(--color-card))]">
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
           <div>
             <CardTitle>{t('section.title', { defaultValue: 'Hour blocks' })}</CardTitle>
-            <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+            <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
               {t('section.description', { defaultValue: 'Ad-hoc prepaid hour blocks. They catch only time that no contract line covers. Blocks issued by a prepaid block contract line are drawn only by that line\'s own time.' })}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button id="hb-sell-button" onClick={() => setIsSellOpen(true)}>
               {t('actions.sell', { defaultValue: 'Sell block' })}
             </Button>
@@ -329,7 +342,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
       </CardHeader>
       <CardContent>
         {loadError && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{loadError}</AlertDescription>
           </Alert>
         )}
@@ -337,7 +350,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         {blocks === null ? (
           <Skeleton className="h-48 w-full" />
         ) : blocks.length === 0 ? (
-          <div className="py-8 text-center">
+          <div className="py-empty text-center">
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('section.noBlocks', { defaultValue: 'No hour blocks yet. Sell a block to this client or grant comped hours.' })}
             </p>

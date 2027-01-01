@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de conhecimento",
-    "subtitle": "Criar e gerenciar artigos da base de conhecimento",
     "actions": {
       "import": "Importar",
       "newArticle": "Novo artigo"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Falha ao carregar artigos",
       "createError": "Falha ao criar o artigo",
-      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível."
+      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível.",
+      "categoryLoadError": "Falha ao carregar categorias"
     },
     "newArticleTitle": "Novo artigo"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artigos da base de conhecimento",
     "countSummary": "Artigo(s) {{count}}",
     "itemLabel": "artigos",
     "empty": "Nenhum artigo encontrado",
-    "createFirst": "Crie seu primeiro artigo",
     "table": {
       "title": "Título",
       "type": "Tipo",
@@ -69,6 +67,7 @@
       "notHelpful": "Não é útil"
     },
     "actions": {
+      "open": "Abrir",
       "edit": "Editar",
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
@@ -141,23 +140,26 @@
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
-      "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados"
+      "delete": "Excluir permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",
       "notFound": "Artigo não encontrado",
       "loadError": "Falha ao carregar o artigo",
-      "noChanges": "Nenhuma alteração para salvar",
       "saveError": "Falha ao salvar o artigo",
-      "saveSuccess": "Metadados do artigo salvos",
+      "saveSuccess": "Artigo salvo",
       "publishError": "Falha ao publicar o artigo",
       "publishSuccess": "Artigo publicado",
       "statusChangeError": "Falha ao alterar o status do artigo",
       "submitForReviewSuccess": "Artigo enviado para revisão",
       "archiveSuccess": "Artigo arquivado",
       "deleteError": "Falha ao excluir o artigo",
-      "deleteSuccess": "Artigo excluído permanentemente"
+      "deleteSuccess": "Artigo excluído permanentemente",
+      "snapshotSyncFailed": "Falha na sincronização do snapshot",
+      "contentSaveSuccess": "Conteúdo do artigo salvo",
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo",
+      "contentConflict": "Outra pessoa salvou uma versão mais recente deste artigo. Seu texto foi mantido no editor e não foi salvo.",
+      "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida."
     },
     "dialogs": {
       "delete": {
@@ -201,6 +203,11 @@
     "tags": {
       "title": "Etiquetas"
     }
+  },
+  "reader": {
+    "details": "Detalhes",
+    "reviewCycleDays": "{{days}} dias",
+    "noTags": "Nenhuma etiqueta"
   },
   "filters": {
     "title": "Filtros",

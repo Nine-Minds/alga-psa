@@ -30,7 +30,8 @@
     "expiration": "Utgångsdatum",
     "source": "Källa",
     "actions": "Åtgärder",
-    "validFrom": "Giltig från {{date}}"
+    "validFrom": "Giltig från {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Väntande",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Utgångsdatum (valfritt)",
     "hoursLabel": "Timmar",
-    "hoursPlaceholder": "T.ex. 10",
     "hoursRequired": "Ange antalet timmar.",
     "invoiceError": "Det gick inte att skapa fakturan för köpet av timblocket.",
     "noServices": "Inga tjänster tillgängliga",
@@ -131,7 +131,8 @@
     "unknownUser": "System",
     "sourceContract": "Avtal: {{contract}}",
     "remainingValue": "Värde på återstående timmar: {{value}}",
-    "validFrom": "Giltig från {{date}}"
+    "validFrom": "Giltig från {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "Det gick inte att låta timblocket löpa ut.",

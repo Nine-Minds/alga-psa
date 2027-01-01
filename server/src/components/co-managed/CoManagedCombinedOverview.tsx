@@ -48,36 +48,36 @@ export default function CoManagedCombinedOverview({ search, admitted, showPool =
   const name = (row: Row) => row.clientName ?? t('coManaged.overview.unnamed', { defaultValue: 'Client' });
 
   const columns: ColumnDefinition<Row>[] = [
-    { title: t('coManaged.overview.client', { defaultValue: 'Client' }), dataIndex: 'clientName', sortable: false,
+    { title: t('coManaged.overview.client', { defaultValue: 'Client' }), dataIndex: 'clientName', kind: 'name', sortable: false,
       render: (_value, row) => admitted
         ? <Link id={`co-managed-overview-client-${row.key}`} className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>{name(row)}</Link>
         : <span className="font-semibold">{name(row)}</span> },
-    { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', sortable: false,
-      render: (_value, row) => <span className="inline-flex items-center gap-2">
+    { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', kind: 'status', keep: 2, sortable: false,
+      render: (_value, row) => <span className="inline-flex items-center gap-toolbar">
         {row.shape === 'seat'
           ? t('coManaged.seat.chooser.seat', { defaultValue: 'Seat' })
           : t('coManaged.seat.chooser.workspace', { defaultValue: 'Workspace' })}
         {row.trial && <Badge variant="info" size="sm">{t('coManaged.overview.trialBadge', { defaultValue: 'Free trial' })}</Badge>}
       </span> },
-    { title: t('coManaged.overview.state', { defaultValue: 'State' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.overview.state', { defaultValue: 'State' }), dataIndex: 'state', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => row.shape === 'seat'
         ? t(`coManaged.seat.states.${row.state}`, { defaultValue: row.state })
         : t(`coManaged.provisioning.states.${row.state}`, { defaultValue: row.state }) },
-    { title: t('coManaged.overview.seatsUsed', { defaultValue: 'Seats used' }), dataIndex: 'usedSeats', sortable: false,
+    { title: t('coManaged.overview.seatsUsed', { defaultValue: 'Seats used' }), dataIndex: 'usedSeats', kind: 'number', keep: 3, sortable: false,
       render: (_value, row) => row.usedSeats ?? '—' },
-    { title: t('coManaged.overview.seatsAllocated', { defaultValue: 'Seats allocated' }), dataIndex: 'seats', sortable: false,
+    { title: t('coManaged.overview.seatsAllocated', { defaultValue: 'Seats allocated' }), dataIndex: 'seats', kind: 'number', keep: 4, sortable: false,
       render: (_value, row) => row.trial
         ? t('coManaged.overview.trialSeats', { total: row.seats, defaultValue: '{{total}} (trial)' })
         : row.seats },
-    { title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'key', id: 'actions', sortable: false, minWidth: '140px',
+    { title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'key', kind: 'actions', id: 'actions', sortable: false,
       render: (_value, row) => admitted ? <Button id={`co-managed-overview-manage-${row.key}`} variant="outline" size="xs" className="!inline-flex items-center" asChild>
         <Link href={hrefFor(row)}>{t('coManaged.client.viewDetails', { defaultValue: 'View details' })}</Link></Button> : null },
   ];
 
   return (
-    <div id="co-managed-combined-overview" className="space-y-4">
+    <div id="co-managed-combined-overview" className="space-y-head">
       {result && showPool && (
-        <div id="co-managed-overview-pool" className="flex flex-wrap gap-x-8 gap-y-3">
+        <div id="co-managed-overview-pool" className="flex flex-wrap gap-block">
           <BentoStat value={result.pool.purchased} label={t('coManaged.capacity', { defaultValue: 'Purchased' })} />
           <BentoStat value={result.pool.allocated} label={t('coManaged.allocated', { defaultValue: 'Allocated to clients' })} />
           <BentoStat value={result.pool.available} label={t('coManaged.available', { defaultValue: 'Available' })} />

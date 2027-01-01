@@ -41,7 +41,7 @@ export default function ProjectActiveToggle({ projectId, initialIsInactive }: Pr
   };
 
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-toolbar">
       <Badge variant={isInactive ? 'default-muted' : 'success'}>
         {isInactive ? t('status.inactive', 'Inactive') : t('status.active', 'Active')}
       </Badge>

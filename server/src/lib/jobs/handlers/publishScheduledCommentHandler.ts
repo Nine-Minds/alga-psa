@@ -1,9 +1,12 @@
+import { reconcileConversationMessageEvents } from '@alga-psa/conversations/server';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { cleanupCommentAttachmentDrafts } from './cleanupCommentAttachmentDrafts';
 import { dispatchCommentPublication, resolveCommentAuthorDisplay } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { resolveTicketEventActor } from '@alga-psa/event-schemas';
 import { getConnection } from 'server/src/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { publishBuiltWorkflowPayload, publishStoredWorkflowEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildTicketCommentAddedPayload, buildTicketResponseStateChangedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import type { BaseJobData } from '../interfaces';
@@ -17,12 +20,20 @@ import {
 import { withTransaction } from '@alga-psa/db';
 import { isResponseStateTrackingEnabled } from '@alga-psa/tickets/lib/responseStateSettings';
 
+/** Publishes as the write that scheduled the comment, not as the job that carries it out. */
+function asSchedulingWrite<T>(comment: any, publish: () => Promise<T>): Promise<T> {
+  const origin = comment.comment_publication_payload?.origin;
+  return origin ? runWithWriteOrigin(origin, publish) : publish();
+}
+
 async function dispatchScheduledCommentNotification(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNull('scheduled_publish_dispatched_at').first();
   if (!comment || comment.deleted_at) return;
-  if (comment.comment_publication_payload) {
+  // Without a tenant the column holds only the origin of the scheduling write.
+  if (comment.comment_publication_payload?.tenantId) {
     await dispatchCommentPublication(knex, tenantId, commentId, publishStoredWorkflowEvent);
     return;
   }
@@ -31,14 +42,14 @@ async function dispatchScheduledCommentNotification(knex: any, tenantId: string,
   // The schema requires an author string: name the real sender. User-less comments
   // publish a CONTACT/SYSTEM actor with no userId (never the ticket id).
   const author = await resolveCommentAuthorDisplay(knex, tenantId, comment);
-  await publishBuiltWorkflowPayload({
+  await asSchedulingWrite(comment, () => publishBuiltWorkflowPayload({
     eventType: 'TICKET_COMMENT_ADDED',
     payload: buildTicketCommentAddedPayload({
       tenantId, occurredAt: new Date().toISOString(), ticketId: comment.ticket_id, commentId: comment.comment_id, actor: resolveTicketEventActor({ userId: comment.user_id, contactId: comment.contact_id }),
       thread_id: comment.thread_id, parent_comment_id: comment.parent_comment_id ?? null, is_reply: Boolean(comment.parent_comment_id),
       comment: { content: comment.note, author, isInternal: comment.is_internal, authorType: comment.author_type, thread_id: comment.thread_id, parent_comment_id: comment.parent_comment_id ?? null, is_reply: Boolean(comment.parent_comment_id) },
     }),
-  }, { eventId, strict: true });
+  }, { eventId, strict: true }));
   await db.table('comments').where({ comment_id: commentId, scheduled_publish_event_id: eventId }).whereNull('scheduled_publish_dispatched_at')
     .update({ scheduled_publish_dispatched_at: knex.fn.now() });
 }
@@ -46,9 +57,10 @@ async function dispatchScheduledCommentNotification(knex: any, tenantId: string,
 async function dispatchScheduledResponseStateEvent(knex: any, tenantId: string, commentId: string): Promise<void> {
   const db = tenantDb(knex, tenantId);
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .whereNotNull('scheduled_response_event_id').whereNull('scheduled_response_dispatched_at').first();
   if (!comment) return;
-  await publishWorkflowEvent({
+  await asSchedulingWrite(comment, () => publishWorkflowEvent({
     eventType: 'TICKET_RESPONSE_STATE_CHANGED',
     payload: buildTicketResponseStateChangedPayload({
       ticketId: comment.ticket_id,
@@ -62,7 +74,7 @@ async function dispatchScheduledResponseStateEvent(knex: any, tenantId: string, 
       occurredAt: comment.published_at ?? new Date().toISOString(),
       actor: comment.user_id ? { actorType: 'USER', actorUserId: comment.user_id } : { actorType: 'SYSTEM' },
     },
-  }, { eventId: comment.scheduled_response_event_id, strict: true });
+  }, { eventId: comment.scheduled_response_event_id, strict: true }));
   await db.table('comments').where({ comment_id: commentId, scheduled_response_event_id: comment.scheduled_response_event_id })
     .whereNull('scheduled_response_dispatched_at').update({ scheduled_response_dispatched_at: knex.fn.now() });
 }
@@ -127,6 +139,23 @@ export async function publishScheduledCommentHandler(data: PublishScheduledComme
 /** Re-arms persisted future schedules and immediately catches up overdue rows. */
 export async function reconcileScheduledCommentPublications(rearmFutureSchedules = true, tenantId?: string): Promise<void> {
   const root = await getConnection(null);
+  try {
+    await reconcileConversationMessageEvents(root, tenantId);
+  } catch {
+    console.error('Conversation workflow event recovery failed', { tenantId });
+  }
+  try {
+    const { reconcileConversationNotifications } = await import('../../notifications/conversationNotificationDelivery');
+    await reconcileConversationNotifications(root, tenantId);
+  } catch {
+    console.error('Conversation notification recovery failed', { tenantId });
+  }
+  try {
+    const { recoverEmailConversationSends } = await import('@enterprise/lib/conversations/recoverEmailConversationSends');
+    await recoverEmailConversationSends(root, tenantId);
+  } catch {
+    console.error('Email conversation send recovery failed', { tenantId });
+  }
   const scope = (query: any) => { if (tenantId) query.where('tenant', tenantId); };
   const rows = await root('comments').modify(scope).where({ publish_state: 'scheduled' }).whereNull('deleted_at')
     .select('tenant', 'comment_id', 'ticket_id', 'scheduled_publish_at', 'schedule_job_id');

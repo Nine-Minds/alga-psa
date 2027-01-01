@@ -17,7 +17,7 @@ export function PurchaseOrderSummaryBanner(props: {
   }
 
   return (
-    <Alert variant="warning" className="mb-4">
+    <Alert variant="warning" className="mb-block">
       <AlertDescription className="text-sm">
         {poSummary?.po_number && (
           <div className="flex items-center justify-between">
@@ -28,7 +28,7 @@ export function PurchaseOrderSummaryBanner(props: {
           </div>
         )}
         {poSummary?.po_amount_cents != null && (
-          <div className="mt-2 space-y-1">
+          <div className="mt-head space-y-fact">
             <div className="flex items-center justify-between">
               <span className="font-medium">
                 {t('purchaseOrder.labels.authorized', { defaultValue: 'PO authorized' })}

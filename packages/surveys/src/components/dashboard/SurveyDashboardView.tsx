@@ -124,7 +124,7 @@ export default function SurveyDashboardView({
   if (!data) return null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-block">
       {hosted ? null : (
         <div className="flex justify-end">
           <PrintButton id="survey-dashboard-print" size="sm" variant="outline" />
@@ -135,7 +135,7 @@ export default function SurveyDashboardView({
         <ResponseMetrics metrics={data.metrics} />
       </section>
 
-      <section className="grid grid-cols-1 gap-6 2xl:grid-cols-3 animate-in fade-in-50 duration-700">
+      <section className="grid grid-cols-1 gap-block 2xl:grid-cols-3 animate-in fade-in-50 duration-700">
         <Suspense fallback={<ChartSkeleton type="line" />}>
           <ResponseTrendChart trend={data.trend} />
         </Suspense>

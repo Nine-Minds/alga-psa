@@ -2081,6 +2081,10 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "mm",
+      "hh",
+      "AlgaPay",
+      "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
       "Teams app ID URI",
       "{{name}} (standard)",
       "true",
@@ -2100,6 +2104,7 @@
       "Inactive",
       "1 contact",
       "Conversation",
+      "Conversations",
       "{{from}} → {{to}}",
       "{{value}} / 5",
       "RMA {{id}}",
@@ -2313,7 +2318,16 @@
       "SHA-256",
       "Formats",
       "{{value}} h",
-      "Satisfaction"
+      "Satisfaction",
+      "Pool",
+      "Classification",
+      "Source inactive",
+      "Public",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans",
+      "Types"
     ],
     "caseInsensitive": [
       "api",

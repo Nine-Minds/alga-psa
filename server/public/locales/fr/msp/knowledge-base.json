@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de connaissances",
-    "subtitle": "Créer et gérer des articles de la base de connaissances",
     "actions": {
       "import": "Importer",
       "newArticle": "Nouvel article"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Échec du chargement des articles",
       "createError": "Échec de la création de l'article",
-      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible."
+      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible.",
+      "categoryLoadError": "Échec du chargement des catégories"
     },
     "newArticleTitle": "Nouvel article"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Articles de la base de connaissances",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "Aucun article trouvé",
-    "createFirst": "Créez votre premier article",
     "table": {
       "title": "Titre",
       "type": "Taper",
@@ -69,6 +67,7 @@
       "notHelpful": "Pas utile"
     },
     "actions": {
+      "open": "Ouvrir",
       "edit": "Modifier",
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
@@ -141,23 +140,26 @@
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
       "archive": "Archiver",
-      "saveMetadata": "Enregistrer les métadonnées",
       "delete": "Supprimer définitivement"
     },
     "feedback": {
       "permissionDenied": "Autorisation refusée",
       "notFound": "Article introuvable",
       "loadError": "Échec du chargement de l'article",
-      "noChanges": "Aucune modification à enregistrer",
       "saveError": "Échec de l'enregistrement de l'article",
-      "saveSuccess": "Métadonnées de l'article enregistrées",
+      "saveSuccess": "Article enregistré",
       "publishError": "Échec de la publication de l'article",
       "publishSuccess": "Article publié",
       "statusChangeError": "Échec de la modification du statut de l'article",
       "submitForReviewSuccess": "Article soumis pour examen",
       "archiveSuccess": "Article archivé",
       "deleteError": "Échec de la suppression de l'article",
-      "deleteSuccess": "Article supprimé définitivement"
+      "deleteSuccess": "Article supprimé définitivement",
+      "snapshotSyncFailed": "Échec de la synchronisation de l’instantané",
+      "contentSaveSuccess": "Contenu de l'article enregistré",
+      "contentSaveError": "Échec de l'enregistrement du contenu de l'article",
+      "contentConflict": "Une version plus récente de cet article a été enregistrée par quelqu’un d’autre. Votre texte est conservé dans l’éditeur et n’a pas été enregistré.",
+      "contentNotSyncedYet": "Vos dernières modifications ne sont pas encore enregistrées. Réessayez une fois la connexion rétablie."
     },
     "badges": {
       "reviewOverdue": "Examen en retard"
@@ -201,6 +203,11 @@
         "title": "Archiver l'article"
       }
     }
+  },
+  "reader": {
+    "details": "Détails",
+    "reviewCycleDays": "{{days}} jours",
+    "noTags": "Aucune balise"
   },
   "filters": {
     "title": "Filtres",
