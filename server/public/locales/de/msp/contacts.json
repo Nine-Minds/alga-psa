@@ -34,13 +34,9 @@
     "description": "Hauptseite zur Kontaktverwaltung mit Suche, Filtern, Listenansicht und Sammelaktionen",
     "heading": "Kontakte",
     "sharedMailbox": "Freigegebenes Postfach",
-    "addContact": "+ Kontakt hinzufügen",
+    "addContact": "Neuer Kontakt",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
-    "clientFilter": {
-      "placeholder": "Alle Kunden"
-    },
-    "resetFilters": "Zurücksetzen",
     "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
@@ -550,6 +546,7 @@
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein"
     },
     "errors": {
+      "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExists": "E-Mail-Adresse existiert bereits: Es gibt bereits einen Kontakt mit dieser E-Mail-Adresse im System",
       "invalidReferencePrefix": "Ungültige Referenz:",
@@ -575,7 +572,7 @@
       "reportsTo": "Berichtet an:",
       "reportsToPlaceholder": "Keine Führungskraft",
       "reportsToClear": "Zurücksetzen",
-      "reportsToHelp": "Muss eine Person desselben Kunden sein. Wird für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
+      "reportsToHelp": "Muss eine Person desselben Kunden sein. Im Portal sieht diese Person die Serviceanfragen aller ihr direkt oder indirekt unterstellten Personen, einschließlich der Antworten. Das gilt auch ohne Kontaktgruppe. Wird außerdem für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
     },
     "loading": {
       "destinations": "Ziele werden geladen..."
@@ -652,7 +649,6 @@
       "portalInvitation": "Portal-Einladung"
     },
     "filter": {
-      "show": "Anzeigen:",
       "active": "Aktive Kontakte",
       "inactive": "Inaktive Kontakte",
       "all": "Alle Kontakte",
@@ -667,7 +663,7 @@
     "actions": {
       "openMenu": "Menü öffnen",
       "quickView": "Schnellansicht",
-      "addNewContact": "Neuen Kontakt hinzufügen",
+      "addNewContact": "Kontakt hinzufügen",
       "selectAll": "Alle Kontakte auswählen",
       "selectContact": "{{name}} auswählen",
       "inviteSelected": "Zum Portal einladen ({{selected}})",
@@ -696,7 +692,7 @@
     "loading": "Es wird geprüft, wer eingeladen werden kann...",
     "inviteCount": "{{total}} Kontakte werden zum Kundenportal eingeladen.",
     "skipCount": "{{total}} werden übersprungen:",
-    "visibilityNote": "Jede Einladung gewährt den Zugriff, den der Kontakt bereits hat: {{grouped}} sind auf eine Portal-Sichtbarkeitsgruppe beschränkt, {{full}} erhalten vollen Zugriff auf die Portaldaten ihres Kunden.",
+    "visibilityNote": "Jede Einladung gewährt den Zugriff, den der Kontakt bereits hat: {{grouped}} sind durch eine Kontaktgruppe eingeschränkt, {{full}} sehen alle Tickets, Geräte und Projekte ihres Kunden. Serviceanfragen bleiben auf die eigenen und die unterstellter Personen beschränkt, sofern keine Kontaktgruppe mehr teilt.",
     "skipReasons": {
       "alreadyHasPortalAccess": "hat bereits Portalzugriff",
       "missingEmail": "keine verwendbare E-Mail-Adresse",
@@ -786,12 +782,7 @@
       "addTicket": "Ticket hinzufügen",
       "empty": "Keine Tickets für diesen Kontakt gefunden",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",
@@ -886,8 +877,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket erstellen",
-      "createFirst": "Ticket erstellen",
+      "create": "Ticket hinzufügen",
       "empty": "Noch keine Tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -902,7 +892,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Dokument hinzufügen",
-      "addFirst": "Dokument hinzufügen",
       "empty": "Noch keine Dokumente",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktdokumente"
@@ -932,6 +921,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
+        "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}.",
+        "additionalInactive": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "additionalInactiveAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",
+        "namedNoClient": "Diese E-Mail-Adresse gehört bereits {{name}}, einem Kontakt ohne Kunde."
+      },
       "notFound": "Kontakt nicht gefunden",
       "otherClient": "Berechtigung verweigert: Kontakte eines anderen Kunden können nicht verwaltet werden",
       "notAssociatedWithClient": "Der Kontakt ist keinem Kunden zugeordnet",
@@ -944,11 +943,11 @@
       "invalidDataFields": "Ungültige Kontaktdaten übermittelt. Bitte prüfen Sie alle Felder und versuchen Sie es erneut.",
       "bulkEmailExists": "Ein oder mehrere Kontakte haben bereits diese E-Mail-Adresse",
       "invalidReference": "Ungültiger Verweis in den Aktualisierungsdaten",
-      "visibilityMissingField": "Erforderliches Feld der Sichtbarkeitsgruppe fehlt.",
-      "visibilityMissingFieldNamed": "Erforderliches Feld der Sichtbarkeitsgruppe fehlt: {{field}}.",
-      "visibilityReferenceInvalid": "Der ausgewählte Kontakt, die Sichtbarkeitsgruppe oder das Board ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "visibilityDuplicate": "Eine Sichtbarkeitsgruppe mit diesen Angaben existiert für diesen Kunden bereits.",
-      "visibilityInvalidData": "Ungültige Daten der Sichtbarkeitsgruppe übermittelt. Bitte prüfen Sie die Gruppenangaben und die ausgewählten Boards.",
+      "visibilityMissingField": "Erforderliches Feld der Kontaktgruppe fehlt.",
+      "visibilityMissingFieldNamed": "Erforderliches Feld der Kontaktgruppe fehlt: {{field}}.",
+      "visibilityReferenceInvalid": "Der ausgewählte Kontakt, die Kontaktgruppe oder das Board ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "visibilityDuplicate": "Eine Kontaktgruppe mit diesen Angaben existiert für diesen Kunden bereits.",
+      "visibilityInvalidData": "Ungültige Daten der Kontaktgruppe übermittelt. Bitte prüfen Sie die Gruppenangaben und die ausgewählten Boards.",
       "groupNameRequired": "Gruppenname ist erforderlich",
       "readPermission": "Berechtigung verweigert: Kontakte können nicht gelesen werden",
       "idRequired": "Kontakt-ID ist erforderlich",
@@ -975,11 +974,9 @@
       "validEmailsRequired": "Keine gültigen E-Mail-Adressen angegeben",
       "checkEmailsFailed": "Beim Prüfen vorhandener E-Mail-Adressen ist ein unerwarteter Fehler aufgetreten",
       "portalAdminRequired": "Administratorzugriff auf das Kundenportal ist erforderlich",
-      "assignedGroupInvalid": "Die zugewiesene Sichtbarkeitsgruppe ist für diesen Kontakt ungültig",
-      "groupNotFound": "Sichtbarkeitsgruppe nicht gefunden",
+      "assignedGroupInvalid": "Die zugewiesene Kontaktgruppe ist für diesen Kontakt ungültig",
+      "groupNotFound": "Kontaktgruppe nicht gefunden",
       "boardsInvalid": "Ein oder mehrere Boards sind für diesen Mandanten ungültig",
-      "groupCreateFailed": "Die Sichtbarkeitsgruppe wurde erstellt, ohne eine Gruppen-ID zurückzugeben",
-      "groupInUse": "Die Sichtbarkeitsgruppe kann nicht gelöscht werden, solange sie Kontakten zugewiesen ist",
       "importEmailInvalid": "Ungültiges E-Mail-Format für Kontakt: {{name}}",
       "importClientMissing": "Kunde für Kontakt nicht gefunden: {{name}}",
       "importClientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
@@ -1024,50 +1021,25 @@
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Ticketsichtbarkeit",
-      "scopeClient": "Alle Tickets dieses Kunden",
-      "scopeContact": "Nur eigene Tickets",
-      "scopeClientDescription": "Mitglieder sehen alle Tickets dieses Kunden auf den ausgewählten Boards.",
-      "scopeContactDescription": "Mitglieder sehen Tickets, bei denen sie als Kontakt eingetragen sind, Tickets der ihnen unterstellten Personen und Tickets, die sie beobachten. Kundenadministratoren sehen auf den ausgewählten Boards immer alles, auch Tickets ohne Kontakt.",
-      "assignmentHelp": "Weisen Sie eine Gruppe zu, um Boards sowie die sichtbaren Tickets, Geräte und Projekte dieser Person einzuschränken, oder behalten Sie den vollständigen Kundenzugriff.",
-      "assetScopeLabel": "Gerätesichtbarkeit",
-      "assetScopeClient": "Alle Geräte dieses Kunden",
-      "assetScopeContact": "Nur eigene Geräte",
-      "assetScopeClientDescription": "Mitglieder sehen alle Geräte dieses Kunden, auch nicht zugewiesene.",
-      "assetScopeContactDescription": "Mitglieder sehen nur Geräte, die ihnen oder ihnen unterstellten Personen zugewiesen sind. Nicht zugewiesene Geräte sind ausgeblendet. Kundenadministratoren sehen immer alles.",
-      "projectScopeLabel": "Projektsichtbarkeit",
-      "projectScopeClient": "Alle Projekte dieses Kunden",
-      "projectScopeContact": "Nur eigene Projekte",
-      "projectScopeClientDescription": "Mitglieder sehen alle Projekte dieses Kunden.",
-      "projectScopeContactDescription": "Mitglieder sehen nur Projekte, deren Kontakt sie selbst oder eine ihnen unterstellte Person ist. Projekte ohne Kontakt sind ausgeblendet. Kundenadministratoren sehen immer alles.",
-      "scopeSummary": "Tickets: {{tickets}} · Geräte: {{devices}} · Projekte: {{projects}}",
-      "scopeSummaryAll": "Alle",
-      "scopeSummaryOwn": "Eigene",
+      "assignmentHelp": "Eine Gruppe kann einschränken, welche Boards, Tickets, Geräte und Projekte diese Person im Kundenportal sieht, und Serviceanfragen mit ihr teilen.",
       "managerScopeNote_one": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Person.",
       "managerScopeNote_other": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
-      "assignmentLabel": "Sichtbarkeitsgruppe für Tickets",
-      "assignmentPlaceholder": "Sichtbarkeitszuweisung auswählen",
-      "assignmentUpdated": "Sichtbarkeitszuweisung für den Kontakt aktualisiert",
-      "assignFailed": "Sichtbarkeitsgruppe konnte nicht zugewiesen werden",
-      "manageLabel": "Sichtbarkeitsgruppen für den Kunden",
-      "manageHelp": "Erstellen oder bearbeiten Sie Gruppen von Boards und weisen Sie diese den Kontakten zu.",
-      "nameLabel": "Gruppenname",
-      "nameRequired": "Der Name der Sichtbarkeitsgruppe ist erforderlich",
-      "descriptionLabel": "Beschreibung",
-      "descriptionPlaceholder": "Optionale Beschreibung",
-      "boardsLabel": "Boards",
-      "noBoards": "Keine Boards verfügbar",
-      "createGroup": "Gruppe erstellen",
-      "updateGroup": "Gruppe aktualisieren",
-      "created": "Sichtbarkeitsgruppe erstellt",
-      "updated": "Sichtbarkeitsgruppe aktualisiert",
-      "deleted": "Sichtbarkeitsgruppe gelöscht",
-      "deleteConfirm": "Diese Sichtbarkeitsgruppe löschen?",
-      "deleteFailed": "Sichtbarkeitsgruppe konnte nicht gelöscht werden",
-      "saveFailed": "Sichtbarkeitsgruppe konnte nicht gespeichert werden",
-      "loadFailed": "Sichtbarkeitsgruppe konnte nicht zur Bearbeitung geladen werden",
-      "empty": "Noch keine Sichtbarkeitsgruppen",
-      "fullAccess": "Vollzugriff"
+      "managerScopeNote_few": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
+      "managerScopeNote_many": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
+      "assignmentLabel": "Kontaktgruppen",
+      "assignmentUpdated": "Kontaktgruppen aktualisiert",
+      "assignFailed": "Kontaktgruppen konnten nicht geändert werden",
+      "scopeSummaryGroup": "Gruppe und Team",
+      "serviceRequestSummary": "Serviceanfragen: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Gesamtes Unternehmen",
+      "serviceRequestSummaryContact": "Eigene und Team",
+      "notLimited": "nicht eingeschränkt",
+      "manageLink": "Kontaktgruppen dieses Kunden verwalten",
+      "assignmentRules": "Jede einschränkende Gruppe gewährt ihre eigenen Boards mit ihrer eigenen Ticketsichtbarkeit; die Gruppen ergänzen sich. Ohne eine solche Gruppe sieht diese Person alle Tickets, Geräte und Projekte dieses Kunden. Serviceanfragen bleiben auf die eigenen und die unterstellter Personen beschränkt, sofern keine Gruppe mehr teilt.",
+      "noGroups": "Dieser Kunde hat noch keine Kontaktgruppen.",
+      "scopeSummary": "Tickets: {{tickets}} · Geräte: {{devices}} · Projekte: {{projects}} · Serviceanfragen: {{serviceRequests}}",
+      "scopeSummaryAll": "Alle",
+      "scopeSummaryOwn": "Eigene"
     }
   },
   "messages": {
@@ -1112,7 +1084,8 @@
     "clientChange": {
       "title": "Kunden ändern?",
       "message": "Dadurch werden {{count}} Standortverknüpfung(en) entfernt. Standorte gehören zu einem Kunden und können dem Kontakt nicht folgen.",
-      "confirm": "Kunden ändern"
+      "confirm": "Kunden ändern",
+      "groupsMessage": "Dadurch wird der Kontakt aus seinen Kontaktgruppen entfernt: {{groups}}. Kontaktgruppen gehören zu einem Kunden und können dem Kontakt nicht folgen."
     }
   }
 }

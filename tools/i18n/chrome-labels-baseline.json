@@ -1,61 +1,94 @@
 {
   "client-portal": {
-    "cancel": 3,
+    "cancel": 2,
     "back": 3,
-    "arrow": 1
+    "arrow": 1,
+    "addNew": 1,
+    "createA": 2
+  },
+  "common": {
+    "addNew": 2,
+    "createNew": 2,
+    "createA": 2,
+    "requiredStar": 3
   },
   "features/appointments": {
     "cancel": 1
   },
   "features/billing": {
     "cancel": 2,
-    "back": 2
+    "back": 2,
+    "typedPlus": 1,
+    "createNew": 1
   },
   "features/documents": {
-    "cancel": 1
+    "cancel": 1,
+    "createNew": 2,
+    "requiredStar": 5
   },
   "features/inventory": {
-    "cancel": 1
+    "cancel": 1,
+    "createA": 3,
+    "requiredStar": 1
   },
   "features/projects": {
     "cancel": 4,
     "back": 3,
-    "arrow": 1
+    "arrow": 1,
+    "addNew": 2,
+    "createNew": 4,
+    "requiredStar": 17
   },
   "features/tickets": {
     "cancel": 10,
-    "back": 4
+    "back": 4,
+    "createNew": 2,
+    "requiredStar": 1
   },
   "msp/account": {
     "cancel": 1
   },
   "msp/admin": {
-    "cancel": 2
+    "cancel": 2,
+    "createA": 1
   },
   "msp/assets": {
     "cancel": 5,
-    "back": 2
+    "back": 2,
+    "createA": 2,
+    "requiredStar": 10
   },
   "msp/auth": {
-    "arrow": 1
+    "arrow": 1,
+    "createA": 1
   },
   "msp/billing-settings": {
-    "cancel": 13,
-    "back": 1
+    "cancel": 12,
+    "back": 1,
+    "addNew": 2,
+    "createNew": 1,
+    "createA": 2,
+    "requiredStar": 20
   },
   "msp/billing": {
     "cancel": 5,
-    "back": 1
+    "back": 1,
+    "createNew": 1
   },
   "msp/calendar": {
-    "cancel": 1
+    "cancel": 1,
+    "requiredStar": 6
   },
   "msp/chat": {
     "cancel": 1
   },
   "msp/clients": {
-    "cancel": 7,
-    "back": 1
+    "cancel": 6,
+    "back": 1,
+    "addNew": 2,
+    "createNew": 1,
+    "createA": 2,
+    "requiredStar": 12
   },
   "msp/co-managed-lifecycle": {
     "cancel": 2,
@@ -63,18 +96,28 @@
   },
   "msp/contacts": {
     "cancel": 3,
-    "back": 1
+    "back": 1,
+    "addNew": 2,
+    "requiredStar": 5
   },
   "msp/contract-lines": {
-    "cancel": 1
+    "cancel": 1,
+    "createA": 1,
+    "requiredStar": 18
   },
   "msp/contracts": {
     "cancel": 7,
-    "back": 2
+    "back": 2,
+    "typedPlus": 1,
+    "createNew": 1,
+    "createA": 3,
+    "requiredStar": 11
   },
   "msp/core": {
     "cancel": 2,
-    "back": 1
+    "back": 1,
+    "addNew": 3,
+    "createA": 4
   },
   "msp/credentials": {
     "cancel": 2
@@ -83,8 +126,10 @@
     "cancel": 1
   },
   "msp/email-providers": {
-    "cancel": 8,
-    "back": 2
+    "cancel": 7,
+    "back": 2,
+    "createA": 2,
+    "requiredStar": 12
   },
   "msp/extensions": {
     "cancel": 5
@@ -95,17 +140,24 @@
   "msp/integrations": {
     "save": 1,
     "cancel": 16,
-    "back": 4
+    "back": 4,
+    "createNew": 1,
+    "createA": 13,
+    "requiredStar": 1
   },
   "msp/invoicing": {
     "cancel": 11,
-    "arrow": 1
+    "arrow": 1,
+    "typedPlus": 3,
+    "createNew": 1,
+    "createA": 1
   },
   "msp/jobs": {
     "cancel": 1
   },
   "msp/keyboard-shortcuts": {
-    "back": 1
+    "back": 1,
+    "createA": 1
   },
   "msp/knowledge-base": {
     "cancel": 1
@@ -116,35 +168,58 @@
   },
   "msp/onboarding": {
     "cancel": 1,
-    "back": 1
+    "back": 1,
+    "addNew": 5,
+    "createA": 1,
+    "requiredStar": 11
   },
   "msp/opportunities": {
     "cancel": 1,
     "back": 1,
-    "arrow": 1
+    "arrow": 1,
+    "typedPlus": 2,
+    "createA": 1
   },
   "msp/profile": {
-    "cancel": 3
+    "cancel": 3,
+    "requiredStar": 3
   },
   "msp/quotes": {
     "cancel": 2,
-    "back": 3
+    "back": 3,
+    "typedPlus": 1,
+    "createNew": 1,
+    "createA": 1
+  },
+  "msp/reports": {
+    "typedPlus": 1
   },
   "msp/schedule": {
-    "cancel": 4
+    "cancel": 4,
+    "requiredStar": 7
   },
   "msp/service-catalog": {
-    "cancel": 4
+    "cancel": 4,
+    "addNew": 1,
+    "requiredStar": 3
   },
   "msp/service-requests": {
     "cancel": 1
   },
   "msp/settings": {
-    "cancel": 25
+    "cancel": 24,
+    "addNew": 1,
+    "createNew": 5,
+    "createA": 1,
+    "requiredStar": 14
+  },
+  "msp/surveys": {
+    "createA": 2
   },
   "msp/time-entry": {
     "cancel": 2,
-    "back": 1
+    "back": 1,
+    "addNew": 1
   },
   "msp/user-activities": {
     "cancel": 1
@@ -152,6 +227,8 @@
   "msp/workflows": {
     "cancel": 11,
     "back": 1,
-    "arrow": 2
+    "arrow": 2,
+    "createNew": 1,
+    "createA": 3
   }
 }

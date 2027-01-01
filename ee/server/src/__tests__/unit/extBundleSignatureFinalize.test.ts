@@ -23,6 +23,13 @@ vi.mock('../../lib/storage/s3-client', async () => {
   state.s3 = createMemoryS3();
   return state.s3.module;
 });
+vi.mock('@alga-psa/auth', () => {
+  const user = { user_id: 'user-1', user_type: 'internal' };
+  return {
+    withAuth: (action: any) => async (...args: any[]) => action(user, { tenant: 't1' }, ...args),
+    hasPermission: vi.fn(async () => true),
+  };
+});
 vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn(async () => ({})) }));
 vi.mock('../../lib/extensions/registry-v2-repo-knex', () => ({ ensureRegistryV2KnexRepo: vi.fn(async () => undefined) }));
@@ -31,7 +38,7 @@ import { extFinalizeUpload, type FinalizeParams } from '../../lib/actions/extBun
 import { setRegistryV2Repository } from '../../lib/extensions/registry-v2';
 
 const s3 = () => state.s3 as ReturnType<typeof createMemoryS3>;
-const STAGING = 'tenants/t1/_staging/upload-1/bundle.tar.zst';
+const STAGING = 'tenants/t1/_staging/00000000-0000-4000-8000-000000000001/bundle.tar.zst';
 
 let writes: Array<{ kind: string; input: any }>;
 
@@ -39,7 +46,11 @@ function recordingRepo() {
   const extension = { id: 'ext-1', name: 'signed-ext', publisher: 'acme', createdAt: new Date() };
   setRegistryV2Repository({
     extensions: {
-      findByNamePublisher: async () => null,
+      findOwned: async () => null,
+      listOwnedByName: async () => [],
+      listUnownedInstalledBy: async () => [],
+      listInstallingTenants: async () => [],
+      claimUnowned: async () => null,
       create: async (input) => {
         writes.push({ kind: 'extension', input });
         return extension;
@@ -50,12 +61,10 @@ function recordingRepo() {
         writes.push({ kind: 'version', input });
         return { ...input, id: 'ver-1', createdAt: new Date() };
       },
-      findByHash: async () => null,
-      findLatestForExtension: async () => null,
       findByExtensionAndVersion: async () => null,
       listVersionStringsForExtension: async () => [],
     },
-  });
+  } as any);
 }
 
 const trusted = makeKey();

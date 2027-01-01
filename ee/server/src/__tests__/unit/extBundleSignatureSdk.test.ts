@@ -30,6 +30,24 @@ vi.mock('../../lib/storage/s3-client', async () => {
   };
   return state.s3.module;
 });
+vi.mock('@alga-psa/auth', () => {
+  const user = { user_id: 'user-1', user_type: 'internal' };
+  return {
+    withAuth: (action: any) => async (...args: any[]) => action(user, { tenant: 't1' }, ...args),
+    hasPermission: vi.fn(async () => true),
+  };
+});
+// API-key authentication is covered by ext-bundles-routes-auth; here the routes get a signed-in publisher.
+vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({
+  withApiKeyAuth: async (handler: any) => async (req: any) =>
+    handler(Object.assign(req, { context: { tenant: 't1', userId: 'user-1' } })),
+}));
+vi.mock('@/lib/api/middleware/apiMiddleware', () => ({
+  withPermission: () => (handler: any) => handler,
+  handleApiError: (error: unknown) => {
+    throw error;
+  },
+}));
 vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn(async () => ({})) }));
 vi.mock('../../lib/extensions/registry-v2-repo-knex', () => ({ ensureRegistryV2KnexRepo: vi.fn(async () => undefined) }));
@@ -110,7 +128,14 @@ describe('alga publish --signature', () => {
     vi.stubEnv('SIGNING_TRUST_BUNDLE', join(dir, 'trust.pem'));
     const stored: string[] = [];
     setRegistryV2Repository({
-      extensions: { findByNamePublisher: async () => null, create: async (input: any) => ({ id: 'r1', ...input }) },
+      extensions: {
+        findOwned: async () => null,
+        listOwnedByName: async () => [],
+        listUnownedInstalledBy: async () => [],
+        listInstallingTenants: async () => [],
+        claimUnowned: async () => null,
+        create: async (input: any) => ({ id: 'r1', ...input }),
+      },
       versions: {
         create: async (input: any) => {
           stored.push(input.signature.text);

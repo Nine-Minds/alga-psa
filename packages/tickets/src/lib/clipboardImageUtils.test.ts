@@ -64,6 +64,7 @@ describe('clipboardImageUtils', () => {
     } as File);
 
     expect(validation.valid).toBe(false);
+    expect(validation.reason).toBe('notAnImage');
     expect(validation.error).toMatch(/Only image clipboard content/);
   });
 
@@ -76,6 +77,7 @@ describe('clipboardImageUtils', () => {
     );
 
     expect(validation.valid).toBe(false);
+    expect(validation).toMatchObject({ reason: 'tooLarge', limitMb: 10 });
     expect(validation.error).toMatch(/upload limit/i);
   });
 });

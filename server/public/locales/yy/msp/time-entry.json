@@ -14,7 +14,6 @@
       "select": "〖Şḗŀḗƈŧ ···〗",
       "getStarted": "〖Ɠḗŧ şŧȧřŧḗḓ ·····〗",
       "addItem": "〖Ȧḓḓ īŧḗḿ ····〗",
-      "addEntry": "〖Ḗƞŧřẏ ··〗",
       "addComment": "〖Ȧḓḓ ƈȯḿḿḗƞŧ ·····〗",
       "adding": "〖Ȧḓḓīƞɠ... ····〗",
       "approve": "〖Ȧƥƥřȯṽḗ ···〗",
@@ -165,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "〖Ƈřḗȧŧḗ ȧḓ-ħȯƈ ḗƞŧřẏ ········〗"
+      "createAdHocEntry": "〖Ȧḓḓ ȧḓ-ħȯƈ ḗƞŧřẏ ·······〗"
     },
     "placeholders": {
       "search": "〖Şḗȧřƈħ ẇȯřķ īŧḗḿş... ········〗",

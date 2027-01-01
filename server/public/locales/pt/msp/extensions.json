@@ -312,6 +312,13 @@
     "finalizeError": "Erro inesperado ao finalizar a instalação",
     "installCompleteError": "Extensão finalizada, mas a instalação não foi concluída",
     "installUnexpected": "Erro inesperado durante a instalação",
+    "errors": {
+      "versionExists": "A versão \"{{version}}\" desta extensão já existe. Publique uma nova versão e tente novamente.",
+      "entryUnassigned": "Esta extensão não está atribuída ao seu espaço de trabalho, por isso você não pode enviar novas versões dela. Entre em contato com o suporte para que ela seja atribuída ao seu espaço de trabalho.",
+      "publisherRequired": "Seu espaço de trabalho tem mais de uma extensão com este nome. Adicione um editor ao manifesto e tente novamente.",
+      "packageMissing": "A extensão não foi instalada porque seu espaço de trabalho não tem uma cópia do pacote desta versão. Envie o pacote novamente como uma nova versão.",
+      "packageCheckFailed": "A extensão não foi instalada porque não foi possível verificar o pacote no armazenamento. Se o problema continuar, entre em contato com o suporte."
+    },
     "pro": {
       "title": "Extensões (Pro)",
       "description": "A instalação e o gerenciamento de extensões estão disponíveis no AlgaPSA Pro.",

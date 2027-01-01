@@ -66,6 +66,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -97,7 +98,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({

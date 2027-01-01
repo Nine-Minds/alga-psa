@@ -79,7 +79,7 @@ import {
   installExtensionForCurrentTenantV2,
   updateExtensionForCurrentTenantV2,
 } from '../../lib/actions/extRegistryV2Actions';
-import { lookupByHost, validate } from '../../lib/actions/installDomainActions';
+import { lookupByHost, validate } from '../../lib/services/installDomains';
 import { handleInternalClientsInstallRequest } from '../../lib/extensions/clientsInternalApi';
 import { handleInternalInvoicingInstallRequest } from '../../lib/extensions/invoicingInternalApi';
 import { handleInternalServicesInstallRequest } from '../../lib/extensions/servicesInternalApi';
@@ -193,6 +193,7 @@ beforeAll(async () => {
     '20251031130000_create_install_config_tables.cjs',
     '20260101120000_create_extension_schedule_tables.cjs',
     '202510081215_create_ext_storage_tables.cjs',
+    '20261226230000_scope_extension_registry_entries.cjs',
   ]) {
     await require(path.join(migrations, name)).up(db);
   }
@@ -305,7 +306,10 @@ describe('install and update compare the version row with the signed manifest', 
   it('refuses install when the canonical bundle is missing', async () => {
     const published = await publish('1.0.0');
     s3().objects.delete(published.canonicalKey);
-    await expect(install(published)).rejects.toMatchObject({ code: 'CANONICAL_MISSING' });
+    await expect(installExtensionForCurrentTenantV2({ registryId: published.registryId, version: '1.0.0' }))
+      .resolves.toMatchObject({ success: false, code: 'EXTENSION_BUNDLE_NOT_AVAILABLE' });
+    expect(await db('tenant_extension_install').select()).toEqual([]);
+    expect(await db('tenant_extension_install_config').select()).toEqual([]);
   });
 
   it('refuses install when the canonical bytes are not the signed ones', async () => {
@@ -408,10 +412,10 @@ describe('/api/ext install context', () => {
 });
 
 describe('with no policy configured', () => {
-  it('installs and loads an unsigned bundle, without reading it at install', async () => {
+  it('installs and loads an unsigned bundle, without reading its bytes at install', async () => {
     vi.stubEnv('SIGNING_TRUST_BUNDLE', '');
     const published = await publishUnsigned();
-    s3().objects.clear();
+    s3().set(published.canonicalKey, Buffer.from('not the published bytes'));
 
     const installId = await install(published);
     for (const [name, load] of loadHelpers) {

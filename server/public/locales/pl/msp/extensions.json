@@ -312,6 +312,13 @@
     "finalizeError": "Nieoczekiwany błąd podczas finalizowania instalacji",
     "installCompleteError": "Rozszerzenie zostało sfinalizowane, ale instalacja nie została zakończona",
     "installUnexpected": "Nieoczekiwany błąd podczas instalacji",
+    "errors": {
+      "versionExists": "Wersja „{{version}}” tego rozszerzenia już istnieje. Opublikuj nową wersję i spróbuj ponownie.",
+      "entryUnassigned": "To rozszerzenie nie jest przypisane do Twojego obszaru roboczego, dlatego nie możesz przesyłać jego nowych wersji. Skontaktuj się z pomocą techniczną, aby przypisać je do swojego obszaru roboczego.",
+      "publisherRequired": "W Twoim obszarze roboczym jest więcej niż jedno rozszerzenie o tej nazwie. Dodaj wydawcę do manifestu i spróbuj ponownie.",
+      "packageMissing": "Rozszerzenie nie zostało zainstalowane, ponieważ Twój obszar roboczy nie ma kopii pakietu tej wersji. Prześlij pakiet ponownie jako nową wersję.",
+      "packageCheckFailed": "Rozszerzenie nie zostało zainstalowane, ponieważ nie udało się sprawdzić jego pakietu w magazynie. Jeśli problem się powtarza, skontaktuj się z pomocą techniczną."
+    },
     "pro": {
       "title": "Rozszerzenia (Pro)",
       "description": "Instalowanie rozszerzeń i zarządzanie nimi są dostępne w AlgaPSA Pro.",

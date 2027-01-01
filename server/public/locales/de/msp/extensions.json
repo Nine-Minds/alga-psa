@@ -312,6 +312,13 @@
     "finalizeError": "Unerwarteter Fehler beim Abschließen der Installation",
     "installCompleteError": "Erweiterung abgeschlossen, aber Installation wurde nicht beendet",
     "installUnexpected": "Unerwarteter Fehler während der Installation",
+    "errors": {
+      "versionExists": "Version „{{version}}“ dieser Erweiterung existiert bereits. Veröffentlichen Sie eine neue Version und versuchen Sie es erneut.",
+      "entryUnassigned": "Diese Erweiterung ist Ihrem Arbeitsbereich nicht zugewiesen. Daher können Sie keine neuen Versionen davon hochladen. Wenden Sie sich an den Support, um sie Ihrem Arbeitsbereich zuweisen zu lassen.",
+      "publisherRequired": "In Ihrem Arbeitsbereich gibt es mehrere Erweiterungen mit diesem Namen. Geben Sie im Manifest einen Herausgeber an und versuchen Sie es erneut.",
+      "packageMissing": "Die Erweiterung wurde nicht installiert, weil Ihr Arbeitsbereich keine Kopie des Bundles für diese Version besitzt. Laden Sie das Bundle erneut als neue Version hoch.",
+      "packageCheckFailed": "Die Erweiterung wurde nicht installiert, weil ihr Bundle im Speicher nicht geprüft werden konnte. Wenn das Problem weiterhin auftritt, wenden Sie sich an den Support."
+    },
     "pro": {
       "title": "Erweiterungen (Pro)",
       "description": "Die Installation und Verwaltung von Erweiterungen sind in AlgaPSA Pro verfügbar.",

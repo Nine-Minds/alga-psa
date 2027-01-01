@@ -154,7 +154,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
-        'x-alga-admin': 'true', // For local dev
+        'x-alga-admin': 'true', // Ignored by current servers; kept for older self-hosted ones
         'x-api-key': apiKey,
         'x-tenant-id': tenantId,
       },
@@ -178,7 +178,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-alga-admin': 'true', // For local dev
+        'x-alga-admin': 'true', // Ignored by current servers; kept for older self-hosted ones
         'x-api-key': apiKey,
         'x-tenant-id': tenantId,
       },

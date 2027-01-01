@@ -12,13 +12,13 @@ This sample provides a minimal UI-only extension that displays “Hello World”
 
 Prereqs:
 - MinIO/S3 env configured (STORAGE_*), and app running.
-- Local RBAC bypass for dev: set EXT_BUNDLES_ALLOW_INSECURE=true or use admin header if needed.
+- Signed in as a staff user with the `extension:write` permission (by default, an MSP Admin).
 - Ensure the enterprise flow is configured per the E2E walkthrough: [e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
 
 Steps:
-1) Pack the sample into a canonical tar.zst:
-   - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
-   - This computes sha256 and writes a sidecar bundle.sha256 next to the bundle.
+1) Pack the sample into a tar.zst, from the repository root:
+   - mkdir -p out && tar -C ee/extensions/samples/hello-world -cf - manifest.json ui | zstd -19 -f -o out/hello-world-bundle.tar.zst
+   - Use tar and zstd directly: `alga pack` needs a compiled WASM file, and this sample has none.
 2) Sign (required only if the server has a signature policy):
    - alga sign ./out/hello-world-bundle.tar.zst --key ./publisher.key.pem
 3) Open the Install page:
@@ -26,14 +26,14 @@ Steps:
    - Component for reference: [page.tsx](ee/server/src/app/msp/settings/extensions/install/page.tsx:1)
 4) Fill the form:
    - File: select ./out/hello-world-bundle.tar.zst
-   - Declared Hash: (optional) paste the SHA-256 from bundle.sha256 (lowercase, 64 hex chars)
+   - Declared Hash: (optional) paste the SHA-256 that `shasum -a 256 out/hello-world-bundle.tar.zst` prints (lowercase, 64 hex chars)
    - Content-Type: application/octet-stream
    - Signature file: select ./out/hello-world-bundle.tar.zst.SIGNATURE (if you signed)
    - The manifest is read from the bundle
 5) Initiate Upload → Upload File → Finalize
    - You should see a success payload { extension, version, contentHash, canonicalKey }.
 6) Confirm in S3/MinIO:
-   - Objects appear under sha256/<hash>/bundle.tar.zst and sha256/<hash>/manifest.json
+   - Objects bundle.tar.zst and manifest.json appear under tenants/<tenant>/extensions/<registryId>/sha256/<hash>/
 7) Verify the extension appears in the Extensions list:
    - /msp/settings/extensions
    - List component: [Extensions.tsx](ee/server/src/components/settings/extensions/Extensions.tsx:1)
@@ -41,12 +41,11 @@ Steps:
 
 ## B) Install via CLI
 
-1) Pack:
-   - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
+1) Pack as in A, step 1. The server reads the manifest from inside the bundle.
 2) Sign (required only if the server has a signature policy):
    - alga sign ./out/hello-world-bundle.tar.zst --key ./publisher.key.pem
-3) Publish:
-   - alga extension publish ./out/hello-world-bundle.tar.zst --signature ./out/hello-world-bundle.tar.zst.SIGNATURE --api-key <key> --tenant <tenantId>
+3) Publish the bundle with an API key whose user has `extension:write`:
+   - alga extension publish ./out/hello-world-bundle.tar.zst --signature ./out/hello-world-bundle.tar.zst.SIGNATURE --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID --base-url <server URL>
    - Leave out --signature if you did not sign
 4) Verify output and check the Extensions list.
 

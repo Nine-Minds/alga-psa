@@ -54,14 +54,23 @@ function makeTable(name: string, transactionState: any = null) {
     Object.assign(p, extra);
     return p;
   };
+  let providerIds: string[] | undefined;
   const chain: any = {
+    whereIn: (_column: string, ids: string[]) => {
+      providerIds = ids;
+      return chain;
+    },
     where: (values: any) => {
       if (values && typeof values === 'object') Object.assign(filters, values);
       return chain;
     },
     forUpdate: () => { chain.requiresRowLock = true; return chain; },
     orderBy: () => chain,
-    select: () => thenable(() => seed().rows ?? [], { first: async () => seed().first }),
+    select: () => thenable(() => {
+      if (!providerIds) return seed().rows ?? [];
+      const row = seed().first;
+      return row && providerIds.includes(row.email_provider_id) ? [row] : [];
+    }, { first: async () => seed().first }),
     first: async () => {
       if (chain.requiresRowLock && transactionState) {
         const providerId = String(filters.email_provider_id ?? '');
@@ -155,8 +164,7 @@ vi.mock('imapflow', () => ({
   },
 }));
 vi.mock('node:dns/promises', () => ({ default: { lookup: mocks.lookup } }));
-vi.mock('./setupPubSub', () => ({ setupPubSub: vi.fn() }));
-vi.mock('./configureGmailProvider', () => ({ configureGmailProvider: vi.fn() }));
+vi.mock('../../services/email/gmailProviderConfiguration', () => ({ configureGmailProvider: vi.fn() }));
 vi.mock('../../services/email/EmailProviderService', () => ({
   EmailProviderService: class {
     deleteProvider = mocks.deleteProvider;
@@ -983,7 +991,11 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
     const { testEmailProviderConnection } = await import('./emailProviderActions');
     const result = await testEmailProviderConnection('prov-1');
     expect(result).toMatchObject({ success: false, errorCode: 'missing_credentials' });
-    expect(fallback.getTenantSecret).toHaveBeenCalledWith('tenant-123', 'imap_password_prov-1_new-generation');
+    expect(fallback.getTenantSecret).toHaveBeenCalledExactlyOnceWith(
+      'tenant-123',
+      'imap_password_prov-1_new-generation',
+      undefined,
+    );
     expect(mocks.imapConnect).not.toHaveBeenCalled();
   });
 });

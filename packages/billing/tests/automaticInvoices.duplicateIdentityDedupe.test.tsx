@@ -53,6 +53,7 @@ vi.mock('next/navigation', () => ({
     push: vi.fn(),
     replace: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -214,6 +215,9 @@ const buildUsageMember = (billingCycleId: string) => ({
     },
   },
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AutomaticInvoices duplicate execution identity dedupe', () => {
   afterEach(() => {

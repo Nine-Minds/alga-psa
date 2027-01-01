@@ -3,52 +3,27 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core/features';
-import type { IOnlineMeeting, IOnlineMeetingArtifact, OnlineMeetingArtifactType } from '@alga-psa/types';
+import type {
+  IOnlineMeeting,
+  IOnlineMeetingArtifact,
+  OnlineMeetingArtifactFailure,
+  OnlineMeetingArtifactType,
+  OnlineMeetingCaptureCode,
+  OnlineMeetingStatus,
+} from '@alga-psa/types';
 import OnlineMeetingModel from '../models/onlineMeeting';
+import {
+  hasRecordingRetryLimitElapsed,
+  hasRecordingWindowElapsed,
+  ONLINE_MEETING_CAPTURE_CODES,
+} from './onlineMeetingRecordingBackoff';
 
-// A meeting only becomes terminal `no_recording` after this much time has
-// passed since the meeting ended with no artifacts found — attempt counts do
-// not drive the terminal state (early empty webhook notifications while Teams
-// is still processing must not exhaust the meeting's chances).
-const RECORDING_BACKOFF_WINDOW_MS = 48 * 60 * 60 * 1000;
-
-// Bounded backoff pacing for repeated fetches (webhook retries + polling
-// sweeps): 5m, 10m, 20m, 40m, ... capped at 6h between attempts.
-const RECORDING_FETCH_BASE_INTERVAL_MS = 5 * 60 * 1000;
-const RECORDING_FETCH_MAX_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-export function recordingFetchIntervalMs(attempts: number): number {
-  const exponent = Math.max(0, Math.min(attempts, 20));
-  return Math.min(
-    RECORDING_FETCH_BASE_INTERVAL_MS * 2 ** exponent,
-    RECORDING_FETCH_MAX_INTERVAL_MS,
-  );
-}
-
-/**
- * Whether a fetch attempt is due for the meeting per the backoff schedule.
- * Used by the polling sweep so it does not hammer Graph on every pass.
- */
-export function isRecordingFetchDue(
-  meeting: Pick<IOnlineMeeting, 'recording_fetch_attempts' | 'last_fetch_at' | 'end_time'>,
-  now: Date = new Date(),
-): boolean {
-  if (new Date(meeting.end_time).getTime() > now.getTime()) {
-    return false;
-  }
-  if (!meeting.last_fetch_at) {
-    return true;
-  }
-  const lastFetch = new Date(meeting.last_fetch_at).getTime();
-  return now.getTime() >= lastFetch + recordingFetchIntervalMs(meeting.recording_fetch_attempts ?? 0);
-}
-
-export function hasRecordingWindowElapsed(
-  meeting: Pick<IOnlineMeeting, 'end_time'>,
-  now: Date = new Date(),
-): boolean {
-  return now.getTime() >= new Date(meeting.end_time).getTime() + RECORDING_BACKOFF_WINDOW_MS;
-}
+export {
+  hasRecordingRetryLimitElapsed,
+  hasRecordingWindowElapsed,
+  isRecordingFetchDue,
+  recordingFetchIntervalMs,
+} from './onlineMeetingRecordingBackoff';
 
 interface TeamsMeetingArtifactPayload {
   artifactType: OnlineMeetingArtifactType;
@@ -56,6 +31,19 @@ interface TeamsMeetingArtifactPayload {
   contentUrl: string | null;
   createdDateTime: string | null;
   transcriptContent?: string;
+  /** `false` when the tenant does not allow speaker names in transcripts. */
+  speakerAttributed?: boolean;
+}
+
+interface FetchedMeetingArtifacts {
+  artifacts: TeamsMeetingArtifactPayload[];
+  failures: OnlineMeetingArtifactFailure[];
+}
+
+export interface CaptureMeetingArtifactsResult {
+  meeting: IOnlineMeeting;
+  /** What this attempt could not fetch or store; empty when it was complete. */
+  failures: OnlineMeetingArtifactFailure[];
 }
 
 interface CaptureSettings {
@@ -80,10 +68,12 @@ export interface FetchAndPersistMeetingArtifactsDependencies {
   upsertArtifact?: typeof OnlineMeetingModel.upsertArtifact;
   updateMeeting?: typeof OnlineMeetingModel.update;
   isEnterpriseEdition?: () => boolean;
-  fetchArtifacts?: (input: { tenantId: string; meetingId: string; organizerUserId: string }) => Promise<TeamsMeetingArtifactPayload[]>;
+  fetchArtifacts?: (input: { tenantId: string; meetingId: string; organizerUserId: string }) =>
+    Promise<TeamsMeetingArtifactPayload[] | FetchedMeetingArtifacts>;
   loadSettings?: (tenantId: string) => Promise<CaptureSettings>;
   loadMeetingEntity?: (tenantId: string, meeting: IOnlineMeeting) => Promise<MeetingEntity>;
   createTranscriptDocument?: (input: CreateTranscriptDocumentInput) => Promise<string>;
+  /** Set `graphStatus` on the error when Microsoft refused, so a refusal is told from an outage. */
   downloadRecording?: (input: DownloadRecordingInput) => Promise<string | null>;
   /**
    * EE hook: post an AI summary of a newly captured transcript to the ticket
@@ -268,10 +258,101 @@ function revalidateMeeting(_meeting: IOnlineMeeting, entity: MeetingEntity): voi
   }
 }
 
-export async function fetchAndPersistMeetingArtifacts(
+function errorMessage(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).slice(0, 200);
+}
+
+function temporaryFailure(
+  artifactType: OnlineMeetingArtifactType,
+  stage: OnlineMeetingArtifactFailure['stage'],
+  error: unknown,
+  providerArtifactId?: string,
+): OnlineMeetingArtifactFailure {
+  return {
+    artifactType,
+    stage,
+    status: null,
+    code: 'capture_temporarily_failed',
+    permanent: false,
+    message: errorMessage(error),
+    ...(providerArtifactId && { providerArtifactId }),
+  };
+}
+
+function recordingDownloadFailure(error: unknown, providerArtifactId: string): OnlineMeetingArtifactFailure {
+  const status = (error as { graphStatus?: unknown } | null)?.graphStatus;
+  if (typeof status !== 'number') {
+    return temporaryFailure('recording', 'store', error, providerArtifactId);
+  }
+  const code = status === 403
+    ? 'recording_permission_denied'
+    : status === 404
+      ? 'meeting_not_found'
+      : 'capture_temporarily_failed';
+  return {
+    artifactType: 'recording',
+    stage: 'content',
+    status,
+    code,
+    permanent: code !== 'capture_temporarily_failed',
+    message: errorMessage(error),
+    providerArtifactId,
+  };
+}
+
+/**
+ * Where the meeting stands after an attempt.
+ *
+ * Terminal states are time-based, never attempt-count based. A complete attempt
+ * ends the meeting as before. After an incomplete one the meeting stays pending,
+ * even with a recording saved, because the rest may still arrive: a refusal ends
+ * the retries when the 48h window closes, and a temporary error only at the
+ * longer retry limit. A meeting whose retries already ended is not reopened by a
+ * failed manual refresh.
+ */
+function resolveCaptureStatus(
+  meeting: IOnlineMeeting,
+  hasArtifacts: boolean,
+  failures: OnlineMeetingArtifactFailure[],
+  now: Date,
+): OnlineMeetingStatus {
+  const windowElapsed = hasRecordingWindowElapsed(meeting, now);
+  if (failures.length === 0) {
+    return hasArtifacts ? 'recording_ready' : windowElapsed ? 'no_recording' : 'recording_pending';
+  }
+
+  const alreadyEnded = meeting.status === 'recording_ready' || meeting.status === 'no_recording';
+  const stop = hasRecordingRetryLimitElapsed(meeting, now)
+    || (windowElapsed && (alreadyEnded || failures.every((failure) => failure.permanent)));
+  if (!stop) {
+    return 'recording_pending';
+  }
+  return hasArtifacts ? 'recording_ready' : 'no_recording';
+}
+
+function resolveCaptureCode(
+  artifacts: TeamsMeetingArtifactPayload[],
+  failures: OnlineMeetingArtifactFailure[],
+): OnlineMeetingCaptureCode | null {
+  const codes = new Set<OnlineMeetingCaptureCode>(failures.map((failure) => failure.code));
+  if (artifacts.some((artifact) => artifact.speakerAttributed === false)) {
+    codes.add('transcript_without_speaker_names');
+  }
+  return ONLINE_MEETING_CAPTURE_CODES.find((code) => codes.has(code)) ?? null;
+}
+
+function isCaptureCode(code: string | null): boolean {
+  return (ONLINE_MEETING_CAPTURE_CODES as readonly string[]).includes(code ?? '');
+}
+
+/**
+ * Fetch a meeting's artifacts and store what arrived. Every attempt is recorded,
+ * whatever failed, so the backoff always applies.
+ */
+export async function captureMeetingArtifacts(
   input: FetchAndPersistMeetingArtifactsInput,
   dependencies: FetchAndPersistMeetingArtifactsDependencies = {},
-): Promise<IOnlineMeeting> {
+): Promise<CaptureMeetingArtifactsResult> {
   const getMeeting = dependencies.getMeeting ?? OnlineMeetingModel.getById.bind(OnlineMeetingModel);
   const listArtifacts = dependencies.listArtifacts ?? OnlineMeetingModel.listArtifacts.bind(OnlineMeetingModel);
   const upsertArtifact = dependencies.upsertArtifact ?? OnlineMeetingModel.upsertArtifact.bind(OnlineMeetingModel);
@@ -290,51 +371,64 @@ export async function fetchAndPersistMeetingArtifacts(
     throw new Error('Online meeting not found');
   }
   if (meeting.status === 'cancelled' || meeting.status === 'cancel_pending' || meeting.status === 'failed') {
-    return meeting;
+    return { meeting, failures: [] };
   }
   if (!isEnterpriseEdition()) {
-    return meeting;
+    return { meeting, failures: [] };
   }
   if (!meeting.organizer_user_id || !meeting.provider_meeting_id) {
     const updated = await updateMeeting(meeting.meeting_id, {
       status: 'failed',
       last_fetch_at: now(),
     }, input.tenantId);
-    return updated ?? meeting;
+    return { meeting: updated ?? meeting, failures: [] };
   }
-  const providerMeetingId = meeting.provider_meeting_id;
 
-  const actorUserId = resolveActorUserId(meeting, input.actorUserId);
-  const [settings, entity, existingArtifacts, fetchedArtifacts] = await Promise.all([
+  const [settings, entity, existingArtifacts] = await Promise.all([
     loadSettings(input.tenantId),
     resolveMeetingEntity(input.tenantId, meeting),
     listArtifacts(meeting.meeting_id, input.tenantId),
-    fetchArtifacts({
-      tenantId: input.tenantId,
-      meetingId: providerMeetingId,
-      organizerUserId: meeting.organizer_user_id,
-    }),
   ]);
 
-  for (const artifact of fetchedArtifacts) {
+  let fetched: FetchedMeetingArtifacts;
+  try {
+    const result = await fetchArtifacts({
+      tenantId: input.tenantId,
+      meetingId: meeting.provider_meeting_id,
+      organizerUserId: meeting.organizer_user_id,
+    });
+    fetched = Array.isArray(result) ? { artifacts: result, failures: [] } : result;
+  } catch (error) {
+    fetched = {
+      artifacts: [],
+      failures: [temporaryFailure('recording', 'list', error), temporaryFailure('transcript', 'list', error)],
+    };
+  }
+  const failures = [...fetched.failures];
+
+  for (const artifact of fetched.artifacts) {
     const existing = findExistingArtifact(existingArtifacts, artifact);
     let documentId = existing?.document_id ?? null;
     let fileId = existing?.file_id ?? null;
 
     if (artifact.artifactType === 'transcript' && artifact.transcriptContent && !documentId) {
-      documentId = await persistTranscript({
-        tenantId: input.tenantId,
-        meeting,
-        entity,
-        artifact,
-        actorUserId,
-        isClientVisible: settings.exposeRecordingsInPortal,
-      });
+      try {
+        documentId = await persistTranscript({
+          tenantId: input.tenantId,
+          meeting,
+          entity,
+          artifact,
+          actorUserId: resolveActorUserId(meeting, input.actorUserId),
+          isClientVisible: settings.exposeRecordingsInPortal,
+        });
+      } catch (error) {
+        failures.push(temporaryFailure('transcript', 'store', error, artifact.providerArtifactId));
+      }
 
       // First-time transcript capture (the !documentId guard doubles as the
       // once-per-artifact dedupe): let the EE hook summarize onto the linked
       // ticket. Best-effort — capture never fails because annotation did.
-      if (dependencies.annotateTicketFromTranscript) {
+      if (documentId && dependencies.annotateTicketFromTranscript) {
         try {
           await dependencies.annotateTicketFromTranscript({
             tenantId: input.tenantId,
@@ -352,42 +446,53 @@ export async function fetchAndPersistMeetingArtifacts(
     }
 
     if (artifact.artifactType === 'recording' && settings.downloadRecordings && artifact.contentUrl && !fileId) {
-      fileId = await persistRecording({
-        tenantId: input.tenantId,
-        meeting,
-        artifact,
-        actorUserId,
-      });
+      try {
+        fileId = await persistRecording({
+          tenantId: input.tenantId,
+          meeting,
+          artifact,
+          actorUserId: resolveActorUserId(meeting, input.actorUserId),
+        });
+      } catch (error) {
+        failures.push(recordingDownloadFailure(error, artifact.providerArtifactId));
+      }
     }
 
-    await upsertArtifact(meeting.meeting_id, {
-      artifact_type: artifact.artifactType,
-      provider_artifact_id: artifact.providerArtifactId,
-      content_url: artifact.contentUrl,
-      document_id: documentId,
-      file_id: fileId,
-      created_date_time: artifact.createdDateTime ? new Date(artifact.createdDateTime) : null,
-    }, input.tenantId);
+    try {
+      await upsertArtifact(meeting.meeting_id, {
+        artifact_type: artifact.artifactType,
+        provider_artifact_id: artifact.providerArtifactId,
+        content_url: artifact.contentUrl,
+        document_id: documentId,
+        file_id: fileId,
+        created_date_time: artifact.createdDateTime ? new Date(artifact.createdDateTime) : null,
+      }, input.tenantId);
+    } catch (error) {
+      failures.push(temporaryFailure(artifact.artifactType, 'store', error, artifact.providerArtifactId));
+    }
   }
 
   const latestArtifacts = await listArtifacts(meeting.meeting_id, input.tenantId);
-  const nextAttempts = (meeting.recording_fetch_attempts ?? 0) + 1;
-  // Terminal no_recording is time-based, never attempt-count based: the
-  // meeting keeps its recording_pending status until the full backoff window
-  // after meeting end has elapsed without artifacts.
-  const nextStatus = latestArtifacts.length > 0
-    ? 'recording_ready'
-    : hasRecordingWindowElapsed(meeting, now())
-      ? 'no_recording'
-      : 'recording_pending';
+  const finishedAt = now();
+  const captureCode = resolveCaptureCode(fetched.artifacts, failures);
 
   const updated = await updateMeeting(meeting.meeting_id, {
-    status: nextStatus,
-    recording_fetch_attempts: nextAttempts,
-    last_fetch_at: now(),
+    status: resolveCaptureStatus(meeting, latestArtifacts.length > 0, failures, finishedAt),
+    recording_fetch_attempts: (meeting.recording_fetch_attempts ?? 0) + 1,
+    last_fetch_at: finishedAt,
+    // Clear only our own codes; others belong to meeting creation and cleanup.
+    ...((captureCode || isCaptureCode(meeting.error_code)) && { error_code: captureCode }),
   }, input.tenantId);
 
   const result = updated ?? await getMeeting(input.meetingId, input.tenantId) ?? meeting;
   revalidate(result, entity);
-  return result;
+  return { meeting: result, failures };
+}
+
+/** `captureMeetingArtifacts` for callers that only need the updated meeting. */
+export async function fetchAndPersistMeetingArtifacts(
+  input: FetchAndPersistMeetingArtifactsInput,
+  dependencies: FetchAndPersistMeetingArtifactsDependencies = {},
+): Promise<IOnlineMeeting> {
+  return (await captureMeetingArtifacts(input, dependencies)).meeting;
 }

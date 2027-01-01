@@ -290,7 +290,7 @@ export const assignContractLineToUnresolvedItem = withAuth(async (
 
       const line = await db
         .table('contract_lines')
-        .where({ contract_line_id: input.contractLineId })
+        .where({ contract_line_id: input.contractLineId, is_active: true })
         .first('contract_line_id');
       if (!line) {
         return actionError('That contract line no longer exists.', 'msp/billing:errors.unresolvedCharge.contractLineNotFound');

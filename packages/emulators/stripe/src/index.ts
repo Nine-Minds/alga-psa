@@ -17,6 +17,27 @@ export { stripeEmulator as emulator };
 export { StripeEmulatorCore, StripeWireError, toStripeAddress } from './core';
 export type { StripeAddress, StripeAddressInput, StripeBillingDetailsInput } from './core';
 export { signStripePayload, deliverEvent } from './notifier';
+export { OPERATIONS } from './operations';
+export type { StripeOperation } from './operations';
+export type { StripeErrorType, StripeEventObject } from './core';
+export type {
+  StripeConfirmationToken,
+  StripeMandate,
+  StripeMethodOutcome,
+  StripePaymentMethod,
+  StripeSavedMethodType,
+  StripeSetupIntent,
+} from './savedMethods';
+export type {
+  StripeApplicationFee,
+  StripeBalanceTransaction,
+  StripeCharge,
+  StripeDispute,
+  StripeDisputeStatus,
+  StripeFeeRefund,
+  StripeRefund,
+  StripeRefundStatus,
+} from './corrections';
 export type {
   StripeCheckoutSession,
   StripeCustomer,

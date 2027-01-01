@@ -3,6 +3,7 @@
 import React from 'react';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { EntraIntegrationPage } from '@alga-psa/integrations/entra/components/entry';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
@@ -30,14 +31,11 @@ export default function EntraIntegrationRouteBody(): React.JSX.Element {
   if (canUseEntraSync) return <EntraIntegrationPage canUseCipp={canUseCipp} back={back} />;
 
   return (
-    <div className="flex items-start gap-3">
-      {back}
-      <div className="min-w-0 flex-1">
-        <FeatureUpgradeNotice
-          featureName={t('integrations.entra.summary.title')}
-          requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.ENTRA_SYNC]}
-        />
-      </div>
-    </div>
+    <SettingsPageFrame back={back} title={t('integrations.entra.summary.title')}>
+      <FeatureUpgradeNotice
+        featureName={t('integrations.entra.summary.title')}
+        requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.ENTRA_SYNC]}
+      />
+    </SettingsPageFrame>
   );
 }
