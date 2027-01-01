@@ -5437,6 +5437,7 @@
         "title": "Gefährdete Tickets"
       },
       "breachChart": {
+        "measured": "{{count}} gemessen",
         "breachRate": "Verstoßquote",
         "empty": "Keine Daten zu SLA-Verstößen verfügbar",
         "title": "Verstöße nach Priorität"
@@ -5462,6 +5463,8 @@
         "responseSla": "Reaktions-SLA"
       },
       "metrics": {
+        "responseMet": "{{count}} eingehalten",
+        "responseBreached": "{{count}} verletzt",
         "approachingBreach": "Tickets kurz vor einem SLA-Verstoß",
         "atRisk": "Gefährdet",
         "currentlyPaused": "Derzeit pausiert",
@@ -5479,6 +5482,9 @@
         "unassigned": "Nicht zugewiesen"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets pro Tag",
+        "ticketCount_one": "{{count}} Ticket",
+        "ticketCount_other": "{{count}} Tickets",
         "breaches": "SLA-Verstöße",
         "compliance": "Einhaltung",
         "compliancePercent": "Einhaltung in %",

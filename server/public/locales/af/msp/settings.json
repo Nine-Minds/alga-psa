@@ -5437,6 +5437,7 @@
         "title": "Ondersteuningskaartjies naby die SLA-spertyd"
       },
       "breachChart": {
+        "measured": "{{count}} gemeet",
         "breachRate": "Oortredingskoers",
         "empty": "Geen data oor oortredings beskikbaar nie",
         "title": "Oortredings volgens prioriteit"
@@ -5462,6 +5463,8 @@
         "responseSla": "SLA vir reaksietyd"
       },
       "metrics": {
+        "responseMet": "{{count}} betyds",
+        "responseBreached": "{{count}} oorskry",
         "approachingBreach": "ondersteuningskaartjies naby die SLA-spertyd",
         "atRisk": "SLA-oortreding dreig",
         "currentlyPaused": "Tans onderbreek",
@@ -5479,6 +5482,9 @@
         "unassigned": "Nie toegewys nie"
       },
       "trendChart": {
+        "ticketsByDay": "Kaartjies per dag",
+        "ticketCount_one": "{{count}} kaartjie",
+        "ticketCount_other": "{{count}} kaartjies",
         "breaches": "Oortredings",
         "compliance": "Nakoming",
         "compliancePercent": "Nakoming %",

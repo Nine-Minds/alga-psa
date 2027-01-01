@@ -5467,6 +5467,7 @@
         "title": "Zgłoszenia zagrożone"
       },
       "breachChart": {
+        "measured": "Zmierzone: {{count}}",
         "breachRate": "Wskaźnik przekroczeń",
         "empty": "Brak danych o przekroczeniach SLA",
         "title": "Przekroczenia według priorytetu"
@@ -5492,6 +5493,8 @@
         "responseSla": "SLA odpowiedzi"
       },
       "metrics": {
+        "responseMet": "Dotrzymane: {{count}}",
+        "responseBreached": "Przekroczone: {{count}}",
         "approachingBreach": "zgłoszenia zbliżające się do przekroczenia SLA",
         "atRisk": "Zagrożone",
         "currentlyPaused": "Obecnie wstrzymane",
@@ -5509,6 +5512,11 @@
         "unassigned": "Nieprzypisane"
       },
       "trendChart": {
+        "ticketsByDay": "Zgłoszenia według dnia",
+        "ticketCount_few": "{{count}} zgłoszenia",
+        "ticketCount_many": "{{count}} zgłoszeń",
+        "ticketCount_one": "{{count}} zgłoszenie",
+        "ticketCount_other": "{{count}} zgłoszenia",
         "breaches": "Przekroczenia SLA",
         "compliance": "Zgodność",
         "compliancePercent": "Zgodność %",
