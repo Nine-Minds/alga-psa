@@ -66,6 +66,14 @@
       "import": "./dist/assetReadAuthorization.js",
       "types": "./src/assetReadAuthorization.ts"
     },
+    "./roleGrantAuthorization": {
+      "import": "./dist/roleGrantAuthorization.js",
+      "types": "./src/roleGrantAuthorization.ts"
+    },
+    "./permissionSubset": {
+      "import": "./dist/permissionSubset.js",
+      "types": "./src/permissionSubset.ts"
+    },
     "./ticketRecordAuthorization": {
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"

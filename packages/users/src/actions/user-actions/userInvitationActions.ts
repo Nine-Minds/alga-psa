@@ -1,9 +1,11 @@
 'use server'
 
 import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext, lockClientPortalMutations } from '@alga-psa/db';
-import { UserInvitationService } from '../../services/UserInvitationService';
+import { UserInvitationService, type PreviousUserInvitationReservation } from '../../services/UserInvitationService';
 import { getSystemEmailService, TenantEmailService, sendTeamInvitationEmail } from '@alga-psa/email';
 import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
+import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { withAuth, type AuthContext } from '@alga-psa/auth';
 import { isValidEmail } from '@alga-psa/core';
 import { validatePassword } from '@alga-psa/validation';
@@ -74,6 +76,9 @@ function normalizeSendUserInvitationError(
 
   if (error instanceof Error) {
     const message = error.message.trim();
+    if (message.startsWith('Permission denied:')) {
+      return { message, errorCode: 'PERMISSION_DENIED_INVITE' };
+    }
     if (message === 'Unauthorized') {
       return { message: 'Permission denied: Cannot invite users', errorCode: 'PERMISSION_DENIED_INVITE' };
     }
@@ -104,9 +109,8 @@ export const sendUserInvitation = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    if (!await hasPermission(user, 'user', 'invite', knex)) {
-      return { success: false, error: 'Permission denied: Cannot invite users', errorCode: 'PERMISSION_DENIED_INVITE' };
-    }
+    const denial = await getInvitationPermissionDenial(user, knex);
+    if (denial) return { success: false, error: denial, errorCode: 'PERMISSION_DENIED_INVITE' };
 
     if (!tenant) {
       throw new Error('Tenant is required');
@@ -131,7 +135,7 @@ export const sendUserInvitation = withAuth(async (
     }
 
     const existingUser = await tenantDb(knex, tenant).table('users')
-      .where({ email: normalizedEmail, user_type: 'internal' })
+      .where({ user_type: 'internal' }).whereRaw('lower(trim(email)) = ?', [normalizedEmail])
       .first();
     if (existingUser) {
       return { success: false, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' };
@@ -186,24 +190,28 @@ export const sendUserInvitation = withAuth(async (
     // The reservation (pending-invitation count, seat check, invitation row) is
     // ONE transaction under the per-tenant seat lock, so concurrent sends cannot
     // each see a free seat. It commits BEFORE the outbound email: the lock must
-    // never be held across a network call. If the send then fails, the
-    // reservation is released by deleting the invitation we created.
+    // never be held across a network call. A delivery failure rolls back the
+    // reservation only while the exact token this send issued is still unused.
     type SendRejection = { success: false; error?: string; errorCode: UserInvitationErrorCode };
-    type Reservation = { rejected: SendRejection } | { invitationId?: string; token: string; created: boolean };
+    type Reservation = { rejected: SendRejection } | {
+      invitationId: string;
+      token: string;
+      previousReservation?: PreviousUserInvitationReservation;
+    };
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
       // Again under the lock: an acceptance may have created this account while the send waited,
       // and a new invitation would tell the administrator a role change took effect when it did not.
       const acceptedMeanwhile = await tenantDb(trx, tenant).table('users')
-        .where({ email: normalizedEmail, user_type: 'internal' })
+        .where({ user_type: 'internal' }).whereRaw('lower(trim(email)) = ?', [normalizedEmail])
         .first('user_id');
       if (acceptedMeanwhile) {
         return { rejected: { success: false as const, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' as const } };
       }
       // A seat technician's invitation holds a seat of its arrangement, not one of the MSP's. This
       // flow would count it against the MSP limit and give it a role, so the seat flow keeps it.
-      // The same read tells whether this send creates the invitation or refreshes a pending one.
+      await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, trx, [role.role_id]);
       const pending = await findPendingInvitation(trx, tenant, normalizedEmail);
       if (pending?.seatInvitation) {
         return { rejected: { success: false as const, error: 'This email already holds a seat invitation.', errorCode: 'CO_MANAGED_INVITATION_INVALID' as const } };
@@ -217,20 +225,17 @@ export const sendUserInvitation = withAuth(async (
       if (licenseCheck.coManaged && !await isCoManagedInvitationServed(tenant)) {
         return { rejected: { success: false as const, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' as const } };
       }
-      const refreshedExisting = await tenantDb(trx, tenant).table('user_invitations')
-        .where({ email_normalized: normalizedEmail, used_at: null })
-        .where('expires_at', '>', trx.fn.now())
-        .first('invitation_id', 'email_normalized');
       if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, {
-        email: normalizedEmail, kind: 'invitation', existingInvitationId: refreshedExisting?.invitation_id,
+        email: normalizedEmail, kind: 'invitation', existingInvitationId: pending?.invitationId,
       });
 
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
-        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: params.roleId },
+        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: role.role_id, pendingInvitationId: pending?.invitationId },
         trx,
-        validityDays
+        validityDays,
+        user
       );
-      if (!invitationResult.success) {
+      if (!invitationResult.success || !invitationResult.invitationId || !invitationResult.token) {
         throw new UserInvitationError(
           invitationResult.error || 'Team invitation could not be created. Please try again.',
           'INVITATION_FAILED'
@@ -238,10 +243,8 @@ export const sendUserInvitation = withAuth(async (
       }
       return {
         invitationId: invitationResult.invitationId,
-        token: invitationResult.token || '',
-        // What the service did, not what `pending` saw: a revoke can land between the two, and a
-        // row inserted then must be released if its email fails.
-        created: invitationResult.created === true,
+        token: invitationResult.token,
+        previousReservation: invitationResult.previousReservation,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -279,12 +282,29 @@ export const sendUserInvitation = withAuth(async (
       });
     } catch (error) {
       console.error('Team invitation delivery failed:', error);
-      if (reservation.created && reservation.invitationId) {
-        // Release the seat reservation made for an invitation nobody received.
-        await tenantDb(knex, tenant).table('user_invitations')
-          .where({ invitation_id: reservation.invitationId, used_at: null })
-          .delete()
-          .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
+      try {
+        const currentAttempt = { invitation_id: reservation.invitationId, token: reservation.token, used_at: null };
+        const previous = reservation.previousReservation;
+        if (previous) {
+          await knex.transaction(async trx => {
+            await lockInternalUserSeats(trx, tenant);
+            const invitations = tenantDb(trx, tenant);
+            const restored = await invitations.table('user_invitations')
+              .where(currentAttempt)
+              .update(previous.invitation);
+            if (restored === 1 && previous.retiredInvitationIds.length > 0) {
+              // Only undo retirements written by this reservation.
+              await invitations.table('user_invitations')
+                .whereIn('invitation_id', previous.retiredInvitationIds)
+                .where('used_at', previous.retiredAt)
+                .update({ used_at: null });
+            }
+          });
+        } else {
+          await tenantDb(knex, tenant).table('user_invitations').where(currentAttempt).delete();
+        }
+      } catch (cleanupError) {
+        console.error('Failed to roll back team invitation reservation:', cleanupError);
       }
       const normalized = normalizeSendUserInvitationError(error);
       return { success: false, error: normalized.message, errorCode: normalized.errorCode };
@@ -444,8 +464,9 @@ export async function completeUserInvitationSetup(
               };
             }
 
+            const email = invitation.email.trim().toLowerCase();
             const existingUser = await tenantDb(trx, tenant).table('users')
-              .where({ email: invitation.email, user_type: 'internal' })
+              .where({ user_type: 'internal' }).whereRaw('lower(trim(email)) = ?', [email])
               .first('user_id');
             if (existingUser) {
               return { rejected: { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } };
@@ -460,8 +481,8 @@ export async function completeUserInvitationSetup(
             const systemContext = createSystemContext(tenant);
 
             const userData = {
-              username: invitation.email,
-              email: invitation.email,
+              username: email,
+              email,
               password,
               first_name: invitation.first_name,
               last_name: invitation.last_name,
@@ -492,7 +513,7 @@ export async function completeUserInvitationSetup(
             if (!user || !user.user_id) {
               throw new UserInvitationError('Team member account could not be created. Please try again.', 'CREATE_USER_FAILED');
             }
-            return { user: { user_id: user.user_id }, email: invitation.email };
+            return { user: { user_id: user.user_id }, email };
           })
         );
       } catch (error) {
