@@ -72,3 +72,5 @@ Server unit shard 1 on `e45d83acebc9a133d2df85eed7df00280f5d920b` failed billing
 ### Document denial assertions from CI
 
 Integration shard 2 on `f9486bb540e073cb7c2730292a44ca7f1bfa0fcd` exposed assertions that expected a rejected promise from `downloadClientDocument`. The awaited action resolves its pre-existing `actionError` for hidden documents. Update the document, ticket attachment, and Zoom Phone integration assertions to check that exact result. Authorization and route response assertions retain their existing behavior.
+
+Integration shard 3 on `5980a068d164d7ecb83a05296a997b75beb8a02a` found the same stale rejection expectation for feedback on another client's knowledge-base article. The test now checks the action's existing mapped denial and still checks that an authorized user can submit feedback. A follow-up inspection reviewed rejection assertions for functions with changed returns.
