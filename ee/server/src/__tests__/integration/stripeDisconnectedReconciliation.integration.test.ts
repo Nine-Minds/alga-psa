@@ -91,7 +91,8 @@ async function seed(binding: Record<string, string>) {
 }
 
 describe('bank debits submitted before a disconnect', () => {
-  beforeAll(async () => { mocks.db = db = await createTestDbConnection({ runSeeds: false }); }, 590_000);
+  // Keep the seeds: later files in this run share the database, and some need a seeded tenant.
+  beforeAll(async () => { mocks.db = db = await createTestDbConnection(); }, 590_000);
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
