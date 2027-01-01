@@ -8,6 +8,9 @@ import { hasPermission } from './rbac';
  *
  * `credit_balance` is not stored on `clients`; readers derive it from credit tracking and attach
  * it to the row, so it is hidden with the stored credit settings.
+ *
+ * Client exemption fields retain their client-record read projection. Their
+ * dedicated mutation checks client:update and target scope independently.
  */
 export const CLIENT_BILLING_COLUMNS = [
   'billing_type',

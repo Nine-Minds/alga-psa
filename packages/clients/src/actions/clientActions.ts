@@ -14,9 +14,11 @@ import {
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
+import { changedClientTaxExemption, updateClientTaxExemptStatus } from '@alga-psa/shared/billingClients/taxSettings';
+import { CLIENT_BILLING_CONFIGURATION_FIELDS, type ClientBillingConfigurationPatch } from '../lib/clientBillingConfigurationFields';
 import { setClientTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
-import { CLIENT_BILLING_PERMISSION, canReadClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, billingColumnsPresent, canReadClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -305,16 +307,18 @@ async function cleanupEntraReferencesBeforeClientDelete(
   }
 }
 
-/**
- * Changing a billing column, or supplying `options.invoiceCopyRecipients`, needs `billing:update`.
- * The list replaces the client's "Also send invoices to" list in the same transaction as the client row.
- */
+type ClientUpdatePatch = Partial<Omit<IClient, 'account_manager_full_name' | 'invoice_template_id' | 'tax_exemption_certificate'>> & {
+  invoice_template_id?: string | null;
+  tax_exemption_certificate?: string | null;
+};
+type ClientUpdateOptions = { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] };
+
 export const updateClient = withAuth(async (
   user,
   { tenant },
   clientId: string,
-  updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
-  options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
+  updateData: ClientUpdatePatch,
+  options?: ClientUpdateOptions,
 ): Promise<IClient | ClientUpdateActionError> => {
   try {
     await assertMspOrClientPortalOwnClientPermission(
@@ -331,6 +335,32 @@ export const updateClient = withAuth(async (
     throw error;
   }
 
+  return persistClientUpdate(user, tenant, clientId, updateData, options);
+});
+
+/** Save the Billing tab as one operation. Its patch is limited to the form's fields. */
+export const saveClientBillingConfiguration = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  patch: ClientBillingConfigurationPatch,
+  options?: ClientUpdateOptions,
+): Promise<ClientBillingConfigurationPatch | ClientUpdateActionError> => {
+  const fields = CLIENT_BILLING_CONFIGURATION_FIELDS.filter((key) => patch[key] !== undefined);
+  const allowedPatch = Object.fromEntries(fields.map((key) => [key, patch[key]]));
+  const result = await persistClientUpdate(user, tenant, clientId, allowedPatch, options, true);
+  if ('actionError' in result || 'permissionError' in result) return result;
+  return Object.fromEntries(fields.map((key) => [key, result[key]]));
+});
+
+async function persistClientUpdate(
+  user: IUserWithRoles,
+  tenant: string,
+  clientId: string,
+  updateData: ClientUpdatePatch,
+  options?: ClientUpdateOptions,
+  billingOnly = false,
+): Promise<IClient | ClientUpdateActionError> {
   const isClientPortalUpdate = isClientPortalUser(user);
   const sanitizedUpdateData = isClientPortalUpdate
     ? sanitizeClientPortalClientUpdate(updateData)
@@ -346,18 +376,22 @@ export const updateClient = withAuth(async (
   const { knex: db } = await createTenantKnex();
 
   try {
-    console.log('Updating client in database:', clientId, sanitizedUpdateData);
-
     const updateResult = await withTransaction(db, async (trx: Knex.Transaction) => {
       // Build update object with explicit null handling
       const updateObject: any = {
         updated_at: new Date().toISOString()
       };
 
-      // First, get the current client data to properly merge properties
-      const currentClient = await tenantScopedTable(trx, 'clients', tenant)
-        .where({ client_id: clientId })
-        .first();
+      // Schedule writers take the tenant billing lock before the client row.
+      if (billingOnly || invoiceCopyRecipients !== undefined ||
+          billingColumnsPresent(sanitizedUpdateData).length > 0 ||
+          sanitizedUpdateData.default_currency_code !== undefined) {
+        await lockTenantBilling(trx, tenant);
+      }
+      // Compare submitted values under the same row lock as the write.
+      const currentClient = billingOnly
+        ? await requireBillingClient(trx, tenant, user, clientId, 'billing', 'update', false)
+        : await tenantScopedTable(trx, 'clients', tenant).where({ client_id: clientId }).forUpdate().first();
 
       if (!currentClient) {
         throw new Error('Client not found');
@@ -377,10 +411,17 @@ export const updateClient = withAuth(async (
         permittedUpdateData as Record<string, unknown>,
         currentClient
       );
-      if (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) {
-        await lockTenantBilling(trx, tenant);
+      if (!billingOnly && (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined)) {
         await requireBillingClient(trx, tenant, user, clientId, 'billing', 'update', false);
       }
+      if (changedBillingFields.includes('billing_cycle')) {
+        throw new ClientStructuralError('Change the billing cycle in the Billing schedule.');
+      }
+
+      const exemption = changedClientTaxExemption(updateData, currentClient);
+      const exemptionUpdate = exemption
+        ? await updateClientTaxExemptStatus(trx, tenant, user, clientId, exemption.isTaxExempt, exemption.certificate)
+        : {};
 
       // Preserve partial property updates and only synchronize website copies
       // when url or properties.website was explicitly provided.
@@ -399,7 +440,8 @@ export const updateClient = withAuth(async (
       // Never replay unchanged billing values from a full-record save. The template has its own writer.
       const writableFields = new Set<string>([...Object.keys(nonBillingUpdate), ...changedBillingFields]);
       Object.entries(permittedUpdateData).forEach(([key, value]) => {
-        if (!writableFields.has(key) || key === 'invoice_template_id') return;
+        if (!writableFields.has(key) || key === 'invoice_template_id' || key === 'billing_cycle' ||
+            key === 'is_tax_exempt' || key === 'tax_exemption_certificate') return;
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
         if (!excludedFields.includes(key) && clientColumns.has(key)) {
@@ -430,9 +472,6 @@ export const updateClient = withAuth(async (
         updateObject.client_since = clientSince;
       }
 
-      console.log('Final updateObject being sent to database:', JSON.stringify(updateObject, null, 2));
-      console.log('Update contains is_inactive:', 'is_inactive' in updateObject, 'value:', updateObject.is_inactive);
-
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
@@ -447,6 +486,7 @@ export const updateClient = withAuth(async (
           clientId,
           targetCurrencyCode: nextCurrencyCode,
           onBlocked: 'throw',
+          billingLockHeld: true,
         });
       }
 
@@ -471,17 +511,20 @@ export const updateClient = withAuth(async (
         });
       }
 
-      return {
+      const result = {
         before: currentClient,
         after: updatedClient,
-        updatedFieldKeys: Object.keys(updateObject),
+        updatedFieldKeys: [...Object.keys(updateObject), ...Object.keys(exemptionUpdate)],
         occurredAt: updateObject.updated_at,
       };
+      if (billingOnly) {
+        registerAfterCommit(trx, () => publishClientUpdateEvents(user, tenant, clientId, result), 'client billing configuration');
+      }
+      return result;
     });
 
-    // Email suffix functionality removed for security
+    if (billingOnly) return updateResult.after;
 
-    // Add logo URLs to the updated client data
     const [logoUrl, logoWideUrl] = await Promise.all([
       getClientLogoUrlAsync(clientId, tenant),
       getClientWideLogoUrlAsync(clientId, tenant),
@@ -492,125 +535,8 @@ export const updateClient = withAuth(async (
       logoWideUrl,
     }) as IClientWithLocation;
 
-    const occurredAt = updateResult.occurredAt ?? updatedClientWithLogo.updated_at ?? new Date().toISOString();
-    const actor = maybeUserActor(user);
+    await publishClientUpdateEvents(user, tenant, clientId, updateResult);
 
-    const previousLifecycleStatus = (updateResult.before as any)?.properties?.status;
-    const newLifecycleStatus = (updateResult.after as any)?.properties?.status;
-    if (
-      typeof previousLifecycleStatus === 'string' &&
-      typeof newLifecycleStatus === 'string' &&
-      previousLifecycleStatus &&
-      newLifecycleStatus &&
-      previousLifecycleStatus !== newLifecycleStatus
-    ) {
-      await publishWorkflowEvent({
-        eventType: 'CLIENT_STATUS_CHANGED',
-        payload: buildClientStatusChangedPayload({
-          clientId,
-          previousStatus: previousLifecycleStatus,
-          newStatus: newLifecycleStatus,
-          changedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `client_status_changed:${clientId}:${occurredAt}`,
-      });
-    }
-
-    const previousClientLifecycleStatus = (updateResult.before as any)?.lifecycle_status;
-    const newClientLifecycleStatus = (updateResult.after as any)?.lifecycle_status;
-    if (
-      typeof previousClientLifecycleStatus === 'string' &&
-      typeof newClientLifecycleStatus === 'string' &&
-      previousClientLifecycleStatus !== newClientLifecycleStatus
-    ) {
-      await publishWorkflowEvent({
-        eventType: 'CLIENT_STATUS_CHANGED',
-        payload: buildClientStatusChangedPayload({
-          clientId,
-          previousStatus: previousClientLifecycleStatus,
-          newStatus: newClientLifecycleStatus,
-          changedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `client_lifecycle_status_changed:${clientId}:${occurredAt}`,
-      });
-    }
-
-    const previousOwnerUserId = (updateResult.before as any)?.account_manager_id;
-    const newOwnerUserId = (updateResult.after as any)?.account_manager_id;
-    if (previousOwnerUserId !== newOwnerUserId && typeof newOwnerUserId === 'string' && newOwnerUserId) {
-      await publishWorkflowEvent({
-        eventType: 'CLIENT_OWNER_ASSIGNED',
-        payload: buildClientOwnerAssignedPayload({
-          clientId,
-          previousOwnerUserId: typeof previousOwnerUserId === 'string' ? previousOwnerUserId : undefined,
-          newOwnerUserId,
-          assignedByUserId: user.user_id,
-          assignedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `client_owner_assigned:${clientId}:${occurredAt}`,
-      });
-    }
-
-    const wasInactive = Boolean((updateResult.before as any)?.is_inactive);
-    const isInactive = Boolean((updateResult.after as any)?.is_inactive);
-    if (!wasInactive && isInactive) {
-      await publishWorkflowEvent({
-        eventType: 'CLIENT_ARCHIVED',
-        payload: buildClientArchivedPayload({
-          clientId,
-          archivedByUserId: user.user_id,
-          archivedAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
-      });
-    }
-
-    const updatedPayload = buildClientUpdatedPayload({
-      clientId,
-      before: updateResult.before as any,
-      after: updateResult.after as any,
-      updatedFieldKeys: updateResult.updatedFieldKeys ?? [],
-      updatedAt: occurredAt,
-    });
-
-    const updatedFields = (updatedPayload as any).updatedFields;
-    const changes = (updatedPayload as any).changes;
-    if ((Array.isArray(updatedFields) && updatedFields.length) || (changes && Object.keys(changes).length)) {
-      await publishWorkflowEvent({
-        eventType: 'CLIENT_UPDATED',
-        payload: updatedPayload,
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `client_updated:${clientId}:${occurredAt}`,
-      });
-    }
-
-    const previousBillingContactId = (updateResult.before as any)?.billing_contact_id;
-    const newBillingContactId = (updateResult.after as any)?.billing_contact_id;
-    if (
-      previousBillingContactId !== newBillingContactId &&
-      typeof newBillingContactId === 'string' &&
-      newBillingContactId
-    ) {
-      await publishWorkflowEvent({
-        eventType: 'CONTACT_PRIMARY_SET',
-        payload: buildContactPrimarySetPayload({
-          clientId,
-          contactId: newBillingContactId,
-          previousPrimaryContactId:
-            typeof previousBillingContactId === 'string' && previousBillingContactId ? previousBillingContactId : undefined,
-          setByUserId: user.user_id,
-          setAt: occurredAt,
-        }),
-        ctx: { tenantId: tenant, occurredAt, actor },
-        idempotencyKey: `contact_primary_set:${clientId}:${newBillingContactId}:${occurredAt}`,
-      });
-    }
-
-    console.log('Updated client data:', updatedClientWithLogo);
     // Client-portal updates return the portal user's own client unchanged; MSP callers get the billing projection.
     return isClientPortalUpdate ? updatedClientWithLogo : await projectClientForSubject(user, updatedClientWithLogo, db);
   } catch (error) {
@@ -623,7 +549,133 @@ export const updateClient = withAuth(async (
     if (expected) return expected;
     throw error;
   }
-});
+}
+
+async function publishClientUpdateEvents(
+  user: IUserWithRoles,
+  tenant: string,
+  clientId: string,
+  updateResult: { before: IClient; after: IClient; updatedFieldKeys: string[]; occurredAt: string },
+): Promise<void> {
+  const occurredAt = updateResult.occurredAt ?? updateResult.after.updated_at ?? new Date().toISOString();
+  const actor = maybeUserActor(user);
+
+  const previousLifecycleStatus = (updateResult.before as any)?.properties?.status;
+  const newLifecycleStatus = (updateResult.after as any)?.properties?.status;
+  if (
+    typeof previousLifecycleStatus === 'string' &&
+    typeof newLifecycleStatus === 'string' &&
+    previousLifecycleStatus &&
+    newLifecycleStatus &&
+    previousLifecycleStatus !== newLifecycleStatus
+  ) {
+    await publishWorkflowEvent({
+      eventType: 'CLIENT_STATUS_CHANGED',
+      payload: buildClientStatusChangedPayload({
+        clientId,
+        previousStatus: previousLifecycleStatus,
+        newStatus: newLifecycleStatus,
+        changedAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `client_status_changed:${clientId}:${occurredAt}`,
+    });
+  }
+
+  const previousClientLifecycleStatus = (updateResult.before as any)?.lifecycle_status;
+  const newClientLifecycleStatus = (updateResult.after as any)?.lifecycle_status;
+  if (
+    typeof previousClientLifecycleStatus === 'string' &&
+    typeof newClientLifecycleStatus === 'string' &&
+    previousClientLifecycleStatus !== newClientLifecycleStatus
+  ) {
+    await publishWorkflowEvent({
+      eventType: 'CLIENT_STATUS_CHANGED',
+      payload: buildClientStatusChangedPayload({
+        clientId,
+        previousStatus: previousClientLifecycleStatus,
+        newStatus: newClientLifecycleStatus,
+        changedAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `client_lifecycle_status_changed:${clientId}:${occurredAt}`,
+    });
+  }
+
+  const previousOwnerUserId = (updateResult.before as any)?.account_manager_id;
+  const newOwnerUserId = (updateResult.after as any)?.account_manager_id;
+  if (previousOwnerUserId !== newOwnerUserId && typeof newOwnerUserId === 'string' && newOwnerUserId) {
+    await publishWorkflowEvent({
+      eventType: 'CLIENT_OWNER_ASSIGNED',
+      payload: buildClientOwnerAssignedPayload({
+        clientId,
+        previousOwnerUserId: typeof previousOwnerUserId === 'string' ? previousOwnerUserId : undefined,
+        newOwnerUserId,
+        assignedByUserId: user.user_id,
+        assignedAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `client_owner_assigned:${clientId}:${occurredAt}`,
+    });
+  }
+
+  const wasInactive = Boolean((updateResult.before as any)?.is_inactive);
+  const isInactive = Boolean((updateResult.after as any)?.is_inactive);
+  if (!wasInactive && isInactive) {
+    await publishWorkflowEvent({
+      eventType: 'CLIENT_ARCHIVED',
+      payload: buildClientArchivedPayload({
+        clientId,
+        archivedByUserId: user.user_id,
+        archivedAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `client_archived:${clientId}:${occurredAt}`,
+    });
+  }
+
+  const updatedPayload = buildClientUpdatedPayload({
+    clientId,
+    before: updateResult.before as any,
+    after: updateResult.after as any,
+    updatedFieldKeys: updateResult.updatedFieldKeys ?? [],
+    updatedAt: occurredAt,
+  });
+
+  const updatedFields = (updatedPayload as any).updatedFields;
+  const changes = (updatedPayload as any).changes;
+  if ((Array.isArray(updatedFields) && updatedFields.length) || (changes && Object.keys(changes).length)) {
+    await publishWorkflowEvent({
+      eventType: 'CLIENT_UPDATED',
+      payload: updatedPayload,
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `client_updated:${clientId}:${occurredAt}`,
+    });
+  }
+
+  const previousBillingContactId = (updateResult.before as any)?.billing_contact_id;
+  const newBillingContactId = (updateResult.after as any)?.billing_contact_id;
+  if (
+    previousBillingContactId !== newBillingContactId &&
+    typeof newBillingContactId === 'string' &&
+    newBillingContactId
+  ) {
+    await publishWorkflowEvent({
+      eventType: 'CONTACT_PRIMARY_SET',
+      payload: buildContactPrimarySetPayload({
+        clientId,
+        contactId: newBillingContactId,
+        previousPrimaryContactId:
+          typeof previousBillingContactId === 'string' && previousBillingContactId ? previousBillingContactId : undefined,
+        setByUserId: user.user_id,
+        setAt: occurredAt,
+      }),
+      ctx: { tenantId: tenant, occurredAt, actor },
+      idempotencyKey: `contact_primary_set:${clientId}:${newBillingContactId}:${occurredAt}`,
+    });
+  }
+}
+
 
 export const createClient = withAuth(async (user, { tenant }, client: Omit<IClient, 'client_id' | 'created_at' | 'updated_at' | 'account_manager_full_name'>): Promise<{ success: true; data: IClient } | { success: false; error: string }> => {
   try {

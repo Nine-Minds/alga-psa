@@ -15,8 +15,6 @@ import { toast } from 'react-hot-toast';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-
 interface TaxRateCreateFormProps {
     canCreate: boolean;
     onSuccess: () => Promise<void>; // Callback on successful creation

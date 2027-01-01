@@ -23,11 +23,6 @@ import {
 } from '../../lib/billingHelpers';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-
-const isReturnedActionError = (value: unknown) =>
-  isActionMessageError(value) || isActionPermissionError(value);
-
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
 
 function isTaxWriteError(result: unknown) {
@@ -180,6 +175,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
     setError(null);
     setSuccessMessage(null);
 
+    let exemptionSaved = false;
     try {
       if (canUpdateExemption && exemptDirty) {
         const exemptResult = await updateClientTaxExemptStatusAsync(
@@ -188,6 +184,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
           isTaxExempt ? taxExemptionCertificate : ''
         );
         if (isTaxWriteError(exemptResult)) throw exemptResult;
+        exemptionSaved = true;
         setIsTaxExempt(exemptResult.is_tax_exempt);
         setOriginalTaxExempt(exemptResult.is_tax_exempt);
         const savedCertificate = exemptResult.tax_exemption_certificate ?? '';
@@ -207,6 +204,8 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
       setSuccessMessage(t('taxSettingsForm.saveSuccess', { defaultValue: 'Tax settings updated successfully' }));
     } catch (err) {
       console.error('Failed to update tax settings:', err);
+      if (!exemptionSaved && settingsDirty) revertExemptStatus();
+      revertTaxSettings();
       setError(isTaxWriteError(err) ? getErrorMessage(err) : t('taxSettingsForm.saveError', { defaultValue: 'Failed to update tax settings' }));
     } finally {
       setIsSubmitting(false);

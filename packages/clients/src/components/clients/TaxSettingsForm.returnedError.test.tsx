@@ -17,6 +17,9 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/billingHelpers', () => actions);
+vi.mock('./useClientBillingWritePermissions', () => ({
+  useClientBillingWritePermissions: () => ({ canUpdateClient: true, canUpdateBilling: true }),
+}));
 
 // The form's effect depends on `t`, so it has to keep its identity.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -25,8 +28,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 });
 
 vi.mock('@alga-psa/ui/components/Switch', () => ({
-  Switch: ({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (value: boolean) => void }) => (
-    <input type="checkbox" checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
+  Switch: ({ checked, disabled, onCheckedChange }: { checked: boolean; disabled?: boolean; onCheckedChange: (value: boolean) => void }) => (
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onCheckedChange(event.target.checked)} />
   ),
 }));
 
@@ -47,20 +50,20 @@ describe('TaxSettingsForm returned errors', () => {
     actions.getEffectiveTaxSourceForClientAsync.mockResolvedValue({ taxSource: 'internal' });
   });
 
-  it('shows why default settings were not created, on load and on retry', async () => {
+  it('keeps load read-only and shows why explicit initialization failed', async () => {
     actions.getClientTaxSettingsAsync.mockResolvedValue(null);
     actions.createDefaultTaxSettingsAsync.mockResolvedValue({ permissionError: DENIED });
 
     render(<TaxSettingsForm clientId="client-1" />);
 
-    await screen.findByText(DENIED);
-    await userEvent.click(screen.getByRole('button', { name: 'Create default tax settings' }));
+    const create = await screen.findByRole('button', { name: 'Create default tax settings' });
+    expect(actions.createDefaultTaxSettingsAsync).not.toHaveBeenCalled();
+    await userEvent.click(create);
 
     await screen.findByText(DENIED);
-    expect(actions.createDefaultTaxSettingsAsync).toHaveBeenCalledTimes(2);
+    expect(actions.createDefaultTaxSettingsAsync).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
-    // The error never stands in for the settings, so the form stays closed.
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create default tax settings' })).toBeEnabled();
   });
 
   it('keeps a saved exempt status and reverts only the refused settings', async () => {

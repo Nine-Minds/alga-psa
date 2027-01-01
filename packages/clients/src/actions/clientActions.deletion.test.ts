@@ -241,7 +241,7 @@ describe('client deletion actions', () => {
 
           return {
             where: vi.fn(() => ({
-              first: vi.fn(async () => currentClient),
+              forUpdate: vi.fn(() => ({ first: vi.fn(async () => currentClient) })),
               update: vi.fn((updateObject: Record<string, unknown>) => {
                 updateCalls.push(updateObject);
                 return {
@@ -297,7 +297,7 @@ describe('client deletion actions', () => {
       createTenantKnexMock.mockResolvedValue({ knex: {} });
       withTransactionMock.mockImplementation(async (_db: unknown, callback: TransactionCallback) => {
         const trx = ((table: string) => ({ where: vi.fn(() => ({
-          first: vi.fn(async () => currentClient),
+          forUpdate: vi.fn(() => ({ first: vi.fn(async () => currentClient) })),
           update: vi.fn((value: Record<string, unknown>) => { updateCalls.push(value); return { returning: vi.fn(async () => [{ ...currentClient, ...value }]) }; }),
         })) })) as LookupTransaction;
         return callback(trx);

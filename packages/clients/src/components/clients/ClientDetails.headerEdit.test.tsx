@@ -23,7 +23,7 @@ const listInboundTicketDestinationOptionsMock = vi.fn();
 const listClientNameAliasesMock = vi.fn();
 const getClientBillingSetupBundleMock = vi.fn();
 const getClientBillingWritePermissionsMock = vi.fn();
-const setClientTemplateAsyncMock = vi.fn();
+const saveClientBillingConfigurationMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -82,6 +82,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   addClientTaxRate: vi.fn(),
   updateDefaultClientTaxRate: vi.fn(),
   updateClient: vi.fn().mockResolvedValue({}),
+  saveClientBillingConfiguration: (...args: unknown[]) => saveClientBillingConfigurationMock(...args),
   uploadClientLogo: vi.fn(),
   deleteClientLogo: vi.fn(),
   recropClientLogo: vi.fn(),
@@ -207,7 +208,6 @@ vi.mock('../../lib/billingHelpers', () => ({
   getDefaultTemplateAsync: vi.fn(),
   getActiveTaxRegionsAsync: vi.fn(),
   getClientBillingWritePermissions: (...args: unknown[]) => getClientBillingWritePermissionsMock(...args),
-  setClientTemplateAsync: (...args: unknown[]) => setClientTemplateAsyncMock(...args),
 }));
 vi.mock('../../actions/clientBillingProfileActions', () => ({
   getClientPaymentTerms: vi.fn().mockResolvedValue([]),
@@ -597,9 +597,10 @@ describe('ClientDetails invoice template across Billing remounts', () => {
 
   function templateFixture() {
     let persistedTemplate: string | null = detailed.template_id;
-    setClientTemplateAsyncMock.mockImplementation(async (clientId: string, templateId: string | null) => {
+    saveClientBillingConfigurationMock.mockImplementation(async (clientId: string, patch: { invoice_template_id: string | null }) => {
       expect(clientId).toBe(baseClient.client_id);
-      persistedTemplate = templateId;
+      persistedTemplate = patch.invoice_template_id;
+      return patch;
     });
     return {
       savedTemplate: () => persistedTemplate,
@@ -637,14 +638,14 @@ describe('ClientDetails invoice template across Billing remounts', () => {
     expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-can-update-client', 'false');
 
     await saveTemplate(grouped.template_id, 1);
-    expect(setClientTemplateAsyncMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, grouped.template_id);
+    expect(saveClientBillingConfigurationMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, { invoice_template_id: grouped.template_id });
     expect(fixture.savedTemplate()).toBe(grouped.template_id);
     await remountBilling();
     expect(templateSelect()).toHaveValue(grouped.template_id);
 
     await saveTemplate(detailed.template_id, 2);
-    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(2);
-    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, detailed.template_id);
+    expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(2);
+    expect(saveClientBillingConfigurationMock).toHaveBeenLastCalledWith(baseClient.client_id, { invoice_template_id: detailed.template_id });
     expect(fixture.savedTemplate()).toBe(detailed.template_id);
 
     view.unmount();
@@ -661,14 +662,14 @@ describe('ClientDetails invoice template across Billing remounts', () => {
     expect(templateSelect()).toHaveValue(detailed.template_id);
 
     await saveTemplate('', 1);
-    expect(setClientTemplateAsyncMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, null);
+    expect(saveClientBillingConfigurationMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, { invoice_template_id: null });
     expect(fixture.savedTemplate()).toBeNull();
     await remountBilling();
     expectInheritedDefault();
 
     await saveTemplate(detailed.template_id, 2);
-    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(2);
-    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, detailed.template_id);
+    expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(2);
+    expect(saveClientBillingConfigurationMock).toHaveBeenLastCalledWith(baseClient.client_id, { invoice_template_id: detailed.template_id });
     expect(fixture.savedTemplate()).toBe(detailed.template_id);
 
     view.unmount();
@@ -677,8 +678,8 @@ describe('ClientDetails invoice template across Billing remounts', () => {
     expect(templateSelect()).toHaveValue(detailed.template_id);
 
     await saveTemplate('', 3);
-    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(3);
-    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, null);
+    expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(3);
+    expect(saveClientBillingConfigurationMock).toHaveBeenLastCalledWith(baseClient.client_id, { invoice_template_id: null });
     expect(fixture.savedTemplate()).toBeNull();
 
     view.unmount();

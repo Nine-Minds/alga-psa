@@ -33,8 +33,13 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: () => ({ first: async () => ({ product_code: state.productCode }) }) }),
 }));
 vi.mock('@alga-psa/shared/billingClients', () => writers);
+vi.mock('@alga-psa/shared/billingClients/clientBillingMutations', () => ({
+  createAuthorizedNextBillingCycle: writers.createNextBillingCycle,
+  updateAuthorizedClientBillingSchedule: writers.applyClientCadenceChange,
+}));
 vi.mock('@shared/billingClients/prepaidBalanceAlertSettings', () => ({}));
 
+import { MspPermissionError } from '@alga-psa/authorization/rbac';
 import * as actions from './billingHelpers';
 
 type Case = {
@@ -44,8 +49,6 @@ type Case = {
   grant: [resource: string, action: string];
   key: string;
   mspOnly: boolean;
-  /** What the writer receives after the transaction and tenant. */
-  writerArgs?: unknown[];
   result?: unknown;
 };
 
@@ -86,12 +89,12 @@ const cases: Case[] = [
   },
   {
     name: 'addTaxRateAsync', writer: 'addTaxRate', args: [{ region_code: 'R1', tax_percentage: 10 }],
-    grant: ['billing', 'create'], key: 'msp/billing-settings:errors.permissions.createTaxRates', mspOnly: true,
+    grant: ['tax_configuration', 'create'], key: 'msp/billing-settings:errors.permissions.createTaxRates', mspOnly: true,
   },
   {
     name: 'updateClientTaxExemptStatusAsync', writer: 'updateClientTaxExemptStatus',
     args: ['client-1', true, 'CERT-1'],
-    grant: ['client', 'update'], key: 'msp/clients:errors.permissions.updateClients', mspOnly: true,
+    grant: ['client', 'update'], key: 'msp/billing:errors.permissions.clientBillingAccess', mspOnly: true,
   },
 ];
 
@@ -109,20 +112,23 @@ describe('billing helper write permissions', () => {
 
   it.each(cases)('$name returns a permission error and writes nothing without the grant', async (testCase) => {
     const [resource, action] = testCase.grant;
-    // Every other grant is held, so only the exact one decides.
     hasPermission.mockImplementation(async (_user, r, a) => r !== resource || a !== action);
+
+    if (testCase.mspOnly) {
+      // The shared writer makes the authorization decision inside the write
+      // transaction. Here the action must translate its denial for the UI.
+      writers[testCase.writer].mockRejectedValue(new MspPermissionError(`Permission denied: ${resource} ${action} required`));
+    }
 
     await expect(call(testCase)).resolves.toMatchObject({
       permissionError: expect.any(String),
       messageKey: testCase.key,
     });
 
-    expect(writers[testCase.writer]).not.toHaveBeenCalled();
-    if (testCase.name === 'createDefaultTaxSettingsAsync') {
-      // This action reads the tenant's product first, so it checks inside the
-      // transaction and must reuse that connection.
-      expect(hasPermission).toHaveBeenCalledWith(state.user, resource, action, 'trx');
+    if (testCase.mspOnly) {
+      expect(writers[testCase.writer]).toHaveBeenCalledExactlyOnceWith('trx', 'tenant-1', state.user, ...testCase.args);
     } else {
+      expect(writers[testCase.writer]).not.toHaveBeenCalled();
       expect(hasPermission).toHaveBeenCalledWith(state.user, resource, action);
       expect(createTenantKnex).not.toHaveBeenCalled();
     }
@@ -136,18 +142,18 @@ describe('billing helper write permissions', () => {
 
     expect(result).toEqual('result' in testCase ? testCase.result : saved);
     expect(writers[testCase.writer]).toHaveBeenCalledTimes(1);
-    const passed = writers[testCase.writer].mock.calls[0];
-    expect(passed[1]).toBe('tenant-1');
-    expect(passed.slice(2, 2 + testCase.args.length)).toEqual(testCase.args);
+    const writerArgs = testCase.mspOnly ? [state.user, ...testCase.args] : testCase.args;
+    expect(writers[testCase.writer]).toHaveBeenCalledWith('trx', 'tenant-1', ...writerArgs);
   });
 
-  it.each(cases.filter((testCase) => testCase.mspOnly))('$name refuses a client user', async (testCase) => {
+  it.each(cases.filter((testCase) => testCase.mspOnly))('$name forwards the client principal so the shared writer can refuse it', async (testCase) => {
     state.user = { user_id: 'user-2', user_type: 'client' };
     hasPermission.mockResolvedValue(true);
+    writers[testCase.writer].mockRejectedValue(new MspPermissionError('Permission denied'));
 
     await expect(call(testCase)).resolves.toMatchObject({ messageKey: testCase.key });
 
-    expect(writers[testCase.writer]).not.toHaveBeenCalled();
+    expect(writers[testCase.writer]).toHaveBeenCalledExactlyOnceWith('trx', 'tenant-1', state.user, ...testCase.args);
   });
 
   it('createDefaultTaxSettingsAsync still returns null for AlgaDesk without a billing grant', async () => {

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { seedBillingCycle } from '../../../test-utils/billingProfileTestHelpers';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../test-utils/recordsImportHarness';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -169,6 +170,117 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     messageKey: 'msp/billing:errors.permissions.billingUpdate',
   };
 
+  it('preserves REST exemption access for a client editor without billing access and audits the update', async () => {
+    const { ClientService } = await import('../../lib/api/services/ClientService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    const c = await billedClient('api-exemption');
+    const service = new ClientService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
+    const update = (user: any, data: Parameters<typeof service.update>[1]) =>
+      runWithTenant(tenant, () => service.update(c.id, data, { tenant, userId: user.user_id, user }));
+
+    await expect(update(editor, { is_tax_exempt: true, tax_exemption_certificate: 'REST certificate' }))
+      .resolves.toMatchObject({ is_tax_exempt: true, tax_exemption_certificate: 'REST certificate' });
+    const before = await row(c.id);
+    const audits = () => db('audit_logs').where({ tenant, record_id: c.id });
+    expect(await audits()).toMatchObject([{ details: { action: 'TAX_EXEMPT_STATUS_CHANGE' }, user_id: editor.user_id }]);
+    await expect(update(await portalAdmin(c), { tax_exemption_certificate: 'Denied', notes: 'Do not save' }))
+      .rejects.toMatchObject({ statusCode: 403 });
+    expect(await row(c.id)).toEqual(before);
+    expect(await audits()).toHaveLength(1);
+  });
+
+  it('keeps exempt-status changes in the audited client mutation', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('exemption-general');
+    actor.user = editor;
+    const saved = await updateClient(c.id, { is_tax_exempt: true, tax_exemption_certificate: 'EX-42' });
+    expect(saved).toMatchObject({ is_tax_exempt: true, tax_exemption_certificate: 'EX-42' });
+    const history = await db('audit_logs').where({ tenant, record_id: c.id, table_name: 'clients' });
+    expect(history).toEqual([expect.objectContaining({
+      user_id: editor.user_id,
+      details: expect.objectContaining({ action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: true }),
+    })]);
+  });
+
+  it('supports certificate-only edits, explicit clearing and unchanged full records', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const { updateClientTaxExemptStatusAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
+    const c = await billedClient('exemption-round-trip');
+    const audits = () => db('audit_logs').where({ tenant, record_id: c.id }).orderBy('timestamp').select('operation', 'changed_data', 'details');
+
+    actor.user = editor;
+    await updateClientTaxExemptStatusAsync(c.id, true, 'Original');
+    const initial = await row(c.id);
+    await expect(updateClient(c.id, { ...initial, notes: 'round trip' })).resolves.toMatchObject({ notes: 'round trip' });
+    expect(await audits()).toHaveLength(1);
+
+    await expect(updateClient(c.id, { tax_exemption_certificate: 'Replacement' })).resolves.toMatchObject({ is_tax_exempt: true, tax_exemption_certificate: 'Replacement' });
+    await expect(updateClient(c.id, { tax_exemption_certificate: null })).resolves.toMatchObject({ is_tax_exempt: true, tax_exemption_certificate: null });
+    await updateClientTaxExemptStatusAsync(c.id, true, 'To clear');
+    await expect(updateClient(c.id, { is_tax_exempt: false })).resolves.toMatchObject({ is_tax_exempt: false, tax_exemption_certificate: '' });
+    expect(await audits()).toMatchObject([
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: true } },
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: true }, changed_data: { tax_exemption_certificate: { from: 'Original', to: 'Replacement' } } },
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: true }, changed_data: { tax_exemption_certificate: { from: 'Replacement', to: null } } },
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: true } },
+      { operation: 'UPDATE', details: { action: 'TAX_EXEMPT_STATUS_CHANGE', new_status: false } },
+    ]);
+  });
+
+  it('rejects both exemption fields for billing-only and portal users without affecting other values', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('exemption-denied');
+    const before = await row(c.id);
+    for (const user of [await makeBillingOnlyEditor(), await portalAdmin(c)]) {
+      actor.user = user;
+      for (const patch of [{ is_tax_exempt: true }, { tax_exemption_certificate: 'Denied' }]) {
+        await expect(updateClient(c.id, { ...patch, client_name: 'Do not rename' })).resolves.toHaveProperty('permissionError');
+        expect(await row(c.id)).toEqual(before);
+        expect(await db('audit_logs').where({ tenant, record_id: c.id })).toEqual([]);
+      }
+    }
+  });
+
+  it('rejects a cadence change through general save without changing schedule state', async () => {
+    const { updateClient } = await import('../../../../packages/clients/src/actions/clientActions');
+    const { updateClientBillingScheduleAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
+    const c = await billedClient('cadence-general');
+    const schedule = async () => ({
+      client: await row(c.id),
+      anchor: await db('client_billing_settings').where({ tenant, client_id: c.id }).first(),
+      windows: await db('client_billing_cycles').where({ tenant, client_id: c.id }).orderBy('period_start_date'),
+      recurringPeriods: await db('recurring_service_periods').where({ tenant }).orderBy('record_id'),
+    });
+    const change = { clientId: c.id, billingCycle: 'quarterly' as const, anchor: { dayOfMonth: 10, monthOfYear: 1 } };
+    actor.user = billingEditor;
+    await expect(updateClientBillingScheduleAsync({
+      clientId: c.id, billingCycle: 'monthly', anchor: { dayOfMonth: 1 },
+    })).resolves.toEqual({ success: true });
+    await seedBillingCycle(db, tenant, {
+      billing_cycle_id: randomUUID(), client_id: c.id, billing_cycle: 'monthly',
+      effective_date: '2026-12-01T00:00:00Z', period_start_date: '2026-12-01T00:00:00Z',
+      period_end_date: '2027-01-01T00:00:00Z', is_active: true,
+    });
+    const before = await schedule();
+    expect(before.windows.length).toBeGreaterThan(0);
+    actor.user = editor;
+    await expect(updateClient(c.id, { billing_cycle: 'quarterly' })).resolves.toHaveProperty('permissionError');
+    await expect(updateClientBillingScheduleAsync(change)).resolves.toHaveProperty('permissionError');
+    expect(await schedule()).toEqual(before);
+
+    actor.user = billingEditor;
+    await expect(updateClient(c.id, { billing_cycle: 'quarterly', notes: 'do not save' }))
+      .resolves.toMatchObject({ actionError: expect.stringMatching(/schedule/i) });
+    expect(await schedule()).toEqual(before);
+
+    await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual({ success: true });
+    const after = await schedule();
+    expect(after.client.billing_cycle).toBe('quarterly');
+    expect(after.anchor).toMatchObject({ billing_cycle_anchor_day_of_month: 10, billing_cycle_anchor_month_of_year: 1 });
+    expect(after.windows).toMatchObject([{ is_active: false }]);
+  });
+
   it('setClientTemplateAsync refuses an invoice template change without billing:update and allows it with', async () => {
     const { setClientTemplateAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
     const before = await stored();
@@ -272,6 +384,13 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const id = randomUUID();
     await db('invoice_templates').insert({ tenant, template_id: id, name: `T ${id.slice(0, 6)}`, version: 1, templateAst: {} });
     return id;
+  };
+  const makeBillingOnlyEditor = async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const role = await makeRole(`Billing only ${suffix}`, [['client', 'read'], ['billing', 'read'], ['billing', 'update']]);
+    const userId = await createUser(db, tenant, { user_type: 'internal', username: `bw.only.${suffix}` });
+    await grantRole(userId, role);
+    return db('users').where({ tenant, user_id: userId }).first();
   };
   const copyList = (id: string) => db(INVOICE_COPY_RECIPIENTS_TABLE)
     .where({ tenant, client_id: id }).orderBy('email').select('email', 'billing_profile_id');
@@ -406,6 +525,56 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(saved?.client_id, JSON.stringify(saved)).toBe(c.id);
     expect(await row(c.id)).toMatchObject({ invoice_template_id: templateId, notes: 'combined' });
     expect((await copyList(c.id)).map((entry: any) => entry.email)).toEqual(['copy@bw.example']);
+  });
+
+  it('commits the Billing tab in one transaction for a billing-only editor', async () => {
+    const { saveClientBillingConfiguration } = await import('../../../../packages/clients/src/actions/clientActions');
+    const c = await billedClient('billing-tab');
+    const first = await seedTemplate();
+    const next = await seedTemplate();
+    actor.user = await makeBillingOnlyEditor();
+    await expect(saveClientBillingConfiguration(c.id, { invoice_template_id: first })).resolves.toEqual({ invoice_template_id: first });
+
+    const initialCopies = { invoiceCopyRecipients: [{ email: 'old@bw.example' }] };
+    await expect(saveClientBillingConfiguration(c.id, {}, initialCopies)).resolves.toEqual({});
+    const before = await row(c.id);
+    const copiesBefore = await copyList(c.id);
+    const patch = { billing_email: 'new@bw.example', invoice_template_id: next };
+    const validCopies = { invoiceCopyRecipients: [{ email: 'new-copy@bw.example' }] };
+    const foreignTenant = await createTenant(db, `Foreign ${randomUUID().slice(0, 8)}`, { productCode: 'psa' });
+    const foreignTemplate = randomUUID();
+    await db('invoice_templates').insert({ tenant: foreignTenant, template_id: foreignTemplate, name: 'Foreign', version: 1, templateAst: {} });
+
+    for (const fail of [
+      () => saveClientBillingConfiguration(c.id, { ...patch, payment_terms: 'no-such-term' }, validCopies),
+      () => saveClientBillingConfiguration(c.id, { ...patch, billing_contact_id: 'invalid-uuid' }, validCopies),
+      () => saveClientBillingConfiguration(c.id, patch, { invoiceCopyRecipients: [{ email: 'invalid' }] }),
+      () => saveClientBillingConfiguration(c.id, { ...patch, invoice_template_id: randomUUID() }, validCopies),
+      () => saveClientBillingConfiguration(c.id, { ...patch, invoice_template_id: foreignTemplate }, validCopies),
+    ]) {
+      await expect(fail()).resolves.toHaveProperty('actionError');
+      expect(await row(c.id)).toEqual(before);
+      expect(await copyList(c.id)).toEqual(copiesBefore);
+    }
+
+    const scopedEditor = actor.user;
+    actor.user = editor;
+    await expect(saveClientBillingConfiguration(c.id, patch, validCopies)).resolves.toHaveProperty('permissionError');
+    expect(await row(c.id)).toEqual(before);
+    expect(await copyList(c.id)).toEqual(copiesBefore);
+
+    actor.user = scopedEditor;
+    await expect(saveClientBillingConfiguration(c.id, patch, validCopies)).resolves.toEqual(patch);
+    expect(await row(c.id)).toMatchObject(patch);
+    expect(await copyList(c.id)).toEqual([{ email: 'new-copy@bw.example', billing_profile_id: null }]);
+
+    await expect(saveClientBillingConfiguration(c.id, { billing_email: 'only-field@bw.example' }))
+      .resolves.toEqual({ billing_email: 'only-field@bw.example' });
+    expect(await row(c.id)).toMatchObject({ billing_email: 'only-field@bw.example', invoice_template_id: next });
+    expect(await copyList(c.id)).toEqual([{ email: 'new-copy@bw.example', billing_profile_id: null }]);
+    await expect(saveClientBillingConfiguration(c.id, { invoice_template_id: first })).resolves.toEqual({ invoice_template_id: first });
+    await expect(saveClientBillingConfiguration(c.id, { invoice_template_id: null })).resolves.toEqual({ invoice_template_id: null });
+    expect(await row(c.id)).toMatchObject({ invoice_template_id: null });
   });
 
   it('workflow clients.update needs billing:update from the publisher only when a billing value changes', async () => {

@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import type { IClient } from '@alga-psa/types';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 
-const updateClientMock = vi.hoisted(() => vi.fn());
+const saveClientBillingConfigurationMock = vi.hoisted(() => vi.fn());
 const toastSuccessMock = vi.hoisted(() => vi.fn());
 const toastErrorMock = vi.hoisted(() => vi.fn());
 const toastCustomMock = vi.hoisted(() => vi.fn());
@@ -72,7 +72,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: vi.fn().mockResolvedValue(null),
-  updateClient: (...args: unknown[]) => updateClientMock(...args),
+  saveClientBillingConfiguration: (...args: unknown[]) => saveClientBillingConfigurationMock(...args),
   uploadClientLogo: vi.fn(),
   deleteClientLogo: vi.fn(),
   recropClientLogo: vi.fn(),
@@ -251,8 +251,8 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('preserves returned actionError from updateClient through handleBillingConfigSave into BillingConfiguration dialog and toast', async () => {
-    updateClientMock.mockResolvedValue(actionError(CONFLICT_MESSAGE));
+  it('preserves returned actionError from saveClientBillingConfiguration through handleBillingConfigSave into BillingConfiguration dialog and toast', async () => {
+    saveClientBillingConfigurationMock.mockResolvedValue(actionError(CONFLICT_MESSAGE));
 
     render(<ClientDetails id="client-details" client={baseClient} contacts={[]} isInDrawer />);
 
@@ -266,7 +266,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     await userEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(updateClientMock).toHaveBeenCalledTimes(1);
+      expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(1);
       const dialog = document.getElementById('billing-config-error-dialog');
       expect(dialog).not.toBeNull();
       expect(within(dialog as HTMLElement).getByText(CONFLICT_MESSAGE)).toBeInTheDocument();
@@ -279,8 +279,8 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     expect(toastSuccessMock).not.toHaveBeenCalled();
   });
 
-  it('preserves returned permissionError from updateClient through handleBillingConfigSave into BillingConfiguration dialog and permission toast', async () => {
-    updateClientMock.mockResolvedValue(permissionError(PERMISSION_MESSAGE));
+  it('preserves returned permissionError from saveClientBillingConfiguration through handleBillingConfigSave into BillingConfiguration dialog and permission toast', async () => {
+    saveClientBillingConfigurationMock.mockResolvedValue(permissionError(PERMISSION_MESSAGE));
 
     render(<ClientDetails id="client-details" client={baseClient} contacts={[]} isInDrawer />);
 
@@ -294,7 +294,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     await userEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(updateClientMock).toHaveBeenCalledTimes(1);
+      expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(1);
       const dialog = document.getElementById('billing-config-error-dialog');
       expect(dialog).not.toBeNull();
       expect(within(dialog as HTMLElement).getByText(PERMISSION_MESSAGE)).toBeInTheDocument();
@@ -308,8 +308,8 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     expect(toastSuccessMock).not.toHaveBeenCalled();
   });
 
-  it('masks unexpected thrown Error from updateClient behind fallback copy without leaking raw exception detail', async () => {
-    updateClientMock.mockRejectedValue(new Error('relation "contracts" does not exist'));
+  it('masks unexpected thrown Error from saveClientBillingConfiguration behind fallback copy without leaking raw exception detail', async () => {
+    saveClientBillingConfigurationMock.mockRejectedValue(new Error('relation "contracts" does not exist'));
 
     render(<ClientDetails id="client-details" client={baseClient} contacts={[]} isInDrawer />);
 
@@ -323,7 +323,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
     await userEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(updateClientMock).toHaveBeenCalledTimes(1);
+      expect(saveClientBillingConfigurationMock).toHaveBeenCalledTimes(1);
       const dialog = document.getElementById('billing-config-error-dialog');
       expect(dialog).not.toBeNull();
       expect(within(dialog as HTMLElement).getByText(FALLBACK_MESSAGE)).toBeInTheDocument();

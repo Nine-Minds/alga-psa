@@ -71,16 +71,32 @@ export async function getClientTaxExemptStatus(
   };
 }
 
+export function updateClientTaxExemptStatus(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  isTaxExempt: boolean,
+  taxExemptionCertificate?: string
+): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string }>;
+export function updateClientTaxExemptStatus(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  isTaxExempt: boolean,
+  taxExemptionCertificate?: string | null
+): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string | null }>;
 export async function updateClientTaxExemptStatus(
   knexOrTrx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   clientId: string,
   isTaxExempt: boolean,
-  taxExemptionCertificate?: string
-): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string }> {
+  taxExemptionCertificate?: string | null
+): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string | null }> {
   const currentClient = await requireBillingClient(knexOrTrx, tenant, user, clientId, 'client', 'update');
-  const updateData: { is_tax_exempt: boolean; tax_exemption_certificate?: string } = {
+  const updateData: { is_tax_exempt: boolean; tax_exemption_certificate?: string | null } = {
     is_tax_exempt: isTaxExempt
   };
 
@@ -111,6 +127,31 @@ export async function updateClientTaxExemptStatus(
     },
   });
   return updateData;
+}
+
+type ClientTaxExemptionPatch = {
+  is_tax_exempt?: boolean;
+  tax_exemption_certificate?: string | null;
+};
+
+/** Compare with the client row locked by the caller's write transaction. */
+export function changedClientTaxExemption(
+  patch: ClientTaxExemptionPatch,
+  current: ClientTaxExemptionPatch,
+) {
+  const statusChanged = patch.is_tax_exempt !== undefined &&
+    patch.is_tax_exempt !== Boolean(current.is_tax_exempt);
+  const certificate = patch.tax_exemption_certificate;
+  const certificateChanged = certificate !== undefined &&
+    (certificate ?? '') !== (current.tax_exemption_certificate ?? '');
+  if (!statusChanged && !certificateChanged) return null;
+
+  return {
+    isTaxExempt: patch.is_tax_exempt ?? Boolean(current.is_tax_exempt),
+    // An explicitly submitted certificate is authoritative, including when it
+    // accompanies a status change and matches the old certificate.
+    certificate,
+  };
 }
 
 export type ClientTaxSourceInfo = {

@@ -35,6 +35,8 @@ import {
   billingColumnsPresent,
   omitClientBillingColumns,
 } from '@alga-psa/auth/lib/clientBillingProjection';
+import { changedClientTaxExemption, updateClientTaxExemptStatus } from '@alga-psa/shared/billingClients/taxSettings';
+import { MspPermissionError } from '@alga-psa/authorization/rbac';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -827,9 +829,12 @@ export class ClientService extends BaseService<IClient> {
       let newlyDeactivatedContactIds: string[] = [];
       const db = tenantDb(trx, context.tenant);
       await this.assertClientInScope(trx, id, context);
-      const before = await db.table('clients')
-        .where('client_id', id)
-        .first();
+      const editsExemption = data.is_tax_exempt !== undefined || data.tax_exemption_certificate !== undefined;
+      if (editsExemption && data.default_currency_code !== undefined) {
+        await lockTenantBilling(trx, context.tenant);
+      }
+      const current = db.table('clients').where('client_id', id);
+      const before = await (editsExemption ? current.forUpdate() : current).first();
 
       if (!before) {
         throw new NotFoundError('Client not found');
@@ -843,7 +848,7 @@ export class ClientService extends BaseService<IClient> {
         'client_name', 'url', 'client_type', 'tax_id_number', 'notes', 'properties',
         'payment_terms', 'billing_cycle', 'credit_limit', 'default_currency_code',
         'preferred_payment_method', 'auto_invoice', 'invoice_delivery_method', 'region_code',
-        'is_tax_exempt', 'tax_exemption_certificate', 'timezone', 'invoice_template_id', 'client_since',
+        'timezone', 'invoice_template_id', 'client_since',
         'billing_contact_id', 'billing_email', 'account_manager_id', 'is_inactive', 'lifecycle_status',
       ] as const;
 
@@ -886,6 +891,21 @@ export class ClientService extends BaseService<IClient> {
       await assertPaymentTermAssignment(trx, context.tenant, updateData.payment_terms, before.payment_terms)
         .catch((error: unknown) => throwClientWriteApiError(error));
       const updatedFieldKeys = Object.keys(updateData);
+      const exemption = changedClientTaxExemption(data, before);
+      if (exemption) {
+        if (!await hasApiContextPermission(context, 'client', 'update', trx)) {
+          throw new ForbiddenError('Permission denied: Cannot update clients');
+        }
+        try {
+          const applied = await updateClientTaxExemptStatus(
+            trx, context.tenant, subjectFromServiceContext(context), id, exemption.isTaxExempt, exemption.certificate,
+          );
+          updatedFieldKeys.push(...Object.keys(applied));
+        } catch (error) {
+          if (error instanceof MspPermissionError) throw new ForbiddenError(error.message);
+          throw error;
+        }
+      }
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
       await assertClientPatchKeepsSeatArrangement(trx, context.tenant, id, updateData).catch((error: unknown) => {

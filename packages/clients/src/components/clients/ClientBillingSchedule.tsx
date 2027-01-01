@@ -442,12 +442,7 @@ export function ClientBillingSchedule(props: {
         anchor: buildAnchorInput(),
         billingHistoryStartDate: billingHistoryStartDate ? `${billingHistoryStartDate}T00:00:00Z` : null,
       });
-      if (isReturnedActionError(result)) {
-        handleError(result);
-        return;
-      }
-
-      if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
+      if (isReturnedActionError(result)) throw result;
       await loadFromServer();
       setCadenceImpact(null);
       toast.success(t('clientBillingSchedule.saveSuccess', { defaultValue: 'Billing schedule saved' }));
@@ -462,10 +457,7 @@ export function ClientBillingSchedule(props: {
     setCreatingCycle(true);
     try {
       const result = await createNextBillingCycleAsync(clientId);
-      if (isReturnedActionError(result)) {
-        handleError(result);
-        return;
-      }
+      if (isReturnedActionError(result)) throw result;
       if (!result.success) {
         toast.error(result.message || t('clientBillingSchedule.createNextCycleError', { defaultValue: 'Failed to create next billing cycle' }));
         return;

@@ -38,6 +38,7 @@ vi.mock('../../lib/billingHelpers', () => ({
   updateClientTaxExemptStatusAsync: state.saveExemption,
   updateClientTaxSettingsAsync: state.save,
 }));
+vi.mock('../../actions/clientBillingProfileActions', () => ({ getClientBillingProfileCycles: async () => [] }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({
   useOptionalClientCrossFeature: () => cadenceCallbacks,
 }));

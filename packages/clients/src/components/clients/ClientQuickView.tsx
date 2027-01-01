@@ -636,6 +636,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         properties: restOfEditedClient.properties ? { ...restOfEditedClient.properties } : {},
         account_manager_id: editedClientRef.current.account_manager_id === '' ? null : editedClientRef.current.account_manager_id,
       };
+      // Quick view can hold an older snapshot of settings edited on dedicated tabs.
+      delete dataToUpdate.is_tax_exempt;
+      delete dataToUpdate.tax_exemption_certificate;
+      delete dataToUpdate.billing_cycle;
       if (!savedClientRef.current) return;
       const websiteFields = clientWebsiteFieldsForSave(editedClientRef.current, savedClientRef.current);
       if (!websiteFields.changed) {

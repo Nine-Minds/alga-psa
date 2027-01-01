@@ -36,7 +36,7 @@ const onSuccess = vi.fn(async () => {});
 const onError = vi.fn();
 
 const submit = () => {
-  const { container } = render(<TaxRateCreateForm onSuccess={onSuccess} onError={onError} onCancel={vi.fn()} />);
+  const { container } = render(<TaxRateCreateForm canCreate onSuccess={onSuccess} onError={onError} onCancel={vi.fn()} />);
   fireEvent.click(screen.getByText('Pick region'));
   fireEvent.change(screen.getByLabelText('Percentage'), { target: { value: '10' } });
   fireEvent.submit(container.querySelector('form') as HTMLFormElement);

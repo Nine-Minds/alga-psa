@@ -30,7 +30,6 @@ vi.mock('../../lib/billingHelpers', () => ({
     canUpdateBilling: true, canCreateCycle: false, canUpdateClient: false, canCreateTaxRate: false,
   })),
   getTaxRatesAsync: vi.fn(async () => []),
-  setClientTemplateAsync: vi.fn(),
   getInvoiceTemplatesAsync: vi.fn(async () => []),
   getDefaultTemplateAsync: vi.fn(async () => null),
   getActiveTaxRegionsAsync: vi.fn(async () => []),
@@ -87,7 +86,7 @@ const filled = [
   { contact_name_id: 'bo', contact_email_address: null },
 ];
 
-const onSave = vi.fn();
+const onSave = vi.fn(async (patch) => patch);
 const screens = [
   {
     name: 'the client billing settings',

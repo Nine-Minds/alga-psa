@@ -14,6 +14,7 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { getClientById } from '@alga-psa/clients/actions';
 import {
   updateClient,
+  saveClientBillingConfiguration,
   uploadClientLogo,
   deleteClientLogo,
   recropClientLogo,
@@ -1164,6 +1165,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         properties: restOfEditedClient.properties ? { ...restOfEditedClient.properties } : {},
         account_manager_id: editedClientRef.current.account_manager_id === '' ? null : editedClientRef.current.account_manager_id,
       };
+      // The Tax settings and Billing schedule tabs own these fields and can
+      // commit changes while this view still holds its earlier client snapshot.
+      delete dataToUpdate.is_tax_exempt;
+      delete dataToUpdate.tax_exemption_certificate;
+      delete dataToUpdate.billing_cycle;
       const websiteFields = clientWebsiteFieldsForSave(editedClientRef.current, savedClientRef.current);
       if (!websiteFields.changed) {
         delete dataToUpdate.url;
@@ -1253,42 +1259,26 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   };
 
-  const handleInvoiceTemplateSaved = useCallback((clientId: string, templateId: string | null) => {
-    const savedClient = savedClientRef.current;
-    if (savedClient.client_id !== clientId) return;
-
-    const invoice_template_id = templateId ?? undefined;
-    savedClientRef.current = { ...savedClient, invoice_template_id };
-    setEditedClient((current) => current.client_id === clientId
-      ? { ...current, invoice_template_id }
-      : current);
-  }, []);
-
   const handleBillingConfigSave = useCallback(async (
-    updatedBillingConfig: Partial<IClient>,
-    options?: Parameters<typeof updateClient>[2],
+    patch: Parameters<typeof saveClientBillingConfiguration>[1],
+    options?: Parameters<typeof saveClientBillingConfiguration>[2],
   ) => {
-    try {
-      const updatedClient = await (options
-        ? updateClient(client.client_id, updatedBillingConfig, options)
-        : updateClient(client.client_id, updatedBillingConfig));
-      if (isClientActionError(updatedClient)) {
-        throw updatedClient;
-      }
+    const saved = await (options
+      ? saveClientBillingConfiguration(client.client_id, patch, options)
+      : saveClientBillingConfiguration(client.client_id, patch));
+    if (isClientActionError(saved)) throw saved;
 
-      const savedFields = Object.fromEntries(
-        Object.keys(updatedBillingConfig).map((key) => [key, updatedClient[key as keyof IClient]])
-      );
-      if (savedClientRef.current.client_id === client.client_id) {
-        savedClientRef.current = { ...savedClientRef.current, ...savedFields };
-      }
-      setEditedClient((current) => current.client_id === client.client_id
-        ? { ...current, ...savedFields }
-        : current);
-    } catch (error) {
-      console.error('Error updating client:', error);
-      throw error;
+    const { invoice_template_id, ...generalFields } = saved;
+    const savedFields = invoice_template_id === undefined
+      ? generalFields
+      : { ...generalFields, invoice_template_id: invoice_template_id ?? undefined };
+    if (savedClientRef.current.client_id === client.client_id) {
+      savedClientRef.current = { ...savedClientRef.current, ...savedFields };
     }
+    setEditedClient((current) => current.client_id === client.client_id
+      ? { ...current, ...savedFields }
+      : current);
+    return saved;
   }, [client.client_id]);
 
   const handleTicketAdded = (ticket: ITicket) => {
@@ -1808,7 +1798,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             <BillingConfiguration
               client={editedClient}
               onSave={handleBillingConfigSave}
-              onInvoiceTemplateSaved={handleInvoiceTemplateSaved}
               contacts={contacts}
             />
           ) : (
@@ -2122,7 +2111,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     client.client_id,
     client.client_name,
     handleBillingConfigSave,
-    handleInvoiceTemplateSaved,
     contacts,
     contactsLoaded,
     requestDetailsData,

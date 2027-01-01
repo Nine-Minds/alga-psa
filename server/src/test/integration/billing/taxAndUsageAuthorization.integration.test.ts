@@ -187,6 +187,26 @@ describe('billing mutation authorization', () => {
     expect(await recipients()).toEqual(copiesBefore);
   });
 
+  it('denies exemption edits, cadence changes and the combined Billing save outside update scope', async () => {
+    const { updateClient, saveClientBillingConfiguration } = await import('../../../../../packages/clients/src/actions/clientActions');
+    actor.grants = ['client:read', 'client:update', 'billing:read', 'billing:update'];
+    actor.updateClientScope = otherClientId;
+    const tables = ['clients', 'audit_logs', 'client_billing_settings', 'client_billing_cycles', 'recurring_service_periods', 'client_invoice_copy_recipients'];
+    const before = await snapshot(tables);
+    const copies = { invoiceCopyRecipients: [{ email: 'copies@example.com' }] };
+
+    for (const write of [
+      () => updateClient(clientId, { is_tax_exempt: true, notes: 'changed' }),
+      () => updateClient(clientId, { tax_exemption_certificate: 'Denied', notes: 'changed' }),
+      () => updateClient(clientId, { billing_cycle: 'quarterly', notes: 'changed' }),
+      () => helpers.updateClientBillingScheduleAsync({ clientId, billingCycle: 'quarterly', anchor: { dayOfMonth: 1, monthOfYear: 1 } }),
+      () => saveClientBillingConfiguration(clientId, { billing_email: 'billing@example.com', invoice_template_id: null }, copies),
+    ]) {
+      await expect(write()).resolves.toHaveProperty('permissionError');
+      expect(await snapshot(tables)).toEqual(before);
+    }
+  });
+
   it('T004 guards all client billing helpers and rejects portal grants', async () => {
     const { clientId } = await createSeatClient(db, actor.tenant);
     const templateId = randomUUID();

@@ -112,7 +112,7 @@ const client = {
 };
 
 async function renderTab(overrides: Record<string, unknown> = {}) {
-  const onSave = vi.fn().mockResolvedValue(undefined);
+  const onSave = vi.fn(async (patch) => patch);
   render(<BillingConfiguration client={{ ...client, ...overrides } as any} onSave={onSave} />);
   await waitFor(() => expect(email()).toBeTruthy());
   await waitFor(() => expect(mocks.sectionReadOnly.schedule).toBe(!mocks.canUpdateBilling));
