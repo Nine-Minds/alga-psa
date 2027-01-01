@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadProjectRowsByDecision, projectPickerProjection } from './projectListProjection';
+import { loadProjectRowsByDecision, projectPickerProjection, projectReadProjection } from './projectListProjection';
 import { projectTableClientIds, projectClientPresentation } from './projectClientPresentation';
 import type { IProject } from '@alga-psa/types';
 
@@ -27,6 +27,20 @@ describe('decision-aware project list projection', () => {
     expect(loadMasked).toHaveBeenCalledWith(['p1'], ['description']);
     expect(loadMasked).toHaveBeenCalledWith(['p2'], ['client_name']);
     expect(result.find((project) => project.project_id === 'p2')?.client_name).toBeUndefined();
+  });
+
+  it.each(['users.first_name', 'users.last_name'])('omits the combined manager when %s is hidden', (field) => {
+    const project = {
+      ...row('p1'),
+      assigned_to: 'u1',
+      assigned_user: { first_name: 'Ada', last_name: 'Example' } as IProject['assigned_user'],
+    };
+
+    const result = projectReadProjection(project, [field]);
+
+    expect(result?.assigned_to).toBe('u1');
+    expect(result).not.toHaveProperty('assigned_user');
+    expect(projectReadProjection(project, [])?.assigned_user).toEqual(project.assigned_user);
   });
 
   it('unions caller redactions with kernel decisions and uses only a masked projection', async () => {

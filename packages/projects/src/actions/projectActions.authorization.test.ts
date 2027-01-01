@@ -1595,7 +1595,7 @@ describe('project action authorization boundaries', () => {
       state.getMaskedByIds.mockImplementation(async (_trx, _tenant, _ids, redactions) => {
         const mask = coManagedProjectFamilyMask(redactions, 'project');
         if (mask.dropRow) return [];
-        const hidden = coManagedHiddenColumns(redactions, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+        const hidden = coManagedHiddenColumns(redactions, CO_MANAGED_PROJECT_COLUMNS);
         return [{ ...raw,
           project_name: mask.title ? mask.neutralTitle : raw.project_name,
           description: mask.body ? null : raw.description,

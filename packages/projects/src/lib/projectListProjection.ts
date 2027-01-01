@@ -15,14 +15,16 @@ export function projectReadProjection(project: IProject, fields: readonly string
   const mask = coManagedProjectFamilyMask(fields, 'project');
   if (!readable || mask.dropRow) return null;
 
-  const hidden = coManagedHiddenColumns(fields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+  const hidden = coManagedHiddenColumns(fields, CO_MANAGED_PROJECT_COLUMNS);
   for (const column of hidden) {
     delete (readable as unknown as Record<string, unknown>)[column];
   }
   if (hidden.has('manager_name')) {
-    delete readable.assigned_user;
     delete (readable as IProject & { assigned_to_first_name?: string }).assigned_to_first_name;
     delete (readable as IProject & { assigned_to_last_name?: string }).assigned_to_last_name;
+  }
+  if (hidden.has('assigned_to_first_name') || hidden.has('assigned_to_last_name')) {
+    delete readable.assigned_user;
   }
   if (mask.title) delete (readable as Partial<IProject>).project_name;
   if (mask.body) delete (readable as Partial<IProject>).description;
@@ -36,7 +38,7 @@ export function projectReadProjection(project: IProject, fields: readonly string
 
 export function projectRestrictedFields(keys: string[], fields: readonly string[]): string[] {
   if (fields.length === 0) return [];
-  const hidden = coManagedHiddenColumns(fields, 'projects', CO_MANAGED_PROJECT_COLUMNS);
+  const hidden = coManagedHiddenColumns(fields, CO_MANAGED_PROJECT_COLUMNS);
   const mask = coManagedProjectFamilyMask(fields, 'project');
   if (isProjectClientHidden(fields, hidden)) hidden.add('client_id');
   if (mask.title) hidden.add('project_name');

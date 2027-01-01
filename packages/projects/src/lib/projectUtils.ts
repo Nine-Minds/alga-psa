@@ -5,7 +5,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadDecider } from './projectReadAuthorization';
-import { coManagedColumnHidden, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
+import { CO_MANAGED_PROJECT_COLUMNS, coManagedHiddenColumns, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 import { Knex } from 'knex';
 
 export interface ProjectCompletionMetrics {
@@ -57,7 +57,7 @@ export const calculateProjectCompletion = withAuth(async (
     if (coManagedProjectFamilyMask(decision.redactedFields, 'project').dropRow) {
       throw new Error('Permission denied: Cannot read project');
     }
-    const budgetHidden = coManagedColumnHidden(decision.redactedFields, 'projects', 'budgeted_hours');
+    const budgetHidden = coManagedHiddenColumns(decision.redactedFields, CO_MANAGED_PROJECT_COLUMNS).has('budgeted_hours');
     const budgetRow = budgetHidden ? undefined : await scopedDb.table('projects')
       .where({ project_id: projectId })
       .select('budgeted_hours')

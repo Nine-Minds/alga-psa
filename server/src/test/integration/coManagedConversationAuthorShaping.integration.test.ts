@@ -8,11 +8,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { mapConversation } from '../../lib/co-managed/sharedConversationMapping';
+import { resolveCommentAuthor } from '@alga-psa/tickets/lib/commentAuthorResolution';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 let currentUser: any, testDb: Knex;
+let redactedFields: string[] = [];
 const admit = async (db: Knex, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) => {
-  const run = (trx: Knex.Transaction) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields: [] });
+  const run = (trx: Knex.Transaction) => work({ trx, action: _action, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields });
   return (db as any).isTransaction ? run(db as Knex.Transaction) : db.transaction(run);
 };
 vi.mock('../../../../packages/co-managed/src/sharedWork', async importOriginal => ({ ...(await importOriginal<any>()), withCoManagedSharedWork: admit }));
@@ -88,6 +91,45 @@ describe('conversation author shaping across the action boundary', () => {
     expect(byId(second, ids.user).author.referenceId).toBe(byId(first, ids.user).author.referenceId);
     const payload = JSON.stringify(first);
     for (const raw of [ownerUserId, contactId]) expect(payload).not.toContain(raw);
+  });
+
+  it('T012 applies organization-name policy independently to local and stored reference authors', async () => {
+    as(sponsor, sponsorTech);
+    const { createSharedTicketComment } = await import('@alga-psa/co-managed/sharedTicketCommentWriter');
+    const actor = { kind: 'session' as const, tenant: sponsor, userId: sponsorTech, sessionId: uuidv4() };
+    const foreign = await createSharedTicketComment(db, actor, resource, { operationId: uuidv4(), text: 'Reference attribution', audience: 'shared_it' });
+    const load = async () => (await actions()).getCoManagedTicketConversationScreenAction(resource);
+    const selected = [ids.user, ids.contact, foreign.commentId];
+    const authors = (page: any) => selected.map(id => page.items.find((item: any) => item.commentId === id).author);
+    // The stored sponsor reference is foreign to the customer. The customer-local
+    // user and contact are foreign to the sponsor and carry derived references.
+    const presentations = async () => {
+      as(sponsor, sponsorTech);
+      const localAuthors = (await load()).items.filter(item => [ids.user, ids.contact].includes(item.commentId));
+      as(owner, ownerUserId);
+      const referenceAuthor = (await load()).items.filter(item => item.commentId === foreign.commentId);
+      as(sponsor, sponsorTech);
+      return [
+        ...mapConversation(localAuthors, ticketId, { tenant: sponsor, userId: sponsorTech }),
+        ...mapConversation(referenceAuthor, ticketId, { tenant: owner, userId: ownerUserId }),
+      ].map(comment => resolveCommentAuthor(comment, { userMap: {} }).displayName);
+    };
+    const before = authors(await load());
+    expect(before.map(author => author.organizationName)).toEqual(['Owner Co', 'Owner Co', 'Sponsor MSP']);
+    expect(await presentations()).toEqual(['Dana Reyes (Owner Co)', 'Rita Requester (Owner Co)', 'Sam Tech (Sponsor MSP)']);
+    try {
+      for (const field of ['client_name', 'tenants', 'organizationName', 'tenants.client_name', 'actor_organization_name']) {
+        redactedFields = [field];
+        expect(authors(await load())).toEqual(before.map(author => ({ ...author, organizationName: null })));
+        expect(await presentations()).toEqual(['Dana Reyes', 'Rita Requester', 'Sam Tech']);
+      }
+      for (const field of ['actor_display_name', 'author']) {
+        redactedFields = [field];
+        expect(await presentations()).toEqual(['Unknown user', 'Unknown user', 'Unknown user']);
+      }
+    } finally {
+      redactedFields = [];
+    }
   });
 
   it('the owner\'s own reader keeps author ids', async () => {
