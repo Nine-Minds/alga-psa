@@ -1,99 +1,107 @@
 /* @vitest-environment jsdom */
 /**
- * alga-2026-0003109: the tag, project, board and status controls render while their lists load
- * (disabled, "Loading…") instead of popping in late; they hide only when a loaded list is empty.
+ * alga-2026-0003109, on the list-controller bar: the board, status, tag and project controls stay in
+ * the row while their lists load (disabled, "Loading…") instead of popping in late, and hide only
+ * when a loaded list is empty.
  */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
 import { ActivityType } from '@alga-psa/types';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_k: string, o: any) => o?.defaultValue ?? _k }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+  useOptionalI18n: () => null,
 }));
+vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({ AsyncClientPicker: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, ...p }: any) => <button {...p}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children }: any) => <label>{children}</label> }));
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: () => null }));
-vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  StringDateRangePicker: ({ id }: any) => <input data-testid={`date-${id}`} />,
-  parseLocalYMD: (s: string) => new Date(s),
-  formatLocalYMD: (d: Date) => d.toISOString().slice(0, 10),
-}));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => <input data-testid="client-picker" /> }));
-vi.mock('@alga-psa/ui/components/TreeSelect', () => ({
-  default: (props: any) => (
-    <button data-testid={props['data-automation-id']} disabled={!!props.disabled} data-options={props.options.length}>{props.placeholder}</button>
-  ),
-}));
-vi.mock('@alga-psa/ui/context', () => ({ useClientPickerSearch: () => ({ searchClients: vi.fn() }) }));
-vi.mock('@alga-psa/ui/components', () => ({
-  TagFilter: ({ id, disabled, triggerLabel, tags }: any) => (
-    <button data-testid={id} disabled={!!disabled} data-tags={tags.length}>{triggerLabel}</button>
-  ),
-}));
 
+import { ClientPickerSearchProvider } from '@alga-psa/ui/context';
 import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 
+beforeEach(() => window.history.replaceState(null, '', '/msp/user-activities'));
 afterEach(cleanup);
 
+const handlers = { onChange: vi.fn(), onAddress: vi.fn(), inAddress: true };
 const filters = { types: [ActivityType.TICKET, ActivityType.PROJECT_TASK] };
-const IDS = ['activities-board-filter', 'activities-ticket-status-filter', 'ticket-tag-filter', 'activities-project-filter', 'project-task-tag-filter'];
+// The list-filter keys the bar uses for each list control.
+const KEYS = ['boards', 'ticketStatuses', 'ticketTags', 'projects', 'taskTags'];
 const allLoading = { boards: true, ticketStatuses: true, ticketTags: true, projects: true, projectTaskTags: true };
 const allLoaded = { boards: false, ticketStatuses: false, ticketTags: false, projects: false, projectTaskTags: false };
+const lists = {
+  boards: [{ board_id: 'b1', board_name: 'Support' }],
+  ticketStatuses: [{ status_id: 's1', name: 'Open', board_id: 'b1' } as any],
+  ticketTags: [{ tag_id: 't1', tag_text: 'vip', tagged_type: 'ticket' } as any],
+  projects: [{ project_id: 'p1', project_name: 'Migration', is_inactive: false, phases: [] } as any],
+  projectTaskTags: [{ tag_id: 't2', tag_text: 'bug', tagged_type: 'project_task' } as any],
+};
+
+const cell = (container: HTMLElement, key: string) => container.querySelector<HTMLElement>(`[data-list-filter="${key}"]`);
+const trigger = (container: HTMLElement, key: string) => cell(container, key)?.querySelector<HTMLButtonElement>('button') ?? null;
 
 describe('ActivitiesTableFilters option loading states', () => {
-  it('while lists load: renders every control disabled with "Loading…"', () => {
-    render(<ActivitiesTableFilters filters={filters} onChange={vi.fn()} loading={allLoading} />);
-    for (const id of IDS) {
-      const el = screen.getByTestId(id) as HTMLButtonElement;
-      expect(el.disabled).toBe(true);
-      expect(el.textContent).toBe('Loading…');
+  it('while lists load: every list control is in the row, disabled, saying "Loading…"', () => {
+    const { container } = render(<ActivitiesTableFilters filters={filters} {...handlers} loading={allLoading} />);
+    for (const key of KEYS) {
+      const button = trigger(container, key);
+      expect(button, key).not.toBeNull();
+      expect(button!.disabled, key).toBe(true);
+      expect(button!.textContent, key).toContain('Loading…');
     }
   });
 
-  it('keeps client and date controls interactive while lists load', () => {
-    render(<ActivitiesTableFilters filters={filters} onChange={vi.fn()} loading={allLoading} />);
-    expect((screen.getByTestId('client-picker') as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByTestId('date-activities-due-date-range') as HTMLInputElement).disabled).toBe(false);
+  it('keeps the other controls interactive while lists load', () => {
+    const search = vi.fn(async () => ({ clients: [], total: 0 })) as any;
+    const { container } = render(
+      <ClientPickerSearchProvider value={{ searchClients: search }}>
+        <ActivitiesTableFilters filters={filters} {...handlers} loading={allLoading} />
+      </ClientPickerSearchProvider>
+    );
+    expect(cell(container, 'due')).not.toBeNull();
+    expect(container.querySelector<HTMLButtonElement>('[data-list-filter="types"] button')!.disabled).toBe(false);
   });
 
   it('a loaded empty list hides its control', () => {
-    render(<ActivitiesTableFilters filters={filters} onChange={vi.fn()} loading={allLoaded} />);
-    for (const id of IDS) expect(screen.queryByTestId(id)).toBeNull();
+    const { container } = render(<ActivitiesTableFilters filters={filters} {...handlers} loading={allLoaded} />);
+    for (const key of KEYS) expect(cell(container, key), key).toBeNull();
   });
 
   it('a loaded list with options enables its control', () => {
-    render(
-      <ActivitiesTableFilters
-        filters={filters}
-        onChange={vi.fn()}
-        loading={allLoaded}
-        boards={[{ board_id: 'b1', board_name: 'Support' }]}
-        ticketStatuses={[{ status_id: 's1', name: 'Open', board_id: 'b1' } as any]}
-        ticketTags={[{ tag_id: 't1', tag_text: 'vip', tagged_type: 'ticket' } as any]}
-        projects={[{ project_id: 'p1', project_name: 'Migration', is_inactive: false, phases: [] } as any]}
-        projectTaskTags={[{ tag_id: 't2', tag_text: 'bug', tagged_type: 'project_task' } as any]}
-      />
-    );
-    for (const id of IDS) {
-      const el = screen.getByTestId(id) as HTMLButtonElement;
-      expect(el.disabled).toBe(false);
-      expect(el.textContent).not.toBe('Loading…');
+    const { container } = render(<ActivitiesTableFilters filters={filters} {...handlers} loading={allLoaded} {...lists} />);
+    for (const key of KEYS) {
+      const button = trigger(container, key);
+      expect(button, key).not.toBeNull();
+      expect(button!.disabled, key).toBe(false);
+      expect(button!.textContent, key).not.toContain('Loading…');
     }
   });
 
-  it('lists loading independently: loaded controls are enabled while others still load', () => {
-    render(
-      <ActivitiesTableFilters
-        filters={filters}
-        onChange={vi.fn()}
-        loading={{ ...allLoaded, projects: true }}
-        boards={[{ board_id: 'b1', board_name: 'Support' }]}
-      />
+  it('lists load independently: loaded controls are enabled while another still loads', () => {
+    const { container } = render(
+      <ActivitiesTableFilters filters={filters} {...handlers} loading={{ ...allLoaded, projects: true }} {...lists} />
     );
-    expect((screen.getByTestId('activities-board-filter') as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId('activities-project-filter') as HTMLButtonElement).disabled).toBe(true);
+    expect(trigger(container, 'boards')!.disabled).toBe(false);
+    expect(trigger(container, 'projects')!.disabled).toBe(true);
+  });
+
+  it('a type that is not shown has no list controls, loading or not', () => {
+    const { container } = render(
+      <ActivitiesTableFilters filters={{ types: [ActivityType.SCHEDULE] }} {...handlers} loading={allLoading} />
+    );
+    for (const key of KEYS) expect(cell(container, key), key).toBeNull();
+  });
+
+  it('a saved choice stays in the value while its list loads', () => {
+    window.history.replaceState(null, '', '/msp/user-activities');
+    const { container } = render(
+      <ActivitiesTableFilters filters={{ ...filters, ticketBoardIds: ['b1'] } as any} {...handlers} loading={allLoading} />
+    );
+    expect(new URLSearchParams(window.location.search).getAll('boards').join()).toContain('b1');
+    expect(trigger(container, 'boards')!.disabled).toBe(true);
   });
 });
