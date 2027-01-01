@@ -189,6 +189,7 @@ const BILLING_DETAIL_LABELS = {
   catalog_information: 'manufacturer, vendor, barcode and license information',
   record_links: 'some links to other records',
   unmatched_prices: 'amounts that match nothing in their template',
+  signed_content: 'intact signed quote content',
   ...LEFT_OUT_RECORD_LABELS,
 } as const;
 export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
