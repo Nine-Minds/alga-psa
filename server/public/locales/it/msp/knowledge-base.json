@@ -67,6 +67,7 @@
       "notHelpful": "Non utile"
     },
     "actions": {
+      "open": "Apri",
       "edit": "Modifica",
       "submitForReview": "Invia per la revisione",
       "publish": "Pubblica",
@@ -139,16 +140,14 @@
       "submitForReview": "Invia per la revisione",
       "publish": "Pubblica",
       "archive": "Archivia",
-      "saveMetadata": "Salva metadati",
       "delete": "Elimina definitivamente"
     },
     "feedback": {
       "permissionDenied": "Autorizzazione negata",
       "notFound": "Articolo non trovato",
       "loadError": "Impossibile caricare l'articolo",
-      "noChanges": "Nessuna modifica da salvare",
       "saveError": "Impossibile salvare l'articolo",
-      "saveSuccess": "Metadati dell'articolo salvati",
+      "saveSuccess": "Articolo salvato",
       "publishError": "Impossibile pubblicare l'articolo",
       "publishSuccess": "Articolo pubblicato",
       "statusChangeError": "Impossibile modificare lo stato dell'articolo",
@@ -158,7 +157,9 @@
       "deleteSuccess": "Articolo eliminato definitivamente",
       "snapshotSyncFailed": "Sincronizzazione dello snapshot non riuscita",
       "contentSaveSuccess": "Contenuto dell'articolo salvato",
-      "contentSaveError": "Impossibile salvare il contenuto dell'articolo"
+      "contentSaveError": "Impossibile salvare il contenuto dell'articolo",
+      "contentConflict": "Un’altra persona ha salvato una versione più recente di questo articolo. Il testo è conservato nell’editor e non è stato salvato.",
+      "contentNotSyncedYet": "Le ultime modifiche non sono ancora state salvate. Riprova quando la connessione sarà ripristinata."
     },
     "badges": {
       "reviewOverdue": "Revisione scaduta"
@@ -202,6 +203,11 @@
         "title": "Archivia articolo"
       }
     }
+  },
+  "reader": {
+    "details": "Dettagli",
+    "reviewCycleDays": "{{days}} giorni",
+    "noTags": "Nessun tag"
   },
   "filters": {
     "title": "Filtri",

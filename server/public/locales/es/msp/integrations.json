@@ -752,6 +752,8 @@
           "reviewQueue": "{{count}} identidades esperan una decisión.",
           "reviewQueueAtLeast": "Al menos {{count}} identidades esperan una decisión.",
           "reviewQueueDetail": "Dos o más contactos comparten un correo de Microsoft, así que no les pasa nada hasta que usted elija.",
+          "reviewQueueDetailConflict": "Su correo ya pertenece a un contacto de otro cliente, así que se omitieron y no se vinculó ni creó nada. Revise cada uno y luego descártelo.",
+          "reviewQueueDetailMixed": "Algunas comparten un correo de Microsoft con varios contactos. Otras usan un correo que ya pertenece a un contacto de otro cliente. No se hará nada con ellas hasta que usted decida.",
           "reviewQueueOne": "{{count}} identidad espera una decisión.",
           "scheduleNotApplied": "La sincronización automática está activada, pero la programación nunca se aplicó.",
           "scheduleNotAppliedDetail": "Hasta entonces no se ejecutará nada solo. Guarde la programación de nuevo para reintentarlo.",
@@ -988,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "El correo ya pertenece a un contacto de otro cliente (o sin cliente), por lo que la sincronización no lo vinculará. Estos pasan a la cola de revisión.",
+            "label": "El correo pertenece a otro cliente"
+          },
+          "dismissed": {
+            "description": "El correo pertenece a un contacto de otro cliente y el elemento de revisión ya se descartó. La sincronización los omite y no pone nada en cola.",
+            "label": "Descartados antes"
+          },
           "create": {
             "description": "Ningún contacto de este cliente coincide con el correo, así que se crearía uno.",
             "label": "Contactos nuevos"
@@ -1062,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} plazas co-gestionadas heredadas sin vínculo marcadas para revisión manual (sin cambios)"
         },
         "outcomes": {
+          "emailOwnedBadge": "Correo en otro cliente",
           "joins": {
             "label": "Altas y retornos",
             "description": "Nuevos contactos creados, contactos existentes vinculados o contactos inactivos reactivados en este cliente.",
@@ -1095,6 +1106,10 @@
           "unchanged": {
             "label": "Sin cambios",
             "description": "Ya vinculados a este cliente sin cambios sincronizados."
+          },
+          "dismissed": {
+            "label": "Descartados antes",
+            "description": "El correo pertenece a un contacto de otro cliente y un operador ya descartó el elemento de revisión. La sincronización los omite y no pone nada en cola."
           },
           "ambiguous": {
             "label": "Requiere decisión",
@@ -1169,7 +1184,18 @@
         },
         "loading": "Cargando cola…",
         "noEmailIdentity": "Sin identidad de correo",
+        "owner": {
+          "additionalNote": "La dirección es un correo adicional de ese contacto.",
+          "at": "Pertenece a {{name}} en {{client}}",
+          "hidden": "Pertenece a un contacto de otro cliente que no puede ver.",
+          "inactiveNote": "Ese contacto está inactivo.",
+          "noClient": "Pertenece a {{name}} (sin cliente)"
+        },
         "queuedAt": "{{identity}} · en cola {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "El correo pertenece a otro cliente",
+          "multipleEmailMatches": "Varios contactos coinciden"
+        },
         "scopedToMappedClient": "Las opciones de contacto existente están limitadas a este cliente asignado.",
         "success": {
           "dismissed": "{{identity}} descartado. No volverá en la próxima sincronización.",
@@ -1187,10 +1213,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflictos de propiedad ({{count}})",
           "access": "Acceso pendiente ({{count}})",
+          "emailOwned": "Correo en otro cliente ({{count}})",
           "incomplete": "Conciliaciones incompletas ({{count}})",
           "matches": "Coincidencias de contacto ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "La sincronización omitió a estos usuarios porque su correo ya pertenece a un contacto de otro cliente o sin cliente. No se creó ni vinculó nada. Descarte cada elemento cuando lo haya resuelto; un elemento descartado no vuelve a aparecer.",
+            "title": "Correo de otro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflictos de propiedad ({{count}})",
             "description": "Estos usuarios coincidieron con reglas de más de un cliente. La propiedad existente se mantiene sin cambios hasta actualizar las reglas o pertenencias."
@@ -1647,6 +1678,8 @@
             "match": "coincidencia"
           },
           "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}, omitidos {{skipped}}",
+          "summaryConflict": "Omitidos, el correo pertenece a otro cliente: {{count}}",
+          "summaryDismissed": "Omitidos, ya descartados en la cola de revisión: {{count}}",
           "summaryFailed": "Contactos con errores: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
@@ -2477,13 +2510,16 @@
         "callbackUri": "URI de devolución de llamada del buzón",
         "complete": {
           "consentDone": "Aprobado por su administrador de Microsoft 365. Ahora puede conectar un buzón.",
+          "consentDoneCalendar": "Aprobado por su administrador de Microsoft 365. Ya puede conectar un buzón o un calendario.",
           "consentPending": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones.",
+          "consentPendingCalendar": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones y los calendarios.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft está listo",
           "waiting": "Esperando la aprobación del administrador"
         },
         "consent": {
           "confirmedDescription": "La aplicación de Microsoft está lista para autorizar el buzón.",
+          "confirmedDescriptionCalendar": "La aplicación de Microsoft está lista para la autorización de buzones y calendarios.",
           "confirmedTitle": "Consentimiento de administrador confirmado",
           "url": "URL de consentimiento de administrador",
           "urlLabel": "URL de consentimiento",
@@ -2491,6 +2527,7 @@
         },
         "copied": "Se copió {{label}}",
         "description": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones por separado.",
+        "descriptionCalendar": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones y los calendarios por separado.",
         "errors": {
           "automated": "No se pudo iniciar la creación automatizada de la aplicación de Microsoft.",
           "generic": "No se completó la configuración del correo electrónico de Microsoft.",
@@ -2551,6 +2588,11 @@
           "description": "Conecte Microsoft 365 con la aplicación proporcionada por AlgaPSA. No es necesario registrar una aplicación de Entra.",
           "readyDescription": "La aplicación de Microsoft está aprobada y lista para iniciar sesión en el buzón.",
           "connectAction": "Conectar un buzón →",
+          "suppliedTitle": "Microsoft está listo para conectarse",
+          "suppliedReadyDescriptionCalendar": "La aplicación de Microsoft que suministra AlgaPSA está aprobada. Puede conectar buzones y calendarios de Outlook con ella.",
+          "connectCalendarAction": "Conectar un calendario →",
+          "approveCalendarAction": "Aprobar el acceso al calendario",
+          "approveCalendarHint": "Use «Aprobar el acceso al calendario» si su administrador de Microsoft aprobó esta aplicación antes de que se incluyera el calendario.",
           "unavailableTitle": "Las credenciales de Microsoft de la plataforma no están disponibles",
           "unavailableDescription": "Esta implementación requiere una aplicación mantenida por su organización. Use la configuración avanzada que aparece a continuación para agregar una."
         },
@@ -5449,6 +5491,14 @@
         },
         "connectNeedsAttention": "La autorización de Xero se ha completado, pero la conexión aún requiere atención. La sincronización sigue en pausa.",
         "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura.",
+        "invoiceNumbering": {
+          "label": "Dejar que Xero asigne los números de factura",
+          "hint": "Las facturas nuevas toman el siguiente número de esta organización de Xero. Hasta que se exporta una factura, muestra un número provisional y no se puede enviar al cliente. Las facturas que ya están en Xero conservan sus números.",
+          "prefixHint": "Los números provisionales provienen de configuración de facturación → Numeración. Use un prefijo que Xero nunca utilice, para que un número provisional no choque con un número asignado por Xero.",
+          "enabledMessage": "Las facturas que se finalicen a partir de ahora tomarán su número de Xero.",
+          "disabledMessage": "Las facturas que se finalicen a partir de ahora conservarán el número que asigna Alga.",
+          "error": "No se pudo actualizar el modo de numeración de facturas."
+        },
         "ownApp": {
           "description": "AlgaPSA se conecta mediante una aplicación de Xero que pertenece a su empresa. Configúrela una vez y haga clic en “Conectar Xero”.",
           "stepsTitle": "Configure su aplicación de Xero",

@@ -26,8 +26,7 @@ const actionMocks = vi.hoisted(() => ({
   getActiveClientLocationsForBilling: vi.fn(),
   getContactsForPicker: vi.fn(),
   getDefaultBillingSettings: vi.fn(),
-  updateQuoteItem: vi.fn(),
-  addQuoteItem: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
@@ -42,8 +41,9 @@ vi.mock('../../../actions/quoteActions', () => ({
   getQuote: (...args: unknown[]) => actionMocks.getQuote(...args),
   getQuoteApprovalSettings: (...args: unknown[]) => actionMocks.getQuoteApprovalSettings(...args),
   listQuotes: (...args: unknown[]) => actionMocks.listQuotes(...args),
-  updateQuoteItem: (...args: unknown[]) => actionMocks.updateQuoteItem(...args),
-  addQuoteItem: (...args: unknown[]) => actionMocks.addQuoteItem(...args),
+  saveQuoteWithItems: (...args: unknown[]) => actionMocks.saveQuoteWithItems(...args),
+  updateQuoteItem: vi.fn(),
+  addQuoteItem: vi.fn(),
   approveQuote: vi.fn(),
   convertQuoteToContract: vi.fn(),
   convertQuoteToInvoice: vi.fn(),
@@ -159,8 +159,8 @@ const EXISTING_QUOTE = {
   ],
 };
 
-const lastSavedItems = (id: string) =>
-  actionMocks.updateQuoteItem.mock.calls.find((call) => call[0] === id)?.[1] as Record<string, unknown>;
+const lastSavedItems = (id: string) => (actionMocks.saveQuoteWithItems.mock.calls[0][1].items as Array<Record<string, unknown>>)
+  .find((item) => item.quote_item_id === id)!;
 
 describe('QuoteForm product-description payload (alga-2026-0002804)', () => {
   beforeEach(() => {
@@ -175,8 +175,7 @@ describe('QuoteForm product-description payload (alga-2026-0002804)', () => {
     actionMocks.listQuotes.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 200, totalPages: 0 });
     actionMocks.getQuote.mockResolvedValue(EXISTING_QUOTE);
     actionMocks.updateQuote.mockResolvedValue({ ...EXISTING_QUOTE });
-    actionMocks.updateQuoteItem.mockImplementation(async (id: string) =>
-      EXISTING_QUOTE.quote_items.find((row: Record<string, unknown>) => row.quote_item_id === id));
+    actionMocks.saveQuoteWithItems.mockResolvedValue({ ...EXISTING_QUOTE });
   });
   afterEach(() => cleanup());
 
@@ -187,7 +186,7 @@ describe('QuoteForm product-description payload (alga-2026-0002804)', () => {
     await act(async () => {
       (document.getElementById('quote-form-save') as HTMLButtonElement).click();
     });
-    await waitFor(() => expect(actionMocks.updateQuoteItem).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1));
   };
 
   it('sends catalog_description only for the dirty line; an untouched line omits the key', async () => {

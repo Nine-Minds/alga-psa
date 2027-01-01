@@ -51,7 +51,12 @@ import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
 import { ITicket, ITicketWithDetails } from 'server/src/interfaces/ticket.interfaces';
 import type { IUserWithRoles as TicketServiceUser } from '@alga-psa/types';
-import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import {
+  assertTicketDestinationAllowed,
+  authorizeTicketRecordAccess,
+  authorizeTicketRecordAccessConcealed,
+  type TicketDestinationPatch,
+} from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { IDocument } from 'server/src/interfaces/document.interface';
 import { ITicketMaterial } from 'server/src/interfaces/material.interfaces';
 import { TICKET_ORIGINS, type IExternalEntityLink } from '@alga-psa/types';
@@ -286,6 +291,16 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
   }
 
   return { suppressContactNotifications, suppressInternalNotifications };
+}
+
+/** A destination outside the caller's scope is a 403; a linked record of another client is a 400 on its field. */
+function mapTicketDestinationError(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+  if (error.name === 'TicketDestinationOwnershipError') {
+    const { field, message } = error as Error & { field: string };
+    return new ValidationError('Validation failed', [{ path: [field], message }]);
+  }
+  return error.message.startsWith('Permission denied') ? new ForbiddenError(error.message) : error;
 }
 
 /** The team rule's refusals, as the API reports them: a missing lead is the caller's input, not a fault. */
@@ -2344,8 +2359,11 @@ export class TicketService extends BaseService<ITicket> {
       // takes the same row lock as watcher writes (TicketWatcherService).
       const currentTicketQuery = tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id });
       // A caller-supplied authorization hook also needs the lock, so the decision is made
-      // against the exact row the write will modify.
-      if ((data as any).attributes !== undefined || options.authorize) {
+      // against the exact row the write will modify; so does a placement change, whose
+      // destination and linked records are judged against that row.
+      const placesTicket = ['client_id', 'contact_name_id', 'location_id', 'billing_profile_id']
+        .some((field) => (data as Record<string, unknown>)[field] !== undefined);
+      if ((data as any).attributes !== undefined || options.authorize || placesTicket) {
         currentTicketQuery.forUpdate();
       }
       const currentTicket = await currentTicketQuery.first();
@@ -2366,6 +2384,13 @@ export class TicketService extends BaseService<ITicket> {
       } catch (error) {
         throwTicketContactGroupApiError(error);
       }
+      const clearedPlacement = await assertTicketDestinationAllowed({
+        trx,
+        tenant: context.tenant,
+        user: subjectFromServiceContext(context),
+        current: currentTicket as any,
+        proposed: data as TicketDestinationPatch,
+      }).catch((error) => { throw mapTicketDestinationError(error); });
 
       if (enteredAt !== undefined) {
         // Preserve the chronology enforced when historical comments and closes are created.
@@ -2384,6 +2409,7 @@ export class TicketService extends BaseService<ITicket> {
       const teamWasSupplied = data.assigned_team_id !== undefined;
       const nextTeamId = data.assigned_team_id ?? null;
       const cleanedData = { ...data };
+      Object.assign(cleanedData, clearedPlacement);
       delete cleanedData.assigned_team_id;
       Object.keys(cleanedData).forEach(key => {
         if ((cleanedData as any)[key] === undefined) {
@@ -4274,6 +4300,10 @@ export class TicketService extends BaseService<ITicket> {
       case 'reopen_unavailable':
         throw new ConflictError(
           'The master cannot be reopened because no open ticket status is configured.',
+        );
+      case 'master_closed_state_mismatch':
+        throw new ConflictError(
+          'The existing bundle master and the ticket chosen as the new master must both be open or both be closed.',
         );
     }
   }

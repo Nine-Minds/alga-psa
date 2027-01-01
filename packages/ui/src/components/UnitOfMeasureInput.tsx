@@ -165,11 +165,11 @@ export function UnitOfMeasureInput({
     } finally { setIsSaving(false); }
   };
 
-  return <div className={`flex flex-col gap-2 ${className}`}>
+  return <div className={`flex flex-col gap-toolbar ${className}`}>
     <CustomSelect id={baseId} options={options} value={selectedValue} onValueChange={handleSelect}
       placeholder={placeholder ?? t('unitOfMeasure.selectPlaceholder', { defaultValue: 'Select a unit' })}
       disabled={disabled || isSaving} required={required} allowClear={allowClear} />
-    {isCustom && <div className="flex gap-2">
+    {isCustom && <div className="flex gap-toolbar">
       <Input id={`${baseId}-custom`} value={customLabel} onChange={(event) => setCustomLabel(event.target.value)}
         placeholder={t('unitOfMeasure.customPlaceholder', { defaultValue: 'Name this unit' })} disabled={disabled || isSaving} />
       <Button id={`${baseId}-register`} type="button" onClick={saveCustom} disabled={!customLabel.trim() || isSaving}>

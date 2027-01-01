@@ -14,7 +14,6 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { McpAgentCreateGate } from '@enterprise/components/service-principals/McpAgentCreateGate';
-import ConnectedClientsCard from './ConnectedClientsCard';
 import AllowedDownloadHostsCard from './AllowedDownloadHostsCard';
 import McpEventsCard from './McpEventsCard';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -125,9 +124,6 @@ export default function McpServerSettings() {
   const [busy, setBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
-  // Bumped by either card that changes MCP event subscriptions, so the other one reloads.
-  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
-  const handleSubscriptionsChanged = useCallback(() => setSubscriptionsVersion((version) => version + 1), []);
 
   // Add-IdP form
   const [idpForm, setIdpForm] = useState({ kind: 'microsoft', entraTenantId: '', issuer: '', jwksUri: '', audience: '', subjectClaim: '' });
@@ -434,7 +430,7 @@ export default function McpServerSettings() {
       kind: 'text',
       keep: 2,
       render: (_v, p) => (
-        <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
+        <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
       ),
     },
     {
@@ -475,7 +471,7 @@ export default function McpServerSettings() {
       kind: 'identifier',
       keep: 2,
       render: (_v, a) => (
-        <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
+        <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
       ),
     },
     {
@@ -536,7 +532,7 @@ export default function McpServerSettings() {
       dataIndex: 'tool',
       kind: 'name',
       keep: 1,
-      render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
     },
     {
       title: t('mcpServer.audit.table.result', { defaultValue: 'Result' }),
@@ -561,7 +557,7 @@ export default function McpServerSettings() {
       kind: 'number',
       keep: 3,
       sortable: false,
-      render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,
     },
   ];
 
@@ -875,17 +871,7 @@ export default function McpServerSettings() {
           </SettingsSection>
         )}
 
-        {/* Connected MCP clients (interactive OAuth — Alga as Authorization Server) */}
-        <ConnectedClientsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
-        <McpEventsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
+        <McpEventsCard onEditionGate={setEditionGate} />
         <AllowedDownloadHostsCard />
       </SettingsSections>
 

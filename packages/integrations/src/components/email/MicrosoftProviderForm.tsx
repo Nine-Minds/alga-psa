@@ -33,6 +33,7 @@ import {
   getErrorMessage,
   isActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
 import type {
   MicrosoftEmailIssuerChoice,
@@ -491,8 +492,8 @@ export function MicrosoftProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
               {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email address' })}</li>}
             </ul>
@@ -606,7 +607,7 @@ export function MicrosoftProviderForm({
             ) : issuerOptionsError ? (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>{issuerOptionsError}</div>
                     <Button
                       id="retry-microsoft-issuer-options-button"
@@ -633,9 +634,8 @@ export function MicrosoftProviderForm({
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id="microsoft-issuer-managed-radio"
-                      type="radio"
                       name="microsoft-issuer"
                       checked={selectedIssuer?.kind === 'managed'}
                       onChange={() => setSelectedIssuer({ kind: 'managed', clientId: issuerOptions.managed!.clientId })}
@@ -667,9 +667,8 @@ export function MicrosoftProviderForm({
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id={`microsoft-issuer-profile-radio-${option.profileId}`}
-                      type="radio"
                       name="microsoft-issuer"
                       checked={selectedIssuer?.kind === 'profile' && selectedIssuer.profileId === option.profileId}
                       onChange={() =>
@@ -679,7 +678,7 @@ export function MicrosoftProviderForm({
                     />
                     <div className="min-w-0 space-y-title">
                       <div className="text-sm font-medium">{option.label}</div>
-                      <p className="break-all font-mono text-xs text-muted-foreground">{option.clientId}</p>
+                      <p className="break-all font-identifier text-xs text-muted-foreground">{option.clientId}</p>
                     </div>
                   </button>
                 ))}
@@ -687,7 +686,7 @@ export function MicrosoftProviderForm({
             ) : (
               <Alert variant="warning">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>
                       {ownAppPendingConsent
                         ? t('forms.microsoft.issuer.pendingConsentEmpty', { defaultValue: 'Your Microsoft app is waiting for Microsoft 365 administrator approval. Once it is approved in Providers, come back to sign in.' })
@@ -775,7 +774,7 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="mr-toolbar h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
           </SettingsRow>

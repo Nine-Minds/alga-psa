@@ -43,7 +43,7 @@ export const ACCEPTABLE_AREAS = {
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
   ticket_conversations: { label: 'Named ticket conversations', tables: [
     'conversations', 'email_conversation_channels', 'email_conversation_correspondents', 'email_conversation_send_operations',
-    'email_conversation_outbound_routes'] },
+    'email_conversation_outbound_routes', 'email_conversation_inbound_receipts', 'email_conversation_follow_ups'] },
   // No table: only a records-only export declares it. With files, a tenant-owner package carries them as protected files.
   ticket_conversation_files: { label: 'Files in named ticket conversations', tables: [] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
@@ -189,6 +189,7 @@ const BILLING_DETAIL_LABELS = {
   catalog_information: 'manufacturer, vendor, barcode and license information',
   record_links: 'some links to other records',
   unmatched_prices: 'amounts that match nothing in their template',
+  signed_content: 'intact signed quote content',
   ...LEFT_OUT_RECORD_LABELS,
 } as const;
 export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
@@ -228,6 +229,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   document_template: 'document template they were made from',
   shared_audience: 'sharing with the client’s IT (these documents arrive visible to your team only)',
   service_request: 'service request condition',
+  invoice_numbering: 'who assigned the invoice number (a number still waiting for Xero arrives as a normal invoice number, with the provisional number it had)',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

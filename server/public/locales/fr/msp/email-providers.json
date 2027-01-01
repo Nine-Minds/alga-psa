@@ -1221,6 +1221,10 @@
       "reply_outside_sender_audience": "Réponse hors de l'audience de la notification",
       "reply_to_named_conversation": "Réponse à une conversation nommée",
       "conversation_reply_unserved": "Traitement des réponses aux conversations indisponible",
+      "conversation_reply_evidence_invalid": "Impossible d'associer de façon sûre la réponse à une conversation",
+      "conversation_reply_sender_unauthenticated": "Expéditeur de la réponse à une conversation non authentifié",
+      "conversation_reply_identity_conflict": "La réponse à une conversation est en conflit avec un message déjà accepté",
+      "conversation_reply_follow_up_unavailable": "Ticket de suivi indisponible",
       "co_managed_token_refused": "Lien de réponse de cogestion refusé",
       "co_managed_token_unserved": "Fil de cogestion non accepté ici",
       "co_managed_sender_unauthenticated": "Expéditeur de cogestion non vérifié"

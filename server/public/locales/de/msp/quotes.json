@@ -390,7 +390,8 @@
       "customLayout": "Benutzerdefiniert",
       "tenantDefault": "Mandanten-Standard",
       "changeLayout": "Ändern",
-      "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu."
+      "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu.",
+      "hidden": "Ausgeblendet"
     },
     "sectionTitles": {
       "title": "Abschnittstitel für gruppierte Angebote",
@@ -557,10 +558,12 @@
         "viewed": "Angesehen",
         "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
+    },
+    "banners": {
+      "convertedTitle": "Angebot konvertiert"
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",
@@ -598,7 +601,8 @@
       "taxable": "Steuerpflichtig",
       "ungroupedItems": "Nicht gruppierte Elemente",
       "itemCount_one": "{{count}} Artikel",
-      "itemCount_other": "{{count}} Artikel"
+      "itemCount_other": "{{count}} Artikel",
+      "hidden": "Ausgeblendet"
     },
     "placeholders": {
       "phaseSection": "z.B. Entdeckung, Einführung, fortlaufend",
@@ -973,6 +977,7 @@
       "formInvalid": "Das Angebotsformular enthält ungültige Werte. Bitte prüfen Sie es und versuchen Sie es erneut.",
       "notFoundRefresh": "Angebot nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "itemNotFoundRefresh": "Angebotsposition nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "linesChangedRefresh": "Die Angebotspositionen wurden seit dem Laden dieses Angebots geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "templateNotFoundRefresh": "Angebotsvorlage nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "invalidValue": "Einer der ausgewählten Angebotswerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Das ausgewählte Angebot, der Kunde, Kontakt oder Dienst existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -982,7 +987,11 @@
       "missingFieldNamed": "Erforderliches Angebotsfeld fehlt: {{field}}.",
       "templateCannotBeAccepted": "Angebotsvorlagen können nicht als angenommen markiert werden",
       "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden",
-      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll."
+      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll.",
+      "hiddenPriceNotEditable": "Ein Preis oder Kostenwert in diesem Angebot ist für Sie ausgeblendet und kann daher nicht geändert werden. Laden Sie die Seite neu und speichern Sie erneut.",
+      "hiddenPriceTemplateUnmatched": "Einige Preise oder Kosten dieser Vorlage sind für Sie ausgeblendet, und diese Positionen lassen sich ihr nicht zuordnen. Laden Sie die Seite neu und wählen Sie die Vorlage erneut aus. Falls das Problem bleibt, bitten Sie jemanden mit Einsicht, das Angebot zu erstellen.",
+      "templateLinesMismatch": "Diese Positionen passen nicht mehr zur Vorlage. Laden Sie die Seite neu und wählen Sie die Vorlage erneut aus.",
+      "hiddenPriceCurrency": "Die Preise dieser Vorlage sind für Sie ausgeblendet und können daher nicht in diese Währung übernommen werden. Verwenden Sie die Währung der Vorlage oder bitten Sie jemanden mit Einsicht in die Preise, das Angebot zu erstellen."
     },
     "emailLinkReview": {
       "invalidLifetime": "Die Link-Gültigkeit muss eine ganze Zahl von Stunden zwischen 24 und 2160 sein"

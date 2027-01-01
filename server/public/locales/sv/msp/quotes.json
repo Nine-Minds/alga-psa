@@ -390,7 +390,8 @@
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
       "changeLayout": "Ändra",
-      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan."
+      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan.",
+      "hidden": "Dold"
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",
@@ -557,10 +558,12 @@
         "viewed": "Visad",
         "contractDeleted": "Konverterat avtal borttaget"
       }
+    },
+    "banners": {
+      "convertedTitle": "Offert konverterad"
     }
   },
   "quoteLineItems": {
-    "title": "Rader",
     "actions": {
       "addDiscount": "Lägg till rabatt",
       "collapse": "Fäll ihop",
@@ -598,7 +601,8 @@
       "taxable": "Skattepliktig",
       "ungroupedItems": "Ogrupperade rader",
       "itemCount_one": "{{count}} rad",
-      "itemCount_other": "{{count}} rader"
+      "itemCount_other": "{{count}} rader",
+      "hidden": "Dold"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",
@@ -973,6 +977,7 @@
       "formInvalid": "Offertformuläret innehåller ogiltiga värden. Granska formuläret och försök igen.",
       "notFoundRefresh": "Offerten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "itemNotFoundRefresh": "Offertraden hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
+      "linesChangedRefresh": "Offertraderna har ändrats sedan offerten lästes in. Ladda om sidan och försök igen.",
       "templateNotFoundRefresh": "Offertmallen hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "invalidValue": "Ett av de valda offertvärdena är ogiltigt. Ladda om sidan och försök igen.",
       "referenceMissing": "Den valda offerten, kunden, kontakten eller tjänsten finns inte längre. Ladda om sidan och försök igen.",
@@ -982,7 +987,11 @@
       "missingFieldNamed": "Ett obligatoriskt offertfält saknas: {{field}}.",
       "templateCannotBeAccepted": "Offertmallar kan inte markeras som accepterade",
       "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade",
-      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "hiddenPriceNotEditable": "Ett pris eller en kostnad i den här offerten är dold för dig och kan därför inte ändras. Uppdatera sidan och spara igen.",
+      "hiddenPriceTemplateUnmatched": "Vissa priser eller kostnader i den här mallen är dolda för dig, och raderna kan inte matchas mot den. Uppdatera sidan och välj mallen igen. Om det fortsätter, be någon som kan se dem att skapa offerten.",
+      "templateLinesMismatch": "Raderna stämmer inte längre med mallen. Uppdatera sidan och välj mallen igen.",
+      "hiddenPriceCurrency": "Priserna i den här mallen är dolda för dig och kan därför inte kopieras till den här valutan. Använd mallens valuta eller be någon som kan se priserna att skapa offerten."
     },
     "emailLinkReview": {
       "invalidLifetime": "Länkens giltighetstid måste vara ett heltal timmar mellan 24 och 2160"

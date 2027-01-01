@@ -11,7 +11,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Settings, Trash2, CheckCircle, Clock, XCircle, RefreshCw, AlertTriangle } from 'lucide-react';
 import { GoogleCalendarProviderForm } from './GoogleCalendarProviderForm';
-import { MicrosoftCalendarProviderForm } from './MicrosoftCalendarProviderForm';
+import { MicrosoftCalendarProviderForm, type GetMicrosoftAdminConsentUrl } from './MicrosoftCalendarProviderForm';
 import { getCalendarProviders, deleteCalendarProvider, syncCalendarProvider } from '../../actions';
 import { CalendarProviderConfig } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
@@ -27,12 +27,18 @@ import {
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 type SyncFeedbackMap = Record<string, { variant: 'success' | 'error'; message: string }>;
 
 type ProviderType = 'google' | 'microsoft';
 
-export function CalendarIntegrationsSettings() {
+export interface CalendarIntegrationsSettingsProps {
+  /** Host-supplied admin-consent link action; the link is hidden when omitted. */
+  getMicrosoftAdminConsentUrl?: GetMicrosoftAdminConsentUrl;
+}
+
+export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: CalendarIntegrationsSettingsProps = {}) {
   const tenant = useTenant();
   const { toast } = useToast();
   const { t } = useTranslation('msp/calendar');
@@ -276,7 +282,7 @@ export function CalendarIntegrationsSettings() {
 
         <div className="text-sm text-muted-foreground">
           <span className="block font-semibold">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro tip' })}</span>
-          {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium">@alga</code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
+          {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <Code boxed className="text-xs font-medium">@alga</Code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
         </div>
 
         {providers.length === 0 && (
@@ -405,7 +411,7 @@ export function CalendarIntegrationsSettings() {
                 disabled={syncingProviderId === provider.id}
               >
                 <RefreshCw
-                  className={`mr-2 h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
+                  className={`mr-toolbar h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
                 />
                 {syncingProviderId === provider.id
                   ? t('calendar.integrations.actions.syncing', { defaultValue: 'Syncing…' })
@@ -417,7 +423,7 @@ export function CalendarIntegrationsSettings() {
                 size="sm"
                 onClick={() => handleEditProvider(provider)}
               >
-                <Settings className="mr-2 h-4 w-4" />
+                <Settings className="mr-toolbar h-4 w-4" />
                 {t('calendar.integrations.actions.edit', { defaultValue: 'Edit' })}
               </Button>
               <Button
@@ -426,7 +432,7 @@ export function CalendarIntegrationsSettings() {
                 size="sm"
                 onClick={() => openDeleteDialog(provider)}
               >
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="mr-toolbar h-4 w-4" />
                 {t('calendar.integrations.actions.delete', { defaultValue: 'Delete' })}
               </Button>
             </SettingsRow>
@@ -453,6 +459,7 @@ export function CalendarIntegrationsSettings() {
           {providerType === 'microsoft' && (
             <MicrosoftCalendarProviderForm
               tenant={tenant}
+              getAdminConsentUrl={getMicrosoftAdminConsentUrl}
               onSuccess={handleFormSuccess}
               onCancel={closeAddDialog}
             />
@@ -480,6 +487,7 @@ export function CalendarIntegrationsSettings() {
           {selectedProvider && providerType === 'microsoft' && (
             <MicrosoftCalendarProviderForm
               tenant={tenant}
+              getAdminConsentUrl={getMicrosoftAdminConsentUrl}
               provider={selectedProvider}
               onSuccess={handleFormSuccess}
               onCancel={closeEditDialog}

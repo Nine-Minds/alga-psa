@@ -1,6 +1,7 @@
 import { useAssetSurfaceControls } from '../context/AssetSurfaceAccessContext';
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { assetListHref, withReturnFilters } from '../lib/returnFilters';
 import { useSWRConfig } from 'swr';
 import Link from 'next/link';
 import {
@@ -58,6 +59,8 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
   useEffect(() => { void hasRemoteAccessLinks().then((result) => setHasTemplateLinks(result === true)).catch(() => setHasTemplateLinks(false)); }, []);
   const { t } = useTranslation('msp/assets');
   const router = useRouter();
+  // The list's state, as the link to this record carried it; handed on to the edit page and back to the list.
+  const returnFilters = useSearchParams()?.get('returnFilters') ?? null;
   const [isTicketDialogOpen, setIsTicketDialogOpen] = useState(false);
   const [isPrintLabelOpen, setIsPrintLabelOpen] = useState(false);
   const [isRebootDialogOpen, setIsRebootDialogOpen] = useState(false);
@@ -121,7 +124,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
           return;
         }
         resetDeleteState();
-        router.push('/msp/assets');
+        router.push(assetListHref(returnFilters));
       } catch (err) {
         console.error('Failed to delete asset:', err);
         setDeleteValidation({
@@ -137,7 +140,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
         setIsDeleteProcessing(false);
       }
     });
-  }, [asset.asset_id, resetDeleteState, router, t]);
+  }, [asset.asset_id, resetDeleteState, returnFilters, router, t]);
 
   const client = asset.client;
   const secondary: PageAction[] = [
@@ -182,7 +185,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
       id: 'edit-asset-action',
       label: t('assetDetailHeader.actions.editAsset', { defaultValue: 'Edit asset' }),
       icon: Edit,
-      onSelect: () => (onEdit ? onEdit() : router.push(`/msp/assets/${asset.asset_id}/edit`)),
+      onSelect: () => (onEdit ? onEdit() : router.push(withReturnFilters(`/msp/assets/${asset.asset_id}/edit`, returnFilters))),
     });
   }
   if (canDelete) {
@@ -231,7 +234,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
         />
         <div id="asset-facts" className="mb-block flex min-w-0 flex-wrap items-center gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-500))]">
           <span>{t('assetDetailHeader.assetTag', { defaultValue: 'Asset tag: {{tag}}', tag: asset.asset_tag })}</span>
-          {asset.serial_number ? <span className="font-mono">SN {asset.serial_number}</span> : null}
+          {asset.serial_number ? <span>SN <span className="font-identifier">{asset.serial_number}</span></span> : null}
           {client ? (clientDrawer ? (
             <button
               id="asset-bento-client"

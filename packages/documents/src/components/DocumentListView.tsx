@@ -110,7 +110,7 @@ export default function DocumentListView({
                 />
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {doc.thumbnail_file_id ? (
                     <img
                       src={`/api/documents/${doc.document_id}/thumbnail`}
@@ -143,7 +143,7 @@ export default function DocumentListView({
               </TableCell>
               {showVisibilityControls && (
                 <TableCell onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                         doc.is_client_visible && doc.comment_attachment_is_public !== false

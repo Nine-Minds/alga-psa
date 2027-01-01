@@ -758,6 +758,8 @@
           "reviewQueue": "{{count}} tożsamości czeka na decyzję.",
           "reviewQueueAtLeast": "Co najmniej {{count}} tożsamości czeka na decyzję.",
           "reviewQueueDetail": "Dwa lub więcej kontaktów ma ten sam e-mail Microsoft, więc nic się z nimi nie dzieje, dopóki nie wybierzesz.",
+          "reviewQueueDetailConflict": "Ich e-mail należy już do kontaktu u innego klienta, więc zostali pominięci i nic nie powiązano ani nie utworzono. Sprawdź każdą pozycję, a potem ją odrzuć.",
+          "reviewQueueDetailMixed": "Niektóre mają ten sam adres e-mail Microsoft co kilka kontaktów. Inne używają adresu, który należy już do kontaktu w innej firmie. Nic się z nimi nie stanie, dopóki nie wybierzesz.",
           "reviewQueueOne": "{{count}} tożsamość czeka na decyzję.",
           "scheduleNotApplied": "Synchronizacja automatyczna jest włączona, ale harmonogram nigdy nie został zastosowany.",
           "scheduleNotAppliedDetail": "Do tego czasu nic nie uruchomi się samo. Zapisz harmonogram ponownie, aby spróbować jeszcze raz.",
@@ -994,6 +996,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "Ten adres e-mail należy już do kontaktu u innego klienta (lub bez klienta), więc synchronizacja go nie połączy. Trafiają do kolejki przeglądu.",
+            "label": "E-mail należy do innego klienta"
+          },
+          "dismissed": {
+            "description": "Adres e-mail należy do kontaktu innego klienta, a element do przeglądu został już odrzucony. Synchronizacja je pomija i niczego nie dodaje do kolejki.",
+            "label": "Wcześniej odrzucone"
+          },
           "create": {
             "description": "Żaden kontakt tego klienta nie pasuje do adresu e-mail, więc zostałby utworzony nowy.",
             "label": "Nowe kontakty"
@@ -1068,6 +1078,7 @@
           "legacySeatReviewMany": "{{count}} niepowiązanych starszych stanowisk współzarządzanych oznaczonych do ręcznej weryfikacji (pozostawione bez zmian)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail u innego klienta",
           "joins": {
             "label": "Dołączenia i powroty",
             "description": "Nowe kontakty zostaną utworzone, istniejące powiązane lub nieaktywne ponownie włączone u tego klienta.",
@@ -1101,6 +1112,10 @@
           "unchanged": {
             "label": "Bez zmian",
             "description": "Już powiązane z tym klientem bez zmian do synchronizacji."
+          },
+          "dismissed": {
+            "label": "Wcześniej odrzucone",
+            "description": "Adres e-mail należy do kontaktu innego klienta, a operator już odrzucił element do przeglądu. Synchronizacja je pomija i niczego nie dodaje do kolejki."
           },
           "ambiguous": {
             "label": "Wymaga decyzji",
@@ -1175,7 +1190,18 @@
         },
         "loading": "Ładowanie kolejki…",
         "noEmailIdentity": "Brak tożsamości e-mail",
+        "owner": {
+          "additionalNote": "Adres jest dodatkowym adresem e-mail tego kontaktu.",
+          "at": "Należy do {{name}} w firmie {{client}}",
+          "hidden": "Należy do kontaktu innego klienta, którego nie możesz wyświetlić.",
+          "inactiveNote": "Ten kontakt jest nieaktywny.",
+          "noClient": "Należy do {{name}} (bez klienta)"
+        },
         "queuedAt": "{{identity}} · w kolejce {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail należy do innego klienta",
+          "multipleEmailMatches": "Pasuje wiele kontaktów"
+        },
         "scopedToMappedClient": "Opcje istniejących kontaktów są ograniczone do tego zmapowanego klienta.",
         "success": {
           "dismissed": "Odrzucono {{identity}}. Nie wróci przy następnej synchronizacji.",
@@ -1193,10 +1219,15 @@
           "all": "Wszystkie ({{count}})",
           "conflicts": "Konflikty własności ({{count}})",
           "access": "Nierozwiązany dostęp ({{count}})",
+          "emailOwned": "E-mail u innego klienta ({{count}})",
           "incomplete": "Nieukończone uzgodnienia ({{count}})",
           "matches": "Dopasowania kontaktów ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Synchronizacja pominęła tych użytkowników, ponieważ ich e-mail należy już do kontaktu u innego klienta lub bez klienta. Nic nie utworzono ani nie powiązano. Odrzuć pozycję po jej rozpatrzeniu; odrzucona pozycja nie wraca.",
+            "title": "E-mail należy do innego klienta ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Konflikty własności ({{count}})",
             "description": "Ci użytkownicy pasowali do reguł więcej niż jednego klienta. Istniejąca własność pozostaje bez zmian do czasu aktualizacji reguł lub grup."
@@ -1655,6 +1686,8 @@
             "match": "dopasowanie"
           },
           "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}, pominięte {{skipped}}",
+          "summaryConflict": "Pominięto, e-mail należy do innego klienta: {{count}}",
+          "summaryDismissed": "Pominięte, już odrzucone w kolejce przeglądu: {{count}}",
           "summaryFailed": "Kontakty z błędami: {{count}}",
           "summarySkipped": "Pominięte wyniki inicjowania obsługi: {{count}}",
           "tenantHeader": "Organizacja {{tenant}} · {{status}}",
@@ -2485,13 +2518,16 @@
         "callbackUri": "Identyfikator URI wywołania zwrotnego skrzynki pocztowej",
         "complete": {
           "consentDone": "Administrator Microsoft 365 zatwierdził dostęp. Możesz teraz połączyć skrzynkę pocztową.",
+          "consentDoneCalendar": "Zatwierdzone przez administratora Microsoft 365. Możesz teraz połączyć skrzynkę pocztową lub kalendarz.",
           "consentPending": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe.",
+          "consentPendingCalendar": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe i kalendarze.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft jest gotowy",
           "waiting": "Oczekiwanie na zatwierdzenie przez administratora"
         },
         "consent": {
           "confirmedDescription": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynki pocztowej.",
+          "confirmedDescriptionCalendar": "Aplikacja Microsoft jest gotowa do autoryzacji skrzynek pocztowych i kalendarzy.",
           "confirmedTitle": "Potwierdzono zgodę administratora",
           "url": "Adres URL zgody administratora",
           "urlLabel": "Adres URL zgody",
@@ -2499,6 +2535,7 @@
         },
         "copied": "Skopiowano: {{label}}",
         "description": "Wybierz sposób połączenia AlgaPSA z Microsoft. Skrzynki pocztowe połączysz osobno.",
+        "descriptionCalendar": "Wybierz, jak AlgaPSA łączy się z Microsoft. Skrzynki pocztowe i kalendarze połączysz osobno.",
         "errors": {
           "automated": "Nie udało się rozpocząć automatycznego tworzenia aplikacji Microsoft.",
           "generic": "Konfiguracja poczty Microsoft nie została ukończona.",
@@ -2559,6 +2596,11 @@
           "description": "Połącz Microsoft 365 za pomocą aplikacji dostarczonej przez AlgaPSA. Rejestracja aplikacji Entra nie jest wymagana.",
           "readyDescription": "Aplikacja Microsoft jest zatwierdzona i gotowa do logowania do skrzynki pocztowej.",
           "connectAction": "Połącz skrzynkę pocztową →",
+          "suppliedTitle": "Microsoft jest gotowy do połączenia",
+          "suppliedReadyDescriptionCalendar": "Aplikacja Microsoft udostępniana przez AlgaPSA jest zatwierdzona. Możesz za jej pomocą połączyć skrzynki pocztowe i kalendarze Outlook.",
+          "connectCalendarAction": "Połącz kalendarz →",
+          "approveCalendarAction": "Zatwierdź dostęp do kalendarza",
+          "approveCalendarHint": "Użyj opcji „Zatwierdź dostęp do kalendarza”, jeśli administrator Microsoft zatwierdził tę aplikację, zanim uwzględniono kalendarz.",
           "unavailableTitle": "Poświadczenia Microsoft platformy są niedostępne",
           "unavailableDescription": "To wdrożenie wymaga aplikacji zarządzanej przez Twoją organizację. Dodaj ją za pomocą poniższej konfiguracji zaawansowanej."
         },
@@ -5475,6 +5517,14 @@
         },
         "connectNeedsAttention": "Autoryzacja Xero została zakończona, ale połączenie nadal wymaga uwagi. Synchronizacja pozostaje wstrzymana.",
         "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane.",
+        "invoiceNumbering": {
+          "label": "Pozwól Xero nadawać numery faktur",
+          "hint": "Nowe faktury otrzymują kolejny numer z tej organizacji Xero. Do czasu wyeksportowania faktura ma numer tymczasowy i nie można jej wysłać klientowi. Faktury, które są już w Xero, zachowują swoje numery.",
+          "prefixHint": "Numery tymczasowe pochodzą z ustawienia rozliczeń → Numeracja. Użyj prefiksu, którego Xero nigdy nie używa, aby numer tymczasowy nie kolidował z numerem nadanym przez Xero.",
+          "enabledMessage": "Faktury sfinalizowane od teraz otrzymają numer z Xero.",
+          "disabledMessage": "Faktury sfinalizowane od teraz zachowają numer nadany przez Algę.",
+          "error": "Nie udało się zaktualizować trybu numeracji faktur."
+        },
         "ownApp": {
           "description": "AlgaPSA łączy się przez aplikację Xero należącą do Twojej firmy. Skonfiguruj ją raz, a następnie kliknij „Połącz Xero”.",
           "stepsTitle": "Skonfiguruj swoją aplikację Xero",

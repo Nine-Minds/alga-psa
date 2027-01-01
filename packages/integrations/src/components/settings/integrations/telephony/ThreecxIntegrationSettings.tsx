@@ -18,6 +18,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   clearThreecxPbxCredentials,
   completeThreecxPendingContact,
@@ -227,7 +228,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
         >
           <div className="flex items-center gap-2">
-            <code id="threecx-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1 text-sm">••••••••</code>
+            <Code boxed id="threecx-pbx-client-secret-masked" className="text-sm">••••••••</Code>
             <Button id="threecx-pbx-replace-secret" variant="outline" size="sm" disabled={!canManage || busy} onClick={() => setReplacingSecret(true)}>
               {t('integrations.telephony.providers.threecx.pbx.replaceSecret', { defaultValue: 'Replace' })}
             </Button>
@@ -717,7 +718,7 @@ function CompletePendingContactDialog({
       onClose={onClose}
       title={t('integrations.telephony.providers.threecx.queue.completeTitle', { defaultValue: 'Complete contact from 3CX' })}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent className="space-y-field">
         <Input
           id="threecx-complete-first-name"
           label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}
@@ -931,9 +932,9 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
           label={t('integrations.telephony.providers.threecx.endpoint', { defaultValue: 'Endpoint base URL' })}
         >
           <div className="flex items-center gap-2">
-            <code id="threecx-endpoint-url" className="truncate rounded bg-muted px-2 py-1 text-sm">
+            <Code boxed id="threecx-endpoint-url" className="truncate text-sm">
               {state?.endpointBaseUrl ?? ''}
-            </code>
+            </Code>
             <Button
               id="threecx-copy-endpoint"
               variant="outline"
@@ -949,9 +950,9 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
         {hasKey && (
           <SettingsField label={t('integrations.telephony.providers.threecx.apiKey', { defaultValue: 'API key' })}>
             <div className="flex items-center gap-2">
-              <code id="threecx-api-key-masked" className="rounded bg-muted px-2 py-1 text-sm">
+              <Code boxed id="threecx-api-key-masked" className="text-sm">
                 {`••••${state?.keyLastFour ?? ''}`}
-              </code>
+              </Code>
               <Button
                 id="threecx-rotate-key"
                 variant="outline"
@@ -973,7 +974,7 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
               })}
             </p>
             <div className="flex items-center gap-2">
-              <code id="threecx-full-key-value" className="truncate rounded bg-muted px-2 py-1 text-sm">{fullKey}</code>
+              <Code boxed id="threecx-full-key-value" className="truncate text-sm">{fullKey}</Code>
               <Button id="threecx-copy-key" variant="outline" size="sm" onClick={() => copy(fullKey)}>
                 {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}
               </Button>

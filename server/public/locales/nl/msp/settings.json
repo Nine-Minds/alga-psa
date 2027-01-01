@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheim aanmaken",
+      "createTitle": "Nieuw geheim",
       "editTitle": "Geheim bewerken",
       "deleteTitle": "Geheim verwijderen",
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "MY_API_KEY",
           "help": "Gebruik alleen hoofdletters, cijfers en underscores"
         },
         "value": {
-          "label": "Waarde *",
+          "label": "Waarde",
           "placeholder": "Geheime waarde invoeren",
           "editPlaceholder": "Nieuwe waarde invoeren om bij te werken",
-          "editHelp": "Laat leeg om de huidige waarde te behouden"
+          "editHelp": "Laat leeg om de huidige waarde te behouden",
+          "show": "Waarde tonen",
+          "hide": "Waarde verbergen"
         },
         "description": {
           "label": "Beschrijving",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "create": "Geheim aanmaken",
-        "update": "Geheim bijwerken",
         "delete": "Geheim verwijderen",
         "deleting": "Verwijderen..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Kan geheimen niet laden",
         "deleteFailed": "Kan geheim niet verwijderen",
         "saveFailed": "Kan geheim niet opslaan",
-        "nameRequired": "Geheime naam is vereist",
-        "valueRequired": "Geheime waarde is vereist",
-        "noChanges": "Geen wijzigingen om op te slaan",
-        "fixValidation": "Corrigeer de validatiefouten"
+        "nameRequired": "Voer een naam voor het geheim in.",
+        "valueRequired": "Voer een waarde voor het geheim in.",
+        "noChanges": "Er is niets gewijzigd. Voer een nieuwe waarde of beschrijving in, of annuleer."
       },
       "permissionDenied": "U hebt geen toestemming om geheimen te bekijken."
     }
@@ -2957,6 +2956,7 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
+        "invoice_numbering": "wie het factuurnummer heeft toegekend (een nummer dat nog op Xero wacht, komt aan als gewoon factuurnummer, met het voorlopige nummer dat het had)",
         "additional_fields": "aanvullende velden",
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
@@ -2971,6 +2971,7 @@
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
         "record_links": "enkele koppelingen met andere records",
         "unmatched_prices": "bedragen die met niets in hun sjabloon overeenkomen",
+        "signed_content": "onbeschadigde ondertekende offerte-inhoud",
         "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen",
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
@@ -4550,6 +4551,7 @@
         "TRANSFER_PERIOD_INVOICE": "Terugkerende factureringsperioden en de bijbehorende facturen komen niet overeen. Corrigeer ze in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Een terugkerende factureringsperiode heeft een vorm die deze versie niet kan lezen. Werk beide installaties bij naar dezelfde versie en exporteer opnieuw.",
         "TRANSFER_USAGE_QUANTITY": "Een verbruiksrecord heeft geen geldige hoeveelheid. Corrigeer dit in de geëxporteerde werkruimte en exporteer opnieuw.",
+        "TRANSFER_SNAPSHOT_INVALID": "Een ondertekende offerteregistratie komt niet overeen met wat is ondertekend. Upload de export precies zoals die is gemaakt. Blijft het mislukken, dan is de registratie in de geëxporteerde werkruimte beschadigd.",
         "TRANSFER_CREDIT_HISTORY": "Tegoeden en de facturen waarmee ze zijn verrekend, kloppen niet met elkaar. Corrigeer de tegoedgeschiedenis in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PRICING_MISSING": "Prijzen van services in een contract ontbreken in het pakket of zijn beschadigd. Exporteer de werkruimte opnieuw.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: sommige records hebben geen klant, en hier heeft elk record er een nodig. Wijs ze in de geëxporteerde werkruimte aan een klant toe en exporteer opnieuw.",
@@ -6028,13 +6030,19 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }

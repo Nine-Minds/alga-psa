@@ -752,6 +752,8 @@
           "reviewQueue": "{{count}} identities are waiting for a decision.",
           "reviewQueueAtLeast": "At least {{count}} identities are waiting for a decision.",
           "reviewQueueDetail": "Two or more contacts share one Microsoft email, so nothing happens to them until you choose.",
+          "reviewQueueDetailConflict": "Their email already belongs to a contact at another client, so they were skipped and nothing was linked or created. Check each one, then dismiss it.",
+          "reviewQueueDetailMixed": "Some share one Microsoft email with several contacts. Others use an email that already belongs to a contact at another client. Nothing happens to them until you choose.",
           "reviewQueueOne": "{{count}} identity is waiting for a decision.",
           "scheduleNotApplied": "Automatic sync is on, but the schedule was never applied.",
           "scheduleNotAppliedDetail": "Nothing will run on its own until it is. Save the schedule again to retry.",
@@ -988,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "The email already belongs to a contact at another client (or at none), so the sync will not link it. These land in the review queue.",
+            "label": "Email at another client"
+          },
+          "dismissed": {
+            "description": "The email belongs to a contact at another client, and the review item was already dismissed. The sync skips them and queues nothing.",
+            "label": "Dismissed earlier"
+          },
           "create": {
             "description": "No contact in this client matches the email, so one would be created.",
             "label": "New contacts"
@@ -1062,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} unlinked legacy co-managed seats flagged for manual review (left untouched)"
         },
         "outcomes": {
+          "emailOwnedBadge": "Email at another client",
           "joins": {
             "label": "Joins & returns",
             "description": "New contacts created, existing contacts linked, or returning inactive contacts re-enabled in this client.",
@@ -1095,6 +1106,10 @@
           "unchanged": {
             "label": "Unchanged",
             "description": "Already linked to this client with no synchronized changes."
+          },
+          "dismissed": {
+            "label": "Dismissed earlier",
+            "description": "The email belongs to a contact at another client, and an operator already dismissed the review item. The sync skips them and queues nothing."
           },
           "ambiguous": {
             "label": "Needs a decision",
@@ -1169,7 +1184,18 @@
         },
         "loading": "Loading queue…",
         "noEmailIdentity": "No email identity",
+        "owner": {
+          "additionalNote": "The address is an additional email on that contact.",
+          "at": "Held by {{name}} at {{client}}",
+          "hidden": "Held by a contact at another client that you cannot view.",
+          "inactiveNote": "That contact is inactive.",
+          "noClient": "Held by {{name}} (no client)"
+        },
         "queuedAt": "{{identity}} · queued {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "Email belongs to another client",
+          "multipleEmailMatches": "Multiple contacts match"
+        },
         "scopedToMappedClient": "Existing contact options are limited to this mapped client.",
         "success": {
           "dismissed": "Dismissed {{identity}}. It will not come back on the next sync.",
@@ -1187,10 +1213,15 @@
           "all": "All ({{count}})",
           "conflicts": "Ownership conflicts ({{count}})",
           "access": "Unresolved access ({{count}})",
+          "emailOwned": "Email at another client ({{count}})",
           "incomplete": "Incomplete reconciliations ({{count}})",
           "matches": "Contact matches ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "The sync skipped these users because their email already belongs to a contact at another client, or at no client. Nothing was created or linked. Dismiss an item once you have dealt with it; a dismissed item does not come back.",
+            "title": "Email held by another client ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Ownership conflicts ({{count}})",
             "description": "These directory users matched more than one client rule. Existing ownership is held unchanged until rules or directory memberships are updated."
@@ -1647,6 +1678,8 @@
             "match": "matching"
           },
           "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}, skipped {{skipped}}",
+          "summaryConflict": "Skipped, email belongs to another client: {{count}}",
+          "summaryDismissed": "Skipped, already dismissed in the review queue: {{count}}",
           "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
@@ -2477,13 +2510,16 @@
         "callbackUri": "Mailbox callback URI",
         "complete": {
           "consentDone": "Approved by your Microsoft 365 administrator. You can now connect a mailbox.",
+          "consentDoneCalendar": "Approved by your Microsoft 365 administrator. You can now connect a mailbox or a calendar.",
           "consentPending": "A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.",
+          "consentPendingCalendar": "A Microsoft 365 administrator for your organization must approve access before mailboxes and calendars can connect.",
           "profileCreated": "Microsoft email profile created",
           "ready": "Microsoft is ready",
           "waiting": "Waiting for admin approval"
         },
         "consent": {
           "confirmedDescription": "The Microsoft app is ready for mailbox authorization.",
+          "confirmedDescriptionCalendar": "The Microsoft app is ready for mailbox and calendar authorization.",
           "confirmedTitle": "Administrator consent confirmed",
           "approvalLink": "Approval link",
           "url": "Administrator consent URL",
@@ -2491,6 +2527,7 @@
         },
         "copied": "{{label}} copied",
         "description": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes separately.",
+        "descriptionCalendar": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes and calendars separately.",
         "errors": {
           "automated": "Could not start automated Microsoft app creation.",
           "generic": "Microsoft email setup did not complete.",
@@ -2551,6 +2588,11 @@
           "description": "Connect Microsoft 365 with the application supplied by AlgaPSA. No Entra app registration is required.",
           "readyDescription": "The Microsoft app is approved and ready for mailbox sign-in.",
           "connectAction": "Connect a mailbox →",
+          "suppliedTitle": "Microsoft is ready to connect",
+          "suppliedReadyDescriptionCalendar": "The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.",
+          "connectCalendarAction": "Connect a calendar →",
+          "approveCalendarAction": "Approve calendar access",
+          "approveCalendarHint": "Use \"Approve calendar access\" if your Microsoft administrator approved this app before calendar was included.",
           "unavailableTitle": "Platform Microsoft credentials are unavailable",
           "unavailableDescription": "This deployment requires an app maintained by your organization. Use the advanced setup below to add one."
         },
@@ -5472,6 +5514,14 @@
           "failedPermanentDescription": "Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record."
         },
         "credentialsStoredDescription": "The Client ID and Client secret are stored securely.",
+        "invoiceNumbering": {
+          "label": "Let Xero assign invoice numbers",
+          "hint": "New invoices take the next number from this Xero organisation. Until an invoice has been exported it shows a provisional number and can't be sent to the client. Invoices already in Xero keep their numbers.",
+          "prefixHint": "Provisional numbers come from billing settings → Numbering. Use a prefix that Xero never uses, so a provisional number can't clash with a number Xero assigns.",
+          "enabledMessage": "Invoices finalized from now on will take their number from Xero.",
+          "disabledMessage": "Invoices finalized from now on will keep the number Alga assigns.",
+          "error": "Failed to update invoice numbering mode."
+        },
         "ownApp": {
           "description": "AlgaPSA connects through a Xero app that belongs to your business. Set it up once, then click “Connect Xero”.",
           "stepsTitle": "Set up your Xero app",

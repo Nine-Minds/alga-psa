@@ -30,6 +30,7 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: ({ id, value, onChange, label }: any) => <textarea id={id} aria-label={label} value={value} onChange={onChange} />,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -179,6 +180,33 @@ describe('DeclareStageDialog', () => {
     expect(screen.queryByText('Source removed')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('common:actions.saveChanges'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ note: null, citations: [] }));
+  });
+
+  it('edit mode keeps submit enabled with a "Source removed" source and submits it with the note', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <DeclareStageDialog
+        isOpen
+        mode="edit"
+        stageLabel="Verbal"
+        initialNote="Old"
+        initialSources={[
+          { type: 'document', id: 'doc-gone', label: null, missing: true },
+          { type: 'document', id: 'doc-1', label: 'Scope.pdf', missing: false },
+        ]}
+        loadSources={async () => sources}
+        onClose={() => {}}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'New note' } });
+    expect(screen.getByText('Source removed')).toBeInTheDocument();
+    expect(screen.getByText('common:actions.saveChanges').closest('button')).not.toBeDisabled();
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
+      note: 'New note',
+      citations: [{ type: 'document', id: 'doc-gone' }, { type: 'document', id: 'doc-1' }],
+    }));
   });
 
   it('never gates the note or the submit when the source lookup fails', async () => {

@@ -18,6 +18,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import {
   getEffectiveRecurringUnitPricing,
@@ -489,9 +490,9 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
     midPeriod && !midPeriodBlocked && midPeriodAmountCents !== null && midPeriodCoveredDays !== null;
 
   return (
-    <div className="col-span-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+    <div className="col-span-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+      <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           <History className="h-4 w-4 text-[rgb(var(--color-text-600))]" aria-hidden />
           <h5 className="text-sm font-medium text-[rgb(var(--color-text-800))]">
             {t('contractLines.recurringSchedule.title', {
@@ -509,19 +510,19 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       </div>
 
       {boundary && boundary < todayIso() && !isProtected && (
-        <Alert variant="info" className="mt-3"><AlertDescription>
+        <Alert variant="info" className="mt-block"><AlertDescription>
           {t('contractLines.recurringSchedule.olderUnbilled', { defaultValue: 'This boundary is in the past. Pending billing from this date onward will use the scheduled values; earlier billed periods stay unchanged.' })}
         </AlertDescription></Alert>
       )}
 
       {loadError && (
-        <Alert variant="destructive" className="mb-3">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
 
       {historyError && (
-        <Alert variant="destructive" className="mb-3">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
             {t('contractLines.recurringSchedule.historyLoadError', {
               defaultValue: 'Could not load the scheduled history: {{error}}',
@@ -532,7 +533,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       )}
 
       {isProtected && (
-        <Alert variant="destructive" className="mb-3">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription className="text-xs">
             {t('contractLines.recurringSchedule.protectedPeriod', {
               defaultValue:
@@ -544,7 +545,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       )}
 
       {effective && effective.source === 'revision' && (
-        <Alert variant="info" className="mb-3">
+        <Alert variant="info" className="mb-block">
           <AlertDescription className="text-xs">
             {t('contractLines.recurringSchedule.existingRevisionNotice', {
               defaultValue:
@@ -556,7 +557,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         </Alert>
       )}
 
-      <p className="mb-3 text-xs text-[rgb(var(--color-text-600))]">
+      <p className="mb-block text-xs text-[rgb(var(--color-text-600))]">
         {midPeriod
           ? t('contractLines.recurringSchedule.midPeriodNote', {
               defaultValue:
@@ -568,7 +569,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             })}
       </p>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-field md:grid-cols-2">
         <div>
           <Label htmlFor={`recurring-effective-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
             {t('contractLines.services.semanticsEffectiveFrom', {
@@ -585,7 +586,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             value={toCalendarDisplayDate(standingBoundary) ?? undefined}
             disabled={disabled || saving || loading || (midPeriod && !!midPeriodContext)}
             onChange={(date) => handleBoundaryChange(toCalendarDateString(date) ?? '')}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
 
@@ -596,14 +597,14 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
           <NumericInput
             id={`recurring-quantity-${configId}`}
             disabled={disabled || saving}
-            className="mt-1"
+            className="mt-label"
             maxDecimals={0}
             min={0}
             value={textToNumber(quantityInput)}
             onChange={(value) => setQuantityInput(numberToText(value))}
           />
           {Number(quantityInput) === 0 && (
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+            <p className="mt-help text-xs text-[rgb(var(--color-text-600))]">
               {t('contractLines.recurringSchedule.stopHelp', {
                 defaultValue:
                   'Zero stops recurring billing from this period. The item, its history and other contract items are kept; add a later revision to resume.',
@@ -648,7 +649,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             placeholder={pricePolicy === 'catalog'
               ? t('contractLines.recurringSchedule.inherited', { defaultValue: 'Inherited from catalog' })
               : undefined}
-            className="mt-1"
+            className="mt-label"
             currencyCode={currencyCode}
             min={0}
             value={pricePolicy === 'override' ? textToNumber(rateInput) : undefined}
@@ -657,11 +658,10 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         </div>
       </div>
 
-      <div className="mt-4 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-        <label htmlFor={`recurring-mid-period-${configId}`} className="flex items-start gap-2 text-sm">
-          <input
+      <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+        <label htmlFor={`recurring-mid-period-${configId}`} className="flex items-start gap-toolbar text-sm">
+          <Checkbox
             id={`recurring-mid-period-${configId}`}
-            type="checkbox"
             className="mt-0.5"
             checked={midPeriod}
             disabled={disabled || saving || loading || isProtected || !!loadError}
@@ -690,7 +690,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         </label>
 
         {midPeriod && (
-          <div className="mt-3">
+          <div className="mt-field">
             <Label htmlFor={`recurring-mid-period-date-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
               {t('contractLines.recurringSchedule.midPeriodDate', { defaultValue: 'Quantity changes on' })}
             </Label>
@@ -703,13 +703,13 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
                 setMidPeriodDate(toCalendarDateString(date) ?? '');
                 setSavedMessage(null);
               }}
-              className="mt-1 max-w-[12rem]"
+              className="mt-label max-w-[12rem]"
             />
           </div>
         )}
 
         {midPeriodBlocked && (
-          <Alert variant="destructive" className="mt-3">
+          <Alert variant="destructive" className="mt-block">
             <AlertDescription className="text-xs">
               {midPeriodError ??
                 t('contractLines.recurringSchedule.midPeriodQuantityOnly', {
@@ -721,7 +721,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         )}
 
         {midPeriodReady && (
-          <div className="mt-3 space-y-1 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="mt-block space-y-fact text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t('contractLines.recurringSchedule.midPeriodAffected', {
                 defaultValue: 'Affected period {{start}} to {{end}} changes by {{delta}} units.',
@@ -758,7 +758,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       </div>
 
       {effective && (
-        <div className="mt-3 space-y-1 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="mt-block space-y-fact text-sm text-[rgb(var(--color-text-700))]">
           <p>
             {t('contractLines.recurringSchedule.currentEffective', {
               defaultValue: 'In force for periods from {{date}}: {{quantity}} × {{rate}} ({{source}}).',
@@ -810,7 +810,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
         </div>
       )}
 
-      <div className="mt-3" aria-live="polite">
+      <div className="mt-block" aria-live="polite">
         <Button id={`preview-recurring-impact-${configId}`} type="button" variant="outline" size="sm"
           disabled={disabled || saving || loading || previewing || isProtected || !!loadError ||
             !boundary || quantityInput === '' || !Number.isInteger(proposedQuantity) || proposedQuantity < 0 ||
@@ -845,7 +845,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       </div>
 
       {catalogPriceMissing && (
-        <Alert variant="destructive" className="mt-3">
+        <Alert variant="destructive" className="mt-block">
           <AlertDescription className="text-xs">
             {t('contractLines.recurringSchedule.catalogPriceMissing', {
               defaultValue:
@@ -857,17 +857,17 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       )}
 
       {saveError && (
-        <Alert variant="destructive" className="mt-3">
+        <Alert variant="destructive" className="mt-block">
           <AlertDescription>{saveError}</AlertDescription>
         </Alert>
       )}
       {savedMessage && (
-        <Alert variant="success" className="mt-3">
+        <Alert variant="success" className="mt-block">
           <AlertDescription>{savedMessage}</AlertDescription>
         </Alert>
       )}
 
-      <div className="mt-3">
+      <div className="mt-block">
         <Button
           id={`recurring-save-${configId}`}
           type="button"
@@ -893,8 +893,8 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       </div>
 
       {revisions.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mt-block">
+          <p className="mb-head text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('contractLines.recurringSchedule.scheduledPeriods', { defaultValue: 'Scheduled periods' })}
           </p>
           <table className="w-full text-sm">
@@ -965,14 +965,14 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
       )}
 
       {history.length > 0 && (
-        <details className="mt-4">
+        <details className="mt-block">
           <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('contractLines.recurringSchedule.supersededHistory', {
               defaultValue: 'Superseded pending edits ({{count}})',
               count: history.length,
             })}
           </summary>
-          <table className="mt-2 w-full text-sm">
+          <table className="mt-head w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="py-1 pr-3">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>

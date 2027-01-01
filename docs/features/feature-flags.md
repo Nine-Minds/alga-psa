@@ -343,7 +343,13 @@ Controls access to the AlgaPay payment connection and collection integration acr
 
 #### `alga-pay-adjustments`
 
-The server checks this flag and `alga-pay` before staff can discover eligible settlements from an invoice or Collections or request an adjustment quote. Admission defaults to closed. Missing or unavailable evaluations and the global feature-flag bypass also close admission. Each request checks the staff member's current permissions and client scope. Legacy AlgaPay operations use their existing gates.
+The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or issue credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
+
+The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. If the eligibility check fails to load, retry it from the same screen. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
+
+Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
+
+When an authorized receipt confirms completion, the dialog keeps it in view and retires its submission key. The next adjustment uses a fresh key. While `alga-pay` is enabled, authorized saved receipts remain available after closing the dialog or starting another adjustment, even if discovery fails or admission closes. When a submission has an unknown outcome, review the original payment, mode and amounts before retrying. The retry checks for a receipt first and keeps the original submission key for that mode. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
@@ -489,6 +495,28 @@ Controls access to the Enterprise Marketplace and Subscription Core billing-admi
 - **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
 - **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
 - **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
+### 18. `tax-provider-engine`
+Rollout flag for tax providers: handing invoice tax to an outside service such as Avalara. Off by
+default and tenant-targeted (PostHog, or `FEATURE_FLAG_TENANTS__TAX_PROVIDER_ENGINE`). It covers the
+whole path and should stay off for a tenant until calculation, finalize, void and credit handling
+have all shipped. Avalara itself is Enterprise Edition only.
+
+**Affected Areas:**
+- **Resolver:** `resolveEffectiveTaxProvider` answers "no provider" while off.
+- **Settings server actions** (`packages/billing/src/actions/taxProviderActions.ts`): credentials,
+  connection test, tenant default provider and tax code, client override, service tax code, tax code
+  search and address check.
+- **REST:** `/api/v1/financial/tax/provider-settings`, `/api/v1/financial/tax/avalara/*`,
+  `/api/v1/clients/{id}/tax-provider*`, `/api/v1/clients/{id}/locations/{locationId}/address-check`
+  and `/api/v1/services/{id}/provider-tax-code`.
+
+**Behavior:**
+- **Off (default):** the actions refuse and the routes answer 404, before any secret read, database
+  write or call to a provider. Existing endpoints are unchanged; in particular, updating a service
+  ignores `provider_tax_code`. Stored settings and credentials are kept.
+- **On:** the operations above work for users with `billing` read or update, or `service` read or
+  update for a service's code. Address checks also need `client` read. Client portal users are refused.
 
 ## Capabilities
 

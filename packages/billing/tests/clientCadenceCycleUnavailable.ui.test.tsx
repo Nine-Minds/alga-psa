@@ -162,10 +162,11 @@ describe('a blocked save says why the client billing cycle is missing', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
 
-    // Save stays shut, and the screen says what to do about it.
+    // Neither button saves, and the screen says what to do about it.
     await screen.findByText(REASON);
-    expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(true);
-    expect((document.getElementById('save-draft-btn') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    fireEvent.click(document.getElementById('save-draft-btn')!);
+    expect(screen.getByText(REASON)).toBeTruthy();
     expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
   });
 
@@ -183,9 +184,10 @@ describe('a blocked save says why the client billing cycle is missing', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
 
-    await waitFor(() =>
-      expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
-    expect(unavailableNotice()).toBeNull();
+    await waitFor(() => expect(actionMocks.getClientByIdForBilling).toHaveBeenCalled());
+    fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalled());
+    expect(screen.queryByText(REASON)).toBeNull();
   });
 
   it('add lines: explains the blocked Add, and stays quiet while the cycle is loading', async () => {

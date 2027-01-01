@@ -69,6 +69,7 @@ function reservationReceipt(adjustment: AlgapayAdjustmentRow, legs: AlgapayAdjus
   return {
     kind: 'reserved' as const,
     adjustmentId: adjustment.adjustment_id,
+    mode: adjustment.mode,
     currency: adjustment.currency_code,
     gross: minor(adjustment.gross_minor, 'adjustment gross', 1),
     legs: legs.filter(leg => leg.replaces_leg_id === null).sort((a, b) => a.kind.localeCompare(b.kind)).map(leg => {

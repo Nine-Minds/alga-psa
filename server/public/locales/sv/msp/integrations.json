@@ -752,6 +752,8 @@
           "reviewQueue": "{{count}} identiteter väntar på ett beslut.",
           "reviewQueueAtLeast": "Minst {{count}} identiteter väntar på ett beslut.",
           "reviewQueueDetail": "Minst två kontakter delar en Microsoft-e-postadress. Inget händer med dem förrän du har gjort ett val.",
+          "reviewQueueDetailConflict": "Deras e-postadress tillhör redan en kontakt hos en annan kund, så de hoppades över och inget länkades eller skapades. Kontrollera varje identitet och avfärda den sedan.",
+          "reviewQueueDetailMixed": "Vissa delar en Microsoft-e-postadress med flera kontakter. Andra använder en adress som redan tillhör en kontakt hos en annan kund. Inget händer med dem förrän du väljer.",
           "reviewQueueOne": "{{count}} identitet väntar på ett beslut.",
           "scheduleNotApplied": "Automatisk synkronisering är aktiverad, men schemat har aldrig tillämpats.",
           "scheduleNotAppliedDetail": "Inget körs automatiskt förrän det har tillämpats. Spara schemat igen för att försöka på nytt.",
@@ -988,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "E-postadressen tillhör redan en kontakt hos en annan kund (eller utan kund), så synkroniseringen länkar den inte. Dessa hamnar i granskningskön.",
+            "label": "E-post tillhör en annan kund"
+          },
+          "dismissed": {
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och granskningsposten har redan avfärdats. Synkroniseringen hoppar över dem och köar ingenting.",
+            "label": "Avfärdade tidigare"
+          },
           "create": {
             "description": "Ingen kontakt hos kunden matchar e-postadressen, så en ny kontakt skulle skapas.",
             "label": "Nya kontakter"
@@ -1062,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} okopplade äldre samförvaltade platser markerade för manuell granskning (lämnas orörda)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-post hos annan kund",
           "joins": {
             "label": "Nya och återvändande",
             "description": "Nya kontakter skapas, befintliga kopplas eller inaktiva återaktiveras hos den här kunden.",
@@ -1095,6 +1106,10 @@
           "unchanged": {
             "label": "Oförändrade",
             "description": "Redan kopplade till kunden utan synkroniserade ändringar."
+          },
+          "dismissed": {
+            "label": "Avfärdade tidigare",
+            "description": "E-postadressen tillhör en kontakt hos en annan kund och en handläggare har redan avfärdat granskningsposten. Synkroniseringen hoppar över dem och köar ingenting."
           },
           "ambiguous": {
             "label": "Kräver beslut",
@@ -1169,7 +1184,18 @@
         },
         "loading": "Läser in kö…",
         "noEmailIdentity": "Ingen e-postidentitet",
+        "owner": {
+          "additionalNote": "Adressen är en extra e-postadress för den kontakten.",
+          "at": "Tillhör {{name}} hos {{client}}",
+          "hidden": "Tillhör en kontakt hos en annan kund som du inte kan visa.",
+          "inactiveNote": "Den kontakten är inaktiv.",
+          "noClient": "Tillhör {{name}} (ingen kund)"
+        },
         "queuedAt": "{{identity}} · köad {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "E-post tillhör en annan kund",
+          "multipleEmailMatches": "Flera kontakter matchar"
+        },
         "scopedToMappedClient": "Valbara befintliga kontakter är begränsade till den här mappade kunden.",
         "success": {
           "dismissed": "{{identity}} har avfärdats och återkommer inte vid nästa synkronisering.",
@@ -1187,10 +1213,15 @@
           "all": "Alla ({{count}})",
           "conflicts": "Ägarskapskonflikter ({{count}})",
           "access": "Olöst åtkomst ({{count}})",
+          "emailOwned": "E-post hos annan kund ({{count}})",
           "incomplete": "Ofullständiga avstämningar ({{count}})",
           "matches": "Kontaktmatchningar ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "Synkroniseringen hoppade över dessa användare eftersom deras e-postadress redan tillhör en kontakt hos en annan kund eller utan kund. Inget skapades eller länkades. Avfärda ett objekt när du har hanterat det; ett avfärdat objekt kommer inte tillbaka.",
+            "title": "E-post tillhör annan kund ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Ägarskapskonflikter ({{count}})",
             "description": "Dessa kataloganvändare matchade mer än en kundregel. Befintligt ägarskap behålls oförändrat tills regler eller gruppmedlemskap uppdateras."
@@ -1647,6 +1678,8 @@
             "match": "matchning"
           },
           "stats": "skapade {{created}}, länkade {{linked}}, uppdaterade {{updated}}, tvetydiga {{ambiguous}}, inaktiverade {{inactivated}}, överhoppade {{skipped}}",
+          "summaryConflict": "Överhoppade, e-posten tillhör en annan kund: {{count}}",
+          "summaryDismissed": "Överhoppade, redan avfärdade i granskningskön: {{count}}",
           "summaryFailed": "Kontakter som misslyckades: {{count}}",
           "summarySkipped": "Överhoppade etableringsresultat: {{count}}",
           "tenantHeader": "Klientorganisation {{tenant}} · {{status}}",
@@ -2477,13 +2510,16 @@
         "callbackUri": "Återanrops-URI för e-postlåda",
         "complete": {
           "consentDone": "Godkänt av din Microsoft 365-administratör. Du kan nu ansluta en e-postlåda.",
+          "consentDoneCalendar": "Godkänt av din Microsoft 365-administratör. Du kan nu ansluta en postlåda eller en kalender.",
           "consentPending": "En Microsoft 365-administratör i din organisation måste godkänna åtkomst innan e-postlådor kan anslutas.",
+          "consentPendingCalendar": "En Microsoft 365-administratör i din organisation måste godkänna åtkomst innan postlådor och kalendrar kan anslutas.",
           "profileCreated": "Microsoft-e-postprofil har skapats",
           "ready": "Microsoft är klart",
           "waiting": "Väntar på administratörsgodkännande"
         },
         "consent": {
           "confirmedDescription": "Microsoft-appen är klar för auktorisering av e-postlåda.",
+          "confirmedDescriptionCalendar": "Microsoft-appen är redo för auktorisering av postlådor och kalendrar.",
           "confirmedTitle": "Administratörssamtycke bekräftat",
           "approvalLink": "Godkännandelänk",
           "url": "URL för administratörssamtycke",
@@ -2491,6 +2527,7 @@
         },
         "copied": "{{label}} har kopierats",
         "description": "Välj hur AlgaPSA ansluter till Microsoft. Du ansluter e-postlådor separat.",
+        "descriptionCalendar": "Välj hur AlgaPSA ansluter till Microsoft. Du ansluter postlådor och kalendrar separat.",
         "errors": {
           "automated": "Det gick inte att starta automatiskt skapande av Microsoft-appen.",
           "generic": "Konfigurationen av Microsoft-e-post slutfördes inte.",
@@ -2551,6 +2588,11 @@
           "description": "Anslut Microsoft 365 med appen som tillhandahålls av AlgaPSA. Ingen Entra-appregistrering krävs.",
           "readyDescription": "Microsoft-appen är godkänd och klar för inloggning till e-postlåda.",
           "connectAction": "Anslut en e-postlåda →",
+          "suppliedTitle": "Microsoft är klar att ansluta",
+          "suppliedReadyDescriptionCalendar": "Microsoft-appen som AlgaPSA tillhandahåller är godkänd. Du kan ansluta Outlook-postlådor och -kalendrar med den.",
+          "connectCalendarAction": "Anslut en kalender →",
+          "approveCalendarAction": "Godkänn kalenderåtkomst",
+          "approveCalendarHint": "Använd ”Godkänn kalenderåtkomst” om din Microsoft-administratör godkände den här appen innan kalendern ingick.",
           "unavailableTitle": "Plattformens Microsoft-autentiseringsuppgifter är inte tillgängliga",
           "unavailableDescription": "Den här installationen kräver en app som underhålls av din organisation. Lägg till en via den avancerade konfigurationen nedan."
         },
@@ -5472,6 +5514,14 @@
           "failedPermanentDescription": "Rensningen i Xero stötte på ett permanent fel. Du kan försöka igen eller tvinga slutförande för att ta bort de lagrade autentiseringsuppgifterna och registrera åtgärden i granskningsloggen."
         },
         "credentialsStoredDescription": "Klient-ID och klienthemlighet lagras säkert.",
+        "invoiceNumbering": {
+          "label": "Låt Xero tilldela fakturanummer",
+          "hint": "Nya fakturor får nästa nummer från den här Xero-organisationen. Tills en faktura har exporterats visar den ett preliminärt nummer och kan inte skickas till kunden. Fakturor som redan finns i Xero behåller sina nummer.",
+          "prefixHint": "Preliminära nummer kommer från faktureringsinställningar → Numrering. Använd ett prefix som Xero aldrig använder, så att ett preliminärt nummer inte krockar med ett nummer som Xero tilldelar.",
+          "enabledMessage": "Fakturor som slutförs från och med nu får sitt nummer från Xero.",
+          "disabledMessage": "Fakturor som slutförs från och med nu behåller det nummer som Alga tilldelar.",
+          "error": "Det gick inte att uppdatera numreringsläget för fakturor."
+        },
         "ownApp": {
           "description": "AlgaPSA ansluter via en Xero-app som tillhör ditt företag. Konfigurera den en gång och klicka sedan på ”Anslut Xero”.",
           "stepsTitle": "Konfigurera din Xero-app",

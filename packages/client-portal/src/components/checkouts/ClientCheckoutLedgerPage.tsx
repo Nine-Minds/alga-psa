@@ -236,7 +236,7 @@ export function ClientCheckoutLedgerPage() {
           ) : loading && !response ? (
             <div className="space-y-head" data-automation-id="checkouts-loading">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+                <Skeleton key={i} className="h-control w-full" />
               ))}
             </div>
           ) : showEmptyState ? (

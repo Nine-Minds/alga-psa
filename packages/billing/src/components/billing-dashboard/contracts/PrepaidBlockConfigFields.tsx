@@ -86,9 +86,9 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
   const set = (patch: Partial<PrepaidBlockConfigDraft>) => onChange({ ...value, ...patch });
 
   return (
-    <div id={`${idPrefix}-fields`} className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-1">
+    <div id={`${idPrefix}-fields`} className="space-y-field">
+      <div className="grid gap-field md:grid-cols-2">
+        <div className="space-y-label">
           <Label htmlFor={`${idPrefix}-hours`}>
             {t('prepaidBlock.fields.blockHours', { defaultValue: 'Block size (hours)' })}
           </Label>
@@ -107,7 +107,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
           </p>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <Label htmlFor={`${idPrefix}-price`}>
             {neutralPrice
               ? t('prepaidBlock.fields.blockPriceNeutral', { defaultValue: "Block price (in the client's currency)" })
@@ -152,7 +152,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
       </div>
 
       {coveredServices.length > 1 && (
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor={`${idPrefix}-sold-as`}>
             {t('prepaidBlock.fields.soldAs', { defaultValue: 'Invoice line is sold as' })}
           </Label>
@@ -171,7 +171,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
         </div>
       )}
 
-      <div className="space-y-1">
+      <div className="space-y-label">
         <Label htmlFor={`${idPrefix}-issue-mode`}>
           {t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })}
         </Label>
@@ -188,8 +188,8 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
       </div>
 
       {isCadence ? (
-        <div className="space-y-3">
-          <div className="space-y-1">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor={`${idPrefix}-rollover-periods`}>
               {t('prepaidBlock.fields.rolloverPeriods', { defaultValue: 'Unused hours' })}
             </Label>
@@ -214,8 +214,8 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
         </div>
       ) : (
         <>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-field md:grid-cols-2">
+          <div className="space-y-label">
             <Label htmlFor={`${idPrefix}-expiry-months`}>
               {t('prepaidBlock.fields.expiryMonths', { defaultValue: 'Expires after (months)' })}
             </Label>
@@ -241,7 +241,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             </p>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={`${idPrefix}-threshold`}>
               {t('prepaidBlock.fields.thresholdPercent', { defaultValue: 'Issue next block at usage (%)' })}
             </Label>
@@ -258,11 +258,11 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
           </div>
         </div>
 
-        <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+        <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <p className="text-sm font-medium">
             {t('prepaidBlock.fields.triggersHeading', { defaultValue: 'Invoice the next block when' })}
           </p>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-toolbar">
             <Label htmlFor={`${idPrefix}-trigger-exhaustion`}>
               {t('prepaidBlock.fields.triggerExhaustion', { defaultValue: 'The block runs out' })}
             </Label>
@@ -273,7 +273,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
               onCheckedChange={(checked) => set({ triggerOnExhaustion: checked })}
             />
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-toolbar">
             <Label htmlFor={`${idPrefix}-trigger-expiry`}>
               {t('prepaidBlock.fields.triggerExpiry', { defaultValue: 'The block expires' })}
             </Label>
@@ -284,7 +284,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
               onCheckedChange={(checked) => set({ triggerOnExpiry: checked })}
             />
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-field">
             <div>
               <Label htmlFor={`${idPrefix}-trigger-renewal`}>
                 {t('prepaidBlock.fields.triggerRenewal', { defaultValue: 'The contract renews' })}
@@ -304,7 +304,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor={`${idPrefix}-tier`}>
             {t('prepaidBlock.fields.tier', { defaultValue: 'Follow-on invoice' })}
           </Label>

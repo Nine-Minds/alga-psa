@@ -763,7 +763,9 @@
             "warning": "Waarskuwing"
           },
           "title": "Verg aandag",
-          "description": "Wat die sinchronisasie tans keer of beperk, die dringendste eerste, elk met die stap wat dit regstel."
+          "description": "Wat die sinchronisasie tans keer of beperk, die dringendste eerste, elk met die stap wat dit regstel.",
+          "reviewQueueDetailConflict": "Hul e-pos behoort reeds aan ’n kontak by ’n ander kliënt, daarom is hulle oorgeslaan en niks is gekoppel of geskep nie. Gaan elkeen na en verwerp dit dan.",
+          "reviewQueueDetailMixed": "Sommige deel een Microsoft-e-pos met verskeie kontakte. Ander gebruik ’n e-pos wat reeds aan ’n kontak by ’n ander kliënt behoort. Niks gebeur met hulle totdat u kies nie."
         },
         "clients": {
           "columns": {
@@ -1007,6 +1009,14 @@
           "noChange": {
             "description": "Reeds gekoppel. Geen data wat volgens u reëls gesinchroniseer word, het verander nie.",
             "label": "Geen verandering"
+          },
+          "conflict": {
+            "description": "Die e-pos behoort reeds aan ’n kontak by ’n ander kliënt (of by geen een nie), daarom sal die sinchronisering dit nie koppel nie. Hierdie beland in die hersieningtou.",
+            "label": "E-pos by ’n ander kliënt"
+          },
+          "dismissed": {
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en die hersieningsitem is reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie.",
+            "label": "Vroeër afgewys"
           }
         },
         "checkAgain": "Kontroleer weer",
@@ -1096,13 +1106,18 @@
             "label": "Onveranderd",
             "description": "Reeds aan hierdie kliënt gekoppel sonder gesinchroniseerde wysigings."
           },
+          "dismissed": {
+            "label": "Vroeër afgewys",
+            "description": "Die e-pos behoort aan ’n kontak by ’n ander kliënt, en ’n operateur het die hersieningsitem reeds afgewys. Die sinkronisering slaan hulle oor en plaas niks in die tou nie."
+          },
           "ambiguous": {
             "label": "Besluit nodig",
             "description": "Identiteite teruggehou vir hersiening weens veelvuldige ooreenstemmende kontakte of oorvleuelende kliëntreëls."
           },
           "ownershipConflictBadge": "Eienaarskapskonflik",
           "localAmbiguousBadge": "Veelvuldige ooreenstemmende kontakte",
-          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd."
+          "priorOwnerHeld": "Huidige eienaarskap vir {{client}} bly onveranderd.",
+          "emailOwnedBadge": "E-pos by ’n ander kliënt"
         },
         "transfers": {
           "sourceDeactivate": "Bron ({{client}}): kontak sal as onaktief gemerk word.",
@@ -1188,7 +1203,8 @@
           "conflicts": "Eienaarskapskonflikte ({{count}})",
           "access": "Onopgeloste toegang ({{count}})",
           "incomplete": "Onvolledige rekonsiliasies ({{count}})",
-          "matches": "Kontakpassings ({{count}})"
+          "matches": "Kontakpassings ({{count}})",
+          "emailOwned": "E-pos by ’n ander kliënt ({{count}})"
         },
         "sections": {
           "ownershipConflicts": {
@@ -1204,6 +1220,10 @@
           },
           "ambiguousMatches": {
             "title": "Dubbelsinnige kontakpassings ({{count}})"
+          },
+          "emailOwned": {
+            "description": "Die sinchronisering het hierdie gebruikers oorgeslaan omdat hul e-pos reeds aan ’n kontak by ’n ander kliënt, of by geen kliënt nie, behoort. Niks is geskep of gekoppel nie. Verwerp ’n item sodra u dit hanteer het; ’n verwerpte item kom nie terug nie.",
+            "title": "E-pos gehou deur ’n ander kliënt ({{count}})"
           }
         },
         "ownershipConflict": {
@@ -1265,7 +1285,18 @@
             "pendingLinkPromotion": "Hangende aktivering van kontakkoppeling"
           }
         },
-        "description": "Microsoft-gebruikers wat die sinchronisasie nie met sekerheid by een kontakpersoon kon pas nie. Koppel elkeen aan ’n bestaande kontakpersoon, skep ’n nuwe een of wys dit af."
+        "description": "Microsoft-gebruikers wat die sinchronisasie nie met sekerheid by een kontakpersoon kon pas nie. Koppel elkeen aan ’n bestaande kontakpersoon, skep ’n nuwe een of wys dit af.",
+        "owner": {
+          "additionalNote": "Die adres is ’n bykomende e-pos van daardie kontak.",
+          "at": "Gehou deur {{name}} by {{client}}",
+          "hidden": "Gehou deur ’n kontak by ’n ander kliënt wat u nie kan sien nie.",
+          "inactiveNote": "Daardie kontak is onaktief.",
+          "noClient": "Gehou deur {{name}} (geen kliënt)"
+        },
+        "reason": {
+          "emailOwnedByOtherClient": "E-pos behoort aan ’n ander kliënt",
+          "multipleEmailMatches": "Verskeie kontakte stem ooreen"
+        }
       },
       "settings": {
         "actions": {
@@ -1651,7 +1682,9 @@
           "summarySkipped": "Voorsieningsresultate oorgeslaan: {{count}}",
           "tenantHeader": "Huurder {{tenant}} · {{status}}",
           "unknownTenant": "onbekend",
-          "userUnknown": "onbekende gebruiker"
+          "userUnknown": "onbekende gebruiker",
+          "summaryConflict": "Oorgeslaan, e-pos behoort aan ’n ander kliënt: {{count}}",
+          "summaryDismissed": "Oorgeslaan, reeds in die hersieningstou verwerp: {{count}}"
         },
         "empty": "Geen sinchronisasie-uitvoerings is nog gevind nie.",
         "errors": {
@@ -2477,13 +2510,16 @@
         "callbackUri": "Terugroep-URI vir posbus",
         "complete": {
           "consentDone": "U Microsoft 365-administrateur het dit goedgekeur. U kan nou ’n posbus koppel.",
+          "consentDoneCalendar": "Goedgekeur deur u Microsoft 365-administrateur. U kan nou ’n posbus of ’n kalender koppel.",
           "consentPending": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse gekoppel kan word.",
+          "consentPendingCalendar": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse en kalenders gekoppel kan word.",
           "profileCreated": "Microsoft-e-posprofiel geskep",
           "ready": "Microsoft is gereed",
           "waiting": "Wag op goedkeuring deur ’n administrateur"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-toepassing is gereed vir posbusmagtiging.",
+          "confirmedDescriptionCalendar": "Die Microsoft-toepassing is gereed vir posbus- en kalendermagtiging.",
           "confirmedTitle": "Administrateurstoestemming bevestig",
           "approvalLink": "Goedkeuringskakel",
           "url": "URL vir administrateurstoestemming",
@@ -2491,6 +2527,7 @@
         },
         "copied": "{{label}} gekopieer",
         "description": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse afsonderlik koppel.",
+        "descriptionCalendar": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse en kalenders afsonderlik koppel.",
         "errors": {
           "automated": "Kon nie die outomatiese skepping van die Microsoft-toepassing begin nie.",
           "generic": "Die opstelling van Microsoft-e-pos is nie voltooi nie.",
@@ -2551,6 +2588,11 @@
           "description": "Koppel Microsoft 365 met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie.",
           "readyDescription": "Die Microsoft-toepassing is goedgekeur en gereed vir posbusaanmelding.",
           "connectAction": "Koppel ’n posbus →",
+          "suppliedTitle": "Microsoft is gereed om te koppel",
+          "suppliedReadyDescriptionCalendar": "Die Microsoft-toepassing wat AlgaPSA verskaf, is goedgekeur. U kan Outlook-posbusse en -kalenders daarmee koppel.",
+          "connectCalendarAction": "Koppel ’n kalender →",
+          "approveCalendarAction": "Keur kalendertoegang goed",
+          "approveCalendarHint": "Gebruik “Keur kalendertoegang goed” as u Microsoft-administrateur hierdie toepassing goedgekeur het voordat kalender ingesluit is.",
           "unavailableTitle": "Die platform se Microsoft-aanmeldbewyse is onbeskikbaar",
           "unavailableDescription": "Hierdie installasie vereis ’n toepassing wat u organisasie onderhou. Gebruik die gevorderde opstelling hier onder om een by te voeg."
         },
@@ -5472,6 +5514,14 @@
           "failedPermanentDescription": "’n Permanente fout het tydens opruiming by die verskaffer voorgekom. U kan weer probeer of afhandeling afdwing om die gestoorde aanmeldbewyse te verwyder en die aksie in die ouditlogboek aan te teken."
         },
         "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor.",
+        "invoiceNumbering": {
+          "label": "Laat Xero fakturanommers toeken",
+          "hint": "Nuwe fakture neem die volgende nommer uit hierdie Xero-organisasie. Totdat 'n faktuur uitgevoer is, wys dit 'n voorlopige nommer en kan dit nie aan die kliënt gestuur word nie. Fakture wat reeds in Xero is, behou hul nommers.",
+          "prefixHint": "Voorlopige nommers kom uit billing settings → Numbering. Gebruik 'n voorvoegsel wat Xero nooit gebruik nie, sodat 'n voorlopige nommer nie bots met 'n nommer wat Xero toeken nie.",
+          "enabledMessage": "Fakture wat van nou af gefinaliseer word, sal hul nommer van Xero kry.",
+          "disabledMessage": "Fakture wat van nou af gefinaliseer word, sal die nommer behou wat Alga toeken.",
+          "error": "Kon nie die faktuurnommermodus opdateer nie."
+        },
         "ownApp": {
           "description": "AlgaPSA koppel deur ’n Xero-toepassing wat aan u besigheid behoort. Stel dit een keer op en klik dan op “Koppel Xero”.",
           "stepsTitle": "Stel u Xero-toepassing op",
