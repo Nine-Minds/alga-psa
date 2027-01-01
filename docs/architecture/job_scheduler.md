@@ -156,6 +156,7 @@ await scheduler.scheduleRecurringJob('daily-report', '0 0 * * *', {});
 | `verify-google-calendar-pubsub` | Verify Google calendar setup (EE maintenance fan-out job, hourly, tenants with an active Google calendar provider) | default |
 | `cleanup-expired-webhook-subscriptions` | Daily sweep that deletes expired webhook subscriptions, and MCP subscriptions whose owner is inactive or gone, with their secrets | default |
 | `cleanup-ai-session-keys` | Clean up AI sessions (EE only) | default |
+| `service-request-recovery` | Finish service requests left `pending` because the process stopped after saving them (CE and EE, every minute, only tenants with a due request). The live submit holds a 2-minute lease and counts as attempt 1; up to three retries follow after 2, 10 and 30 minutes, then the request is marked `failed`. Requests older than 7 days are failed without being run, and an interrupted license order is never run again | default |
 | `createClientContractLineCycles` | Create billing cycles | default |
 | `createNextTimePeriods` | Create time periods | default |
 | `generate-recurring-tickets` | 15-minute sweep that generates tickets for all active recurring-ticket definitions across tenants | 10 min |
