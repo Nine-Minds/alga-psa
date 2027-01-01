@@ -40,6 +40,7 @@ import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
+import { resolveContractAuthoringRate } from '../../../lib/contractAuthoringRate';
 import {
   draftToInput,
   emptyPrepaidBlockDraft,
@@ -116,6 +117,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     service_id: string;
     service_name: string;
     hourly_rate: number | undefined;
+    /** Catalog price per hour in the contract currency today, for the prepaid block estimate. */
+    catalog_rate?: number;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
   const [usageServices, setUsageServices] = useState<Array<{
@@ -669,13 +672,15 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <ServiceCatalogPicker
                     value={service.service_id}
                     selectedLabel={service.service_name}
+                    currencyCode={currencyCode}
                     onSelect={(item) => {
                       const next = [...hourlyServices];
                       next[index] = {
                         ...next[index],
                         service_id: item.service_id,
                         service_name: item.service_name,
-                        hourly_rate: item.default_rate || undefined
+                        hourly_rate: item.default_rate || undefined,
+                        catalog_rate: resolveContractAuthoringRate(item, currencyCode).rate ?? undefined,
                       };
                       setHourlyServices(next);
                     }}
@@ -1388,6 +1393,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                       service_id: service.service_id,
                       service_name: service.service_name,
                       hourly_rate: service.hourly_rate,
+                      catalog_hourly_rate: service.catalog_rate,
                     }))}
                 />
               ) : (

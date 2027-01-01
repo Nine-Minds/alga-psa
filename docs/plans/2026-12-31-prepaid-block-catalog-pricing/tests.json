@@ -25,7 +25,7 @@
   },
   {
     "id": "T005",
-    "description": "packages/billing/tests/prepaidBlockCustomLineDialog.test.tsx: the Create Custom dialog saves a Prepaid Block line that follows the catalog by default and a typed price as entered.",
+    "description": "packages/billing/tests/prepaidBlockCustomLineDialog.test.tsx: the Create Custom dialog saves a Prepaid Block line that follows the catalog by default; while the Follow the catalog price switch is on the price input is read-only and estimates from the picked service's catalog price in the contract currency (not default_rate); switching it off keeps the estimate as a custom price and switching it back on saves null; a typed price after switching off saves as entered.",
     "implemented": true,
     "featureIds": ["F012"]
   },

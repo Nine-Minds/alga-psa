@@ -115,6 +115,19 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
         </div>
 
         <div className="space-y-fact">
+          <div className="flex items-center justify-between gap-toolbar">
+            <Label htmlFor={`${idPrefix}-follow-catalog`}>
+              {t('prepaidBlock.fields.followCatalogPrice', { defaultValue: 'Follow the catalog price' })}
+            </Label>
+            <Switch
+              id={`${idPrefix}-follow-catalog`}
+              checked={!value.priceManual}
+              disabled={disabled}
+              onCheckedChange={(follow) =>
+                set(follow ? { priceManual: false, priceMinor: undefined } : { priceManual: true, priceMinor })
+              }
+            />
+          </div>
           <Label htmlFor={`${idPrefix}-price`}>
             {neutralPrice
               ? t('prepaidBlock.fields.blockPriceNeutral', { defaultValue: "Block price (in the client's currency)" })
@@ -125,6 +138,8 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             value={minorToMajor(priceMinor, currencyCode)}
             currencyCode={currencyCode}
             disabled={disabled}
+            readOnly={!value.priceManual}
+            aria-describedby={`${idPrefix}-price-help`}
             onChange={(major) => set({ priceMinor: majorToMinor(major, currencyCode), priceManual: true })}
           />
           <p id={`${idPrefix}-price-help`} className="text-xs text-muted-foreground">
@@ -133,26 +148,15 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
                 defaultValue: 'Custom price. It is stored as entered and catalog price changes do not touch it.',
               })
               : t('prepaidBlock.fields.blockPriceCatalogHelp', {
-                defaultValue: "Follows the catalog. Each block is priced at hours x the sold-as service's catalog price on the day it is issued, so scheduled price changes reach later blocks. Type a price to set a custom one.",
+                defaultValue: "Follows the catalog. Each block is priced at hours x the sold-as service's catalog price on the day it is issued, so scheduled price changes reach later blocks. Switch this off to set a custom price.",
               })}
           </p>
           {noCatalogPrice && (
             <p id={`${idPrefix}-price-no-catalog`} className="text-xs text-[rgb(var(--color-destructive))]">
               {t('prepaidBlock.fields.blockPriceNoCatalog', {
-                defaultValue: 'The sold-as service has no catalog price in this currency yet. Add one or type a custom price.',
+                defaultValue: 'The sold-as service has no catalog price in this currency yet. Add one, or switch off Follow the catalog price to set a custom one.',
               })}
             </p>
-          )}
-          {value.priceManual && (
-            <button
-              type="button"
-              id={`${idPrefix}-price-reset`}
-              className="text-xs text-[rgb(var(--color-primary-600))] underline"
-              disabled={disabled}
-              onClick={() => set({ priceManual: false, priceMinor: undefined })}
-            >
-              {t('prepaidBlock.fields.followCatalogPrice', { defaultValue: 'Follow the catalog price' })}
-            </button>
           )}
           {rateText !== undefined && (
             <p id={`${idPrefix}-rate-per-hour`} className="text-xs text-muted-foreground">

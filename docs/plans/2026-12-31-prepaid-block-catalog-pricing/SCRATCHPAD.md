@@ -21,6 +21,7 @@
 - (2026-12-31) Add the `(tenant, block_price_provenance)` index on all three tables, as main's provenance migrations index `rate_provenance`, so a later Rate Review extension can scan `unreviewed` blocks. The longest index name is 52 characters.
 - (2026-12-31) The EE simulator loads catalog terms only for blocks that follow the catalog (`prepaidBlockFollowsCatalog`), following `loadScenarioUnitPricing`, which loads only what it prices.
 - (2026-12-31) The API keeps `block_price` required but nullable, so a client must say "follow the catalog" (`null`) explicitly instead of getting it by omission.
+- (2027-01-01) `PrepaidBlockConfigFields` now has the UX-notes "Follow the catalog price" switch above the price input (`${idPrefix}-follow-catalog`). On: the input is read-only and shows the estimate. Off: the current estimate is kept as the starting custom price. The first build had no switch: typing a price made the block custom, and a "Follow the catalog price" link appeared only after that, so authors had no visible control while a block was inherited. The switch replaces that link. The no-catalog-price hint now points at the switch, not at typing.
 
 ## Discoveries / Constraints
 
@@ -35,6 +36,7 @@
 - (2026-12-31) `cloneContractLinesForRenewalDraft` (`renewalsQueueActions.ts`) bakes the active schedule rate into the successor's `customRate`. Once block lines can carry schedules, that would have moved a block-price step into the Hourly line's `custom_rate`. It now writes the step into the successor's `block_price`.
 - (2026-12-31) Deferred revenue is unaffected. `resolvePricingScheduleRate` in `packages/reporting/.../deferred-revenue/loaders.ts` is used only for bucket periods (`buildBucketPeriodInputs`). Hour blocks are recognised from their invoiced `purchaseAmount`.
 - (2026-12-31) Main's simulator reads `ContractScenario.pricing_schedules` directly (`scenarioChargeSource.ts`), so it is a required scenario field. Test fixtures must supply it.
+- (2027-01-01) The Create Custom dialog's hourly picker sent no `currencyCode` and kept only `default_rate`, so its follow-catalog estimate was hours × `service_catalog.default_rate`. That disagreed with the line editor, which prices from the effective `service_prices` row. Example found on a deployed tenant: a 5-hour block showed $650 from a $130 default while the catalog price was $140 ($700). The picker now gets the contract currency, and the dialog passes `resolveContractAuthoringRate(item, currencyCode).rate` as `catalog_hourly_rate`, as the wizard's `PrepaidBlockLinesEditor` already did. `hourly_rate` still seeds from `default_rate`, which is main's unchanged behaviour for the line's own rate.
 
 ## Validation (2026-12-31, Windows, no local Postgres)
 
