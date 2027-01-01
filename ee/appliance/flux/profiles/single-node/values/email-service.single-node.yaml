@@ -9,7 +9,7 @@ progressDeadlineSeconds: 1800
 enabled: true
 
 image:
-  repository: ghcr.io/nine-minds/email-service
+  repository: ghcr.io/nine-minds/email-service-ee
   tag: latest
   pullPolicy: IfNotPresent
   is_private: false

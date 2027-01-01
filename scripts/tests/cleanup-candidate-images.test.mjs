@@ -24,14 +24,14 @@ function fake({ versions = {}, deleteStatus = 204 } = {}) {
 }
 
 test('every candidate service of both editions has exactly one package', () => {
-  assert.deepEqual(candidateImageServices(), ['algasim', 'email-service', 'hocuspocus', 'pgbouncer', 'redis', 'server', 'server-ee', 'setup', 'temporal-worker', 'workflow-worker']);
+  assert.deepEqual(candidateImageServices(), ['algasim', 'email-service', 'email-service-ee', 'hocuspocus', 'pgbouncer', 'redis', 'server', 'server-ee', 'setup', 'temporal-worker', 'workflow-worker']);
 });
 test('deletes only versions older than the retention window and tolerates packages that do not exist yet', async () => {
   const old = Array.from({ length: 150 }, (_, i) => ({ id: 1000 + i, created_at: hoursAgo(80 + i) }));
   const f = fake({ versions: { 'alga-psa/e2e-server-ee': [{ id: 1, created_at: hoursAgo(1) }, { id: 2, created_at: hoursAgo(71) }, { id: 3, created_at: hoursAgo(73) }, ...old],
     'alga-psa/e2e-redis': [{ id: 7, created_at: 'not a date' }] } });
   const summary = await cleanupCandidateImages({ repository: 'Nine-Minds/alga-psa', token: 'token', maxAgeHours: 72, now, request: f.request });
-  assert.equal(summary.deleted, 151); assert.equal(summary.kept, 3); assert.equal(summary.failed, 0); assert.equal(summary.missing, 9);
+  assert.equal(summary.deleted, 151); assert.equal(summary.kept, 3); assert.equal(summary.failed, 0); assert.equal(summary.missing, 10);
   const deletes = f.calls.filter(call => call.method === 'DELETE');
   assert.equal(deletes.length, 151);
   assert.ok(deletes.every(call => call.url.includes('/packages/container/alga-psa%2Fe2e-server-ee/versions/')));

@@ -3,7 +3,9 @@
 enabled: true
 
 image:
-  repository: email-service
+  # This chart deploys the Enterprise Edition (app.edition below). The Community
+  # image, email-service-ce, is refused for an enterprise edition.
+  repository: email-service-ee
   tag: latest
   pullPolicy: IfNotPresent
   is_private: false

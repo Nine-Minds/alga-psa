@@ -381,9 +381,7 @@ services:
     <<: *hardening-nonroot
     build:
       context: .
-      dockerfile: services/email-service/Dockerfile
-      args:
-        INCLUDE_EE: "true"
+      dockerfile: ee/email-service/Dockerfile
     environment:
       EDITION: enterprise
       DB_NAME: server

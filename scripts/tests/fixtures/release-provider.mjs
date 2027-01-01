@@ -29,7 +29,7 @@ try {
 export function providerFixture() {
   const artifactManifest = structuredClone(manifests.enterprise), componentServices = {}, registryManifests = {};
   const components = ['server','email-service','worker','hocuspocus','temporal-worker'].map((name,index) => {
-    const service = ({server:'server-ee',worker:'workflow-worker'})[name] ?? name;
+    const service = ({server:'server-ee','email-service':'email-service-ee',worker:'workflow-worker'})[name] ?? name;
     const record = artifactManifest.components.find(c=>c.record.service===service).record;
     name = `isolated/Deployment/${name}/containers/${name}`;
     const bytes = Buffer.from(JSON.stringify({schemaVersion:2,mediaType:'application/vnd.oci.image.manifest.v1+json',config:{mediaType:'application/vnd.oci.image.config.v1+json',size:123,digest:record.configImageId},layers:[],index}));

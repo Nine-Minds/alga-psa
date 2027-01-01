@@ -27,7 +27,7 @@ const uploadStep = 'Record local runtime dependency export';
 
 function readyServices(builders) {
   return servers.every(service => builders.has(service)) &&
-    ['algasim', 'setup', 'email-service', 'workflow-worker', 'temporal-worker', 'hocuspocus', 'redis', 'pgbouncer']
+    ['algasim', 'setup', 'email-service', 'email-service-ee', 'workflow-worker', 'temporal-worker', 'hocuspocus', 'redis', 'pgbouncer']
       .every(service => builders.get(service)?.conclusion === 'success') &&
     [...builders].every(([service, job]) => servers.includes(service) || job.conclusion === 'success');
 }

@@ -1,4 +1,15 @@
+# Community Edition image (email-service-ce). It contains no ee/ code.
+# The Enterprise image is built from ee/email-service/Dockerfile; keep the shared
+# steps identical (scripts/tests/email-service-images.test.mjs checks this).
 FROM node:22-alpine AS builder
+
+# The edition is chosen by the Dockerfile. Fail rather than ignore the old
+# argument: an ignored one would ship this CE image to an Enterprise deployment.
+ARG INCLUDE_EE
+RUN if [ -n "$INCLUDE_EE" ]; then \
+      echo "ERROR: INCLUDE_EE is not supported. Build the Enterprise image with ee/email-service/Dockerfile." >&2; \
+      exit 1; \
+    fi
 
 RUN apk add --no-cache \
     postgresql-client \
@@ -90,17 +101,14 @@ RUN npm run build
 WORKDIR /app/packages/email
 RUN npm run build
 
-# EE compiles the runtime together with the worker and its shared registry.
-# The CE build context can omit ee/ entirely.
-ARG INCLUDE_EE=false
-RUN --mount=type=bind,target=/source \
-    if [ "$INCLUDE_EE" = true ]; then \
-      mkdir -p /app/ee/packages && cp -R /source/ee/packages/email-conversations /app/ee/packages/; \
-    fi
-
 WORKDIR /app/services/email-service
 COPY services/email-service/ ./
 RUN npm run build
+
+# A CE image that carries EE code must never leave the builder.
+RUN if [ -e /app/ee ] || [ -e dist/ee ]; then \
+      echo "ERROR: the CE email-service image contains ee/ code." >&2; exit 1; \
+    fi
 
 COPY services/email-service/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh

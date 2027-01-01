@@ -15,7 +15,7 @@ and profile values from git and `applyFluxSource` created a Flux `GitRepository`
 
 All under `ghcr.io/nine-minds`. App images already exist; the rest are new.
 
-1. **App images** (unchanged): `ghcr.io/nine-minds/alga-psa-ee:<short-sha>` (+ workflow-worker, email-service, temporal-worker tags as today).
+1. **App images** (unchanged): `ghcr.io/nine-minds/alga-psa-ee:<short-sha>` (+ workflow-worker, email-service-ee, temporal-worker tags as today).
 
 2. **Helm charts as OCI** (new): `oci://ghcr.io/nine-minds/charts/<name>:<chartVersion>`
    for each chart used by the appliance: `sebastian` (alga-core + pgbouncer),

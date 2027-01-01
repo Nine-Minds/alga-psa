@@ -62,9 +62,7 @@ services:
       SECRET_WRITE_PROVIDER: ${SECRET_WRITE_PROVIDER:-filesystem}
 
   email-service:
-    build:
-      context: .
-      dockerfile: services/email-service/Dockerfile
+    # No `build` here: the CE or EE layer chooses the Dockerfile.
     environment:
       NODE_ENV: production
       APP_ENV: production

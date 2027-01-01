@@ -193,7 +193,7 @@ function verifyReleaseProviders({ manifest, revision, edition, requiredChecks, r
     }
     // Every candidate-built application runtime service must be mapped. Setup,
     // the emulator and unrelated infrastructure are not release applications.
-    for (const service of [edition === 'enterprise' ? 'server-ee' : 'server', 'email-service', 'hocuspocus', 'workflow-worker', ...(edition === 'enterprise' ? ['temporal-worker'] : [])]) {
+    for (const service of [edition === 'enterprise' ? 'server-ee' : 'server', edition === 'enterprise' ? 'email-service-ee' : 'email-service', 'hocuspocus', 'workflow-worker', ...(edition === 'enterprise' ? ['temporal-worker'] : [])]) {
       if (!services.has(service)) failures.push('Missing required provider runtime component mapping');
     }
   } catch { failures.push('Missing or invalid browser provider identity evidence'); }

@@ -22,8 +22,9 @@ function identity({ revision, edition, runId, runAttempt }) {
 }
 export function browserArtifactServices(edition) {
   if (!['community', 'enterprise'].includes(edition)) throw new Error('Invalid browser edition');
-  return [edition === 'enterprise' ? 'server-ee' : 'server', 'setup', 'email-service', 'hocuspocus',
-    'redis', 'pgbouncer', 'algasim', 'workflow-worker', ...(edition === 'enterprise' ? ['temporal-worker'] : [])].sort();
+  const enterprise = edition === 'enterprise';
+  return [enterprise ? 'server-ee' : 'server', 'setup', enterprise ? 'email-service-ee' : 'email-service', 'hocuspocus',
+    'redis', 'pgbouncer', 'algasim', 'workflow-worker', ...(enterprise ? ['temporal-worker'] : [])].sort();
 }
 function recordFields(record, context) {
   verifyBuildRecord(record, { ...context, attempt: context.runAttempt, service: record?.service });
